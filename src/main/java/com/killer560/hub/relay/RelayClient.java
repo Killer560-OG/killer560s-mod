@@ -338,10 +338,10 @@ public final class RelayClient {
         }, KEEPALIVE_SECONDS, KEEPALIVE_SECONDS, TimeUnit.SECONDS);
     }
 
+    /** Must stay exactly {"type":"ping"}: the relay answers that text without waking the room. */
     static JsonObject ping() {
         JsonObject packet = new JsonObject();
         packet.addProperty("type", "ping");
-        packet.addProperty("t", System.currentTimeMillis());
         return packet;
     }
 

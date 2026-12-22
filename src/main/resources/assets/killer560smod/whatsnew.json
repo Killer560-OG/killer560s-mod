@@ -14,7 +14,8 @@
      "Auto Terminals: new Camera Drift switch (cheat, off by default) eases the camera a little toward where the last two clicks were heading, 4 degrees at most per terminal.",
      "Auto Livid: stopping a run with Escape or the Emergency Cancel Key while it holds the Ice Spray Wand (or a Ragnarock it has not cast) puts back the item you were holding.",
      "Dungeon sim: starting a run again on a floor whose run already went (/simbuild run) restarts the countdown but keeps the live mobs already there, instead of placing every mob a second time.",
-     "Under the hood: five feature tests now prove their feature acted (Boulder Solver reread, Autopilot room value by route coverage, Hide Armor skull helmets, the 4.48 aura hold, a miniboss on a tile edge); nothing changes in game."
+     "Under the hood: five feature tests now prove their feature acted (Boulder Solver reread, Autopilot room value by route coverage, Hide Armor skull helmets, the 4.48 aura hold, a miniboss on a tile edge); nothing changes in game.",
+     "Mod Chat's keep-alive no longer wakes the relay's chat room, so an idle connection costs the relay nothing."
     ]
    }
   ]
