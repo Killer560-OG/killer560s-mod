@@ -161,6 +161,8 @@ public final class TerminalSolverConfig {
     private ClickOrder autoClickOrder = ClickOrder.FIRST;
     /** Queue Terms (cheat): your own clicks on right slots wait for the server's answer to the click before and go one per update. */
     private boolean queueTerms = false;
+    /** Camera Drift (cheat): the look eases a little toward where the last two auto clicks were heading. */
+    private boolean cameraDrift = false;
     /** ms Auto Terminals waits after a terminal stabilizes before its first click. */
     private int firstClickDelayMs = 150;
     /** Auto Terminals skips First Click Delay for the Melody terminal only. */
@@ -258,6 +260,7 @@ public final class TerminalSolverConfig {
             .add("hideMouseCursor", false, c -> c.hideMouseCursor, (c, v) -> c.hideMouseCursor = v)
             .add("autoStreamSafe", false, c -> c.autoStreamSafe, (c, v) -> c.autoStreamSafe = v)
             .add("queueTerms", false, c -> c.queueTerms, (c, v) -> c.queueTerms = v)
+            .add("cameraDrift", false, c -> c.cameraDrift, (c, v) -> c.cameraDrift = v)
             .add("noFirstClickDelayMelody", false, c -> c.noFirstClickDelayMelody, (c, v) -> c.noFirstClickDelayMelody = v)
             .add("burstFinish", false, c -> c.burstFinish, (c, v) -> c.burstFinish = v)
             .add("burstMode", false, c -> c.burstMode, (c, v) -> c.burstMode = v)
@@ -535,6 +538,12 @@ public final class TerminalSolverConfig {
     public boolean isBurstFinishRaw() { return burstFinish; }
 
     public void setBurstFinish(boolean burstFinish) { this.burstFinish = burstFinish; }
+
+    public boolean isCameraDrift() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cameraDrift; }
+
+    public boolean isCameraDriftRaw() { return cameraDrift; }
+
+    public void setCameraDrift(boolean cameraDrift) { this.cameraDrift = cameraDrift; }
 
     public int getBurstSize() { return burstSize; }
 

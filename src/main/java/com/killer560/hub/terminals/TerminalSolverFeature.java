@@ -51,7 +51,7 @@ public final class TerminalSolverFeature {
 
     // Custom GUI grid cell size (16px item + 2px gap); the Scale setting enlarges it via a pose transform.
     private static final int CELL_SIZE = 18;
-    private static final int GRID_COLUMNS = 9;
+    static final int GRID_COLUMNS = 9;
     private static final int PANEL_PADDING = 6;
 
     // A container GUI appends the player's 36 inventory+hotbar slots; subtracting them isolates the terminal grid.
@@ -375,6 +375,7 @@ public final class TerminalSolverFeature {
         numbersCountNoted = false;
         resetAutoClickState();
         FakeCursor.beginTerminal();
+        CameraDrift.begin();
         diagContainerId = screen.getMenu().containerId;
         diagScreenIdentity = System.identityHashCode(screen);
         if (type == TerminalType.MELODY) {
@@ -530,6 +531,7 @@ public final class TerminalSolverFeature {
                 QueueTermsFeature.tick(screen, type, items, currentHighlights, autoThisType);
             }
         }
+        if (autoThisType && cfg.isCameraDrift()) CameraDrift.frame();
     }
 
     // A board counts as loaded only when the server has described every window slot: a half-filled one solves as
@@ -1828,6 +1830,8 @@ public final class TerminalSolverFeature {
     /** An Auto Terminals click went out: Fake Cursor records where it was, Hide Mouse Cursor counts from now. */
     static void noteAutoClick(int slot, long now) {
         lastAutoClickAtMs = now;
+        // Practice terminals click through here too, with no terminal tracked.
+        if (currentType != null) CameraDrift.clicked(lastAutoSlot, slot);
         lastAutoSlot = slot;
         FakeCursor.clicked(slot);
     }

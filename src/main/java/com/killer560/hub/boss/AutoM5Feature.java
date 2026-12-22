@@ -41,8 +41,9 @@ import net.minecraft.world.phys.Vec3;
  * crosshair is on it, in reach and the weapon is charged.
  * <p>
  * Debuff Only mode skips all of that: it aims the same way and casts only the Ice Spray Wand at the real Livid, every
- * {@link #ICE_COOLDOWN_TICKS} ticks, then puts the held slot back. With the Ice Spray switch on, Full Auto casts it at
- * the same pace: wand out, one use, weapon back.
+ * {@link #ICE_COOLDOWN_TICKS} ticks, and puts the held slot back once Livid is gone. With the Ice Spray switch on, Full
+ * Auto casts it at the same pace: wand out, one use, weapon back. A run stopped with the wand (or an uncast Ragnarock)
+ * out puts the slot it took back too.
  * <p>
  * Runs only while the Livid Solver is on. Every swap waits out {@link HotbarSelect#swapWouldFlag()}; the cast and each hit
  * wait a tick while his own attack, hotbar key or use is queued; nothing writes a position or velocity. Escape, a movement
@@ -83,6 +84,10 @@ public final class AutoM5Feature {
     private static int wandSlot = -1;
     /** Full Auto's Ice Spray: the slot to go back to while the wand is out. */
     private static int sprayBack = -1;
+    /** After a stop: the slot to put back while the held one is still {@link #restoreFrom}, the one the run took out. */
+    private static int restoreSlot = -1;
+    private static int restoreFrom = -1;
+    private static int restoreTicks;
     private static long nextSprayTick;
     private static boolean noWandSaid;
     private static boolean cast;
@@ -114,7 +119,7 @@ public final class AutoM5Feature {
         MacroStop.register("Auto Livid", MacroStop.Kind.MOVEMENT, AutoM5Feature::running,
                 AutoM5Feature::onStop);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoM5Feature.tick",
-                FeatureBits.register("Auto Livid tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running()),
+                FeatureBits.register("Auto Livid tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running() || restoreSlot >= 0),
                 AutoM5Feature::tick));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             if (phase == Phase.FIGHT) {
@@ -145,6 +150,9 @@ public final class AutoM5Feature {
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         LividSolverConfig cfg = LividSolverConfig.getInstance();
+        if (restoreSlot >= 0) {
+            restoreStep(client, player);
+        }
         if (player == null || client.gameMode == null || client.level == null || !cfg.isAutoM5()
                 || !LividSolverFeature.onFloor5()
                 || !com.killer560.hub.util.SkyblockGate.allows()) {
@@ -183,7 +191,7 @@ public final class AutoM5Feature {
         walkRetries = 0;
         planning = false;
         reachWarned = false;
-        ragSlot = backSlot = wandSlot = sprayBack = -1;
+        ragSlot = backSlot = wandSlot = sprayBack = restoreSlot = -1;
         nextSprayTick = 0;
         noWandSaid = false;
         ModChat.log("[Auto Livid] started");
@@ -526,7 +534,32 @@ public final class AutoM5Feature {
         LocalPlayer player = client.player;
         BODY.tick(player, false);
         AIM.reset(player);
+        int held = player == null ? -1 : player.getInventory().getSelectedSlot();
+        int back = sprayBack >= 0 ? sprayBack : backSlot;
+        if (back >= 0 && held >= 0 && held != back && (sprayBack >= 0 || held == wandSlot || held == ragSlot && !cast)) {
+            restoreSlot = back;
+            restoreFrom = held;
+            restoreTicks = 0;
+        }
+        sprayBack = backSlot = -1;
         phase = Phase.DONE;
+    }
+
+    /** The slot a stopped run took out goes back once a swap is safe; dropped if he changed slot himself. */
+    private static void restoreStep(Minecraft client, LocalPlayer player) {
+        if (player == null || player.getInventory().getSelectedSlot() != restoreFrom || restoreTicks > STEP_BUDGET_TICKS) {
+            restoreSlot = -1;
+            return;
+        }
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return;
+        }
+        restoreTicks++;
+        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
+                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+            HotbarSelect.select(client, player, restoreSlot);
+            restoreSlot = -1;
+        }
     }
 
     public static String phaseName() { return phase.name(); }

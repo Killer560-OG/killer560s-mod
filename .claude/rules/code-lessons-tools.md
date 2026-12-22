@@ -25,3 +25,8 @@ paths:
   generator=embeddedin&geititle=Template:Mob_Drops_Table&prop=revisions&rvprop=content&rvslots=main` (590 mob and sea
   creature pages, 2026-11-02; api.php has no bot check either). Mob drop odds: Looting x(1+0.15L) first, then Magic Find
   only if the looted chance is under 5% (wiki Looting and Magic Find pages); Looting never applies to slayers or pets.
+
+## Added on origin by workers, merged 2026-12-22 (docs-ready-1222)
+
+- Per-unit loops over an item count flood the log and the client thread (luckflood-1116): `LuckDetector.onGain` ran once per UNIT of an inventory gain, logged INFO each time and scanned a per-unit loss queue (137,600 lines in 22 minutes while mining gold). Keep per-item COUNTS (a `Ledger` of time-stamped batches per name), match a gain by count in O(batches), and log once per item per scan. Any gain/loss diff of stack counts follows this; testkit 1116-luck-bigstack.
+- Luck cases and default-off switches (luckfail-1116): 1102-luck-meter and 1102-luck-experiment failed on every origin jar because RNG Meter (`RngMeterConfig.enabled`) and the Experiments profit tracker (`ExperimentsConfig.profitTrackerEnabled`) start OFF since defoff-1104 and the cases never turned them on (no meter read from the menu, no Superpairs claim counted); the mod was right. A testkit case for a feature in the defoff-1104 TABLE sets its switch ON first and restores it after.

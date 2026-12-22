@@ -24,3 +24,6 @@ paths:
   ~1.13 a tick), so it is off-Hypixel only since tickfix3-1104 (code-lessons.md, "Tick timers and split timers"). Read a timer
   fault off its pings-vs-wall-time line and the once-a-world "ping census" line first. Testkit `pingForTest` is unpaced (cases push the clock 400 ahead); `pingForTestTimed` is paced.
 
+## Added on origin by workers, merged 2026-12-22 (docs-ready-1222)
+
+- Server lag is what the server's own ticks say, never a ping gap on its own (splitlag-1116): pings are timed when the client handles them, so a frozen client or a stalled connection makes a gap the server never had; the ticks it did run then come in a burst. `util/StallLag` lets a burst within 1 s of a stall pay it back (min of the net lateness, so jitter pays nothing); a real Hypixel stall gets no burst. Any new lag reading goes through `StallLag`, never its own ping-gap count. Details: docs/LESSONS-DUNGEONS.md.

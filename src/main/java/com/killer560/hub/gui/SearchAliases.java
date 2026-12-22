@@ -40,6 +40,7 @@ public final class SearchAliases {
             Map.entry("anti fingerprint", "fingerprint scramble"),
             Map.entry("hide sensitivity", "fingerprint scramble"),
             Map.entry("privacy", "fingerprint scramble"),
+            Map.entry("camera drift", "auto terminals"),
             Map.entry("node esp", "ender nodes"),
             Map.entry("ender nodes esp", "ender nodes"),
             Map.entry("node tracer", "ender nodes"),

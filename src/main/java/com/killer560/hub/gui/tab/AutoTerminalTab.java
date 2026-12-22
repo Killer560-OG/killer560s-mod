@@ -235,6 +235,9 @@ public class AutoTerminalTab extends BaseTab {
                     y += 26;
                 }
             }
+            widgets.add(onOffButton("Camera Drift", () -> cfg().isCameraDriftRaw(), v -> cfg().setCameraDrift(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
         }
         y += 8;
 
