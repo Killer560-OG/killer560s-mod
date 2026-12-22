@@ -209,7 +209,7 @@ public final class ChestProfitFeature {
             if (!lore.contains("Contents")) {
                 continue;
             }
-            out.add(DungeonChestValuer.fromLore(type, i, lore));
+            out.add(DungeonChestValuer.fromLore(type, i, lore, DungeonChestValuer.loreTiers(stack)));
         }
         out.sort(Comparator.comparingLong(ChestValue::profit).reversed());
         return out;

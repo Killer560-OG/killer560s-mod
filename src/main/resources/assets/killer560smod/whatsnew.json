@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-22",
+  "summary": "Auto Sell no longer moves items into a player trade window (",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Sell no longer moves items into a player trade window (a partner named like \"Russell\" matched the sell title) or Legacy Trades; Experiments Click Protection only clears the echoed note from your cursor, never an item of your own; Croesus chest value, AutoCroesus and RNG Meter price an AH-only stackable per item instead of a whole stack's price, and a chest pet at its own rarity's lowest BIN instead of the cheapest of any rarity."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-17",
   "summary": "Dungeon sim: a failed Quiz, Three Weirdos or Tic Tac Toe now",
   "sections": [

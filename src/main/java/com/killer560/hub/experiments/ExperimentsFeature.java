@@ -629,7 +629,9 @@ public final class ExperimentsFeature {
                     && cfg.isEnabled() && cfg.isClickProtectionEnabled() && !runDriving(cfg)) {
                 ItemStack carried = menu.getCarried();
                 boolean holdingNow = carried != null && !carried.isEmpty();
-                if (holdingNow && !wasHoldingCarriedItem && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(carried)) {
+                // Only the echoed note (no SkyBlock id): an item of his own picked up from his inventory would be thrown out.
+                if (holdingNow && !wasHoldingCarriedItem
+                        && com.killer560.hub.profileviewer.item.LegacyItems.skyblockId(carried).isEmpty()) {
                     client.gameMode.handleContainerInput(menu.containerId, -999, 0, ContainerInput.PICKUP, client.player);
                 }
                 wasHoldingCarriedItem = holdingNow;

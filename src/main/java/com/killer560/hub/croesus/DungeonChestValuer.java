@@ -181,12 +181,19 @@ public final class DungeonChestValuer {
 
     /** Values a chest from its lore alone - the Croesus run view's chest heads, and the open-chest button. */
     public static ChestValue fromLore(ChestType type, int slot, List<String> lore) {
+        return fromLore(type, slot, lore, null);
+    }
+
+    /** As above; {@code tiers} ({@link #loreTiers}, parallel to {@code lore}) prices each reward pet at its rarity. */
+    public static ChestValue fromLore(ChestType type, int slot, List<String> lore, List<String> tiers) {
         List<PricedItem> items = new ArrayList<>();
+        int index = -1;
         long cost = 0;
         boolean opened = false;
         boolean requiresKey = false;
         boolean inContents = false;
         for (String line : lore) {
+            index++;
             if (line.equals("Already opened!") || line.equals("Can't open another chest!")) {
                 opened = true;
                 continue;
@@ -200,7 +207,7 @@ public final class DungeonChestValuer {
                 continue;
             }
             if (inContents) {
-                items.add(priceLine(line));
+                items.add(priceLine(line, tiers != null && index < tiers.size() ? tiers.get(index) : null));
                 continue;
             }
             if (line.equals("FREE")) {
@@ -253,7 +260,7 @@ public final class DungeonChestValuer {
      *  falls back to the button's "Contents" lore when no real reward stack is found. */
     public static ChestValue fromChestScreen(ChestType type, List<ItemStack> containerStacks) {
         ItemStack button = containerStacks.size() > CLAIM_BUTTON_SLOT ? containerStacks.get(CLAIM_BUTTON_SLOT) : ItemStack.EMPTY;
-        ChestValue fromButton = fromLore(type, -1, cleanLore(button));
+        ChestValue fromButton = fromLore(type, -1, cleanLore(button), loreTiers(button));
         List<PricedItem> items = new ArrayList<>();
         int limit = Math.min(41, containerStacks.size());
         for (int i = 0; i < limit; i++) {
@@ -355,8 +362,9 @@ public final class DungeonChestValuer {
             }
         } else if (id.equals("PET")) {
             try {
-                String type = JsonParser.parseString(tag.getStringOr("petInfo", "{}")).getAsJsonObject().get("type").getAsString();
-                id = "PET_" + type;
+                com.google.gson.JsonObject info = JsonParser.parseString(tag.getStringOr("petInfo", "{}")).getAsJsonObject();
+                return pricedPet(name, "PET_" + info.get("type").getAsString(),
+                        info.has("tier") ? info.get("tier").getAsString() : null, Math.max(1, stack.getCount()));
             } catch (Exception e) {
                 return new PricedItem(name, id, 1, null, false);
             }
@@ -369,6 +377,11 @@ public final class DungeonChestValuer {
 
     /** One lore reward line -> priced item. */
     static PricedItem priceLine(String rawLine) {
+        return priceLine(rawLine, null);
+    }
+
+    /** As {@link #priceLine(String)}; {@code tier} is the line's rarity (its name color), which prices a pet. */
+    static PricedItem priceLine(String rawLine, String tier) {
         String line = strip(rawLine).trim();
         Matcher essence = ESSENCE.matcher(line);
         if (essence.matches()) {
@@ -391,11 +404,11 @@ public final class DungeonChestValuer {
             id = RngItemNames.BY_NAME.get(line);
         }
         if (id != null) {
-            return priced(line, id, 1);
+            return id.startsWith("PET_") ? pricedPet(line, id, tier, 1) : priced(line, id, 1);
         }
         Matcher pet = PET.matcher(line);
         if (pet.matches()) {
-            return priced(line, "PET_" + snake(pet.group(1)), 1);
+            return pricedPet(line, "PET_" + snake(pet.group(1)), tier, 1);
         }
         int amount = 1;
         String name = line;
@@ -422,6 +435,55 @@ public final class DungeonChestValuer {
             id = name.toUpperCase(Locale.US).replace("'", "").replace(" -", "").replace(" ", "_");
         }
         return priced(line, id, Math.max(1, amount));
+    }
+
+    /** A pet at its own rarity's lowest BIN ({@code PET_<TYPE>_<TIER>}); any rarity's only when that one is not listed. */
+    private static PricedItem pricedPet(String name, String id, String tier, int amount) {
+        if (tier != null) {
+            String tiered = id + "_" + tier.toUpperCase(Locale.US);
+            Long p = price(name, tiered);
+            if (p != null) {
+                return new PricedItem(name, tiered, amount, p, false);
+            }
+        }
+        return priced(name, id, amount);
+    }
+
+    private static final Map<Integer, String> TIER_BY_COLOR = Map.of(
+            0xFFFFFF, "COMMON", 0x55FF55, "UNCOMMON", 0x5555FF, "RARE", 0xAA00AA, "EPIC", 0xFFAA00, "LEGENDARY",
+            0xFF55FF, "MYTHIC");
+    private static final String TIER_CODES = "fa956d";
+    private static final String[] TIERS = {"COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"};
+
+    /** Per lore line, the rarity of a "[Lvl N] Pet" line from its name's color, else null (parallel to cleanLore). */
+    public static List<String> loreTiers(ItemStack stack) {
+        List<String> out = new ArrayList<>();
+        ItemLore lore = stack == null ? null : stack.get(DataComponents.LORE);
+        if (lore == null) {
+            return out;
+        }
+        for (Component line : lore.lines()) {
+            out.add(strip(line.getString()).trim().startsWith("[Lvl ") ? nameTier(line) : null);
+        }
+        return out;
+    }
+
+    /** The rarity of the last colored text on {@code line}: a style color or a literal section-sign code. */
+    static String nameTier(Component line) {
+        String[] tier = {null};
+        line.visit((style, text) -> {
+            if (!text.isBlank()) {
+                int at = text.lastIndexOf('\u00a7');
+                int code = at >= 0 && at + 1 < text.length() ? TIER_CODES.indexOf(Character.toLowerCase(text.charAt(at + 1))) : -1;
+                String t = code >= 0 ? TIERS[code]
+                        : style.getColor() == null ? null : TIER_BY_COLOR.get(style.getColor().getValue());
+                if (t != null) {
+                    tier[0] = t;
+                }
+            }
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return tier[0];
     }
 
     private static PricedItem priced(String name, String id, int amount) {

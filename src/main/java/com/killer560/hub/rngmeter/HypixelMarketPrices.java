@@ -284,22 +284,30 @@ public final class HypixelMarketPrices {
             if (!auction.has("bin") || !auction.get("bin").getAsBoolean()) continue;
             String itemBytes = auction.has("item_bytes") ? auction.get("item_bytes").getAsString() : null;
             if (itemBytes == null) continue;
-            String id = extractItemId(itemBytes);
-            if (id == null) continue;
+            AhItem item = extractItem(itemBytes);
+            if (item == null) continue;
+            String id = item.id();
             // Rune and pet ids are synthesized from menu names, so they cannot be listed ahead; always kept (small).
             boolean alwaysWanted = id.startsWith("RUNE_") || id.startsWith("PET_");
             if (!alwaysWanted && !wantedIds.contains(id)) continue;
-            long price = auction.get("starting_bid").getAsLong();
+            long price = auction.get("starting_bid").getAsLong() / item.count(); // a stack listing: one item's price
             ahScanInFlight.merge(id, price, Math::min);
+            if (item.petTierId() != null) {
+                ahScanInFlight.merge(item.petTierId(), price, Math::min);
+            }
         }
+    }
+
+    /** One listing's item: its price id, for a pet also {@code PET_<TYPE>_<TIER>}, and the stack count. */
+    private record AhItem(String id, String petTierId, int count) {
     }
 
     /**
      * Decodes a base64 gzip NBT item_bytes blob into the item ID. {@link NbtIo#readCompressed} gunzips itself, so it
-     * must get the compressed bytes. Pets (id "PET") become {@code PET_<TYPE>} from petInfo, runes (id "RUNE")
-     * become {@code RUNE_<TYPE>_<LEVEL>}.
+     * must get the compressed bytes. Pets (id "PET") become {@code PET_<TYPE>} (any rarity) plus {@code PET_<TYPE>_<TIER>}
+     * from petInfo, runes (id "RUNE") become {@code RUNE_<TYPE>_<LEVEL>}.
      */
-    private static String extractItemId(String base64ItemBytes) {
+    private static AhItem extractItem(String base64ItemBytes) {
         try {
             byte[] compressed = Base64.getDecoder().decode(base64ItemBytes);
             CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(compressed), NbtAccounter.unlimitedHeap());
@@ -309,20 +317,22 @@ public final class HypixelMarketPrices {
             CompoundTag tag = item.getCompoundOrEmpty("tag");
             CompoundTag extraAttributes = tag.getCompoundOrEmpty("ExtraAttributes");
             String id = extraAttributes.getStringOr("id", null);
+            int count = Math.max(1, item.getByteOr("Count", (byte) 1));
             if ("PET".equals(id)) {
                 String petInfo = extraAttributes.getStringOr("petInfo", null);
                 if (petInfo == null) return null;
-                String type = JsonParser.parseString(petInfo).getAsJsonObject().get("type").getAsString();
-                return "PET_" + type;
+                JsonObject info = JsonParser.parseString(petInfo).getAsJsonObject();
+                String type = "PET_" + info.get("type").getAsString();
+                return new AhItem(type, info.has("tier") ? type + "_" + info.get("tier").getAsString() : null, count);
             }
             if ("RUNE".equals(id)) {
                 CompoundTag runes = extraAttributes.getCompoundOrEmpty("runes");
                 if (runes.isEmpty()) return null;
                 String runeType = runes.keySet().iterator().next();
                 int level = runes.getIntOr(runeType, 1);
-                return "RUNE_" + runeType + "_" + level;
+                return new AhItem("RUNE_" + runeType + "_" + level, null, count);
             }
-            return id;
+            return id == null ? null : new AhItem(id, null, count);
         } catch (Exception e) {
             return null;
         }
