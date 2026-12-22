@@ -12,7 +12,9 @@
      "Etherwarp Overlay gets a Line Width slider; Current Room Name and the Croesus Chests HUD get Text Shadow and Background switches; Terminal Solver colors on their stock amber and the P3 Status count follow the menu theme; the Storage Overlay rename box saves when you finish typing.",
      "AP3 and trap-room walks always take the faster plan (a plan that never jumps wins only a tie); a trap-room walk no longer throws away a re-plan that finishes early, and keeps stepping while your click holds the route for a tick; Auto Routes path pairs count Dungeon Breaker picks in the order the route runs, not by node number; /ap3 edit no longer turns an east or west node's box when you click through the Type grid; fewer repeated log lines while AP3 or Auto Routes wait.",
      "Auto Terminals: new Camera Drift switch (cheat, off by default) eases the camera a little toward where the last two clicks were heading, 4 degrees at most per terminal.",
-     "Auto Livid: stopping a run with Escape or the Emergency Cancel Key while it holds the Ice Spray Wand (or a Ragnarock it has not cast) puts back the item you were holding."
+     "Auto Livid: stopping a run with Escape or the Emergency Cancel Key while it holds the Ice Spray Wand (or a Ragnarock it has not cast) puts back the item you were holding.",
+     "Dungeon sim: starting a run again on a floor whose run already went (/simbuild run) restarts the countdown but keeps the live mobs already there, instead of placing every mob a second time.",
+     "Under the hood: five feature tests now prove their feature acted (Boulder Solver reread, Autopilot room value by route coverage, Hide Armor skull helmets, the 4.48 aura hold, a miniboss on a tile edge); nothing changes in game."
     ]
    }
   ]

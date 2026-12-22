@@ -26,6 +26,8 @@ public final class SimRun {
     private static boolean running;
     /** Whether the countdown has ever reached GO on this floor: a latch, unlike {@link #running}, which {@link #begin} resets. */
     private static boolean everStarted;
+    /** Live mobs went down at a GO on this floor: a later begin (/simbuild run, a test) restarts the clock, not the floor. */
+    private static boolean mobsPlaced;
     private static BlockPos entranceDoor;
 
     private SimRun() {
@@ -76,6 +78,7 @@ public final class SimRun {
         armed = false;
         running = false;
         everStarted = false;
+        mobsPlaced = false;
         ticksLeft = 0;
         lastSecondAnnounced = -1;
         entranceDoor = null;
@@ -117,8 +120,11 @@ public final class SimRun {
             // The whole gate, not just the one registered door.
             SimDoors.openEntranceGate(client, entranceDoor);
             ModChat.send("Sim", ModChat.text("GO"));
-            SimMobFloor.onGo(client);
-            SimLiveMobs.onRunStart(client);
+            if (!mobsPlaced) {
+                mobsPlaced = SimLiveMobs.isOn();
+                SimMobFloor.onGo(client);
+                SimLiveMobs.onRunStart(client);
+            }
         }
     }
 

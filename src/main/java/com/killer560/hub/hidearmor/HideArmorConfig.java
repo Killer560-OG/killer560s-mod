@@ -27,6 +27,8 @@ public final class HideArmorConfig {
     private static HideArmorConfig instance;
     /** Pieces skipped since launch; the testkit reads it to prove the hook acted. */
     public static volatile int rendersSkipped;
+    /** Worn player skulls skipped since launch (the armor layer is called for the head slot too, so it cannot tell). */
+    public static volatile int skullsSkipped;
 
     private boolean enabled = false;
     private boolean helmet = true;

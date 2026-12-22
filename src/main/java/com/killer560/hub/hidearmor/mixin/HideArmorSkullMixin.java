@@ -23,7 +23,7 @@ public abstract class HideArmorSkullMixin {
             LivingEntityRenderState state, float yRot, float xRot, CallbackInfo ci) {
         if (state.wornHeadType == SkullBlock.Types.PLAYER && state instanceof AvatarRenderState avatar
                 && HideArmorConfig.hides(avatar, EquipmentSlot.HEAD)) {
-            HideArmorConfig.rendersSkipped++;
+            HideArmorConfig.skullsSkipped++;
             ci.cancel();
         }
     }
