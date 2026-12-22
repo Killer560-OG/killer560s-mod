@@ -393,7 +393,7 @@ public final class RelayClient {
     private static final class Socket implements WebSocket.Listener {
 
         private final long gen;
-        private final StringBuilder buffer = new StringBuilder();
+        private final FrameBuffer frames = new FrameBuffer();
 
         /** Completed once {@link #connect} made this the live socket; the welcome can arrive earlier and must wait. */
         final CompletableFuture<Void> live = new CompletableFuture<>();
@@ -405,13 +405,11 @@ public final class RelayClient {
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            buffer.append(data);
-            if (!last) {
+            String text = frames.add(data, last);
+            if (text == null) {
                 webSocket.request(1);
                 return null;
             }
-            String text = buffer.toString();
-            buffer.setLength(0);
             // The next message is requested only after this one ran, which keeps order.
             live.thenRun(() -> {
                 if (gen == generation) {

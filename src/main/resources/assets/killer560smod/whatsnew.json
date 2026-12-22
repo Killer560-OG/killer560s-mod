@@ -7,7 +7,9 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Auto Sell no longer moves items into a player trade window (a partner named like \"Russell\" matched the sell title) or Legacy Trades; Experiments Click Protection only clears the echoed note from your cursor, never an item of your own; Croesus chest value, AutoCroesus and RNG Meter price an AH-only stackable per item instead of a whole stack's price, and a chest pet at its own rarity's lowest BIN instead of the cheapest of any rarity."
+     "Auto Sell no longer moves items into a player trade window (a partner named like \"Russell\" matched the sell title) or Legacy Trades; Experiments Click Protection only clears the echoed note from your cursor, never an item of your own; Croesus chest value, AutoCroesus and RNG Meter price an AH-only stackable per item instead of a whole stack's price, and a chest pet at its own rarity's lowest BIN instead of the cheapest of any rarity.",
+     "Security: importing a profile no longer adds command binds or shortcuts that would send chat or commands as you; they are held and listed under the profile's Review Binds button to take if wanted. Mod Chat strips invisible and text-direction characters, Kugou lyrics load over https, relay login signs a fixed-prefix message, and an oversized relay message is refused instead of filling memory.",
+     "Etherwarp Overlay gets a Line Width slider; Current Room Name and the Croesus Chests HUD get Text Shadow and Background switches; Terminal Solver colors on their stock amber and the P3 Status count follow the menu theme; the Storage Overlay rename box saves when you finish typing."
     ]
    }
   ]

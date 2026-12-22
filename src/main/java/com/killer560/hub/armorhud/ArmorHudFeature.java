@@ -8,7 +8,6 @@ import com.google.gson.JsonParser;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.GuiRects;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.storagesearch.StorageSearchNbtCodec;
@@ -423,23 +422,12 @@ public final class ArmorHudFeature {
     }
 
     /** HUD-editor and in-game element (movable and scalable; position in {@code HudConfig}). */
-    public static final class Element implements HudElement {
+    public static final class Element extends com.killer560.hub.hud.BasicHud {
 
         public static final Element INSTANCE = new Element();
 
-        @Override
-        public String id() {
-            return ELEMENT_ID;
-        }
-
-        @Override
-        public String displayName() {
-            return "Armor HUD";
-        }
-
-        @Override
-        public int defaultX() {
-            return 10;
+        private Element() {
+            super(ELEMENT_ID, "Armor HUD", 10, 120);
         }
 
         @Override

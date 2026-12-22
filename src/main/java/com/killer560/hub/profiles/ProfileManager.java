@@ -763,8 +763,10 @@ public final class ProfileManager {
         int unreadable = 0;
         long total = 0L;
         ProfileData.Meta meta = new ProfileData.Meta(1, null, null, null, false);
+        com.google.gson.JsonObject held = new com.google.gson.JsonObject();
         try {
             Files.createDirectories(dir);
+            Files.deleteIfExists(dir.resolve(HELD_BINDS_FILE));
             try (InputStream fis = Files.newInputStream(zipPath); ZipInputStream zis = new ZipInputStream(fis)) {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
@@ -817,7 +819,8 @@ public final class ProfileManager {
                             unreadable++;
                             continue;
                         }
-                        Files.write(dir.resolve(fileName), keepLiveImportLocked(fileName, bytes));
+                        Files.write(dir.resolve(fileName), holdNewCommandBinds(fileName,
+                                keepLiveImportLocked(fileName, bytes), held));
                         count++;
                     }
                 }
@@ -840,6 +843,9 @@ public final class ProfileManager {
                     }
                 }
             }
+            if (!held.isEmpty()) {
+                Files.writeString(dir.resolve(HELD_BINDS_FILE), held.toString(), StandardCharsets.UTF_8);
+            }
             StringBuilder msg = new StringBuilder("§a[Profiles] Imported " + count + " setting file(s)");
             if (data > 0) {
                 msg.append(" and ").append(data).append(" other file(s)");
@@ -848,7 +854,7 @@ public final class ProfileManager {
             if (meta.format() > 1) {
                 msg.append(" (made on ").append(meta.describe()).append(")");
             }
-            msg.append(". Load it from the Profiles tab to switch to it.");
+            msg.append(". Load it from the Profiles tab to switch to it.").append(heldNote(name));
             if (unreadable > 0) {
                 msg.append(" §e").append(unreadable).append(" damaged setting file(s) were skipped; those settings")
                         .append(" will use their defaults.");
@@ -930,6 +936,139 @@ public final class ProfileManager {
         }
         return new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(incoming)
                 .getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Chat Keybinds' file and its pre-merge Command Shortcuts file: rows that send chat or a command as him. */
+    private static final String BINDS_FILE = "killer560smod-commandkeybinds.json";
+    private static final String OLD_SHORTCUTS_FILE = "killer560smod-commandshortcuts.json";
+    /** In an imported profile's folder: the zip's command binds held back until he takes them (not a setting file). */
+    static final String HELD_BINDS_FILE = "held-command-binds.json";
+
+    /**
+     * An imported zip may not put text on his keys that sends chat or commands as him: when its binds or custom shortcuts
+     * carry any line his live ones do not, the profile gets his live rows and the zip's new rows go to {@code held}
+     * ("binds" / "custom") until he takes them from the Profiles tab. Bytes come back untouched otherwise.
+     */
+    private static byte[] holdNewCommandBinds(String fileName, byte[] bytes, com.google.gson.JsonObject held) {
+        boolean merged = fileName.equals(BINDS_FILE);
+        if (!merged && !fileName.equals(OLD_SHORTCUTS_FILE)) return bytes;
+        com.google.gson.JsonObject incoming;
+        try {
+            incoming = com.google.gson.JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (RuntimeException notAnObject) {
+            return bytes;
+        }
+        com.google.gson.JsonObject live = readJsonQuietly(ModPaths.config(BINDS_FILE));
+        com.google.gson.JsonArray liveBinds = array(live, "binds");
+        com.google.gson.JsonArray liveCustom = array(live == null ? null : objectOrNull(live, "shortcuts"), "custom");
+        Set<String> known = new java.util.HashSet<>();
+        lines(liveBinds, "text", known);
+        lines(liveCustom, "command", known);
+        com.google.gson.JsonObject shortcuts = merged ? objectOrNull(incoming, "shortcuts") : incoming;
+        int before = count(held);
+        holdNew(array(merged ? incoming : null, "binds"), "text", known, held, "binds");
+        holdNew(array(shortcuts, "custom"), "command", known, held, "custom");
+        if (count(held) == before) return bytes;
+        if (merged) incoming.add("binds", liveBinds.deepCopy());
+        if (shortcuts != null) shortcuts.add("custom", liveCustom.deepCopy());
+        return new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(incoming).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static void holdNew(com.google.gson.JsonArray rows, String field, Set<String> known,
+                                com.google.gson.JsonObject held, String into) {
+        for (com.google.gson.JsonElement el : rows) {
+            String line = lineOf(el, field);
+            if (line.isEmpty() || known.contains(line)) continue;
+            if (!held.has(into)) held.add(into, new com.google.gson.JsonArray());
+            held.getAsJsonArray(into).add(el.deepCopy());
+            known.add(line);
+        }
+    }
+
+    private static void lines(com.google.gson.JsonArray rows, String field, Set<String> into) {
+        for (com.google.gson.JsonElement el : rows) {
+            String line = lineOf(el, field);
+            if (!line.isEmpty()) into.add(line);
+        }
+    }
+
+    private static String lineOf(com.google.gson.JsonElement el, String field) {
+        if (el == null || !el.isJsonObject()) return "";
+        com.google.gson.JsonElement v = el.getAsJsonObject().get(field);
+        return v != null && v.isJsonPrimitive() ? v.getAsString().trim() : "";
+    }
+
+    private static int count(com.google.gson.JsonObject held) {
+        return array(held, "binds").size() + array(held, "custom").size();
+    }
+
+    private static com.google.gson.JsonArray array(com.google.gson.JsonObject o, String key) {
+        com.google.gson.JsonElement v = o == null ? null : o.get(key);
+        return v != null && v.isJsonArray() ? v.getAsJsonArray() : new com.google.gson.JsonArray();
+    }
+
+    private static com.google.gson.JsonObject objectOrNull(com.google.gson.JsonObject o, String key) {
+        com.google.gson.JsonElement v = o.get(key);
+        return v != null && v.isJsonObject() ? v.getAsJsonObject() : null;
+    }
+
+    private static com.google.gson.JsonObject readJsonQuietly(Path file) {
+        try {
+            if (!Files.isRegularFile(file)) return null;
+            com.google.gson.JsonElement el = com.google.gson.JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            return el.isJsonObject() ? el.getAsJsonObject() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The lines an imported profile's held binds would send, binds first; empty when none are held. */
+    public static List<String> heldBinds(String profile) {
+        List<String> out = new ArrayList<>();
+        com.google.gson.JsonObject held = readJsonQuietly(PROFILES_DIR.resolve(profile).resolve(HELD_BINDS_FILE));
+        for (com.google.gson.JsonElement el : array(held, "binds")) out.add(lineOf(el, "text"));
+        for (com.google.gson.JsonElement el : array(held, "custom")) out.add(lineOf(el, "command"));
+        out.removeIf(String::isEmpty);
+        return out;
+    }
+
+    private static String heldNote(String profile) {
+        List<String> lines = heldBinds(profile);
+        if (lines.isEmpty()) return "";
+        String shown = String.join(", ", lines.subList(0, Math.min(3, lines.size()))) + (lines.size() > 3 ? ", ..." : "");
+        return " §e" + lines.size() + " command bind(s) that would send chat or commands as you were NOT imported (" + shown
+                + "); the profile's Review Binds button lists them and can take them.";
+    }
+
+    /** Adds an imported profile's held binds to its Chat Keybinds (the live ones too when it is active) and forgets them. */
+    public static synchronized Result takeHeldBinds(String profile) {
+        Path dir = PROFILES_DIR.resolve(profile);
+        com.google.gson.JsonObject held = readJsonQuietly(dir.resolve(HELD_BINDS_FILE));
+        if (held == null || count(held) == 0) return new Result(false, "§c[Profiles] \"" + profile + "\" holds no command binds.");
+        boolean active = profile.equals(getActiveProfile());
+        Path target = active ? ModPaths.config(BINDS_FILE) : dir.resolve(BINDS_FILE);
+        com.google.gson.JsonObject file = readJsonQuietly(target);
+        if (file == null) file = new com.google.gson.JsonObject();
+        com.google.gson.JsonObject shortcuts = objectOrNull(file, "shortcuts");
+        if (shortcuts == null) {
+            shortcuts = new com.google.gson.JsonObject();
+            file.add("shortcuts", shortcuts);
+        }
+        com.google.gson.JsonArray binds = array(file, "binds");
+        com.google.gson.JsonArray custom = array(shortcuts, "custom");
+        binds.addAll(array(held, "binds"));
+        custom.addAll(array(held, "custom"));
+        file.add("binds", binds);
+        shortcuts.add("custom", custom);
+        try {
+            Files.writeString(ModPaths.forWrite(target),
+                    new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(file), StandardCharsets.UTF_8);
+            Files.deleteIfExists(dir.resolve(HELD_BINDS_FILE));
+        } catch (IOException e) {
+            return new Result(false, "§cCould not take the binds: " + e.getMessage());
+        }
+        if (active) runOnClientThread(ProfileManager::reloadAllConfigs);
+        return new Result(true, "§a[Profiles] Took " + count(held) + " command bind(s) into \"" + profile + "\".");
     }
 
     /** The most a single setting file (or the stamp) in an imported zip may be: they are small JSON, held in memory. */
@@ -1026,7 +1165,7 @@ public final class ProfileManager {
                 continue;
             }
             messages.add(result.success()
-                    ? "§a[Profiles] Imported \"" + file + "\" as profile \"" + name + "\"."
+                    ? "§a[Profiles] Imported \"" + file + "\" as profile \"" + name + "\"." + heldNote(name)
                     : result.message());
         }
         return messages;

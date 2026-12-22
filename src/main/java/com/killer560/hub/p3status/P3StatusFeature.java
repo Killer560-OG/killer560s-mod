@@ -221,7 +221,7 @@ public final class P3StatusFeature {
         return Component.empty()
                 .append(Component.literal(name).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(nameRgb))))
                 .append(Component.literal(" " + label + " " + cur + "/" + tot)
-                        .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COUNT_RGB))));
+                        .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(com.killer560.hub.gui.ThemeAccent.light(TITLE_COUNT_RGB) & 0xFFFFFF))));
     }
 
     private static void bigTitle(String text) {

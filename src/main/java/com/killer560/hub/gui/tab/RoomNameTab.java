@@ -25,6 +25,7 @@ public class RoomNameTab extends BaseTab {
                         cfg.setRoomColor(c);
                         cfg.save();
                     }));
+            hudTextRows(widgets, "room_name", "", true, contentX, contentWidth);
         }
         return widgets;
     }

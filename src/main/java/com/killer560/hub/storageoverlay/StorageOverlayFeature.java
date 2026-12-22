@@ -658,7 +658,7 @@ public final class StorageOverlayFeature {
     private static EditBox renamingBox = null;
     private static AbstractContainerScreen<?> renamingScreen = null;
 
-    /** Starts an inline rename of {@code key} with a vanilla {@link EditBox} over the label; commits any rename in progress first. */
+    /** Starts an inline rename of {@code key} with a text box over the label; commits any rename in progress first. */
     private static void startRename(AbstractContainerScreen<?> screen, String key) {
         commitRename();
         int[] label = lastLabelBounds.get(key);
@@ -668,7 +668,11 @@ public final class StorageOverlayFeature {
         int screenY = lastPos[1] + (int) ((label[1] - scrollOffset) * lastScale);
         int screenW = Math.max(40, (int) (label[2] * lastScale));
         int screenH = Math.max(12, (int) (label[3] * lastScale));
-        EditBox box = new EditBox(Minecraft.getInstance().font, screenX, screenY, screenW, screenH, Component.empty());
+        com.killer560.hub.gui.CommitEditBox box = new com.killer560.hub.gui.CommitEditBox(Minecraft.getInstance().font,
+                screenX, screenY, screenW, screenH, Component.empty());
+        box.appliesOnFinish(() -> {
+            if (renamingBox == box) commitRename(); // a stale apply of an earlier box must not end the next rename
+        });
         box.setMaxLength(48);
         box.setBordered(true);
         String prefix = accountProfilePrefix();

@@ -670,5 +670,10 @@ public final class TerminalSolverConfig {
         return true;
     }
 
-    public static int color(OverlayColor key) { return getInstance().getOverlayColor(key); }
+    /** As drawn: a color still on its stock amber follows the menu theme. */
+    public static int color(OverlayColor key) {
+        int c = getInstance().getOverlayColor(key);
+        int amber = OverlayColor.PANES.defaultArgb();
+        return key.defaultArgb() == amber ? com.killer560.hub.gui.ThemeAccent.orDefault(c, amber) : c;
+    }
 }

@@ -46,6 +46,9 @@ public final class EtherwarpOverlayConfig {
     private boolean showWhenFailed = true;
     /** Traces the target block's exact shape instead of its box. */
     private boolean preciseOutline = false;
+    public static final float MIN_LINE_WIDTH = 1f;
+    public static final float MAX_LINE_WIDTH = 6f;
+    private float lineWidth = 2f;
     /** Draws the box through blocks in front of it, so the whole target block shows. */
     private boolean showThroughBlocks = false;
     /** Moves the crosshair onto the spot the server's etherwarp ray meets. */
@@ -81,6 +84,7 @@ public final class EtherwarpOverlayConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
             cfg.showWhenFailed = ConfigJson.getBool(obj, "showWhenFailed", cfg.showWhenFailed);
             cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
+            cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", cfg.lineWidth));
             cfg.showThroughBlocks = ConfigJson.getBool(obj, "showThroughBlocks", cfg.showThroughBlocks);
             cfg.serverCrosshair = ConfigJson.getBool(obj, "serverCrosshair", cfg.serverCrosshair);
             cfg.steadyCheck = ConfigJson.getBool(obj, "steadyCheck", cfg.steadyCheck);
@@ -99,6 +103,7 @@ public final class EtherwarpOverlayConfig {
         obj.addProperty("enabled", enabled);
         obj.addProperty("showWhenFailed", showWhenFailed);
         obj.addProperty("preciseOutline", preciseOutline);
+        obj.addProperty("lineWidth", lineWidth);
         obj.addProperty("showThroughBlocks", showThroughBlocks);
         obj.addProperty("serverCrosshair", serverCrosshair);
         obj.addProperty("steadyCheck", steadyCheck);
@@ -163,6 +168,14 @@ public final class EtherwarpOverlayConfig {
 
     public void setPreciseOutline(boolean preciseOutline) {
         this.preciseOutline = preciseOutline;
+    }
+
+    public float getLineWidth() {
+        return lineWidth;
+    }
+
+    public void setLineWidth(float width) {
+        this.lineWidth = Float.isFinite(width) ? Math.max(MIN_LINE_WIDTH, Math.min(MAX_LINE_WIDTH, width)) : 2f;
     }
 
     public Style getStyle() {

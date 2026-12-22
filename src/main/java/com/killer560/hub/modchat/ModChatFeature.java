@@ -95,16 +95,18 @@ public final class ModChatFeature {
     /** Longest line sent or shown; the relay cuts at the same length. */
     static final int MAX_TEXT = 256;
 
-    /** Received text made safe to print: capped, and without section signs or control characters (formatting injection,
-     *  fake line breaks). */
+    /** Received text made safe to print: capped, without section signs, control characters (fake line breaks) or format
+     *  characters (bidi overrides and zero-width ones that reverse or hide text). */
     static String clean(String s, int max) {
         if (s == null) return "";
         int n = Math.min(s.length(), max);
         StringBuilder out = new StringBuilder(n);
-        for (int i = 0; i < n; i++) {
-            char c = s.charAt(i);
-            if (c >= 0x20 && c != 0x7F && c != '§') {
-                out.append(c);
+        for (int i = 0; i < n; ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            int type = Character.getType(cp);
+            if (cp != '§' && type != Character.CONTROL && type != Character.FORMAT) {
+                out.appendCodePoint(cp);
             }
         }
         return out.toString();

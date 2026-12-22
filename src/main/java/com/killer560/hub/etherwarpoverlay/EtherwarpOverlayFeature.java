@@ -187,6 +187,7 @@ public final class EtherwarpOverlayFeature {
         // exception escape into the frame.
         try {
             float[] c = WorldRenderUtils.argbToFloats(etherPos.succeeded() ? cfg.getSafeColor() : cfg.getFailedColor());
+            final float lw = cfg.getLineWidth();
             final boolean thru = cfg.isShowThroughBlocks();
             EtherwarpOverlayConfig.Style style = cfg.getStyle();
             float fillAlpha = style == EtherwarpOverlayConfig.Style.FILLED ? c[3] : c[3] * 0.5f;
@@ -198,7 +199,7 @@ public final class EtherwarpOverlayFeature {
             if (precise != null) {
                 scale = (float) (1 - TOWARDS_CAMERA);
                 fill = (pose, buf) -> precise.drawFill(pose.pose(), buf, c[0], c[1], c[2], fillAlpha);
-                lines = (pose, buf) -> precise.drawLines(pose, buf, c[0], c[1], c[2], 1f, 2f);
+                lines = (pose, buf) -> precise.drawLines(pose, buf, c[0], c[1], c[2], 1f, lw);
             } else {
                 List<AABB> shapeBoxes = realBoxesFor(client.level, etherPos.pos());
                 List<AABB> boxes = new ArrayList<>(shapeBoxes.size());
@@ -209,7 +210,7 @@ public final class EtherwarpOverlayFeature {
                 List<float[]> edges = shapeBoxes.size() > 1 ? outlineEdgesFor(client.level, etherPos.pos(), cam) : null;
                 fill = (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.filledBoxVertices(pose, buf, b, c[0], c[1], c[2], fillAlpha));
                 // Only the edges of the faces turned toward him: back edges would show through a stair's open corner.
-                lines = (pose, buf) -> outline(pose, buf, boxes, edges, cam, c);
+                lines = (pose, buf) -> outline(pose, buf, boxes, edges, cam, c, lw);
             }
             if (style != EtherwarpOverlayConfig.Style.OUTLINE) {
                 submit(context, cam, scale, com.killer560.hub.util.EspTypes.fill(thru), fill);
@@ -247,9 +248,9 @@ public final class EtherwarpOverlayFeature {
     }
 
     private static void outline(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buf, List<AABB> boxes,
-                                List<float[]> edges, Vec3 cam, float[] c) {
+                                List<float[]> edges, Vec3 cam, float[] c, float lw) {
         if (edges == null) {
-            boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f));
+            boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, lw));
             return;
         }
         float k = (float) (1 - TOWARDS_CAMERA);
@@ -258,8 +259,8 @@ public final class EtherwarpOverlayFeature {
             float sx = cx + (e[0] - cx) * k, sy = cy + (e[1] - cy) * k, sz = cz + (e[2] - cz) * k;
             float ex = cx + (e[3] - cx) * k, ey = cy + (e[4] - cy) * k, ez = cz + (e[5] - cz) * k;
             float dx = ex - sx, dy = ey - sy, dz = ez - sz;
-            buf.addVertex(pose, sx, sy, sz).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(2f);
-            buf.addVertex(pose, ex, ey, ez).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(2f);
+            buf.addVertex(pose, sx, sy, sz).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(lw);
+            buf.addVertex(pose, ex, ey, ez).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(lw);
         }
     }
 

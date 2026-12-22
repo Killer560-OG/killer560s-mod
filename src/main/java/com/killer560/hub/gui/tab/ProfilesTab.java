@@ -31,6 +31,8 @@ public class ProfilesTab extends BaseTab {
     /** The profile whose Rename was pressed and is being edited in place on its card, and the text typed so far. */
     private static String renaming;
     private static String renameText = "";
+    /** The profile whose held command binds were listed; a second click within ARM_MS takes them. */
+    private static String armedBinds;
     /** How long a "Confirm" stays armed: past it (or on coming back to the page later) Delete asks again. */
     private static final long ARM_MS = 10_000L;
 
@@ -217,6 +219,24 @@ public class ProfilesTab extends BaseTab {
                         renameText = profile;
                         requestRebuild.run();
                     }).bounds(b0, cy + 20, 54, 12).build());
+            // An imported profile's command binds wait here: the first click lists them, the second takes them.
+            List<String> held = ProfileManager.heldBinds(profile);
+            if (!held.isEmpty()) {
+                boolean bindsArmed = profile.equals(armedBinds) && System.currentTimeMillis() - armedAt <= ARM_MS;
+                widgets.add(SettingsButtonWidget.builder(Component.literal((bindsArmed ? "Take " : "Review ") + held.size() + " Binds"), btn -> {
+                            if (!profile.equals(armedBinds) || System.currentTimeMillis() - armedAt > ARM_MS) {
+                                armedBinds = profile;
+                                armedAt = System.currentTimeMillis();
+                                ModOverlayMessage.show("§e[Profiles] Held binds (each sends this as you): §f" + String.join(" §7|§f ", held)
+                                        + " §e- click again to take them.", 9000);
+                                requestRebuild.run();
+                                return;
+                            }
+                            armedBinds = null;
+                            ModOverlayMessage.show(ProfileManager.takeHeldBinds(profile).message(), 4000);
+                            requestRebuild.run();
+                        }).bounds(cx + cw - 8 - 96, cy + 20, 96, 12).danger(bindsArmed).build());
+            }
         }
         return widgets;
     }

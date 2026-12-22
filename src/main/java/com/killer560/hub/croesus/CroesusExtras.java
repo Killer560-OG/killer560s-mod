@@ -290,7 +290,7 @@ public final class CroesusExtras {
             Minecraft client = Minecraft.getInstance();
             int ty = y;
             for (String line : lines) {
-                graphics.text(client.font, line, x, ty, 0xFFFFFFFF, true);
+                graphics.text(client.font, line, x, ty, 0xFFFFFFFF, com.killer560.hub.hud.HudTextStyle.shadow(id(), true));
                 ty += com.killer560.hub.hud.HudText.ROW;
             }
         }

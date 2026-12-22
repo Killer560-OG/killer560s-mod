@@ -79,6 +79,7 @@ public final class RelayAuth {
                     }
                     String value = string(response.body(), "challenge");
                     if (value == null) throw new RelayAuthException("relay sent no challenge");
+                    if (!CHALLENGE_SHAPE.matcher(value).matches()) throw new RelayAuthException("relay sent a malformed challenge");
                     return value;
                 });
 
@@ -130,12 +131,18 @@ public final class RelayAuth {
         return json.toString();
     }
 
-    /** SHA256withRSA over the challenge's UTF-8 bytes. */
+    /** The relay's challenge: base64url body, a dot, base64url HMAC. Anything else is never signed. */
+    private static final java.util.regex.Pattern CHALLENGE_SHAPE =
+            java.util.regex.Pattern.compile("[A-Za-z0-9_-]{16,512}\\.[A-Za-z0-9_-]{16,128}");
+    /** Signed before the challenge so the chat-signing key never signs bytes the relay alone chose. */
+    static final String AUTH_PREFIX = "killer560smod-relay-auth-v1\n";
+
+    /** SHA256withRSA over the UTF-8 bytes of AUTH_PREFIX + challenge. */
     private static String sign(PrivateKey privateKey, String challenge) {
         try {
             Signature signature = Signature.getInstance("SHA256withRSA");
             signature.initSign(privateKey);
-            signature.update(challenge.getBytes(StandardCharsets.UTF_8));
+            signature.update((AUTH_PREFIX + challenge).getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(signature.sign());
         } catch (Exception e) {
             throw new RelayAuthException("couldn't sign the relay challenge (" + e.getClass().getSimpleName() + ")");

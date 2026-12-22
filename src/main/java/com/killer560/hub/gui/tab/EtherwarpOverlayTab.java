@@ -47,6 +47,13 @@ public class EtherwarpOverlayTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
+        float span = EtherwarpOverlayConfig.MAX_LINE_WIDTH - EtherwarpOverlayConfig.MIN_LINE_WIDTH;
+        widgets.add(normSlider(contentX, y, contentWidth, 18,
+                () -> String.format(java.util.Locale.US, "Line Width: %.1f", cfg.getLineWidth()),
+                (cfg.getLineWidth() - EtherwarpOverlayConfig.MIN_LINE_WIDTH) / span,
+                v -> cfg.setLineWidth(Math.round((EtherwarpOverlayConfig.MIN_LINE_WIDTH + (float) v * span) * 2f) / 2f), cfg::save));
+        y += 22;
+
         widgets.add(onOffButton("Show Through Blocks", cfg::isShowThroughBlocks, cfg::setShowThroughBlocks, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;

@@ -68,7 +68,7 @@ public final class RoomNameHud extends BasicHud {
     public void render(GuiGraphicsExtractor graphics, int x, int y) {
         String s = line();
         if (!s.isEmpty()) {
-            graphics.text(Minecraft.getInstance().font, s, x, y, DungeonQolConfig.getInstance().getRoomColor(), true);
+            graphics.text(Minecraft.getInstance().font, s, x, y, DungeonQolConfig.getInstance().getRoomColor(), com.killer560.hub.hud.HudTextStyle.shadow(id(), true));
             HudSeen.markDrawn(id());
         }
     }

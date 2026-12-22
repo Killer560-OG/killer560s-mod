@@ -130,7 +130,7 @@ public class CroesusTab extends BaseTab {
                     saveOnRelease(() -> c.save());
                 }
             });
-            y += 20;
+            y = hudTextRows(widgets, com.killer560.hub.croesus.CroesusExtras.ChestCountHudElement.ID, "", true, contentX, contentWidth);
         }
         y += 4;
 
