@@ -15,7 +15,10 @@
      "Auto Livid: stopping a run with Escape or the Emergency Cancel Key while it holds the Ice Spray Wand (or a Ragnarock it has not cast) puts back the item you were holding.",
      "Dungeon sim: starting a run again on a floor whose run already went (/simbuild run) restarts the countdown but keeps the live mobs already there, instead of placing every mob a second time.",
      "Under the hood: five feature tests now prove their feature acted (Boulder Solver reread, Autopilot room value by route coverage, Hide Armor skull helmets, the 4.48 aura hold, a miniboss on a tile edge); nothing changes in game.",
-     "Mod Chat's keep-alive no longer wakes the relay's chat room, so an idle connection costs the relay nothing."
+     "Mod Chat's keep-alive no longer wakes the relay's chat room, so an idle connection costs the relay nothing.",
+     "Auto Melody's Harp no longer writes Started and Stopped lines in chat each time a song opens and closes.",
+     "Auto Clear: planning where to stand in a big room no longer stalls a frame. Dungeons Autopilot in Party mode no longer plans crypt trips the crypt bonus no longer pays for once the secret need is met.",
+     "Online Now screen (/online): Refresh and Done sit inside the page, every place has an item symbol next to its name, the page is as tall as its list (it scrolls past 10 places), long names are cut and counts line up, and the page and its buttons follow your menu theme; the F7 Boss chooser, Sim Multiplayer and the Sim \"session ended\" page get the same themed buttons and fit small windows."
     ]
    }
   ]

@@ -305,7 +305,25 @@ public final class AutopilotPlanner {
             cryptTrips += c.kind() == Kind.CRYPT ? 1 : 0;
         }
         if (party && chosen.isEmpty()) {
-            chosen.addAll(withoutGoBacks(secrets));   // the need is met: Party keeps going for the spare ones
+            // The need is met: Party keeps going for the spare ones, crypt trips only for what the bonus still pays.
+            List<Candidate> spare = withoutGoBacks(secrets);
+            int open = cryptsLeft;
+            for (Candidate c : spare) {
+                if (c.kind() != Kind.CRYPT) {
+                    chosen.add(c);
+                    open = cryptsLeft == Integer.MAX_VALUE ? open : open - c.crypts();
+                }
+            }
+            for (Candidate c : spare) {
+                if (c.kind() == Kind.CRYPT) {
+                    int paid = cryptsLeft == Integer.MAX_VALUE ? c.crypts() : Math.min(c.crypts(), Math.max(0, open));
+                    open -= cryptsLeft == Integer.MAX_VALUE ? 0 : paid;
+                    Candidate k = paid == c.crypts() ? c : c.withCrypts(paid);
+                    if (k.gain() > 1e-9) {
+                        chosen.add(k);
+                    }
+                }
+            }
         }
         needed.addAll(chosen);
         if (party && clearBeforeSecret) {
@@ -925,7 +943,8 @@ public final class AutopilotPlanner {
             return Double.NaN;
         }
         double total = 0.0;
-        java.util.Set<Candidate> counted = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        // By kind and room, not identity: the tour may hold a withCrypts copy of a ranked candidate.
+        java.util.Set<String> counted = new java.util.HashSet<>();
         String prev = null;
         for (Candidate k : c.tour()) {
             double from = travel == null ? 0.0 : Math.max(0.0, travel.fromHere(k.room()));
@@ -933,10 +952,10 @@ public final class AutopilotPlanner {
             double trip = prev == null || travel == null ? from : Math.max(0.0, travel.between(prev, k.room()));
             total += trip + work;
             prev = k.room();
-            counted.add(k);
+            counted.add(k.kind() + "|" + k.room() + "|" + k.goBack());
         }
         for (Candidate k : c.ranked()) {
-            if (!counted.contains(k) && k.kind() != Kind.KEY && k.gain() > 0) {
+            if (!counted.contains(k.kind() + "|" + k.room() + "|" + k.goBack()) && k.kind() != Kind.KEY && k.gain() > 0) {
                 total += Math.max(0.0, k.seconds());
             }
         }

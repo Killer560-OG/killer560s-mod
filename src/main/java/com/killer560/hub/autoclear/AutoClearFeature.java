@@ -7562,10 +7562,12 @@ public final class AutoClearFeature {
     private static long[] coverAllKeys = new long[0];
     private static long[] coverAllMasks = new long[0];
     private static int[] coverAllMobIds = new int[0];
-    /** RepositionPlanner budget on the client thread; a plan that runs out is finished on the way-out pool. */
-    static final long COVER_PLAN_NANOS = 3_000_000L;
+    /** Game-thread budget for the candidate scan and the plan together; what runs out is finished on the way-out pool. */
+    static final long COVER_GAME_NANOS = 3_000_000L;
+    static final long COVER_SCAN_NANOS = 1_500_000L;
     static final long COVER_REFINE_NANOS = 20_000_000L;
-    private record Refined(int gen, RepositionPlanner.Plan plan) {
+    /** An off-thread plan; keys/masks non-null when it scanned the candidates again (the game thread's scan was cut). */
+    private record Refined(int gen, long[] keys, long[] masks, RepositionPlanner.Plan plan, int reachable, int nearest) {
     }
     private static volatile Refined refined = null;
     /** At most this many blocks are tried (nearest him first) for one that a single warp from here lands on. */
@@ -7697,10 +7699,18 @@ public final class AutoClearFeature {
         Refined r = refined;
         if (r != null) {
             refined = null;
-            if (r.gen() == coverGen && r.plan().spots().length < coverSpots.size()) {
+            if (r.gen() == coverGen && r.plan() != null
+                    && (r.keys() != null || r.plan().spots().length < coverSpots.size())) {
+                if (r.keys() != null) {
+                    coverAllKeys = r.keys();
+                    coverAllMasks = r.masks();
+                }
                 takePlan(r.plan());
-                LOGGER.info("[AutoClear] reposition plan for {} finished off-thread: {} block(s): {}", roomName,
-                        coverSpots.size(), describePlan(coverSpots, coverMobs));
+                LOGGER.info(String.format(Locale.US, "[AutoClear] reposition plan for %s finished off-thread: %d block(s)"
+                                + " reach all %d reachable starred mob(s)%s (nearest mob first would take %d); %d candidate"
+                                + " block(s): %s", roomName, coverSpots.size(), r.reachable(), r.plan().exact()
+                                ? ", fewest proved" : "", r.nearest(), coverAllKeys.length,
+                        describePlan(coverSpots, coverMobs)));
             }
         }
         List<Entity> list = mobs.size() > 63 ? mobs.subList(0, 63) : mobs;
@@ -7721,8 +7731,14 @@ public final class AutoClearFeature {
         coverKey = key.toString();
         coverAge = 0;
         long t0 = System.nanoTime();
-        Cover cover = cover(list, weapon, layout, room);
-        List<Long> keys = cover.keys();
+        List<AABB> boxes = new java.util.ArrayList<>(list.size());
+        for (Entity e : list) {
+            boxes.add(e.getBoundingBox());
+        }
+        net.minecraft.world.level.Level level = client.level;
+        double batRange = usefulBatRange();
+        Cover cover = cover(level, boxes, weapon, layout, room, noExitStands, batRange, t0 + COVER_SCAN_NANOS);
+        long[] keys = cover.keys();
         long[] covers = cover.covers();
         double[][] spots = cover.spots();
         double[] from = {player.getX(), player.getY(), player.getZ()};
@@ -7732,31 +7748,39 @@ public final class AutoClearFeature {
             mobAt[j] = new double[]{list.get(j).getX(), list.get(j).getY(), list.get(j).getZ()};
             mobIds[j] = list.get(j).getId();
         }
-        long[] allKeys = new long[keys.size()];
-        for (int i = 0; i < allKeys.length; i++) {
-            allKeys[i] = keys.get(i);
-        }
-        coverAllKeys = allKeys;
+        coverAllKeys = keys;
         coverAllMasks = covers;
         coverAllMobIds = mobIds;
         long[] trimmed = cover.trimmed();
         int n = cover.reachable();
-        RepositionPlanner.Plan plan = RepositionPlanner.plan(trimmed, n, spots, from, COVER_PLAN_NANOS);
+        RepositionPlanner.Plan plan = RepositionPlanner.plan(trimmed, n, spots, from,
+                Math.max(300_000L, COVER_GAME_NANOS - (System.nanoTime() - t0)));
         takePlan(plan);
-        if (plan != null && !plan.exact()) {
-            int gen = coverGen;
+        int gen = coverGen;
+        if (cover.partial()) {
+            Set<BlockPos> noExit = new HashSet<>(noExitStands);
             ExitPool.POOL.execute(() -> {
-                RepositionPlanner.Plan full = RepositionPlanner.plan(trimmed, n, spots, from, COVER_REFINE_NANOS);
-                if (full != null) {
-                    refined = new Refined(gen, full);
+                try {
+                    Cover all = cover(level, boxes, weapon, layout, room, noExit, batRange, Long.MAX_VALUE);
+                    refined = new Refined(gen, all.keys(), all.covers(), all.reachable() == 0 ? null
+                            : RepositionPlanner.plan(all.trimmed(), all.reachable(), all.spots(), from, COVER_REFINE_NANOS),
+                            all.reachable(), RepositionPlanner.nearestMobFirst(all.covers(), boxes.size(), all.spots(),
+                                    mobAt, from));
+                } catch (RuntimeException ex) {
+                    LOGGER.warn("[AutoClear] reposition scan off-thread failed: {}", ex.toString());
                 }
             });
+        } else if (plan != null && !plan.exact()) {
+            int nearest = RepositionPlanner.nearestMobFirst(covers, list.size(), spots, mobAt, from);
+            ExitPool.POOL.execute(() -> refined = new Refined(gen, null, null,
+                    RepositionPlanner.plan(trimmed, n, spots, from, COVER_REFINE_NANOS), n, nearest));
         }
         int old = RepositionPlanner.nearestMobFirst(covers, list.size(), spots, mobAt, from);
         LOGGER.info(String.format(Locale.US, "[AutoClear] reposition plan for %s: %d block(s) reach all %d reachable starred"
-                        + " mob(s)%s (nearest mob first would take %d); %d candidate block(s), %.1f ms: %s", roomName,
+                        + " mob(s)%s (nearest mob first would take %d); %d candidate block(s)%s, %.1f ms: %s", roomName,
                 coverSpots.size(), n, plan != null && plan.exact() ? ", fewest proved" : "", old, covers.length,
-                (System.nanoTime() - t0) / 1e6, describePlan(coverSpots, coverMobs)));
+                cover.partial() ? " (scan cut; rest off-thread)" : "", (System.nanoTime() - t0) / 1e6,
+                describePlan(coverSpots, coverMobs)));
     }
 
     /** Makes {@code plan} (indexes into coverAllKeys) the room's plan; a new generation either way. */
@@ -7785,7 +7809,7 @@ public final class AutoClearFeature {
      * it reaches ({@code covers}, bit j = mob j), their feet positions, and the masks renumbered over only the mobs some
      * block reaches ({@code trimmed}, {@code reachable} of them) - what {@link RepositionPlanner} plans over.
      */
-    private record Cover(List<Long> keys, long[] covers, double[][] spots, long[] trimmed, int reachable) {
+    private record Cover(long[] keys, long[] covers, double[][] spots, long[] trimmed, int reachable, boolean partial) {
     }
 
     // ---- stand blocks within the bat's real reach (autoclear-speed-1020; his study: trips were planned only onto blocks
@@ -7797,13 +7821,13 @@ public final class AutoClearFeature {
     static final int SCEPTRE_STAND_STEP = 3;
 
     /** The mobs of {@code list} the weapon reaches with his feet at {@code feet} (bit j = mob j). */
-    private static long reachMask(AutoClearConfig.Weapon weapon, Vec3 feet, List<Entity> list) {
+    private static long reachMask(net.minecraft.world.level.Level level, AutoClearConfig.Weapon weapon, Vec3 feet,
+                                  List<AABB> list, double batRange) {
         long m = 0;
-        net.minecraft.world.level.Level level = Minecraft.getInstance().level;
         for (int j = 0; j < list.size(); j++) {
-            AABB box = list.get(j).getBoundingBox();
+            AABB box = list.get(j);
             boolean hit = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE && level != null
-                    ? WeaponReach.sceptreReachesFrom(level, feet, box, usefulBatRange()) : reaches(weapon, feet, box);
+                    ? WeaponReach.sceptreReachesFrom(level, feet, box, batRange) : reaches(weapon, feet, box);
             if (hit) {
                 m |= 1L << j;
             }
@@ -7817,21 +7841,26 @@ public final class AutoClearFeature {
      * mobs a straight bat from its standing eye reaches ({@link WeaponReach#sceptreReachesFrom}) - so the plan can take one
      * block that shoots across the room instead of a block beside each mob.
      */
-    private static void sceptreStands(List<Entity> list, DungeonLayout layout, int room, java.util.Map<Long, Long> masks) {
-        net.minecraft.world.level.Level level = Minecraft.getInstance().level;
+    /** @return false when {@code deadline} cut the scan short */
+    private static boolean sceptreStands(net.minecraft.world.level.Level level, List<AABB> list, DungeonLayout layout,
+                                         int room, java.util.Map<Long, Long> masks, Set<BlockPos> noExit, double batRange,
+                                         long deadline) {
         if (level == null) {
-            return;
+            return true;
         }
         Set<Long> columns = new HashSet<>();
-        for (Entity mob : list) {
-            int mx = Mth.floor(mob.getX());
-            int my = Mth.floor(mob.getY());
-            int mz = Mth.floor(mob.getZ());
+        for (AABB mob : list) {
+            int mx = Mth.floor((mob.minX + mob.maxX) / 2);
+            int my = Mth.floor(mob.minY);
+            int mz = Mth.floor((mob.minZ + mob.maxZ) / 2);
             // Snapped to the grid, so the columns round two mobs are the same columns.
             int x0 = Math.floorDiv(mx - SCEPTRE_STAND_RADIUS, SCEPTRE_STAND_STEP) * SCEPTRE_STAND_STEP;
             int z0 = Math.floorDiv(mz - SCEPTRE_STAND_RADIUS, SCEPTRE_STAND_STEP) * SCEPTRE_STAND_STEP;
             for (int x = x0; x <= mx + SCEPTRE_STAND_RADIUS; x += SCEPTRE_STAND_STEP) {
                 for (int z = z0; z <= mz + SCEPTRE_STAND_RADIUS; z += SCEPTRE_STAND_STEP) {
+                    if (System.nanoTime() > deadline) {
+                        return false;
+                    }
                     if (layout.roomAtWorld(x + 0.5, z + 0.5) != room) {
                         continue;
                     }
@@ -7841,11 +7870,11 @@ public final class AutoClearFeature {
                         if (masks.containsKey(k) || !columns.add(k)) {
                             continue;
                         }
-                        if (!TeleportUtils.etherwarpable(pos) || noExitStands.contains(pos)) {
+                        if (!TeleportUtils.etherwarpable(pos) || noExit.contains(pos)) {
                             continue;
                         }
                         Vec3 feet = new Vec3(x + 0.5, y + 1.0, z + 0.5);
-                        long m = reachMask(AutoClearConfig.Weapon.SPIRIT_SCEPTRE, feet, list);
+                        long m = reachMask(level, AutoClearConfig.Weapon.SPIRIT_SCEPTRE, feet, list, batRange);
                         if (m != 0) {
                             masks.put(k, m);
                         }
@@ -7853,15 +7882,22 @@ public final class AutoClearFeature {
                 }
             }
         }
+        return true;
     }
 
-    private static Cover cover(List<Entity> list, AutoClearConfig.Weapon weapon, DungeonLayout layout, int room) {
+    /**
+     * Any thread: reads only {@code level}'s blocks and the given boxes. Past {@code deadline} the scan stops and the
+     * result is {@code partial} (what was found so far).
+     */
+    private static Cover cover(net.minecraft.world.level.Level level, List<AABB> list, AutoClearConfig.Weapon weapon,
+                               DungeonLayout layout, int room, Set<BlockPos> noExit, double batRange, long deadline) {
         java.util.Map<Long, Long> masks = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < list.size(); i++) {
-            AABB box = list.get(i).getBoundingBox();
+        boolean partial = false;
+        for (int i = 0; i < list.size() && !partial; i++) {
+            AABB box = list.get(i);
             BlockPos base = BlockPos.containing(box.getCenter());
-            for (int dx = -5; dx <= 5; dx++) {
-                for (int dz = -5; dz <= 5; dz++) {
+            for (int dx = -5; dx <= 5 && !partial; dx++) {
+                for (int dz = -5; dz <= 5 && !(partial = System.nanoTime() > deadline); dz++) {
                     // Every use is refused from inside a trap room or the Teleport Maze: no stand there.
                     if (layout != null && AutoClearUtils.refusesAbilities(layout,
                             layout.roomAtWorld(base.getX() + dx + 0.5, base.getZ() + dz + 0.5))) {
@@ -7877,30 +7913,33 @@ public final class AutoClearFeature {
                         if (!reaches(weapon, feet, box)) {
                             continue;
                         }
-                        if (!TeleportUtils.etherwarpable(pos) || noExitStands.contains(pos)) {
+                        if (!TeleportUtils.etherwarpable(pos) || noExit.contains(pos)) {
                             masks.put(k, 0L);
                             continue;
                         }
-                        masks.put(k, reachMask(weapon, feet, list));
+                        masks.put(k, reachMask(level, weapon, feet, list, batRange));
                     }
                 }
             }
         }
-        if (weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE && layout != null && room >= 0) {
-            sceptreStands(list, layout, room, masks);
+        if (!partial && weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE && layout != null && room >= 0) {
+            partial = !sceptreStands(level, list, layout, room, masks, noExit, batRange, deadline);
         }
-        List<Long> keys = new java.util.ArrayList<>();
+        int count = 0;
+        for (long v : masks.values()) {
+            count += v != 0 ? 1 : 0;
+        }
+        long[] keys = new long[count];
+        long[] covers = new long[count];
+        double[][] spots = new double[count][];
+        int at = 0;
         for (java.util.Map.Entry<Long, Long> e : masks.entrySet()) {
             if (e.getValue() != 0) {
-                keys.add(e.getKey());
+                BlockPos p = BlockPos.of(e.getKey());
+                keys[at] = e.getKey();
+                covers[at] = e.getValue();
+                spots[at++] = new double[]{p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5};
             }
-        }
-        long[] covers = new long[keys.size()];
-        double[][] spots = new double[keys.size()][];
-        for (int i = 0; i < keys.size(); i++) {
-            BlockPos p = BlockPos.of(keys.get(i));
-            covers[i] = masks.get(keys.get(i));
-            spots[i] = new double[]{p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5};
         }
         // Only the mobs some block reaches are planned for; the rest keep the per-mob search (and its skip).
         long reached = 0;
@@ -7927,7 +7966,7 @@ public final class AutoClearFeature {
             }
             n = k;
         }
-        return new Cover(keys, covers, spots, trimmed, n);
+        return new Cover(keys, covers, spots, trimmed, n, partial);
     }
 
     /** Ticks a held use takes to kill once he stands where it reaches (the turn tick, then the use). */
@@ -7986,7 +8025,11 @@ public final class AutoClearFeature {
         }
         double[][] path = ESTIMATE_PATHS.get(key.toString());
         if (path == null) {
-            Cover cover = cover(list, weapon, layout, -1);
+            List<AABB> boxes = new java.util.ArrayList<>(list.size());
+            for (Entity e : list) {
+                boxes.add(e.getBoundingBox());
+            }
+            Cover cover = cover(client.level, boxes, weapon, layout, -1, noExitStands, usefulBatRange(), Long.MAX_VALUE);
             RepositionPlanner.Plan plan = cover.reachable() == 0 ? null : RepositionPlanner.plan(cover.trimmed(),
                     cover.reachable(), cover.spots(), new double[]{from.x, from.y, from.z}, 3_000_000L);
             path = new double[plan == null ? 0 : plan.spots().length][];

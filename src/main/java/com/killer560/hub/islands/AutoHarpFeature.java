@@ -37,6 +37,7 @@ import java.util.Arrays;
  * packet is handled (AutoHarpSlotMixin), and a board that moved several rows at once (a server that froze and caught
  * up) is read at once, so a note a short server lag left on screen for only a tick is still reached (harpmiss5-1121).
  * Every click is a note: an early click is counted, and the quartz that note later becomes is not clicked again.
+ * It writes nothing in chat: a song's start and stop go to the log, like each click.
  * Automation: can get you banned; keep it off on the main server.
  */
 public final class AutoHarpFeature {
@@ -228,7 +229,7 @@ public final class AutoHarpFeature {
             if (active) {
                 active = false;
                 lastContainer = -1;
-                ModChat.send("Auto Harp", ModChat.dim("Stopped."));
+                ModChat.log("Auto Harp", ModChat.text("Stopped."));
             }
             return;
         }
@@ -251,7 +252,7 @@ public final class AutoHarpFeature {
             readWool(menu, decidedWool);
             decidedQuartz = mask(menu, FIRST_SLOT, "quartz_block");
             lastEarlyRows = rowsFor(lead(), NOMINAL_STEP_MS);
-            ModChat.send("Auto Harp", ModChat.good("Started."));
+            ModChat.log("Auto Harp", ModChat.text("Started."));
         }
         int hash = rowsHash(menu);
         boolean changed = hash != lastHash;

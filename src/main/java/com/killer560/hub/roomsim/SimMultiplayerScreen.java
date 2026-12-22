@@ -7,6 +7,7 @@ import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.HostPortBoxes;
 import com.killer560.hub.gui.MenuStyle;
+import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
@@ -33,7 +34,7 @@ import java.util.concurrent.CompletableFuture;
  * The Dungeon Sim menu's Multiplayer entry (docs/SIM-COOP.md): Create a room, Join one (relay list, address or LAN world),
  * and the Session page (owner: players, Kick, guest permissions, Close Room; guest: requests and Leave).
  */
-public final class SimMultiplayerScreen extends Screen {
+public final class SimMultiplayerScreen extends Screen implements MenuThemedScreen {
 
     enum View { CREATE, JOIN, SESSION, INVITE }
 
@@ -89,6 +90,14 @@ public final class SimMultiplayerScreen extends Screen {
         this.view = view;
         this.maxPlayers = SimCoopConfig.get().maxPlayers();
     }
+
+    @Override
+    public int[] themedPanelBounds() {
+        return nav == null ? new int[4] : new int[]{nav.panelX, nav.panelY, nav.panelW, nav.panelH};
+    }
+
+    @Override
+    public String themeId() { return SimMenuScreen.THEME_ID; }
 
     private View shown() {
         Minecraft mc = Minecraft.getInstance();

@@ -2,6 +2,7 @@ package com.killer560.hub.bosssim;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;
+import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 
@@ -12,7 +13,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The sim menu's "F7 Boss" entry: start the boss fight at any phase, straight into it. Master Mode adds P5.
  */
-public final class BossStartScreen extends Screen {
+public final class BossStartScreen extends Screen implements MenuThemedScreen {
 
     /** Saved so the choice survives a restart: {@code master} or {@code floor7}. */
     private static final java.nio.file.Path MODE_FILE = com.killer560.hub.util.ModPaths.config("killer560smod-sim-boss.txt");
@@ -112,18 +113,21 @@ public final class BossStartScreen extends Screen {
         int x2 = x1 + bw + 10;
         int fullW = panelW - 20;
         // Five separate sections, one per phase: P1 | P2, then P3 across the panel, then P4 | P5.
+        // A window too short for Back's own row closes the sections up and moves Back into the header.
+        boolean tight = panelH < 282;
+        int gap = tight ? Math.max(2, Math.min(SECTION_GAP, (panelH - 216) / 4)) : SECTION_GAP;
         int y = panelY + 32;
         sections.clear();
         section("P1 Maxor", x1, y, bw, new Object[][]{{"Start", BossFight.Start.P1}});
         section("P2 Storm", x2, y, bw, new Object[][]{{"Start", BossFight.Start.P2}});
-        y += SECTION_H + SECTION_GAP;
+        y += SECTION_H + gap;
         section("P3 Goldor", x1, y, fullW, new Object[][]{{"Section 1", BossFight.Start.S1},
                 {"Section 2", BossFight.Start.S2}, {"Section 3", BossFight.Start.S3},
                 {"Section 4", BossFight.Start.S4}, {"Core", BossFight.Start.CORE}});
-        y += SECTION_H + SECTION_GAP;
+        y += SECTION_H + gap;
         section("P4 Necron", x1, y, bw, new Object[][]{{"Start", BossFight.Start.P4}});
         section("P5 Dragons", x2, y, bw, new Object[][]{{"Start", BossFight.Start.P5}});
-        y += SECTION_H + SECTION_GAP;
+        y += SECTION_H + gap;
         // Device practice: one device alone with a Restart button beside you.
         sections.add(new Object[]{x1, y, fullW, "Device Practice"});
         int pw = (fullW - 10 - 4) / 2;
@@ -136,7 +140,7 @@ public final class BossStartScreen extends Screen {
                 BossSim.startPractice(this.minecraft, device);
             }).bounds(x1 + 5 + i * (pw + 4), y + 17, pw, 18).build());
         }
-        y += SECTION_H + SECTION_GAP + 2;
+        y += SECTION_H + gap + 2;
         addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(modeLabel()), (b, dir) -> {
             master = !master;
             saveMode();
@@ -148,8 +152,9 @@ public final class BossStartScreen extends Screen {
         }).bounds(x2, y, bw, 18).build());
         withersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
                 com.killer560.hub.gui.SettingTooltips.describe("F7 Boss", "Spawn Withers"))));
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(x2, panelY + panelH - 24, bw, 18).build());
+        var back = SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose());
+        addRenderableWidget((tight ? back.bounds(panelX + panelW - 58, panelY + 7, 48, 16)
+                : back.bounds(x2, panelY + panelH - 24, bw, 18)).build());
     }
 
     private static Component withersLabel() {
@@ -178,6 +183,17 @@ public final class BossStartScreen extends Screen {
     @Override
     public void onClose() {
         McCompat.setScreen(this.minecraft, parent);
+    }
+
+    @Override
+    public int[] themedPanelBounds() {
+        return new int[]{panelX, panelY, panelW, panelH};
+    }
+
+    /** The sim menu's Theme setting: this opens from its column. */
+    @Override
+    public String themeId() {
+        return com.killer560.hub.roomsim.SimMenuScreen.THEME_ID;
     }
 
     @Override

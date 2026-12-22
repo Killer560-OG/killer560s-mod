@@ -14,6 +14,9 @@ public final class McItems {
     private McItems() {
     }
 
+    // bed
+    public static final Item RED_BED = Items.BED.pick(DyeColor.RED);
+
     // carpet
     public static final Item WHITE_CARPET = Items.CARPET.pick(DyeColor.WHITE);
     public static final Item ORANGE_CARPET = Items.CARPET.pick(DyeColor.ORANGE);
