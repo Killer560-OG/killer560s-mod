@@ -44,13 +44,13 @@ public final class StormBowFeature {
         }
         MacroStop.register("Storm Bow walk", MacroStop.Kind.MOVEMENT, () -> walking, why -> endWalk(Minecraft.getInstance()));
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("StormBowFeature.tick",
-                FeatureBits.register("Storm Bow tick", () -> F7SpotsConfig.getInstance().getStormBowRaw() || walking),
+                FeatureBits.register("Storm Bow tick", () -> WitherAimSpotsConfig.getInstance().getStormBowRaw() || walking),
                 StormBowFeature::tick));
     }
 
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
-        F7SpotsConfig cfg = F7SpotsConfig.getInstance();
+        WitherAimSpotsConfig cfg = WitherAimSpotsConfig.getInstance();
         if (player == null || client.gameMode == null || !cfg.isStormBow()) {
             swapSlot = -1;
             endWalk(client);

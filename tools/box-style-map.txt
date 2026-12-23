@@ -16,7 +16,7 @@ dungeonqol/IcedMobsFeature.java style BoxStyles.ICED_MOBS
 endernodes/EnderNodes.java style style != 0
 etherwarp/EtherwarpWaypointsRenderer.java style Style.FILLED
 etherwarpoverlay/EtherwarpOverlayFeature.java style getStyle()
-f7spots/F7SpotsRenderer.java style BoxStyles.F7_SPOTS
+f7spots/F7SpotsRenderer.java style BoxStyles.WITHER_AIM_SPOTS
 i4sensors/I4SolverFeature.java style BoxStyles.I4_SOLVER
 maxor/MaxorCrystalsRenderer.java style getHighlightStyle()
 mobesp/MobEspFeature.java style fillOnly

@@ -1,17 +1,22 @@
 {
   "id": "f7spots",
-  "name": "F7 Spots",
+  "name": "Last Breath Helper, Wither Aim Spots and Standing Spots",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",
   "section": "",
-  "recommends": [],
+  "recommends": [
+    "witherdragons"
+  ],
   "owns": {
     "packages": [
       "f7spots"
     ],
     "classes": [
-      "gui/tab/F7SpotsTab"
+      "gui/tab/LastBreathHelperTab",
+      "gui/tab/SpotRows",
+      "gui/tab/StandingSpotsTab",
+      "gui/tab/WitherAimSpotsTab"
     ]
   },
   "assets": [

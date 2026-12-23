@@ -25,7 +25,9 @@ public final class BoxStyles {
     public static final Key SECRET_CLICKED = key("secret-clicked", "SecretClickedTab", BoxStyle.FILL_OUTLINE, 35);
     public static final Key WITHER_KING = key("wither-king-alerts", "DungeonAlertsTab", BoxStyle.OUTLINE, 35);
     public static final Key ICED_MOBS = key("iced-mobs", "IcedMobsTab", BoxStyle.OUTLINE, 35);
-    public static final Key F7_SPOTS = key("f7-spots", "F7SpotsTab", BoxStyle.FILL_OUTLINE, 30);
+    public static final Key LAST_BREATH_HELPER = key("last-breath-helper", "LastBreathHelperTab", BoxStyle.FILL_OUTLINE, 30);
+    public static final Key WITHER_AIM_SPOTS = key("wither-aim-spots", "WitherAimSpotsTab", BoxStyle.FILL_OUTLINE, 30);
+    public static final Key STANDING_SPOTS = key("standing-spots", "StandingSpotsTab", BoxStyle.FILL_OUTLINE, 30);
     public static final Key I4_SOLVER = key("i4-solver", "I4SensorsTab", BoxStyle.FILL_OUTLINE, 100);
     public static final Key PATHFINDING = key("pathfinding", "PathfindingTab", BoxStyle.OUTLINE, 35);
     public static final Key SCORE_WARNINGS = key("score-warnings", "ScoreWarningTab", BoxStyle.FILL, 55);
@@ -117,6 +119,9 @@ public final class BoxStyles {
         JsonObject obj = ConfigJson.read(FILE);
         for (Key k : ALL) {
             JsonObject o = obj == null ? null : ConfigJson.getObject(obj, k.id);
+            if (o == null && obj != null && (k == LAST_BREATH_HELPER || k == WITHER_AIM_SPOTS || k == STANDING_SPOTS)) {
+                o = ConfigJson.getObject(obj, "f7-spots"); // the card those three were
+            }
             k.style = o == null ? k.defStyle : ConfigJson.getEnum(o, "style", BoxStyle.class, k.defStyle);
             k.fill = o == null ? k.defFill : Math.max(0, Math.min(100, ConfigJson.getInt(o, "fillOpacity", k.defFill)));
         }

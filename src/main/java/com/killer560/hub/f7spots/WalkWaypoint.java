@@ -1,17 +1,19 @@
 package com.killer560.hub.f7spots;
 
+import com.google.gson.JsonObject;
 import com.killer560.hub.fastleap.Floor7Tracker;
+import com.killer560.hub.util.ConfigJson;
 
 import java.util.Locale;
 
 /**
- * One F7/M7 "walk to here" waypoint: {@link #BUILT_IN}, plus any added via "Add Waypoint Here" or the JSON (see {@link F7SpotsConfig}).
+ * One F7/M7 standing spot: {@link #BUILT_IN}, plus any the player adds (Add Spot Here, or the file of {@link StandingSpotsConfig}).
  * @param x     block X (a box is drawn on the block at floor(x), floor(y), floor(z))
  * @param y     block Y
  * @param z     block Z
  * @param label shown above the box (may be blank)
- * @param color 0xAARRGGBB, or 0 to use the tab's "Waypoint Color"
- * @param phase "ANY" or "P1".."P5" - the F7 boss phase this waypoint belongs to
+ * @param color 0xAARRGGBB, or 0 to use the card's Spot Color
+ * @param phase "ANY" or "P1".."P5" - the F7 boss phase this spot belongs to
  * @param floor "F7", "M7" or "BOTH"
  */
 public record WalkWaypoint(double x, double y, double z, String label, int color, String phase, String floor) {
@@ -19,8 +21,31 @@ public record WalkWaypoint(double x, double y, double z, String label, int color
     public static final String ANY_PHASE = "ANY";
     public static final String BOTH_FLOORS = "BOTH";
 
-    /** The one built-in walk-to spot: the P2 stand on the nether brick slab by the purple pad. */
+    /** The one built-in standing spot: the P2 stand on the nether brick slab by the purple pad. */
     public static final WalkWaypoint BUILT_IN = new WalkWaypoint(93.5, 164.5, 94.5, "", 0, "P2", BOTH_FLOORS);
+
+    static SpotList<WalkWaypoint> list() {
+        return new SpotList<>(WalkWaypoint::read, WalkWaypoint::write);
+    }
+
+    private static WalkWaypoint read(JsonObject o) {
+        return new WalkWaypoint(ConfigJson.getDouble(o, "x", 0), ConfigJson.getDouble(o, "y", 0), ConfigJson.getDouble(o, "z", 0),
+                ConfigJson.getString(o, "label", ""), ConfigJson.getInt(o, "color", 0),
+                ConfigJson.getString(o, "phase", ANY_PHASE).toUpperCase(Locale.ROOT),
+                ConfigJson.getString(o, "floor", BOTH_FLOORS).toUpperCase(Locale.ROOT));
+    }
+
+    private JsonObject write() {
+        JsonObject o = new JsonObject();
+        o.addProperty("x", x);
+        o.addProperty("y", y);
+        o.addProperty("z", z);
+        o.addProperty("label", label);
+        o.addProperty("phase", phase);
+        o.addProperty("floor", floor);
+        o.addProperty("color", color);
+        return o;
+    }
 
     /** @return the stored phase as a tracker phase, or null for "ANY" / anything unparseable. */
     public Floor7Tracker.Phase phaseEnum() {
@@ -38,7 +63,7 @@ public record WalkWaypoint(double x, double y, double z, String label, int color
     /**
      * @param currentFloor  "F7" / "M7" from {@code DungeonState.getFloor()} (null = unknown)
      * @param currentPhase  the phase from {@link Floor7Tracker}
-     * @param phaseFiltered whether "Current Phase Only" is on
+     * @param phaseFiltered whether Current Phase Only is on
      */
     public boolean appliesTo(String currentFloor, Floor7Tracker.Phase currentPhase, boolean phaseFiltered) {
         if (!floorMatches(currentFloor)) {
@@ -48,7 +73,7 @@ public record WalkWaypoint(double x, double y, double z, String label, int color
             return true;
         }
         Floor7Tracker.Phase mine = phaseEnum();
-        // "ANY" waypoints always show; a phase-tagged one shows only once the phase is actually known.
+        // "ANY" spots always show; a phase-tagged one shows only once the phase is actually known.
         return mine == null || mine == currentPhase;
     }
 
@@ -57,13 +82,5 @@ public record WalkWaypoint(double x, double y, double z, String label, int color
             return true;
         }
         return currentFloor != null && floor.equalsIgnoreCase(currentFloor);
-    }
-
-    public String phaseOrAny() {
-        return phase == null || phase.isBlank() ? ANY_PHASE : phase.toUpperCase(Locale.ROOT);
-    }
-
-    public String floorOrBoth() {
-        return floor == null || floor.isBlank() ? BOTH_FLOORS : floor.toUpperCase(Locale.ROOT);
     }
 }

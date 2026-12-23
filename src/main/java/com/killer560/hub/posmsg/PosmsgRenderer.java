@@ -88,7 +88,7 @@ public final class PosmsgRenderer {
         Font font = Minecraft.getInstance().font;
         Vec3 cam = McRender.cameraPos(context);
         double dist = Math.sqrt(cam.distanceToSqr(x, y, z));
-        // Distance-compensated base size (same curve as F7 Spots) times the per-waypoint multiplier.
+        // Distance-compensated base size (same curve as that one) times the per-waypoint multiplier.
         float s = 0.025f * (float) Math.min(8.0, Math.max(1.0, dist / 12.0)) * Math.max(0.05f, textScale);
         poseStack.pushPose();
         try {

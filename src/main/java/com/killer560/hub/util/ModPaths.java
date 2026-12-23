@@ -152,6 +152,7 @@ public final class ModPaths {
         }
 
         for (String boss : new String[]{"maxor", "witherdragons", "thorn", "f7spots", "p4platformhighlight",
+                "lastbreathhelper", "witheraimspots", "standingspots",
                 "lividsolver", "bloodcamp", "relichelpers", "bosshealth"}) {
             t.put(boss, "dungeons/bosses");
         }

@@ -1,12 +1,45 @@
 {
  "blurbs": {
-  "F7SpotsTab": "Saved F7/M7 walk and aim spots."
+  "LastBreathHelperTab": "Where to aim at the M7 dragons.",
+  "StandingSpotsTab": "Marks where to stand in F7/M7.",
+  "WitherAimSpotsTab": "Where to aim at Storm and Goldor."
  },
  "tooltips": {
-  "f7 spots/release at tick": "Charge tick the Last Breath is released at (20-40, default 34.25: the 35th tick of the draw).",
-  "f7 spots/storm bow": "Cheat build: releases a charging Last Breath at the set charge tick.",
-  "f7 spots/swap to terminator": "After the release, puts the Terminator in your hand.",
-  "f7 spots/walk after release": "After the release, holds walk forward for a few ticks.",
-  "f7 spots/walk ticks": "How many ticks Walk After Release holds forward."
+  "last breath helper": "M7 dragon phase: marks where to aim your Last Breath at each dragon, for Mage, Healer and Tank.",
+  "last breath helper/add spot where you aim": "In the dragon phase, saves the point your crosshair is on as a spot of your own for your class.",
+  "last breath helper/arrow stack spots": "Also marks where Berserkers and Archers aim to stack arrows on each dragon.",
+  "last breath helper/marker size": "Size of the aim markers, 0.1 to 2 blocks.",
+  "last breath helper/remove last spot": "Deletes the last spot you added.",
+  "last breath helper/show all classes": "Shows the spots of every class, not only yours.",
+  "last breath helper/show distance": "Shows how far away each spot is.",
+  "last breath helper/show every dragon": "Shows all five dragons' spots at once. Off, only a dragon that is spawning or alive has its spots.",
+  "last breath helper/show names": "Shows each spot's name above its marker.",
+  "last breath helper/your spot color": "Color of the spots you added; a built-in spot has its dragon's color.",
+  "standing spots": "Marks the blocks to stand on in the F7/M7 boss room: the spot by Storm's purple pad, plus any you add.",
+  "standing spots/add spot here": "Saves the block you stand on for the phase and floor you are on.",
+  "standing spots/current phase only": "Only shows the spots of the boss phase you are in.",
+  "standing spots/fit to block shape": "Each box takes the shape of its block, so a slab's box is half high.",
+  "standing spots/remove last spot": "Deletes the last spot you added.",
+  "standing spots/show distance": "Shows how far away each spot is.",
+  "standing spots/show names": "Shows each spot's name above its box.",
+  "standing spots/spot color": "Color of the boxes.",
+  "wither aim spots": "Marks where your class stands and aims its Last Breath at Storm and Goldor: stand in the \"Stand:\" box and put your crosshair on its \"Aim:\" marker.",
+  "wither aim spots/add spot where you aim": "While you fight a wither, saves the point your crosshair is on as a spot of your own for that wither and your class.",
+  "wither aim spots/aim marker color": "Color of the \"Aim:\" markers and the spots you added.",
+  "wither aim spots/current phase only": "Only shows the spots of the wither you are fighting.",
+  "wither aim spots/fit to block shape": "Each \"Stand:\" box takes the shape of its block, so a slab's box is half high.",
+  "wither aim spots/marker size": "Size of the aim markers, 0.1 to 2 blocks; a far one is drawn bigger.",
+  "wither aim spots/only show on m7": "Shows these spots only in M7, not in F7.",
+  "wither aim spots/release at tick": "Charge tick the Last Breath is released at (20-40, default 34.25: the 35th tick of the draw).",
+  "wither aim spots/remove last spot": "Deletes the last spot you added.",
+  "wither aim spots/show all classes": "Shows the spots of every class, not only yours.",
+  "wither aim spots/show distance": "Shows how far away each spot is.",
+  "wither aim spots/show i4 spot in f7": "With Only Show On M7 on, still shows the Berserker's i4 shot at Goldor in F7.",
+  "wither aim spots/show names": "Shows each spot's name above it.",
+  "wither aim spots/stand box color": "Color of the \"Stand:\" boxes.",
+  "wither aim spots/storm bow": "Cheat build: releases a charging Last Breath at the set charge tick.",
+  "wither aim spots/swap to terminator": "After the release, puts the Terminator in your hand.",
+  "wither aim spots/walk after release": "After the release, holds walk forward for a few ticks.",
+  "wither aim spots/walk ticks": "How many ticks Walk After Release holds forward."
  }
 }

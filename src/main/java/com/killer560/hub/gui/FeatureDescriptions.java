@@ -36,7 +36,6 @@ final class FeatureDescriptions {
         BY_TAB.put("MaxorAggroSphereTab", "F7/M7 Phase 1: a see-through sphere around Maxor out to the player he aggros.");
         BY_TAB.put("P3StatusTab", "F7/M7 Phase 3: each terminal, device, lever and gate done or not, who is at each, and short progress titles.");
         BY_TAB.put("P3NavTab", "F7/M7 Phase 3: highlights the next gate, the terminals and the devices.");
-        BY_TAB.put("F7SpotsTab", "Your saved F7/M7 walk-to waypoints and aim spots in the boss arena.");
         BY_TAB.put("ObjectHiderTab", "Hides fire, fog, particles, falling blocks and other screen and world clutter.");
         BY_TAB.put("DisplayOptionsTab", "Borderless fullscreen, the themed main menu and Fullbright.");
         BY_TAB.put("PackDisablerTab", "SkyBlock items drawn with their pre-resource-pack look.");

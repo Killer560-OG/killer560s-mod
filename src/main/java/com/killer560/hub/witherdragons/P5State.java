@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * Shared M7 Phase 5 state for the Wither Dragons / King Relics features.
@@ -20,7 +21,19 @@ import java.util.Locale;
  */
 public final class P5State {
 
+    private static BooleanSupplier dragonsWanted = () -> false;
+
     private P5State() {
+    }
+
+    /** For a feature outside Wither Dragons that reads {@link WitherDragon#state}: the dragons are tracked while {@code wanted}. */
+    public static void trackDragons(BooleanSupplier wanted) {
+        BooleanSupplier others = dragonsWanted;
+        dragonsWanted = () -> wanted.getAsBoolean() || others.getAsBoolean();
+    }
+
+    static boolean dragonsWanted() {
+        return dragonsWanted.getAsBoolean();
     }
 
     public static boolean inP5() {

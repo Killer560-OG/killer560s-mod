@@ -40,7 +40,7 @@ public final class LeapCounterFeature {
         LeapCounterConfig.getInstance();
         ChatObserver.subscribe(LeapCounterFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LeapCounterFeature.tick", com.killer560.hub.util.FeatureBits.register("Leap Counter tick", () -> LeapCounterConfig.getInstance().getEnabledRaw()), LeapCounterFeature::tick));
-        // Own Fabric HUD layer, like F7 Spots' crush HUD: HudInGameRenderer only draws the ids on its own list.
+        // Own Fabric HUD layer: HudInGameRenderer only draws the ids on its own list.
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("killer560smod", "leapcounter_" + HUD.id()),
                 (graphics, deltaTracker) -> drawHudInGame(graphics));
@@ -122,7 +122,7 @@ public final class LeapCounterFeature {
         HudElementRegistry.drawAt(graphics, HUD);
     }
 
-    /** Movable/scalable in the HUD editor, same pattern as F7 Spots' CrushHud. */
+    /** Movable/scalable in the HUD editor. */
     private static final class LeapHud extends BasicHud {
         LeapHud() {
             super("leap_counter", "Leap Counter", 10, 60);

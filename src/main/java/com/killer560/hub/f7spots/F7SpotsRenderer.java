@@ -1,77 +1,202 @@
 package com.killer560.hub.f7spots;
 
+import com.killer560.hub.compat.McRender;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.fastleap.Floor7Tracker;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.secrets.DungeonState;
+import com.killer560.hub.util.BoxStyles;
+import com.killer560.hub.util.StyledBoxes;
 import com.killer560.hub.util.WorldRenderUtils;
 import com.killer560.hub.witherdragons.P5State;
+import com.killer560.hub.witherdragons.WitherDragon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import com.killer560.hub.compat.McRender;
+import java.util.Map;
 
 /**
- * World rendering for F7 Spots: walk-to boxes, aim crosshairs and the built-in boss shots (stand box plus crosshair). Depth-tested (informational markers, not an ESP).
+ * World rendering for the three spot cards, each in its own draw: aim crosshairs, stand boxes and the built-in boss shots (stand
+ * box plus crosshair). Depth-tested (informational markers, not an ESP).
  */
 public final class F7SpotsRenderer {
+
+    /** Without the Wither Dragons module nothing tracks the dragons, so every one shows. */
+    private static final boolean DRAGONS_TRACKED = Modules.installed("witherdragons");
+
+    /** Spots drawn since boot by Last Breath Helper, Wither Aim Spots and Standing Spots (testkit). */
+    private static final long[] DRAWN = new long[3];
 
     private F7SpotsRenderer() {
     }
 
-    static void render(LevelRenderContext context) {
-        F7SpotsConfig cfg = F7SpotsConfig.getInstance();
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || !F7SpotsFeature.inF7Boss()) {
+    public static long[] drawnCounts() {
+        return DRAWN.clone();
+    }
+
+    // ---- Last Breath Helper ----
+
+    static void dragonSpots(LevelRenderContext context, Player player) {
+        LastBreathHelperConfig cfg = LastBreathHelperConfig.getInstance();
+        if (currentPhase() != Floor7Tracker.Phase.P5) {
             return;
         }
-        if (cfg.isWalkWaypointsEnabled()) {
-            renderWalkWaypoints(context, cfg, client.player);
+        DungeonClass self = P5State.selfClass();
+        if (cfg.isArrowStack()) {
+            dragonSpots(context, player, cfg, AimSpots.ARROW_STACK, self);
         }
-        if (cfg.isAimSpotsEnabled()) {
-            renderAimSpots(context, cfg, client.player);
+        dragonSpots(context, player, cfg, AimSpots.DRAGON_LB, self);
+        dragonSpots(context, player, cfg, cfg.spots().all(), self);
+    }
+
+    private static void dragonSpots(LevelRenderContext context, Player player, LastBreathHelperConfig cfg, List<AimSpot> spots,
+                                    DungeonClass self) {
+        for (AimSpot spot : spots) {
+            if (dragonShows(cfg, spot, self)) {
+                drawAimSpot(context, BoxStyles.LAST_BREATH_HELPER, player, spot, cfg.getSpotColor(), cfg.getMarkerSize(),
+                        cfg.isShowNames(), cfg.isShowDistance());
+                DRAWN[0]++;
+            }
         }
     }
 
-    private static void renderWalkWaypoints(LevelRenderContext context, F7SpotsConfig cfg, Player player) {
+    /** Its class, and with Show Every Dragon off only while its dragon is spawning or alive. */
+    public static boolean dragonShows(LastBreathHelperConfig cfg, AimSpot spot, DungeonClass self) {
+        WitherDragon dragon = spot.situation().dragon();
+        return spot.appliesTo(self, cfg.isAllClasses())
+                && (dragon == null || cfg.isEveryDragon() || !DRAGONS_TRACKED || dragon.state() != WitherDragon.State.DEAD);
+    }
+
+    // ---- Wither Aim Spots ----
+
+    static void witherSpots(LevelRenderContext context, Player player) {
+        WitherAimSpotsConfig cfg = WitherAimSpotsConfig.getInstance();
+        String floor = DungeonState.getFloor();
+        DungeonClass self = P5State.selfClass();
+        Floor7Tracker.Phase phase = currentPhase();
+        drawnShots = drawnCrosshairs = 0;
+        for (BossShot shot : BossShot.BUILT_IN) {
+            if (shotShows(cfg, shot, floor, self, phase)) {
+                drawShot(context, cfg, player, shot);
+                DRAWN[1]++;
+            }
+        }
+        if (!floorShows(cfg, floor)) {
+            return;
+        }
+        for (AimSpot spot : cfg.spots().all()) {
+            if ((!cfg.isCurrentPhaseOnly() || spot.situation().activeIn(phase)) && spot.appliesTo(self, cfg.isAllClasses())) {
+                drawAimSpot(context, BoxStyles.WITHER_AIM_SPOTS, player, spot, cfg.getAimColor(), cfg.getMarkerSize(),
+                        cfg.isShowNames(), cfg.isShowDistance());
+                DRAWN[1]++;
+            }
+        }
+    }
+
+    /** Only Show On M7 hides every wither spot outside M7 (the floor unknown too). */
+    private static boolean floorShows(WitherAimSpotsConfig cfg, String floor) {
+        return !cfg.isM7Only() || "M7".equals(floor);
+    }
+
+    /** Whether a built-in shot is drawn: its floor, phase and class, Only Show On M7, and Show i4 Spot In F7 for the i4 one. */
+    public static boolean shotShows(WitherAimSpotsConfig cfg, BossShot shot, String floor, DungeonClass self, Floor7Tracker.Phase phase) {
+        boolean floorOk = floorShows(cfg, floor) || shot.i4() && cfg.isI4InF7() && "F7".equals(floor);
+        return floorOk && shot.onFloor(floor) && (!cfg.isCurrentPhaseOnly() || shot.situation().activeIn(phase))
+                && (cfg.isAllClasses() || self == null || shot.classes().contains(self));
+    }
+
+    /** Shots and their aim markers drawn in the last frame (testkit evidence that the markers really drew). */
+    private static int drawnShots, drawnCrosshairs;
+    private static final BossShot[] DRAWN_SHOTS = new BossShot[BossShot.BUILT_IN.size()];
+    private static int drawnStandArgb, drawnAimArgb;
+
+    public static int[] drawnForTest() {
+        return new int[]{drawnShots, drawnCrosshairs};
+    }
+
+    /** Per marker drawn in the last frame, stand box then aim marker of each shot: {label, x, y, z, argb, size}. */
+    public static List<Object[]> drawnMarksForTest() {
+        List<Object[]> out = new ArrayList<>();
+        for (int i = 0; i < drawnShots; i++) {
+            BossShot s = DRAWN_SHOTS[i];
+            Vec3 f = s.feet(), m = s.marker();
+            out.add(new Object[]{s.standLabel(), f.x, f.y, f.z, drawnStandArgb, 1.0});
+            out.add(new Object[]{s.aimLabel(), m.x, m.y, m.z, drawnAimArgb, aimSize(WitherAimSpotsConfig.getInstance(), s)});
+        }
+        return out;
+    }
+
+    private static double aimSize(WitherAimSpotsConfig cfg, BossShot shot) {
+        return Math.max(cfg.getMarkerSize(), shot.markerDistance() * 0.03);
+    }
+
+    /** A stand box and, always, its aim marker, sized to read from the box. */
+    private static void drawShot(LevelRenderContext context, WitherAimSpotsConfig cfg, Player player, BossShot shot) {
+        Vec3 feet = shot.feet(), m = shot.marker();
+        int standArgb = cfg.getStandColor(), aimArgb = cfg.getAimColor();
+        drawStandBox(context, BoxStyles.WITHER_AIM_SPOTS, standBox(player, feet.x, feet.y, feet.z, cfg.isFitShape()), standArgb,
+                labelText(cfg.isShowNames() ? shot.standLabel() : null, cfg.isShowDistance(), player.position().distanceTo(feet)));
+        drawCrosshair(context, BoxStyles.WITHER_AIM_SPOTS, aimSize(cfg, shot), m, aimArgb,
+                labelText(cfg.isShowNames() ? shot.aimLabel() : null, cfg.isShowDistance(), player.position().distanceTo(m)));
+        DRAWN_SHOTS[drawnShots++] = shot;
+        drawnStandArgb = standArgb;
+        drawnAimArgb = aimArgb;
+        drawnCrosshairs++;
+    }
+
+    // ---- Standing Spots ----
+
+    static void standingSpots(LevelRenderContext context, Player player) {
+        StandingSpotsConfig cfg = StandingSpotsConfig.getInstance();
         String floor = DungeonState.getFloor();
         Floor7Tracker.Phase phase = currentPhase();
-        drawWalk(context, cfg, player, WalkWaypoint.BUILT_IN, floor, phase);
-        for (WalkWaypoint w : cfg.getWalkWaypoints()) {
-            drawWalk(context, cfg, player, w, floor, phase);
+        drawStandingSpot(context, cfg, player, WalkWaypoint.BUILT_IN, floor, phase);
+        for (WalkWaypoint w : cfg.spots().all()) {
+            drawStandingSpot(context, cfg, player, w, floor, phase);
         }
     }
 
-    private static void drawWalk(LevelRenderContext context, F7SpotsConfig cfg, Player player, WalkWaypoint w, String floor,
-                                 Floor7Tracker.Phase phase) {
-        if (!w.appliesTo(floor, phase, cfg.isWalkCurrentPhaseOnly())) {
+    private static void drawStandingSpot(LevelRenderContext context, StandingSpotsConfig cfg, Player player, WalkWaypoint w,
+                                         String floor, Floor7Tracker.Phase phase) {
+        if (!w.appliesTo(floor, phase, cfg.isCurrentPhaseOnly())) {
             return;
         }
-        int argb = w.color() == 0 ? cfg.getWalkColor() : w.color();
-        AABB box = standBox(player, w.x(), w.y(), w.z(), cfg.isWalkFitShape());
-        String text = labelText(cfg.isWalkLabels() ? w.label() : null, cfg.isWalkDistance(),
-                player.position().distanceTo(box.getCenter()));
-        drawStandBox(context, box, argb, text);
+        AABB box = standBox(player, w.x(), w.y(), w.z(), cfg.isFitShape());
+        drawStandBox(context, BoxStyles.STANDING_SPOTS, box, w.color() == 0 ? cfg.getColor() : w.color(),
+                labelText(cfg.isShowNames() ? w.label() : null, cfg.isShowDistance(), player.position().distanceTo(box.getCenter())));
+        DRAWN[2]++;
     }
 
-    private static void drawStandBox(LevelRenderContext context, AABB box, int argb, String text) {
+    // ---- shared ----
+
+    /** Chat-driven phase first ({@link Floor7Tracker#getPhase()}), falling back to the y-level phase. */
+    static Floor7Tracker.Phase currentPhase() {
+        Floor7Tracker.Phase phase = Floor7Tracker.getPhase();
+        return phase == Floor7Tracker.Phase.UNKNOWN ? Floor7Tracker.getPhaseAt() : phase;
+    }
+
+    private static void drawStandBox(LevelRenderContext context, BoxStyles.Key style, AABB box, int argb, String text) {
         float[] c = WorldRenderUtils.argbToFloats(argb);
-        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.F7_SPOTS, box, c[0], c[1], c[2], 0.3f, 1f, 2f, false);
+        StyledBoxes.box(context, style, box, c[0], c[1], c[2], 0.3f, 1f, 2f, false);
         if (text != null) {
             renderLabel(context, (box.minX + box.maxX) / 2, box.maxY + 0.6, (box.minZ + box.maxZ) / 2, text, 0xFF000000 | argb);
         }
     }
 
     // Fit To Block Shape: the block's outline bounds, read again only when that block's state changes.
-    private static final java.util.Map<Long, Object[]> SHAPES = new java.util.HashMap<>();
+    private static final Map<Long, Object[]> SHAPES = new HashMap<>();
     private static Object shapesLevel;
 
     /** The box of the block at (x, y, z): its outline's bounds when {@code fit} and it has one, else the full block. */
@@ -81,7 +206,7 @@ public final class F7SpotsRenderer {
         if (!fit) {
             return full;
         }
-        net.minecraft.world.level.Level level = player.level();
+        Level level = player.level();
         if (shapesLevel != level || SHAPES.size() > 64) {
             SHAPES.clear();
             shapesLevel = level;
@@ -96,135 +221,31 @@ public final class F7SpotsRenderer {
         return (AABB) hit[1];
     }
 
-    private static void renderAimSpots(LevelRenderContext context, F7SpotsConfig cfg, Player player) {
-        String floor = DungeonState.getFloor();
-        DungeonClass self = P5State.selfClass();
-        Floor7Tracker.Phase phase = currentPhase();
-        drawnShots = drawnCrosshairs = 0;
-        for (BossShot shot : BossShot.BUILT_IN) {
-            if (shotShows(cfg, shot, floor, self, phase)) {
-                drawShot(context, cfg, player, shot);
-            }
-        }
-        if (!listsShow(cfg, floor)) {
-            return;
-        }
-        if (cfg.isAimArrowStack()) {
-            for (AimSpot spot : AimSpots.ARROW_STACK) {
-                drawAimSpot(context, cfg, player, spot, self, phase);
-            }
-        }
-        for (AimSpot spot : AimSpots.DRAGON_LB) {
-            drawAimSpot(context, cfg, player, spot, self, phase);
-        }
-        for (AimSpot spot : cfg.getAimSpots()) {
-            drawAimSpot(context, cfg, player, spot, self, phase);
-        }
-    }
-
-    /** Only Show On M7 hides every aim spot outside M7 (the floor unknown too). */
-    static boolean listsShow(F7SpotsConfig cfg, String floor) {
-        return !cfg.isAimM7Only() || "M7".equals(floor);
-    }
-
-    /** Whether a built-in shot is drawn: its floor, phase and class, Only Show On M7, and Show i4 Spot In F7 for the i4 one. */
-    public static boolean shotShows(F7SpotsConfig cfg, BossShot shot, String floor, DungeonClass self, Floor7Tracker.Phase phase) {
-        boolean floorOk = listsShow(cfg, floor) || shot.i4() && cfg.isAimI4InF7() && "F7".equals(floor);
-        return floorOk && shot.onFloor(floor) && (cfg.isAimAllSituations() || shot.situation().activeIn(phase))
-                && (cfg.isAimAllClasses() || self == null || shot.classes().contains(self));
-    }
-
-    /** Shots and their aim markers drawn in the last frame (testkit evidence that the markers really drew). */
-    private static int drawnShots, drawnCrosshairs;
-    private static final BossShot[] DRAWN = new BossShot[BossShot.BUILT_IN.size()];
-    private static int drawnStandArgb, drawnAimArgb;
-
-    public static int[] drawnForTest() {
-        return new int[]{drawnShots, drawnCrosshairs};
-    }
-
-    /** Per marker drawn in the last frame, stand box then aim marker of each shot: {label, x, y, z, argb, size}. */
-    public static List<Object[]> drawnMarksForTest() {
-        List<Object[]> out = new java.util.ArrayList<>();
-        for (int i = 0; i < drawnShots; i++) {
-            BossShot s = DRAWN[i];
-            Vec3 f = s.feet(), m = s.marker();
-            out.add(new Object[]{s.standLabel(), f.x, f.y, f.z, drawnStandArgb, 1.0});
-            out.add(new Object[]{s.aimLabel(), m.x, m.y, m.z, drawnAimArgb, aimSize(F7SpotsConfig.getInstance(), s)});
-        }
-        return out;
-    }
-
-    private static double aimSize(F7SpotsConfig cfg, BossShot shot) {
-        return Math.max(cfg.getAimSize(), shot.markerDistance() * 0.03);
-    }
-
-    /** A stand box in the Waypoint Color and, always, its aim marker in the Aim Spot Color, sized to read from the box. */
-    private static void drawShot(LevelRenderContext context, F7SpotsConfig cfg, Player player, BossShot shot) {
-        Vec3 feet = shot.feet(), m = shot.marker();
-        int standArgb = cfg.getWalkColor(), aimArgb = cfg.getAimColor();
-        AABB box = standBox(player, feet.x, feet.y, feet.z, cfg.isWalkFitShape());
-        drawStandBox(context, box, standArgb, labelText(cfg.isAimLabels() ? shot.standLabel() : null, cfg.isAimDistance(),
-                player.position().distanceTo(feet)));
-        double size = aimSize(cfg, shot);
-        drawCrosshair(context, size, m.x, m.y, m.z, aimArgb);
-        String text = labelText(cfg.isAimLabels() ? shot.aimLabel() : null, cfg.isAimDistance(), player.position().distanceTo(m));
-        if (text != null) {
-            renderLabel(context, m.x, m.y + size / 2.0 + 0.6, m.z, text, 0xFF000000 | aimArgb);
-        }
-        DRAWN[drawnShots++] = shot;
-        drawnStandArgb = standArgb;
-        drawnAimArgb = aimArgb;
-        drawnCrosshairs++;
-    }
-
-    private static void drawAimSpot(LevelRenderContext context, F7SpotsConfig cfg, Player player,
-                                    AimSpot spot, DungeonClass self, Floor7Tracker.Phase phase) {
-        AimSituation situation = spot.situation() == null ? AimSituation.ANY : spot.situation();
-        if (!cfg.isAimAllSituations() && !situation.activeIn(phase)) {
-            return;
-        }
-        if (!spot.appliesTo(self, cfg.isAimAllClasses())) {
-            return;
-        }
-        int argb = spot.color() == 0 ? cfg.getAimColor() : spot.color();
-        drawCrosshair(context, cfg.getAimSize(), spot.x(), spot.y(), spot.z(), argb);
-        String label = spot.label();
-        if (cfg.isAimLabels() && (label == null || label.isBlank())) {
-            label = situation.label;
-        }
-        String text = labelText(cfg.isAimLabels() ? label : null, cfg.isAimDistance(),
-                player.position().distanceTo(new Vec3(spot.x(), spot.y(), spot.z())));
-        if (text != null) {
-            renderLabel(context, spot.x(), spot.y() + cfg.getAimSize() / 2.0 + 0.6, spot.z(), text, 0xFF000000 | argb);
-        }
+    private static void drawAimSpot(LevelRenderContext context, BoxStyles.Key style, Player player, AimSpot spot, int cardArgb,
+                                    double size, boolean names, boolean distance) {
+        Vec3 at = new Vec3(spot.x(), spot.y(), spot.z());
+        String label = !names ? null : spot.label().isBlank() ? spot.situation().label : spot.label();
+        drawCrosshair(context, style, size, at, spot.color() == 0 ? cardArgb : spot.color(),
+                labelText(label, distance, player.position().distanceTo(at)));
     }
 
     /** A small box with a 3D crosshair through the point, so it reads as "aim exactly here", not "stand in this box". */
-    private static void drawCrosshair(LevelRenderContext context, double size, double x, double y, double z, int argb) {
+    private static void drawCrosshair(LevelRenderContext context, BoxStyles.Key style, double size, Vec3 at, int argb, String text) {
         float[] c = WorldRenderUtils.argbToFloats(argb);
-        double half = size / 2.0;
         double arm = size * 1.5;
-        AABB box = new AABB(x - half, y - half, z - half, x + half, y + half, z + half);
-        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.F7_SPOTS, box, c[0], c[1], c[2], 0.25f, 1f, 2f, false);
-        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x - arm, y, z), new Vec3(x + arm, y, z)), c[0], c[1], c[2], 1f, 2f);
-        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y - arm, z), new Vec3(x, y + arm, z)), c[0], c[1], c[2], 1f, 2f);
-        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y, z - arm), new Vec3(x, y, z + arm)), c[0], c[1], c[2], 1f, 2f);
-    }
-
-    /** Chat-driven phase first ({@link Floor7Tracker#getPhase()}), falling back to the y-level phase. */
-    static Floor7Tracker.Phase currentPhase() {
-        Floor7Tracker.Phase phase = Floor7Tracker.getPhase();
-        return phase == Floor7Tracker.Phase.UNKNOWN ? Floor7Tracker.getPhaseAt() : phase;
+        StyledBoxes.box(context, style, AABB.ofSize(at, size, size, size), c[0], c[1], c[2], 0.25f, 1f, 2f, false);
+        WorldRenderUtils.renderLineStrip(context, List.of(at.add(-arm, 0, 0), at.add(arm, 0, 0)), c[0], c[1], c[2], 1f, 2f);
+        WorldRenderUtils.renderLineStrip(context, List.of(at.add(0, -arm, 0), at.add(0, arm, 0)), c[0], c[1], c[2], 1f, 2f);
+        WorldRenderUtils.renderLineStrip(context, List.of(at.add(0, 0, -arm), at.add(0, 0, arm)), c[0], c[1], c[2], 1f, 2f);
+        if (text != null) {
+            renderLabel(context, at.x, at.y + size / 2.0 + 0.6, at.z, text, 0xFF000000 | argb);
+        }
     }
 
     private static String labelText(String label, boolean distance, double dist) {
         boolean hasLabel = label != null && !label.isBlank();
-        if (!hasLabel && !distance) {
-            return null;
-        }
         if (!distance) {
-            return label;
+            return hasLabel ? label : null;
         }
         // Math.round is "%.0f"'s HALF_UP for a distance (never negative), without building a Formatter per spot per frame.
         String d = Math.round(dist) + "m";
@@ -245,7 +266,7 @@ public final class F7SpotsRenderer {
         poseStack.pushPose();
         try {
             poseStack.translate(x - cam.x, y - cam.y, z - cam.z);
-            com.killer560.hub.compat.McRender.rotate(poseStack, McRender.cameraRotation(context));
+            McRender.rotate(poseStack, McRender.cameraRotation(context));
             poseStack.scale(s, -s, s);
             McRender.drawText(context, font, text, -McRender.textWidth(font, text) / 2f, -font.lineHeight / 2f, color, false, poseStack, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
         } finally {
