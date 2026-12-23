@@ -6,8 +6,11 @@ import com.killer560.hub.doorkeys.DungeonKeys;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.instaclearwarning.InstaClearWarningFeature;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.livemap.PredictedLayout;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.macrostop.MacroStop;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -42,9 +45,9 @@ import java.util.regex.Pattern;
  * either. A map whose most is at or under Max Rooms Before Blood is kept (sound, one line, the cycler turns off); one whose
  * least is over it is re-rolled; an unsure map waits for more of the map until Hypixel's 30 s creation cooldown ends and
  * then is re-rolled (mapcycler-keep-1121, mapcycler-unsure-1121: killer560 2026-11-21: "it should decide by the time that the reque timer
- * is done. at that point it then reques 1s after the timer ends no matter what"), unless on F7 {@link RushOdds} makes
- * it at least Keep Chance likely to be within the limit (mapcycler-history-1121: "let the user use a probability
- * slider"; 100% keeps only proven maps). A re-roll is the command he types
+ * is done. at that point it then reques 1s after the timer ends no matter what"), unless the guessed layout
+ * ({@link PredictedLayout#planning}) makes it at least Keep Chance likely to be within the limit
+ * (100% keeps only proven maps). A re-roll is the command he types
  * himself, {@code /joininstance <this floor>} from inside the run (seen 7 times 11-17, 32-50 s apart), sent 1 s after the
  * cooldown ends (fixed, nothing to set: killer560 11-21 "it should be a fixed 1s after the cooldown is off"), through {@link ActionGate}, and only by the player who made the
  * instance (the name in its "entered" line): anyone else gets "Only the instance creator can re-queue!". It acts only in
@@ -114,7 +117,8 @@ public final class MapCyclerFeature {
     static String lastCommand;
     static int sent;
     static String lastSaid;
-    /** Testkit: bounds to judge instead of the live map's (a fake server has no dungeon map). */
+    /** Testkit: bounds to judge instead of the live map's (a fake server has no dungeon map), and the chance in percent
+     *  as a third number (none: no estimate). */
     static volatile int[] boundsForTest;
     /** Testkit: whether he stands in the Entrance room (a fake server has no dungeon map); null reads the live map. */
     static volatile Boolean entranceForTest;
@@ -126,6 +130,7 @@ public final class MapCyclerFeature {
         MapCyclerConfig.getInstance();
         ChatObserver.subscribe(m -> onChat(ChatObserver.strip(m)));
         HudElementRegistry.register(new MapCyclerHud());
+        LiveMapFeature.addScanConsumer("MapCycler", () -> running || MapCyclerConfig.getInstance().isShowHud());
         // A run already going and left for a new one (stale) stays held; a fresh run's start releases at once.
         MacroStop.setMovementHold(() -> running && (stale || !runBegun));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("MapCyclerFeature", MapCyclerFeature::tick));
@@ -315,7 +320,7 @@ public final class MapCyclerFeature {
         if (!entrance()) {
             return;
         }
-        measure(cfg);
+        measure();
         decide(cfg, now);
     }
 
@@ -342,7 +347,7 @@ public final class MapCyclerFeature {
                 boundsGen = gen;
             }
             floor = floor == null ? DungeonState.getFloor() : floor;
-            measure(cfg);
+            measure();
         }
     }
 
@@ -351,15 +356,14 @@ public final class MapCyclerFeature {
     }
 
     /** Recounted only when the layout object changes (the map learned something, or he moved rooms): 36 slots. */
-    private static void measure(MapCyclerConfig cfg) {
+    private static void measure() {
         DungeonLayout layout = DungeonLayout.current();
         if (layout != null && layout != lastLayout || boundsForTest != null) {
             lastLayout = layout;
             int[] b = boundsForTest != null ? boundsForTest : RushBounds.of(layout, floor);
             if (b[0] != bounds[0] || b[1] != bounds[1]) {
                 bounds = b;
-                LOGGER.info("[MapCycler] rooms before Blood: {}..{} ({}% likely within {})", b[0], b[1] == RushBounds.NO_MAX ? "?" : b[1],
-                        chance(cfg), cfg.getMaxRooms());
+                LOGGER.info("[MapCycler] rooms before Blood: {}..{}", b[0], b[1] == RushBounds.NO_MAX ? "?" : b[1]);
             }
             bounds = b;
         }
@@ -410,11 +414,11 @@ public final class MapCyclerFeature {
         if (phase == Phase.DECIDING) {
             if (bounds[0] > n) {
                 reason = "at least " + bounds[0] + " room(s) before Blood";
-            } else if (now < decideBy) {
-                return;
+            } else if (now < decideBy || now < decideBy + 1_000L && guessing()) {
+                return; // a re-roll waits that second anyway
             } else {
-                // Not proven within the limit by the cooldown's end: kept only when history makes it at least Keep Chance
-                // likely (F7), else re-rolled.
+                // Not proven within the limit by the cooldown's end: kept only when the guess makes it at least Keep
+                // Chance likely, else re-rolled.
                 int pct = chance(cfg);
                 if (pct >= cfg.getKeepChance()) {
                     found("Kept: ", pct, "% likely that Blood is at most " + n + " room(s) away.");
@@ -429,9 +433,18 @@ public final class MapCyclerFeature {
         reroll(now, decideBy + 1_000L);
     }
 
-    /** The chance in percent that this map is within the limit (RushOdds, F7 only), or -1 when there is no estimate. */
+    /** The chance in percent that this map is within the limit, or -1 when there is no estimate. */
     private static int chance(MapCyclerConfig cfg) {
-        return RushOdds.percent(floor, bounds[0], bounds[1], bounds.length > 2 ? bounds[2] : -1, cfg.getMaxRooms());
+        if (boundsForTest != null) {
+            return boundsForTest.length > 2 ? boundsForTest[2] : -1;
+        }
+        return Modules.installed("livemap")
+                ? PredictedLayout.planning().roomsBeforeBlood(bounds[0], bounds[1], cfg.getMaxRooms()) : -1;
+    }
+
+    /** The guess behind {@link #chance} is still being worked out from the newest map. */
+    private static boolean guessing() {
+        return boundsForTest == null && Modules.installed("livemap") && PredictedLayout.planningPending();
     }
 
     private static void found(String what, int rooms, String tail) {

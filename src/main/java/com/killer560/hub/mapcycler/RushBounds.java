@@ -572,8 +572,8 @@ public final class RushBounds {
         return maybeBlood ? left - 1 : left;
     }
 
-    /** The bounds of the floor as the live map knows it now ({@link DungeonLayout#current()}), for floor {@code floor},
-     *  and the wither and blood doors it shows ({@link RushOdds}): {@code {least, most, key doors}}. */
+    /** The bounds of the floor as the live map knows it now ({@link DungeonLayout#current()}), for floor {@code floor}:
+     *  {@code {least, most}}. */
     public static int[] of(DungeonLayout layout, String floor) {
         int[] size = com.killer560.hub.livemap.LiveMapFeature.floorRooms(floor);
         int across = size[0];
@@ -625,12 +625,7 @@ public final class RushBounds {
         if (blood < 0) {
             blood = behindBloodDoor(layout, across, down, slots, names, rooms);
         }
-        int[] b = bounds(across, down, slots, gaps, names, shapes, offPath, complete, entrance, blood, fairy);
-        int keyDoors = 0;
-        for (byte g : gaps) {
-            keyDoors += g == KEY ? 1 : 0;
-        }
-        return new int[]{b[0], b[1], keyDoors};
+        return bounds(across, down, slots, gaps, names, shapes, offPath, complete, entrance, blood, fairy);
     }
 
     /** Blood is the unopened side of the blood door once the map shows that door (SpecialRoomGuess.behindBloodDoor's

@@ -5,7 +5,12 @@
   "cheat": false,
   "category": "Dungeons",
   "section": "",
-  "recommends": [],
+  "recommends": [
+    "livemap"
+  ],
+  "optional": [
+    "livemap"
+  ],
   "owns": {
     "packages": [
       "mapcycler"

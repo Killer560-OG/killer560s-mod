@@ -23,6 +23,19 @@ scoring, terminals, and the Interactive Map's planner as the features call it. P
 
 ## Dungeon Map and room data
 
+- **The unseen-room guess** (`livemap/predict/LayoutGuesser`, no Minecraft in it) draws whole floors that fit every known
+  fact and counts them; `PredictedLayout` feeds it and answers everyone. `current()` is what the maps draw, `planning()`
+  is for a cheat feature that decides (scanned rooms are facts even where the map hides them). Two slots on purpose:
+  Stream Safe Map makes `isFunnyMap()` answer differently inside one tick, and one slot would guess again every frame.
+- Score a change to the guess with `tools/mapguess/GuessEval` on `layouts.txt` (its held-out part), never by eye. Facts the
+  model stands on, counted from 1,322 logged floors: the doors form one tree; a one-tile dead end is a special room; the
+  Fairy is 4 steps before Blood on F5-F7, 3 on F1-F4, 2 on E; the walk to Blood is 9 or 10 long on F7 but 7 or 8 on one
+  floor in 40, so a rule of "9 or 10" leaves real floors without any guess.
+- The tab's puzzle rows are in map order: column by column (west to east, north to south in one), the sixth column's last.
+  A row gets its name up to a second after the map opens the room, so the order is used only while the named rows are as
+  many as the opened puzzle rooms. `getListedOnlinePlayers()` is unordered: read rows through `util/TabOrder.listed`.
+- Hypixel hands the map item over only when the run starts. Anything that decides before that (Map Cycler) knows the scan
+  and nothing else.
 - **The live map's world scan must stay inside the floor's room grid.** Floor 1's boss arena stands in slots
   (4..5, 5) of the 6x6 footprint; scanning all 121 cells read its roof as two ROOM tiles, which widened the map's
   fit to 6x6 (his "doesn't rescale for other floors") and kept the boss latch off until he was deep in the arena.

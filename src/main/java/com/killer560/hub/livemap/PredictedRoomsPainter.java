@@ -17,7 +17,8 @@ import java.util.Set;
  *
  * <p>A predicted room: its certain tiles in its type's color, joined where they touch, with its name; tiles it may or may
  * not cover are not drawn. No doors (the map's doors come from the held map only). A guessed one-tile room is split into
- * vertical strips of the special rooms it can still be (darkened), with a "?".
+ * vertical strips of the special rooms it can still be (darkened), with a "?"; {@link PredictedLayout} draws that room itself,
+ * by how likely each is, where it has a guess.
  */
 public final class PredictedRoomsPainter {
 
@@ -70,7 +71,7 @@ public final class PredictedRoomsPainter {
                     continue;
                 }
                 List<String> types = SpecialRoomGuess.candidates(tile);
-                if (!types.isEmpty()) {
+                if (types.size() == 1 || types.size() > 1 && !PredictedLayout.drawsAt(tile)) {
                     drawGuess(graphics, font, cfg, tile, types, ox, oy, ppu);
                 }
             }

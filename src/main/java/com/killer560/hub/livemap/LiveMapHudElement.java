@@ -395,6 +395,7 @@ public final class LiveMapHudElement extends BasicHud {
         boolean predicted = pc.isEnabled();
         boolean guessed = pc.isSpecialGuess() && MapPainter.hideUnrevealed();
         k.add(predicted).add(guessed);
+        PredictedLayout.drawInputs(k);
         k.add(LiveMapFeature.mapVersion()).add(LiveMapFeature.resetGeneration).add(DungeonMapScanner.version())
                 .add(com.killer560.hub.dungeon.SimHooks.isActive()).add(MapPainter.hideUnrevealed())
                 .add(MapPainter.mimicDrawVersion()).add(MiniBossMapMarker.drawKey())
@@ -521,6 +522,7 @@ public final class LiveMapHudElement extends BasicHud {
         }
         roomRects.submit();
         MapInference.draw(graphics, cfg, ox, oy, ppu); // what the seen parts settle about the unseen (mapinfer-1105)
+        PredictedLayout.draw(graphics, cfg, ox, oy, ppu);
         logLayout();
 
         // killer560s-mod-relay task (2026-09-21): teammate-reported rooms this client has not scanned

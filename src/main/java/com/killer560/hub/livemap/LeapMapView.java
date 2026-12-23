@@ -60,6 +60,7 @@ public final class LeapMapView {
                 MapPainter.drawRoom(graphics, group, gid, MapPainter.roomColor(group, cfg), ox, oy, ppu);
             }
             MapInference.draw(graphics, cfg, ox, oy, ppu); // as the Dungeon Map: the names go by the inferred tiles too
+            PredictedLayout.draw(graphics, cfg, ox, oy, ppu);
             MapPainter.drawLabels(graphics, font, cfg.getRoomLabels(), cfg, ox, oy, ppu);
             int size = Math.max(14, Math.round(ppu * 9));
             for (InteractiveMapFeature.MapPlayer mp : InteractiveMapFeature.playersCached(client)) {

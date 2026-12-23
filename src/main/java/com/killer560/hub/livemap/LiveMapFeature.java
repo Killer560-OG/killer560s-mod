@@ -1569,8 +1569,9 @@ public final class LiveMapFeature {
 
     /**
      * Test hook (testkit 1105-logic-mapinfer-live): replaces the scanned floor with one written as text, as the world scan
-     * would have left it, in {@link MapInference#testInfer}'s format. Each room letter's tiles get the entry
-     * {@code rooms[letter]} = "Name|shape|TYPE". Then the grouping is rebuilt from it like any scan.
+     * would have left it, in {@link MapInference#testInfer}'s format with 'W', 'B' and 'E' for a wither, blood and entrance
+     * door. Each room letter's tiles get the entry {@code rooms[letter]} = "Name|shape|TYPE". Then the grouping is rebuilt
+     * from it like any scan.
      */
     public static void testLoadFloor(String[] rows, String[] rooms) {
         resetGrid("test floor");
@@ -1596,6 +1597,8 @@ public final class LiveMapFeature {
                     grid[idx] = Tile.ROOM;
                 } else if (ch == 'D') {
                     grid[idx] = Tile.DOOR_NORMAL;
+                } else if (ch == 'W') {
+                    grid[idx] = Tile.DOOR_WITHER;
                 } else if (ch == 'B') {
                     grid[idx] = Tile.DOOR_BLOOD;
                 } else if (ch == 'E') {
@@ -1640,6 +1643,14 @@ public final class LiveMapFeature {
                     .append(g.cells.length).append(' ');
         }
         return sb.toString().trim();
+    }
+
+    /** Test hook (testkit 1222-logic-layout-guess-live): as {@link #testLoadMap} with the map item's room types and door
+     *  kinds too, in {@link PredictedLayout#testGuess}'s format. */
+    public static void testLoadMapColors(String[] rows) {
+        DungeonMapScanner.testSetColors(rows);
+        groupsDirty = true;
+        ensureGroups();
     }
 
     /** Test hook (testkit 1117-logic-maplabel-shape): the label center {gx, gz} of the room named {@code name} after {@link #testLoadFloor}, or null. */

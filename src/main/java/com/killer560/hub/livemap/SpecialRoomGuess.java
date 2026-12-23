@@ -25,6 +25,7 @@ public final class SpecialRoomGuess {
     /** Tab list "Puzzles: (3)" - Hypixel's own line, bounded so nobody's name can feed it a huge number. */
     private static final Pattern PUZZLES = Pattern.compile("^\\s*Puzzles: \\((\\d{1,2})\\)\\s*$");
     private static int puzzleCount = -1;
+    private static String puzzleRows = "";
     private static long puzzleReadMs = 0L;
 
     private SpecialRoomGuess() {
@@ -200,21 +201,34 @@ public final class SpecialRoomGuess {
             return puzzleCount;
         }
         int found = -1;
-        for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
+        StringBuilder rows = new StringBuilder();
+        for (PlayerInfo info : com.killer560.hub.util.TabOrder.listed(client)) {
+            if (found >= 0 && (found == rows.length() || !com.killer560.hub.modules.Modules.installed("scorecalc"))) {
+                break; // every row is read, or this jar has no Score Calculator to read one with
+            }
             String plain = com.killer560.hub.util.TabText.plain(info);
-            if (plain == null) {
+            Matcher m = plain == null ? null
+                    : (found < 0 ? PUZZLES : com.killer560.hub.scorecalc.ScoreCalculatorFeature.TAB_PUZZLE).matcher(plain);
+            if (m == null || !m.matches()) {
                 continue;
             }
-            Matcher m = PUZZLES.matcher(plain);
-            if (m.matches()) {
+            if (found < 0) {
                 found = Integer.parseInt(m.group(1));
-                break;
+            } else {
+                rows.append(m.group(1).equals("???") ? '?' : 'N');
             }
         }
         if (found != puzzleCount) {
             LOGGER.info("[MapLayout] tab list puzzle count {} -> {}", puzzleCount, found);
         }
         puzzleCount = found;
+        puzzleRows = rows.length() == found ? rows.toString() : "";
         return puzzleCount;
+    }
+
+    /** The rows under it from top to bottom, 'N' for a named puzzle and '?' for "???"; empty while they are not all read. */
+    static String puzzleRows() {
+        puzzleCount();
+        return puzzleRows;
     }
 }

@@ -7,7 +7,6 @@ and the final one. Read-only; nothing here touches the game.
 
 Usage:
   python -I tools/mapcycler/layouts-from-logs.py OUT.jsonl LOG_OR_DIR [LOG_OR_DIR ...]
-  python -I tools/mapcycler/layouts-from-logs.py --table OUT.jsonl   (prints mapcycler/RushOdds' COUNTS rows from OUT)
 LOG_OR_DIR: a latest.log / *.log.gz file, or a logs folder. Write OUT outside the repository.
 
 Each output line is one usable floor (full grid, every room reached by doors, an Entrance-to-Blood door path):
@@ -165,23 +164,7 @@ def blood_path(lay, across, down):
     return sum(1 for r in path if r not in (e, b, f)), edges == len(prev) - 1
 
 
-def table(path):
-    """RushOdds.COUNTS: per wither/blood doors seen before the start (2..7, clamped), F7 floors by rooms before Blood."""
-    rows = [[0] * 11 for _ in range(6)]
-    for line in open(path, encoding="utf-8"):
-        x = json.loads(line)
-        if x["floor"] == "F7" and x["true"] <= 10:
-            kd = sum(1 for g in x["early"]["gaps"] if g == 4)
-            rows[min(max(kd, 2), 7) - 2][x["true"]] += 1
-    print(f"    // {sum(map(sum, rows))} F7 floors")
-    for i, r in enumerate(rows):
-        print(f"            {{{', '.join(map(str, r))}}}, // {i + 2}{'+' if i == 5 else ''} wither/blood door(s) seen")
-
-
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--table":
-        table(sys.argv[2])
-        return
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     files = []

@@ -51,15 +51,19 @@ public class LiveMapTab extends BaseTab {
         y += 24;
         if (cfg.isEnabledRaw()) {
             // Predictive Rooms sits under the map's switch. Hidden while Funny Map is on, which already covers it; saved values are kept.
+            PredictiveRoomsConfig pcfg = PredictiveRoomsConfig.getInstance();
             if (!cfg.isFunnyMap()) {
-                PredictiveRoomsConfig pcfg = PredictiveRoomsConfig.getInstance();
                 widgets.add(onOffButton("Predictive Rooms", pcfg::isEnabledRaw, pcfg::setEnabled, pcfg::save,
                         null, contentX, y, contentWidth, 18));
                 y += 20;
                 widgets.add(onOffButton("Special Room Guess", pcfg::isSpecialGuessRaw, pcfg::setSpecialGuess, pcfg::save,
                         null, contentX, y, contentWidth, 18));
-                y += 24;
+                y += 20;
             }
+            // Stays with Funny Map on: there it fills in what the scan has not reached.
+            widgets.add(onOffButton("Predict Unseen Rooms", pcfg::isLayoutGuessRaw, pcfg::setLayoutGuess, pcfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 24;
             widgets.add(onOffButton("Room Labels", cfg::isRoomLabelsOn, cfg::setRoomLabelsOn, cfg::save, requestRebuild,
                     contentX, y, full, 18));
             y += 20;

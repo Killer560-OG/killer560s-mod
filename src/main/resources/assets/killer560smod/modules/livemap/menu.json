@@ -9,6 +9,7 @@
   "dungeon map/map theme": "The map's room colors: Real Map (Hypixel's), Amber, Dark, Light, Ocean, Green, Match Menu Theme (follows the mod menu's theme) or Custom (your own schemes).",
   "dungeon map/mark reported rooms": "Marks rooms and doors your party shared that you haven't seen yourself.",
   "dungeon map/player heads": "Draws you and your teammates as their skin faces, turned to face the way they look.",
+  "dungeon map/predict unseen rooms": "Draws the rooms your map has not shown yet as the mod's best guess of their shape and type (normal, puzzle, trap, miniboss, fairy, blood), worked out from the map, the floor and the puzzles in the tab list. A guess is darker than a real room, darker still the less sure it is, sits in a thin outline in the menu's color and turns into the real room as soon as the map shows it. A one-tile room that can be a puzzle, trap or miniboss room is split into those, the wider the likelier. It is a guess and is often wrong early in a run.",
   "dungeon map/predictive rooms": "Names a room you have not entered from what you saw of it through a doorway, its name in gray until you go in; tiles it is not sure of are left blank.",
   "dungeon map/scheme": "Which of your saved Custom schemes the map uses.",
   "dungeon map/special room guess": "Splits an unopened one-tile room on your map into the colors of the special rooms it can still be (Puzzle, Trap, Miniboss), from what your map shows.",

@@ -142,7 +142,7 @@ public final class MapCyclerConfig {
         maxRerolls = NoLimit.of(value, MAX_REROLLS_CAP);
     }
 
-    /** Percent: an unproven F7 map at least this likely to be within Max Rooms Before Blood is kept (RushOdds). */
+    /** Percent: an unproven map at least this likely to be within Max Rooms Before Blood is kept. */
     public int getKeepChance() {
         return keepChance;
     }

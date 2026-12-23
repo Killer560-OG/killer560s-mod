@@ -542,6 +542,39 @@ final class DungeonMapScanner {
         }
     }
 
+    /** Test hook (testkit 1222-logic-layout-guess-live): the map item's colors per cell from text rows in
+     *  {@link PredictedLayout#testGuess}'s format, classified as a read map is; no rows = reset. */
+    static void testSetColors(String[] rows) {
+        reset();
+        if (rows.length == 0) {
+            return;
+        }
+        calibrated = true;
+        calibratedLevel = Minecraft.getInstance().level;
+        for (int gz = 0; gz < rows.length; gz++) {
+            for (int gx = 0; gx < rows[gz].length(); gx++) {
+                int idx = gx + gz * GRID;
+                char ch = rows[gz].charAt(gx);
+                boolean room = gx % 2 == 0 && gz % 2 == 0;
+                int type = room ? "ENPTCBFR".indexOf(ch) : -1;
+                // a room cell: its type's color, or the gray tile with its dark mark; a gap: a join or a door's color
+                int side = type >= 0 ? new int[]{30, 63, 66, 62, 74, 18, 82, 63}[type] : room && ch == '?' ? 85
+                        : !room && ch == '=' ? 63 : 0;
+                int center = room ? (ch == '?' ? 119 : side) : switch (ch) {
+                    case '=', 'D' -> 63;
+                    case 'W' -> 119;
+                    case 'B' -> 18;
+                    case 'E' -> 30;
+                    default -> 0;
+                };
+                centerColors[idx] = (byte) center;
+                sideColors[idx] = (byte) side;
+                classify(idx, gx, gz);
+            }
+        }
+        version++;
+    }
+
     /** Test hook: the calibrated start corner {x, z} and room size, or null before calibration. */
     static int[] calibration() {
         return calibrated ? new int[]{startCornerX, startCornerZ, mapRoomSize} : null;
