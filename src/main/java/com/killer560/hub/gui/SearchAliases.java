@@ -69,6 +69,7 @@ public final class SearchAliases {
             Map.entry("perfect harp", "auto melody's harp"),
             Map.entry("repeat harp", "auto melody's harp"),
             Map.entry("harp leaderboard", "auto melody's harp"),
+            Map.entry("restart harp", "auto melody's harp"),
             Map.entry("harp keybinds", "melody's harp helper"),
             Map.entry("harp gui scale", "melody's harp helper"),
             Map.entry("harp progress", "melody's harp helper"),

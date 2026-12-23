@@ -36,8 +36,8 @@ import java.util.Arrays;
  * step, as the client's ticks fell (harpmiss-1122). {@link HarpBoard} reads the board from the slot packets
  * (AutoHarpSlotMixin): a note is clicked on the first packet of the step that brings it to the click row, so one a server
  * lag leaves there for only a tick is still reached, and a clicked note stays clicked as it falls and until it is gone.
- * It writes nothing in chat: a song's start and stop go to the log, like each click. What comes after a song is
- * {@link HarpRepeat}'s.
+ * It writes nothing in chat: a song's start and stop go to the log, like each click. What comes after a song or a miss
+ * is {@link HarpRepeat}'s.
  * Automation: can get you banned; keep it off on the main server.
  */
 public final class AutoHarpFeature {
@@ -45,10 +45,12 @@ public final class AutoHarpFeature {
     public static final IslandConfig CFG = IslandConfig.of("island", "autoharp")
             .flag("detectLag", true).flag("detectPing", true).num("offset", 0, -300, 300)
             .flag("perfectAll", false).flag("repeat", false).num("count", 0, 0, 1).num("stopAt", 0, 0, 1_000_000)
-            .flag("perfectOnly", false);
+            .flag("perfectOnly", false).flag("restartOnMiss", false);
 
     static final int FIRST_SLOT = 37;
     static final int COLUMNS = 7;
+    /** The last slot of the marks of missed notes, one row under the click row. */
+    private static final int LAST_MARK = 52;
     /** Rows above the click row that hold falling notes (slots 1-7, 10-16, 19-25, 28-34). */
     static final int MAX_EARLY = 4;
     /** Assumed ms between steps of the falling rows until (or unless) it is measured. */
@@ -133,17 +135,17 @@ public final class AutoHarpFeature {
         return s.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
     }
 
-    /** The slots a note can be in: columns 1-7 of the four falling rows and the click row. */
+    /** The slots {@link HarpBoard} reads: columns 1-7 of the four falling rows, the click row and the marks under it. */
     private static boolean isBoard(int slot) {
-        return slot > 0 && slot < FIRST_SLOT + COLUMNS && slot % 9 >= 1 && slot % 9 <= COLUMNS;
+        return slot > 0 && slot <= LAST_MARK && slot % 9 >= 1 && slot % 9 <= COLUMNS;
     }
 
     private static void read(int slot, ItemStack item, long at) {
-        BOARD.slot(slot, path(item).endsWith(slot < FIRST_SLOT ? "_wool" : "quartz_block"), at);
+        BOARD.slot(slot, path(item).endsWith(slot / 9 == FIRST_SLOT / 9 ? "quartz_block" : "_wool"), at);
     }
 
     private static void readAll(AbstractContainerMenu menu, long at) {
-        for (int slot = 1; slot < Math.min(FIRST_SLOT + COLUMNS, menu.slots.size()); slot++) {
+        for (int slot = 1; slot <= Math.min(LAST_MARK, menu.slots.size() - 1); slot++) {
             if (isBoard(slot)) {
                 read(slot, menu.slots.get(slot).getItem(), at);
             }
@@ -177,6 +179,11 @@ public final class AutoHarpFeature {
             readAll(client.player.containerMenu, System.nanoTime() / 1_000_000L);
             look();
         }
+    }
+
+    /** Whether the song it plays has a missed note, by the harp's own mark. */
+    static boolean missed() {
+        return active && BOARD.missed(System.nanoTime() / 1_000_000L);
     }
 
     private static void look() {

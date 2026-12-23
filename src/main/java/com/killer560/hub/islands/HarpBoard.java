@@ -4,7 +4,8 @@ import java.util.Arrays;
 
 /**
  * The notes of one Melody's Harp song, read one slot packet at a time: rows 0-3 hold falling notes (colored wool, slots
- * 1-7, 10-16, 19-25, 28-34), row 4 is the click row (quartz, slots 37-43). A row is a mask, bit 0 its left column.
+ * 1-7, 10-16, 19-25, 28-34), row 4 is the click row (quartz, slots 37-43), row 5 marks the missed notes (wool, slots 46-52).
+ * A row is a mask, bit 0 its left column.
  *
  * <p>Hypixel moves every row in one server tick and sends the changed slots in slot order, but the first of them often comes
  * alone, the rest 20 to 165 ms later. That first packet already says that the server moved the whole board, so from then on
@@ -16,6 +17,8 @@ final class HarpBoard {
     private static final int CLICK_ROW = 4;
     /** Two changes closer than this are one step unless the slots say otherwise. */
     static final long MIN_STEP_MS = 150;
+    /** A mark shows for one step of 250 ms or more; where a late click still counted it is gone within 100. */
+    private static final long MARK_STAYS_MS = 170;
 
     /** What the packets so far show, and what they showed when the current step began. */
     private final int[] shown = new int[CLICK_ROW + 1];
@@ -28,6 +31,10 @@ final class HarpBoard {
     private int lastSlot;
     private long stepAt;
     private int steps;
+    /** The marked columns, when the last mark came (ms), and whether one stayed until the next step. */
+    private int marks;
+    private long markAt;
+    private boolean missed;
 
     /** A song just opened: its first board comes slot by slot too, and is no step. */
     void start(long now) {
@@ -37,12 +44,19 @@ final class HarpBoard {
         lastSlot = -1;
         stepAt = now;
         steps = 0;
+        marks = 0;
+        missed = false;
     }
 
-    /** A slot of columns 1-7 of rows 0-4 shows a note, or none, by a packet that arrived at {@code at}. */
+    /** A slot of columns 1-7 of rows 0-5 shows a note or a mark, or none, by a packet that arrived at {@code at}. */
     void slot(int slot, boolean note, long at) {
         int row = slot / 9;
         int bit = 1 << slot % 9 - 1;
+        if (row > CLICK_ROW) {
+            marks = note ? marks | bit : marks & ~bit;
+            markAt = note ? at : markAt;
+            return;
+        }
         if ((shown[row] & bit) != 0 == note) {
             return;
         }
@@ -57,6 +71,7 @@ final class HarpBoard {
             moved = 1;
             stepAt = at;
             steps++;
+            missed |= marks != 0;
         }
         shown[row] ^= bit;
         lastSlot = slot;
@@ -108,6 +123,11 @@ final class HarpBoard {
         } else {
             oldDone[r - moved] |= 1 << col;
         }
+    }
+
+    /** Whether a note of the song was missed for good. */
+    boolean missed(long now) {
+        return missed || marks != 0 && now - markAt >= MARK_STAYS_MS;
     }
 
     /** When the current step's first packet arrived (ms). */

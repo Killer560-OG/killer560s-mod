@@ -12,6 +12,7 @@
   "auto melody's harp/count only 100% runs": "Only runs at 100% count towards Stop At; a run with a miss is played again without being counted.",
   "auto melody's harp/perfect all songs": "Open the song list at your Personal Harp and it plays every song that is not at 100% yet, one after the other, and a missed song again until it is 100%. It stops when the list shows every song at 100%. Each song is started with your use key, so keep your crosshair on the harp. Escape or a click of yours in the harp stops it.",
   "auto melody's harp/repeat song": "Plays the song you start again and again. Each run is started with your use key, so keep your crosshair on the harp. Escape or a click of yours in the harp stops it.",
+  "auto melody's harp/restart on miss": "When a note is missed it leaves the song at once and starts it again, as often as it takes until a run is at 100%. A song left like this counts as no completion. Each run is started with your use key, so keep your crosshair on the harp. Escape or a click of yours in the harp stops it.",
   "auto melody's harp/stop at (0 = never)": "Repeat Song stops when the count reaches this number. 0 goes on until you stop it.",
   "melody's harp helper": "Helpers for Melody's Harp: keys for the notes, a GUI scale, a progress tracker, key labels, hidden tooltips and Quick Restart. Off by default.",
   "melody's harp helper/custom gui scale": "Uses its own GUI scale in Melody's Harp and its song list, and puts yours back when you leave. Your saved GUI Scale option is never changed.",

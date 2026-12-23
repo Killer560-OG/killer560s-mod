@@ -14,6 +14,7 @@ public class AutoHarpTab extends IslandFeatureTab {
         r.toggle("Auto Detect Lag", "detectLag");
         r.toggle("Auto Detect Ping", "detectPing");
         r.slider("Click Offset", "offset", v -> (v > 0 ? "+" : "") + v + " ms");
+        r.toggle("Restart on Miss", "restartOnMiss");
         r.toggle("Perfect All Songs", "perfectAll");
         r.toggle("Repeat Song", "repeat");
         r.cycle("Count", "count", 2, i -> i == 0 ? "Runs This Session" : "Total Completions");

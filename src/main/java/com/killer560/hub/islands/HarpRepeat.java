@@ -38,6 +38,8 @@ import java.util.regex.Pattern;
 /**
  * What Auto Melody's Harp does when a song is over (cheat build only). Repeat Song plays the song he started again until its
  * number is reached; Perfect All Songs plays each song of Melody's list that is not at 100% yet, a missed one again until it is.
+ * Restart on Miss leaves a song at its first missed note and starts it again, however often it takes until a run is at 100%;
+ * Hypixel counts a song left for nothing.
  *
  * <p>Hypixel closes the harp and says the score. Then the harp he used is used again with one press of his use key, only
  * while his crosshair is on it (nothing here turns or moves him), and where the harp opens the song list (a Personal Harp)
@@ -52,7 +54,7 @@ final class HarpRepeat {
         /** He did: the song or the song list that opens next is his. */
         READY,
         PLAYING,
-        /** The score came: the harp is used again once the window is closed. */
+        /** The score came, or the song was left at a miss: the harp is used again once the window is closed. */
         OVER,
         /** It was used: the song list, or at a public harp the song, opens next. */
         OPENING,
@@ -127,7 +129,7 @@ final class HarpRepeat {
     }
 
     private static boolean on() {
-        return CFG.isEnabled() && (CFG.on("repeat") || CFG.on("perfectAll"));
+        return CFG.isEnabled() && (CFG.on("repeat") || CFG.on("perfectAll") || CFG.on("restartOnMiss"));
     }
 
     private static boolean running() {
@@ -256,8 +258,8 @@ final class HarpRepeat {
                 return;
             }
             next = song;
-        } else if (perfect && !picksSongs) {
-            stop("Melody has the next song");
+        } else if (perfect && !(CFG.on("perfectAll") && picksSongs)) {
+            stop("100%, and no other song to play here");
             return;
         } else {
             next = perfect ? null : song;
@@ -276,8 +278,15 @@ final class HarpRepeat {
         Screen screen = McCompat.screen(mc);
         switch (step) {
             case PLAYING -> {
-                if (screen != window && --wait <= 0) {
-                    stop("no score came");
+                if (screen != window) {
+                    if (--wait <= 0) {
+                        stop("no score came");
+                    }
+                } else if (CFG.on("restartOnMiss") && AutoHarpFeature.missed()) {
+                    ModChat.log("Auto Harp", ModChat.text("A note was missed: left the song to start it again."));
+                    next = song;
+                    go(Step.OVER, roll(4, 10));
+                    mc.player.closeContainer();
                 }
             }
             case OVER -> press(mc, screen);
