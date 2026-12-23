@@ -61,6 +61,20 @@ public final class ItemNbt {
         return out;
     }
 
+    /** Soulbound or Co-op Soulbound by its own lore ("* Co-op Soulbound *"): it cannot be traded or auctioned. Scans the
+     *  lore: callers on a render path cache the answer per stack. */
+    public static boolean isSoulbound(ItemStack stack) {
+        ItemLore lore = stack == null || stack.isEmpty() ? null : stack.get(DataComponents.LORE);
+        if (lore != null) {
+            for (net.minecraft.network.chat.Component line : lore.lines()) {
+                if (line.getString().contains("Soulbound")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** The stack's name without formatting ("" for an empty stack). */
     public static String plainName(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {

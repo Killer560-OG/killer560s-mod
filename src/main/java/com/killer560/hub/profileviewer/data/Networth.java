@@ -307,14 +307,8 @@ public final class Networth {
 
     /** Soulbound or Co-op Soulbound in the lore, or donated to the Museum. */
     static boolean isSoulbound(ItemStack s) {
-        net.minecraft.world.item.component.ItemLore lore = s.get(DataComponents.LORE);
-        if (lore != null) {
-            for (net.minecraft.network.chat.Component c : lore.lines()) {
-                if (c.getString().contains("Soulbound")) return true;
-            }
-        }
         CompoundTag tag = ItemNbt.view(s);
-        return tag != null && tag.contains("donated_museum");
+        return ItemNbt.isSoulbound(s) || tag != null && tag.contains("donated_museum");
     }
 
     private static double petPrice(String type, String tier, Map<String, Double> bins) {

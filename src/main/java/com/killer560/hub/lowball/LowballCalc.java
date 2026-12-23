@@ -83,7 +83,7 @@ public final class LowballCalc {
 
     private static Component tooltipLine(ItemStack stack, CompoundTag tag) {
         LowballConfig cfg = LowballConfig.getInstance();
-        if (!cfg.isCalculator() || !cfg.isTooltipLine() || LegacyTrade.is(stack)) {
+        if (!cfg.isCalculator() || !cfg.isTooltipLine() || LegacyTrade.is(stack) || ItemNbt.isSoulbound(stack)) {
             return null;
         }
         String key = ItemKeys.priceKey(tag, stack.getHoverName().getString());
@@ -105,6 +105,10 @@ public final class LowballCalc {
         CompoundTag tag = s.isEmpty() ? null : ItemNbt.view(s);
         if (tag == null || ItemKeys.id(tag) == null || LegacyTrade.is(s)) {
             ModChat.send(FEATURE, ModChat.bad("Hold a Skyblock item, or type a price: /lowball 120m"));
+            return;
+        }
+        if (ItemNbt.isSoulbound(s)) {
+            ModChat.send(FEATURE, ModChat.bad(s.getHoverName().getString() + " is soulbound and cannot be traded."));
             return;
         }
         PriceData.touchFromOtherFeature();
