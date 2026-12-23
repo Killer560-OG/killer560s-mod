@@ -337,15 +337,13 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   pre-waiver origin jar too, acpuzzles2-1121): each lap's tp starts ActionGate's 6-tick teleport settle and the case's hook
   retries only from the tile's middle, which the held walk leaves in one tick. A test that drives a feature from an exact
   spot while keys are held waits out the settle (and the item's slot update) before pressing them (tk 44741fb91).
-- Auto Melody's Harp timing (harpmiss-1121): a note shows quartz in the click row for one step (250 ms in the testkit), so every tick before the click counts. Waiting a settle tick after EVERY step (to dodge a step whose click row arrives a tick after its rows) put the shipped jar's latest click 193-241 ms into the step and missed notes under load; the click row is now decided at once when its quartz equals the last board's row-3 wool, and only a mismatch waits. Early (row-ahead) clicks still wait the tick: TICK_LAG_MS was measured with it, and without it the 200 ms ping cases clicked a step too soon. HxHarp click events carry "ms" into their step to see the margin.
+- Auto Melody's Harp timing (harpmiss-1121): a note shows quartz in the click row for one step (250 ms in the testkit), so every tick before the click counts. Waiting a settle tick after EVERY step (to dodge a step whose click row arrives a tick after its rows) put the shipped jar's latest click 193-241 ms into the step and missed notes under load. What is in the click row is `HarpBoard`'s to say since harp-not-100-1222 (below), and nothing waits. HxHarp click events carry "ms" into their step to see the margin.
 - Auto Melody's Harp early clicks (harpmiss-1122): timing an early click by client ticks (a settle tick + 45 ms, TICK_LAG_MS
   100) made its landing swing with the client's tick phase, from before the note's step (wrong) to its very end (late), and
   a 150 ms trip stayed at 0 rows. An early click is now due at the netty arrival of the step's first changed slot packet
   + k*step - lead + 50 ms, sent on the first frame after that (tick ends alone put clicks ~40 ms late in 50 ms quanta),
   and the row count keeps every wait under 180 ms (k = ceil((lead - 140) / step)), so a 320 ms trip clicks the moment its
-  board arrives instead of waiting near a whole step and running past the next board (origin: 14/17 with 3 wrong). A
-  fallback that clicked one row lower, with a per-row "done" bitmask, double-clicked notes when a board arrived split
-  over two ticks: keep the pending/played tracking, which counts slot arrivals, not steps.
+  board arrives instead of waiting near a whole step and running past the next board (origin: 14/17 with 3 wrong).
   Auto Detect Lag's step is the mean of the last 8 gaps without stalls: the fake server shows steps 100 or 150 ms late by
   tick phase, and a median of 5 swung 47 ms between them. `handleContainerSetSlot`'s HEAD runs TWICE per packet (netty thread, which re-queues and
   throws, then the render thread; measured 845/845), so a HEAD hook must tell the threads apart (`isSameThread`) and
@@ -362,8 +360,20 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   his spikes were single clicks, so the next clicks went early, and a server freeze (1121-autoharp-burst) delays answers too.
   Replay of his 141 notes (killer560s-mod-logs/ahm1124-policy.py): at once 134, follow the last answer 125, max of the last
   two 110, min of recent answers 136. Do not click blind on a schedule when a board is late: it saves a late board but clicks
-  too early in a server freeze, and the client cannot tell them apart. The fake harp's pingSteps take [step, rtt, downMs]
+  too early in a server freeze. Only a ping request tells the two apart (a frozen server still answers it, a stalled
+  connection does not), and the ping tracker's one a second is too few to know in time. The fake harp's pingSteps take [step, rtt, downMs]
   to spike only the click's way, as Hypixel's did (testkit 1124-autoharp-spike).
+- Auto Melody's Harp 97% runs (harp-not-100-1222, his 150 scored songs of 12-22, logger packet log: 132 at 100%). Problem: a
+  step's slot packets do not arrive together. About 1.5 times a song the first changed slot comes alone and the rest 20-165 ms
+  later; the menu then still shows the note just played, the "board held still for a tick" rule took it for a new one and
+  clicked it again, and a wrong click costs as much as a missed note (4 of his 5 runs at 97%). Fix: `HarpBoard` reads the slot
+  packets in order (Hypixel sends a step's slots in slot order, 10,597 of 10,599 server ticks) and takes the first packet of a
+  step as the whole step: the board is the last whole one moved down a row, with its clicked marks. Replayed over those songs:
+  no second click on a note, and the click goes 1 ms after the step's first packet instead of 9 (worst 16 for 127). Never
+  decide from the half-updated menu. His other lost notes were connection stalls and server freezes that left the note on the
+  server for under 120 ms, and one slow click; one 97% was his own right click inside the harp window (a click outside it costs
+  nothing). A note that came and went before the client could look gets no click at all: it was a second miss (94% for 97%).
+  Testkit 1222-autoharp-split, -rush (HxHarp `splits`, a freeze's own burst).
 - Auto Melody's Harp writes nothing in chat (harp-no-chat-1222, his ask): its start and stop go to `ModChat.log` like each
   click, an exception to "automation chat says that it started or stopped". Testkit 1222-autoharp-no-chat.
 - Melody stalls (runreview-melodystall-1123, owner's real F7 log 11-23 16:47-17:10, 7 solves of 5.2-7.3 s): Hypixel shows the next row about 400 ms after the click that finished a row (rows showed ~450-500 ms after the click at 75-120 ms ping) and takes only the current row's button, so Lookahead clicks sent 50-100 ms after the live click were ignored (0 of 6 won; earlier 0 of 8). The "no click for 2.5 s: pacing dropped" line that followed was only the stall net timing out while the mod waited for the pane to come round to the new row's target (a bounce is 8 steps, about 4 s): no click was lost to it and the reset changed nothing, so solve times are bounded by the pane. Now `stallNet` skips Melody, and `melodyRowShowDelayMs` (how long after a live click the next row first showed, learned per game, logged "row N showed X ms after...") switches the lookahead off while it exceeds the ping by 250 ms (`queueMelodyLookaheadClicks`); the first board of a game, before it is learned, still gambles once. A sentinel of -1 for 'no live click row' matched row 0 on every frame (`melodyLiveClickRow + 1`): guard with >= 0. The sim has `rowDelay` (ticks, HxTerminals) for the real row delay; testkit 1123-menu-term-melody-rowdelay (a warm-up board first): origin 10 ignored clicks and 3 stall resets over 5 boards, fixed 0 and 0, 504 vs 503 ticks (the solve time does not change: the wait is the pane). On the second PC 275/276/277/292 fail in LONG case lists on origin too and pass alone (order flake); run them alone. The party lines "Melody 1/3" and "2/3" are held until the terminal closes ON PURPOSE (`OutgoingChat`: Hypixel closes a terminal when a line goes out in it, his 11-11 logs); do not send them per row.  CORRECTED by melody-edge-skip-1128 (the lesson further down): the "0 of N early clicks taken" counts in this entry were survivorship bias (only a FAILED early click leaves a "missed" line), early clicks are taken when the next row's target repeats, and the burst is back.

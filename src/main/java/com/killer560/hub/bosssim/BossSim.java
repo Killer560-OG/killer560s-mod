@@ -344,7 +344,10 @@ public final class BossSim {
                 // The old world's server is gone or going: drop the fight's state here (its entities went with it).
                 BossFight.forget("world changed");
             }
-            com.killer560.hub.secrets.DungeonState.simBossEnds();
+            // A co-op guest's fight is the host's, and the host's hello can land before the new world's first tick here.
+            if (!SimState.isGuest(client)) {
+                com.killer560.hub.secrets.DungeonState.simBossEnds();
+            }
         }
     }
 

@@ -282,8 +282,18 @@ public final class HarpHelperFeature {
         }
     }
 
+    /** A cheap fingerprint of the falling-note rows (slots 0-35), which changes each time the notes move. */
+    private static int rowsHash(AbstractContainerMenu menu) {
+        int h = 1;
+        for (int i = 0; i < 36 && i < menu.slots.size(); i++) {
+            ItemStack s = menu.slots.get(i).getItem();
+            h = h * 31 + (s.isEmpty() ? 0 : BuiltInRegistries.ITEM.getKey(s.getItem()).hashCode());
+        }
+        return h;
+    }
+
     private static void track(AbstractContainerMenu menu, long now) {
-        int hash = AutoHarpFeature.rowsHash(menu);
+        int hash = rowsHash(menu);
         if (menu.containerId != container) {
             container = menu.containerId;
             Arrays.fill(state, 0);

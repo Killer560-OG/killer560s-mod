@@ -27,7 +27,9 @@
      "Quick Drop: with Hypixel's double tap to drop setting on, a listed stack whose first drop press is refused is now pressed again a few ticks later instead of being left in the inventory, and the Inventory Sorter's Sell/Drop Listed Items Before Sorting step does the same. Auto Sell: it clicks nothing in a Trades menu that cannot sell without the Cookie Buff and says so once, and it no longer logs clicks the server never answered as sold.",
      "Auto E-Table Superpairs with Explore Before Claiming on: when clicks are running out it now turns over one more pair of new tiles before taking its smallest known XP pair, if the single tiles it has already seen are worth more than that pair. A board has more tiles than clicks, so it still claims before every tile is seen.",
      "New /warpout <ign> command for Killer560s Tavern members: asks the guild bridge to invite any player to a party and warp them out of the lobby they are stuck in; a bare /warpout sends nothing and shows the usage",
-     "AH Advisor and AH Flipper no longer offer flips your purse cannot pay for where the scoreboard shows no purse, such as inside a dungeon: the last purse shown is the limit, no flip is announced until a purse has been seen, and nothing is announced during a dungeon run or in Kuudra. Bazaar Advisor sizes its pick the same way."
+     "AH Advisor and AH Flipper no longer offer flips your purse cannot pay for where the scoreboard shows no purse, such as inside a dungeon: the last purse shown is the limit, no flip is announced until a purse has been seen, and nothing is announced during a dungeon run or in Kuudra. Bazaar Advisor sizes its pick the same way.",
+     "Auto Melody's Harp no longer clicks a note a second time when a step of the song reaches you in two parts (each such click cost 3%), and it clicks every note a little sooner.",
+     "Dungeon Sim multiplayer: a guest who joins during a boss fight now always has the boss phase from the start; sometimes it only came with the host's next phase."
     ]
    }
   ]
