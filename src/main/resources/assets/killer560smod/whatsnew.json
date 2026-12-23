@@ -20,7 +20,8 @@
      "Chests, menus and inventories you closed no longer stay in memory: every one opened used to keep its items and the world it was opened in until the game closed, so long sessions use much less RAM.",
      "Party Dungeon Data, Team Melody and Party Inner Loop: only the players in your party can get into its room on the mod's server",
      "Water Board Solver: new Timing Precision slider under Optimized Solutions, 0 to 0.4 seconds: how far off its time each lever click may be. 0.4 is how it was; every step down gives faster solutions with less room for an early or late click, for the first clicks and for the new ones after a mistake. Below 0.4 the solver also notices while the water still runs when lag made a click reach the server too late, and gives new clicks at once. Auto Water Board clicks the same solutions.",
-     "Profile import and Auto Update check files more strictly."
+     "Profile import and Auto Update check files more strictly.",
+     "Warp Out: /warpout <player> now goes over the mod's own server, so it also works for an account that is in no guild (guild members and accounts linked to killer560's Discord can use it), it says how the warp out ended, and it takes an optional reason the player reads in a private message: /warpout <player> <reason>. Please update the mod in every instance you use: once a current version has signed in on your account, versions from before December 22 cannot use the online features on it for 14 days"
     ]
    }
   ]
