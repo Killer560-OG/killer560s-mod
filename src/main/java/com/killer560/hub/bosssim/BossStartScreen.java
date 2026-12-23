@@ -88,12 +88,20 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
         int each = (w - 10 - gap * (n - 1)) / n;
         for (Object[] s : starts) {
             BossFight.Start start = (BossFight.Start) s[1];
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal((String) s[0]), b -> {
+            var btn = addRenderableWidget(SettingsButtonWidget.builder(Component.literal((String) s[0]), b -> {
                 McCompat.setScreen(this.minecraft, null);
                 BossSim.start(this.minecraft, start, master || start == BossFight.Start.P5);
             }).bounds(bx, y + 17, each, 18).build());
+            if (start == BossFight.Start.I4) {
+                btn.setTooltip(tooltip((String) s[0]));
+            }
             bx += each + gap;
         }
+    }
+
+    private static net.minecraft.client.gui.components.Tooltip tooltip(String label) {
+        return net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                com.killer560.hub.gui.SettingTooltips.describe("F7 Boss", label)));
     }
 
     public BossStartScreen(Screen parent) {
@@ -119,7 +127,8 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
         int y = panelY + 32;
         sections.clear();
         section("P1 Maxor", x1, y, bw, new Object[][]{{"Start", BossFight.Start.P1}});
-        section("P2 Storm", x2, y, bw, new Object[][]{{"Start", BossFight.Start.P2}});
+        section("P2 Storm", x2, y, bw, new Object[][]{{"Start", BossFight.Start.P2},
+                {"Death (i4)", BossFight.Start.I4}});
         y += SECTION_H + gap;
         section("P3 Goldor", x1, y, fullW, new Object[][]{{"Section 1", BossFight.Start.S1},
                 {"Section 2", BossFight.Start.S2}, {"Section 3", BossFight.Start.S3},
@@ -150,8 +159,7 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
             setSpawnWithers(!spawnWithers());
             btn.setMessage(withersLabel());
         }).bounds(x2, y, bw, 18).build());
-        withersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                com.killer560.hub.gui.SettingTooltips.describe("F7 Boss", "Spawn Withers"))));
+        withersBtn.setTooltip(tooltip("Spawn Withers"));
         var back = SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose());
         addRenderableWidget((tight ? back.bounds(panelX + panelW - 58, panelY + 7, 48, 16)
                 : back.bounds(x2, panelY + panelH - 24, bw, 18)).build());
@@ -166,6 +174,7 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
         return switch (s) {
             case P1 -> "P1 Maxor";
             case P2 -> "P2 Storm";
+            case I4 -> "P2 Death (i4)";
             case S1 -> "P3 Section 1";
             case S2 -> "P3 Section 2";
             case S3 -> "P3 Section 3";

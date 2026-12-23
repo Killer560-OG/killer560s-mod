@@ -19,7 +19,7 @@ block capture of Hypixel's boss room (box x -8..143, y 0..255, z -8..159) and is
   fit in one world and `Floor7Tracker.inF7Boss()` (x > -7, z > -7) is true by position alone - every boss feature
   (Terminal Solver, AP3, P3 Nav, Fast Leap...) works with no special case.
 - Ways in: the floor's Blood room portal (`BossPortal`: the Watcher's "You may pass." line, or five seconds standing in
-  Blood while the sim has no Watcher, i.e. Watcher Blood Camp off: `roomsim/SimBloodCamp`), the sim menu's F7 Boss entry (`BossStartScreen`), `/simboss <phase> [floor7|master]` (also `/start <phase>`, simstart-1116: p1 p2 s1 s2 s3 s4 core p4 p5 stop, tab-completed; /start was the floor-run command until it was removed, so killer560 kept typing it).
+  Blood while the sim has no Watcher, i.e. Watcher Blood Camp off: `roomsim/SimBloodCamp`), the sim menu's F7 Boss entry (`BossStartScreen`), `/simboss <phase> [floor7|master]` (also `/start <phase>`, simstart-1116: p1 p2 i4 s1 s2 s3 s4 core p4 p5 stop, tab-completed; /start was the floor-run command until it was removed, so killer560 kept typing it).
   Starting from inside the sim does NOT go through `SimWorld.open` (its in-sim path resets the floor's per-map state).
 - Server side: `BossSim.serverTick` (END_SERVER_TICK, only for the integrated server while `SimState.isActive()`),
   interaction callbacks answer only while `BossSim.serverOk` (sim + a fight running).
@@ -91,6 +91,10 @@ Every boss is a no-AI wither moved by the fight (`BossMob.moveTo(pos, look)`, ya
   pillar that stepped in the last 60 ticks. A crush takes no health and pins him
   until a player hits him: after crush 1's hit he enrages (median 10), after crush 2's hit he dies (death line median 6).
   The drop to S1 is under the Red pillar, 24-30 ticks after Goldor's line.
+  A start at i4 (`Start.I4`, the menu's Death (i4), `/start i4`) is P2 with both crushes and the hit done: everyone on the
+  i4 plate, also from inside a running fight, the death line at t 100 and then the same `stormDead` timing (testkit
+  1223-sim-i4-start). P3 starts speak Goldor's line at once with no Storm death, which AP3 practice and the P3 tests count
+  from, so nothing timed from his death (Auto Stun Goldor) can act there.
 - **P3 Goldor**: walks his loop round the sections (0.048, then 0.06; a 0.6 sprint to the next corner when a door opens
   with him still in its section), flies into the core (0.8) once everyone is in it; one hit there kills him (that kill is a
   timer standing in for a party's damage); his "...." queues behind his lines; the core's floor goes 2 ticks before
@@ -138,6 +142,8 @@ the bars (Maxor's, Storm's, Necron's) are the fight's only health and move ONLY 
 steps (laser hits, crushes, enrages, deaths); they used to drain on the clock, which read as damage with no hit. Storm
 pinned: a crush alone leaves the bar; one hit drops it to 0.45 (0 after crush 2). Damage with no player behind it (lava, fire, mobs) goes through
 `BossFight.bossDamage`, which refuses it and logs "[BossSim] refused <msgId> damage" at most once a second.
+A player's hit on a boss wither flashes him (one damage event a tick) and uses the arrow up. Not modeled: how much and how
+long a hit slows Goldor in the terminals; players only describe it ("Dealing damage to Goldor slows him down").
 Lava gives him no hurt tilt: `BossLava`'s bounce is a `SimLaunch.push` and sends no hurt animation. Testkit
 1105-boss-onehit (one case per boss), 1105-boss-nostray, 1101-boss-lava (hurtTime stays 0).
 

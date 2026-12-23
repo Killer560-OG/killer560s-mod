@@ -184,7 +184,7 @@ public final class BossSim {
         BossPractice.register();
     }
 
-    private static final List<String> PHASES = List.of("p1", "p2", "s1", "s2", "s3", "s4", "core", "p4", "p5", "practice", "stop");
+    private static final List<String> PHASES = List.of("p1", "p2", "i4", "s1", "s2", "s3", "s4", "core", "p4", "p5", "practice", "stop");
 
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(
             List<String> words, com.mojang.brigadier.suggestion.SuggestionsBuilder sb) {
@@ -217,6 +217,7 @@ public final class BossSim {
         BossFight.Start start = switch (p) {
             case "p1", "maxor" -> BossFight.Start.P1;
             case "p2", "storm" -> BossFight.Start.P2;
+            case "i4" -> BossFight.Start.I4;
             case "p3", "s1", "goldor" -> BossFight.Start.S1;
             case "s2" -> BossFight.Start.S2;
             case "s3" -> BossFight.Start.S3;
@@ -228,13 +229,14 @@ public final class BossSim {
         };
         if (start == null) {
             com.killer560.hub.util.ModChat.send("Sim", com.killer560.hub.util.ModChat.text(
-                    "Use /start p1|p2|s1|s2|s3|s4|core|p4|p5|stop [floor7|master]"));
+                    "Use /start p1|p2|i4|s1|s2|s3|s4|core|p4|p5|stop [floor7|master]"));
             return 0;
         }
         boolean master = mode == null ? !"F7".equalsIgnoreCase(SimState.floorLabel()) || start == BossFight.Start.P5
                 : mode.toLowerCase(Locale.ROOT).startsWith("m");
         // After the chat screen has closed, so the loading screen is not closed with it.
-        boolean stay = BossFight.phase() != BossFight.Phase.IDLE;
+        // I4 is a spot, not only a phase: it always takes him to the plate.
+        boolean stay = BossFight.phase() != BossFight.Phase.IDLE && start != BossFight.Start.I4;
         mc.execute(() -> start(mc, start, master, stay));
         return 1;
     }

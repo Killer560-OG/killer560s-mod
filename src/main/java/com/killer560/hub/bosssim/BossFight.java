@@ -62,7 +62,8 @@ public final class BossFight {
 
     public enum Phase { IDLE, P1, P2, P3, P4, P5, DONE }
 
-    public enum Start { P1, P2, S1, S2, S3, S4, CORE, P4, P5 }
+    /** {@code I4}: everyone on the i4 plate, just before Storm's death. */
+    public enum Start { P1, P2, I4, S1, S2, S3, S4, CORE, P4, P5 }
 
     /** One Storm pillar: its 7x7 square's corner, its resting bottom, its pad's corner (null: no pad) and pad block. */
     record Pillar(String name, int minX, int minZ, int restBottom, int[] pad, String padBlock) {
@@ -426,6 +427,13 @@ public final class BossFight {
                 openBossHole(0);
                 teleportAll(P2_SPAWN, 90f);
                 startP2();
+            }
+            case I4 -> {
+                openBossHole(0);
+                // Storm's line first: the last fight's Goldor timing is over before he stands on the plate.
+                startStormDeath();
+                BossSpots.Landing l = BossSpots.landing(level, "i4");
+                teleportAll(l.at(), l.yaw());
             }
             case S1, S2, S3, S4, CORE -> {
                 openBossHole(0);
@@ -1055,11 +1063,29 @@ public final class BossFight {
     private static final Vec3 STORM_TO_YELLOW = new Vec3(46.0, 172.8, 65.0);
     private static final int STORM_LIGHTNING = 548, STORM_LEAVE = 99, STORM_RESET_BOTTOM = 183;
 
-    private static void startP2() {
+    /** P2 with Storm in it and his first line, which every boss tracker reads as its start. */
+    private static void stormAppears() {
         phase(Phase.P2);
         BossChat.boss(server, "Storm", "Pathetic Maxor, just like expected.");
         storm = new BossMob("Storm", STORM_AT, 0);
         storm.speak("Pathetic Maxor, just like expected.");
+    }
+
+    /** Ticks on the i4 plate before Storm's death line in a start there. */
+    private static final int I4_LEAD = 100;
+
+    /** Storm as after his second crush and its hit: his death line {@link #I4_LEAD} ticks on, then the whole fight's own timing. */
+    private static void startStormDeath() {
+        stormAppears();
+        crushes = 2;
+        stormPinned = true;
+        stormDeadAt = I4_LEAD;
+        stormBar = 0f;
+        showBar("§c§lStorm", 0f);
+    }
+
+    private static void startP2() {
+        stormAppears();
         later(62, "storm 2", () -> say("Storm", "Don't boast about beating this simple-minded Wither."));
         later(124, "storm 3", () -> say("Storm", "My abilities are unparalleled, in many ways I am the last bastion."));
         later(186, "storm 4", () -> say("Storm", "The memory of your death will be your fondest, focus up!"));
@@ -2204,11 +2230,13 @@ public final class BossFight {
         return -1;
     }
 
-    /** Every damage a boss wither is offered: his own hits go to the fight, anything else (lava, fire, a mob, an explosion with no player behind it) is refused and logged, at most once a second. The fight's bars are the only health. */
+    /** Every damage a boss wither is offered: his own hits go to the fight, anything else (lava, fire, a mob, an explosion with no player behind it) is refused and logged, at most once a second. The fight's bars are the only health. True for his hits. */
     static boolean bossDamage(Object target, DamageSource source, float amount) {
         if (source.getEntity() instanceof ServerPlayer) {
             onHurt(target, amount == com.killer560.hub.roomsim.SimClass.BEAM_DAMAGE ? BEAM_UNITS : ARROW_UNITS);
-        } else if (clock - lastRefusedLog >= 20) {
+            return true;
+        }
+        if (clock - lastRefusedLog >= 20) {
             lastRefusedLog = clock;
             LOGGER.info("[BossSim] refused {} damage {} to a boss (no player behind it)", source.getMsgId(), amount);
         }
@@ -2380,6 +2408,8 @@ public final class BossFight {
      * shows Hypixel's), and every hit goes to the fight instead of its health.
      */
     static final class SimWither extends WitherBoss {
+        private int flashedAt = -1;
+
         SimWither(Level level) {
             super(McEntities.WITHER, level);
         }
@@ -2393,9 +2423,17 @@ public final class BossFight {
             return false;
         }
 
+        /** His hit shows: the red flash and hurt sound, once a tick however many arrows land, and an arrow is used up. */
         @Override
         public boolean hurtServer(ServerLevel lvl, DamageSource source, float amount) {
-            return bossDamage(this, source, amount);
+            if (!bossDamage(this, source, amount)) {
+                return false;
+            }
+            if (flashedAt != clock) {
+                flashedAt = clock;
+                lvl.broadcastDamageEvent(this, source);
+            }
+            return source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow;
         }
     }
 

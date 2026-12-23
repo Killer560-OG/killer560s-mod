@@ -6,6 +6,7 @@ import com.killer560.hub.f7spots.ArrowArc;
 import com.killer560.hub.f7spots.BossShot;
 import com.killer560.hub.islands.Islands;
 import com.killer560.hub.macrostop.MacroStop;
+import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.ticktimers.TickTimersFeature;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * real use key to draw, turns the body onto the arc ({@link TurnFirst}, camera held), releases on the planned tick and
  * swaps back. Auto i4 holds its own shots while it runs ({@link #busy}). Swaps wait out {@link HotbarSelect#swapWouldFlag()},
  * the release waits a tick while his own attack, use or hotbar key is queued, and the Emergency Cancel Key ends it.
+ * When it cannot shoot from the plate he is told why ({@link #noShot}).
  */
 public final class GoldorStun {
 
@@ -40,6 +42,10 @@ public final class GoldorStun {
     private static final int LATE_TICKS = 4;
     private static final int SWAP_BACK_BUDGET = 10;
     private static final double MARKER = 10.0;
+    /** This long after Goldor's line he is on the plate for the device, not the stun: nothing is said any more. */
+    private static final int TELL_TICKS = 300;
+    private static final String NO_STORM = "it is timed from Storm's death line, and this fight had none.";
+    private static final String NO_STORM_SIM = NO_STORM + " Practice it with F7 Boss > P2 Storm > Death (i4), or /start i4.";
     private static final TurnFirst TURN = new TurnFirst();
 
     private enum Step { IDLE, SWAP, DRAW, BACK, DONE }
@@ -51,6 +57,8 @@ public final class GoldorStun {
     private static int backWait;
     private static boolean keyHeld;
     private static Vec3 marker;
+    /** The {@link I4SensorsFeature#fightTick()} he was last told a reason in. */
+    private static int toldFight = -1;
     /** Testkit readouts. */
     private static int shots;
     private static int lastReleaseTick = -1;
@@ -81,7 +89,12 @@ public final class GoldorStun {
         }
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
         int since = I4SensorsFeature.ticksSinceStormDeath();
-        if (player == null || client.gameMode == null || !cfg.isAutoI4Enabled() || !cfg.isStunGoldor() || since < 0) {
+        boolean on = player != null && client.gameMode != null && cfg.isAutoI4Enabled() && cfg.isStunGoldor();
+        boolean noStorm = I4SensorsFeature.goldorWithoutStorm();
+        if (on && noStorm && I4SensorsFeature.isOnDevice(player.position())) {
+            noShot(DungeonState.isSimBoss() ? NO_STORM_SIM : NO_STORM);
+        }
+        if (!on || noStorm || since < 0) {
             finish(client, Step.IDLE, null);
             return;
         }
@@ -114,11 +127,12 @@ public final class GoldorStun {
             return;
         }
         if (since >= plannedAt) {
+            noShot("too late: the shot leaves " + plannedAt + " ticks after Storm's death line, and you were ready at " + since + ".");
             step = Step.DONE;
             return;
         }
         if (ItemIdentity.findHotbarSlot(player, LAST_BREATH) < 0) {
-            ModChat.log("[Auto Stun Goldor] no Last Breath in the hotbar");
+            noShot("no Last Breath in your hotbar.");
             step = Step.DONE;
             return;
         }
@@ -138,7 +152,7 @@ public final class GoldorStun {
         }
         int slot = ItemIdentity.findHotbarSlot(player, LAST_BREATH);
         if (slot < 0 || since >= releaseAt) {
-            finish(client, Step.BACK, "the Last Breath could not be held in time");
+            fail(client, "the Last Breath could not be held in time.");
         } else if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.AUTO_I4_STUN_HOTBAR)) {
             HotbarSelect.select(client, player, slot);
         }
@@ -146,7 +160,7 @@ public final class GoldorStun {
 
     private static void draw(Minecraft client, LocalPlayer player, int since) {
         if (!ItemIdentity.matches(player.getMainHandItem(), LAST_BREATH)) {
-            finish(client, Step.BACK, "the Last Breath left his hand");
+            fail(client, "the Last Breath left your hand.");
             return;
         }
         if (!keyHeld) {
@@ -169,7 +183,7 @@ public final class GoldorStun {
         boolean late = since >= releaseAt + LATE_TICKS;
         if (!player.isUsingItem()) {
             if (late) {
-                finish(client, Step.BACK, "the draw never started");
+                fail(client, "the draw never started.");
             }
             return;
         }
@@ -205,6 +219,22 @@ public final class GoldorStun {
             HotbarSelect.select(client, player, backSlot);
             step = Step.DONE;
         }
+    }
+
+    /** Says in his chat, once a fight, why the shot he switched on is not coming. */
+    private static void noShot(String why) {
+        int fight = I4SensorsFeature.fightTick();
+        if (fight == toldFight || I4SensorsFeature.ticksSinceGoldorLine() > TELL_TICKS) {
+            return;
+        }
+        toldFight = fight;
+        ModChat.send("Auto Stun Goldor", ModChat.text("No shot: " + why));
+    }
+
+    /** A shot under way that cannot be made: the swap back, and the reason. */
+    private static void fail(Minecraft client, String why) {
+        finish(client, Step.BACK, null);
+        noShot(why);
     }
 
     /** Ends the run: the use key goes back to his real one (a draw in progress is then his), then {@code next}. */

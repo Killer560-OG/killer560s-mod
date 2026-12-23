@@ -30,7 +30,8 @@
      "Jars picked on the website: the game no longer closes at launch when Dungeon Map, Puzzle HUD, Run Stats, Run Summary, Score Calculator or Teammate Ledger is picked without an automation feature; Profit Tracker, Enchants, Object Hider, Chat In Menus, AP3 and the Melody progress of teammates work without the features they borrowed code from; Interactive Map and Stream Safe can now be picked.",
      "Profiles: New Blank Profile no longer changes settings you are using. It could switch off a few of them for good, bring back an old copy of a settings file, or leave settings blank when another program had one of the files open.",
      "Dungeon Sim: on floors with live mobs, starred mobs in rooms far from the start keep their own name tags, so Auto Clear no longer leaves such a room uncleared there, and the sim opens faster after a floor with mobs.",
-     "Dungeons Autopilot: Tic Tac Toe Gaps spends the computer's turns on anything near that is still left (a room's clear or route, a trap room, another puzzle) instead of only a room to clear, and a room whose starred mobs are still alive no longer counts as cleared 3 seconds after its secret chest"
+     "Dungeons Autopilot: Tic Tac Toe Gaps spends the computer's turns on anything near that is still left (a room's clear or route, a trap room, another puzzle) instead of only a room to clear, and a room whose starred mobs are still alive no longer counts as cleared 3 seconds after its secret chest",
+     "Dungeon Sim: the F7 Boss menu has a start for practicing the Goldor stun. P2 Storm > Death (i4), or /start i4, puts you on the i4 plate as Storm dies, and Goldor comes about 3 seconds later. An arrow that hits a boss Wither there now shows and is used up. Auto Stun Goldor (cheat build) says in chat why when it cannot shoot."
     ]
    }
   ]

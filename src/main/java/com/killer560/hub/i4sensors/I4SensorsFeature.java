@@ -38,6 +38,7 @@ public final class I4SensorsFeature {
             new BlockPos(68, 128, 50), new BlockPos(66, 128, 50), new BlockPos(64, 128, 50),
             new BlockPos(68, 126, 50), new BlockPos(66, 126, 50), new BlockPos(64, 126, 50));
     private static final AABB NEAR_BOX = new AABB(45, 110, 20, 85, 150, 65);
+    private static final String STORM_START_LINE = "[BOSS] Storm: Pathetic Maxor, just like expected.";
     private static final String STORM_DEATH_LINE = "[BOSS] Storm: I should have known that I stood no chance.";
     /** P3's start line, as in TickTimersFeature / Floor7Tracker. */
     private static final String GOLDOR_START_LINE = "[BOSS] Goldor: Who dares trespass into my domain?";
@@ -76,13 +77,18 @@ public final class I4SensorsFeature {
             return;
         }
         onDeviceLine(client, plain);
+        if (plain.equals(STORM_START_LINE)) {
+            // A second fight in one world (the sim): the last one's lines time nothing here.
+            stormDeathClientTick = goldorLineClientTick = -1;
+            return;
+        }
         if (plain.equals(STORM_DEATH_LINE)) {
             stormDeathAtMs = System.currentTimeMillis();
             stormDeathClientTick = clientTick;
             goldorLineClientTick = -1;
             return;
         }
-        if (plain.equals(GOLDOR_START_LINE) && stormDeathClientTick >= 0) {
+        if (plain.equals(GOLDOR_START_LINE)) {
             goldorLineClientTick = clientTick;
         }
     }
@@ -163,6 +169,22 @@ public final class I4SensorsFeature {
     /** Client ticks since Storm's death line, or -1 with none in this world. */
     static int ticksSinceStormDeath() {
         return stormDeathClientTick < 0 ? -1 : clientTick - stormDeathClientTick;
+    }
+
+    /** Client ticks since Goldor's opening line, or -1 before it. */
+    static int ticksSinceGoldorLine() {
+        return goldorLineClientTick < 0 ? -1 : clientTick - goldorLineClientTick;
+    }
+
+    /** Whether P3 began with no Storm death leading to it (a sim start at P3, a rejoin): his line is missing or long past. */
+    static boolean goldorWithoutStorm() {
+        return goldorLineClientTick >= 0 && (stormDeathClientTick < 0 || goldorLineClientTick - stormDeathClientTick
+                > 3 * com.killer560.hub.ticktimers.TickTimersFeature.GOLDOR_START_TICKS);
+    }
+
+    /** The client tick this fight's timing starts from, one per fight: Storm's death line, or Goldor's line without one. */
+    static int fightTick() {
+        return goldorWithoutStorm() ? goldorLineClientTick : stormDeathClientTick;
     }
 
     /** Wall-clock ms of the last Storm death line (0 = none) - changes when a new timeline starts. */
