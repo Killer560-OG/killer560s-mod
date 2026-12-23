@@ -37,7 +37,8 @@ public final class AutoSecretConfig {
     private boolean badRoomsInsta = false;
     /**
      * Tic Tac Toe Gaps (default OFF): while the Tic Tac Toe computer's reply is due (about 3 s
-     * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
+     * after each of his squares on Hypixel), go and do near work the tour still has (a room's clear and route, a trap, another
+     * puzzle), then come back for the next square.
      */
     private boolean ticTacToeGaps = false;
     /**

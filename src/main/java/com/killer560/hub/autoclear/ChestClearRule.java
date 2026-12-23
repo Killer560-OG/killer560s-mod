@@ -16,9 +16,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Once Auto Clear or Auto Secret has grabbed a mob room's secret chest, that room counts as cleared {@link #LEAVE_TICKS}
- * after it. If the map still does not show it cleared {@link #RETURN_TICKS} after, they may come back once per room per run.
- * Client thread.
+ * Once Auto Clear or Auto Secret has grabbed a mob room's secret chest and none of its starred mobs is known to be alive, that
+ * room counts as cleared {@link #LEAVE_TICKS} after it. If the map still does not show it cleared {@link #RETURN_TICKS} after,
+ * they may come back once per room per run. With a starred mob still alive the chest changes nothing. Client thread.
  */
 public final class ChestClearRule {
 
@@ -29,18 +29,22 @@ public final class ChestClearRule {
     /** Still not cleared on the map this long after the chest: it may be come back to, once (30 seconds). */
     public static final int RETURN_TICKS = 30 * 20;
 
-    private enum State { WAITING, CLEARED, RETURNED }
+    /** MOBS_ALIVE: the room's clock ran out with starred mobs left, so it stays the uncleared room the map shows. */
+    private enum State { WAITING, CLEARED, RETURNED, MOBS_ALIVE }
 
     private static final class Entry {
         final String chest;
         final long tick;
         final long lag;
+        /** The room's starred mobs in view as the chest was taken. */
+        final int mobs;
         State state = State.WAITING;
 
-        Entry(String chest, long tick, long lag) {
+        Entry(String chest, long tick, long lag, int mobs) {
             this.chest = chest;
             this.tick = tick;
             this.lag = lag;
+            this.mobs = mobs;
         }
     }
 
@@ -104,14 +108,35 @@ public final class ChestClearRule {
             LOGGER.info("[AutoClear] chest rule: {} in {} - the map already shows the room cleared", what, name);
             return;
         }
-        if (rooms.containsKey(name)) {
+        Entry old = rooms.get(name);
+        if (old != null && old.state != State.MOBS_ALIVE) {
             LOGGER.info("[AutoClear] chest rule: {} in {} - its clock already runs from an earlier chest", what, name);
             return;
         }
-        rooms.put(name, new Entry(what, ClearExecutor.clientTick(), com.killer560.hub.util.ServerLag.mark()));
-        LOGGER.info("[AutoClear] chest rule: {} grabbed in {} under {} - the room counts as cleared in {} s (unless the map "
-                        + "says so first); not cleared {} s after it, it may be come back to once", what, name,
-                clear ? "Auto Clear" : "Auto Secret", LEAVE_TICKS / 20, RETURN_TICKS / 20);
+        int mobs = starredIn(layout, room);
+        rooms.put(name, new Entry(what, ClearExecutor.clientTick(), com.killer560.hub.util.ServerLag.mark(), mobs));
+        LOGGER.info("[AutoClear] chest rule: {} grabbed in {} under {}, {} starred mob(s) in view there - the room counts as cleared"
+                        + " in {} s if none is left by then (unless the map says so first); not cleared {} s after it, it may be"
+                        + " come back to once", what, name, clear ? "Auto Clear" : "Auto Secret", mobs, LEAVE_TICKS / 20,
+                RETURN_TICKS / 20);
+    }
+
+    /** Starred mobs alive in {@code room} that the client can see now. */
+    private static int starredIn(DungeonLayout layout, int room) {
+        if (!com.killer560.hub.modules.Modules.installed("mobesp")) {
+            return 0;
+        }
+        int n = 0;
+        for (net.minecraft.world.entity.Entity mob : com.killer560.hub.mobesp.MobEspFeature.starredMobs(Minecraft.getInstance())) {
+            n += layout.roomAtWorld(mob.getX(), mob.getZ()) == room ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** Starred mobs {@code e}'s room still has: those in view now, or once he has left it those its chest was taken beside. */
+    private static int mobsLeft(DungeonLayout layout, int room, Entry e) {
+        int seen = starredIn(layout, room);
+        return seen > 0 || layout.currentRoom() == room ? seen : e.mobs;
     }
 
     /** A chest {@link #noteChest} was given turned out locked: its room's clock, if that chest started it, stops. */
@@ -241,7 +266,7 @@ public final class ChestClearRule {
     }
 
     private static void evaluate(DungeonLayout layout, int room, String name, Entry e) {
-        if (e.state == State.RETURNED) {
+        if (e.state == State.RETURNED || e.state == State.MOBS_ALIVE) {
             return;
         }
         long lag = com.killer560.hub.util.ServerLag.ticksSince(e.lag);
@@ -258,6 +283,13 @@ public final class ChestClearRule {
             return;
         }
         if (e.state == State.WAITING && since >= LEAVE_TICKS + lag) {
+            int mobs = AutoClearTargets.isClearedOnMap(layout, room) ? 0 : mobsLeft(layout, room, e);
+            if (mobs > 0) {
+                e.state = State.MOBS_ALIVE;
+                LOGGER.info("[AutoClear] chest rule: {} does not count as cleared {} s after its chest ({}) - {} starred mob(s)"
+                        + " still alive in it", name, String.format(Locale.ROOT, "%.1f", since / 20.0), e.chest, mobs);
+                return;
+            }
             e.state = State.CLEARED;
             LOGGER.info("[AutoClear] chest rule: {} counts as cleared now, {} s after its chest ({}) - map {}", name,
                     String.format(Locale.ROOT, "%.1f", since / 20.0), e.chest,

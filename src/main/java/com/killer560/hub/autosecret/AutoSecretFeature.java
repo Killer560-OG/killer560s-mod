@@ -1911,7 +1911,8 @@ public final class AutoSecretFeature {
         }
         // The Autopilot with the S+'s secrets in hand: a secret room is not worth the Quiz's wait (ap-quizfirst-filler-1130);
         // a clear or a door fills it instead.
-        if (pilot && AutopilotScore.usefulSecrets(Autopilot.scoreState(layout, rooms)) <= 0) {
+        boolean trapsOnly = pilot && AutopilotScore.usefulSecrets(Autopilot.scoreState(layout, rooms)) <= 0;
+        if (trapsOnly && rooms.stream().noneMatch(AutoSecretFeature::trapLeft)) {
             LOGGER.info("[AutoSecret] Quiz: {} tick(s) to question {} - no secret is still worth score, no secret room for it",
                     left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion());
             return null;
@@ -1920,7 +1921,7 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> cands = new ArrayList<>();
         List<Route> candRoutes = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
-            if (!eligibleForSecrets(r) || !dist.containsKey(r.room()) || gapTheirs("SECRET:", r)) {
+            if (!eligibleForSecrets(r) || trapsOnly && !trapLeft(r) || !dist.containsKey(r.room()) || gapTheirs("SECRET:", r)) {
                 continue;
             }
             Route route = RouteStore.getInstance().forRoom(r.name());
@@ -2121,7 +2122,7 @@ public final class AutoSecretFeature {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         boolean routeRooms = cfg.getRunMode() != AutoSecretConfig.RunMode.PARTY || cfg.isClearBeforeSecret();
         for (RoomStatus.Room r : rooms) {
-            if (r.room() == quiz.room() || !dist.containsKey(r.room()) || !needsClear(layout, r) || gapTheirs("CLEAR:", r)) {
+            if (r.room() == quiz.room() || !dist.containsKey(r.room()) || !gapClear(layout, r) || gapTheirs("CLEAR:", r)) {
                 continue;
             }
             double[] est = AutoClearFeature.estimateClearOrGuess(client.player.position(), r.name(), layout);
@@ -2156,6 +2157,7 @@ public final class AutoSecretFeature {
         LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; clearing {} meanwhile ({})", left,
                 com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), pick.name(),
                 pick == best || pick == team && teamOver <= 0 ? "back in time" : "finishing it before going back");
+        com.killer560.hub.autoclear.ChestClearRule.returnNow(pick.name(), "it is cleared in the Quiz's countdown");
         goClear(layout, pick, dist, "Quiz gap: ");
         tellParty("CLEAR:" + Autopilot.keyOf(pick));
         return true;
@@ -3238,12 +3240,12 @@ public final class AutoSecretFeature {
     static final int TTT_REPLY_TICKS = 62;
     /** A gap is taken only when it spares at least this many ticks of standing at the board (its trips are estimates). */
     private static final int TTT_GAP_MIN_TICKS = 10;
-    /** The room a Tic Tac Toe gap left the board for, and how far its visit is (0 clear, 1 route, 2 back). */
+    /** The room a puzzle's gap left for; its visit goes by {@link #tttGapStage}: 0 clear, 1 route, 2 a puzzle near it, 3 back. */
     private static String tttGapRoom;
 
     /** A puzzle gap (Tic Tac Toe, or Water Board under Leave Puzzle Waits) has the Autopilot out on a room: its auto holds still. */
     public static boolean gapAway() {
-        return tttGapRoom != null;
+        return tttGapRoom != null && ("Water Board".equals(gapPuzzle) || !"Water Board".equals(target));
     }
     private static int tttGapStage;
     /** The puzzle a gap left (Tic Tac Toe, or Water Board under Leave Puzzle Waits), and where he stood at it. */
@@ -3255,8 +3257,8 @@ public final class AutoSecretFeature {
     /**
      * Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid puzzle and coming
      * back for puzzles"): the computer takes about 3 s after each of his squares and nothing times his own, so while it
-     * thinks he does a room that is still to do (its clear, and its route when the run takes its secrets) and comes back.
-     * A room saves min(its visit, the ticks left - the trip back): the visit is no longer paid later in the tour, and any
+     * thinks he does work the tour still has (a room's clear and secret route, a trap, another puzzle) and comes back.
+     * It saves min(its visit, the ticks left - the trip back): the visit is no longer paid later in the tour, and any
      * time over the reply is the only cost. Weighed once per square; false keeps him at the board.
      */
     private static boolean tttGapLeave() {
@@ -3285,7 +3287,7 @@ public final class AutoSecretFeature {
 
     /** A puzzle wait he may leave now (Tic Tac Toe's reply, or Water Board's next lever under Leave Puzzle Waits). */
     private static boolean gapLeave() {
-        return tttGapLeave() || waterGapLeave();
+        return tttGapRoom == null && (tttGapLeave() || waterGapLeave());
     }
 
     /**
@@ -3313,6 +3315,7 @@ public final class AutoSecretFeature {
         tttGapStage = 0;
         gapPuzzle = puzzle;
         gapBoard = board;
+        com.killer560.hub.autoclear.ChestClearRule.returnNow(tttGapRoom, "it is cleared while " + puzzle + " waits");
         PuzzleWaits.back();
         if (strict) {
             PuzzleWaits.left(puzzle, left);
@@ -3343,7 +3346,23 @@ public final class AutoSecretFeature {
         stopStep("Auto Secret: back to " + gapPuzzle);
     }
 
-    /** The room a Tic Tac Toe gap is best spent on from {@code back} (the board) with {@code left} ticks to the reply, or null. */
+    /** {@link #needsClear}, or only the chest rule counts it as cleared: its mobs can still go in a puzzle's wait. */
+    private static boolean gapClear(DungeonLayout layout, RoomStatus.Room r) {
+        return needsClear(layout, r)
+                || !r.cleared() && com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room());
+    }
+
+    /** A puzzle a Tic Tac Toe gap may do: open to this run, and not the Quiz or Ice Fill. */
+    private static boolean gapPuzzle(RoomStatus.Room p) {
+        return !"Quiz".equals(p.name()) && !"Ice Fill".equals(p.name()) && !puzzlesDone.contains(p.name())
+                && Autopilot.puzzleOpen(p);
+    }
+
+    /**
+     * The room a puzzle's wait is best spent on from {@code back} (the board) with {@code left} ticks to its next step, or null:
+     * its clear and the route the tour has for it. A wait nothing times (not {@code strict}) also takes what cannot be cut
+     * short, a trap or another puzzle.
+     */
     private static RoomStatus.Room tttGapPick(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                               int ttt, String puzzle, String until, long left, boolean strict,
                                               net.minecraft.world.phys.Vec3 back) {
@@ -3351,10 +3370,16 @@ public final class AutoSecretFeature {
         double bestGain = TTT_GAP_MIN_TICKS;
         double bestWork = 0;
         double bestBack = 0;
-        int[] skipped = new int[4]; // not to do, unreachable, key room first or teammate, no estimate
+        String bestWhat = "";
+        int[] skipped = new int[4]; // nothing to do, unreachable, key room first or teammate, no estimate
         double nearest = Double.MAX_VALUE;
+        boolean clearsFirst = AutoSecretConfig.getInstance().getMode() == AutoSecretConfig.Mode.CLEAR_THEN_SECRET;
         for (RoomStatus.Room r : rooms) {
-            if (r.room() == ttt || !needsClear(layout, r)) {
+            boolean clear = gapClear(layout, r);
+            boolean trap = r.isType("TRAP");
+            boolean other = !strict && gapPuzzle(r) && !"Water Board".equals(r.name()) && Autopilot.inTour(r);
+            boolean route = (trap ? !strict : clear || !clearsFirst) && tttGapRoute(r);
+            if (r.room() == ttt || !clear && !route && !other) {
                 skipped[0]++;
                 continue;
             }
@@ -3366,13 +3391,20 @@ public final class AutoSecretFeature {
                 skipped[2]++;
                 continue;
             }
-            double[] est = AutoClearFeature.estimateClearOrGuess(back, r.name(), layout);
-            if (est == null) {
+            double[] est = clear ? AutoClearFeature.estimateClearOrGuess(back, r.name(), layout) : null;
+            RoomTour.Site site = other ? Autopilot.tileSite(r) : route ? secretSite(layout, r, r.unfound(), Autopilot.keyOf(r))
+                    : null;
+            if (clear && est == null || (route || other) && site == null) {
                 skipped[3]++;
                 continue;
             }
-            double work = est[0];
-            if (strict) {
+            double work = 0;
+            net.minecraft.world.phys.Vec3 end = back;
+            if (clear) {
+                work = est[0];
+                end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
+            }
+            if (clear && strict) {
                 // Leave Puzzle Waits never trusts a one-spot plan or a guess for the whole room: the trip in plus the room's
                 // own clear cost as the Autopilot prices it (its tiles or spawn shape, this run's learned clear time, the
                 // room's learned median), whichever is longer (1129-sim-leavewaits-water priced Hallway ~25, it took 120+).
@@ -3380,14 +3412,9 @@ public final class AutoSecretFeature {
                         DungeonLayout.cellCenter(r.mainTile()));
                 work = Math.max(work, AutoClearFeature.etherTicks(back, in) + Autopilot.clearEstimate(r) * 20.0);
             }
-            net.minecraft.world.phys.Vec3 end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
-            if (tttGapRoute(r)) {
-                RoomTour.Site site = secretSite(layout, r, r.unfound(), Autopilot.keyOf(r));
-                if (site == null) {
-                    continue;
-                }
+            if (site != null) {
                 work += AutoClearFeature.etherTicks(end, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.arrive()))
-                        + site.work();
+                        + (other ? Autopilot.puzzleSeconds(r.name()) * 20 : site.work());
                 end = site.leave();
             }
             // The trip back pays the runner's fixed cost twice over (search and settle), as the Quiz gaps found trips run long.
@@ -3401,23 +3428,28 @@ public final class AutoSecretFeature {
                 bestGain = gain;
                 bestWork = work;
                 bestBack = backTicks;
+                bestWhat = other ? "puzzle" : (clear ? "clear" : "") + (clear && route ? " + " : "") + (route ? "route" : "");
             }
         }
         LOGGER.info(best == null
                 ? String.format(Locale.US, "[AutoSecret] %s gap: %d tick(s) to %s - no room near"
-                        + " enough to spare %d (%d done or not a mob room, %d off the map path, %d behind a key room or"
+                        + " enough to spare %d (%d with nothing to do, %d off the map path, %d behind a key room or"
                         + " taken, %d unknown; nearest trip back ~%.0f)", puzzle, left, until, TTT_GAP_MIN_TICKS, skipped[0],
                         skipped[1], skipped[2], skipped[3], nearest == Double.MAX_VALUE ? -1 : nearest)
                 : String.format(Locale.US, "[AutoSecret] %s gap: %d tick(s) to %s - %s meanwhile"
-                        + " (visit ~%.0f, back ~%.0f, spares ~%.0f tick(s))", puzzle, left, until, best.name(), bestWork,
-                        bestBack, bestGain));
+                        + " (visit ~%.0f, back ~%.0f, spares ~%.0f tick(s); %s)", puzzle, left, until, best.name(), bestWork,
+                        bestBack, bestGain, bestWhat));
         return best;
     }
 
-    /** A gap room's route goes in the same visit when the run takes its secrets (Skip Unnecessary Secrets' plan). */
+    /** A trap room the tour still has a route for. */
+    private static boolean trapLeft(RoomStatus.Room r) {
+        return r.isType("TRAP") && tttGapRoute(r);
+    }
+
+    /** The tour has a route for {@code r}: its secrets, or a trap room's Auto Trap. */
     private static boolean tttGapRoute(RoomStatus.Room r) {
-        Route route = eligibleForSecrets(r) && Autopilot.secretsWanted(r.name())
-                ? RouteStore.getInstance().forRoom(r.name()) : null;
+        Route route = eligibleForSecrets(r) && Autopilot.inTour(r) ? RouteStore.getInstance().forRoom(r.name()) : null;
         return route != null && route.startNode() != null;
     }
 
@@ -3438,8 +3470,7 @@ public final class AutoSecretFeature {
         RoomStatus.Room best = null;
         double bestGain = TTT_GAP_MIN_TICKS / 2.0;
         for (RoomStatus.Room p : rooms) {
-            RoomTour.Site at = p.room() == ttt.room() || "Quiz".equals(p.name()) || "Ice Fill".equals(p.name())
-                    || puzzlesDone.contains(p.name()) || !dist.containsKey(p.room()) || !Autopilot.puzzleOpen(p)
+            RoomTour.Site at = p.room() == ttt.room() || !dist.containsKey(p.room()) || !gapPuzzle(p)
                     ? null : Autopilot.tileSite(p);
             if (at == null) {
                 continue;
@@ -3482,8 +3513,8 @@ public final class AutoSecretFeature {
         return least;
     }
 
-    /** Out on a Tic Tac Toe gap: the room's clear, then its route, a puzzle that is near ({@link #tttGapPuzzle}), then back
-     *  to the board. False once none is under way. */
+    /** Out on a puzzle gap: the room's clear, then its route, a puzzle that is near ({@link #tttGapPuzzle}), then back to the
+     *  board. False once none is under way. */
     private static boolean decideTttGap(DungeonLayout layout, Map<Integer, Integer> dist) {
         if (tttGapRoom == null) {
             return false;
@@ -3498,7 +3529,11 @@ public final class AutoSecretFeature {
         }
         if (x != null && dist.containsKey(x.room())) {
             if (tttGapStage == 0) {
-                tttGapStage = 1;
+                tttGapStage = x.isType("PUZZLE") ? 3 : 1;
+                if (tttGapStage == 3) {
+                    goPuzzle(layout, x, dist);
+                    return true;
+                }
                 if (needsClear(layout, x)) {
                     goClear(layout, x, dist, gapPuzzle + " gap: ");
                     return true;

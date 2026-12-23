@@ -157,6 +157,7 @@ final class Autopilot {
         mapWaitCalls = 0;
         trapItemSaid.clear();
         quizWaitSaid = false;
+        lastTour = List.of();
         laterWork = List.of();
         laterRooms = List.of();
         laterTravel = Map.of();
@@ -1223,6 +1224,7 @@ final class Autopilot {
         }
         LOGGER.info("{} | pick {} - {} | ranked: {}", head, p.describe(), c.why(), String.join("; ", ranked));
         publishPlan(layout, c);
+        lastTour = c.tour().isEmpty() ? c.ranked() : c.tour();
         RoomStatus.Room room = null;
         for (RoomStatus.Room r : rooms) {
             if (keyOf(r).equals(p.room())) {
@@ -1432,6 +1434,26 @@ final class Autopilot {
     static boolean secretsWanted(String room) {
         return skipPlan == null || skipPlan.contains(room);
     }
+
+    /** The last decision's whole tour. */
+    private static List<AutopilotPlanner.Candidate> lastTour = List.of();
+
+    /**
+     * The tour still has {@code r}'s puzzle or its secret route, so a puzzle's wait may be spent on it. A trap room's Auto Trap
+     * is set to the mode it was planned with.
+     */
+    static boolean inTour(RoomStatus.Room r) {
+        String key = keyOf(r);
+        AutopilotPlanner.Kind kind = r.isType("PUZZLE") ? AutopilotPlanner.Kind.PUZZLE : AutopilotPlanner.Kind.SECRET;
+        if (lastTour.stream().noneMatch(k -> k.kind() == kind && k.gain() > 0 && !k.goBack() && k.room().equals(key))) {
+            return false;
+        }
+        if (trapModes.containsKey(key)) {
+            com.killer560.hub.autotrap.AutoTrap.chooseForRun(r.name(), trapModes.get(key));
+        }
+        return true;
+    }
+
     /** Actions finished this run (the Auto Routes Progress HUD's done count; a failed trip is not one). */
     private static int actionsDone;
 

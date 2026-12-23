@@ -186,8 +186,11 @@ there); Auto Routes is in [LESSONS-ROUTES.md](LESSONS-ROUTES.md); the sim's side
   most first trips one warp), so clear-first vs route-first is nearly always a tie: route first. The time Fastest Total
   saves is the re-entry trips and settles, about 12 s a floor in the sim (8 floors, 2026-10-20).
 - **Chest rule** (killer560): `autoclear/ChestClearRule`, fed by `RouteRunMemory.gotSecret`. A mob room's chest grabbed
-  under Auto Clear or Auto Secret counts it cleared 3 s on; not cleared on the map 30 s on, it is returned once (Auto Secret
-  drops it from `clearsDone`). Testkit 1020-sim-chestclear.
+  under Auto Clear or Auto Secret counts it cleared 3 s on, unless a starred mob is known alive in it (in view then, or in
+  view at the chest once he has left: state MOBS_ALIVE, the room stays the uncleared one the map shows); not cleared on the
+  map 30 s on, it is returned once (Auto Secret drops it from `clearsDone`). Why the mobs count (ac-ttt-leave-1223): over 237
+  logs (11-01 to 12-23) the rule counted 58 rooms the map did not show cleared and 1 of them cleared by itself; on 12-23 Layers
+  counted with 26 stars and 9 kills. Testkit 1020-sim-chestclear, 1223-sim-tttgaps-last.
 - A held sceptre use sends a bat every 4 ticks, so a second bat is nearly always in the air when the first hits (sim
   flights 5-12 ticks). Counting only mobs that got exactly one bat learned nothing in 131e; a death before the second bat
   could land counts as a one-bat kill (`BatLog.secondLands`).
@@ -1106,6 +1109,20 @@ click to click), the server keeps the board and moves while you are away (his 10
 his turn), and nothing times your move, so Tic Tac Toe Gaps spends those windows on a near room (~54-86 ticks a visit).
 Water Board's lever waits are long but a late flip fails the puzzle; Ice Path stands are shorter than a round trip;
 the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 62 now.
+
+### What a puzzle's wait may be spent on (ac-ttt-leave-1223, 2026-12-23)
+
+His 2:45 PM run stood all three Tic Tac Toe waits (8.7 s) with Layers next door uncleared and New Trap still to do: a gap took
+only a room that needed a mob clear, and the chest rule counted Layers as cleared. Now a gap takes whatever the last decision's
+tour still has (`Autopilot.inTour`): a clear, a route alone, a trap (`chooseForRun` with the planned mode), another puzzle, or a
+room only the chest rule holds (released with `returnNow` as the gap leaves). Water Board's lever gaps are timed, so they never
+take a trap or a puzzle (neither can be cut short); a Water Board reached inside a Tic Tac Toe gap is played at once
+(`gapAway` held Auto Water still there). The Quiz's gaps take held rooms and, with no secret left worth score, traps.
+Simulator over 120-150 shuffled floors, whole run: gaps on against off 1.6-1.8 s; any kind of work instead of clears only
+0.02-0.11 s on average (other clears are usually left; about 5-6 s in a run like his). Not built, for what they gave: room
+after room in one wait 0.02-0.03 s, a big room split over several waits at most the 1.1-1.3 s a game still stands, a better
+place for the board in the tour 0.08-0.09 s. In the sim a floor cannot hold Layers (no L-shaped room is generated); Bridges
+stands in for it in 1223-sim-tttgaps-last.
 
 ## Leaving Water Board mid-way needs the solver to keep its board (ac-puzzle-interleave-1129, 2026-11-29)
 
