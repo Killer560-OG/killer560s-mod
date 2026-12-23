@@ -73,6 +73,18 @@ public final class AhFlipPricing {
         return price <= 1_000_000L ? 0L : Math.min((long) Math.ceil(price * 0.01), price - 1_000_000L);
     }
 
+    /** The BIN price whose sale pays out {@code collected} coins once the collection tax is off (the lowest such price). */
+    public static long priceOfCollected(long collected) {
+        if (collected <= 1_000_000L) {
+            return collected;
+        }
+        long price = collected * 100 / 99 - 1;
+        while (price - collectTax(price) < collected) {
+            price++;
+        }
+        return price;
+    }
+
     /** What a BIN sold at {@code price} puts in the purse: the price less its listing fee and the collection tax. */
     public static long netOfSale(long price) {
         return price <= 0 ? 0L : price - (long) Math.ceil(price * listingFeeRate(price)) - collectTax(price);

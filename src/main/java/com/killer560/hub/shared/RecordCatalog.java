@@ -370,24 +370,20 @@ public final class RecordCatalog {
         }
     });
 
-    /** Trade Log: "trades" = [{t (ms), with, gave, got, gaveValue, gotValue, priced}], keyed by time and partner; newest 500 kept. */
+    /** Trade Log: "trades" = [{t (ms), with, gave, got, gaveValue, gotValue, gotCoins, priced, soldFor and soldAt {got index:
+     *  coins an auction of that item paid out, when}}], keyed by time and partner, newest 500 kept; "unmatched" = [{t, item,
+     *  for, holders}], the auction sales no single trade could take, newest 50 kept. */
     public static final Kind TRADE_LOG = new Kind("killer560smod-trade-log.json", null, "trade-log.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
         public Function<JsonElement, String> arrayKey(String path) {
-            return path.equals("trades") ? JsonMerge.fields("t", "with") : null;
+            return path.equals("trades") ? JsonMerge.fields("t", "with") : path.equals("unmatched") ? JsonMerge.fields("t", "item") : null;
         }
 
         @Override
         public void finish(JsonObject merged) {
-            JsonArray log = sortBy(merged, "trades", "t", false);
-            if (log != null && log.size() > 500) {
-                JsonArray kept = new JsonArray();
-                for (int i = log.size() - 500; i < log.size(); i++) {
-                    kept.add(log.get(i));
-                }
-                merged.add("trades", kept);
-            }
+            keepNewest(merged, "trades", 500);
+            keepNewest(merged, "unmatched", 50);
         }
     });
 
@@ -405,6 +401,18 @@ public final class RecordCatalog {
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
             SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG);
+
+    /** Sorts the array {@code key} of {@code root} by its "t" and drops all but the newest {@code keep}. */
+    static void keepNewest(JsonObject root, String key, int keep) {
+        JsonArray log = sortBy(root, key, "t", false);
+        if (log != null && log.size() > keep) {
+            JsonArray kept = new JsonArray();
+            for (int i = log.size() - keep; i < log.size(); i++) {
+                kept.add(log.get(i));
+            }
+            root.add(key, kept);
+        }
+    }
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */
     static JsonArray sortBy(JsonObject root, String key, String field, boolean descending) {
