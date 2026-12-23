@@ -892,8 +892,8 @@ public final class ProfileManager {
             // Share To Website: publishing his stats is his own choice too.
             "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown"),
             // Share Extra Data: his consent and its upload state.
-            "killer560smod-shareextra.json", Set.of("enabled", "shareIdent", "skipNotice", "lastFetchMs", "lastUploadMs",
-                    "lastUploadWish", "uploadDay")
+            "killer560smod-shareextra.json", Set.of("enabled", "shareIdent", "shareNames", "namesKnown", "skipNotice",
+                    "lastFetchMs", "lastUploadMs", "lastUploadWish", "uploadDay")
     );
 
     /** {@code bytes} (an imported setting file) with its {@link #IMPORT_LOCKED_FIELDS} set to the live values, each in

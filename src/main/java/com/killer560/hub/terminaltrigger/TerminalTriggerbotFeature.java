@@ -33,6 +33,10 @@ public final class TerminalTriggerbotFeature {
     private static final Set<Integer> clicked = new HashSet<>();
 
     private static int pendingEntityId = -1;
+    /** The stand last clicked, marked done only once a window opens; retried after {@link #NO_WINDOW_TICKS} without one. */
+    private static int sentId = -1;
+    private static long sentTick;
+    private static final int NO_WINDOW_TICKS = 20;
     /** The client tick ({@link ActionGate#currentTick}) the pending click is due on; delays are whole ticks. */
     private static long triggerAtTick = 0L;
     private static long lastClickTick = Long.MIN_VALUE / 4;
@@ -53,13 +57,25 @@ public final class TerminalTriggerbotFeature {
             lastLevel = client.level;
             clicked.clear();
             pendingEntityId = -1;
+            sentId = -1;
+        }
+        LocalPlayer player = client.player;
+        long now = ActionGate.currentTick();
+        if (sentId != -1 && player != null) {
+            if (player.containerMenu != player.inventoryMenu) {
+                clicked.add(sentId);
+                sentId = -1;
+            } else if (now - sentTick > NO_WINDOW_TICKS) {
+                LOGGER.info("[TerminalTriggerbot] no terminal window {} ticks after the click on stand {} - it may click again",
+                        NO_WINDOW_TICKS, sentId);
+                sentId = -1;
+            }
         }
         TerminalTriggerbotConfig cfg = TerminalTriggerbotConfig.getInstance();
         if (!cfg.isEnabled()) {
             pendingEntityId = -1;
             return;
         }
-        LocalPlayer player = client.player;
         if (player == null || client.level == null || client.gameMode == null) return;
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isDeadOrDying()
                 || !Floor7Tracker.inF7Boss() || !Floor7Tracker.inPhase(Floor7Tracker.Phase.P3)) {
@@ -67,12 +83,11 @@ public final class TerminalTriggerbotFeature {
             pendingEntityId = -1;
             return;
         }
-        long now = ActionGate.currentTick();
         if (now - lastClickTick < ActionGate.delayTicks(cfg.getCooldownMs())) return;
 
         TerminalStands.Hit hit = TerminalStands.raycast(client.level, player, cfg.getRange(),
                 1.0f);
-        if (hit == null || clicked.contains(hit.stand().getId())) {
+        if (hit == null || clicked.contains(hit.stand().getId()) || hit.stand().getId() == sentId) {
             pendingEntityId = -1;
             return;
         }
@@ -89,7 +104,8 @@ public final class TerminalTriggerbotFeature {
         client.gameMode.interact(player, hit.stand(), new EntityHitResult(hit.stand(), hit.point()),
                 InteractionHand.MAIN_HAND);
         com.killer560.hub.compat.McCompat.swingUse(player);
-        clicked.add(id);
+        sentId = id;
+        sentTick = now;
         lastClickTick = now;
         pendingEntityId = -1;
     }

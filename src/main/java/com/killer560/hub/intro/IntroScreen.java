@@ -186,9 +186,9 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                     + "the crash report, your mods and the features you had on to my admins, with your Minecraft name "
                     + "(you can turn that off in {Home}) and no tokens or IPs, so we can fix it. Nothing is sent unless you "
                     + "say yes.";
-            case SHARE_EXTRA -> "Want to share extra data? {Share Extra Data} sends anonymous game data we ask for, first "
-                    + "the dungeon maps you see, so we can build an exact map predictor. A random id, never your account, "
-                    + "tokens or chat. Turn it off anytime in {Misc > " + ShareExtraDataTab.NAME + "}.";
+            case SHARE_EXTRA -> "Want to share extra data? {Share Extra Data} sends game data we ask for under a random "
+                    + "id: the dungeon maps you see, for an exact map predictor, and the names of players in your lobbies, for "
+                    + "name suggestions. Never your account, tokens or chat. Turn it off anytime in {Misc > " + ShareExtraDataTab.NAME + "}.";
             case DISCORD_LINK -> discordLinkText();
             case AUTO_UPDATE -> "{Auto Update} keeps the mod up to date by itself, installing new versions when you close "
                     + "the game. Want it on? You can change it anytime in {Home}.";

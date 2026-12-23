@@ -147,6 +147,13 @@ public final class AutoPuzzleUtil {
      *  Passes through {@link ActionGate}; false means nothing was sent this tick, so do not advance any state on it.
      *  @return false if the gate held this tick back, or the server must hear the look first (util/RightClick) */
     public static boolean useItemRotated(Minecraft client, LocalPlayer player, float targetYaw, float targetPitch) {
+        // His right click goes out in this tick's handleKeybinds: two uses in one tick (an Ice Fill hop twice), his on our look.
+        if (ActionGate.hisUseGoesThisTick(client)) {
+            if (mayLog("use-his")) {
+                LOGGER.info("[PuzzleUtil] use held: his right click goes this tick - item={} tick={}", heldName(player), logTick());
+            }
+            return false;
+        }
         // A right click on a block may be waiting on the server for its second half while the server's look meets a block
         // (util/RightClick): a use now would be taken as that click's end. The body turns to the use's look now (camera
         // held), nothing is sent or claimed - the caller sees the same false as a gate-denied tick - and it goes next tick.

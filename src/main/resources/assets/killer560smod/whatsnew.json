@@ -29,7 +29,9 @@
      "New /warpout <ign> command for Killer560s Tavern members: asks the guild bridge to invite any player to a party and warp them out of the lobby they are stuck in; a bare /warpout sends nothing and shows the usage",
      "AH Advisor and AH Flipper no longer offer flips your purse cannot pay for where the scoreboard shows no purse, such as inside a dungeon: the last purse shown is the limit, no flip is announced until a purse has been seen, and nothing is announced during a dungeon run or in Kuudra. Bazaar Advisor sizes its pick the same way.",
      "Auto Melody's Harp no longer clicks a note a second time when a step of the song reaches you in two parts (each such click cost 3%), and it clicks every note a little sooner.",
-     "Dungeon Sim multiplayer: a guest who joins during a boss fight now always has the boss phase from the start; sometimes it only came with the host's next phase."
+     "Dungeon Sim multiplayer: a guest who joins during a boss fight now always has the boss phase from the start; sometimes it only came with the host's next phase.",
+     "/warpout fills in names as you type: your own, the players in your lobby, your party, your friends and Best Friends, and names you asked for before. Share Extra Data can now also send the names of players in your lobbies, so name suggestions know more players: names only, never yours, only while a signed request asks for them, with its own switch, and off for anyone who already had Share Extra Data on",
+     "Ice Fill, Blaze and Beams autos no longer use their item in the same tick as your own right click; Terminal Triggerbot clicks a terminal again when its click opened no window; Auto Blaze clicks the secret chest again when the server does not answer it."
     ]
    }
   ]

@@ -44,8 +44,9 @@ import java.util.function.Supplier;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Share Extra Data: sends anonymous game data the relay's signed wish list asks for (first: the dungeon maps players see),
- * under a random per-install id. The hot path is {@link #offer}: one volatile boolean while no wish is active. Everything
+ * Share Extra Data: sends anonymous game data the relay's signed wish list asks for (the dungeon maps players see, the
+ * names in their lobbies), under a random per-install id.
+ * The hot path is {@link #offer}: one volatile boolean while no wish is active. Everything
  * else (the wish fetch at most every 20 h, blocklist, dedupe, gzip, the one upload per wish per day) runs on one daemon
  * worker with a bounded queue; any error drops silently and nothing retries in a loop. Protocol:
  * killer560s-mod-logs/shareextra-spec-1211.md.
@@ -68,6 +69,8 @@ public final class ShareExtra {
     /** The hot-path gate: true only while the switch is on and a verified wish names a registered collector. */
     private static volatile boolean anyActive;
     private static volatile Map<String, Wishes.Wish> active = Map.of();
+    /** A verified wish asks for player names, whatever their own switch says. */
+    private static volatile boolean namesAsked;
     private static final Map<String, ShareCollector> COLLECTORS = new ConcurrentHashMap<>();
     private static final ThreadPoolExecutor EXEC = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(64), r -> {
@@ -99,6 +102,7 @@ public final class ShareExtra {
 
     /** Boot: one join listener (the skip notice, the cached wishes, a fetch due). Nothing else runs until a join. */
     public static void register() {
+        register(NameShareCollector.INSTANCE);
         ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> onJoin());
     }
 
@@ -169,8 +173,13 @@ public final class ShareExtra {
                 }
             }
         }
+        ShareExtraConfig cfg = ShareExtraConfig.getInstance();
+        namesAsked = m.containsKey(NameShareCollector.ID);
+        if (!cfg.isShareNames()) {
+            m.remove(NameShareCollector.ID);
+        }
         active = Map.copyOf(m);
-        anyActive = ShareExtraConfig.getInstance().isEnabled() && !m.isEmpty();
+        anyActive = cfg.isEnabled() && !m.isEmpty();
     }
 
     /** The same install always lands on the same side of a wish's sample rate. */
@@ -187,6 +196,7 @@ public final class ShareExtra {
         if (ShareExtraConfig.getInstance().isEnabled()) {
             skipNotice();
             kick(true);
+            NameShareCollector.joined();
         }
     }
 
@@ -197,9 +207,26 @@ public final class ShareExtra {
             cfg.setSkipNotice(false);
             cfg.save();
             ModChat.send(FEATURE, ModChat.good("On, "), ModChat.text("because you skipped the tour: it sends anonymous game data "
-                    + "we ask for, first the dungeon maps you see, under a random id. Never your account, tokens or chat. "
-                    + "Turn it off in Misc > Share Extra Data."));
+                    + "we ask for, like the dungeon maps you see and the names of players in your lobbies, under a random id. "
+                    + "Never your account, tokens or chat. Turn it off in Misc > Share Extra Data."));
         }
+    }
+
+    /**
+     * Names joined the data after some players had turned it on under a text that ruled them out. The first time a wish asks
+     * for them such a player gets one chat line instead, and names stay off until the player turns them on. True: told now.
+     */
+    static boolean namesNotice() {
+        ShareExtraConfig cfg = ShareExtraConfig.getInstance();
+        if (!namesAsked || !cfg.isEnabled() || cfg.isNamesKnown()) {
+            return false;
+        }
+        cfg.setShareNames(false);
+        cfg.save();
+        ModChat.send(FEATURE, ModChat.text("New: it can also send the names of players in your lobbies (names only), so name "
+                + "suggestions know more players. This is off for you until you turn on Include Player Names From Lobbies in "
+                + "Misc > Share Extra Data."));
+        return true;
     }
 
     /** Loads the cache once, uploads what waits and schedules a due fetch (randomly 0-10 minutes later when {@code delay}). */
@@ -399,7 +426,7 @@ public final class ShareExtra {
                     .header("X-Variant", BuildInfo.variant())
                     .header("X-Hash", HexFormat.of().formatHex(sha256(body)))
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body));
-            String ident = ident();
+            String ident = w.collector().equals(NameShareCollector.ID) ? null : ident();   // no name beside who saw it
             if (ident != null) {
                 b.header("X-Ident-Token", ident);
             }
@@ -693,6 +720,11 @@ public final class ShareExtra {
         return onWorker(() -> "collected=" + COUNTS[0] + " blocked=" + COUNTS[1] + " dupes=" + COUNTS[2] + " full=" + COUNTS[3]
                 + " uploads=" + COUNTS[4] + " collects=" + COUNTS[5] + " active=" + anyActive + " pending="
                 + PENDING.values().stream().mapToInt(List::size).sum());
+    }
+
+    /** The lobby read a join schedules, now, on the client thread; the names already copied are forgotten when {@code fresh}. */
+    public static void readNamesForTest(boolean fresh) {
+        NameShareCollector.readForTest(fresh);
     }
 
     /** The world-join chat notice step alone (no fetch). */

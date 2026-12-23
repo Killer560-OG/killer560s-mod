@@ -24,6 +24,10 @@ public final class ShareExtraConfig {
 
     private boolean enabled;
     private boolean shareIdent;
+    /** Names of players seen in lobbies. On with the main switch, but only for a player who has read that they are part of it. */
+    private boolean shareNames;
+    /** That player has: they turned something here on or off since names are part of it, or got the one chat line about it. */
+    private boolean namesKnown;
     /** Turned on by skipping the tour and the chat notice not yet shown. */
     private boolean skipNotice;
     private long lastFetchMs;
@@ -47,6 +51,8 @@ public final class ShareExtraConfig {
         JsonObject o = ConfigJson.read(CONFIG_PATH);
         cfg.enabled = ConfigJson.getBool(o, "enabled", false);
         cfg.shareIdent = ConfigJson.getBool(o, "shareIdent", false);
+        cfg.shareNames = ConfigJson.getBool(o, "shareNames", false);
+        cfg.namesKnown = ConfigJson.getBool(o, "namesKnown", false);
         cfg.skipNotice = ConfigJson.getBool(o, "skipNotice", false);
         cfg.lastFetchMs = ConfigJson.getLong(o, "lastFetchMs", 0);
         cfg.lastUploadMs = ConfigJson.getLong(o, "lastUploadMs", 0);
@@ -69,6 +75,8 @@ public final class ShareExtraConfig {
         JsonObject o = new JsonObject();
         o.addProperty("enabled", enabled);
         o.addProperty("shareIdent", shareIdent);
+        o.addProperty("shareNames", shareNames);
+        o.addProperty("namesKnown", namesKnown);
         o.addProperty("skipNotice", skipNotice);
         o.addProperty("lastFetchMs", lastFetchMs);
         o.addProperty("lastUploadMs", lastUploadMs);
@@ -85,6 +93,10 @@ public final class ShareExtraConfig {
 
     public void setEnabled(boolean on) {
         enabled = on;
+        if (on && !namesKnown) {
+            shareNames = true;
+            namesKnown = true;
+        }
         ShareExtra.configChanged();
     }
 
@@ -94,6 +106,20 @@ public final class ShareExtraConfig {
 
     public void setShareIdent(boolean on) {
         shareIdent = on;
+    }
+
+    public boolean isShareNames() {
+        return shareNames;
+    }
+
+    public void setShareNames(boolean on) {
+        shareNames = on;
+        namesKnown = true;
+        ShareExtra.configChanged();
+    }
+
+    boolean isNamesKnown() {
+        return namesKnown;
     }
 
     public boolean isSkipNotice() {

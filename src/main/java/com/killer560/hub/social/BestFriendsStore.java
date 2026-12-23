@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * The persisted Party Time Tracker data: {@code config/killer560/social/friends/killer560smod-social/bestfriends.json}.
@@ -83,7 +84,7 @@ public final class BestFriendsStore {
     }
 
     private static final Map<UUID, Record> RECORDS = new LinkedHashMap<>();
-    private static boolean loaded = false;
+    private static volatile boolean loaded = false;
     private static boolean dirty = false;
 
     private BestFriendsStore() {
@@ -189,6 +190,17 @@ public final class BestFriendsStore {
     public static synchronized List<Record> records() {
         ensureLoaded();
         return new ArrayList<>(RECORDS.values());
+    }
+
+    /** Every known name, for the render thread: the first ask gets none and has the file read on the writer thread. */
+    public static void names(Consumer<String> to) {
+        if (!loaded) {
+            WRITER.execute(BestFriendsStore::records);
+            return;
+        }
+        synchronized (BestFriendsStore.class) {
+            RECORDS.values().forEach(r -> to.accept(r.lastKnownName));
+        }
     }
 
     public static synchronized Record get(UUID uuid) {

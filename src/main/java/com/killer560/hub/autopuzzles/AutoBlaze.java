@@ -1957,6 +1957,24 @@ final class AutoBlaze {
     }
 
     private static void auraSecret(Minecraft client, LocalPlayer player, List<Entity> blazes) {
+        if (secretClickPos != null) {
+            // The click is done only once the server answers it (as Teleport Maze's chest); unanswered, it goes again.
+            String how = com.killer560.hub.util.ChestWindows.since(secretClickMark) ? "its window came"
+                    : com.killer560.hub.cheatutils.SecretAuraFeature.isDone(secretClickPos) ? "Secret Aura saw it taken"
+                    : client.level.getBlockEntity(secretClickPos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c
+                    && c.getOpenNess(0f) > 0f ? "its lid opened" : null;
+            if (how != null) {
+                LOGGER.info("[AutoPuzzles] Blaze: secret chest click confirmed - {}", how);
+                secretClickPos = null;
+                secretStage = SecretStage.DONE;
+                return;
+            }
+            if (com.killer560.hub.util.ServerLag.serverMsSince(secretClickMs, secretClickLag) < CHEST_RECLICK_MS) {
+                return;
+            }
+            LOGGER.info("[AutoPuzzles] Blaze: no answer to the secret chest click in {} ms - clicking again", CHEST_RECLICK_MS);
+            secretClickPos = null;
+        }
         if (secretAuraAttempts >= MAX_AURA_ATTEMPTS) {
             LOGGER.info("[AutoPuzzles] Blaze: secret at {} - used all {} attempt(s), trip over (visit tick {})",
                     AutoPuzzleUtil.fmt(secretReal), MAX_AURA_ATTEMPTS, ticks);
@@ -2040,8 +2058,18 @@ final class AutoBlaze {
                         + " holding {}", AutoPuzzleUtil.fmt(target),
                 fmt(player.position()), ticks, String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)),
                 secretAuraAttempts, MAX_AURA_ATTEMPTS, player.getMainHandItem().getHoverName().getString());
-        secretStage = SecretStage.DONE;
+        secretClickPos = target;
+        secretClickMark = windowMark;
+        secretClickMs = System.currentTimeMillis();
+        secretClickLag = com.killer560.hub.util.ServerLag.mark();
     }
+
+    /** The secret chest clicked and not yet answered (window, lid or Secret Aura), and when; null once answered. */
+    private static BlockPos secretClickPos;
+    private static int secretClickMark;
+    private static long secretClickMs;
+    private static long secretClickLag;
+    private static final long CHEST_RECLICK_MS = 600L;
 
     /** {@code ChestWindows.count} before the secret chest click, -1 once its window is closed or 2 s went by. */
     private static int secretWindowMark = -1;
@@ -2138,6 +2166,7 @@ final class AutoBlaze {
         secretReal = null;
         secretIsChest = false;
         secretAuraAttempts = 0;
+        secretClickPos = null;
         secretLegStartMs = 0L;
         noSecretWarned = false;
         secretMapOffWarned = false;

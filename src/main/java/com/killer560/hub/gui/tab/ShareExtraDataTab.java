@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Share Extra Data (Misc): the switch, the optional name row, what is collected now, the delete request and what is sent. */
+/** Share Extra Data (Misc): the switch, the rows for your own name and for player names, what is collected now, the delete request and what is sent. */
 public class ShareExtraDataTab extends BaseTab {
 
     public static final String NAME = "Share Extra Data";
@@ -31,6 +31,9 @@ public class ShareExtraDataTab extends BaseTab {
         if (cfg.isEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Include Account Name And Linked Discord", cfg::isShareIdent, cfg::setShareIdent, cfg::save,
                     null, contentX, y, contentWidth, 20));
+            y += 24;
+            widgets.add(onOffButton("Include Player Names From Lobbies", cfg::isShareNames, cfg::setShareNames, cfg::save,
+                    requestRebuild, contentX, y, contentWidth, 20));
             y += 24;
         }
         for (String s : ShareExtra.statusLines()) {
@@ -58,11 +61,12 @@ public class ShareExtraDataTab extends BaseTab {
     /** What is and is never sent; kept to what {@code shareextra/ShareExtra} and its collectors really send. */
     public static final String[] LINES = {
             "§eWhat is sent:",
-            "§7• only the data a signed request from killer560 asks for; first the dungeon maps you see (the map, floor and rooms)",
+            "§7• only the data a signed request from killer560 asks for, like the dungeon maps you see (the map, floor and rooms)",
+            "§7• the names of players in your Hypixel lobbies, unless that is off above: names only, stored without your name or random id",
             "§7• under a random id made on this PC, never your name unless you turn that on above",
             "§7• at most one upload a day per request",
             "§eIt never sends:",
             "§7• accounts, tokens, passwords, keys or emails",
-            "§7• chat, your Proxy Client settings or other players' names"
+            "§7• chat or your Proxy Client settings"
     };
 }
