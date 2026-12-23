@@ -20,7 +20,7 @@ public final class AhFlipPricing {
     private AhFlipPricing() {
     }
 
-    /** The settings a flip is judged by. {@code maxBuyPrice} and {@code purse} 0 or less: no cap. */
+    /** The settings a flip is judged by. {@code maxBuyPrice} 0 or less: no cap beyond the purse. */
     public record Settings(int minProfitPercent, int undercutTenths, long minSellPrice, long minProfit, long maxBuyPrice,
                            int minListings) {
         public static Settings of(AhFlipConfig c) {
@@ -90,10 +90,11 @@ public final class AhFlipPricing {
     /**
      * Judges one new BIN of {@code count} items for {@code price} against the per-item market. Null when it is not a flip under {@code s}: no market for its key, too few other listings, a sale
      * under Min Sell Price, a price over Max Buy Price or the purse, or a profit under Min Profit or Min Profit %.
+     * {@code purse} is the most the listing may cost and has no "no cap" value: with 0, nothing is a flip.
      */
     public static Flip evaluate(java.util.UUID uuid, String key, String name, long price, int count, Market market,
                                 Settings s, long purse) {
-        if (key == null || key.isEmpty() || market == null || price <= 0 || s.maxBuyPrice() > 0 && price > s.maxBuyPrice() || purse > 0 && price > purse) {
+        if (key == null || key.isEmpty() || market == null || price <= 0 || s.maxBuyPrice() > 0 && price > s.maxBuyPrice() || price > purse) {
             return null;
         }
         long lowestOther = market.lowestExcept(uuid);

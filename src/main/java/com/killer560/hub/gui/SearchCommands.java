@@ -113,7 +113,8 @@ public final class SearchCommands {
             Map.entry("online", "opens the Online Now screen; Online Count has no card"),
             Map.entry("bugreport", "opens the bug report screen; no setting"),
             Map.entry("logreport", "same as bugreport"),
-            Map.entry("reboot", "restarts the game; no setting"));
+            Map.entry("reboot", "restarts the game; no setting"),
+            Map.entry("warpout", "sends one guild chat line; no setting"));
 
     private static final String ROOT = "com.killer560.hub.";
 

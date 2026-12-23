@@ -270,6 +270,10 @@ public final class AutoSellFeature {
             }
             return;
         }
+        if (noSellSlot(menu)) {
+            stop("\"" + title + "\" has no sell slot, so nothing can be sold in it (Trades sells only with the Cookie Buff)");
+            return;
+        }
         String refused = refuseClick(menu, next, cfg);
         if (refused != null) {
             // Cannot happen with the stacks read this tick; if it ever does, end the visit rather than click.
@@ -290,6 +294,14 @@ public final class AutoSellFeature {
         clicksSent++;
         attempted++;
         waitTicks = randomTicks(cfg);
+    }
+
+    /** Every shop has its sell hopper (or the last sold item, for buyback) in the bottom center. Hypixel's Close barrier there
+     *  means nothing can be sold in this menu, as in /trades without the Cookie Buff: each shift-click is refused and the menu
+     *  sent again. */
+    private static boolean noSellSlot(AbstractContainerMenu menu) {
+        int top = menu.slots.size() - 36;
+        return top >= 9 && top % 9 == 0 && menu.getSlot(top - 5).getItem().is(net.minecraft.world.item.Items.BARRIER);
     }
 
     /** Keep 50% Skeleton Master Chestplates: a max quality roll ({@code baseStatBoostPercentage} 50) gets an identity that is
@@ -533,6 +545,12 @@ public final class AutoSellFeature {
     /** Logs every stack the visit left unsold, with the reason, from the last scan of the inventory. */
     private static void end() {
         if (visit != null) {
+            if (sessionScreen != null) {
+                // A stop can come between two ticks: read the menu as it is now, not as the last tick saw it.
+                AbstractContainerMenu menu = sessionScreen.getMenu();
+                visit.observe(menu.getStateId(), tickNo);
+                lastStacks = stacksOf(playerSlots(menu));
+            }
             for (String line : visit.report(lastStacks, lists(AutoSellConfig.getInstance()), tickNo)) {
                 LOGGER.info("[AutoSell] {}", line);
             }

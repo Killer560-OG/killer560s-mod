@@ -2,7 +2,11 @@ package com.killer560.hub.ahflip;
 
 import com.killer560.hub.auction.AuctionHouseApi;
 import com.killer560.hub.auction.AuctionListing;
+import com.killer560.hub.bazaarflip.BazaarFlipFeature;
 import com.killer560.hub.croesus.DungeonChestValuer;
+import com.killer560.hub.fliphub.FlipHub;
+import com.killer560.hub.pathfinding.IslandDetector;
+import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -61,8 +65,12 @@ public final class AhFlipper {
     private static volatile long lastUpdated;
     private static volatile String lastModified;
     private static volatile UUID self;
-    private static volatile long purse;
     private static volatile int found;
+    /** Read off the sidebar once a second ({@link #readCap}): the most a flip may cost, and whether that is from a purse
+     *  the sidebar no longer shows. */
+    private static long cap;
+    private static boolean capRemembered;
+    private static int capTicks;
 
     /** One flip and when it was found. */
     public record Found(AhFlipPricing.Flip flip, long atMs) {
@@ -82,9 +90,12 @@ public final class AhFlipper {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         boolean copier = cfg.isPriceButtonsEnabled();
         boolean scan = cfg.isAdvisorEnabled() || cfg.isFlipperEnabled();
-        if (!scan && lastModified != null) {
-            timer = new AhPollTimer();
-            lastModified = null;
+        if (!scan) {
+            capTicks = 0; // read anew the tick the scan is back
+            if (lastModified != null) {
+                timer = new AhPollTimer();
+                lastModified = null;
+            }
         }
         if (!copier && !scan && !cfg.isRelistActive()) {
             FOUND.clear();
@@ -101,12 +112,22 @@ public final class AhFlipper {
             return;
         }
         self = client.player.getUUID();
-        Double p = com.killer560.hub.bazaarflip.BazaarFlipFeature.readPurse();
-        purse = p == null ? 0L : com.killer560.hub.fliphub.FlipHub.ahPurse((long) Math.floor(p));
+        if (DungeonState.isInDungeon() || inKuudra()) {
+            // Nobody stops a run to buy a flip: nothing is read, fetched, judged or said until it is over.
+            capTicks = 0;
+            FOUND.clear();
+            return;
+        }
+        if (capTicks-- <= 0) {
+            capTicks = 20;
+            readCap();
+        }
         long now = System.currentTimeMillis();
         AhPollTimer t = timer;
-        if (t.due(now) && AhMarketIndex.size() > 0 && polling.compareAndSet(false, true)) {
+        if (cap > 0 && t.due(now) && AhMarketIndex.size() > 0 && polling.compareAndSet(false, true)) {
             AhFlipPricing.Settings s = AhFlipPricing.Settings.of(cfg);
+            long purse = cap;
+            boolean remembered = capRemembered;
             WORKER.execute(() -> {
                 AhPollTimer.Answer answer = AhPollTimer.Answer.FAILED;
                 try {
@@ -117,7 +138,10 @@ public final class AhFlipper {
                         if (page.lastUpdated() > lastUpdated) {
                             answer = AhPollTimer.Answer.CHANGED;
                             lastUpdated = page.lastUpdated();
-                            judge(page.listings(), s, purse, self, System.currentTimeMillis());
+                            if (judge(page.listings(), s, purse, self, System.currentTimeMillis()) > 0 && remembered) {
+                                ModChat.log(CHAT, ModChat.text("No Purse line on the scoreboard here: capped at "
+                                        + DungeonChestValuer.formatCoins(purse) + ", from the last purse it showed."));
+                            }
                         }
                         lastModified = page.modified();
                     }
@@ -130,6 +154,24 @@ public final class AhFlipper {
             });
         }
         drain(client, cfg, now);
+    }
+
+    /**
+     * What a flip may cost here: the purse above the Reserve. Where the sidebar has no Purse line the last purse it showed
+     * stands in, and with none seen the cap is 0, so nothing is fetched: an unreadable purse is unknown, never unlimited.
+     */
+    private static void readCap() {
+        Double p = BazaarFlipFeature.readPurse();
+        capRemembered = p == null;
+        if (capRemembered) {
+            p = BazaarFlipFeature.lastPurse();
+        }
+        cap = p == null ? 0L : FlipHub.ahPurse((long) Math.floor(p));
+    }
+
+    /** The tab list names the island "Kuudra", the sidebar its area "Kuudra's Hollow (T5)". */
+    private static boolean inKuudra() {
+        return "Kuudra".equals(IslandDetector.islandName()) || IslandDetector.scoreboardArea().startsWith("Kuudra's Hollow");
     }
 
     /** Judges every BIN not seen before; queues the flips. Returns how many it found. */
@@ -210,12 +252,13 @@ public final class AhFlipper {
         return uuid.toString().replace("-", "");
     }
 
-    /** Testkit: judges one {@code /v2/skyblock/auctions} page body now against the current index; returns the flips found. */
+    /** Testkit: judges one {@code /v2/skyblock/auctions} page body now against the current index; returns the flips found.
+     *  {@code purseCoins} 0 or less judges with no purse cap, for the cases that are not about the purse. */
     public static int judgePageForTest(String body, long purseCoins) {
         AuctionHouseApi.PageZero page = AuctionHouseApi.decodePage(
                 com.google.gson.JsonParser.parseString(body).getAsJsonObject());
-        return judge(page.listings(), AhFlipPricing.Settings.of(AhFlipConfig.getInstance()), purseCoins, null,
-                System.currentTimeMillis());
+        return judge(page.listings(), AhFlipPricing.Settings.of(AhFlipConfig.getInstance()),
+                purseCoins > 0 ? purseCoins : Long.MAX_VALUE, null, System.currentTimeMillis());
     }
 
     /** Testkit: forget the auctions already judged and the queue. */
@@ -229,6 +272,7 @@ public final class AhFlipper {
         timer = new AhPollTimer();
         lastUpdated = 0;
         lastModified = null;
+        capTicks = 0;
     }
 
     /** The last flip line announced (testkit: its click event). */

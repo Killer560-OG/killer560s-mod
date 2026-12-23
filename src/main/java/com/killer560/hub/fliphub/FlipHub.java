@@ -64,7 +64,7 @@ public final class FlipHub {
     }
 
     /** The most one AH flip may cost: the purse above the Reserve, and under Coin Split what is left of its share.
-     *  At least 1 for a known purse (0 means no cap to the caller). */
+     *  At least 1 while the purse holds coins; 0 buys nothing. */
     public static long ahPurse(long purse) {
         if (purse <= 0) {
             return purse;

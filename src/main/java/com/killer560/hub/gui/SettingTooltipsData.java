@@ -271,7 +271,7 @@ final class SettingTooltipsData {
         d.put("block input in menu", "Ignores your own clicks and keys in container menus while the bot runs (cheat build, Autonomous mode).");
         d.put("skip metaphysical serums", "Superpairs leaves Metaphysical Serums for the very end, only if clicks remain (cheat build, Autonomous mode).");
         d.put("t7 drops first", "Superpairs claims a T7 book before anything but the Nadeshiko Dye, and nothing else until it has it (off by default; cheat build, Autonomous mode).");
-        d.put("explore before claiming", "Superpairs leaves rewards worth up to Hold Back Up To until the board is known, then goes back for them (off by default; cheat build, Autonomous mode).");
+        d.put("explore before claiming", "Superpairs leaves rewards worth up to Hold Back Up To until the board is known, then goes back for them; with few clicks left it risks its smallest known XP pair on one more exploring turn when that is likely to pay (off by default; cheat build, Autonomous mode).");
         d.put("hold back up to", "With Explore Before Claiming: rewards worth this many coins or less wait until the board is known. 0-3,000,000 in 100,000 steps, 1,000,000 by default.");
         d.put("auto-swap to guardian pet", "Before a run, equips your best Guardian pet via /pets (cheat build, Autonomous mode).");
         d.put("stop at", "When to leave Chronomatron and Ultrasequencer: Max Clicks or Max XP (cheat build, Autonomous mode).");

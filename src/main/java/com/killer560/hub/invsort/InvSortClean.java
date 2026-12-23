@@ -120,6 +120,11 @@ final class InvSortClean {
         return false;
     }
 
+    /** The next throw is the second press of a double tap: it goes out without the sorter's wait between moves. */
+    boolean tapDue(Minecraft client) {
+        return phase == Phase.DROP && QuickDropFeature.tapDue(client.player.inventoryMenu, thrown);
+    }
+
     private void go(Phase next) {
         phase = next;
         ticks = 0;

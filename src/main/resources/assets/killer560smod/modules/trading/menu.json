@@ -7,8 +7,8 @@
   "FlipperTab": "Bazaar and AH flips, one menu."
  },
  "tooltips": {
-  "ah advisor": "Legit: watches new Auction House BINs (Hypixel's public API, no key) and puts each one listed under what the same item sells for in chat, with a clickable [Open] that opens the auction for you to buy.",
-  "ah advisor/max buy price": "The most a flip may cost. All the way right is Your purse: anything your purse covers.",
+  "ah advisor": "Legit: watches new Auction House BINs (Hypixel's public API, no key) and puts each one listed under what the same item sells for in chat, with a clickable [Open] that opens the auction for you to buy. Nothing is announced during a dungeon run or in Kuudra.",
+  "ah advisor/max buy price": "The most a flip may cost. All the way right is Your purse: anything your purse covers. Where the scoreboard shows no purse, the last one it showed counts.",
   "ah advisor/min listings": "How many other BINs of the same item must exist before their cheapest is trusted as the sale price. Higher is safer.",
   "ah advisor/min profit": "The least profit in coins a flip must make, after fees.",
   "ah advisor/min profit %": "The least profit a flip must make, as a share of its price, after the listing fee and the 1% collection tax.",

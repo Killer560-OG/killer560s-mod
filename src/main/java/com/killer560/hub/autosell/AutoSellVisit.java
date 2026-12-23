@@ -62,6 +62,8 @@ final class AutoSellVisit {
     private int lastClickTick;
     private final Map<Integer, Integer> retriesBySlot = new HashMap<>();
     private int ghostRetries;
+    /** Every click sent, a stack's second and third tries too. */
+    private int sent;
 
     /** @param listAtStart the sell list when the visit began (upper case), to tell a mid-visit addition apart. */
     AutoSellVisit(Set<String> listAtStart) {
@@ -136,6 +138,7 @@ final class AutoSellVisit {
         clicks.put(s.slot(), new Click(s.slot(), s.identity(), s.count(), stateId, tick));
         clicksPerIdentity.merge(s.identity(), 1, Integer::sum);
         lastClickTick = tick;
+        sent++;
     }
 
     int clickCount() {
@@ -191,8 +194,11 @@ final class AutoSellVisit {
         for (Click c : clicks.values()) {
             Stack now = bySlot.get(c.slot);
             boolean stillThere = now != null && c.identity.equals(now.identity()) && now.count() >= c.count;
-            if (!stillThere) {
+            if (!stillThere && c.answered) {
                 sold++;
+            } else if (!stillThere) {
+                // Gone only in the client's own guess of the click: a refused one is put back by the server's answer.
+                lines.add("slot " + c.slot + " " + c.identity + " x" + c.count + ": not known - clicked, and the visit ended before the server answered");
             } else if (c.answered) {
                 lines.add("slot " + c.slot + " " + c.identity + " x" + c.count + ": refused - clicked, the server answered and the stack is still there");
             } else {
@@ -212,16 +218,22 @@ final class AutoSellVisit {
                         + (lists.onSell(s.identity()) ? " (also on the sell list; never-sell wins)" : ""));
             } else if (!lists.onSell(s.identity())) {
                 notListed.add(s.identity() + "@" + s.slot());
+            } else if (retriesBySlot.containsKey(s.slot())) {
+                lines.add("slot " + s.slot() + " " + s.identity() + " x" + s.count() + ": refused - clicked "
+                        + retriesBySlot.get(s.slot()) + " time(s) and put back by the server each time");
             } else {
-                lines.add("slot " + s.slot() + " " + s.identity() + " x" + s.count()
-                        + ": not clicked - on the sell list, but " + s.identity() + " was already clicked "
-                        + clicksPerIdentity.getOrDefault(s.identity(), 0) + " time(s), as many as stacks were seen (a moved stack, not a sold one)");
+                int n = clicksPerIdentity.getOrDefault(s.identity(), 0);
+                // Only a stack next() held back for its identity's cap is a moved one; any other was simply not reached.
+                lines.add("slot " + s.slot() + " " + s.identity() + " x" + s.count() + (n > 0 && n >= mostSeen.getOrDefault(s.identity(), 0)
+                        ? ": not clicked - on the sell list, but " + s.identity() + " was already clicked " + n
+                                + " time(s), as many as stacks were seen (a moved stack, not a sold one)"
+                        : ": not clicked - on the sell list, but the visit ended before it was reached"));
             }
         }
         if (!notListed.isEmpty()) {
             lines.add(notListed.size() + " stack(s) not on the sell list: " + String.join(", ", notListed));
         }
-        lines.add(0, "visit result: " + clicks.size() + " clicked, " + sold + " sold");
+        lines.add(0, "visit result: " + sent + " click(s) on " + clicks.size() + " stack(s), " + sold + " sold");
         return lines;
     }
 }

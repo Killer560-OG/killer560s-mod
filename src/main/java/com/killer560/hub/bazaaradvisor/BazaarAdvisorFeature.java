@@ -64,6 +64,16 @@ public final class BazaarAdvisorFeature {
         }
         BazaarAdvisorConfig cfg = BazaarAdvisorConfig.getInstance();
         Double purse = BazaarFlipFeature.readPurse();
+        if (purse == null) {
+            // No Purse line here (a dungeon, Kuudra): the last one seen sizes the pick. Unknown is never unlimited.
+            purse = BazaarFlipFeature.lastPurse();
+            if (purse == null) {
+                ModChat.send(CHAT, ModChat.dim("No pick: your purse has not been on the scoreboard yet."));
+                return;
+            }
+            ModChat.log(CHAT, ModChat.text("No Purse line on the scoreboard here: sized by the last purse it showed, "
+                    + money(purse) + "."));
+        }
         Recommendation r = recommend(products, cfg, menu, purse);
         if (r == null) {
             ModChat.send(CHAT, ModChat.text("Nothing is worth buying with your settings right now ("),
@@ -79,7 +89,8 @@ public final class BazaarAdvisorFeature {
     }
 
     /**
-     * The best product for these answers, or null when nothing is profitable under them.
+     * The best product for these answers, or null when nothing is profitable under them. A null {@code purse} sizes with
+     * no purse cap: for a caller that is not about the purse, never for a purse that could not be read.
      */
     public static Recommendation recommend(List<BazaarProduct> products, BazaarAdvisorConfig cfg, AbstractContainerMenu menu, Double purse) {
         // The Reserve and Min Profit Per Cycle rows of the Advisor's card, kept in the Flipper's file.

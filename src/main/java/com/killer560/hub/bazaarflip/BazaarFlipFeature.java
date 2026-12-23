@@ -1375,8 +1375,8 @@ public final class BazaarFlipFeature {
      */
     public static Double readPurse() {
         try {
-            String raw = ScoreboardData.group(ScoreboardPattern.COINS,
-                    ScoreboardData.sidebarNow(Minecraft.getInstance()), "coins");
+            Minecraft client = Minecraft.getInstance();
+            String raw = ScoreboardData.group(ScoreboardPattern.COINS, ScoreboardData.sidebarNow(client), "coins");
             if (raw == null || raw.isBlank()) {
                 return null;
             }
@@ -1385,10 +1385,34 @@ public final class BazaarFlipFeature {
                 return null;
             }
             double value = Double.parseDouble(cleaned);
-            return value < 0 ? null : value;
+            if (value < 0) {
+                return null;
+            }
+            seenPurse = value;
+            seenPurseOf = client.player.getUUID();
+            return value;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** The purse {@link #readPurse} last saw, and whose it is. */
+    private static double seenPurse;
+    private static java.util.UUID seenPurseOf;
+
+    /**
+     * The last purse {@link #readPurse} saw for this player since the game started, or null. Advice is capped by it where
+     * the sidebar has no Purse line, and with none seen the advice is not given: an unreadable purse is unknown, never
+     * unlimited. Never a stand-in for the live purse where coins are spent.
+     */
+    public static Double lastPurse() {
+        Minecraft client = Minecraft.getInstance();
+        return client.player != null && client.player.getUUID().equals(seenPurseOf) ? seenPurse : null;
+    }
+
+    /** Testkit: forgets the purse last seen. */
+    public static void forgetPurseForTest() {
+        seenPurseOf = null;
     }
 
     private static void setState(State next) {

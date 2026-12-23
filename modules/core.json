@@ -41,6 +41,7 @@
       "testing",
       "updatecheck",
       "util",
+      "warpout",
       "whatsnew"
     ],
     "classes": [

@@ -114,6 +114,7 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.autoupdate.AutoUpdateFeature.register();
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) -> com.killer560.hub.util.ConfigJson.flushBrokenNotices());
         com.killer560.hub.reboot.RebootFeature.register();
+        com.killer560.hub.warpout.WarpOutCommand.register();
         HypixelJoinWatcher.register();
         com.killer560.hub.accounts.AccountActivity.register();
         // Auto Report Bans (opt-in, OFF by default): loads its switch, which starts the session log tap when on.

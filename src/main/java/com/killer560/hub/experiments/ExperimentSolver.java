@@ -1030,9 +1030,10 @@ final class ExperimentSolver {
 
     /**
      * A turn's FIRST click (no tile turned over). In order: a known money pair; with "Every Pair" XP only when the
-     * clicks left are down to what the known XP pairs need (money over XP, but never a known XP pair lost to a
-     * gamble); a new tile while money may still be found; then the end: the deduced powerup, skipped pairs, XP
-     * pairs (highest first), the remaining tiles, and finally the last-resort spend.
+     * clicks left are down to what the known XP pairs need (money over XP, and a known XP pair is risked only by
+     * Explore Before Claiming, {@link #exploreBeatsSmallestPair}); a new tile while money may still be found; then
+     * the end: the deduced powerup, skipped pairs, XP pairs (highest first), the remaining tiles, and finally the
+     * last-resort spend.
      */
     private OptionalInt firstClickOfTurn(Map<Integer, Cell> bySlot, BoardFacts board, boolean valuableOnly, int remaining) {
         Integer reveal = nextExploreSlot(bySlot);
@@ -1079,11 +1080,13 @@ final class ExperimentSolver {
         if (!valuableOnly && !deferredGo) {
             // "Every Pair": XP is wanted, after money. With the clicks left unreadable, as before: take it at once.
             // Otherwise keep exploring while the clicks left cover every known XP pair plus a full exploring turn
-            // (a turn's first click commits its second), and take the best XP pair once they no longer would.
+            // (a turn's first click commits its second), and take the best XP pair once they no longer would: a board
+            // has more tiles than clicks, so waiting for the last tile would lose every pair found.
             // Once nothing better is left to find this is skipped and the end order below (skipped, then XP) runs.
             int xpPairs = countKnownPairs(board, ExperimentSolver::isSuperpairsXpTile);
             int heldPairs = countKnownPairs(board, ExperimentSolver::isLowValueDeferred);
-            if (xpPairs > 0 && (remaining < 0 || remaining < 2 * (xpPairs + heldPairs) + 2)) {
+            if (xpPairs > 0 && (remaining < 0 || remaining < 2 * (xpPairs + heldPairs) + 2)
+                    && !exploreBeatsSmallestPair(board, remaining)) {
                 OptionalInt xp = matchHighestValueDyePair(board);
                 if (xp.isPresent()) {
                     return xp;
@@ -1430,22 +1433,62 @@ final class ExperimentSolver {
     /** Matches the known, unclaimed XP pair worth the most XP (by the amount in its name, see {@link #xpValue}),
      *  last in the priority order. */
     private OptionalInt matchHighestValueDyePair(BoardFacts board) {
-        Map<String, List<Cell>> byKey = new java.util.LinkedHashMap<>();
-        for (int slot : SUPERPAIRS_SNAKE_ORDER) {
-            Cell cell = knownSuperpairsCells.get(slot);
-            if (cell == null || !board.coveredKnown.contains(slot) || !isSuperpairsXpTile(cell) || queuedPairSlots.contains(slot)) continue;
-            byKey.computeIfAbsent(pairKey(cell), k -> new ArrayList<>()).add(cell);
-        }
-        List<Cell> bestPair = bestGroup(byKey.values(), ExperimentSolver::xpValue);
+        List<Cell> bestPair = bestGroup(knownXpTiles(board).values(), ExperimentSolver::xpValue);
         if (bestPair == null) {
             return OptionalInt.empty();
         }
         int first = bestPair.get(0).slot();
         int second = bestPair.get(1).slot();
         queuePair(first, second);
-        LOGGER.info("Superpairs: board explored, matching XP pair slot {} with slot {} (name='{}')",
-                first, second, bestPair.get(0).name());
+        LOGGER.info("Superpairs: matching XP pair slot {} with slot {} (name='{}'), {} tile(s) still unknown",
+                first, second, bestPair.get(0).name(), board.unknown.size());
         return OptionalInt.of(first);
+    }
+
+    /** Known, covered, unqueued XP tiles by kind, in snake order. */
+    private Map<String, List<Cell>> knownXpTiles(BoardFacts board) {
+        Map<String, List<Cell>> byKey = new java.util.LinkedHashMap<>();
+        for (int slot : SUPERPAIRS_SNAKE_ORDER) {
+            Cell cell = knownSuperpairsCells.get(slot);
+            if (cell == null || !board.coveredKnown.contains(slot) || !isSuperpairsXpTile(cell) || queuedPairSlots.contains(slot)) continue;
+            byKey.computeIfAbsent(pairKey(cell), k -> new ArrayList<>()).add(cell);
+        }
+        return byKey;
+    }
+
+    /**
+     * Explore Before Claiming, once the clicks left no longer cover an exploring turn on top of the known XP pairs:
+     * whether one more turn is still worth the pair it costs. Its first click lands on any unknown tile alike; on the
+     * partner of a known XP single the second click claims that single, and the pair given up is the smallest one the
+     * clicks left would have covered. So the singles' XP, spread over the unknown tiles, is weighed against that pair.
+     * A new kind, a powerup and any other partner count as nothing, which only understates the turn.
+     */
+    private boolean exploreBeatsSmallestPair(BoardFacts board, int remaining) {
+        if (remaining < 2 || board.unknown.isEmpty() || !ExperimentsConfig.getInstance().isSuperpairsExploreFirst()) {
+            return false;
+        }
+        List<Double> pairs = new ArrayList<>();
+        double singles = 0;
+        for (List<Cell> kind : knownXpTiles(board).values()) {
+            double xp = xpValue(kind.get(0));
+            for (int i = 0; i < kind.size() / 2; i++) {
+                pairs.add(xp);
+            }
+            if (kind.size() % 2 == 1) {
+                singles += xp;
+            }
+        }
+        if (pairs.isEmpty()) {
+            return false;
+        }
+        pairs.sort(Comparator.reverseOrder());
+        double stake = pairs.get(Math.min(remaining / 2, pairs.size()) - 1);
+        boolean explore = singles > board.unknown.size() * stake;
+        if (explore && !logOnce("explore-turn:" + remaining)) {
+            LOGGER.info("Superpairs: {} click(s) left, exploring one more turn - known singles worth {} XP over {} unknown "
+                    + "tile(s) beat the {} XP pair it may cost", remaining, Math.round(singles), board.unknown.size(), Math.round(stake));
+        }
+        return explore;
     }
 
     /** @return the best target for a guaranteed-match bonus click: ANY known non-dye single in snake order (no whitelist, see

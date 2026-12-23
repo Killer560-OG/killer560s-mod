@@ -398,6 +398,9 @@ public final class InventorySorterExecutor {
                 }
             }
             case CLEAN -> {
+                if (clean.tapDue(client)) {
+                    waitTicks = 0; // Hypixel's double-tap window (about a second) can be shorter than Ticks Between Moves
+                }
                 boolean mayAct = pacedAndStill();
                 if (state == State.IDLE) {
                     return;

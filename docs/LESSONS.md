@@ -216,6 +216,17 @@ project CLAUDE.md. Compiling lessons
   an Instant Find turned over as its second click, the match went on a known Sharpness V while the dye waited; and
   Explore Before Claiming's held-back kinds, left out of `anyMoneySingle`, let a known XP pair go ahead of a Titanic
   (2026-10-20, a 2,400-board offline check of the solver class; both fixed in `armedTarget` and `firstClickOfTurn`).
+- **Superpairs claims before the board is known because the clicks cannot cover it** (superpairs-claim-early-1222,
+  killer560 12-22: "why is superpairs claiming things ... even though it hasent discovered all the new things yet?").
+  His Grand board had 20 tiles and 16 clicks; "Every Pair" explores only while the clicks left cover every known XP pair
+  plus a full turn, and an Instant Find has to be spent on the very next click. Both of his runs followed that rule and
+  nothing had regressed. Changed: with Explore Before Claiming on, one more exploring turn is taken when the known XP
+  singles' sum is more than the unknown tiles times the smallest pair the clicks still cover
+  (`exploreBeatsSmallestPair`, a lower bound of what the turn is worth). The offline model
+  `killer560s-mod-logs/superpairs-claim-early-1222-spsim.py` replays his 17 clicks exactly: in his position +28.7k XP on
+  average over the 20,160 layouts of the tiles he had not seen, better in 81%; on random Grand boards +1.2 to +2%.
+  On Hypixel a powerup turned over leaves Remaining Clicks alone (14 stayed 14 in his log); the testkit's Hx table
+  charges a click for it, so testkit 1222-menu-exp-superpairs-explore-turn gives 17 clicks for his 16.
 - **A finished Superpairs board stays open on Hypixel** until it is closed; Escape takes you to the rewards (killer560,
   2026-10-11). Auto E-Table presses Escape once when Remaining Clicks reads 0; Hx's `holdOnOut` emulates it (testkit 735).
 - **Chronomatron's chain grows only when a round's playback ENDS**: the solver latches the new note when slot 49 turns
