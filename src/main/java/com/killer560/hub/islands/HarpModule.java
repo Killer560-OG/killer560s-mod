@@ -18,6 +18,7 @@ public final class HarpModule implements ModModule {
         }
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             AutoHarpFeature.register();
+            HarpRepeat.register();
         }
         HarpHelperFeature.register();
     }

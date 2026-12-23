@@ -272,9 +272,12 @@ public final class ActionGate {
         /** Auto Tune (cheat build, 2026-11-23) clicking the Color, Speed, Pitch and Pause buttons of the Moonglade Beacon's
          *  Tune Frequency / Upgrade Signal Strength menus. {@code foraging.BeaconAutoTuner#click} is its only caller. */
         BEACON_TUNE(Kind.SCREEN),
-        /** Auto Melody's Harp middle-clicking the note slots of a "Harp - song" menu. Wired in
-         *  {@code islands.AutoHarpFeature}, its only click site. */
+        /** Auto Melody's Harp middle-clicking the note slots of a "Harp - song" menu ({@code islands.AutoHarpFeature}) and
+         *  clicking the next song in Melody's list ({@code islands.HarpRepeat}). */
         ISLAND_HARP(Kind.SCREEN),
+        /** The press of his use key on the harp under his crosshair that starts the next song. Wired in
+         *  {@code islands.HarpRepeat}, its only caller. */
+        HARP_OPEN(Kind.WORLD),
         /** His own key (or bound mouse button) playing a note in Melody's Harp ({@code islands.HarpHelperFeature}): his
          *  input, sent at once and never held; it only takes the tick if free ({@link #noteHisClick}). */
         HARP_KEY(Kind.SCREEN),

@@ -113,6 +113,8 @@ public final class MobEspConfig {
     /** True: Range is ignored for starred mobs + bats and the live dungeon room's world bounds (plus {@link #roomMargin})
      *  are used instead. */
     private boolean roomScoped = false;
+    /** Include Next Rooms: also draws the mobs on the starred spawn spots of the rooms a door away he has not been in. */
+    private boolean nextRooms = false;
     /** How far outside the current room's bounds, in blocks, still counts as "in the room". */
     private double roomMargin = DEFAULT_ROOM_MARGIN;
 
@@ -187,6 +189,7 @@ public final class MobEspConfig {
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2.0f));
             cfg.setRange(ConfigJson.getDouble(obj, "range", 40.0));
             cfg.roomScoped = ConfigJson.getBool(obj, "roomScoped", false);
+            cfg.nextRooms = ConfigJson.getBool(obj, "nextRooms", false);
             cfg.setRoomMargin(ConfigJson.getDouble(obj, "roomMargin", DEFAULT_ROOM_MARGIN));
 
             cfg.witherHighlight = ConfigJson.getBool(obj, "witherHighlight", false);
@@ -271,6 +274,7 @@ public final class MobEspConfig {
         }
         obj.addProperty("range", range);
         obj.addProperty("roomScoped", roomScoped);
+        obj.addProperty("nextRooms", nextRooms);
         obj.addProperty("roomMargin", roomMargin);
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -372,6 +376,8 @@ public final class MobEspConfig {
 
     public boolean isRoomScoped() { return roomScoped; }
     public void setRoomScoped(boolean v) { roomScoped = v; }
+    public boolean isNextRooms() { return nextRooms; }
+    public void setNextRooms(boolean v) { nextRooms = v; }
 
     public double getRoomMargin() { return roomMargin; }
     public void setRoomMargin(double v) { roomMargin = Math.max(MIN_ROOM_MARGIN, Math.min(MAX_ROOM_MARGIN, Math.round(v))); }

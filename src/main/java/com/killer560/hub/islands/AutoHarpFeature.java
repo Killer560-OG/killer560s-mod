@@ -36,13 +36,16 @@ import java.util.Arrays;
  * step, as the client's ticks fell (harpmiss-1122). {@link HarpBoard} reads the board from the slot packets
  * (AutoHarpSlotMixin): a note is clicked on the first packet of the step that brings it to the click row, so one a server
  * lag leaves there for only a tick is still reached, and a clicked note stays clicked as it falls and until it is gone.
- * It writes nothing in chat: a song's start and stop go to the log, like each click.
+ * It writes nothing in chat: a song's start and stop go to the log, like each click. What comes after a song is
+ * {@link HarpRepeat}'s.
  * Automation: can get you banned; keep it off on the main server.
  */
 public final class AutoHarpFeature {
 
     public static final IslandConfig CFG = IslandConfig.of("island", "autoharp")
-            .flag("detectLag", true).flag("detectPing", true).num("offset", 0, -300, 300);
+            .flag("detectLag", true).flag("detectPing", true).num("offset", 0, -300, 300)
+            .flag("perfectAll", false).flag("repeat", false).num("count", 0, 0, 1).num("stopAt", 0, 0, 1_000_000)
+            .flag("perfectOnly", false);
 
     static final int FIRST_SLOT = 37;
     static final int COLUMNS = 7;
@@ -282,6 +285,8 @@ public final class AutoHarpFeature {
         int up = late != 0 ? 0 : rows;
         int col = Integer.numberOfTrailingZeros(late != 0 ? late : early);
         client.gameMode.handleContainerInput(menu.containerId, FIRST_SLOT + col, 2, ContainerInput.CLONE, client.player);
+        // Without input the game drops to 30 frames after a minute and 10 after ten, and each frame handles the packets.
+        client.getFramerateLimitTracker().onInputReceived();
         BOARD.clicked(up, col);
         if (sentCount == SENT.length) {
             sentHead = (sentHead + 1) % SENT.length;

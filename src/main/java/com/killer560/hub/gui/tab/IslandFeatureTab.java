@@ -233,16 +233,35 @@ public abstract class IslandFeatureTab extends BaseTab implements KeyCaptureTab 
         }
 
         public void text(String label, String key, int maxLength) {
+            CommitEditBox box = box(label, maxLength, cfg.text(key));
+            box.setResponder(v -> cfg.set(key, v));
+            box.applies(cfg::save);
+        }
+
+        /** A box for a typed whole number (commas allowed), held to the key's range; anything else typed puts the last one back. */
+        public void number(String label, String key) {
+            CommitEditBox box = box(label, 12, String.valueOf(cfg.num(key)));
+            box.appliesOnFinish(() -> {
+                try {
+                    cfg.set(key, Integer.parseInt(box.getValue().replace(",", "").trim()));
+                    cfg.save();
+                } catch (NumberFormatException e) {
+                    box.rejected();
+                }
+                box.setValue(String.valueOf(cfg.num(key)));
+            });
+        }
+
+        private CommitEditBox box(String label, int maxLength, String value) {
             Minecraft mc = Minecraft.getInstance();
             w.add(new StringWidget(x, y[0] + 2, width, 12, Component.literal("§7" + label), mc.font));
             y[0] += 14;
             CommitEditBox box = new CommitEditBox(mc.font, x, y[0], width, 18, Component.literal(label));
             box.setMaxLength(maxLength);
-            box.setValue(cfg.text(key));
-            box.setResponder(v -> cfg.set(key, v));
-            box.applies(cfg::save);
+            box.setValue(value);
             w.add(box);
             y[0] += 22;
+            return box;
         }
 
         /** A section header; red for a cheat-only section. */

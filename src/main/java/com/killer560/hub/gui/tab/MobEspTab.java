@@ -138,6 +138,11 @@ public class MobEspTab extends BaseTab {
         }
         y += 22;
         }
+        if (cfg.getStarredMobsRaw() || isSearchScan()) {
+        widgets.add(onOffButton("Include Next Rooms", cfg::isNextRooms, cfg::setNextRooms, cfg::save,
+                null, contentX, y, colW, 18));
+        y += 22;
+        }
         // A mob a far teammate killed stays on screen ("ghost mobs"); its own switch (GhostMobs).
         widgets.add(onOffButton("Hide Ghost Mobs", cfg::isHideGhostMobs, cfg::setHideGhostMobs, cfg::save,
                 null, contentX, y, colW, 18));
@@ -203,12 +208,8 @@ public class MobEspTab extends BaseTab {
                 null, contentX, y, colW, 18));
         widgets.add(onOffButton("Wither ESP", cfg::getWithersRaw, cfg::setWithers, cfg::save,
                 null, col2X, y, colW, 18));
-        dependents(widgets, requestRebuild, "Starred Mobs", "Color");
-        dependents(widgets, requestRebuild, "Bats", "Color");
-        dependents(widgets, requestRebuild, "Blood Mobs", "Color");
-        dependents(widgets, requestRebuild, "Fel Skulls", "Color");
-        dependents(widgets, requestRebuild, "Mimic", "Color");
-        dependents(widgets, requestRebuild, "Wither Boss Highlight", "Color", "Wither Style");
+        // Never the Color rows: targetRow builds each only when it belongs, and they share one name.
+        dependents(widgets, requestRebuild, "Wither Boss Highlight", "Wither Style");
         return widgets;
     }
 

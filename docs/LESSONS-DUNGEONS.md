@@ -181,6 +181,17 @@ scoring, terminals, and the Interactive Map's planner as the features call it. P
   used). So the table grows only from learning: since bloodrush2-1104 Learn Spawn Spots also runs while the helper is off
   (its row is built in the tab either way and is in masterToggles, so the card reads ON while it learns), and the table's `sources` map
   names each room's origin.
+- Next-room star tags (highlight-next-room-1222, logger session 20261222-164637): Hypixel creates a room's mobs when a
+  player enters a room joined to it by a door (the Entrance's neighbors at the run start) and sends their BODIES at once,
+  50+ blocks away, but the name-tag stands only from about 24 blocks or on entering the room (when the mobs are made the
+  stands come for a tick or two, still without a name, and are removed again). Dungeon Mob Highlight has no room limit on
+  starred mobs; it cannot know a star before the tag. `mobesp/NextRooms` (Include Next Rooms) tells a body by the spawn
+  boxes: over 60 logged sessions 2219 of 2224 starred bodies in a next room he had not been in stood within 2.5 blocks of
+  a box of their room (2.0 misses one of Gold's four), and 83 of 926 plain ones, 74 of those with their own plain tag there
+  within two ticks (Undead Skeletons spawn next to players). No tag was ever read plain first and starred later, so a plain
+  tag rules a mob out for good. Never decide by the map item: at its first reading the room behind the Entrance already
+  shows opened in 129 of 315 cases, with him still in the Entrance. Rooms the table lacks give nothing. A Withermancer's
+  tag stand is 3 ids after its body, every other mob's 1.
 
 ## Blood Camp
 

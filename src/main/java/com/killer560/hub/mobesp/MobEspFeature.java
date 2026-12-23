@@ -3,6 +3,7 @@ package com.killer560.hub.mobesp;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.WitherEspFeature;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.WorldRenderUtils;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.ClipContext;
@@ -46,8 +48,8 @@ import java.util.Set;
  * {@code WitherGlow*Mixin}s, so no entity data is mutated).
  * <p>
  * Legit: a target shows only with a clear {@code Level#clip} line of sight, and boxes are depth-tested. Through Walls
- * (cheat only) skips both for starred mobs and bats. Starred mobs + bats are chosen by Range or, with Room Scoped, by the
- * player's current room plus a margin ({@link #currentRoomBox}).
+ * (cheat only) skips both for starred mobs and bats. Starred mobs have no range or room limit; bats are chosen by Range or,
+ * with Room Scoped, by the player's current room plus a margin ({@link #currentRoomBox}).
  */
 public final class MobEspFeature {
 
@@ -97,6 +99,11 @@ public final class MobEspFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("MobEspFeature", client -> tick()));
         GhostMobs.register();
         LevelRenderEvents.COLLECT_SUBMITS.register(MobEspFeature::render);
+        // Include Next Rooms needs the scanned rooms with the Dungeon Map and every solver off too.
+        LiveMapFeature.addScanConsumer("NextRooms", () -> {
+            MobEspConfig cfg = MobEspConfig.getInstance();
+            return cfg.isNextRooms() && cfg.getStarredMobsRaw();
+        });
     }
 
     /** Testkit: entity id -> ARGB of every box target drawn this tick (glow targets included). */
@@ -172,6 +179,7 @@ public final class MobEspFeature {
             chestTargets = List.of();
             losCache.clear();
             invalidateLayout();
+            NextRooms.reset();
             clearTargets();
         }
         if ((tickCounter & 63L) == 0L && !NAMES.isEmpty()) {
@@ -229,9 +237,9 @@ public final class MobEspFeature {
         boolean glow = cfg.getStyle() == MobEspConfig.Style.GLOW;
         boolean witherGlow = cfg.getWitherHighlightStyle() == MobEspConfig.WitherStyle.GLOW;
         Vec3 eye = client.player.getEyePosition();
-        // Room Scoped replaces Range entirely for starred mobs + bats; if the room isn't known yet (map not
+        // Room Scoped replaces Range entirely for bats; if the room isn't known yet (map not
         // scanned, or standing off the grid) fall back to Range rather than showing nothing.
-        AABB roomBox = (wantStars || wantBats) && cfg.isRoomScoped()
+        AABB roomBox = wantBats && cfg.isRoomScoped()
                 ? currentRoomBox(client, cfg.getRoomMargin()) : null;
         double rangeSq = roomBox != null ? Double.MAX_VALUE : cfg.getRange() * cfg.getRange();
 
@@ -256,6 +264,10 @@ public final class MobEspFeature {
         mimicsSeen.clear();
         int withers = 0;
         int bloodDrawn = 0;
+        boolean nextRooms = wantStars && cfg.isNextRooms();
+        if (nextRooms) {
+            NextRooms.update();
+        }
 
         for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == client.player || GhostMobs.hidden(entity)) continue;
@@ -321,6 +333,12 @@ public final class MobEspFeature {
             } else if (wantMimic && entity instanceof net.minecraft.world.entity.monster.zombie.Zombie z && z.isBaby()
                     && z.isAlive() && !z.isRemoved()) {
                 mimicsSeen.add(z);
+            } else if (nextRooms && isValidMob(client, entity) && entity.isAlive() && NextRooms.starred(client, entity)
+                    && !ignoredMiniboss(client, entity)
+                    && accept(client, eye, entity, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls,
+                            foundBoxes, foundGlows, starredColor)) {
+                // A mob of the next room whose name tag is not here yet: drawn, never remembered as starred.
+                stars++;
             }
         }
         // Keep only stands still on the client under a starred name.
@@ -792,11 +810,12 @@ public final class MobEspFeature {
     }
 
     /**
-     * Whether the stand one id above {@code mob} is a mob tag without a star ("[Lv173] Undead Skeleton 360k❤"): Hypixel
-     * spawns every dungeon mob's tag right after it, so that mob is plain and never the body of a starred tag beside it.
+     * Whether {@code mob}'s own tag has no star ("[Lv173] Undead Skeleton 360k❤"): Hypixel spawns every dungeon mob's tag
+     * right after it (a Withermancer's three ids on), so that mob is plain and never the body of a starred tag beside it.
      */
-    private static boolean hasPlainTag(Minecraft client, Entity mob) {
-        return client.level.getEntity(mob.getId() + 1) instanceof ArmorStand s && starredName(s) == null
+    static boolean hasPlainTag(Minecraft client, Entity mob) {
+        return client.level.getEntity(mob.getId() + (mob instanceof WitherSkeleton ? 3 : 1)) instanceof ArmorStand s
+                && starredName(s) == null
                 && s.getCustomName() != null && s.getCustomName().getString().contains(HEART);
     }
 
@@ -1056,6 +1075,9 @@ public final class MobEspFeature {
     public static int lastOtherFelsDrawn() { return lastOtherFelsDrawn; }
 
     public static int rememberedDrawn() { return rememberedDrawn; }
+
+    /** Testkit: how often Include Next Rooms rebuilt its spawn spots (only on a room or layout change). */
+    public static int nextRoomRebuilds() { return NextRooms.rebuilds(); }
 
     public static int lastMimicsDrawn() { return lastMimicsDrawn; }
 

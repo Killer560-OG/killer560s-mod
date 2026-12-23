@@ -108,6 +108,7 @@ public abstract class BaseTab {
      * Rows that only mean something while {@code parent} is on: a click on a parent ({@code "A|B"} for several, "" for
      * none) rebuilds the tab, and while {@code on} is false the {@code names} rows after it are left out and the rows
      * below move up. A menu search keeps them all. A name is a row's label; a final * matches any label starting so, "*" everything after.
+     * Never pass a label that rows of two switches share (Color, Leave Last Arrow): the switch that is off takes the other's row.
      */
     protected static void dependents(List<AbstractWidget> widgets, Runnable rebuild, String parent, boolean on,
             String... names) {

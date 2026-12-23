@@ -138,8 +138,9 @@ public final class HarpHelperFeature {
         });
     }
 
+    /** Hypixel's song list is titled "Melody ♫". */
     static boolean isListTitle(String title) {
-        return "Melody".equals(title) || "Melody's Harp".equals(title);
+        return "Melody".equals(title) || title.startsWith("Melody ♫") || "Melody's Harp".equals(title);
     }
 
     private static String path(ItemStack s) {

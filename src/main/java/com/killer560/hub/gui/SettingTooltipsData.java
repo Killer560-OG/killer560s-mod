@@ -1959,6 +1959,7 @@ final class SettingTooltipsData {
         d.put("show as", "Which variant you show to others: legit (an orange K) or cheat (a red K). Only the cheat build can show cheat.");
         d.put("cape", "Wear a cape: the Design set below. Only your own player shows it; other players see their own cape.");
         d.put("cape/design", "One of the built-in capes (each carries the mod logo in its colors), or Make Your Own to choose a pattern and two colors. Kept while the Cape switch is off.");
+        d.put("cape/design make your own...", "Opens the designer of the Make Your Own cape: pick its pattern and two colors, paint single pixels, and save, copy or load designs.");
         d.put("bazaar pick", "Ranks by profit per unit times units sold a week: buy at the cheapest sell offer, sell into the best buy order.");
         d.put("npc pick", "Ranks by profit per unit: buy at the cheapest sell offer, sell to the NPC at its listed price.");
     }
