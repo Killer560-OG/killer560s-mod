@@ -86,8 +86,7 @@ public class CustomCommandsTab extends KeyRowsTab {
             custom(widgets, sc, contentX, y, contentWidth, requestRebuild);
         }
         dependents(widgets, requestRebuild, "Reparty", "Invite Delay");
-        dependents(widgets, requestRebuild, "Auto Rejoin", "Rejoin Window");
-        dependents(widgets, requestRebuild, "Rejoin After Kick", "Reinv Delay");
+        dependents(widgets, requestRebuild, "Auto Rejoin|Rejoin After Kick", "Rejoin Window");
         return widgets;
     }
 

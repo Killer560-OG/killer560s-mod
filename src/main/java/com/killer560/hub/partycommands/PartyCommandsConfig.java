@@ -128,6 +128,8 @@ public final class PartyCommandsConfig {
 
     static final int VERSION = 3;
 
+    public static final int MIN_REINV = 1, MAX_REINV = 15, DEFAULT_REINV = 5;
+
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-partycommands.json");
     /** The retired Chat Commands file; read by the version-1 migration, never written. */
     private static final Path LEGACY_CHAT_PATH = ModPaths.config("killer560smod-chatcommands.json");
@@ -137,6 +139,7 @@ public final class PartyCommandsConfig {
     private boolean enabled = false;
     private final EnumMap<Channel, Boolean> channels = new EnumMap<>(Channel.class);
     private final EnumMap<Command, Boolean> commands = new EnumMap<>(Command.class);
+    private int reinvDelay = DEFAULT_REINV;
 
     private PartyCommandsConfig() {
         for (Channel ch : Channel.values()) {
@@ -155,8 +158,32 @@ public final class PartyCommandsConfig {
     }
 
     public static void load() {
+        JsonObject own = read(CONFIG_PATH);
+        loadOwn(own);
+        takeReinvDelay(own);
+    }
+
+    /**
+     * Reparty's file held the Reinv Delay before this one did. A value still there is taken over (unless {@code own} has one)
+     * and then removed from it, so it is read once and a reset of this card stays a reset.
+     */
+    private static void takeReinvDelay(JsonObject own) {
+        // Never a static field: a card reset deletes every settings file its config class holds in one.
+        Path file = ModPaths.config("killer560smod-reparty.json");
+        JsonObject reparty = read(file);
+        if (reparty == null || !reparty.has("reinvDelay")) {
+            return;
+        }
+        if (own == null || !own.has("reinvDelay")) {
+            instance.setReinvDelay(ConfigJson.getInt(reparty, "reinvDelay", DEFAULT_REINV));
+            instance.save();
+        }
+        reparty.remove("reinvDelay");
+        ConfigJson.write(file, reparty);
+    }
+
+    private static void loadOwn(JsonObject obj) {
         PartyCommandsConfig cfg = new PartyCommandsConfig();
-        JsonObject obj = read(CONFIG_PATH);
         JsonObject legacyChat = read(LEGACY_CHAT_PATH);
         // Decided by the key's PRESENCE: only version 2+ writes "version", so a version-1 file is exactly one without it.
         boolean current = obj != null && obj.has("version");
@@ -170,6 +197,7 @@ public final class PartyCommandsConfig {
             for (Command c : Command.values()) {
                 cfg.commands.put(c, ConfigJson.getBool(obj, c.key(), c.defaultOn()));
             }
+            cfg.setReinvDelay(ConfigJson.getInt(obj, "reinvDelay", DEFAULT_REINV));
             instance = cfg;
             return;
         }
@@ -224,6 +252,7 @@ public final class PartyCommandsConfig {
         for (Command c : Command.values()) {
             obj.addProperty(c.key(), commands.getOrDefault(c, c.defaultOn()));
         }
+        obj.addProperty("reinvDelay", reinvDelay);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -254,7 +283,8 @@ public final class PartyCommandsConfig {
     /** Whether the command may run right now: feature on and its own toggle on. */
     public boolean allows(Command command) { return isEnabled() && isOn(command); }
 
-    /** How long after a command arrives its reply is sent (default 200 ms); Hypixel refuses commands sent in the same instant as the chat line. */
+    /** Seconds between the kick and the invite back after a member's !reinv. */
+    public int getReinvDelay() { return reinvDelay; }
 
-
+    public void setReinvDelay(int v) { reinvDelay = Math.max(MIN_REINV, Math.min(MAX_REINV, v)); }
 }

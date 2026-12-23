@@ -12,8 +12,8 @@ import java.util.List;
 
 /**
  * Party Commands, three sections: the master toggle (replies go out at once), Chats (one toggle per {@link Channel} that may trigger
- * a command) and Commands (one toggle each). Everything lives in {@link PartyCommandsConfig}, whose class doc says how older
- * settings were carried over.
+ * a command) and Commands (one toggle each, Reinvite with its delay under it). Everything lives in {@link PartyCommandsConfig},
+ * whose class doc says how older settings were carried over.
  */
 public class PartyCommandsTab extends BaseTab {
 
@@ -68,11 +68,20 @@ public class PartyCommandsTab extends BaseTab {
                         cfg.save();
                         btn.setMessage(onOff(label, cfg.isOn(command)));
                     }).bounds(left ? colAX : colBX, y, colW, 18).build());
+            if (command == Command.REINVITE) {
+                // The delay gets the next line and the grid starts again under it: a narrow drawer stacks each line, so a
+                // command beside Reinvite would come between the two.
+                y += 22;
+                widgets.add(valueSlider(contentX, y, contentWidth, "Reinv Delay", " s", PartyCommandsConfig.MIN_REINV,
+                        PartyCommandsConfig.MAX_REINV, 1, 0, cfg::getReinvDelay, v -> cfg.setReinvDelay((int) v), cfg::save));
+                left = false;
+            }
             if (!left) {
                 y += 22;
             }
             left = !left;
         }
+        dependents(widgets, requestRebuild, "Reinvite", "Reinv Delay");
         return widgets;
     }
 }

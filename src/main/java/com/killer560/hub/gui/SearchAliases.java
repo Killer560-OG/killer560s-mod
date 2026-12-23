@@ -127,6 +127,7 @@ public final class SearchAliases {
             Map.entry("puzzle display", "puzzle hud"),
             Map.entry("puzzle timer", "puzzle hud"),
             Map.entry("rp", "reparty"),
+            Map.entry("reinvite delay", "reinv delay"),
             Map.entry("vroom", "watcher helper"),
             // featG-1109: other mods names for these.
             Map.entry("carry", "carry tracker"),

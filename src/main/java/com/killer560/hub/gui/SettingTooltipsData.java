@@ -1383,8 +1383,7 @@ final class SettingTooltipsData {
         d.put("invite delay", "Seconds between disbanding the party and inviting everyone back, 0 to 10 in half seconds.");
         d.put("auto rejoin", "Accepts the invite when another player disbands the party and invites you back within the Rejoin Window.");
         d.put("rejoin after kick", "Accepts the invite when you are kicked from a party, or leave it with !reinv, and the leader or a member of that party invites you back within the Rejoin Window.");
-        d.put("reinv delay", "Seconds the leader waits before inviting a member back after their !reinv (1 to 15). Used by the Reinvite party command.");
-        d.put("rejoin window", "How many seconds after the disband an invite from a former member is accepted.");
+        d.put("rejoin window", "How many seconds after the disband or kick an invite from a former member is accepted.");
         d.put("carry tracker", "Tracks the players you carry: runs done on their floor, payments due, and each run's score, time and deaths. Open the menu with /carry. Alerts you only; nothing is sent to them.");
         d.put("carry tracker/open carry menu", "Opens the same menu as /carry: add, edit and remove carries and see each player's runs.");
         d.put("carry tracker/remove when done", "Removes a carry once its runs are done and nothing is left to collect. Off by default.");

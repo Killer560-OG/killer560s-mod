@@ -90,6 +90,7 @@ public final class PartyCommandsFeature {
     public static void register() {
         if (registered) return;
         registered = true;
+        PartyCommandsConfig.getInstance();   // takes its Reinv Delay from Reparty's file before a Reparty save drops it
         CommandChatListener.register();
         InfoReplies.register();
         // The leader lives in leapmenu/PartyTracker, which clears itself on a new connection.
@@ -421,8 +422,8 @@ public final class PartyCommandsFeature {
     }
 
     /**
-     * {@code !reinv} / {@code !reinvite}: kick the teammate who asked, then invite them back Reparty's Reinv Delay
-     * (default 5 s) later. A member whose own client already left (own !reinv) is not kicked, only invited back. The gap is a scheduled tick entry, re-validated when due ({@link #reinviteStillValid}) and kept even if the party disbands.
+     * {@code !reinv} / {@code !reinvite}: kick the teammate who asked, then invite them back after the Reinv Delay.
+     * A member whose own client already left (own !reinv) is not kicked, only invited back. The gap is a scheduled tick entry, re-validated when due ({@link #reinviteStillValid}) and kept even if the party disbands.
      */
     private static void reinvite(String sender) {
         String key = REINVITE_KEY + sender.toLowerCase(Locale.US);
@@ -434,8 +435,7 @@ public final class PartyCommandsFeature {
         ClientLevel level = client.level;
         boolean wasInDungeon = DungeonState.isInDungeon();
         rememberForRejoin(sender);
-        long delayMs = (com.killer560.hub.modules.Modules.installed("reparty")
-                ? com.killer560.hub.reparty.RepartyConfig.getInstance().getReinvDelay() : 5) * 1000L;
+        long delayMs = PartyCommandsConfig.getInstance().getReinvDelay() * 1000L;
         schedule(KICK_GRACE_MS, key, () -> reinviteStillValid(level, wasInDungeon), () -> {
             Long left = LEFT.get(sender.toLowerCase(Locale.US));
             if (left != null && System.currentTimeMillis() - left < 10_000L) {
