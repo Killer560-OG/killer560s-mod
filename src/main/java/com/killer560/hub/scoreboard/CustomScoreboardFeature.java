@@ -86,8 +86,7 @@ public final class CustomScoreboardFeature {
     public static void register() {
         CustomScoreboardConfig.getInstance();
         ScoreboardExtraData.register();
-        // Register the blur pipeline only when blur is on: RenderPipelines.register puts it in the static list ShaderManager precompiles on every reload, and a GLSL compile
-        // failure there is a hard crash. Turning blur on takes effect on the next launch (the tab says so).
+        // Blur runs only in a session that started with it on (the tab says turning it on needs a restart).
         if (CustomScoreboardConfig.getInstance().isBackgroundBlur()) {
             ScoreboardBlur.register();
         }

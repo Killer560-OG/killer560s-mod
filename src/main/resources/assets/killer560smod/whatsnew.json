@@ -7,7 +7,9 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Auto Sell works again in a jar picked on the website without Chest Value: before, opening any menu with an item on its list switched Auto Sell off for the session."
+     "Auto Sell works again in a jar picked on the website without Chest Value: before, opening any menu with an item on its list switched Auto Sell off for the session.",
+     "Calculator: /calc 10! now answers 3,628,800. In chat, on signs and in the Inventory Search bar the calculator also reads sqrt, percents (5% of 2m, 2m + 5%, 200 * 5%), a number next to a bracket such as 2(3+4), and ** for ^, and /calc now says why it cannot work something out.",
+     "A main menu or scoreboard blur shader that is missing or fails to compile can no longer stop the game from starting or a resource pack from loading: the main menu falls back to its plain picture and the scoreboard to no blur, and a crash report now names the mod's shaders and the Minecraft version."
     ]
    }
   ]

@@ -2,6 +2,7 @@ package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -272,14 +273,15 @@ final class PictureScene {
      * so far is submitted first so the glow keeps its place in the drawing order. False (nothing drawn) without the shaders.
      */
     static boolean coneGlow(GuiRects r, double cx, double cy, double rx, double ry, int rgb, double alpha, int layers) {
-        if (!SceneShaders.available() || !SceneShaders.ensure()) return false;
+        RenderPipeline glow = SceneShaders.use(SceneShaders.CONE_GLOW);
+        if (glow == null || !SceneShaders.ensure()) return false;
         if (rx < 1 || ry < 1 || alpha <= 0 || layers <= 0) return true;
         double per = Math.max(1, alpha / layers) / 255.0;
         double peak = 1 - Math.pow(1 - per, layers);
         double c = 1 + 0.5 / layers;
         GuiGraphicsExtractor g = r.graphics();
         r.submit();
-        new SceneShaders.Quads(SceneShaders.coneGlow, g)
+        new SceneShaders.Quads(glow, g)
                 .add((float) (cx - rx * c), (float) (cy - ry * c), (float) (cx + rx * c), (float) (cy + ry * c), -1f, -1f, 1f, 1f,
                         MenuStyle.alpha(rgb, (int) Math.round(peak * 255)))
                 .submit(g);

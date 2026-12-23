@@ -486,6 +486,18 @@ All javap on the 26.3 merged jar (2026-11-01, port-263-render-1101). Runtime unv
   menus throw "atlas is not initialized". The first 26.3 boot did exactly that. So the shaders live per version in
   `src/mc26_3/resources` and `src/mc26_2/resources` (build.gradle adds the compat resources dir); the 26.3 copies were
   generated from the 26.2 ones by adding the extension, the locations, `#include` and the new block order.
+- **The mod's own shaders never go through `RenderPipelines.register`** (`util/SafePipeline`): a registered pipeline is
+  "required" on both versions, so one shader that is missing or does not compile or link (a driver, a resource pack that
+  overrides or hides the file, another mod) fails the reload above and the game never starts (a member's report). A
+  `SafePipeline` is built on first use and compiled once per shader reload (`util.mixin.ShaderReloadMixin`, HEAD of
+  `ShaderManager.apply`, one descriptor per version); while that fails `get()` is null, one ERROR line names the shader
+  and the running Minecraft version, and the caller draws its plain version. Never draw a pipeline that was not checked
+  since the last reload: 26.3's `RenderSystem.getCompiledPipeline` throws for one that does not compile, 26.2 draws
+  nothing. Testkit 1222-ui-shader-*.
+- **"Couldn't preload shader ... FileNotFoundException: killer560smod:shaders/core/<name>.vsh" is not the cause** (26.3):
+  when a pipeline fails in the current cache vanilla asks its fallback cache, whose shader source is vanilla's own pack
+  (`GameRenderer.preloadUiShader`), so every one of the mod's shaders is "missing" there. The real error is the shader
+  line logged before it.
 
 
 - **26.3: nothing in a world render event may bake a glyph or upload a texture.** 26.3 opens ONE render pass around

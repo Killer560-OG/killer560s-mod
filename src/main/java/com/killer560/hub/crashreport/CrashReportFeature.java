@@ -10,6 +10,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
+import com.killer560.hub.util.SafePipeline;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -236,6 +237,11 @@ public final class CrashReportFeature {
         String text;
         try (InputStream in = Files.newInputStream(file)) {
             text = new String(in.readNBytes(MAX_READ), StandardCharsets.UTF_8);
+        }
+        // Only a crash of this run: which of the mod's own shaders were in use and how each stood.
+        String shaders = "live".equals(source) ? SafePipeline.report() : "";
+        if (!shaders.isEmpty()) {
+            text += "\n\n-- killer560smod shaders --\n" + shaders;
         }
         Minecraft mc = Minecraft.getInstance();
         User user = mc == null ? null : mc.getUser();

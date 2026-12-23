@@ -67,7 +67,6 @@ public final class MainMenuModule implements ModModule {
         ctx.derived(CustomFonts::markDirty);
 
         MainMenuTitleLayout.register();
-        SceneShaders.register();
         MainMenuScenes.preloadPictures();
         CustomFonts.register();
         ThemeMusic.register();

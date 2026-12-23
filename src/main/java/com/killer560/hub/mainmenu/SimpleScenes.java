@@ -2,6 +2,7 @@ package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
@@ -397,7 +398,9 @@ public final class SimpleScenes {
      * caller then draws {@link #drawRects}.
      */
     static boolean drawShaded(GuiGraphicsExtractor g, int w, int h, double t, MainMenuLook look, Flavour f) {
-        if (!SceneShaders.available() || SceneShaders.simpleBg == null || SceneShaders.simpleMote == null) return false;
+        RenderPipeline bg = SceneShaders.use(SceneShaders.SIMPLE_BG);
+        RenderPipeline motes = SceneShaders.use(SceneShaders.SIMPLE_MOTE);
+        if (bg == null || motes == null) return false;
         int s = Math.max(1, net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
         double sw = w * (double) s;
         double sh = h * (double) s;
@@ -433,11 +436,11 @@ public final class SimpleScenes {
         p[50] = (light ? 0x28 : 0x70) / 255f;
         int slot = SceneShaders.upload();
         if (slot < 0) return false;
-        new SceneShaders.Quads(SceneShaders.simpleBg, g)
+        new SceneShaders.Quads(bg, g)
                 .add(0, 0, w, h, 0, 0, (float) sw, (float) sh, 0xFF000000 | (slot << 16))
                 .submit(g);
         if (n > 0) {
-            SceneShaders.Quads q = new SceneShaders.Quads(SceneShaders.simpleMote, g);
+            SceneShaders.Quads q = new SceneShaders.Quads(motes, g);
             float off = slot * 16f;
             for (int i = 0; i < n; i++) {
                 mote(q, px[i], py[i], pr[i], pk[i], s, off, pc[i]);

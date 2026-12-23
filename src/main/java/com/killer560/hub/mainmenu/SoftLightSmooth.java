@@ -2,6 +2,7 @@ package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
@@ -84,7 +85,9 @@ final class SoftLightSmooth {
      */
     static boolean drawShaded(GuiGraphicsExtractor g, int w, int h, double t, int accent, int panel, boolean light, int n,
                               int baseTop, int baseBottom) {
-        if (!SceneShaders.available()) return false;
+        RenderPipeline backdrop = SceneShaders.use(SceneShaders.SOFT_LIGHT);
+        RenderPipeline lights = SceneShaders.use(SceneShaders.SOFT_DISC);
+        if (backdrop == null || lights == null) return false;
         int s = Math.max(1, net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
         double sw = w * (double) s;
         double sh = h * (double) s;
@@ -114,7 +117,7 @@ final class SoftLightSmooth {
         p[37] = (light ? 0x28 : 0x70) / 255f;
         int slot = SceneShaders.upload();
         if (slot < 0) return false;
-        new SceneShaders.Quads(SceneShaders.softLight, g)
+        new SceneShaders.Quads(backdrop, g)
                 .add(0, 0, w, h, 0, 0, (float) sw, (float) sh, 0xFF000000 | (slot << 16))
                 .submit(g);
 
@@ -123,7 +126,7 @@ final class SoftLightSmooth {
         cols[0] = accent;
         cols[1] = MenuStyle.mix(accent, 0xFFFFFFFF, 0.5f);
         cols[2] = light ? 0xFFFFFFFF : MenuStyle.mix(panel, 0xFFFFFFFF, 0.3f);
-        SceneShaders.Quads discs = new SceneShaders.Quads(SceneShaders.softDisc, g);
+        SceneShaders.Quads discs = new SceneShaders.Quads(lights, g);
         float off = slot * 16f;
         for (int i = 0; i < n; i++) {
             double r1 = MainMenuScenes.hash(i, 61);

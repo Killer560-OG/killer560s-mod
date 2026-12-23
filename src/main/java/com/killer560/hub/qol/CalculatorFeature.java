@@ -2,6 +2,7 @@ package com.killer560.hub.qol;
 
 import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.util.CalcParser;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -12,6 +13,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import org.slf4j.Logger;
+
+import java.util.Arrays;
 
 /**
  * Calculator: {@code /calc <expression>} answers in chat, and while a sign is being edited (Hypixel's Bazaar, Auction House
@@ -26,6 +29,9 @@ public final class CalculatorFeature {
 
     private static volatile String lastPreview;
     private static volatile int answered;
+    /** The sign lines {@link #preview} last looked at, and what it found on them. */
+    private static String[] previewLines;
+    private static String previewAnswer;
 
     private CalculatorFeature() {
     }
@@ -55,31 +61,30 @@ public final class CalculatorFeature {
     private static int run(String expression) {
         if (expression == null || expression.isBlank()) {
             ModChat.send(FEATURE, ModChat.text("Usage: "), ModChat.value("/calc <expression>"),
-                    ModChat.dim(" (+ - * / ^, brackets, k m b t)"));
+                    ModChat.dim(" (+ - * / ^ ! %, sqrt, brackets, k m b t)"));
             return 1;
         }
-        double v = CalcParser.eval(expression);
-        if (Double.isNaN(v)) {
+        CalcParser.Result r = CalcParser.eval(expression, CalcParser.Style.CHAT);
+        if (r.answer() == null) {
             ModChat.send(FEATURE, ModChat.bad("Cannot work out "), ModChat.value(expression.length() > 64
-                    ? expression.substring(0, 64) + "..." : expression));
+                    ? expression.substring(0, 64) + "..." : expression), ModChat.text(": " + r.why()));
             return 1;
         }
         answered++;
-        ModChat.send(FEATURE, ModChat.text(expression.trim() + " = "), ModChat.value(CalcParser.format(v)));
+        ModChat.send(FEATURE, ModChat.text(expression.trim() + " = "), ModChat.value(r.answer()));
         return 1;
     }
 
-    /** The value of the first sign line holding an expression, or null. Package-private for a harness. */
-    static String preview(String[] lines) {
-        if (lines == null) {
-            return null;
-        }
-        for (String line : lines) {
-            if (CalcParser.isExpression(line)) {
-                return CalcParser.format(CalcParser.eval(line));
+    /** The value of the first sign line holding a sum, or null. Called every frame, worked out when a line changes. */
+    private static String preview(String[] lines) {
+        if (!Arrays.equals(lines, previewLines)) {
+            previewLines = lines.clone();
+            previewAnswer = null;
+            for (int i = 0; i < lines.length && previewAnswer == null; i++) {
+                previewAnswer = CalcParser.eval(lines[i], CalcParser.Style.CHAT).sumAnswer();
             }
         }
-        return null;
+        return previewAnswer;
     }
 
     private static void render(AbstractSignEditScreen screen, GuiGraphicsExtractor g) {

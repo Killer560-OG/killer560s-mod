@@ -9,7 +9,6 @@
   "owns": {
     "classes": [
       "gui/tab/CalculatorTab",
-      "qol/CalcParser",
       "qol/CalculatorConfig",
       "qol/CalculatorFeature",
       "qol/CalculatorModule"

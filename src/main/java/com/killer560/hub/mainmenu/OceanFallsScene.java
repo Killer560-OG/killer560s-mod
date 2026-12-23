@@ -2,11 +2,11 @@ package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.SafePipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -79,7 +79,7 @@ final class OceanFallsScene {
     static final double LOOP = 600.0;
     static final Identifier TEXTURE = WebpPictures.id("ocean_falls");
 
-    private static RenderPipeline pipeline;
+    private static final SafePipeline SHADER = SafePipeline.textured("ocean_falls", "Ocean's main menu draws its still picture");
     private static boolean failed;
     private static GpuTextureView setupView;
     private static TextureSetup setup;
@@ -87,25 +87,6 @@ final class OceanFallsScene {
     /** Test probe (testkit 1690): frames drawn through the shader, and frames drawn still because it was unavailable. */
     public static long shaderFrames;
     public static long stillFrames;
-
-    /** Registers the pipeline at client init, so it is in RenderPipelines' static list before the shaders precompile. */
-    static void register() {
-        if (pipeline != null || failed) return;
-        if (FabricLoader.getInstance().isModLoaded("vulkanmod")) {
-            failed = true;
-            return;
-        }
-        try {
-            Identifier shader = Identifier.fromNamespaceAndPath("killer560smod", "core/ocean_falls");
-            pipeline = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/ocean_falls"))
-                    .withVertexShader(shader)
-                    .withFragmentShader(shader)
-                    .build());
-        } catch (RuntimeException | LinkageError e) {
-            fail("pipeline registration", e);
-        }
-    }
 
     private static void fail(String what, Throwable e) {
         if (!failed) {
@@ -116,14 +97,15 @@ final class OceanFallsScene {
     }
 
     /** Whether the shader is in use (testkit 1690). */
-    public static boolean shaderActive() { return pipeline != null && !failed; }
+    public static boolean shaderActive() { return !failed && SHADER.get() != null; }
 
     /** The picture through the shader (or still), before the frame's batch. */
     static void drawImage(GuiGraphicsExtractor g, int w, int h, double t) {
         if (!WebpPictures.ensure(TEXTURE)) {
             return; // still decoding in the background: the title screen's own background shows meanwhile
         }
-        if (pipeline != null && !failed) {
+        RenderPipeline pipeline = failed ? null : SHADER.get();
+        if (pipeline != null) {
             try {
                 AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(TEXTURE);
                 GpuTextureView view = tex.getTextureView();

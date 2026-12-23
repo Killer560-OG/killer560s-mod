@@ -29,7 +29,8 @@
 		"CommandHistorySaveMixin",
 		"SlotHighlightsFrameMixin",
 		"SlotHighlightsRecipeBookFrameMixin",
-		"StreamSafeProjectionMixin"
+		"StreamSafeProjectionMixin",
+		"ShaderReloadMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

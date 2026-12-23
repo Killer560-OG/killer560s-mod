@@ -1,19 +1,18 @@
 package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.SafePipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.slf4j.Logger;
@@ -40,9 +39,8 @@ import java.util.Random;
  * {@code uintBitsToFloat}. A slot is written and uploaded once per scene draw; the vertex shader reads it into flat
  * varyings, so no fragment fetches parameters.
  * <p>
- * Registered at client init ({@link #register}) so {@code ShaderManager} precompiles them (a broken shader fails the
- * resource reload). Off with VulkanMod or on any failure: {@link #available} goes false and the scenes draw their
- * {@code GuiRects} versions.
+ * Each is a {@link SafePipeline}: with its shader missing or broken, with VulkanMod, or after a failure here,
+ * {@link #use} answers null and the scene draws its {@code GuiRects} version.
  */
 public final class SceneShaders {
 
@@ -51,12 +49,12 @@ public final class SceneShaders {
     private SceneShaders() {
     }
 
-    static RenderPipeline softLight;
-    static RenderPipeline softDisc;
-    static RenderPipeline coneGlow;
+    static final SafePipeline SOFT_LIGHT = scene("scene_soft_light");
+    static final SafePipeline SOFT_DISC = scene("scene_soft_disc");
+    static final SafePipeline CONE_GLOW = scene("scene_cone_glow");
     /** The Simple scenes' backdrop and particles ({@link SimpleScenes}). */
-    static RenderPipeline simpleBg;
-    static RenderPipeline simpleMote;
+    static final SafePipeline SIMPLE_BG = scene("scene_simple_bg");
+    static final SafePipeline SIMPLE_MOTE = scene("scene_simple_mote");
     private static boolean failed;
 
     /** Blue noise, 64x64, 0..255, generated on first use ({@link #ensure}). */
@@ -79,32 +77,12 @@ public final class SceneShaders {
     /** Test probe: quads submitted through these pipelines since launch. */
     public static long quads;
 
-    public static void register() {
-        if (softLight != null || failed) return;
-        if (FabricLoader.getInstance().isModLoaded("vulkanmod")) {
-            failed = true;
-            return;
-        }
-        try {
-            softLight = pipeline("scene_soft_light");
-            softDisc = pipeline("scene_soft_disc");
-            coneGlow = pipeline("scene_cone_glow");
-            simpleBg = pipeline("scene_simple_bg");
-            simpleMote = pipeline("scene_simple_mote");
-        } catch (RuntimeException | LinkageError e) {
-            fail("pipeline registration", e);
-        }
+    private static SafePipeline scene(String name) {
+        return SafePipeline.textured(name, "that main menu scene is drawn without it");
     }
 
-    private static RenderPipeline pipeline(String name) {
-        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/" + name))
-                .withVertexShader(Identifier.fromNamespaceAndPath("killer560smod", "core/" + name))
-                .withFragmentShader(Identifier.fromNamespaceAndPath("killer560smod", "core/" + name))
-                .build());
-    }
-
-    static boolean available() { return enabledForTest && softLight != null && !failed; }
+    /** {@code p}'s pipeline while its shader works and nothing here failed, else null. */
+    static RenderPipeline use(SafePipeline p) { return enabledForTest && !failed ? p.get() : null; }
 
     static void fail(String what, Throwable e) {
         if (!failed) {

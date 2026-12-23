@@ -2,11 +2,11 @@ package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.SafePipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -44,7 +44,7 @@ final class AmberAuroraScene {
 
     static final Identifier TEXTURE = WebpPictures.id("amber_aurora");
 
-    private static RenderPipeline pipeline;
+    private static final SafePipeline SHADER = SafePipeline.textured("amber_aurora", "Amber's main menu draws its still picture");
     private static boolean failed;
     private static GpuTextureView setupView;
     private static TextureSetup setup;
@@ -56,25 +56,6 @@ final class AmberAuroraScene {
     /** A few soft embers drifting up at the sides, over the land and the lower sky; never across the title. */
     private static final PictureScene OVERLAYS = PictureScene.of("textures/gui/amber_aurora.webp", TW, TH)
             .overlay(new PictureScene.Motes(22, 30, 520, 1400, 500, 1060, 560, 0.018, 0.026, 3, 0xFFFFB45A, 1691, true));
-
-    /** Registers the pipeline at client init, so it is in RenderPipelines' static list before the shaders precompile. */
-    static void register() {
-        if (pipeline != null || failed) return;
-        if (FabricLoader.getInstance().isModLoaded("vulkanmod")) {
-            failed = true;
-            return;
-        }
-        try {
-            Identifier shader = Identifier.fromNamespaceAndPath("killer560smod", "core/amber_aurora");
-            pipeline = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/amber_aurora"))
-                    .withVertexShader(shader)
-                    .withFragmentShader(shader)
-                    .build());
-        } catch (RuntimeException | LinkageError e) {
-            fail("pipeline registration", e);
-        }
-    }
 
     private static void fail(String what, Throwable e) {
         if (!failed) {
@@ -98,7 +79,8 @@ final class AmberAuroraScene {
         if (!WebpPictures.ensure(TEXTURE)) {
             return; // still decoding in the background: the title screen's own background shows meanwhile
         }
-        if (pipeline != null && !failed) {
+        RenderPipeline pipeline = failed ? null : SHADER.get();
+        if (pipeline != null) {
             try {
                 AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(TEXTURE);
                 GpuTextureView view = tex.getTextureView();
@@ -126,5 +108,5 @@ final class AmberAuroraScene {
     static void drawOverlays(GuiRects r, int w, int h, double t, float density) { OVERLAYS.drawOverlays(r, w, h, t, density); }
 
     /** Whether the shader is in use (testkit 1695). */
-    public static boolean shaderActive() { return pipeline != null && !failed; }
+    public static boolean shaderActive() { return !failed && SHADER.get() != null; }
 }
