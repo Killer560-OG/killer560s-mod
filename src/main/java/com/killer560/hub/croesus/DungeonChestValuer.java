@@ -3,7 +3,10 @@ package com.killer560.hub.croesus;
 import com.google.gson.JsonParser;
 import com.killer560.hub.rngmeter.RngItemNames;
 import com.killer560.hub.auction.MarketHooks;
+import com.killer560.hub.itemrarity.ItemRarity;
 import com.killer560.hub.rngmeter.HypixelMarketPrices;
+import com.killer560.hub.util.ChatColors;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -449,12 +452,6 @@ public final class DungeonChestValuer {
         return priced(name, id, amount);
     }
 
-    private static final Map<Integer, String> TIER_BY_COLOR = Map.of(
-            0xFFFFFF, "COMMON", 0x55FF55, "UNCOMMON", 0x5555FF, "RARE", 0xAA00AA, "EPIC", 0xFFAA00, "LEGENDARY",
-            0xFF55FF, "MYTHIC");
-    private static final String TIER_CODES = "fa956d";
-    private static final String[] TIERS = {"COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"};
-
     /** Per lore line, the rarity of a "[Lvl N] Pet" line from its name's color, else null (parallel to cleanLore). */
     public static List<String> loreTiers(ItemStack stack) {
         List<String> out = new ArrayList<>();
@@ -474,9 +471,11 @@ public final class DungeonChestValuer {
         line.visit((style, text) -> {
             if (!text.isBlank()) {
                 int at = text.lastIndexOf('\u00a7');
-                int code = at >= 0 && at + 1 < text.length() ? TIER_CODES.indexOf(Character.toLowerCase(text.charAt(at + 1))) : -1;
-                String t = code >= 0 ? TIERS[code]
-                        : style.getColor() == null ? null : TIER_BY_COLOR.get(style.getColor().getValue());
+                ChatFormatting code = at >= 0 && at + 1 < text.length() ? ChatFormatting.getByCode(text.charAt(at + 1)) : null;
+                String t = code == null ? null : petTier(ChatColors.color(code));
+                if (t == null && style.getColor() != null) {
+                    t = petTier(style.getColor().getValue());
+                }
                 if (t != null) {
                     tier[0] = t;
                 }
@@ -484,6 +483,12 @@ public final class DungeonChestValuer {
             return java.util.Optional.empty();
         }, net.minecraft.network.chat.Style.EMPTY);
         return tier[0];
+    }
+
+    /** The pet rarity written in {@code rgb}, else null (no pet is above Mythic). */
+    private static String petTier(Integer rgb) {
+        ItemRarity r = rgb == null ? null : ItemRarity.byColor(rgb);
+        return r == null || r.compareTo(ItemRarity.MYTHIC) > 0 ? null : r.name();
     }
 
     private static PricedItem priced(String name, String id, int amount) {
