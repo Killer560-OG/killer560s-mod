@@ -29,6 +29,10 @@ public class WaterSolverTab extends BaseTab {
         widgets.add(onOffButton("Optimized Solutions", cfg::isOptimizedPath, cfg::setOptimizedPath, cfg::save,
                 null, contentX, y, contentWidth, 18));
 
+        SolverEspRows.after(widgets, py -> valueSlider(contentX, py, contentWidth, "Replan Reaction Time", " s", 0,
+                WaterSolverConfig.MAX_REPLAN_REACTION / 20.0, 0.25, 2, () -> cfg.getReplanReactionTicks() / 20.0,
+                v -> cfg.setReplanReactionTicks((int) Math.round(v * 20)), cfg::save));
+
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, contentX, contentWidth, y, true);
         SolverEspRows.after(widgets, py -> onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
                 null, contentX, py, contentWidth, 18));

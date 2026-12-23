@@ -15,6 +15,8 @@ public final class PuzzleHooks {
 
     public static volatile BooleanSupplier working = () -> false;
     public static volatile Predicate<String> workingOn = p -> false;
+    /** Auto Water Board is on: the Water Board Solver's new clicks are timed for it, not for the player. */
+    public static volatile BooleanSupplier autoWater = () -> false;
     public static volatile Supplier<String> what = () -> "";
     public static volatile Consumer<String> note = tag -> { };
     public static volatile Runnable boulderPosition = () -> { };

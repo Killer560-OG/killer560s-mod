@@ -17,6 +17,10 @@ public final class WaterSolverConfig extends SolverConfigBase {
     private boolean optimizedPath = false;
     private boolean showTracer = true;
     private boolean crosshairTracer = false;
+    /** The most {@link #getReplanReactionTicks} can be set to: 3 s. */
+    public static final int MAX_REPLAN_REACTION = 60;
+    static final int DEFAULT_REPLAN_REACTION = 15;
+    private int replanReactionTicks = DEFAULT_REPLAN_REACTION;
 
     private WaterSolverConfig() {
     }
@@ -36,6 +40,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
             cfg.optimizedPath = ConfigJson.getBool(obj, "optimizedPath", false);
             cfg.showTracer = ConfigJson.getBool(obj, "showTracer", true);
             cfg.crosshairTracer = ConfigJson.getBool(obj, "crosshairTracer", false);
+            cfg.setReplanReactionTicks(ConfigJson.getInt(obj, "replanReactionTicks", DEFAULT_REPLAN_REACTION));
         }
         instance = cfg;
         com.killer560.hub.util.FeatureBits.changed();
@@ -47,6 +52,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
         obj.addProperty("optimizedPath", optimizedPath);
         obj.addProperty("showTracer", showTracer);
         obj.addProperty("crosshairTracer", crosshairTracer);
+        obj.addProperty("replanReactionTicks", replanReactionTicks);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -62,4 +68,9 @@ public final class WaterSolverConfig extends SolverConfigBase {
     public boolean isCrosshairTracer() { return crosshairTracer; }
 
     public void setCrosshairTracer(boolean crosshairTracer) { this.crosshairTracer = crosshairTracer; }
+
+    /** Least ticks from new clicks appearing after a mistake to the first of them. */
+    public int getReplanReactionTicks() { return replanReactionTicks; }
+
+    public void setReplanReactionTicks(int ticks) { this.replanReactionTicks = Math.clamp(ticks, 0, MAX_REPLAN_REACTION); }
 }

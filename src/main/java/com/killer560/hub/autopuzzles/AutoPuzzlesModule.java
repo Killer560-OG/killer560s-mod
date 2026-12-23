@@ -16,6 +16,7 @@ public final class AutoPuzzlesModule implements ModModule {
         ctx.menuFile();
         PuzzleHooks.working = AutoPuzzleActivity::isWorking;
         PuzzleHooks.workingOn = AutoPuzzleActivity::isWorking;
+        PuzzleHooks.autoWater = () -> AutoPuzzlesConfig.getInstance().isAutoWaterEnabled();
         PuzzleHooks.what = AutoPuzzleActivity::what;
         PuzzleHooks.note = AutoPuzzleActivity::note;
         com.killer560.hub.dungeon.SimHost.puzzleFailed = AutoPuzzleActivity::simFailed;

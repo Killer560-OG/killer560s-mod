@@ -1,5 +1,6 @@
 package com.killer560.hub.puzzlesolvers;
 
+import com.killer560.hub.autopuzzles.PuzzleHooks;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -571,6 +572,7 @@ public final class WaterSolverFeature {
         anchor = LeverBlock.WATER;
         planMargin = DEFAULT_MARGIN;
         lateReplans = 0;
+        slowSearches = 0;
         emptyPlans = 0;
         retryAt = 0;
     }
@@ -599,7 +601,7 @@ public final class WaterSolverFeature {
     private static long lastAnyClickTick = Long.MIN_VALUE / 2;
     /** No board read is taken to plan from this soon after a click: the gate is still moving. */
     private static final int CLICK_SETTLE_TICKS = 4;
-    /** Ticks from new clicks for running water showing to the first of them: him seeing it and getting there. */
+    /** Ticks from new clicks for running water showing to the first of them for Auto Water Board, and what each overdue plan in a row adds for everyone. */
     private static final int REACTION_TICKS = 15;
     /** How long a search for new clicks may take, and the one made when the board is first read. */
     private static final int BUDGET_MS = 400;
@@ -628,6 +630,9 @@ public final class WaterSolverFeature {
     private static LeverBlock anchor = LeverBlock.WATER;
     /** Overdue plans in a row: each gives him longer to reach the first lever. */
     private static int lateReplans;
+    /** Searches in a row that ended too late for {@link #reaction}: each starts the next one's clicks {@link #SLOW_TICKS} later. */
+    private static int slowSearches;
+    private static final int SLOW_TICKS = 5;
     private static String replanWhy;
     private static boolean replanStarted;
     /** The search whose result is waited for; one for an older read of the board stops when this moves on. */
@@ -661,6 +666,12 @@ public final class WaterSolverFeature {
     }
 
     private static boolean hidden() { return planning() && openedWaterTick != -1; }
+
+    /** Least ticks from new clicks for running water showing to the first of them: him seeing it and getting there. */
+    private static int reaction() {
+        int ticks = PuzzleHooks.autoWater.getAsBoolean() ? REACTION_TICKS : WaterSolverConfig.getInstance().getReplanReactionTicks();
+        return ticks + REACTION_TICKS * Math.clamp(lateReplans - 1, 0, 2);
+    }
 
     /** Asks for the board to be solved again from where it stands. */
     private static void askReplan(String why) {
@@ -721,12 +732,14 @@ public final class WaterSolverFeature {
             return;
         }
         boolean clicked = lastAnyClickTick >= r.base();
+        boolean slow = plan.timedFrom() == 0 && !plan.clicks().isEmpty() && r.base() + plan.clicks().get(0).tick() - serverTicks < reaction();
         // The doors may have moved since the read, as long as it is the way the search saw the water move them. A gate that moved with
         // no click since is one whose click reached the server late.
         if (!r.planner().doorsAt(r.model(), r.shut(), serverTicks - r.base(), shut) || r.still() && (board.gateMask() & 1 << LeverBlock.WATER.ordinal()) != 0
                 || clicked && !(r.still() && openedWaterTick == -1 && plan.timedFrom() > 0)
                 || !clicked && !r.still() && board.gateMask() != r.gates()
-                || plan.timedFrom() == 0 && !plan.clicks().isEmpty() && r.base() + plan.clicks().get(0).tick() < serverTicks) {
+                || slow) {
+            if (slow) slowSearches++;
             replanStarted = false; // the board moved on from the read it was planned from
             return;
         }
@@ -765,7 +778,7 @@ public final class WaterSolverFeature {
         int[][] gap = leverGaps();
         long budget = (long) (first ? FIRST_BUDGET_MS : BUDGET_MS) * (1 + Math.min(3, emptyPlans));
         // Running water: the clicks show when the search ends, and the first of them is due his reaction time after that.
-        long lead = moving ? budget / 50 + 1 + REACTION_TICKS * Math.max(1, Math.min(3, lateReplans)) : 10;
+        long lead = moving ? budget / 50 + 1 + reaction() + (long) slowSearches * SLOW_TICKS : 10;
         List<List<WaterReplanner.Click>> seeds = new ArrayList<>();
         if (!still) {
             seeds = carriedSeeds(base, lead, gap);
@@ -897,6 +910,7 @@ public final class WaterSolverFeature {
         planMargin = Math.max(2, plan.margin());
         planShut = r.shut();
         fresh = false;
+        slowSearches = 0;
         planSerial++;
         lastPlan = clicks.size() + " clicks, done in " + plan.done() + " ticks, margin " + plan.margin();
         String tight = plan.margin() < KEEP_MARGIN && plan.tight() >= 0

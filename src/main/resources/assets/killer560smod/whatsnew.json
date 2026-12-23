@@ -14,7 +14,8 @@
      "Water Board Solver: after a mistake the new clicks are a whole solution again, there in about half a second while the water is still running, with a countdown on every click that is left. It no longer gives one click at a time with a wait for the water to settle. On a slow connection a click that was on time no longer gets the board solved again.",
      "Spotify Lyrics: new Video Captions switch (off by default) shows a video's captions in the music HUD, in time with the video, when no synced lyrics are found; the video is looked up on YouTube by its title and channel, and captions are used only from a video with the same title, channel and length",
      "Trade Log: an item you got in a trade and later sold on the Auction House is matched to its trade, and /tradelog shows what the flip sold for, the AH fees and the real profit; a sale that fits no single logged trade is counted as unmatched instead of being guessed.",
-     "Auto Debuff (M7 dragons, cheat build) is back, off by default, with your saved settings. It now lets your own click or hotbar key go first, does nothing while a menu or your inventory is open, and still sprays a dragon whose spawn tick it could not use."
+     "Auto Debuff (M7 dragons, cheat build) is back, off by default, with your saved settings. It now lets your own click or hotbar key go first, does nothing while a menu or your inventory is open, and still sprays a dragon whose spawn tick it could not use.",
+     "Water Board Solver: new Replan Reaction Time setting, 0 to 3 seconds (0.75 s is how it was). After a mistake the new clicks are worked out from where the water will be that much later, so the first one is never due before you can reach it, and every lever shows its countdown."
     ]
    }
   ]

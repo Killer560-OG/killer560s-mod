@@ -472,7 +472,10 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   the same board gives the same plan again: `fresh` shuts the water and lets it in anew. A gate moves when the server has the
   click, which on a slow connection or a server that lags is long after it: a gate that moves ends the 20-tick check of the
   water model and throws away a plan searched from before it moved (counting 4 ticks from the click instead called every plan
-  wrong at 250 ms). Never add a click-back path. Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
+  wrong at 250 ms). Never add a click-back path.
+  His Replan Reaction Time is part of the lead (search time + 1 tick + the setting), so the planner runs the water that far
+  on before its first click; a search that ends too late for it is thrown away and run again 5 ticks further on. Auto Water
+  Board keeps 15 ticks whatever the slider says (`PuzzleHooks.autoWater`). Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
   order and is mirrored in x (rel x = 30 - x); with that, 17 of the 20 bundled board-0 entries finish under the
   entry-toggle door rule. Only board 0 has geometry in the repo; boards 1-3 are solved from the live read and were never
   checked offline. The sim calls the board solved the moment all doors are open, so a case must also read the doors 10 s later.

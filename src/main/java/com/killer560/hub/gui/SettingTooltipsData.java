@@ -2030,6 +2030,7 @@ final class SettingTooltipsData {
         d.put("breaker aura/pick block key", "Look at a block and press this key to pick it, or unpick it if it is already picked. Default ; (semicolon).");
         d.put("breaker aura/clear picked", "Unpicks every block in the active Breaker Aura config (the number is how many are picked).");
         d.put("optimized solutions", "Uses the alternate lever-timing set instead of the default one.");
+        d.put("replan reaction time", "How long after a mistake the first new click is due once the new clicks appear, 0-3 seconds. The solver works out where the water will be by then and starts from there, with a countdown over every lever right away.");
         d.put("line color", "Color of the Ice Fill route line. Click to pick a color.");
         d.put("auto e-table", "Cheat build: the autonomous Experimentation Table macro - opens Chronomatron or Ultrasequencer, plays, claims and buys renews. Escape or the Emergency Cancel Key (Home) stops a run, and no other key or click does; you can finish the board by hand and the solver follows. Off by default.");
         d.put("skip grand xp bottles", "Superpairs skips Grand Experience Bottles only; Titanic bottles are still paired (cheat build, Autonomous mode).");
