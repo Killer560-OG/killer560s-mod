@@ -60,6 +60,8 @@ public final class SimItems {
         TERMINATOR("TERMINATOR", Items.BOW, "Terminator", 1),
         // One arrow a shot, same shortbow cooldown (wiki, Machine Gun Shortbow); Rapid Fire (left click) is not modeled.
         MACHINE_GUN_BOW(SimTerminator.MACHINE_GUN_ID, Items.BOW, "Machine Gun Shortbow", 1),
+        // A drawn bow: vanilla draws it and times the release (mixin/SimDrawnBowMixin), so it is not in consumesUse.
+        LAST_BREATH(SimTerminator.LAST_BREATH_ID, Items.BOW, "Last Breath", 1),
         ARCHITECT_FIRST_DRAFT("ARCHITECT_FIRST_DRAFT", Items.PAPER,
                 "Architect's First Draft", 1),
         SUPERBOOM_TNT("SUPERBOOM_TNT", Items.TNT, "Superboom TNT", 64),

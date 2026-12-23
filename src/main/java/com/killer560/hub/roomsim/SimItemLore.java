@@ -17,9 +17,9 @@ import java.util.Map;
 import java.util.SequencedSet;
 
 /**
- * Skyblock tooltips for the sim's items: ability blocks and rarity lines only. Numeric stat blocks are left out on
- * purpose (they change with reforges, stars and balance passes). Vanilla's own lines are hidden the way
- * {@code profileviewer.item.LegacyItems} hides them.
+ * Skyblock tooltips for the sim's items: ability blocks and rarity lines, plus the base stats of the armor sets and the
+ * Last Breath. Other numeric stat blocks are left out on purpose (they change with reforges, stars and balance passes).
+ * Vanilla's own lines are hidden the way {@code profileviewer.item.LegacyItems} hides them.
  */
 public final class SimItemLore {
 
@@ -197,6 +197,20 @@ public final class SimItemLore {
             "§8Cooldown: §a100s",
             "",
             "§9§lRARE DUNGEON BOW",
+        }),
+        Map.entry("LAST_BREATH", new String[]{
+            "§6Last Breath",
+            "§7Damage: §c+200",
+            "§7Strength: §c+180",
+            "§7Crit Damage: §9+50%",
+            "",
+            "§7Reduces the defense of your target",
+            "§7by §a10% §7of their max §aDefense §7on",
+            "§7hit, stacking up to §a5 §7times.",
+            "",
+            "§8This item can be reforged!",
+            "§4❣ §cRequires The Catacombs Floor V Completion.",
+            "§6§lLEGENDARY DUNGEON BOW",
         }),
         Map.entry("SUPERBOOM_TNT", new String[]{
             "§9Superboom TNT",

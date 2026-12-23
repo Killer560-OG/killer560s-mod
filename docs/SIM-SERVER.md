@@ -121,6 +121,10 @@ fallback for a room the database does not know.
 
 ## Weapons and items
 
+- **Last Breath**: the one drawn bow. Vanilla draws it and times the release; `mixin/SimDrawnBowMixin` supplies the arrow the
+  empty inventory lacks and hands the shot to `SimTerminator.releaseDrawn`, so its arrow is the sim's own (kills in one hit,
+  no pickup, never saved, Hydra Strike applies, no Salvation). It must stay out of `SimItems.consumesUse`, or the draw never
+  starts. Nothing in the sim has Defense, so the 10% reduction per hit is not modeled. Testkit 1223-sim-last-breath.
 - **Launch items and no knockback** (simitems-1105): Bonzo's Staff, the Jerry-chine Gun and Spring Boots are answered in
   `roomsim/SimLaunchItems` on the sim server (the measured numbers: Bonzo one balloon per 4 ticks, 0.75 a tick from feet + 1 +
   0.2 look, bursting inside a block, within 3.5 of feet + 1.5 his motion becomes 1.5 flat away and 0.5 up; Jerry 3 a tick,

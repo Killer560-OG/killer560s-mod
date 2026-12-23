@@ -168,7 +168,7 @@ public final class SimHelp {
                 Line.text("Aspect of the Void, Hyperion, Spirit Sceptre, Terminator"),
                 Line.text("Machine Gun Shortbow, Architect's First Draft, Superboom TNT"),
                 Line.text("Ender Pearl, Tactical Insertion, Dungeon Breaker, Bonzo's Staff"),
-                Line.text("Jerry-chine Gun, Spring Boots"),
+                Line.text("Jerry-chine Gun, Spring Boots, Last Breath (hold to draw, let go to shoot)"),
                 Line.text("Items carry Hypixel's own ids, so routes and item nodes recorded there match"),
                 Line.text("Class: Mage with the left-click beam"),
                 Line.text("Mobs have one health, so the beam kills what it hits")), false, List.of(ITEMS)));
@@ -200,6 +200,7 @@ public final class SimHelp {
                 Line.text("No sheep, no ultimate, no class abilities"),
                 Line.text("Trap rooms: not working yet"),
                 Line.text("Machine Gun Shortbow's Rapid Fire (left click): not modeled"),
+                Line.text("Last Breath's Defense reduction: nothing in the sim has Defense"),
                 Line.text("Necron's platform break: not modeled; the older wiki text about it does not apply"),
                 Line.text("A friend on another Minecraft version cannot join your co-op room yet")), false, List.of(NOT_YET)));
         return pages;

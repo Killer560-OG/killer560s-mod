@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +42,8 @@ public final class SimTerminator {
     public static final String ITEM_ID = "TERMINATOR";
     /** The Machine Gun Shortbow (wiki: one arrow a shot, no draw); its ordinary shot is this class's, with one base arrow. */
     public static final String MACHINE_GUN_ID = "MACHINE_GUN_BOW";
+    /** The Last Breath: no "Shortbow" line on Hypixel, so vanilla draws it; what it lets go is one of this class's arrows. */
+    public static final String LAST_BREATH_ID = "LAST_BREATH";
 
     /** Three arrows a shot: one straight, two angled. */
     private static final int ARROWS_PER_SHOT = 3;
@@ -116,7 +119,7 @@ public final class SimTerminator {
                     && source.getDirectEntity() instanceof TerminatorArrow arrow
                     && entity != arrow.getOwner()) {
                 LAST_HIT_BY.put(entity.getUUID(), arrow.describe());
-                recordHit(arrow.getOwner(), entity);
+                if (!arrow.drawn) recordHit(arrow.getOwner(), entity);
             } else if (SimState.isActive() && source.getDirectEntity() instanceof Arrow stale
                     && stale.getClass() == Arrow.class && stale.pickup == AbstractArrow.Pickup.DISALLOWED) {
                 // A Terminator arrow saved with the world by an older jar comes back as a plain Arrow with 10,000 damage and resumes flying: refuse the hit and drop it.
@@ -201,11 +204,12 @@ public final class SimTerminator {
         var server = client.getSingleplayerServer();
         if (server == null || client.player == null) return;
         // SimAim: the rotation the use packet carried when the server fired this shot, his own otherwise.
-        final float yaw = SimAim.yaw(client.player);
-        final float pitch = SimAim.pitch(client.player);
+        final SimAim.Aim aim = new SimAim.Aim(SimAim.eye(client.player), SimAim.yaw(client.player), SimAim.pitch(client.player));
+        final float yaw = aim.yaw();
+        final float pitch = aim.pitch();
         final UUID who = guest != null ? guest : client.player.getUUID();
         final int shot = ++shotSeq;
-        final Vec3 eyeAt = SimAim.eye(client.player);
+        final Vec3 eyeAt = aim.eye();
         com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
                 "Sim Terminator: shot #{} yaw {} pitch {} from {}", shot, String.format("%.1f", yaw),
                 String.format("%.1f", pitch), String.format("%.2f,%.2f,%.2f", eyeAt.x, eyeAt.y, eyeAt.z));
@@ -215,32 +219,58 @@ public final class SimTerminator {
         server.execute(() -> {
             ServerPlayer sp = server.getPlayerList().getPlayer(who);
             if (sp == null || !(sp.level() instanceof ServerLevel level)) return;
-            final int arrows = baseArrows + SimArmor.extraArrows();
-            final double dmg = DAMAGE * SimArmor.damageMultiplier();
-            final float speed = (float) (ARROW_VELOCITY * SimArmor.arrowSpeedMultiplier());
-            final double[] damages = new double[arrows];
-            for (int i = 0; i < arrows; i++) {
-                double offset = (i - (arrows - 1) / 2.0) * SPREAD_DEGREES;
-                Vec3 dir = fromAngles(yaw + (float) offset, pitch);
-                TerminatorArrow arrow = new TerminatorArrow(level, sp);
-                // From where he stood when the server answered the use (vanilla's owner eye - 0.1), not where this task runs: a
-                // next-tick etherwarp is often handled first. Hypixel fires from the position the use packet found him at.
-                arrow.setPos(eyeAt.x, eyeAt.y - 0.1, eyeAt.z);
-                arrow.shotYaw = yaw + (float) offset;
-                arrow.shot = shot;
-                arrow.lane = i - (arrows - 1) / 2;
-                // Terror's Hydra Strike: the two outermost arrows are the extras, at a share of the arrow damage.
-                damages[i] = Math.abs(arrow.lane) > (baseArrows - 1) / 2 ? dmg * SimArmor.HYDRA_EXTRA_ARROW_DAMAGE : dmg;
-                arrow.setBaseDamage(damages[i]);
-                arrow.shoot(dir.x, dir.y, dir.z, speed, ARROW_INACCURACY);
-                if (level.addFreshEntity(arrow)) {
-                    arrowsFired++;
-                }
-            }
-            lastShotDamages = damages;
+            volley(level, sp, aim, shot, baseArrows, ARROW_VELOCITY, ARROW_INACCURACY, false);
             level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ARROW_SHOOT,
                     SoundSource.PLAYERS, 1.0f, 1.0f);
         });
+    }
+
+    /** The arrows of one shot: {@code baseArrows} fanned across the aim, plus Hydra Strike's two. Server thread. */
+    private static void volley(ServerLevel level, ServerPlayer sp, SimAim.Aim aim, int shot, int baseArrows, float velocity,
+                               float inaccuracy, boolean drawn) {
+        final int arrows = baseArrows + SimArmor.extraArrows();
+        final double dmg = DAMAGE * SimArmor.damageMultiplier();
+        final float speed = (float) (velocity * SimArmor.arrowSpeedMultiplier());
+        final double[] damages = new double[arrows];
+        for (int i = 0; i < arrows; i++) {
+            double offset = (i - (arrows - 1) / 2.0) * SPREAD_DEGREES;
+            Vec3 dir = fromAngles(aim.yaw() + (float) offset, aim.pitch());
+            TerminatorArrow arrow = new TerminatorArrow(level, sp);
+            // From where he stood when the server answered the use (vanilla's owner eye - 0.1), not where this task runs: a
+            // next-tick etherwarp is often handled first. Hypixel fires from the position the use packet found him at.
+            arrow.setPos(aim.eye().x, aim.eye().y - 0.1, aim.eye().z);
+            arrow.shotYaw = aim.yaw() + (float) offset;
+            arrow.shot = shot;
+            arrow.lane = i - (arrows - 1) / 2;
+            arrow.drawn = drawn;
+            arrow.setCritArrow(velocity >= ARROW_VELOCITY);
+            // Terror's Hydra Strike: the two outermost arrows are the extras, at a share of the arrow damage.
+            damages[i] = Math.abs(arrow.lane) > (baseArrows - 1) / 2 ? dmg * SimArmor.HYDRA_EXTRA_ARROW_DAMAGE : dmg;
+            arrow.setBaseDamage(damages[i]);
+            arrow.shoot(dir.x, dir.y, dir.z, speed, inaccuracy);
+            if (level.addFreshEntity(arrow)) {
+                arrowsFired++;
+            }
+        }
+        lastShotDamages = damages;
+    }
+
+    /** Whether {@code bow} is the sim's own drawn bow in this player's hands, on either side of the connection. */
+    public static boolean isDrawnBow(Player player, ItemStack bow) {
+        if (!LAST_BREATH_ID.equals(com.killer560.hub.autoroutes.ItemIdentity.family(com.killer560.hub.util.ItemNbt.skyblockId(bow)))) {
+            return false;
+        }
+        if (player instanceof ServerPlayer sp) return SimAbilities.simServer(sp);
+        Minecraft client = Minecraft.getInstance();
+        return SimState.canAct(client) || SimState.isGuest(client);
+    }
+
+    /** The sim's drawn bow was let go: vanilla's speed and wobble for the time it was drawn, along the newest look the server has. */
+    public static void releaseDrawn(ServerLevel level, ServerPlayer sp, float velocity, float inaccuracy) {
+        SimAim.Aim aim = SimAim.of(sp);
+        SimAbilities.onClient(() -> com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.shotAlong(Minecraft.getInstance(), aim.eye(),
+                fromAngles(aim.yaw(), aim.pitch()), ARROW_RANGE * velocity / ARROW_VELOCITY));
+        volley(level, sp, aim, ++shotSeq, 1, velocity, inaccuracy, true);
     }
 
     private static volatile double[] lastShotDamages = new double[0];
@@ -391,6 +421,9 @@ public final class SimTerminator {
         private int shot;
         private int lane;
 
+        /** From a drawn bow (the Last Breath): it does not count toward the Terminator's Salvation. */
+        private boolean drawn;
+
         String describe() {
             return String.format("shot #%d %s arrow, %d ticks in flight, at %.2f,%.2f,%.2f", shot,
                     lane < 0 ? "yaw-5 side" : lane > 0 ? "yaw+5 side" : "center", livedTicks, getX(), getY(), getZ());
@@ -402,8 +435,6 @@ public final class SimTerminator {
             super(level, owner, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
             // No arrows are consumed and none given back, so the pickup item above is never reachable.
             pickup = Pickup.DISALLOWED;
-            setBaseDamage(DAMAGE);
-            setCritArrow(true);
         }
 
         /** Never written to disk: saved, it would come back as a plain arrow with 10,000 damage. */
