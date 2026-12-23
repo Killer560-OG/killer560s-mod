@@ -16,6 +16,8 @@ public final class WaterFlowModel {
 
     private static final int DELAY = 5;
     private static final int SLOPE_FIND = 4;
+    /** The slope distance of a side water cannot enter: more than that of one it can with no way down near (1000). */
+    private static final int NO_WAY = 1001;
     /** Direction ordinals as Minecraft numbers them (DOWN 0, UP 1, NORTH 2, SOUTH 3, WEST 4, EAST 5). */
     private static final int DOWN = 0;
     private static final int UP = 1;
@@ -77,6 +79,22 @@ public final class WaterFlowModel {
     }
 
     public WaterFlowModel copy() { return new WaterFlowModel(this); }
+
+    /** Makes this a copy of {@code o}, a model of the same board, without a new object: a search runs thousands on one. */
+    WaterFlowModel set(WaterFlowModel o) {
+        int n = kind.length;
+        System.arraycopy(o.kind, 0, kind, 0, n);
+        System.arraycopy(o.amount, 0, amount, 0, n);
+        System.arraycopy(o.falling, 0, falling, 0, n);
+        System.arraycopy(o.source, 0, source, 0, n);
+        System.arraycopy(o.pending, 0, pending, 0, n);
+        if (heap.length < o.heapSize) heap = new long[o.heap.length];
+        System.arraycopy(o.heap, 0, heap, 0, o.heapSize);
+        heapSize = o.heapSize;
+        now = o.now;
+        seq = o.seq;
+        return this;
+    }
 
     public int idx(int x, int y) { return y * w + x; }
 
@@ -293,39 +311,19 @@ public final class WaterFlowModel {
     private void spreadToSides(int i) {
         int left = falling[i] ? 7 : amount[i] - 1;
         if (left <= 0) return;
-        int lowest = 1000;
-        int[] targets = new int[2];
-        int[] liquids = new int[2];
-        int[] dirs = new int[2];
-        int found = 0;
-        for (int dir = 2; dir <= 5; dir++) {
-            int n = neighbor(i, dir);
-            if (!passable(n)) continue;
-            int liquid = newLiquid(n);
-            int distance = hole(n) ? 0 : slopeDistance(n, 1, dir == dirMinusX ? dirPlusX : dirMinusX);
-            if (distance < lowest) found = 0;
-            if (distance <= lowest) {
-                if (kind[n] == AIR) {
-                    targets[found] = n;
-                    liquids[found] = liquid;
-                    dirs[found] = dir;
-                    found++;
-                }
-                lowest = distance;
-            }
-        }
-        // EnumMap order: NORTH, SOUTH, WEST, EAST - the ordinals themselves.
-        if (found == 2 && dirs[0] > dirs[1]) {
-            int t = targets[0];
-            targets[0] = targets[1];
-            targets[1] = t;
-            t = liquids[0];
-            liquids[0] = liquids[1];
-            liquids[1] = t;
-        }
-        for (int k = 0; k < found; k++) {
-            if (kind[targets[k]] == AIR) setLiquid(targets[k], liquids[k]);
-        }
+        // The plane's two sides in the order of their directions, which is vanilla's EnumMap order.
+        int dirA = Math.min(dirMinusX, dirPlusX);
+        int dirB = Math.max(dirMinusX, dirPlusX);
+        int a = neighbor(i, dirA);
+        int b = neighbor(i, dirB);
+        int slopeA = !passable(a) ? NO_WAY : hole(a) ? 0 : slopeDistance(a, 1, dirB);
+        int slopeB = !passable(b) ? NO_WAY : hole(b) ? 0 : slopeDistance(b, 1, dirA);
+        boolean toA = slopeA < NO_WAY && slopeA <= slopeB && kind[a] == AIR;
+        boolean toB = slopeB < NO_WAY && slopeB <= slopeA && kind[b] == AIR;
+        int liquidA = toA ? newLiquid(a) : 0;
+        int liquidB = toB ? newLiquid(b) : 0;
+        if (toA) setLiquid(a, liquidA);
+        if (toB) setLiquid(b, liquidB);
     }
 
     private int slopeDistance(int i, int pass, int from) {

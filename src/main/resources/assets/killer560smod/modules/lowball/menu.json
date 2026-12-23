@@ -1,9 +1,19 @@
 {
  "blurbs": {
+  "LowballAdsTab": "Your lowball ad on a key.",
   "LowballCalcTab": "Offer range and profit for an item.",
+  "SellerHighlightTab": "Sellers stand out in chat.",
   "TradeLogTab": "Every trade and what it made."
  },
  "tooltips": {
+  "lowball ads": "Your own lowball ad lines, sent to chat by the Send Key or /lowballad: one line per press, the next saved line each time (/lowballad 2 sends line 2). {purse} in a line becomes your purse from the scoreboard, like 512m. It only ever sends on your own press or command, never by itself and never later: a press within 3 seconds of your last chat line (Hypixel's chat cooldown, or the longer wait Hypixel last named) sends nothing and tells you.",
+  "lowball ads/send key": "The key or mouse button that sends your next ad line while no menu is open. Click, then press it; Escape or Backspace clears it.",
+  "lowball ads/ad lines": "The lines the Send Key and /lowballad take turns sending. Two different lines avoid Hypixel's \"You cannot say the same message twice!\".",
+  "lowball ads/+ add line": "Adds a row for another ad line (up to 8).",
+  "lowball ads/ad line": "One ad, as it goes to chat. {purse} becomes your purse (512m, 1.2b); with no Purse line on the scoreboard that line is not sent. An empty row is skipped.",
+  "lowball ads/delete": "Removes this line.",
+  "seller highlight": "Colors the message of a public chat line from another player when it holds one of your words (selling, lf lowball), in your menu theme's color, so sellers stand out in a busy hub. Party, guild and private messages and your own lines are left alone. Information only.",
+  "seller highlight/words": "The words and phrases that mark a seller, separated by commas. Each matches at the start of a word in any case, so \"lf lowball\" also finds \"LF lowballer\" but \"selling\" does not find \"reselling\".",
   "lowball calculator": "/lowball prices the item you hold, /lowball 120m a price you type: the market value, your low and high offer, what a resale leaves after the Auction House listing fee and collection tax (Bazaar items: the 1.25% Bazaar tax), and the profit at each offer. Click an offer in chat to copy it. Information only: it never clicks or sends anything.",
   "lowball calculator/value from": "What counts as the market value. Item Value: the Price Tooltip's Est. Item Value (reforge, enchants, stars, gems and the rest counted). Lowest BIN: the cheapest listing of the plain item. Lower of BIN and Average: the lower of the lowest BIN and the 3 day average, so one fake listing cannot fool it. Left click goes forward, right click back.",
   "lowball calculator/low offer": "The low end of your offer range, as a percent of the market value (10-100).",

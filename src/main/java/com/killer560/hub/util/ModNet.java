@@ -70,6 +70,9 @@ import java.util.concurrent.CompletableFuture;
  *   <li>{@code presence-relay} - the relay's {@code /presence} only (Online Count heartbeat), applied on top of
  *       {@code relay} and read on every call</li>
  *   <li>{@code lrclib} - lrclib.net: Spotify lyrics</li>
+ *   <li>{@code kugou} - lyrics.kugou.com and mobilecdn.kugou.com: word-timed lyrics</li>
+ *   <li>{@code youtube} - www.youtube.com: Video Captions' search, caption list and caption file (read on every
+ *       lookup, so a harness may set it at run time)</li>
  *   <li>{@code google-translate} - translate.googleapis.com</li>
  *   <li>{@code mymemory} - api.mymemory.translated.net: the translate fallback</li>
  *   <li>{@code vosk} - alphacephei.com: the speech model download</li>

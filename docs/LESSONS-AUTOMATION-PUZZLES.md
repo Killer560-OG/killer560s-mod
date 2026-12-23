@@ -458,9 +458,21 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 
 - Water Board never resets (water-good-recovery-1214, his rule: "you can never reset a board every time you just resolve"). One
   planner (`WaterReplanner.plan`) makes the first clicks and every re-solve from the live board: doors shut now, gates as
-  they stand, water where it is. It keeps only plans whose timed clicks may each be 4+ ticks off (tiers 8/6/4); with none it
-  returns a STEP (not `ok()`): single clicks made once the water is at rest (`steps`, no timing), or WAIT while water moves, and the board is solved again once
-  it settles. Never add a click-back or drain path. Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
+  they stand, water where it is. It looks first for plans whose timed clicks may each be 4+ ticks off (tiers 8/6/4/2) and
+  gives a tighter whole plan before none. The answer is always a whole plan or `NONE`, which is searched again at once and
+  longer: there is no wait-for-the-water state, no single step and no untimed mode. That mode (three missed times on one
+  board) was why he got one click per settle: every later search on running water returned at once ("search 0 clicks, done
+  in -1 ticks"). What finds a plan in 0.4 s from any water: `clicksLeft`, a table of what each lever does to the doors once
+  the water has settled, from every setting of the levers (896 runs of the model, 5 to 17 ms), gives the clicks left from
+  every state, and partial plans go by that instead of by doors still shut (all 61 logged boards whole, 48 of them at the
+  widest margin; the plain beam missed 4). Also needed: the lever-setting prefixes whenever the water lever is shut, also
+  while it still drains; no pruning by a plan a person cannot click (one tick-perfect find pruned every other plan); the
+  first click centered no earlier than the lead; a stale check that stops a search when a click starts the next one (one
+  planner thread); and no later click times tried once the water is at rest. When the clicks were all made and no door moved,
+  the same board gives the same plan again: `fresh` shuts the water and lets it in anew. A gate moves when the server has the
+  click, which on a slow connection or a server that lags is long after it: a gate that moves ends the 20-tick check of the
+  water model and throws away a plan searched from before it moved (counting 4 ticks from the click instead called every plan
+  wrong at 250 ms). Never add a click-back path. Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
   order and is mirrored in x (rel x = 30 - x); with that, 17 of the 20 bundled board-0 entries finish under the
   entry-toggle door rule. Only board 0 has geometry in the repo; boards 1-3 are solved from the live read and were never
   checked offline. The sim calls the board solved the moment all doors are open, so a case must also read the doors 10 s later.

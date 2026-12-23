@@ -11,7 +11,9 @@
       "lowball"
     ],
     "classes": [
+      "gui/tab/LowballAdsTab",
       "gui/tab/LowballCalcTab",
+      "gui/tab/SellerHighlightTab",
       "gui/tab/TradeLogTab"
     ]
   },

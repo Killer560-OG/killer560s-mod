@@ -389,6 +389,12 @@ public final class SpotifyHud implements HudElement {
         return plan;
     }
 
+    /** The line in place of lyrics: still looking, or nothing found; a video with Video Captions on had its captions looked for too. */
+    static String noLinesText(boolean answered) {
+        return !answered ? "Looking up lyrics..."
+                : SpotifyHudConfig.getInstance().isVideoCaptions() ? "No lyrics or captions found" : "No synced lyrics found";
+    }
+
     private static void drawLyrics(GuiGraphicsExtractor graphics, Font font, LyricsEngine.Snapshot snap, LyricPlan plan,
                                    boolean paused, OverlayPalette p, int lx, int ly, int lw) {
         if (snap.lines().isEmpty()) {
@@ -400,8 +406,7 @@ public final class SpotifyHud implements HudElement {
                 graphics.text(font, fit(font, detail, lw), lx, ly + ROW_H, p.faint(), true);
                 return;
             }
-            String msg = snap.lyricsAnswered() ? "No synced lyrics for this song" : "Looking up lyrics...";
-            graphics.text(font, msg, lx, ly, p.faint(), true);
+            graphics.text(font, noLinesText(snap.lyricsAnswered()), lx, ly, p.faint(), true);
             return;
         }
         if (plan == null || plan.line == null || plan.line.parsed().words().isEmpty()) {

@@ -95,6 +95,7 @@ public final class MenuSearch {
             {"warning", "alert", "notify", "notification", "alarm"},
             {"zoom", "magnify"},
             {"ghost", "phantom", "desync"},
+            {"caption", "subtitle", "transcript"},
     };
 
     /** Stemmed word -> the stemmed words it stands for (itself excluded). */

@@ -134,8 +134,9 @@ public final class LyricsEngine {
         NowPlaying.Kind shown = kind == NowPlaying.Kind.PAUSED ? kind
                 : (lastWasAd ? NowPlaying.Kind.AD : NowPlaying.Kind.TRACK);
         double length = spotifyDurationSeconds > 0 ? spotifyDurationSeconds : durationSeconds;
-        snapshot = new Snapshot(shown, lastArtist, lastWasAd ? "" : lastTitle, clock.playedMs(), clock.sinceMs(),
-                length, syncedLyrics, lyricsAnswered, versionMismatch, mismatchSeconds, positionFromSpotify);
+        // Still looking while the captions are asked for, so the HUD does not say "none" in between.
+        snapshot = new Snapshot(shown, lastArtist, lastWasAd ? "" : lastTitle, clock.playedMs(), clock.sinceMs(), length,
+                syncedLyrics, lyricsAnswered && !captionsPending, versionMismatch, mismatchSeconds, positionFromSpotify);
     }
 
     /**
@@ -161,6 +162,12 @@ public final class LyricsEngine {
         }
         versionMismatch = c.mismatch();
         mismatchSeconds = c.nearestSeconds();
+        if (syncedLyrics.isEmpty() && !captionLines.isEmpty()
+                && Math.abs(captionSeconds - spotifyDurationSeconds) <= SAME_VERSION_SECONDS) {
+            syncedLyrics = captionLines;
+            versionMismatch = false;
+            mismatchSeconds = 0;
+        }
         String logKey = lastTrackKey + "|" + Math.round(spotifyDurationSeconds) + "|" + candidates.size();
         if (!candidates.isEmpty() && !logKey.equals(lastChoiceLog)) {
             lastChoiceLog = logKey;
@@ -233,6 +240,55 @@ public final class LyricsEngine {
                 SpotifyLyricsFeature.LOGGER.info("Word times for '{}': {}", title, found.isEmpty()
                         ? "none from Kugou (" + why + "), lrclib's line times are used"
                         : "Kugou KRC, " + found.size() + " lines" + (cached ? " (cached)" : ", " + why));
+            }
+        });
+    }
+
+    /** The video's captions, shown while no database has lyrics for this track ({@link VideoCaptions}); empty when none. */
+    private List<LyricLine> captionLines = List.of();
+    /** The length {@link #captionLines} were matched at: a track whose length changes (an advert before a video) drops them. */
+    private double captionSeconds = 0;
+    /** The length captions were last asked for, 0 when not yet: one lookup per track and length, never one per poll. */
+    private double captionsAskedSeconds = 0;
+    private boolean captionsPending = false;
+
+    /**
+     * Once the lyric databases have answered with nothing for this track, asks {@link VideoCaptions} once, off this
+     * thread and behind every lyric lookup, so lyrics that still arrive win. Caller holds the lock.
+     */
+    private void maybeLookUpCaptions(String forTrackKey) {
+        double seconds = spotifyDurationSeconds;
+        SpotifyHudConfig cfg = SpotifyHudConfig.getInstance();
+        if (!lyricsAnswered || !syncedLyrics.isEmpty() || !wantLyrics || lastWasAd || seconds <= 0
+                || Math.abs(seconds - captionsAskedSeconds) <= SAME_VERSION_SECONDS
+                || !cfg.isHudEnabled() || !cfg.isVideoCaptions()) {
+            return;
+        }
+        maybeLookUpByLength(forTrackKey, matchArtist, matchTitle);   // the last lyric lookup, queued first
+        captionsAskedSeconds = seconds;
+        captionsPending = true;
+        String channel = lastArtist;
+        String title = lastTitle;
+        LYRIC_FETCH.submit(() -> {
+            List<LyricLine> found = List.of();
+            try {
+                boolean ask;
+                synchronized (this) {
+                    ask = forTrackKey.equals(lastTrackKey) && seconds == captionsAskedSeconds && syncedLyrics.isEmpty();
+                }
+                if (ask) {
+                    found = VideoCaptions.find(channel, title, seconds);
+                }
+            } finally {
+                synchronized (this) {
+                    if (forTrackKey.equals(lastTrackKey) && seconds == captionsAskedSeconds) {
+                        captionsPending = false;
+                        captionLines = found;
+                        captionSeconds = seconds;
+                        choose();
+                        publish(snapshot.kind());
+                    }
+                }
             }
         });
     }
@@ -443,7 +499,7 @@ public final class LyricsEngine {
         return key.isEmpty() ? words(lower) : key;   // a song CALLED "Clean" keeps its name
     }
 
-    private static String words(String t) {
+    static String words(String t) {
         StringBuilder b = new StringBuilder(t.length());
         boolean space = true;
         for (int i = 0; i < t.length(); i++) {
@@ -593,6 +649,10 @@ public final class LyricsEngine {
                 durationLookupTried = false;
                 wordTimedLines = null;
                 wordLookupTried = false;
+                captionLines = List.of();
+                captionSeconds = 0;
+                captionsAskedSeconds = 0;
+                captionsPending = false;
                 positionFromSpotify = false;
                 // The session's first track may have played for minutes, so any reading is believed; after a change only a newer one.
                 lastEventMs = firstTrack ? 0 : now;
@@ -638,6 +698,7 @@ public final class LyricsEngine {
                 }
                 maybeLookUpWordTimed(trackKey, matchArtist, matchTitle);
                 maybeLookUpByLength(trackKey, matchArtist, matchTitle);
+                maybeLookUpCaptions(trackKey);
             }
             if (pausedBySession) {
                 currentLyric = "";
@@ -653,7 +714,8 @@ public final class LyricsEngine {
             }
 
             // Not while a transition message shows, or it would be overwritten by the new track's first line.
-            if (transitionMessageUntilMs == 0 && !syncedLyrics.isEmpty()) {
+            // A video's captions are shown, never sent to chat.
+            if (transitionMessageUntilMs == 0 && !syncedLyrics.isEmpty() && syncedLyrics != captionLines) {
                 double elapsed = clock.elapsedMs(now) / 1000.0 + SEND_LEAD_SECONDS;
                 currentLyric = currentLyricAt(elapsed);
                 currentIsTransition = false;
@@ -698,6 +760,7 @@ public final class LyricsEngine {
                     durationSeconds = result.durationSeconds();
                     lyricsAnswered = true;
                     choose();
+                    maybeLookUpCaptions(forTrackKey);   // asked here so the HUD shows no "none" between the two lookups
                     publish(snapshot.kind());
                     int timed = 0;
                     for (LyricLine l : syncedLyrics) {
@@ -1005,7 +1068,7 @@ public final class LyricsEngine {
     private static final Pattern VIDEO_TAIL = Pattern.compile(
             "(?i)\\s+(?:(?:ft|feat)\\.?\\s.*|(?:official\\s+)?(?:lyrics?|music|audio)\\s+video|official\\s+(?:audio|video))$");
     /** A channel name around an artist's: "Artist - Topic", "ArtistVEVO". */
-    private static final Pattern CHANNEL = Pattern.compile("(?i)\\s*-\\s*topic$|vevo$|\\s+official$");
+    static final Pattern CHANNEL = Pattern.compile("(?i)\\s*-\\s*topic$|vevo$|\\s+official$");
 
     /** The artist and title to look lyrics up by: a music app's as they are, a video's cleaned of noise and split at "Artist - Song". */
     static String[] lookupNames(String artist, String title) {

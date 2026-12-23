@@ -142,6 +142,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Always Show Controls", () -> hud().isAlwaysShowControls(), v -> hud().setAlwaysShowControls(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
         y += 24;
         widgets.add(onOffButton("Hide In Dungeons", () -> hud().isHideLyricsInDungeons(), v -> hud().setHideLyricsInDungeons(v), () -> hud().save(), null, contentX, y, half, 20));
+        widgets.add(onOffButton("Video Captions", () -> hud().isVideoCaptions(), v -> hud().setVideoCaptions(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
         y += 26;
 
         // Lyrics In F5: every F5 row, the same rows (same values) as Player Cosmetics' Spotify In F5.
@@ -185,7 +186,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
 
         dependents(widgets, requestRebuild, "Send Lyrics To Chat", SpotifyLyricsFeature.isSendLyricsToChat(), "Chat Destination", "Lyrics Mode", "Chat Censor");
         dependents(widgets, requestRebuild, "Spotify HUD", hud().isHudEnabled(), "Spotify HUD", "HUD Lyrics", "Word Highlight", "Hide When Paused",
-                "Smooth Lyric Scroll", "Word-Timed Lyrics", "Always Show Controls", "Hide Lyrics In Dungeons");
+                "Smooth Lyric Scroll", "Word-Timed Lyrics", "Always Show Controls", "Hide Lyrics In Dungeons", "Video Captions");
         dependents(widgets, requestRebuild, "HUD Lyrics", hud().isShowLyrics(), "Word Highlight", "Smooth Lyric Scroll");
         dependents(widgets, requestRebuild, "Share My Song", tag().isShareSong(), "Share What", "Share Current Word");
         dependents(widgets, requestRebuild, "My Lyrics In F5|Highlight Word In F5|Song In F5|My Name in F5", "F5 Colors");

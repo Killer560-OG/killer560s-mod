@@ -9,7 +9,10 @@
     "items": [
      "Auto Sell works again in a jar picked on the website without Chest Value: before, opening any menu with an item on its list switched Auto Sell off for the session.",
      "Calculator: /calc 10! now answers 3,628,800. In chat, on signs and in the Inventory Search bar the calculator also reads sqrt, percents (5% of 2m, 2m + 5%, 200 * 5%), a number next to a bracket such as 2(3+4), and ** for ^, and /calc now says why it cannot work something out.",
-     "A main menu or scoreboard blur shader that is missing or fails to compile can no longer stop the game from starting or a resource pack from loading: the main menu falls back to its plain picture and the scoreboard to no blur, and a crash report now names the mod's shaders and the Minecraft version."
+     "A main menu or scoreboard blur shader that is missing or fails to compile can no longer stop the game from starting or a resource pack from loading: the main menu falls back to its plain picture and the scoreboard to no blur, and a crash report now names the mod's shaders and the Minecraft version.",
+     "New Lowball Ads card (Items): save up to 8 ad lines of your own and send the next one to chat with a Send Key or /lowballad ({purse} becomes your purse); it sends only on your own press, one line each, and a press inside the chat cooldown sends nothing and says so. New Seller Highlight card (Items): public chat lines from sellers (selling, lf lowball, or your own words) get their message in your menu theme's color. Both are off by default, in both builds.",
+     "Water Board Solver: after a mistake the new clicks are a whole solution again, there in about half a second while the water is still running, with a countdown on every click that is left. It no longer gives one click at a time with a wait for the water to settle. On a slow connection a click that was on time no longer gets the board solved again.",
+     "Spotify Lyrics: new Video Captions switch (off by default) shows a video's captions in the music HUD, in time with the video, when no synced lyrics are found; the video is looked up on YouTube by its title and channel, and captions are used only from a video with the same title, channel and length"
     ]
    }
   ]

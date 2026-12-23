@@ -32,6 +32,8 @@ public final class SpotifyHudConfig {
     private boolean smoothScroll = true;
     /** Word-Timed Lyrics: ask Kugou for a time per word. Volatile: the lyrics thread reads it. */
     private volatile boolean wordTimedLyrics = true;
+    /** Video Captions: with no synced lyrics found, look the video up online for its captions. Volatile: the lyrics thread reads it. */
+    private volatile boolean videoCaptions = false;
     /** Always Show Controls: the control row is drawn all the time, not only with chat open and the mouse over it. */
     private boolean alwaysShowControls = false;
     /** Display Censor: what the HUD, the F5 lines and shared lines star out (chat lyrics keep their own filter). Volatile: the relay thread reads it. */
@@ -83,6 +85,7 @@ public final class SpotifyHudConfig {
                 cfg.hideLyricsInDungeons = ConfigJson.getBool(obj, "hideLyricsInDungeons", cfg.hideLyricsInDungeons);
                 cfg.smoothScroll = ConfigJson.getBool(obj, "smoothScroll", cfg.smoothScroll);
                 cfg.wordTimedLyrics = ConfigJson.getBool(obj, "wordTimedLyrics", cfg.wordTimedLyrics);
+                cfg.videoCaptions = ConfigJson.getBool(obj, "videoCaptions", cfg.videoCaptions);
                 cfg.alwaysShowControls = ConfigJson.getBool(obj, "alwaysShowControls", cfg.alwaysShowControls);
                 cfg.displayCensor = ConfigJson.getEnum(obj, "displayCensor", ProfanityLevel.class, cfg.displayCensor);
                 cfg.setMusicSource(ConfigJson.getEnum(obj, "musicSource", MusicSource.class, cfg.musicSource));
@@ -104,6 +107,7 @@ public final class SpotifyHudConfig {
             obj.addProperty("smoothScroll", smoothScroll);
             obj.addProperty("hideLyricsInDungeons", hideLyricsInDungeons);
             obj.addProperty("wordTimedLyrics", wordTimedLyrics);
+            obj.addProperty("videoCaptions", videoCaptions);
             obj.addProperty("alwaysShowControls", alwaysShowControls);
             obj.addProperty("displayCensor", displayCensor.name());
             obj.addProperty("musicSource", musicSource.name());
@@ -143,6 +147,10 @@ public final class SpotifyHudConfig {
     public boolean isWordTimedLyrics() { return wordTimedLyrics; }
 
     public void setWordTimedLyrics(boolean wordTimedLyrics) { this.wordTimedLyrics = wordTimedLyrics; }
+
+    public boolean isVideoCaptions() { return videoCaptions; }
+
+    public void setVideoCaptions(boolean videoCaptions) { this.videoCaptions = videoCaptions; }
 
     public boolean isAlwaysShowControls() { return alwaysShowControls; }
 

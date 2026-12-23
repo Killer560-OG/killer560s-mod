@@ -1,18 +1,25 @@
 package com.killer560.hub.lowball;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.pricetooltip.PriceTooltipFeature;
 import com.killer560.hub.util.BoolFields;
 import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
-/** Settings of the Lowball Calculator and the Trade Log. Both ship disabled. */
+/** Settings of the Lowball Calculator, the Trade Log, Lowball Ads and Seller Highlight. All ship disabled. */
 public final class LowballConfig {
 
     public static final int MIN_PERCENT = 10, MAX_PERCENT = 100;
+    public static final int MAX_AD_LINES = 8, MAX_AD_LENGTH = 200, MAX_WORDS_LENGTH = 300;
+    public static final String DEFAULT_SELLER_WORDS = "selling, quickselling, quick sell, lf lowball, lowball me, taking lowballs";
 
     /** What an item's market value is taken from. */
     public enum Basis {
@@ -31,7 +38,9 @@ public final class LowballConfig {
             .add("calculator", false, c -> c.calculator, (c, v) -> c.calculator = v)
             .add("tooltipLine", false, c -> c.tooltipLine, (c, v) -> c.tooltipLine = v)
             .add("tradeLog", false, c -> c.tradeLog, (c, v) -> c.tradeLog = v)
-            .add("tradeSummary", true, c -> c.tradeSummary, (c, v) -> c.tradeSummary = v);
+            .add("tradeSummary", true, c -> c.tradeSummary, (c, v) -> c.tradeSummary = v)
+            .add("ads", false, c -> c.ads, (c, v) -> c.ads = v)
+            .add("sellerHighlight", false, c -> c.sellerHighlight, (c, v) -> c.sellerHighlight = v);
 
     private static LowballConfig instance;
 
@@ -42,6 +51,11 @@ public final class LowballConfig {
     private int lowPercent = 70;
     private int highPercent = 85;
     private Basis basis = Basis.ITEM_VALUE;
+    private boolean ads = false;
+    private int adKey = KeyUtil.NONE;
+    private final List<String> adLines = new ArrayList<>();
+    private boolean sellerHighlight = false;
+    private String sellerWords = DEFAULT_SELLER_WORDS;
 
     private LowballConfig() {
     }
@@ -65,6 +79,15 @@ public final class LowballConfig {
             } catch (IllegalArgumentException e) {
                 cfg.basis = Basis.ITEM_VALUE;
             }
+            cfg.adKey = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "adKey", KeyUtil.NONE));
+            if (obj.has("adLines") && obj.get("adLines").isJsonArray()) {
+                for (JsonElement e : obj.getAsJsonArray("adLines")) {
+                    if (e.isJsonPrimitive() && cfg.adLines.size() < MAX_AD_LINES) {
+                        cfg.adLines.add(clip(e.getAsString(), MAX_AD_LENGTH));
+                    }
+                }
+            }
+            cfg.sellerWords = clip(ConfigJson.getString(obj, "sellerWords", DEFAULT_SELLER_WORDS), MAX_WORDS_LENGTH);
         }
         instance = cfg;
         PriceTooltipFeature.invalidate();
@@ -76,7 +99,16 @@ public final class LowballConfig {
         obj.addProperty("lowPercent", lowPercent);
         obj.addProperty("highPercent", highPercent);
         obj.addProperty("basis", basis.name());
+        obj.addProperty("adKey", adKey);
+        JsonArray lines = new JsonArray();
+        adLines.forEach(lines::add);
+        obj.add("adLines", lines);
+        obj.addProperty("sellerWords", sellerWords);
         ConfigJson.write(CONFIG_PATH, obj);
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() > max ? s.substring(0, max) : s;
     }
 
     private static int clamp(int v) {
@@ -143,5 +175,61 @@ public final class LowballConfig {
     public void setBasis(Basis v) {
         basis = v;
         PriceTooltipFeature.invalidate();
+    }
+
+    public boolean isAds() {
+        return ads;
+    }
+
+    public void setAds(boolean v) {
+        ads = v;
+    }
+
+    public int getAdKey() {
+        return adKey;
+    }
+
+    public void setAdKey(int v) {
+        adKey = KeyUtil.sanitizeBind(v);
+    }
+
+    /** The saved ad lines in order (a blank one is skipped when sending). */
+    public List<String> adLines() {
+        return adLines;
+    }
+
+    public void addAdLine() {
+        if (adLines.size() < MAX_AD_LINES) {
+            adLines.add("");
+        }
+    }
+
+    public void setAdLine(int index, String v) {
+        if (index >= 0 && index < adLines.size()) {
+            adLines.set(index, clip(v == null ? "" : v, MAX_AD_LENGTH));
+        }
+    }
+
+    public void removeAdLine(int index) {
+        if (index >= 0 && index < adLines.size()) {
+            adLines.remove(index);
+        }
+    }
+
+    public boolean isSellerHighlight() {
+        return sellerHighlight;
+    }
+
+    public void setSellerHighlight(boolean v) {
+        sellerHighlight = v;
+    }
+
+    /** Comma-separated words and phrases that mark a chat line as a seller's. */
+    public String getSellerWords() {
+        return sellerWords;
+    }
+
+    public void setSellerWords(String v) {
+        sellerWords = clip(v == null ? "" : v, MAX_WORDS_LENGTH);
     }
 }

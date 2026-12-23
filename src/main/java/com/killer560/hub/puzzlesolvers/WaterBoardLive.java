@@ -45,6 +45,8 @@ final class WaterBoardLive {
     private final long[] changed = new long[W * H];
     private final boolean[] gateCell = new boolean[W * H];
     private long readTick = -1;
+    /** The last read more than two ticks after the one before it: what it saw change may have changed that much earlier. */
+    private long hitch;
 
     /** The model at the check tick minus one, the check tick and plus one. */
     private WaterFlowModel[] predicted;
@@ -101,7 +103,9 @@ final class WaterBoardLive {
     void observe(Level level, long tick, boolean clicked) {
         if (tick == readTick) return;
         boolean first = readTick < 0;
+        if (tick - readTick > 2) hitch = tick;
         readTick = tick;
+        boolean gateMoved = false;
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -121,6 +125,7 @@ final class WaterBoardLive {
                 }
                 if (k != kind[i] || amt != amount[i] || fall != falling[i] || src != source[i]) {
                     if (!first) changed[i] = tick;
+                    gateMoved |= gateCell[i] && (k == WaterFlowModel.SOLID) != (kind[i] == WaterFlowModel.SOLID);
                     kind[i] = k;
                     amount[i] = (byte) amt;
                     falling[i] = fall;
@@ -128,12 +133,13 @@ final class WaterBoardLive {
                 }
             }
         }
-        if (clicked) {
+        if (clicked || gateMoved) { // on a slow connection the gate moves long after its click
             predicted = null;
         } else if (predicted != null && tick >= predictedAt) {
             // A change shows on the client 0 or 1 tick after the server made it, so the check takes the best of three ticks.
             int off = Integer.MAX_VALUE;
             for (WaterFlowModel p : predicted) {
+                for (long s = predictedAt; s < tick; s++) p.step();
                 int n = 0;
                 for (int i = 0; i < kind.length; i++) {
                     if ((p.kind[i] == WaterFlowModel.WATER) != (kind[i] == WaterFlowModel.WATER)) n++;
@@ -143,14 +149,14 @@ final class WaterBoardLive {
             checks++;
             lastMismatch = off;
             if (off > 0 && ++mismatchedChecks <= 2) {
-                LOGGER.info("[WaterSolver] water model off by {} cells after {} ticks; from:\n{}\npredicted:\n{}\nreal:\n{}", off, CHECK_TICKS,
+                LOGGER.info("[WaterSolver] water model off by {} cells after {} ticks; from:\n{}\npredicted:\n{}\nreal:\n{}", off, tick - predictedAt + CHECK_TICKS,
                         predictedFrom, rows(predicted[1].kind, predicted[1].amount, predicted[1].falling, predicted[1].source),
                         rows(kind, amount, falling, source));
             }
             worstMismatch = Math.max(worstMismatch, off);
             predicted = null;
         }
-        if (predicted == null && !clicked && !first) {
+        if (predicted == null && !clicked && tick - hitch >= FLUID_DELAY) {
             WaterFlowModel m = model();
             if (m.busy()) {
                 for (int s = 1; s < CHECK_TICKS; s++) m.step();
