@@ -708,9 +708,11 @@ through the unchanged checksum and signature checks, keeps it as `staging/source
 it and stages `killer560smod-...-picked-<mc>-<variant>.jar`; the helper installs that on exit like any update. It never
 installs the full jar into a picked install. A picked module the release no longer has is dropped and named in chat. With
 Tell Me About New Features on (default), release modules that are in neither this jar's catalog nor the declined list are
-offered on the title screen (Add Ticked / Skip); picks and answers live in `staging/picks.json` (`autoupdate/FeaturePicks`).
+offered on the title screen (Add Ticked / Skip); picks and answers live in `feature-picks.json` beside the staging folder
+(`autoupdate/FeaturePicks`), and nothing in the staging folder decides what the next jar holds.
 
 Change Features (Auto Update card, picked jars only) ticks modules on and off; Apply stages the new jar for the next
-restart: from the running jar or the kept `source-full.jar` when they hold every pick, else by downloading the release.
+restart: from the running jar, or the kept `source-full.jar` once this session has checked it, when they hold every
+pick, else by downloading the release.
 Its Cheat Build switch (legit jars) moves the install to the cheat variant. One channel for the whole jar; a per-module
 channel is not built.

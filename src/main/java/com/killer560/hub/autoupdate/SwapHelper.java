@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -15,7 +17,8 @@ import java.util.concurrent.TimeUnit;
  * Auto Update's installer: a separate tiny Java process, started as the game closes, that waits for the game to exit and swaps the mod jar in {@code mods/}.
  * STANDALONE ON PURPOSE: {@link AutoUpdateFeature} runs this one class file from the staging folder (the mod jar would stay open), so JDK only, no nested classes, outside every mixin package.
  * Order, so mods/ never holds two copies nor none for longer than a rename: wait for the parent PID; copy the staged jar to {@code mods/<name>.part}; move the old jar to {@code previous.jar.bak} (retry 30 s); rename the .part (else restore the old jar); rename staged.json to installed.json.
- * Args: {@code <parent pid> <old jar> <staged new jar> <staging dir>}; log {@code swap.log}; exit 0 = swapped.
+ * Args: {@code <parent pid> <old jar> <staged new jar> <staging dir> <sha256>}; log {@code swap.log}; exit 0 = swapped.
+ * The staged jar is read once: the bytes written to mods/ are the ones whose SHA-256 was compared (exit 6 = another jar, deleted).
  */
 public final class SwapHelper {
 
@@ -25,8 +28,8 @@ public final class SwapHelper {
     }
 
     public static void main(String[] args) {
-        if (args.length != 4) {
-            System.err.println("usage: SwapHelper <parent pid> <old jar> <new jar> <staging dir>");
+        if (args.length != 5) {
+            System.err.println("usage: SwapHelper <parent pid> <old jar> <new jar> <staging dir> <sha256>");
             System.exit(64);
             return;
         }
@@ -35,7 +38,7 @@ public final class SwapHelper {
         int code;
         try {
             code = run(Long.parseLong(args[0]), Path.of(args[1]).toAbsolutePath(), Path.of(args[2]).toAbsolutePath(),
-                    staging);
+                    staging, args[4]);
         } catch (Throwable t) {
             log("failed: " + t);
             code = 70;
@@ -44,7 +47,7 @@ public final class SwapHelper {
         System.exit(code);
     }
 
-    static int run(long parentPid, Path oldJar, Path newJar, Path staging) throws Exception {
+    static int run(long parentPid, Path oldJar, Path newJar, Path staging, String sha256) throws Exception {
         log("start: parent " + parentPid + ", old " + oldJar + ", new " + newJar);
         Optional<ProcessHandle> parent = ProcessHandle.of(parentPid);
         if (parent.isPresent() && parent.get().isAlive()) {
@@ -78,8 +81,15 @@ public final class SwapHelper {
             return 3;
         }
 
+        byte[] jar = Files.readAllBytes(newJar);
+        if (!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(jar)).equals(sha256)) {
+            log("refused: the staged jar is not the one that was checked - deleted, nothing changed");
+            Files.deleteIfExists(newJar);
+            Files.deleteIfExists(staging.resolve("staged.json"));
+            return 6;
+        }
         Path part = mods.resolve(newName + ".part");
-        Files.copy(newJar, part, StandardCopyOption.REPLACE_EXISTING);
+        Files.write(part, jar);
 
         Path backup = staging.resolve("previous.jar.bak");
         boolean moved = false;

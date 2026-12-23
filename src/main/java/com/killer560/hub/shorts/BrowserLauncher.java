@@ -8,6 +8,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -92,12 +94,24 @@ final class BrowserLauncher {
         return null;
     }
 
-    /** @return {@code raw} with a scheme prepended if it has none (the custom URL field), or null if blank. */
+    private static final int MAX_URL_LENGTH = 2048;
+
+    /**
+     * The custom URL field as an address a browser command line can take: https when it names no scheme, else http or
+     * https, with a host and no user part, in plain ASCII without quotes or spaces. Checked at every launch, since the
+     * saved text can come from anywhere. Null when it is blank or anything else.
+     */
     static String normalizeUrl(String raw) {
         if (raw == null) return null;
-        String v = raw.trim();
-        if (v.isEmpty()) return null;
-        return v.matches("(?i)^[a-z][a-z0-9+.-]*://.*") ? v : "https://" + v;
+        String v = raw.strip();
+        if (v.isEmpty() || v.length() > MAX_URL_LENGTH) return null;
+        try {
+            URI u = new URI(v.matches("(?i)^[a-z][a-z0-9+.-]*://.*") ? v : "https://" + v);
+            boolean web = "https".equalsIgnoreCase(u.getScheme()) || "http".equalsIgnoreCase(u.getScheme());
+            return web && u.getHost() != null && u.getRawUserInfo() == null ? u.toASCIIString() : null;
+        } catch (URISyntaxException e) {
+            return null;
+        }
     }
 
     static List<String> buildCommand(Path exe, Path profile, int x, int y, int w, int h, ShortsConfig.Theme theme,

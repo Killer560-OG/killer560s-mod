@@ -8,11 +8,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.autoupdate.AutoUpdateConfig.Channel;
 import com.killer560.hub.modules.pack.ModulePack;
+import com.killer560.hub.modules.pack.ZipRaw;
 import com.killer560.hub.util.Ed25519Check;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import org.slf4j.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -141,6 +143,51 @@ public final class AutoUpdater {
     }
 
     private AutoUpdater() {
+    }
+
+    /** The jar this session put in the staging folder: checked against the signed release data, or cut from a jar that
+     *  was, or from the running one. {@code source} is the SHA-256 of the full jar it comes from. */
+    record Staged(Path jar, String sha256, String source, String commit, String picks, Channel channel) {
+    }
+
+    /** In memory only; staged.json is for the popup. */
+    private static volatile Staged staged;
+
+    /** The jar an exit installs from {@code dir}: the one this session staged, its file unchanged since. Otherwise null,
+     *  and whatever is staged there is deleted. The kept release jar stays: it is only used with the signed checksum. */
+    static Staged installable(Path dir) throws IOException {
+        Staged s = staged;
+        if (s != null && dir.equals(s.jar().getParent()) && s.sha256().equals(sha256(s.jar()))) {
+            return s;
+        }
+        if (clearStaging(dir, true)) {
+            LOGGER.warn("[AutoUpdate] deleted staged files this session did not check; nothing installed");
+        }
+        return null;
+    }
+
+    /** Records what was just staged and writes staged.json for the next launch's popup. True when it is exactly what
+     *  this session had staged before. */
+    private static boolean remember(Request r, Path jar, String sha, String source, String commit, String tag, String notes)
+            throws IOException {
+        String picks = r.picks() == null ? null : r.picks().key();
+        JsonObject info = new JsonObject();
+        info.addProperty("commit", commit);
+        info.addProperty("asset", jar.getFileName().toString());
+        info.addProperty("sha256", sha);
+        if (picks != null) {
+            info.addProperty("source", source);
+            info.addProperty("picks", picks);
+            info.addProperty("variant", r.variant());
+        }
+        info.addProperty("tag", tag);
+        info.addProperty("channel", r.channel().name());
+        info.addProperty("notes", notes);
+        Files.writeString(jar.resolveSibling(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
+        Staged now = new Staged(jar, sha, source, commit, picks, r.channel());
+        boolean same = now.equals(staged);
+        staged = now;
+        return same;
     }
 
     /** Why this request must not touch the network at all, or {@code null} when it may. */
@@ -305,7 +352,7 @@ public final class AutoUpdater {
             return new Outcome(Status.ERROR, COMMIT_ASSET + " is not a commit", assetName, null, tag, null, null);
         }
         if (sameCommit(remoteCommit, r.currentCommit()) && (r.picks() == null || !r.picks().changed())) {
-            clearStaging(r.stagingDir()); // an older staged jar must not replace this one on exit
+            clearStaging(r.stagingDir(), false); // an older staged jar must not replace this one on exit
             return new Outcome(Status.UP_TO_DATE, "already on " + shortOf(remoteCommit), assetName, remoteCommit,
                     tag, null, null);
         }
@@ -330,65 +377,52 @@ public final class AutoUpdater {
         Path dir = r.stagingDir();
         Files.createDirectories(dir);
         Picks picks = r.picks();
-        String stagedName = picks == null ? assetName : pickedName(assetName, r.minecraft());
-        Path target = dir.resolve(stagedName);
-        JsonObject staged = readJson(dir.resolve(STAGED_FILE));
-        if (staged != null && Files.isRegularFile(target)
-                && sameCommit(str(staged, "commit"), remoteCommit)
-                && (picks == null ? expected.equals(str(staged, "sha256"))
-                    : expected.equals(str(staged, "source")) && picks.key().equals(str(staged, "picks")))
-                && str(staged, "sha256") != null && str(staged, "sha256").equals(sha256(target))) {
-            return new Outcome(Status.ALREADY_STAGED, "already downloaded", stagedName, remoteCommit, tag, notes,
-                    target);
-        }
-        Path source = dir.resolve(SOURCE_FILE);
-        if (picks != null && expected.equals(sha256(source))) {
-            // the full jar of this release is already here (a feature change after the update was staged)
-            return stagePick(r, source, expected, remoteCommit, tag, notes, stagedName);
-        }
-
-        // A different release replaces whatever was staged: one staged jar at most.
-        clearStaging(dir);
-        Path part = dir.resolve(assetName + ".part");
-        String actual;
-        try {
-            actual = download(http, jarUrl, part, MAX_JAR_BYTES);
-        } catch (Exception e) {
-            Files.deleteIfExists(part);
-            throw e;
-        }
-        if (!expected.equals(actual)) {
-            Files.deleteIfExists(part);
-            LOGGER.warn("[AutoUpdate] {} rejected: SHA-256 {} but {} lists {}", assetName, actual, SUMS_ASSET, expected);
-            return new Outcome(Status.CHECKSUM_MISMATCH, "got " + actual + ", expected " + expected, assetName,
-                    remoteCommit, tag, null, null);
+        // The release's full jar: the one to install, or the one a pick is cut from. A file that is already there counts
+        // only with the signed checksum.
+        Path full = dir.resolve(picks == null ? assetName : SOURCE_FILE);
+        boolean here = expected.equals(sha256(full));
+        if (!here) {
+            // A different release replaces whatever was staged: one staged jar at most.
+            clearStaging(dir, false);
+            Path part = dir.resolve(assetName + ".part");
+            String actual;
+            try {
+                actual = download(http, jarUrl, part, MAX_JAR_BYTES);
+            } catch (Exception e) {
+                Files.deleteIfExists(part);
+                throw e;
+            }
+            if (!expected.equals(actual)) {
+                Files.deleteIfExists(part);
+                LOGGER.warn("[AutoUpdate] {} rejected: SHA-256 {} but {} lists {}", assetName, actual, SUMS_ASSET, expected);
+                return new Outcome(Status.CHECKSUM_MISMATCH, "got " + actual + ", expected " + expected, assetName,
+                        remoteCommit, tag, null, null);
+            }
+            Files.move(part, full, StandardCopyOption.REPLACE_EXISTING);
         }
         if (picks != null) {
-            Files.move(part, source, StandardCopyOption.REPLACE_EXISTING);
-            return stagePick(r, source, expected, remoteCommit, tag, notes, stagedName);
+            byte[] source = Files.readAllBytes(full);
+            if (!expected.equals(ModulePack.sha256(source))) {
+                throw new IOException(SOURCE_FILE + " changed after it was checked");
+            }
+            return stagePick(r, ZipRaw.read(source), expected, remoteCommit, tag, notes, pickedName(assetName, r.minecraft()));
         }
-        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
-
-        JsonObject info = new JsonObject();
-        info.addProperty("commit", remoteCommit);
-        info.addProperty("asset", assetName);
-        info.addProperty("sha256", expected);
-        info.addProperty("tag", tag);
-        info.addProperty("channel", r.channel().name());
-        info.addProperty("notes", notes);
-        Files.writeString(dir.resolve(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
+        remember(r, full, expected, expected, remoteCommit, tag, notes);
+        if (here) {
+            return new Outcome(Status.ALREADY_STAGED, "already downloaded", assetName, remoteCommit, tag, notes, full);
+        }
         LOGGER.info("[AutoUpdate] staged {} ({}, {}), SHA-256 verified", assetName, shortOf(remoteCommit), tag);
-        return new Outcome(Status.STAGED, "verified", assetName, remoteCommit, tag, notes, target);
+        return new Outcome(Status.STAGED, "verified", assetName, remoteCommit, tag, notes, full);
     }
 
     /**
      * Cuts the verified full jar {@code source} down to the request's picks and stages that. A picked module the
      * release no longer has is dropped and reported, never replaced by the full jar; a new module is only reported.
      */
-    private static Outcome stagePick(Request r, Path source, String sourceSha, String remoteCommit, String tag,
-                                     String notes, String stagedName) throws IOException {
+    private static Outcome stagePick(Request r, List<ZipRaw.Entry> source, String sourceSha, String remoteCommit,
+                                     String tag, String notes, String stagedName) throws IOException {
         Picks picks = r.picks();
-        JsonObject catalog = catalogOf(source);
+        JsonObject catalog = jsonEntry(source, ModulePack.MODULE_CATALOG);
         if (catalog == null) {
             return new Outcome(Status.ERROR, "the release jar carries no module catalog", stagedName, remoteCommit,
                     tag, null, null);
@@ -410,25 +444,16 @@ public final class AutoUpdater {
                 }
             });
         }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        String summary = ModulePack.pick(source, keep, out);
+        byte[] jar = out.toByteArray();
         Path dir = r.stagingDir();
         clearPicked(dir);
         Path target = dir.resolve(stagedName);
-        Path part = dir.resolve(stagedName + ".part");
-        String summary = ModulePack.pick(source, keep, part);
-        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
-        String sha = sha256(target);
-
-        JsonObject info = new JsonObject();
-        info.addProperty("commit", remoteCommit);
-        info.addProperty("asset", stagedName);
-        info.addProperty("sha256", sha);
-        info.addProperty("source", sourceSha);
-        info.addProperty("picks", picks.key());
-        info.addProperty("variant", r.variant());
-        info.addProperty("tag", tag);
-        info.addProperty("channel", r.channel().name());
-        info.addProperty("notes", notes);
-        Files.writeString(dir.resolve(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
+        Files.write(target, jar);
+        if (remember(r, target, ModulePack.sha256(jar), sourceSha, remoteCommit, tag, notes)) {
+            return new Outcome(Status.ALREADY_STAGED, "already downloaded", stagedName, remoteCommit, tag, notes, target);
+        }
         LOGGER.info("[AutoUpdate] staged {} ({}, {}) from the verified release jar: {}", stagedName,
                 shortOf(remoteCommit), tag, summary);
         return new Outcome(Status.STAGED, "verified, picked " + keep.size() + " modules", stagedName, remoteCommit, tag,
@@ -437,50 +462,47 @@ public final class AutoUpdater {
 
     /**
      * Stages {@code source}'s own build cut to {@code ids}, with no download: the running jar when it holds them all (a
-     * removal), or the kept release jar. Returns null when {@code source} does not hold them or carries no catalog.
+     * removal), or the kept release jar. Returns null when {@code source} is missing, does not hold them, carries no
+     * catalog, or is a kept jar this session has not checked.
      */
     public static Outcome stageLocalPick(Path source, String minecraft, String variant, Channel channel,
                                          Collection<String> ids, Path stagingDir) {
         try {
-            JsonObject installed = installedOf(source);
+            if (!Files.isRegularFile(source)) {
+                return null;
+            }
+            byte[] bytes = Files.readAllBytes(source);
+            String sha = ModulePack.sha256(bytes);
+            Staged s = staged;
+            if (stagingDir.equals(source.getParent()) && (s == null || !sha.equals(s.source()))) {
+                return null; // the kept release jar counts only while it is the one this session checked
+            }
+            List<ZipRaw.Entry> jar = ZipRaw.read(bytes);
+            JsonObject installed = jsonEntry(jar, ModulePack.INSTALLED);
             String commit = str(installed, "commit");
-            if (installed == null || commit == null || !variant.equals(str(installed, "variant"))
-                    || !installed.getAsJsonObject("modules").keySet().containsAll(ids) || catalogOf(source) == null) {
+            if (commit == null || !variant.equals(str(installed, "variant"))
+                    || !installed.getAsJsonObject("modules").keySet().containsAll(ids)
+                    || jsonEntry(jar, ModulePack.MODULE_CATALOG) == null) {
                 return null;
             }
             String stagedName = "killer560smod-picked-" + minecraft + "-" + variant + ".jar";
             Files.createDirectories(stagingDir);
             Request r = new Request(channel, false, null, minecraft, variant, commit, stagingDir,
                     new Picks(List.copyOf(ids), true, null));
-            return stagePick(r, source, sha256(source), commit, "local", "", stagedName);
+            return stagePick(r, jar, sha, commit, "local", "", stagedName);
         } catch (Exception e) {
             LOGGER.warn("[AutoUpdate] could not cut {}: {}", source, e.toString());
             return Outcome.of(Status.ERROR, e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }
 
-    /** The module catalog an assembled jar carries, or null. */
-    public static JsonObject catalogOf(Path jar) {
-        return jsonEntry(jar, ModulePack.MODULE_CATALOG);
-    }
-
-    /** The installed-module list an assembled jar carries, or null. */
-    public static JsonObject installedOf(Path jar) {
-        return jsonEntry(jar, ModulePack.INSTALLED);
-    }
-
-    private static JsonObject jsonEntry(Path jar, String name) {
-        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar.toFile())) {
-            java.util.zip.ZipEntry e = z.getEntry(name);
-            if (e == null) {
-                return null;
+    private static JsonObject jsonEntry(List<ZipRaw.Entry> jar, String name) throws IOException {
+        for (ZipRaw.Entry e : jar) {
+            if (e.name().equals(name)) {
+                return JsonParser.parseString(new String(e.content(), StandardCharsets.UTF_8)).getAsJsonObject();
             }
-            try (InputStream in = z.getInputStream(e)) {
-                return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-            }
-        } catch (Exception e) {
-            return null;
         }
+        return null;
     }
 
     /** Deletes an earlier pick (the kept full jar stays). */
@@ -637,21 +659,24 @@ public final class AutoUpdater {
         }
     }
 
-    /** Deletes staged jars and staged.json (never installed.json or the helper's log). */
-    static void clearStaging(Path dir) throws IOException {
+    /** Deletes staged jars and staged.json (never installed.json or the helper's log). True when there were any. */
+    static boolean clearStaging(Path dir, boolean keepSource) throws IOException {
+        staged = null;
         if (!Files.isDirectory(dir)) {
-            return;
+            return false;
         }
         List<Path> doomed;
         try (Stream<Path> s = Files.list(dir)) {
             doomed = s.filter(p -> {
                 String n = p.getFileName().toString();
-                return n.endsWith(".jar") || n.endsWith(".jar.part") || n.equals(STAGED_FILE);
+                return !(keepSource && n.equals(SOURCE_FILE))
+                        && (n.endsWith(".jar") || n.endsWith(".jar.part") || n.equals(STAGED_FILE));
             }).toList();
         }
         for (Path p : doomed) {
             Files.deleteIfExists(p);
         }
+        return !doomed.isEmpty();
     }
 
     public static JsonObject readJson(Path p) {

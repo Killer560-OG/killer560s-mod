@@ -131,10 +131,14 @@ public final class ProfileManager {
         return isProfileSettingFile(fileName);
     }
 
+    /** The shape every setting file name of this mod has: plain lower-case ASCII. */
+    private static final java.util.regex.Pattern SETTING_FILE =
+            java.util.regex.Pattern.compile("killer560smod-[a-z0-9._-]+\\.json");
+
     private static boolean isProfileSettingFile(String fileName) {
         return fileName != null
-                && fileName.startsWith("killer560smod-")
-                && fileName.endsWith(".json")
+                && SETTING_FILE.matcher(fileName).matches()
+                && !fileName.contains("..")
                 && !EXCLUDED_FILES.contains(fileName)
                 // ProfileData's list names a few .json files too (intro, sim-map-history, partyfinder-stats-cache), but it only judges data entries, so they are excluded here.
                 && !ProfileData.isExcludedKey(fileName.substring(ModPaths.PREFIX.length()))
@@ -876,8 +880,9 @@ public final class ProfileManager {
     }
 
     /**
-     * Settings a profile someone else made may never change: the Auto Update release channel and the settings that share something
-     * about him with other players or the relay. On import each such key in the zip is replaced by his live value (or dropped).
+     * Settings a profile someone else made may never change: the Auto Update release channel, the settings that share something
+     * about him with other players or the relay, and the page the Video Browser opens with the key that opens it. On import each
+     * such key in the zip is replaced by his live value (or dropped).
      */
     private static final java.util.Map<String, Set<String>> IMPORT_LOCKED_FIELDS = java.util.Map.of(
             "killer560smod-autoupdate.json", Set.of("channel", "enabled"),
@@ -891,6 +896,7 @@ public final class ProfileManager {
             "killer560smod-crashreport.json", Set.of("enabled", "shareName", "enabledAt", "reported", "sentAt"),
             // Share To Website: publishing his stats is his own choice too.
             "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown"),
+            "killer560smod-shorts.json", Set.of("site", "customUrl", "toggleKey"),
             // Share Extra Data: his consent and its upload state.
             "killer560smod-shareextra.json", Set.of("enabled", "shareIdent", "shareNames", "namesKnown", "skipNotice",
                     "lastFetchMs", "lastUploadMs", "lastUploadWish", "uploadDay")

@@ -8,7 +8,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -155,13 +157,16 @@ public final class ModulePack {
      */
     public static String assemble(Path dir, Collection<String> ids, Path outJar) throws IOException {
         JsonObject catalog = JsonParser.parseString(Files.readString(dir.resolve(CATALOG), StandardCharsets.UTF_8)).getAsJsonObject();
-        return assemble(catalog, (id, row) -> {
+        ByteArrayOutputStream jar = new ByteArrayOutputStream();
+        String summary = assemble(catalog, (id, row) -> {
             byte[] zip = Files.readAllBytes(dir.resolve(id + ".zip"));
             if (!sha256(zip).equals(ModuleSet.str(row, "sha256"))) {
                 throw new IOException(id + ".zip does not match the catalog's sha256");
             }
             return ZipRaw.read(zip);
-        }, ids, outJar);
+        }, ids, jar);
+        Files.write(outJar, jar.toByteArray());
+        return summary;
     }
 
     /**
@@ -169,11 +174,10 @@ public final class ModulePack {
      * catalog that jar carries: a full jar gives any pick, a picked jar any part of its own pick. In game this is how
      * Auto Update keeps a player's pick and how features are added or removed. Returns a one-line summary.
      */
-    public static String pick(Path sourceJar, Collection<String> ids, Path outJar) throws IOException {
-        List<ZipRaw.Entry> all = ZipRaw.read(sourceJar);
+    public static String pick(List<ZipRaw.Entry> sourceJar, Collection<String> ids, OutputStream out) throws IOException {
         JsonObject catalog = null;
         JsonObject installed = null;
-        for (ZipRaw.Entry e : all) {
+        for (ZipRaw.Entry e : sourceJar) {
             if (e.name().equals(MODULE_CATALOG)) {
                 catalog = JsonParser.parseString(new String(e.content(), StandardCharsets.UTF_8)).getAsJsonObject();
             } else if (e.name().equals(INSTALLED)) {
@@ -181,21 +185,21 @@ public final class ModulePack {
             }
         }
         if (catalog == null || installed == null) {
-            throw new IOException(sourceJar.getFileName() + " carries no module catalog");
+            throw new IOException("the source jar carries no module catalog");
         }
         List<JsonObject> rows = new ArrayList<>();
         catalog.getAsJsonArray("modules").forEach(e -> rows.add(e.getAsJsonObject()));
-        Map<String, List<ZipRaw.Entry>> byModule = cut(all, ModuleSet.of(rows), new LinkedHashMap<>(), new Properties());
+        Map<String, List<ZipRaw.Entry>> byModule = cut(sourceJar, ModuleSet.of(rows), new LinkedHashMap<>(), new Properties());
         java.util.Set<String> inJar = installed.getAsJsonObject("modules").keySet();
         return assemble(catalog, (id, row) -> {
             if (!inJar.contains(id)) {
-                throw new IOException(id + " is not in " + sourceJar.getFileName());
+                throw new IOException(id + " is not in the source jar");
             }
             return byModule.get(id);
-        }, ids, outJar);
+        }, ids, out);
     }
 
-    private static String assemble(JsonObject catalog, Entries source, Collection<String> ids, Path outJar)
+    private static String assemble(JsonObject catalog, Entries source, Collection<String> ids, OutputStream out)
             throws IOException {
         Map<String, JsonObject> rows = new LinkedHashMap<>();
         for (JsonElement e : catalog.getAsJsonArray("modules")) {
@@ -285,9 +289,9 @@ public final class ModulePack {
             }
         }
         ordered.addAll(files.values());
-        ZipRaw.write(outJar, ordered);
+        long size = ZipRaw.write(out, ordered);
         return String.join(" + ", chosen) + (full ? " (full jar), " : " (partial jar), ") + (ordered.size() - dirs.size())
-                + " files, " + Files.size(outJar) + " bytes";
+                + " files, " + size + " bytes";
     }
 
     private static void keep(JsonObject mod, String key, Predicate<JsonElement> present) {
@@ -311,7 +315,7 @@ public final class ModulePack {
         return sha256(sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String sha256(byte[] data) {
+    public static String sha256(byte[] data) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
         } catch (java.security.NoSuchAlgorithmException e) {

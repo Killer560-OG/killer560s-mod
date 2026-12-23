@@ -19,7 +19,8 @@
      "Feature list and README text corrected to match the menu cards.",
      "Chests, menus and inventories you closed no longer stay in memory: every one opened used to keep its items and the world it was opened in until the game closed, so long sessions use much less RAM.",
      "Party Dungeon Data, Team Melody and Party Inner Loop: only the players in your party can get into its room on the mod's server",
-     "Water Board Solver: new Timing Precision slider under Optimized Solutions, 0 to 0.4 seconds: how far off its time each lever click may be. 0.4 is how it was; every step down gives faster solutions with less room for an early or late click, for the first clicks and for the new ones after a mistake. Below 0.4 the solver also notices while the water still runs when lag made a click reach the server too late, and gives new clicks at once. Auto Water Board clicks the same solutions."
+     "Water Board Solver: new Timing Precision slider under Optimized Solutions, 0 to 0.4 seconds: how far off its time each lever click may be. 0.4 is how it was; every step down gives faster solutions with less room for an early or late click, for the first clicks and for the new ones after a mistake. Below 0.4 the solver also notices while the water still runs when lag made a click reach the server too late, and gives new clicks at once. Auto Water Board clicks the same solutions.",
+     "Profile import and Auto Update check files more strictly."
     ]
    }
   ]

@@ -21,12 +21,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 /**
- * Everything a profile carries besides the flat killer560smod-*.json setting files: crosshair presets, the scoreboard image, cringe
- * lines, the sim's .txt settings and any other killer560smod-* entry (include by default; EXCLUDED_NAMES keeps out secrets, caches,
- * logs and history). Stored under <profile>/data/<legacy name>/ and restored through ModPaths.config. profile.json is the format
- * stamp; a profile without one and without data/ is format 1, and loading it never touches live data.
+ * Everything a profile carries besides the flat killer560smod-*.json setting files: a small allowlist of data folders -
+ * the crosshair presets, the custom scoreboard image and the cringe lines - named in {@link #CARRIED_NAMES} and
+ * {@link #CARRIED_FILE}. Stored under <profile>/data/<legacy name>/ and restored through ModPaths.config. profile.json
+ * is the format stamp; a profile without one and without data/ is format 1, and loading it never touches live data.
  */
 public final class ProfileData {
 
@@ -105,8 +106,14 @@ public final class ProfileData {
             // Every dungeon sim file (boss, loadout, menu, coop, filters, speed, keys...): his own sim setup, the same in every profile.
             "sim-"};
 
-    /** Paths inside an included folder that are left out: the custom scoreboard's scraped bits/powder cache. */
-    private static final Set<String> EXCLUDED_INNER = Set.of("killer560smod-customscoreboard/data.json");
+    /** The data folders a profile carries (after PREFIX, exact names). A new one needs a row here and its files in
+     *  {@link #CARRIED_FILE}. */
+    static final Set<String> CARRIED_NAMES = Set.of("cringe", "crosshair-presets", "customscoreboard");
+
+    /** The files carried from those folders: whole paths, forward slashes. Preset names are what
+     *  {@code CustomCrosshairConfig.sanitizePresetName} gives; the scoreboard's data.json is a cache, left out. */
+    private static final Pattern CARRIED_FILE = Pattern.compile("killer560smod-(?:cringe/cringe-lines\\.txt"
+            + "|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)");
 
     /** Per-profile cap on carried data, so an import cannot fill the disk. */
     static final long MAX_TOTAL_BYTES = 512L * 1024 * 1024;
@@ -134,23 +141,13 @@ public final class ProfileData {
     /** Whether a top-level entry name (a file or folder directly in a feature folder) is profile data. Setting files
      *  ({@code killer560smod-*.json} plain files) are NOT data - {@link ProfileManager} handles them. */
     static boolean isDataName(String name, boolean isDirectory) {
-        if (name == null || !name.startsWith(ModPaths.PREFIX) || name.contains("/") || name.contains("\\")
-                || name.equals(".") || name.equals("..")) {
-            return false;
-        }
-        if (!isDirectory && name.endsWith(".json")) return false;
-        String key = name.substring(ModPaths.PREFIX.length());
-        if (isShared(name) || ModPaths.isRetired(name)) return false;
-        return !isExcludedKey(key) && !isExcludedFileName(name);
+        return isDirectory && name != null && name.startsWith(ModPaths.PREFIX)
+                && CARRIED_NAMES.contains(name.substring(ModPaths.PREFIX.length()));
     }
 
-    /** Whether {@code rel} ("entry" or "entry/sub/file", forward slashes) may be carried. */
+    /** Whether {@code rel} ("entry/sub/file", forward slashes) is one of the exact files a profile carries. */
     static boolean isCarriedRelative(String rel) {
-        if (EXCLUDED_INNER.contains(rel)) return false;
-        for (String segment : rel.split("/")) {
-            if (segment.isEmpty() || segment.equals(".") || segment.equals("..") || isExcludedFileName(segment)) return false;
-        }
-        return true;
+        return rel != null && CARRIED_FILE.matcher(rel).matches();
     }
 
 
@@ -201,16 +198,18 @@ public final class ProfileData {
         } catch (IOException e) {
             LOGGER.warn("[Profiles] could not list {}", data, e);
         }
+        // Only files that really sit in this folder, not what a link in it points to.
+        out.values().removeIf(p -> {
+            try {
+                return !p.toRealPath().startsWith(data.toRealPath());
+            } catch (IOException e) {
+                return true;
+            }
+        });
         return out;
     }
 
     private static void collectFiles(String name, Path entry, Map<String, Path> out) {
-        if (Files.isRegularFile(entry)) {
-            if (isCarriedRelative(name)) {
-                out.put(name, entry);
-            }
-            return;
-        }
         if (!Files.isDirectory(entry)) return;
         try (var walk = Files.walk(entry)) {
             walk.filter(Files::isRegularFile).forEach(f -> {

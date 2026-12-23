@@ -115,13 +115,20 @@ public final class ZipRaw {
         return out;
     }
 
-    /** Writes the entries in the given order with one fixed timestamp, so the same entries always give the same bytes. */
     public static void write(Path zip, List<Entry> entries) throws IOException {
+        try (OutputStream out = Files.newOutputStream(zip)) {
+            write(out, entries);
+        }
+    }
+
+    /** Writes the entries in the given order with one fixed timestamp, so the same entries always give the same bytes.
+     *  Returns how many. */
+    public static long write(OutputStream zip, List<Entry> entries) throws IOException {
         if (entries.size() >= 0xFFFF) {
             throw new IOException("too many entries for a plain zip: " + entries.size());
         }
         ByteArrayOutputStream cd = new ByteArrayOutputStream();
-        try (OutputStream raw = Files.newOutputStream(zip); Counting out = new Counting(raw)) {
+        try (Counting out = new Counting(zip)) {
             for (Entry e : entries) {
                 byte[] name = e.name().getBytes(StandardCharsets.UTF_8);
                 long offset = out.count;
@@ -151,6 +158,7 @@ public final class ZipRaw {
             le32(out, cd.size());
             le32(out, cdOffset);
             le16(out, 0);
+            return out.count;
         }
     }
 

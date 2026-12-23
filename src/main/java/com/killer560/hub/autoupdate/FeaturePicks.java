@@ -21,12 +21,12 @@ import java.util.Set;
 
 /**
  * A jar built from a pick of modules: which features it should hold next (a change waiting for its jar to run), the
- * new features offered and those declined. Kept in the staging folder, so no profile carries or resets it. A full jar
- * has no pick and none of this applies.
+ * new features offered and those declined. Kept beside the staging folder under a name no profile carries, writes or
+ * resets. A full jar has no pick and none of this applies.
  */
 public final class FeaturePicks {
 
-    private static final String FILE = "picks.json";
+    private static final String FILE = "feature-picks.json";
 
     private FeaturePicks() {
     }
@@ -37,7 +37,7 @@ public final class FeaturePicks {
     }
 
     private static Path file() {
-        return AutoUpdateConfig.stagingDir().resolve(FILE);
+        return AutoUpdateConfig.stagingDir().resolveSibling(FILE);
     }
 
     private static JsonObject read() {

@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Auto Update: on launch, off the render thread, {@link AutoUpdater} asks GitHub for the channel's release and stages the jar for this Minecraft version and variant; when the game closes {@link SwapHelper} swaps it, and the next launch shows an "Updated to" popup.
@@ -130,15 +131,7 @@ public final class AutoUpdateFeature {
 
     private static AutoUpdater.Outcome stageLocally(List<String> ids, String variant) {
         Path staging = AutoUpdateConfig.stagingDir();
-        String staged = AutoUpdater.str(AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE)), "commit");
-        List<Path> sources = new ArrayList<>();
-        Path kept = staging.resolve(AutoUpdater.SOURCE_FILE);
-        JsonObject keptInfo = Files.isRegularFile(kept) ? AutoUpdater.installedOf(kept) : null;
-        String keptCommit = AutoUpdater.str(keptInfo, "commit");
-        if (keptInfo != null && variant.equals(AutoUpdater.str(keptInfo, "variant"))
-                && (AutoUpdater.sameCommit(keptCommit, staged) || AutoUpdater.sameCommit(keptCommit, BuildInfo.commit()))) {
-            sources.add(kept);
-        }
+        List<Path> sources = new ArrayList<>(List.of(staging.resolve(AutoUpdater.SOURCE_FILE)));
         Path own = ownJar();
         if (own != null && variant.equals(BuildInfo.variant())) {
             sources.add(own);
@@ -280,7 +273,7 @@ public final class AutoUpdateFeature {
                 ModChat.text(" is ready. It installs when you close the game."));
     }
 
-    /** CLIENT_STOPPING: hands a verified staged jar to {@link SwapHelper}. Never throws. */
+    /** CLIENT_STOPPING: hands the jar this session checked and staged to {@link SwapHelper}. Never throws. */
     static void installOnExit() {
         try {
             // a feature change the player applied installs with the Auto Update switch off too
@@ -289,32 +282,30 @@ public final class AutoUpdateFeature {
                 return;
             }
             Path staging = AutoUpdateConfig.stagingDir();
-            JsonObject staged = AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE));
-            String asset = AutoUpdater.str(staged, "asset");
-            String picks = AutoUpdater.str(staged, "picks");
+            AutoUpdater.Staged staged = AutoUpdater.installable(staging);
+            if (staged == null) {
+                return;
+            }
+            String asset = staged.jar().getFileName().toString();
+            String picks = staged.picks();
             if (picks != null) {
                 // a picked jar installs only the pick it now wants: a change of features, or an update of the same pick
                 if (!FeaturePicks.active() || !picks.equals(String.join(",", FeaturePicks.wanted()))
-                        || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
-                        && !FeaturePicks.changed()) {
+                        || AutoUpdater.sameCommit(staged.commit(), BuildInfo.commit()) && !FeaturePicks.changed()) {
                     return;
                 }
-            } else if (asset == null || FeaturePicks.active()
-                    || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
+            } else if (FeaturePicks.active() || AutoUpdater.sameCommit(staged.commit(), BuildInfo.commit())
                     // staged for a channel since switched away from
-                    || !AutoUpdateConfig.getInstance().effectiveChannel().name().equals(AutoUpdater.str(staged, "channel"))) {
+                    || AutoUpdateConfig.getInstance().effectiveChannel() != staged.channel()) {
                 return;
             }
             String variant = picks != null ? FeaturePicks.variant() : BuildInfo.variant();
-            Path newJar = staging.resolve(asset);
-            String sha = AutoUpdater.sha256(newJar);
-            if (sha == null || !sha.equals(AutoUpdater.str(staged, "sha256"))
-                    || !AutoUpdater.assetMatches(asset, BuildInfo.minecraft(), variant)) {
-                LOGGER.warn("[AutoUpdate] staged {} failed its re-check - not installing", asset);
+            if (!AutoUpdater.assetMatches(asset, BuildInfo.minecraft(), variant)) {
+                LOGGER.warn("[AutoUpdate] staged {} is not for this game - not installing", asset);
                 return;
             }
-            long pid = spawnHelper(ProcessHandle.current().pid(), installedJar().toString(), newJar.toString(),
-                    staging.toString());
+            long pid = spawnHelper(ProcessHandle.current().pid(), installedJar().toString(), staged.jar().toString(),
+                    staging.toString(), staged.sha256());
             LOGGER.info("[AutoUpdate] installer started (pid {}) for {}", pid, asset);
         } catch (Throwable t) {
             LOGGER.error("[AutoUpdate] could not start the installer", t);
@@ -323,13 +314,15 @@ public final class AutoUpdateFeature {
 
     /**
      * Starts {@link SwapHelper} for {@code parentPid} with this game's java binary, from a copy of its one class file
-     * in {@code <staging>/helper} (never from the mod jar, which it is about to delete). Returns the helper's PID.
+     * in {@code <staging>/helper} (never from the mod jar, which it is about to delete). It installs {@code newJar} only
+     * if the bytes it reads have {@code sha256}. Returns the helper's PID.
      * Public for the testkit, which runs it against a dummy parent process.
      */
-    public static long spawnHelper(long parentPid, String oldJar, String newJar, String stagingDir) throws Exception {
+    public static long spawnHelper(long parentPid, String oldJar, String newJar, String stagingDir, String sha256)
+            throws Exception {
         Path staging = Path.of(stagingDir);
         long pid = spawnStandalone(SwapHelper.class, staging.resolve("helper"), staging.resolve("swap-helper-out.log"),
-                List.of(Long.toString(parentPid), oldJar, newJar, stagingDir));
+                List.of(Long.toString(parentPid), oldJar, newJar, stagingDir, sha256));
         try {
             // /reboot's relauncher (reboot/RebootHelper) reads this to wait for the swap before starting the game.
             Files.writeString(staging.resolve(INSTALLER_PID_FILE), Long.toString(pid));
@@ -344,15 +337,18 @@ public final class AutoUpdateFeature {
 
     /**
      * Runs a standalone one-class helper ({@link SwapHelper}, {@code reboot/RebootHelper}) as its own process with this
-     * game's java binary, from a copy of its class file in {@code classDir} (never from the mod jar, which Auto Update
-     * may be about to delete). Its output goes to {@code outLog}. Returns the helper's PID.
+     * game's java binary, from a jar of that one class written to {@code classDir} (never from the mod jar, which Auto
+     * Update may be about to delete). Its output goes to {@code outLog}. Returns the helper's PID.
      */
     public static long spawnStandalone(Class<?> helper, Path classDir, Path outLog, List<String> args) throws Exception {
         String rel = helper.getName().replace('.', '/') + ".class";
-        Path classFile = classDir.resolve(rel);
-        Files.createDirectories(classFile.getParent());
-        Files.write(classFile, helperClassBytes(helper, rel));
-        List<String> cmd = new ArrayList<>(List.of(javaBinary(), "-cp", classDir.toString(), helper.getName()));
+        // One jar, written anew each time, is the whole class path.
+        Path jar = Files.createDirectories(classDir).resolve(helper.getSimpleName() + ".jar");
+        try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(jar))) {
+            z.putNextEntry(new ZipEntry(rel));
+            z.write(helperClassBytes(helper, rel));
+        }
+        List<String> cmd = new ArrayList<>(List.of(javaBinary(), "-cp", jar.toString(), helper.getName()));
         cmd.addAll(args);
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(true);
@@ -417,7 +413,7 @@ public final class AutoUpdateFeature {
             // A staged copy of the jar that is already running is not an update.
             JsonObject staged = AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE));
             if (staged != null && AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())) {
-                AutoUpdater.clearStaging(staging);
+                AutoUpdater.clearStaging(staging, false);
             }
         } catch (Exception e) {
             LOGGER.warn("[AutoUpdate] could not read the install note: {}", e.toString());

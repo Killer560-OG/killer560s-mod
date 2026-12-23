@@ -1057,12 +1057,12 @@ public final class ShortsFeature {
 
     /** @return the app-mode launch URL for the configured site, YouTube Shorts if CUSTOM has no usable URL. */
     private static String resolveUrl(ShortsConfig cfg) {
-        if (cfg.getSite() == ShortsConfig.Site.CUSTOM) {
-            String u = BrowserLauncher.normalizeUrl(cfg.getCustomUrl());
-            if (u != null) return u;
-            LOGGER.warn("[Shorts] Custom URL is blank - falling back to YouTube Shorts.");
-        }
-        return cfg.getSite() == ShortsConfig.Site.CUSTOM ? ShortsConfig.Site.YOUTUBE_SHORTS.defaultUrl : cfg.getSite().defaultUrl;
+        if (cfg.getSite() != ShortsConfig.Site.CUSTOM) return cfg.getSite().defaultUrl;
+        String u = BrowserLauncher.normalizeUrl(cfg.getCustomUrl());
+        if (u != null) return u;
+        LOGGER.warn("[Shorts] The custom URL is blank or not a web address - falling back to YouTube Shorts.");
+        chatLater(ModChat.bad("The custom URL is blank or not a web address, so YouTube Shorts opens instead."));
+        return ShortsConfig.Site.YOUTUBE_SHORTS.defaultUrl;
     }
 
     // Sign-in
