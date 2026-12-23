@@ -489,7 +489,7 @@ public final class ProfileManager {
         };
     }
 
-    /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
+    /** Derived runtime state not re-read from config on its own. */
     private static int refreshDerivedState() {
         int failed = run(featureRefreshers(), "A feature failed to refresh after applying a profile");
         return failed + com.killer560.hub.modules.Modules.runDerived();
@@ -506,17 +506,16 @@ public final class ProfileManager {
     }
 
 
-    /** Files a blank profile carries over instead of resetting: class overrides and the leap menu (data, not settings), and Auto Trap's file, whose switch is turned off. */
+    /** Files a blank profile carries over instead of resetting: class overrides (data, not settings), and Auto Trap's file, whose switch is turned off. */
     private static final Set<String> BLANK_KEEPS_LIVE = Set.of(
-            "killer560smod-leapmenu.json",
             "killer560smod-classoverrides.json",
             "killer560smod-autotrap.json",
             // Where his HUD elements sit and how big they are: a layout, not a switch (HudConfig is left as it is).
             "killer560smod-hud.json");
 
     /**
-     * "New Blank Profile": creates (without switching to) a profile in which every setting switch is OFF, see BlankProfile. Built on the
-     * live configs and then undone: files backed up and removed, switches off and saved, snapshotted as Save does, backups restored. Client thread.
+     * "New Blank Profile": creates (without switching to) a profile in which every setting switch is OFF, see BlankProfile. The live
+     * configs in memory are not touched; their files are replaced, snapshotted as Save does, and put back. Client thread.
      */
     public static synchronized Result createBlankProfile(String rawName) {
         String base = rawName == null ? "" : sanitize(rawName);
@@ -531,17 +530,16 @@ public final class ProfileManager {
         if (client != null && !client.isSameThread()) {
             return new Result(false, "§c[Profiles] A blank profile can only be made from the game thread.");
         }
-        // Disk first catches up with memory, then changes since the last poll go to the active profile, before
-        // anything here is touched.
-        BlankProfile.saveEverything();
+        // Changes since the last poll go to the active profile, before anything here is touched.
         syncActiveProfile();
         Path backup;
         java.util.Map<Path, Path> saved = new java.util.LinkedHashMap<>();
         try {
             backup = Files.createTempDirectory("killer560smod-blank-");
-            for (Path live : liveConfigFiles()) {
+            // Every setting file, not only a profile's own: the shared ones are saved over below too.
+            for (Path live : ModPaths.settingFiles()) {
                 Path copy = backup.resolve(live.getFileName().toString());
-                Files.copy(live, copy, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(live, copy, StandardCopyOption.COPY_ATTRIBUTES);
                 saved.put(live, copy);
             }
         } catch (IOException e) {
@@ -550,46 +548,67 @@ public final class ProfileManager {
         Result result;
         int off = 0;
         try {
-            for (Path live : saved.keySet()) {
+            for (Path live : liveConfigFiles()) {
                 String fileName = live.getFileName().toString();
                 if (!SECRET_FIELDS.containsKey(fileName) && !BLANK_KEEPS_LIVE.contains(fileName)) {
                     Files.deleteIfExists(live);
                 }
             }
-            reloadConfigsOnly();
             off = BlankProfile.switchEverythingOff();
             result = saveCurrentAsProfile(name);
             if (result.success()) {
+                Path dir = PROFILES_DIR.resolve(name);
+                for (java.util.Map.Entry<String, String> e : BlankProfile.EXTRA_SWITCHES.entrySet()) {
+                    com.google.gson.JsonObject file = readJsonQuietly(dir.resolve(e.getKey()));
+                    if (file == null) file = new com.google.gson.JsonObject();
+                    file.addProperty(e.getValue(), false);
+                    Files.writeString(dir.resolve(e.getKey()),
+                            new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(file), StandardCharsets.UTF_8);
+                    off++;
+                }
                 // Starts empty for the data too (no presets, cringe lines...); shared routes and layouts are not in it.
-                ProfileData.keepOnly(PROFILES_DIR.resolve(name), Set.of());
+                ProfileData.keepOnly(dir, Set.of());
             }
         } catch (Throwable t) {
             LOGGER.warn("[Profiles] blank profile failed", t);
             result = new Result(false, "§cFailed to make a blank profile: " + t.getMessage());
         } finally {
-            // Put his settings back exactly: every setting file now on disk goes, the backed-up ones return.
-            try {
-                for (Path live : liveConfigFiles()) {
-                    if (!saved.containsKey(live)) {
-                        Files.deleteIfExists(live);
-                    }
-                }
-                for (java.util.Map.Entry<Path, Path> e : saved.entrySet()) {
-                    Files.createDirectories(e.getKey().getParent());
-                    Files.copy(e.getValue(), e.getKey(), StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException e) {
-                LOGGER.error("[Profiles] could not restore the live settings after a blank profile; the backup is in {}",
-                        backup, e);
+            boolean all = true;
+            for (java.util.Map.Entry<Path, Path> e : saved.entrySet()) all &= putBack(e.getKey(), e.getValue());
+            for (Path live : ModPaths.settingFiles()) {
+                if (!saved.containsKey(live)) all &= putBack(live, null);
             }
-            reloadConfigsOnly();
-            refreshDerivedState();
-            deleteFolderQuietly(backup);
+            if (all) {
+                deleteFolderQuietly(backup);
+            } else {
+                LOGGER.error("[Profiles] not every setting is back after a blank profile; the backup is in {}", backup);
+                result = new Result(false, "§cAnother program had some of your settings open, so they were not put back. Backup: " + backup);
+            }
         }
         if (!result.success()) return result;
         LOGGER.info("[Profiles] Blank profile \"{}\": {} switch(es) off", name, off);
         return new Result(true, "§a[Profiles] Created blank profile \"" + name
                 + "\" (every setting off). Load it to use it.");
+    }
+
+    /** Makes a live setting file its backed-up copy again, or removes it when it has none. False when it could not. */
+    private static boolean putBack(Path live, Path copy) {
+        for (int tries = 5; ; tries--) {
+            try {
+                if (copy == null) {
+                    Files.deleteIfExists(live);
+                } else if (!Files.isRegularFile(live) || Files.mismatch(copy, live) != -1) {
+                    Files.copy(copy, live, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                }
+                return true;
+            } catch (IOException e) {
+                if (tries == 0) {
+                    LOGGER.error("[Profiles] could not put {} back", live, e);
+                    return false;
+                }
+                java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L); // another program holds a file for a moment only
+            }
+        }
     }
 
     /** Renames a saved profile: the folder is moved, the active marker and the auto-save follow, and a name another profile has is refused (capitals-only changes are allowed). */

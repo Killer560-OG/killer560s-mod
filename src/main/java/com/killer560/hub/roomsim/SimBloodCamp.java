@@ -471,7 +471,7 @@ public final class SimBloodCamp {
                 .append(Component.literal(": " + line).withStyle(ChatFormatting.WHITE)));
     }
 
-    /** Forces the 3 x 3 chunks around (cx, cz) on, or releases the ones it forced. */
+    /** Forces the 3 x 3 chunks around (cx, cz) on, or releases the ones it forced and the floor does not keep. */
     private static void forceChunks(ServerLevel level, int cx, int cz, boolean on) {
         if (!on && forcedX == Integer.MIN_VALUE) return;
         if (!on) {
@@ -479,7 +479,9 @@ public final class SimBloodCamp {
             cz = forcedZ;
         }
         for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) level.setChunkForced(cx + dx, cz + dz, on);
+            for (int dz = -1; dz <= 1; dz++) {
+                if (on || !SimMobFloor.keepsChunk(cx + dx, cz + dz)) level.setChunkForced(cx + dx, cz + dz, on);
+            }
         }
         forcedX = on ? cx : Integer.MIN_VALUE;
         forcedZ = cz;

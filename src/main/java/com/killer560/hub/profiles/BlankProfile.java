@@ -5,6 +5,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.slf4j.Logger;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -19,9 +20,9 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * "New Blank Profile": every config class is put at its defaults and every boolean setting in it is switched OFF. Configs are found
- * by walking the mod's own *Config classes with a static getInstance(). Left alone: LEFT_AT_DEFAULTS (HUD layout and scale),
- * ProxyConfig, Skyblock Only and the one-time migration markers (STATE_FIELD), which are set true instead.
+ * "New Blank Profile": every config class at its defaults with every boolean setting in it switched OFF. Configs are found by walking
+ * the mod's own *Config classes with a static getInstance(); the values come from a new object of each, never from the live one. Left
+ * out: LEFT_AT_DEFAULTS, Skyblock Only and the one-time migration markers (STATE_FIELD), which are set true instead.
  */
 public final class BlankProfile {
 
@@ -35,14 +36,15 @@ public final class BlankProfile {
     /** Boolean fields that record that a one-time migration ran, not a setting: set TRUE in a blank profile, since false would re-run it and some migrations turn a feature on. */
     static final Pattern STATE_FIELD = Pattern.compile("(?i).*(migrat|defaulted|seeded).*");
 
-    private static final Map<String, Runnable> EXTRA_SWITCHES = new java.util.LinkedHashMap<>();
+    /** Setting file -> its on/off key, for a feature that keeps its switch outside a *Config class. */
+    static final Map<String, String> EXTRA_SWITCHES = new java.util.LinkedHashMap<>();
 
     private BlankProfile() {
     }
 
-    /** A feature switch kept outside a *Config class: {@code off} turns it off for the blank profile. */
-    public static synchronized void extraSwitch(String name, Runnable off) {
-        EXTRA_SWITCHES.put(name, off);
+    /** A feature switch kept outside a *Config class: a blank profile carries {@code file} over with {@code key} off. */
+    public static synchronized void extraSwitch(String file, String key) {
+        EXTRA_SWITCHES.put(file, key);
     }
 
     /** Every {@code com.killer560.hub..*Config} class with a static no-argument {@code getInstance()}, by name. */
@@ -84,45 +86,23 @@ public final class BlankProfile {
         }
     }
 
-    /** Switches every boolean setting of every config off and saves each (client thread, after the live files were removed and the configs reloaded). Returns the number of switches written. */
+    /** Saves a new object of every config with its switches off: the live objects stay as they are, their files are the caller's to put
+     *  back. Client thread (a few saves call their feature). Returns the number of switches written. */
     static int switchEverythingOff() {
         int off = 0;
         for (String name : configClassNames()) {
             if (LEFT_AT_DEFAULTS.contains(name)) continue;
             try {
-                Method getter = instanceGetter(name);
-                Object cfg = getter.invoke(null);
-                if (cfg == null) continue;
+                Constructor<?> make = Class.forName(name).getDeclaredConstructor();
+                make.setAccessible(true);
+                Object cfg = make.newInstance();
                 off += zeroBooleans(cfg);
                 save(cfg);
             } catch (Throwable t) {
                 LOGGER.warn("[Profiles] blank profile: could not switch {} off", name, t);
             }
         }
-        // Feature switches outside a *Config class (Auto Trap's file also holds his trap routes, which carry over).
-        for (var extra : EXTRA_SWITCHES.entrySet()) {
-            try {
-                extra.getValue().run();
-                off++;
-            } catch (Throwable t) {
-                LOGGER.warn("[Profiles] blank profile: could not switch {} off", extra.getKey(), t);
-            }
-        }
         return off;
-    }
-
-    /** Saves every config so the files hold what is in memory before the blank profile reloads them. */
-    static void saveEverything() {
-        for (String name : configClassNames()) {
-            try {
-                Object cfg = instanceGetter(name).invoke(null);
-                if (cfg != null) {
-                    save(cfg);
-                }
-            } catch (Throwable t) {
-                LOGGER.warn("[Profiles] blank profile: could not save {} first", name, t);
-            }
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -156,6 +136,8 @@ public final class BlankProfile {
                             // an immutable map is not a setting
                         }
                     }
+                } else if (f.getType().getName().endsWith("Config") && f.get(cfg) != null) {
+                    n += zeroBooleans(f.get(cfg)); // a config kept as a section of this one's file
                 }
             }
         }
@@ -170,6 +152,6 @@ public final class BlankProfile {
             save = cfg.getClass().getDeclaredMethod("save");
             save.setAccessible(true);
         }
-        save.invoke(Modifier.isStatic(save.getModifiers()) ? null : cfg);
+        save.invoke(cfg);
     }
 }

@@ -7,6 +7,7 @@ import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -64,6 +65,8 @@ public final class SimMobFloor {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SimMobFloor.tick", SimMobFloor::tick));
+        // Before the world is saved: a chunk saved forced is loaded again at every later open.
+        ServerLifecycleEvents.SERVER_STOPPING.register(SimMobFloor::releaseChunks);
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((d, r) ->
                 d.register(ClientCommands.literal("simmobs")
                         // Bare form says the state (a node with children and no executes answers "Unknown or incomplete command").
@@ -122,7 +125,10 @@ public final class SimMobFloor {
 
     /** {@link SimRun#autoStart}, floor built, before the countdown: plans the doors on the path to Blood (client thread). */
     static void onFloorReady(Minecraft client) {
-        releaseChunks(client);
+        MinecraftServer server = client.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> releaseChunks(server));
+        }
         keyRooms.clear();
         BEFORE.clear();
         CENTRES.clear();
@@ -132,8 +138,10 @@ public final class SimMobFloor {
         fairyDoor = -1;
         fairyTicks = -1;
         plan = "";
-        if (!enabled || !SimState.canAct(client) || !SimState.isGeneratedFloor()) return;
+        if (!enabled && !SimLiveMobs.isOn() || !SimState.canAct(client) || !SimState.isGeneratedFloor()) return;
         DungeonLayout layout = DungeonLayout.capture();
+        forceChunks(client, layout);
+        if (!enabled) return;
         int entrance = -1;
         int blood = -1;
         for (int r = 0; r < layout.roomCount(); r++) {
@@ -225,7 +233,6 @@ public final class SimMobFloor {
             SimDoors.makeWitherDoor(client, fairyDoor);
         }
         planned = true;
-        forceChunks(client, layout);
         StringBuilder keys = new StringBuilder();
         for (String[] k : keyRooms) {
             keys.append(keys.length() > 0 ? ", " : "").append(k[0]).append(" (").append(k[1]).append(")");
@@ -299,11 +306,16 @@ public final class SimMobFloor {
     }
 
 
-    /** Chunks this floor forced, as {x, z}. */
-    private static final List<int[]> FORCED = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Chunks this floor forced (server thread). */
+    private static final java.util.Set<Long> FORCED = new java.util.HashSet<>();
 
-    /** Keeps every chunk of the floor loaded: an unloaded {@code SimZombie}/{@code SimEnderman} reloads as a plain vanilla mob and a Fel's held skull goes stale. */
-    private static void forceChunks(Minecraft client, DungeonLayout layout) {
+    /**
+     * Keeps every chunk of a floor with live mobs loaded (those already kept are left alone). An entity stored with its chunk
+     * comes back as a NEW one: a {@code SimZombie}/{@code SimEnderman} as a plain vanilla mob, a Fel's held skull goes stale,
+     * and the ids are given again section by section, all mobs first when their tags hang in the section above. The mod
+     * takes the entity one id below a star tag for its mob, as on Hypixel, so one mob a chunk was then never starred.
+     */
+    static void forceChunks(Minecraft client, DungeonLayout layout) {
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
         java.util.Set<Long> chunks = new java.util.HashSet<>();
@@ -312,37 +324,33 @@ public final class SimMobFloor {
                 BlockPos c = DungeonLayout.cellCenter(t);
                 for (int dx = -16; dx <= 16; dx += 16) {
                     for (int dz = -16; dz <= 16; dz += 16) {
-                        int cx = (c.getX() + dx) >> 4;
-                        int cz = (c.getZ() + dz) >> 4;
-                        chunks.add(((long) cx << 32) | (cz & 0xffffffffL));
+                        chunks.add(chunk((c.getX() + dx) >> 4, (c.getZ() + dz) >> 4));
                     }
                 }
             }
         }
-        List<int[]> list = new ArrayList<>();
-        for (long k : chunks) {
-            list.add(new int[]{(int) (k >> 32), (int) k});
-        }
-        FORCED.addAll(list);
         server.execute(() -> {
-            for (int[] c : list) {
-                server.overworld().setChunkForced(c[0], c[1], true);
+            chunks.removeAll(FORCED);
+            for (long k : chunks) {
+                server.overworld().setChunkForced((int) (k >> 32), (int) k, true);
+            }
+            FORCED.addAll(chunks);
+            if (!chunks.isEmpty()) {
+                LOGGER.info("[Sim] floor with mobs: {} chunk(s) kept loaded", FORCED.size());
             }
         });
-        LOGGER.info("[Sim] floor with mobs: {} chunk(s) kept loaded", list.size());
     }
 
-    private static void releaseChunks(Minecraft client) {
-        if (FORCED.isEmpty()) return;
-        List<int[]> list = new ArrayList<>(FORCED);
+    private static long chunk(int cx, int cz) { return ((long) cx << 32) | (cz & 0xffffffffL); }
+
+    /** Whether the floor keeps this chunk loaded (server thread). */
+    static boolean keepsChunk(int cx, int cz) { return FORCED.contains(chunk(cx, cz)); }
+
+    private static void releaseChunks(MinecraftServer server) {
+        for (long k : FORCED) {
+            server.overworld().setChunkForced((int) (k >> 32), (int) k, false);
+        }
         FORCED.clear();
-        MinecraftServer server = client.getSingleplayerServer();
-        if (server == null) return;
-        server.execute(() -> {
-            for (int[] c : list) {
-                server.overworld().setChunkForced(c[0], c[1], false);
-            }
-        });
     }
 
 

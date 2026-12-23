@@ -29,7 +29,7 @@ public final class AutoRoutesModule implements ModModule {
             Route route = RouteStore.getInstance().forRoom(room);
             return route == null ? 0 : route.nodes().size();
         };
-        BlankProfile.extraSwitch("Auto Trap", () -> AutoTrap.setEnabled(false));
+        BlankProfile.extraSwitch("killer560smod-autotrap.json", "enabled");
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoRoutesTab::new);
             ctx.card("Dungeons", AutoTrapTab::new);

@@ -86,9 +86,12 @@ public final class CommandShortcutsConfig {
         CommandKeybindsConfig.load();
     }
 
-    /** Saves the merged Chat Keybinds config. */
+    /** Saves the merged Chat Keybinds config; nothing for one that is not its live section. */
     public void save() {
-        CommandKeybindsConfig.getInstance().save();
+        CommandKeybindsConfig live = CommandKeybindsConfig.getInstance();
+        if (live.shortcuts() == this) {
+            live.save();
+        }
     }
 
     /** All defaults: every group on, no custom rows. */

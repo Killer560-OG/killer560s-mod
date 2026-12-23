@@ -166,6 +166,7 @@ public final class SimLiveMobs {
         boolean withFels = fels;
         PLACED_IN.clear();
         FIRST_SPOT.clear();
+        SimMobFloor.forceChunks(client, layout);
         server.execute(() -> {
             ServerLevel level = server.overworld();
             int placed = 0;

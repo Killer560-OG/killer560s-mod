@@ -874,7 +874,10 @@ public final class ModPaths {
                         .filter(Files::isRegularFile)
                         .filter(p -> isSettingName(p.getFileName().toString()))
                         .sorted()
-                        .forEach(p -> byName.putIfAbsent(p.getFileName().toString(), p));
+                        .forEach(p -> byName.merge(p.getFileName().toString(), p, (first, twin) -> {
+                            Path used = config(p.getFileName().toString()); // not an old copy left in another folder
+                            return Files.isRegularFile(used) ? used : first;
+                        }));
             } catch (Exception e) {
                 Log.LOGGER.warn("[ModPaths] could not list {}", r, e);
             }
