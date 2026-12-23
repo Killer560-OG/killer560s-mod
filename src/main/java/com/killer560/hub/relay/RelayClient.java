@@ -13,6 +13,7 @@ import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,15 +32,16 @@ import java.util.concurrent.TimeoutException;
  * The mod's WebSocket connection to the relay, a private channel between mod users. Nothing here runs on the render
  * or client thread: one daemon scheduler thread owns the state machine, and {@link #update} (the only call from the
  * game loop) does nothing unless something changed. When the relay is unreachable it reconnects with backoff and
- * reports one failure per outage. Beyond the {@link RelayAuth} handshake only typed chat lines, a keep-alive ping, the
- * hashed room name and explicit {@link #sendData} calls leave the client.
+ * reports one failure per outage. Beyond the {@link RelayAuth} handshake only a keep-alive ping, the hashed room name, a
+ * party room's member names ({@link RelayRoom#shownNames}), the hello and explicit {@link #sendData} calls leave the client.
  */
 public final class RelayClient {
 
     public enum State {
         OFF,
         NO_URL,
-        /** No room computable yet (Party mode alone, Lobby id unknown); never connects to a wider room instead. */
+        /** No room computable yet (Party mode alone, Lobby id unknown), or a party's that the relay keeps this account
+         *  out of; never connects to a wider room instead. */
         NO_ROOM,
         CONNECTING,
         CONNECTED,
@@ -54,6 +56,8 @@ public final class RelayClient {
     private static final long BACKOFF_BASE_MS = 2_000L;
     private static final long BACKOFF_CAP_MS = 120_000L;
     private static final long TOKEN_REUSE_MARGIN_MS = 5 * 60_000L;
+    /** The relay closes a player who is not on the party's list with this. */
+    private static final int NOT_IN_PARTY = 4003;
 
     static final ScheduledExecutorService WORKER =
             Executors.newSingleThreadScheduledExecutor(daemon("killer560smod-relay"));
@@ -246,9 +250,11 @@ public final class RelayClient {
         lastError = "";
         state = State.CONNECTING;
         Socket listener = new Socket(gen);
+        WebSocket.Builder builder = HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(15));
+        String names = RelayRoom.shownNames(room);
+        if (names != null) builder.header("x-room-names", names);
         tokenFor(url)
-                .thenCompose(issued -> ModNet.webSocket(HTTP.newWebSocketBuilder()
-                        .connectTimeout(Duration.ofSeconds(15)),
+                .thenCompose(issued -> ModNet.webSocket(builder,
                         RelayEndpoint.websocket(url, room, issued.value()), listener))
                 .whenComplete((ws, error) -> WORKER.execute(() -> {
                     if (gen != generation) {
@@ -258,7 +264,8 @@ public final class RelayClient {
                         return;
                     }
                     if (error != null) {
-                        failed(reason(error));
+                        if (refused(room, error)) stayOut();
+                        else failed(reason(error));
                         return;
                     }
                     socket = ws;
@@ -290,6 +297,19 @@ public final class RelayClient {
             });
             return issued;
         });
+    }
+
+    /** Whether the relay said no to this account in this party's room (426: it wants the names, and was not shown them). */
+    private static boolean refused(String room, Throwable error) {
+        if (!room.startsWith("party:") || !(cause(error) instanceof WebSocketHandshakeException e)) return false;
+        int status = e.getResponse().statusCode();
+        return status == 403 || status == 426;
+    }
+
+    /** The same party would get the same answer: nothing tries again until {@link #update} brings another room. */
+    private static void stayOut() {
+        LOGGER.info("[Relay] Not let into this party's room; staying out until the party changes");
+        shutdown(State.NO_ROOM, "not let into this party's room");
     }
 
     private static void failed(String why) {
@@ -428,22 +448,20 @@ public final class RelayClient {
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String closeReason) {
             dropped(gen, closeReason == null || closeReason.isBlank()
                     ? "relay closed the connection"
-                    : closeReason);
+                    : closeReason, statusCode == NOT_IN_PARTY);
             return null;
         }
 
         @Override
-        public void onError(WebSocket webSocket, Throwable error) { dropped(gen, reason(error)); }
+        public void onError(WebSocket webSocket, Throwable error) { dropped(gen, reason(error), false); }
     }
 
-    private static void dropped(long gen, String why) {
+    private static void dropped(long gen, String why, boolean refused) {
         WORKER.execute(() -> {
             if (gen != generation) return;
-            if (!wantOn) {
-                shutdown(State.OFF, "");
-                return;
-            }
-            failed(why);
+            if (!wantOn) shutdown(State.OFF, "");
+            else if (refused) stayOut();
+            else failed(why);
         });
     }
 
@@ -526,13 +544,18 @@ public final class RelayClient {
         }
     }
 
-    /** One short phrase a player can act on. */
-    static String reason(Throwable error) {
+    private static Throwable cause(Throwable error) {
         Throwable cause = error;
         while ((cause instanceof CompletionException || cause instanceof java.util.concurrent.ExecutionException)
                 && cause.getCause() != null) {
             cause = cause.getCause();
         }
+        return cause;
+    }
+
+    /** One short phrase a player can act on. */
+    static String reason(Throwable error) {
+        Throwable cause = cause(error);
         if (cause instanceof RelayAuth.RelayAuthException) return cause.getMessage();
         if (cause instanceof UnknownHostException) return "relay address not found";
         if (cause instanceof ConnectException) return "couldn't reach the relay";

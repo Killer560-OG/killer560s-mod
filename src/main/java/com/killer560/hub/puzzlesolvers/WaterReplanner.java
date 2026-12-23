@@ -6,6 +6,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.stream.IntStream;
 
 /**
  * The Water Board's one solver: the lever clicks that finish a board from the state it is in, whatever that is. A color's
@@ -13,7 +15,8 @@ import java.util.Map;
  * open. A search over (lever, tick) clicks: each candidate is judged by running the {@link WaterFlowModel} on to the end,
  * the ones with the fewest clicks still to come go first ({@link #clicksLeft}), and the plan chosen is the fastest that
  * still works with its timed clicks early or late. Every plan it gives is whole: all the clicks that are left, each with
- * its time, also from water that is still running. No Minecraft types; runs off-thread with a deadline.
+ * its time, also from water that is still running. Asked for a tolerance under the widest margin, it gives up the room past
+ * it for a faster board ({@link #polish}). No Minecraft types; runs off-thread with a deadline.
  */
 public final class WaterReplanner {
 
@@ -31,6 +34,7 @@ public final class WaterReplanner {
     private static final int HORIZON = 500;
     /** Ticks every timed click may be early or late, widest first: the widest a plan survives is its margin. */
     static final int[] MARGINS = {8, 6, 4, 2};
+    public static final int WIDEST = MARGINS[0];
     /** A plan with the widest margin is taken over one with the next unless it is this many ticks slower. */
     private static final int WIDE_COST = 60;
     private static final int WATER = 6;
@@ -66,6 +70,10 @@ public final class WaterReplanner {
     private final java.util.function.BooleanSupplier stale;
     /** Least ticks from a click of lever a to one of lever b (the walk between them). */
     private final int[][] gap;
+    /** Ticks every timed click may be off in the plans wanted: {@link #WIDEST}, or fewer for a faster board. */
+    final int tolerance;
+    /** The tolerance, then every one of {@link #MARGINS} under it. */
+    private final int[] margins;
     /** Water that is open is shut first and let in anew: the doors do not follow the water that stands. */
     private final boolean fresh;
     /** The board being planned and how its clicks are timed, set by {@link #plan}. */
@@ -80,8 +88,9 @@ public final class WaterReplanner {
     private final List<List<Click>> judged = new ArrayList<>();
     /** The earliest last click by which each end of the water, gates and doors was reached. */
     private final Map<Long, Long> reached = new HashMap<>();
-    /** The model every candidate runs on. */
+    /** The model every candidate runs on, and how often it was run. */
     private WaterFlowModel scratch;
+    private int runs;
 
     /**
      * @param outletCells model cell index of each outlet, by color ordinal (-1 where the board has none)
@@ -89,10 +98,13 @@ public final class WaterReplanner {
      * @param gap         least ticks from a click of lever a to one of lever b
      */
     public WaterReplanner(int[] outletCells, int gateDelay, int[][] gap, long deadlineNanos) {
-        this(outletCells, gateDelay, gap, deadlineNanos, () -> false, false);
+        this(outletCells, gateDelay, gap, deadlineNanos, () -> false, false, WIDEST);
     }
 
-    public WaterReplanner(int[] outletCells, int gateDelay, int[][] gap, long deadlineNanos, java.util.function.BooleanSupplier stale, boolean fresh) {
+    public WaterReplanner(int[] outletCells, int gateDelay, int[][] gap, long deadlineNanos, java.util.function.BooleanSupplier stale,
+                          boolean fresh, int tolerance) {
+        this.tolerance = tolerance;
+        margins = IntStream.concat(IntStream.of(tolerance), IntStream.of(MARGINS).filter(m -> m < tolerance)).filter(m -> m > 0).toArray();
         this.gap = gap;
         this.outletCells = outletCells;
         this.gateDelay = gateDelay;
@@ -139,6 +151,7 @@ public final class WaterReplanner {
 
     /** Runs {@code m} (consumed) through {@code clicks}, then on to the end. */
     private Outcome run(WaterFlowModel m, Outcome o, List<Click> clicks) {
+        runs++;
         for (Click c : clicks) {
             while (m.now() < c.tick()) o = stepOnce(m, o);
             m.toggle(c.lever(), gateDelay);
@@ -149,6 +162,16 @@ public final class WaterReplanner {
     /** Whether {@code clicks} on {@code start} (not changed) open every door of {@code shut} and leave all open. */
     public boolean finishes(WaterFlowModel start, int shut, List<Click> clicks) {
         return run(start.copy(), root(start, shut), clicks).done() >= 0;
+    }
+
+    /** Whether {@code clicks} no longer finish the board, on time or all a tick late or early: a live read can be a tick old. */
+    public boolean lost(WaterFlowModel start, int shut, List<Click> clicks) {
+        for (int late : new int[]{0, 1, -1}) {
+            List<Click> moved = new ArrayList<>();
+            for (Click c : clicks) moved.add(new Click(c.lever(), Math.max(0, c.tick() + late)));
+            if (finishes(start, shut, moved)) return false;
+        }
+        return true;
     }
 
     /** Ticks each click after the first water click of {@code clicks} may be early or late; -1 if they do not finish. */
@@ -173,7 +196,7 @@ public final class WaterReplanner {
         return (o.state() & 31) == live;
     }
 
-    private static final int DOOR_TICKS = 8;
+    static final int DOOR_TICKS = 8;
 
     private Outcome root(WaterFlowModel m, int shut) {
         return new Outcome(shut | outlets(m) << 5, m.now(), -1);
@@ -194,7 +217,7 @@ public final class WaterReplanner {
         Outcome root = root(start, shut);
         WaterFlowModel settled = start.copy();
         Outcome idle = rollout(settled, root);
-        if (idle.done() >= 0) return new Plan(List.of(), idle.done(), MARGINS[0], -1, 0); // the water finishes it by itself
+        if (idle.done() >= 0) return new Plan(List.of(), idle.done(), WIDEST, -1, 0); // the water finishes it by itself
         board = start;
         boardRoot = root;
         first = firstTick;
@@ -213,11 +236,19 @@ public final class WaterReplanner {
             starts = settings(close, scratch.now());
         }
         search(starts);
+        if (tolerance < WIDEST && chosen != null && !fresh) polish();
         return chosen == null ? NONE : chosen;
     }
 
+    /** The plan {@link #plan} just gave, or {@code clicks} of another search of the same board where they are the better one here too. */
+    public Plan orBetter(Plan plan, List<Click> clicks) {
+        if (clicks.isEmpty() || plan.ok() && plan.clicks().isEmpty()) return plan;
+        Plan other = judge(clicks);
+        return !plan.ok() || better(other, plan) ? other : plan;
+    }
+
     /** No clicks found that finish the board: it is searched again, longer, from where the water is then. */
-    public static final Plan NONE = new Plan(List.of(), -1, MARGINS[0], -1, 0);
+    public static final Plan NONE = new Plan(List.of(), -1, WIDEST, -1, 0);
 
     /**
      * How many clicks are left from each setting of the levers (a bit per lever clicked since the read) and doors shut, if
@@ -254,35 +285,44 @@ public final class WaterReplanner {
         return clicks;
     }
 
-    /** {@code found} with its timed clicks centered, and the margin that leaves them. */
+    /** {@code found} with its timed clicks centered, or as it is where that took away the room it had or time, and the margin that leaves them. */
     private Plan judge(List<Click> found) {
-        int from = still ? waterClick(found) + 1 : rest ? Math.min(1, found.size()) : 0;
+        int from = timedFrom(found);
+        Plan centered = measured(centered(board, boardRoot, found, from), from);
+        Plan asFound = tolerance < WIDEST ? measured(found, from) : centered;
+        return better(asFound, centered) ? asFound : centered;
+    }
+
+    private Plan measured(List<Click> clicks, int from) {
         int[] tight = {-1};
-        List<Click> clicks = centered(board, boardRoot, found, from);
         int margin = margin(board, boardRoot, clicks, from, tight);
         return new Plan(clicks, run(board.copy(), boardRoot, clicks).done(), margin, tight[0], from);
     }
 
     /** What a plan is compared by with the same margin: its finish, and for each click the ticks that click may be off, so one more has to save that much. */
-    private static long worth(long done, int clicks) {
-        return done + (long) clicks * MARGINS[0];
+    private long worth(long done, int clicks) {
+        return done + (long) clicks * tolerance;
     }
 
-    private static long worth(Plan p) {
+    private long worth(Plan p) {
         return worth(p.done(), p.clicks().size());
     }
 
-    /** The wider margin wins, unless the other is wide too and {@link #WIDE_COST} faster; with the same margin the faster. */
-    private static boolean better(Plan p, Plan chosen) {
+    /**
+     * The wider margin wins, unless the other is wide too and {@link #WIDE_COST} faster; with the same margin the faster.
+     * Under a tolerance of his own the wider always wins: he cannot click closer than that.
+     */
+    private boolean better(Plan p, Plan chosen) {
         if (p.margin() == chosen.margin()) return worth(p) < worth(chosen);
         if (p.margin() < chosen.margin()) return !better(chosen, p);
-        return chosen.margin() < MARGINS[1] || worth(p) <= worth(chosen) + WIDE_COST;
+        return tolerance < WIDEST || chosen.margin() < MARGINS[1] || worth(p) <= worth(chosen) + WIDE_COST;
     }
 
     /** The {@link #worth} from which on no plan is worth looking for, with the one chosen so far. */
     private long bound() {
+        if (tolerance < WIDEST) return chosen == null || chosen.margin() < tolerance ? Long.MAX_VALUE : worth(chosen);
         if (chosen == null || chosen.margin() < HUMAN) return Long.MAX_VALUE;
-        return worth(chosen) + (chosen.margin() == MARGINS[0] ? 0 : chosen.margin() >= MARGINS[1] ? WIDE_COST : 2 * WIDE_COST);
+        return worth(chosen) + (chosen.margin() == WIDEST ? 0 : chosen.margin() >= MARGINS[1] ? WIDE_COST : 2 * WIDE_COST);
     }
 
     private static int waterClick(List<Click> clicks) {
@@ -311,21 +351,26 @@ public final class WaterReplanner {
     /** The starts with the water shut: after {@code before}, every setting of the six levers clicked one after the other from tick {@code from}, then the water opened. */
     private List<List<Click>> settings(List<Click> before, long from) {
         List<List<Click>> out = new ArrayList<>();
-        for (int mask = 0; mask < 1 << WATER; mask++) {
-            List<Click> prefix = new ArrayList<>(before);
-            long t = from;
-            int prev = -1;
-            boolean real = true;
-            for (int lever = 0; lever <= WATER && real; lever++) {
-                if (lever < WATER && (mask & 1 << lever) == 0) continue;
-                real = board.gates[lever] != null && board.gates[lever].length > 0;
-                if (prev >= 0) t += gap[prev][lever];
-                prefix.add(new Click(lever, t));
-                prev = lever;
-            }
-            if (real) out.add(prefix);
+        for (int set = 0; set < 1 << WATER; set++) {
+            List<Click> prefix = prefix(before, from, set);
+            if (prefix != null) out.add(prefix);
         }
         return out;
+    }
+
+    /** After {@code before}, the levers of {@code set} clicked one after the other from tick {@code from}, then the water; null when one moves nothing. */
+    private List<Click> prefix(List<Click> before, long from, int set) {
+        List<Click> prefix = new ArrayList<>(before);
+        long t = from;
+        int prev = -1;
+        for (int lever = 0; lever <= WATER; lever++) {
+            if (lever < WATER && (set & 1 << lever) == 0) continue;
+            if (board.gates[lever] == null || board.gates[lever].length == 0) return null;
+            if (prev >= 0) t += gap[prev][lever];
+            prefix.add(new Click(lever, t));
+            prev = lever;
+        }
+        return prefix;
     }
 
     private Node node(List<Click> clicks, Outcome o) {
@@ -346,7 +391,7 @@ public final class WaterReplanner {
             add(clicks, o);
             open.get(0).add(node(clicks, o));
         }
-        for (boolean more = true; more && !expired() && (still || chosen == null || chosen.margin() < MARGINS[0]); ) {
+        for (boolean more = true; more && !expired() && (still && tolerance == WIDEST || chosen == null || chosen.margin() < tolerance); ) {
             more = false;
             for (int depth = 0; depth < MAX_CLICKS && !expired(); depth++) {
                 List<Node> pool = open.get(depth);
@@ -406,24 +451,162 @@ public final class WaterReplanner {
         }
     }
 
+    /** Runs of the water a {@link #polish} may take, over all its rounds: about a second. */
+    private static final int POLISH_RUNS = 240_000;
+    private static final int POLISH_ROUNDS = 16;
+
+    /**
+     * Makes the chosen plan faster, for a tolerance under the widest: small random changes of its clicks, taken when the plan
+     * is no worse for them and now and then when it is a little worse, less and less often (simulated annealing). The random
+     * numbers are the same every time, so a board gives the same plan as long as there is time for all of them.
+     */
+    private void polish() {
+        SplittableRandom random = new SplittableRandom(560);
+        double beat = chosen.margin() < tolerance ? Double.MAX_VALUE : worth(chosen) + (scattered(chosen.clicks(), random) ? 0 : FRAGILE);
+        for (int round = 0; round < POLISH_ROUNDS; round++) {
+            // Every other round starts from another plan the search found: from one alone it ends in the same place each time.
+            List<Click> now = round % 2 == 0 ? chosen.clicks() : judged.get(judged.size() - 1 - random.nextInt(Math.min(8, judged.size())));
+            double energy = energy(now, Double.MAX_VALUE);
+            int from = runs;
+            for (double part = 0; part < 1 && !expired(); part = (double) (runs - from) * POLISH_ROUNDS / POLISH_RUNS) {
+                double heat = 20 * Math.pow(0.02, part);
+                runs++; // a change that cannot be made counts too: the loop always ends
+                List<Click> next = changed(now, random);
+                if (next == null) continue;
+                double most = energy - heat * Math.log(1 - random.nextDouble());
+                double e = energy(next, most);
+                if (e > most) continue;
+                now = next;
+                energy = e;
+                if (e < beat) {
+                    Outcome o = run(scratch.set(board), boardRoot, now);
+                    int timed = timedFrom(now);
+                    if (o.done() < 0 || margin(board, boardRoot, now, timed, new int[1]) < tolerance || !scattered(now, random)) continue;
+                    chosen = new Plan(now, o.done(), tolerance, -1, timed);
+                    beat = worth(chosen);
+                }
+            }
+        }
+    }
+
+    /** Whether the plan still finishes with each timed click a random number of ticks off, up to the tolerance, every time it is tried. */
+    private boolean scattered(List<Click> clicks, SplittableRandom random) {
+        for (int i = 0; i < SCATTERS && tolerance > 0; i++) {
+            List<Click> off = new ArrayList<>(clicks);
+            for (int k = timedFrom(clicks); k < off.size(); k++) {
+                Click c = off.get(k);
+                off.set(k, new Click(c.lever(), c.tick() + random.nextInt(-tolerance, tolerance + 1)));
+            }
+            if (run(scratch.set(board), boardRoot, off).done() < 0) return false;
+        }
+        return true;
+    }
+
+    private static final int SCATTERS = 100;
+    /** Ticks a plan that is not {@link #scattered} may be faster and still be passed over: a mistake costs about 100, one time in ten. */
+    private static final int FRAGILE = 10;
+
+    /** What {@link #polish} makes small: the finish and the clicks, and much more for a door left shut or a click that may not be off by the tolerance. Not worked out past {@code most}. */
+    private double energy(List<Click> clicks, double most) {
+        Outcome o = run(scratch.set(board), boardRoot, clicks);
+        long last = clicks.isEmpty() ? first : clicks.get(clicks.size() - 1).tick();
+        double e = worth(Math.max(o.moved(), last), clicks.size());
+        if (o.done() < 0) return e + 120 + 30 * Integer.bitCount(o.state() & 31);
+        if (tolerance == 0 || e > most) return e;
+        int from = timedFrom(clicks);
+        int n = clicks.size() - from;
+        int broken = 0;
+        for (int which = -4; which < n; which++) {
+            if (!shifted(board, boardRoot, clicks, from, which, tolerance)) broken++;
+            if (which >= 0 && !shifted(board, boardRoot, clicks, from, which, -tolerance)) broken++;
+            if (broken > 0 && e + 15 + 90.0 * broken / (2 * n + 4) > most) break;
+        }
+        return broken == 0 ? e : e + 15 + 90.0 * broken / (2 * n + 4);
+    }
+
+    private int timedFrom(List<Click> clicks) {
+        return still ? waterClick(clicks) + 1 : rest ? Math.min(1, clicks.size()) : 0;
+    }
+
+    /** {@code clicks} with one small change, each far enough after the one before it; null when there is none to make. */
+    private List<Click> changed(List<Click> clicks, SplittableRandom random) {
+        int from = still ? waterClick(clicks) + 1 : 0;
+        long start = still ? clicks.get(from - 1).tick() : 0;
+        int set = 0;
+        for (int k = 0; k < from - 1; k++) set |= 1 << clicks.get(k).lever();
+        List<Click> timed = new ArrayList<>();
+        for (Click c : clicks.subList(from, clicks.size())) timed.add(new Click(c.lever(), c.tick() - start));
+        int n = timed.size();
+        int k = n == 0 ? -1 : random.nextInt(n);
+        int what = random.nextInt(100);
+        if (k >= 0 && what < 34) {
+            int by = 1 + random.nextInt(random.nextInt(4) == 0 ? 20 : 5);
+            timed.set(k, moved(timed.get(k), random.nextBoolean() ? by : -by));
+        } else if (k >= 0 && what < 56) {
+            int by = 1 + random.nextInt(8);
+            if (random.nextInt(3) != 0) by = -by;
+            for (; k < n; k++) timed.set(k, moved(timed.get(k), by));
+        } else if (k >= 0 && what < 62) {
+            timed.set(k, new Click(random.nextInt(still ? WATER : WATER + 1), timed.get(k).tick()));
+        } else if (what < 72 && n < MAX_CLICKS) {
+            timed.add(new Click(random.nextInt(still ? WATER : WATER + 1), (still ? 0 : first) + 1 + random.nextInt(170)));
+        } else if (k >= 0 && what < 80) {
+            timed.remove(k);
+        } else if (k > 0 && what < 84) {
+            Click a = timed.get(k - 1);
+            Click b = timed.get(k);
+            timed.set(k - 1, new Click(b.lever(), a.tick()));
+            timed.set(k, new Click(a.lever(), b.tick()));
+        } else if (still && k >= 0 && what < 90) { // set before the water instead
+            set ^= 1 << timed.remove(k).lever();
+        } else if (still && set != 0 && what < 94 && n < MAX_CLICKS) { // and the other way
+            int lever = random.nextInt(WATER);
+            if ((set & 1 << lever) == 0) return null;
+            set ^= 1 << lever;
+            timed.add(new Click(lever, 1 + random.nextInt(170)));
+        } else if (still) {
+            set ^= 1 << random.nextInt(WATER);
+        } else {
+            return null;
+        }
+        timed.sort(Comparator.comparingLong(Click::tick));
+        List<Click> out = still ? prefix(List.of(), first, set) : new ArrayList<>();
+        if (out == null) return null;
+        start = still ? out.get(out.size() - 1).tick() : 0;
+        for (Click c : timed) {
+            if (board.gates[c.lever()] == null || board.gates[c.lever()].length == 0) return null;
+            Click last = out.isEmpty() ? null : out.get(out.size() - 1);
+            out.add(new Click(c.lever(), Math.max(start + c.tick(), last == null ? first : last.tick() + gap[last.lever()][c.lever()])));
+        }
+        return out.isEmpty() || out.get(out.size() - 1).tick() > first + HORIZON ? null : out;
+    }
+
+    private static Click moved(Click c, int by) {
+        return new Click(c.lever(), Math.max(1, c.tick() + by));
+    }
+
     private int minGap(int from) {
         int min = Integer.MAX_VALUE;
         for (int g : gap[from]) min = Math.min(min, g);
         return min;
     }
 
-    /** Each timed click moved to the middle of the stretch of times (up to {@link #CENTER} either way) at which the plan still finishes. */
+    /**
+     * Each timed click moved to the middle of the stretch of times (up to {@link #CENTER} either way) at which the plan still
+     * finishes, or for less than the widest margin as early in it as the tolerance and the walk from the click before allow.
+     */
     private List<Click> centered(WaterFlowModel start, Outcome root, List<Click> clicks, int from) {
         List<Click> out = new ArrayList<>(clicks);
         for (int k = from; k < out.size(); k++) {
             Click c = out.get(k);
-            long lo = Math.max(k == 0 ? first : out.get(k - 1).tick() + (k == from ? 1 : gap[out.get(k - 1).lever()][c.lever()]), c.tick() - CENTER);
+            long lo = Math.max(k == 0 ? first : out.get(k - 1).tick() + (k == from && tolerance == WIDEST ? 1 : gap[out.get(k - 1).lever()][c.lever()]), c.tick() - CENTER);
             long hi = k + 1 < out.size() ? Math.min(out.get(k + 1).tick() - gap[c.lever()][out.get(k + 1).lever()], c.tick() + CENTER) : c.tick() + CENTER;
             long early = c.tick();
             long late = c.tick();
             while (early - 1 >= lo && works(start, root, out, k, early - 1)) early--;
             while (late + 1 <= hi && works(start, root, out, k, late + 1)) late++;
-            out.set(k, new Click(c.lever(), (early + late) / 2));
+            long middle = (early + late) / 2;
+            out.set(k, new Click(c.lever(), tolerance < WIDEST ? Math.min(middle, early + tolerance) : middle));
         }
         return out;
     }
@@ -437,24 +620,31 @@ public final class WaterReplanner {
     }
 
     /**
-     * The widest of {@link #MARGINS} the plan survives (0: none) with its clicks from {@code from} on all late, all early,
+     * The widest of {@link #margins} the plan survives (0: none) with its clicks from {@code from} on all late, all early,
      * alternately late and early, and each one alone late or early. {@code tight[0]} gets the first click that alone
      * breaks it at the next wider margin.
      */
     private int margin(WaterFlowModel start, Outcome root, List<Click> clicks, int from, int[] tight) {
-        int n = clicks.size() - from;
-        for (int j : MARGINS) {
-            int failed = -2;
-            for (int k = 0; k < n && failed == -2; k++) {
-                if (!shifted(start, root, clicks, from, k, j) || !shifted(start, root, clicks, from, k, -j)) failed = k;
-            }
-            for (int pattern = -4; pattern < 0 && failed == -2 && n > 0; pattern++) {
-                if (!shifted(start, root, clicks, from, pattern, j)) failed = -1;
-            }
+        for (int j : margins) {
+            int failed = breaks(start, root, clicks, from, j);
+            // A plan for his own tolerance is as tight as that: the smaller shifts are looked at too.
+            for (int i = j - 1; tolerance < WIDEST && i > 0 && failed == -2; i--) failed = breaks(start, root, clicks, from, i);
             if (failed == -2) return j;
             tight[0] = failed < 0 ? -1 : from + failed;
         }
         return 0;
+    }
+
+    /** What clicks off by {@code j} ticks break the plan: the first timed click that does so alone, -1 several together, -2 none. */
+    private int breaks(WaterFlowModel start, Outcome root, List<Click> clicks, int from, int j) {
+        int n = clicks.size() - from;
+        for (int k = 0; k < n; k++) {
+            if (!shifted(start, root, clicks, from, k, j) || !shifted(start, root, clicks, from, k, -j)) return k;
+        }
+        for (int pattern = -4; pattern < 0 && n > 0; pattern++) {
+            if (!shifted(start, root, clicks, from, pattern, j)) return -1;
+        }
+        return -2;
     }
 
     /**

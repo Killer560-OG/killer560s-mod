@@ -132,7 +132,7 @@ Part of the sim docs: [SIM.md](SIM.md).
   touched.
 - **Three of five colors must be out or the solver sits out.** `WaterSolverFeature.scan` wants exactly three extended plus
   a matching identifier. `SimWaterPuzzle.bindAt` picks a board `water-solutions.json` contains (`"012"` first), pushes
-  those three out, and drives `WaterSolverFeature.bundledClickOrder` for that board - reading his **Optimized Path**
+  those three out, and drives `WaterSolverFeature.bundledClickOrder` for that board - reading his **Optimized Path** and Timing Precision
   setting, which switches the whole sequence.
 - **The bundled data kills "one click opens one color"**: true for 6 of 80 boards; click counts run 1 to 10 against always
   3 colors, and 12 of 80 flip the back lever a second time. The sim spreads the three colors over the timed clicks,

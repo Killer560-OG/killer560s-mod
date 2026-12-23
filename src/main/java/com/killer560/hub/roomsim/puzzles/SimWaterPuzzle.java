@@ -392,7 +392,7 @@ public final class SimWaterPuzzle {
         practice.clear();
         practiceOpened = -1;
         if (standaloneOrigin != null) {
-            practice.addAll(WaterBoards.bundledClickOrder(SimHost.solvers.waterOptimizedPath(), armedIdentifier, armedSlots));
+            practice.addAll(WaterBoards.bundledClickOrder(SimHost.solvers.waterOptimizedPath(), SimHost.solvers.waterTolerance(), armedIdentifier, armedSlots));
         }
     }
 
@@ -514,9 +514,7 @@ public final class SimWaterPuzzle {
             }
         }
         for (String key : candidates) {
-            List<Map.Entry<LeverBlock, Double>> order =
-                    WaterBoards.bundledClickOrder(optimized, identifier, key);
-            if (order != null && !order.isEmpty()) return key;
+            if (WaterBoards.bundledSolution(optimized, identifier, key) != null) return key;
         }
         return null;
     }

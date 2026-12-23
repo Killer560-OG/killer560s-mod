@@ -475,7 +475,26 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   wrong at 250 ms). Never add a click-back path.
   His Replan Reaction Time is part of the lead (search time + 1 tick + the setting), so the planner runs the water that far
   on before its first click; a search that ends too late for it is thrown away and run again 5 ticks further on. Auto Water
-  Board keeps 15 ticks whatever the slider says (`PuzzleHooks.autoWater`). Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
+  Board keeps 15 ticks whatever the slider says (`PuzzleHooks.autoWater`).
+  Timing Precision (water-precision-slider-1222) is the ticks T a timed click may be off, 8 (as before) to 0. Under 8 the
+  walk between levers is counted quicker too, and `polish` anneals the beam's plan, because a beam cannot trade the time of
+  one click against the ones after it. `centered` moves the first timed click to as little as 1 tick after the one before it
+  at 8 (left as it was, so the usual solutions stay the same); under 8 it leaves that walk its time as well. Water is not monotone: a plan that works 8 ticks off can fail at 5, and one that
+  survives every shift of one click, all, or alternating clicks still failed up to 26% of random mixes, so a plan has to
+  finish at every smaller shift and 100 random mixes as well (a fragile one is kept only when it is over 10 ticks faster).
+  Boards 0 and 3 come from a table worked out offline (`t7` to `t0` in water-solutions.json, 3000 random mixes each; a step
+  no faster than the wider one is not in the file, and none is slower than the usual solution); boards 1 and 2, whose
+  geometry is not in the repo, are solved live, with the widest search beside the tighter one on a thread of its own
+  (`orBetter`): alone, 7 of 160 tighter searches of 2.5 s ended 1 to 3 s slower than the widest one's plan.
+  The way of a click to the server and back counts at these steps: `gateLag`,
+  measured from a click to its gate moving, is taken off every shown time of a plan for running water. A click on time here
+  can still reach the server a tick or two too late for a step under 8, and nothing showed it until the water had settled,
+  5 to 10 s on: `lost` looks every 5 ticks whether the clicks left finish the board from the live read, and five looks in a
+  row that say no have it solved again while the water runs. One look is not enough: a read can be a tick old, and an outlet
+  that just got wet has a door still to move (`steady`); without both, 20 to 40 of 100 good flows were called lost. A second
+  time with the same doors shut waits for the water to settle, or doors that do not follow the water would have the board
+  solved again without end. A gate cell that
+  fills with water is ticked 5 ticks later like any other cell, not 4 like one whose gate has moved (`byGate`). Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
   order and is mirrored in x (rel x = 30 - x); with that, 17 of the 20 bundled board-0 entries finish under the
   entry-toggle door rule. Only board 0 has geometry in the repo; boards 1-3 are solved from the live read and were never
   checked offline. The sim calls the board solved the moment all doors are open, so a case must also read the doors 10 s later.

@@ -21,6 +21,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
     public static final int MAX_REPLAN_REACTION = 60;
     static final int DEFAULT_REPLAN_REACTION = 15;
     private int replanReactionTicks = DEFAULT_REPLAN_REACTION;
+    private int precisionTicks = WaterReplanner.WIDEST;
 
     private WaterSolverConfig() {
     }
@@ -41,6 +42,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
             cfg.showTracer = ConfigJson.getBool(obj, "showTracer", true);
             cfg.crosshairTracer = ConfigJson.getBool(obj, "crosshairTracer", false);
             cfg.setReplanReactionTicks(ConfigJson.getInt(obj, "replanReactionTicks", DEFAULT_REPLAN_REACTION));
+            cfg.setPrecisionTicks(ConfigJson.getInt(obj, "precisionTicks", WaterReplanner.WIDEST));
         }
         instance = cfg;
         com.killer560.hub.util.FeatureBits.changed();
@@ -53,6 +55,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
         obj.addProperty("showTracer", showTracer);
         obj.addProperty("crosshairTracer", crosshairTracer);
         obj.addProperty("replanReactionTicks", replanReactionTicks);
+        obj.addProperty("precisionTicks", precisionTicks);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -73,4 +76,9 @@ public final class WaterSolverConfig extends SolverConfigBase {
     public int getReplanReactionTicks() { return replanReactionTicks; }
 
     public void setReplanReactionTicks(int ticks) { this.replanReactionTicks = Math.clamp(ticks, 0, MAX_REPLAN_REACTION); }
+
+    /** Ticks a timed click may be off in the optimized solutions, fewer for faster ones. The most is the solver's usual room. */
+    public int getPrecisionTicks() { return precisionTicks; }
+
+    public void setPrecisionTicks(int ticks) { this.precisionTicks = Math.clamp(ticks, 0, WaterReplanner.WIDEST); }
 }

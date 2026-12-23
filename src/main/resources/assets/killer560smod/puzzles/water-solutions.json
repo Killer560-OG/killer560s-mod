@@ -553,5 +553,177 @@
         "hardened_clay": [2.5, 8.0, 9.2]
       }
     }
+  },
+  "t7": {
+    "0": {
+      "012": {"coal_block": [1.1], "diamond_block": [3.4], "emerald_block": [7.3, 9.25], "hardened_clay": [5.05], "water": [0.0]},
+      "013": {"coal_block": [1.25], "gold_block": [10.25], "diamond_block": [3.4, 8.55], "hardened_clay": [5.3, 7.15], "water": [0.0]},
+      "014": {"gold_block": [2.1, 5.5], "quartz_block": [6.15, 10.45], "diamond_block": [7.65], "emerald_block": [8.85], "hardened_clay": [3.9], "water": [0.0]},
+      "023": {"coal_block": [1.05], "diamond_block": [4.35, 10.45], "hardened_clay": [6.35, 8.85], "water": [0.0]},
+      "024": {"coal_block": [2.6], "diamond_block": [5.3], "hardened_clay": [3.95], "water": [0.0]},
+      "034": {"coal_block": [3.05], "diamond_block": [5.4, 10.7], "emerald_block": [6.05, 8.15], "hardened_clay": [6.7, 9.2], "water": [0.0]},
+      "123": {"coal_block": [1.05], "gold_block": [8.35], "hardened_clay": [9.95], "water": [0.0]},
+      "124": {"coal_block": [2.8], "diamond_block": [5.1], "emerald_block": [8.1], "hardened_clay": [6.45], "water": [0.0]},
+      "134": {"coal_block": [1.15, 2.75, 4.3], "gold_block": [8.35], "water": [0.0]},
+      "234": {"coal_block": [2.75], "emerald_block": [5.4, 8.75], "hardened_clay": [4.35], "water": [0.0]}
+    },
+    "3": {
+      "012": {"gold_block": [1.6], "quartz_block": [2.25], "emerald_block": [5.65, 8.75, 10.5], "hardened_clay": [7.7], "water": [0.0]},
+      "013": {"gold_block": [0.4], "quartz_block": [1.45], "emerald_block": [4.0, 8.4], "water": [0.0]},
+      "014": {"gold_block": [3.05], "quartz_block": [3.7], "emerald_block": [1.7, 10.9], "hardened_clay": [1.05], "water": [0.0]},
+      "023": {"gold_block": [2.95], "quartz_block": [3.6], "emerald_block": [1.6], "hardened_clay": [9.9], "water": [0.0]},
+      "024": {"coal_block": [1.05, 2.65, 3.15, 8.1], "gold_block": [1.7], "quartz_block": [6.75], "emerald_block": [5.15], "hardened_clay": [4.5], "water": [0.0]},
+      "034": {"coal_block": [5.2, 8.1], "gold_block": [3.05], "quartz_block": [3.7], "emerald_block": [1.7], "hardened_clay": [1.05, 6.55], "water": [0.0]},
+      "123": {"gold_block": [1.6], "quartz_block": [2.25], "hardened_clay": [10.7], "water": [0.0]},
+      "124": {"gold_block": [3.05], "quartz_block": [3.7], "emerald_block": [1.7, 5.3, 6.7, 9.15], "hardened_clay": [1.05], "water": [0.0]},
+      "134": {"gold_block": [3.05], "quartz_block": [3.7, 4.65], "emerald_block": [1.7, 9.05], "hardened_clay": [1.05], "water": [0.0]},
+      "234": {"gold_block": [3.05], "emerald_block": [1.7, 8.45], "hardened_clay": [1.05, 4.65, 10.1], "water": [0.0]}
+    }
+  },
+  "t6": {
+    "0": {
+      "013": {"coal_block": [1.2], "gold_block": [8.55], "diamond_block": [3.35, 10.15], "hardened_clay": [5.25, 6.95], "water": [0.0]},
+      "014": {"coal_block": [2.55], "gold_block": [6.6], "diamond_block": [5.05], "hardened_clay": [3.8, 8.85], "water": [0.0]},
+      "023": {"coal_block": [1.35], "diamond_block": [3.3, 8.15], "hardened_clay": [4.75, 6.9, 9.4], "water": [0.0]},
+      "024": {"coal_block": [2.55], "diamond_block": [5.05], "hardened_clay": [3.8], "water": [0.0]},
+      "034": {"coal_block": [2.55], "diamond_block": [5.25, 10.45], "hardened_clay": [3.85, 8.85], "water": [0.0]},
+      "123": {"coal_block": [0.0], "gold_block": [6.35], "diamond_block": [2.15, 3.15], "hardened_clay": [7.95], "water": [0.0]},
+      "124": {"coal_block": [2.8], "diamond_block": [5.05], "emerald_block": [8.15], "hardened_clay": [7.25], "water": [0.0]},
+      "134": {"coal_block": [1.15, 2.95, 4.45], "gold_block": [8.3], "water": [0.0]}
+    },
+    "3": {
+      "012": {"coal_block": [1.0, 2.65], "gold_block": [1.7], "quartz_block": [4.1], "emerald_block": [5.6, 8.05, 9.5], "hardened_clay": [6.9], "water": [0.0]},
+      "014": {"gold_block": [2.9], "quartz_block": [3.55], "emerald_block": [1.65, 10.65], "hardened_clay": [1.0], "water": [0.0]},
+      "023": {"gold_block": [2.75], "quartz_block": [3.4], "emerald_block": [1.5], "hardened_clay": [9.85], "water": [0.0]},
+      "034": {"coal_block": [1.0, 6.75], "gold_block": [1.65], "emerald_block": [2.9, 4.55, 8.95], "hardened_clay": [3.6, 5.3], "water": [0.0]},
+      "123": {"gold_block": [1.5], "quartz_block": [2.15], "hardened_clay": [10.5], "water": [0.0]},
+      "124": {"gold_block": [2.9], "quartz_block": [3.55], "emerald_block": [1.65, 5.35, 6.55, 8.65], "hardened_clay": [1.0], "water": [0.0]},
+      "134": {"gold_block": [2.9], "quartz_block": [3.55, 4.45], "emerald_block": [1.65, 8.8], "hardened_clay": [1.0], "water": [0.0]},
+      "234": {"gold_block": [2.9], "emerald_block": [1.65, 8.7], "hardened_clay": [1.0, 4.4, 9.85], "water": [0.0]}
+    }
+  },
+  "t5": {
+    "0": {
+      "014": {"coal_block": [2.55], "gold_block": [6.6], "diamond_block": [5.0], "hardened_clay": [3.8, 8.75], "water": [0.0]},
+      "023": {"coal_block": [1.15], "diamond_block": [3.25, 8.0], "hardened_clay": [5.05, 6.75, 9.2], "water": [0.0]},
+      "024": {"coal_block": [2.55], "diamond_block": [5.0], "hardened_clay": [3.8], "water": [0.0]},
+      "034": {"coal_block": [2.5], "diamond_block": [5.0, 10.1], "hardened_clay": [3.8, 8.55], "water": [0.0]},
+      "123": {"coal_block": [1.0], "gold_block": [7.1], "diamond_block": [2.85, 3.85], "hardened_clay": [8.6], "water": [0.0]},
+      "124": {"coal_block": [2.85], "diamond_block": [5.0], "emerald_block": [8.15], "hardened_clay": [6.55], "water": [0.0]},
+      "134": {"coal_block": [1.45, 3.0, 4.6], "gold_block": [8.25], "water": [0.0]}
+    },
+    "3": {
+      "014": {"coal_block": [1.15, 3.25], "gold_block": [1.8, 7.1], "emerald_block": [5.25, 8.35, 9.6], "hardened_clay": [4.5], "water": [0.0]},
+      "023": {"gold_block": [2.6], "quartz_block": [3.25], "emerald_block": [1.4], "hardened_clay": [10.0], "water": [0.0]},
+      "123": {"gold_block": [1.4], "quartz_block": [2.05], "hardened_clay": [10.3], "water": [0.0]},
+      "124": {"gold_block": [2.8], "quartz_block": [3.45], "emerald_block": [1.6, 4.85, 6.3, 8.35], "hardened_clay": [0.95], "water": [0.0]},
+      "134": {"coal_block": [0.95, 4.65], "gold_block": [1.6], "emerald_block": [2.8, 8.55], "hardened_clay": [3.45], "water": [0.0]}
+    }
+  },
+  "t4": {
+    "0": {
+      "012": {"coal_block": [0.9], "diamond_block": [2.45, 4.65, 5.8, 7.1], "emerald_block": [6.45], "hardened_clay": [3.55], "water": [0.0]},
+      "013": {"coal_block": [1.0], "gold_block": [8.45], "diamond_block": [3.35, 9.7], "hardened_clay": [4.45, 7.2], "water": [0.0]},
+      "014": {"gold_block": [2.3], "quartz_block": [6.05, 7.45], "diamond_block": [4.95], "emerald_block": [8.7], "hardened_clay": [3.55], "water": [0.0]},
+      "023": {"coal_block": [0.9], "diamond_block": [3.2, 7.85], "hardened_clay": [5.0, 6.6, 9.0], "water": [0.0]},
+      "024": {"coal_block": [2.85], "gold_block": [1.95], "quartz_block": [6.0], "diamond_block": [7.9], "hardened_clay": [4.1], "water": [0.0]},
+      "034": {"coal_block": [2.45], "diamond_block": [5.1, 10.35], "hardened_clay": [4.0, 8.55], "water": [0.0]},
+      "123": {"coal_block": [0.9], "gold_block": [6.45], "diamond_block": [2.45, 3.25], "hardened_clay": [7.7], "water": [0.0]},
+      "234": {"coal_block": [3.15], "diamond_block": [1.6, 5.15], "hardened_clay": [8.65], "water": [0.0]}
+    },
+    "3": {
+      "013": {"coal_block": [0.9, 2.2], "gold_block": [1.55], "emerald_block": [3.75, 8.45], "hardened_clay": [4.45], "water": [0.0]},
+      "014": {"coal_block": [0.95, 2.5], "gold_block": [1.6, 6.8], "emerald_block": [4.75, 8.0, 9.25], "hardened_clay": [5.4], "water": [0.0]},
+      "123": {"gold_block": [1.25], "quartz_block": [1.9], "hardened_clay": [10.05], "water": [0.0]},
+      "124": {"gold_block": [2.65], "quartz_block": [3.3], "emerald_block": [1.55, 4.65, 6.45, 8.5], "hardened_clay": [0.9], "water": [0.0]},
+      "134": {"coal_block": [0.9, 4.4], "gold_block": [1.55], "emerald_block": [2.65, 8.4], "hardened_clay": [3.3], "water": [0.0]},
+      "234": {"gold_block": [1.4], "emerald_block": [2.5, 8.2], "hardened_clay": [3.3, 4.25, 9.45], "water": [0.0]}
+    }
+  },
+  "t3": {
+    "0": {
+      "012": {"coal_block": [0.85], "diamond_block": [2.25, 4.25, 5.55], "emerald_block": [6.2], "hardened_clay": [3.25], "water": [0.0]},
+      "013": {"coal_block": [0.9], "gold_block": [8.4], "diamond_block": [3.25, 9.55], "hardened_clay": [5.25, 6.85], "water": [0.0]},
+      "014": {"gold_block": [2.2], "quartz_block": [5.95, 7.25], "diamond_block": [4.9], "emerald_block": [8.4], "hardened_clay": [3.55], "water": [0.0]},
+      "023": {"coal_block": [0.9], "diamond_block": [2.3, 2.9, 4.5, 7.8], "hardened_clay": [5.5, 6.75], "water": [0.0]},
+      "024": {"coal_block": [2.65], "gold_block": [1.95], "quartz_block": [5.9], "diamond_block": [4.9], "hardened_clay": [3.8], "water": [0.0]},
+      "034": {"coal_block": [2.4], "diamond_block": [4.9, 9.6], "hardened_clay": [3.65, 8.35], "water": [0.0]},
+      "123": {"coal_block": [0.85], "gold_block": [6.15], "diamond_block": [2.25, 2.8], "hardened_clay": [7.3], "water": [0.0]},
+      "124": {"coal_block": [2.85], "gold_block": [6.8], "diamond_block": [1.45, 4.25], "hardened_clay": [7.95, 9.15], "water": [0.0]},
+      "134": {"coal_block": [3.15], "gold_block": [8.0], "diamond_block": [1.6, 5.0], "water": [0.0]},
+      "234": {"coal_block": [2.85], "diamond_block": [1.45, 4.6], "hardened_clay": [8.15], "water": [0.0]}
+    },
+    "3": {
+      "013": {"coal_block": [0.85, 2.2], "gold_block": [1.5], "emerald_block": [3.45, 8.15], "hardened_clay": [4.1], "water": [0.0]},
+      "014": {"coal_block": [1.0, 2.3], "gold_block": [1.65], "emerald_block": [4.6, 8.0, 9.05], "hardened_clay": [5.4], "water": [0.0]},
+      "123": {"gold_block": [1.15], "quartz_block": [1.8], "hardened_clay": [9.85], "water": [0.0]},
+      "124": {"gold_block": [2.5], "quartz_block": [3.15], "emerald_block": [1.5, 4.3, 6.4, 8.8], "hardened_clay": [0.85], "water": [0.0]},
+      "134": {"coal_block": [0.85, 4.15], "gold_block": [1.5], "emerald_block": [2.5, 8.4], "hardened_clay": [3.15], "water": [0.0]},
+      "234": {"gold_block": [1.6], "emerald_block": [2.8, 8.2], "hardened_clay": [3.45, 4.15, 9.2], "water": [0.0]}
+    }
+  },
+  "t2": {
+    "0": {
+      "013": {"coal_block": [1.3], "gold_block": [8.35], "diamond_block": [3.25, 9.4], "hardened_clay": [4.85, 7.0], "water": [0.0]},
+      "014": {"coal_block": [2.55], "diamond_block": [1.3, 3.8, 4.85], "emerald_block": [7.85], "hardened_clay": [5.8, 9.3], "water": [0.0]},
+      "023": {"coal_block": [0.95], "diamond_block": [2.2, 4.1, 5.05, 6.95], "hardened_clay": [3.15, 6.0, 8.0], "water": [0.0]},
+      "024": {"coal_block": [2.5], "quartz_block": [8.65], "diamond_block": [1.25, 5.0, 7.0], "hardened_clay": [3.8], "water": [0.0]},
+      "034": {"coal_block": [2.5], "diamond_block": [1.25, 5.2, 6.4, 8.55], "hardened_clay": [4.2, 7.6], "water": [0.0]},
+      "123": {"coal_block": [1.0], "gold_block": [6.1], "diamond_block": [2.25, 3.5], "hardened_clay": [7.15], "water": [0.0]},
+      "124": {"coal_block": [2.5], "gold_block": [6.4], "diamond_block": [1.25, 3.75], "hardened_clay": [7.45, 8.4], "water": [0.0]},
+      "134": {"coal_block": [2.5], "gold_block": [7.25], "diamond_block": [1.25, 3.9], "water": [0.0]},
+      "234": {"coal_block": [2.5], "diamond_block": [1.25, 4.15], "hardened_clay": [7.8], "water": [0.0]}
+    },
+    "3": {
+      "012": {"coal_block": [0.8, 2.35], "gold_block": [1.45], "quartz_block": [4.75], "emerald_block": [6.55, 7.85, 8.65], "hardened_clay": [7.2], "water": [0.0]},
+      "013": {"coal_block": [0.8, 2.1], "gold_block": [1.45], "emerald_block": [3.4, 8.1], "hardened_clay": [4.25], "water": [0.0]},
+      "014": {"coal_block": [0.8, 2.3], "gold_block": [1.45], "emerald_block": [3.95, 7.85, 8.65], "hardened_clay": [4.85], "water": [0.0]},
+      "023": {"coal_block": [0.8, 2.15], "gold_block": [1.45], "quartz_block": [4.9], "emerald_block": [3.35], "hardened_clay": [9.4], "water": [0.0]},
+      "024": {"coal_block": [0.8, 2.5, 6.55, 8.1], "gold_block": [1.45], "emerald_block": [4.9], "hardened_clay": [5.6], "water": [0.0]},
+      "034": {"coal_block": [0.8, 4.0], "gold_block": [1.45], "emerald_block": [2.4, 7.05, 7.9], "hardened_clay": [3.05], "water": [0.0]},
+      "123": {"coal_block": [0.8, 2.1], "gold_block": [1.45], "quartz_block": [3.35], "hardened_clay": [9.4], "water": [0.0]},
+      "124": {"gold_block": [2.75], "quartz_block": [2.1], "emerald_block": [1.05, 8.4], "hardened_clay": [3.8, 4.55, 9.1], "water": [0.0]},
+      "134": {"coal_block": [0.8, 4.0], "gold_block": [1.45], "emerald_block": [2.4, 8.3], "hardened_clay": [3.05], "water": [0.0]}
+    }
+  },
+  "t1": {
+    "0": {
+      "013": {"coal_block": [1.0], "gold_block": [6.95], "diamond_block": [2.15, 4.05, 5.15, 7.9], "hardened_clay": [3.15, 6.0], "water": [0.0]},
+      "014": {"coal_block": [2.5], "diamond_block": [1.3, 3.75, 4.85], "emerald_block": [7.8], "hardened_clay": [5.7, 6.85], "water": [0.0]},
+      "023": {"coal_block": [0.75], "diamond_block": [2.35, 4.05, 4.95, 6.8], "hardened_clay": [3.2, 5.95, 7.65], "water": [0.0]},
+      "024": {"coal_block": [2.35], "diamond_block": [1.1, 4.15, 4.8, 5.45, 6.55], "hardened_clay": [3.3], "water": [0.0]},
+      "034": {"coal_block": [2.3], "diamond_block": [1.1, 4.9, 6.2, 8.85], "hardened_clay": [3.75, 7.35], "water": [0.0]},
+      "123": {"coal_block": [1.05], "gold_block": [6.05], "diamond_block": [2.15, 2.8], "hardened_clay": [7.0], "water": [0.0]},
+      "124": {"coal_block": [2.3], "gold_block": [6.35], "quartz_block": [8.4], "diamond_block": [1.1, 3.7], "hardened_clay": [7.3], "water": [0.0]},
+      "134": {"coal_block": [2.3], "gold_block": [6.9], "diamond_block": [1.2, 3.4], "water": [0.0]},
+      "234": {"coal_block": [2.3], "diamond_block": [1.1, 3.45], "hardened_clay": [7.75], "water": [0.0]}
+    },
+    "3": {
+      "013": {"coal_block": [0.75, 2.05], "gold_block": [1.4], "emerald_block": [3.1, 7.8], "hardened_clay": [3.95], "water": [0.0]},
+      "034": {"coal_block": [0.75, 2.1], "gold_block": [1.45], "emerald_block": [3.1, 7.8, 8.4], "hardened_clay": [4.05], "water": [0.0]},
+      "123": {"coal_block": [0.75, 2.05], "gold_block": [1.4], "quartz_block": [4.5, 7.6], "emerald_block": [3.55, 6.5], "hardened_clay": [2.9, 5.6, 8.7], "water": [0.0]},
+      "124": {"gold_block": [1.8], "quartz_block": [2.45], "emerald_block": [0.95, 8.35], "hardened_clay": [3.6, 4.1, 9.05], "water": [0.0]},
+      "134": {"coal_block": [0.75, 3.75], "gold_block": [1.4], "emerald_block": [2.25, 8.3], "hardened_clay": [2.9], "water": [0.0]}
+    }
+  },
+  "t0": {
+    "0": {
+      "013": {"coal_block": [1.25], "gold_block": [6.75], "diamond_block": [2.4, 4.0, 5.05, 7.7], "hardened_clay": [3.15, 5.8], "water": [0.0]},
+      "014": {"coal_block": [2.25, 7.9], "gold_block": [7.25], "diamond_block": [3.15, 4.75, 5.55], "hardened_clay": [3.9, 6.35], "water": [0.0]},
+      "023": {"coal_block": [1.0], "diamond_block": [2.0, 4.0, 4.8, 6.6], "hardened_clay": [3.0, 5.7, 7.35], "water": [0.0]},
+      "024": {"coal_block": [2.25], "diamond_block": [3.15, 4.75, 5.6], "hardened_clay": [3.95, 6.35, 7.3], "water": [0.0]},
+      "034": {"coal_block": [2.25], "diamond_block": [1.15, 4.75, 6.05, 8.1], "hardened_clay": [3.9, 7.15], "water": [0.0]},
+      "124": {"coal_block": [2.25], "gold_block": [6.25], "quartz_block": [8.45], "diamond_block": [0.95, 3.9], "hardened_clay": [7.05], "water": [0.0]},
+      "134": {"coal_block": [2.25], "gold_block": [6.85], "diamond_block": [1.2, 3.35], "water": [0.0]},
+      "234": {"coal_block": [2.25], "diamond_block": [1.25, 4.2], "hardened_clay": [7.65], "water": [0.0]}
+    },
+    "3": {
+      "013": {"coal_block": [1.45, 2.25], "gold_block": [0.8], "emerald_block": [3.05, 7.75], "hardened_clay": [3.95], "water": [0.0]},
+      "024": {"coal_block": [0.8, 2.1], "gold_block": [1.45], "quartz_block": [4.95], "emerald_block": [2.9], "hardened_clay": [3.55, 4.05, 5.85], "water": [0.0]},
+      "034": {"coal_block": [1.45, 1.95], "gold_block": [0.8], "emerald_block": [2.75, 7.45, 7.95], "hardened_clay": [3.55], "water": [0.0]},
+      "123": {"coal_block": [0.7, 2.0], "gold_block": [1.35], "quartz_block": [4.9, 6.65], "emerald_block": [2.8, 5.7], "hardened_clay": [3.45, 4.0, 7.55], "water": [0.0]},
+      "124": {"coal_block": [1.45, 3.05], "gold_block": [0.8], "quartz_block": [5.45], "emerald_block": [2.25, 8.25], "hardened_clay": [3.9, 4.55, 7.15], "water": [0.0]},
+      "134": {"gold_block": [0.95], "quartz_block": [2.0, 5.95], "emerald_block": [2.85, 6.95, 7.55, 8.25], "hardened_clay": [3.5], "water": [0.0]}
+    }
   }
 }

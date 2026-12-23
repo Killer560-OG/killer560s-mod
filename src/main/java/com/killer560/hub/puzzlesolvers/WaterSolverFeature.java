@@ -23,6 +23,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.FutureTask;
 import com.killer560.hub.compat.McRender;
 import com.killer560.hub.puzzlesolvers.WaterBoards.IdentifierMarker;
 import com.killer560.hub.puzzlesolvers.WaterBoards.LeverBlock;
@@ -78,6 +79,12 @@ public final class WaterSolverFeature {
         WaterBoardLive board = live;
         if (board != null && step > 0 && client.level != null && patternIdentifier != -1 && inBoardRoom()) {
             board.observe(client.level, serverTicks, serverTicks - lastAnyClickTick < CLICK_SETTLE_TICKS);
+            if (gateAwaited && board.gateMovedAt == serverTicks) {
+                gateAwaited = false;
+                int lag = (int) Math.min(MAX_GATE_LAG, serverTicks - lastAnyClickTick);
+                gateLag = Math.min(lag, lastGateLag);
+                lastGateLag = lag;
+            }
         }
         planTick(client);
     }
@@ -188,11 +195,12 @@ public final class WaterSolverFeature {
         }
 
         WaterBoardLive board = WaterBoardLive.read(level, clayAndRotation);
+        int tolerance = tolerance();
         Map<String, List<Double>> leverTimes = null;
         int margin = DEFAULT_MARGIN;
         planShut = -1;
         if (board == null) {
-            leverTimes = WaterBoards.bundledSolution(optimized(), identifier, slots);
+            leverTimes = WaterBoards.solution(optimized(), tolerance, identifier, slots);
             if (leverTimes == null) {
                 LOG.scan("nosol " + identifier + " " + slots, "solution failed: board " + identifier + " slots "
                         + slots + " optimizedPath=" + optimized()
@@ -205,13 +213,15 @@ public final class WaterSolverFeature {
             if ((board.gateMask() & 1 << LeverBlock.WATER.ordinal()) == 0) {
                 WaterFlowModel model = board.model();
                 int shut = planShut = shutDoors(level, clayAndRotation);
-                WaterReplanner planner = new WaterReplanner(board.outlets, WaterBoardLive.GATE_DELAY, leverGaps(), Long.MAX_VALUE);
-                for (int k = 0; k < 2 && leverTimes == null; k++) {
-                    boolean set = optimized() == (k == 0);
-                    Map<LeverBlock, List<Double>> byLever = WaterBoards.bundledSolutionByLever(set, identifier, slots);
-                    int m = byLever == null ? -1 : planner.margin(model, shut, stillSeed(byLever, leverGaps()));
-                    if (m >= KEEP_MARGIN) {
-                        leverTimes = WaterBoards.bundledSolution(set, identifier, slots);
+                boolean widest = tolerance == WaterReplanner.WIDEST;
+                int[][] gap = leverGaps(tolerance);
+                WaterReplanner planner = new WaterReplanner(board.outlets, WaterBoardLive.GATE_DELAY, gap, Long.MAX_VALUE, () -> false, false, tolerance);
+                for (int k = 0; k < (widest ? 2 : 1) && leverTimes == null; k++) {
+                    Map<String, List<Double>> times = widest ? WaterBoards.bundledSolution(optimized() == (k == 0), identifier, slots)
+                            : WaterBoards.fastSolution(tolerance, identifier, slots);
+                    int m = times == null ? -1 : planner.margin(model, shut, stillSeed(WaterBoards.byLever(times), gap));
+                    if (m >= (widest ? KEEP_MARGIN : tolerance)) {
+                        leverTimes = times;
                         margin = m;
                     }
                 }
@@ -223,7 +233,7 @@ public final class WaterSolverFeature {
         planMargin = margin;
         live = board;
         patternIdentifier = identifier;
-        LOGGER.info("[WaterSolver] board {} wool slots {} optimizedPath={} -> {}", identifier, slots, optimized(),
+        LOGGER.info("[WaterSolver] board {} wool slots {} optimizedPath={} tolerance={} -> {}", identifier, slots, optimized(), tolerance,
                 solutions.isEmpty() ? "solving it as it stands" : "bundled lever times " + solutions + ", each may be " + margin + " ticks off");
         if (solutions.isEmpty()) askReplan(FIRST);
     }
@@ -328,6 +338,7 @@ public final class WaterSolverFeature {
         for (LeverBlock lever : LeverBlock.values()) {
             if (!leverRealPos(lever).equals(clicked)) continue;
             lastAnyClickTick = serverTicks;
+            gateAwaited = !gateAwaited;
             String name = lever.name().toLowerCase(Locale.ROOT);
             List<Double> times = solutions.get(lever);
             boolean planned = times != null && lever.clicked < times.size();
@@ -573,6 +584,8 @@ public final class WaterSolverFeature {
         planMargin = DEFAULT_MARGIN;
         lateReplans = 0;
         slowSearches = 0;
+        lostLooks = 0;
+        lostShut = -1;
         emptyPlans = 0;
         retryAt = 0;
     }
@@ -588,6 +601,11 @@ public final class WaterSolverFeature {
         return WaterSolverConfig.getInstance().isOptimizedPath();
     }
 
+    /** Ticks a timed click may be off in the solutions wanted: his Timing Precision while Optimized Solutions is on. */
+    public static int tolerance() {
+        return optimized() ? WaterSolverConfig.getInstance().getPrecisionTicks() : WaterReplanner.WIDEST;
+    }
+
     /** The sim built a fresh board in the same world: a read taken before its blocks arrive is not this board. */
     public static void forgetBoard() {
         rebuiltHold = REBUILT_HOLD_TICKS;
@@ -601,6 +619,15 @@ public final class WaterSolverFeature {
     private static long lastAnyClickTick = Long.MIN_VALUE / 2;
     /** No board read is taken to plan from this soon after a click: the gate is still moving. */
     private static final int CLICK_SETTLE_TICKS = 4;
+    /**
+     * Ticks from a click to its gate moving here, the way to the server and back: the lower of the last two seen, so one
+     * late read does not count. The clicks of a plan for running water are shown this much before the gate has to move.
+     */
+    private static int gateLag = 1;
+    private static final int MAX_GATE_LAG = 20;
+    private static int lastGateLag = MAX_GATE_LAG;
+    /** A click was made and its gate has not moved yet; off when a second click came before it did. */
+    private static boolean gateAwaited;
     /** Ticks from new clicks for running water showing to the first of them for Auto Water Board, and what each overdue plan in a row adds for everyone. */
     private static final int REACTION_TICKS = 15;
     /** How long a search for new clicks may take, and the one made when the board is first read. */
@@ -610,6 +637,13 @@ public final class WaterSolverFeature {
     private static final int REPLAN_MISMATCH = 4;
     /** Ticks with no water moving and no click before a board with a door shut and no clicks left is solved again. */
     private static final int SETTLED_TICKS = 15;
+    /** Under the widest tolerance, ticks between two looks whether the clicks left still finish the board, and how many in a row have to say no. */
+    private static final int LOOK_TICKS = 5;
+    private static final int LOST_LOOKS = 5;
+    private static long nextLook;
+    private static int lostLooks;
+    /** The doors shut when the looks last had the board solved again, -1 once one has moved since. */
+    private static int lostShut = -1;
     /** Ticks a click may be off its time until the plan's own margin is known. */
     private static final int DEFAULT_MARGIN = 6;
     /** Bundled clicks are shown when every timed one may be this many ticks early or late; under it chat names the tight click. */
@@ -644,7 +678,8 @@ public final class WaterSolverFeature {
     private static long retryAt;
     private static int emptyPlans;
     private static volatile Replan replanResult;
-    private static int[][] gaps;
+    /** {@link #leverGaps} by tolerance. */
+    private static final int[][][] GAPS = new int[WaterReplanner.WIDEST + 1][][];
 
     /** A search result: the board read it came from, the doors shut and gates open then, and whether the board was still. */
     private record Replan(int job, long base, WaterReplanner.Plan plan, int shut, int gates, boolean still, WaterReplanner planner, WaterFlowModel model) {
@@ -692,6 +727,32 @@ public final class WaterSolverFeature {
         return mask;
     }
 
+    /**
+     * Whether the clicks left no longer finish the board. With a tolerance of a few ticks a click made on time here can still
+     * reach the server too late, and else that shows only once the water has settled. One read can be off, so several looks in a
+     * row have to say so. With the same doors shut as the last time the water has to settle first: doors that do not follow it
+     * would have the board solved again without end.
+     */
+    private static boolean lost(WaterBoardLive board, Level level, int[] cr) {
+        int tolerance = tolerance();
+        if (tolerance == WaterReplanner.WIDEST || openedWaterTick == -1 || serverTicks < nextLook) return false;
+        nextLook = serverTicks + LOOK_TICKS;
+        long clicked = serverTicks - lastAnyClickTick;
+        int shut = shutDoors(level, cr);
+        if (shut < 0 || shut == lostShut || !board.steady() || clicked <= (gateAwaited ? MAX_GATE_LAG : Math.max(CLICK_SETTLE_TICKS, gateLag))) return false;
+        lostShut = -1;
+        int[][] gap = leverGaps(tolerance);
+        List<List<WaterReplanner.Click>> left = carriedSeeds(board.readTick(), 1, gap, 0);
+        List<WaterReplanner.Click> clicks = left.isEmpty() ? List.of() : left.get(0);
+        if (!clicks.isEmpty() && clicks.get(0).tick() <= gateLag) return false; // due: how late it comes decides
+        boolean lost = new WaterReplanner(board.outlets, WaterBoardLive.GATE_DELAY, gap, Long.MAX_VALUE).lost(board.model(), shut, clicks);
+        lostLooks = lost ? lostLooks + 1 : 0;
+        if (lostLooks < LOST_LOOKS) return false;
+        lostLooks = 0;
+        lostShut = shut;
+        return true;
+    }
+
     /** Notices a board that needs solving again, and starts, waits for and shows its search. */
     private static void planTick(Minecraft client) {
         WaterBoardLive board = live;
@@ -713,12 +774,13 @@ public final class WaterSolverFeature {
                     fresh = shut == planShut;
                 }
             }
+            if (why == null && lost(board, level, cr)) why = "the clicks left no longer finish the board";
             if (why == null) return;
             if (why.endsWith(OVERDUE)) lateReplans++;
             askReplan(why);
         }
         if (!replanStarted) {
-            if (serverTicks - lastAnyClickTick >= CLICK_SETTLE_TICKS && board.readTick() >= 0) startReplan(level, cr, board);
+            if (serverTicks - lastAnyClickTick >= Math.max(CLICK_SETTLE_TICKS, gateLag + 1) && board.readTick() >= 0) startReplan(level, cr, board);
             return;
         }
         Replan r = replanResult;
@@ -732,7 +794,7 @@ public final class WaterSolverFeature {
             return;
         }
         boolean clicked = lastAnyClickTick >= r.base();
-        boolean slow = plan.timedFrom() == 0 && !plan.clicks().isEmpty() && r.base() + plan.clicks().get(0).tick() - serverTicks < reaction();
+        boolean slow = plan.timedFrom() == 0 && !plan.clicks().isEmpty() && r.base() + plan.clicks().get(0).tick() - gateLag - serverTicks < reaction();
         // The doors may have moved since the read, as long as it is the way the search saw the water move them. A gate that moved with
         // no click since is one whose click reached the server late.
         if (!r.planner().doorsAt(r.model(), r.shut(), serverTicks - r.base(), shut) || r.still() && (board.gateMask() & 1 << LeverBlock.WATER.ordinal()) != 0
@@ -775,20 +837,21 @@ public final class WaterSolverFeature {
         boolean still = !model.busy() && (gates & 1 << LeverBlock.WATER.ordinal()) == 0;
         boolean first = replanWhy == FIRST;
         boolean moving = model.busy();
-        int[][] gap = leverGaps();
+        int tolerance = tolerance();
+        int[][] gap = leverGaps(tolerance);
         long budget = (long) (first ? FIRST_BUDGET_MS : BUDGET_MS) * (1 + Math.min(3, emptyPlans));
         // Running water: the clicks show when the search ends, and the first of them is due his reaction time after that.
-        long lead = moving ? budget / 50 + 1 + reaction() + (long) slowSearches * SLOW_TICKS : 10;
+        long lead = moving ? budget / 50 + 1 + reaction() + (long) slowSearches * SLOW_TICKS + gateLag : 10;
         List<List<WaterReplanner.Click>> seeds = new ArrayList<>();
         if (!still) {
-            seeds = carriedSeeds(base, lead, gap);
-        } else if (first && boardSlots != null) {
-            for (boolean set : new boolean[]{true, false}) {
-                Map<LeverBlock, List<Double>> bundled = WaterBoards.bundledSolutionByLever(set, patternIdentifier, boardSlots);
-                if (bundled != null) seeds.add(stillSeed(bundled, gap));
-            }
+            seeds = carriedSeeds(base, lead, gap, 200);
+        } else if (first) {
+            seeds = bundledSeeds(gap);
         }
         List<List<WaterReplanner.Click>> tried = seeds;
+        // Both searches have a time limit: a tighter one may miss what the widest finds, and must not give a slower board than it.
+        int[][] wideGap = leverGaps(WaterReplanner.WIDEST);
+        List<List<WaterReplanner.Click>> wideTried = first && still && tolerance < WaterReplanner.WIDEST ? bundledSeeds(wideGap) : null;
         int job = ++replanJob;
         replanResult = null;
         replanStarted = true;
@@ -797,18 +860,36 @@ public final class WaterSolverFeature {
                 still ? "still" : "water running", anew ? ", the water let in anew" : "", first ? "" : ", board:" + System.lineSeparator() + board.dump(base));
         WaterBoardLive.submit(() -> {
             if (replanJob != job) return;
-            WaterReplanner planner = new WaterReplanner(board.outlets, WaterBoardLive.GATE_DELAY, gap, System.nanoTime() + budget * 1_000_000L,
-                    () -> replanJob != job, anew);
+            long deadline = System.nanoTime() + budget * 1_000_000L;
+            WaterReplanner planner = new WaterReplanner(board.outlets, WaterBoardLive.GATE_DELAY, gap, deadline, () -> replanJob != job, anew, tolerance);
             WaterReplanner.Plan plan = WaterReplanner.NONE;
+            String widest = "";
             try {
+                FutureTask<WaterReplanner.Plan> wide = wideTried == null ? null : WaterBoardLive.beside(() -> new WaterReplanner(board.outlets,
+                        WaterBoardLive.GATE_DELAY, wideGap, deadline, () -> replanJob != job, anew, WaterReplanner.WIDEST).plan(model, shut, lead, wideTried));
                 plan = planner.plan(model, shut, lead, tried);
-            } catch (RuntimeException e) {
+                if (wide != null) {
+                    widest = " (tolerance " + tolerance + ": " + plan.done() + ", the widest: " + wide.get().done() + ")";
+                    plan = planner.orBetter(plan, wide.get().clicks());
+                }
+            } catch (Exception e) {
                 LOGGER.warn("[WaterSolver] plan {} failed", job, e);
             }
-            LOGGER.info("[WaterSolver] plan {}: search {} clicks, done in {} ticks, margin {}", job, plan.clicks().size(), plan.done(),
-                    plan.margin());
+            LOGGER.info("[WaterSolver] plan {}: search {} clicks, done in {} ticks, margin {}{}", job, plan.clicks().size(), plan.done(),
+                    plan.margin(), widest);
             replanResult = new Replan(job, base, plan, shut, gates, still, planner, model);
         });
+    }
+
+    /** The board's two bundled sets, faster or not, as plans on a still board. */
+    private static List<List<WaterReplanner.Click>> bundledSeeds(int[][] gap) {
+        List<List<WaterReplanner.Click>> seeds = new ArrayList<>();
+        if (boardSlots == null) return seeds;
+        for (boolean set : new boolean[]{true, false}) {
+            Map<LeverBlock, List<Double>> bundled = WaterBoards.byLever(WaterBoards.bundledSolution(set, patternIdentifier, boardSlots));
+            if (bundled != null) seeds.add(stillSeed(bundled, gap));
+        }
+        return seeds;
     }
 
     /** Clicks in the solver's own form (0.0: set before the water, then seconds from the water lever) as a plan on a still board. */
@@ -835,19 +916,19 @@ public final class WaterSolverFeature {
         return seed;
     }
 
-    /** The clicks still to go on the plan shown, each moved later by 0 to 10 s: the plan as it was, carried on late. */
-    private static List<List<WaterReplanner.Click>> carriedSeeds(long base, long lead, int[][] gap) {
+    /** The clicks still to go on the plan shown, each moved later by 0 to {@code latest} ticks: the plan as it was, carried on late. */
+    private static List<List<WaterReplanner.Click>> carriedSeeds(long base, long lead, int[][] gap, int latest) {
         List<Map.Entry<LeverBlock, Double>> rest = new ArrayList<>(remainingClicks());
         rest.sort((x, y) -> compareClick(x.getKey(), x.getValue(), y.getKey(), y.getValue()));
         List<List<WaterReplanner.Click>> seeds = new ArrayList<>();
         if (rest.isEmpty() || openedWaterTick == -1) return seeds;
-        for (int shift = 0; shift <= 200; shift += 5) {
+        for (int shift = 0; shift <= latest; shift += 5) {
             List<WaterReplanner.Click> seed = new ArrayList<>();
             long prevTick = Long.MIN_VALUE;
             int prevLever = -1;
             for (Map.Entry<LeverBlock, Double> e : rest) {
                 int lever = e.getKey().ordinal();
-                long t = e.getValue() == 0.0 ? lead : Math.max(lead, openedWaterTick + Math.round(e.getValue() * 20) - base + shift);
+                long t = e.getValue() == 0.0 ? lead : Math.max(lead, openedWaterTick + Math.round(e.getValue() * 20) + gateLag - base + shift);
                 if (prevLever >= 0) t = Math.max(t, prevTick + gap[prevLever][lever]);
                 seed.add(new WaterReplanner.Click(lever, t));
                 prevTick = t;
@@ -858,20 +939,25 @@ public final class WaterSolverFeature {
         return seeds;
     }
 
-    /** Least ticks between clicks of two levers: half a second, plus the walk past reach between them. */
-    private static int[][] leverGaps() {
-        if (gaps == null) {
+    /**
+     * Least ticks between clicks of two levers: half a second, plus the walk past reach between them. The lower the
+     * tolerance, the quicker the walk, down to half a tick a block. The bundled fast sets were made with the same numbers.
+     */
+    private static int[][] leverGaps(int tolerance) {
+        if (GAPS[tolerance] == null) {
             LeverBlock[] levers = LeverBlock.values();
             int[][] g = new int[levers.length][levers.length];
             for (LeverBlock a : levers) {
                 for (LeverBlock b : levers) {
                     double dist = Math.hypot(a.x - b.x, a.z - b.z);
-                    g[a.ordinal()][b.ordinal()] = 10 + 3 * (int) Math.ceil(Math.max(0, dist - 4));
+                    double usual = 3 * Math.ceil(Math.max(0, dist - 4));
+                    double quick = Math.ceil(dist / 2);
+                    g[a.ordinal()][b.ordinal()] = 10 + (int) Math.ceil(quick + (usual - quick) * tolerance / WaterReplanner.WIDEST);
                 }
             }
-            gaps = g;
+            GAPS[tolerance] = g;
         }
-        return gaps;
+        return GAPS[tolerance];
     }
 
     /**
@@ -902,22 +988,24 @@ public final class WaterSolverFeature {
         } else {
             anchor = LeverBlock.WATER;
             openedWaterTick = r.base();
+            zero = gateLag;
         }
         for (int k = from; k < clicks.size(); k++) {
             solutions.computeIfAbsent(levers[clicks.get(k).lever()], x -> new ArrayList<>()).add(Math.max(1, clicks.get(k).tick() - zero) / 20.0);
         }
         remainingCache = null;
-        planMargin = Math.max(2, plan.margin());
+        planMargin = Math.max(Math.min(2, r.planner().tolerance), plan.margin());
         planShut = r.shut();
         fresh = false;
         slowSearches = 0;
+        lostLooks = 0;
         planSerial++;
         lastPlan = clicks.size() + " clicks, done in " + plan.done() + " ticks, margin " + plan.margin();
-        String tight = plan.margin() < KEEP_MARGIN && plan.tight() >= 0
+        String tight = plan.margin() < Math.min(KEEP_MARGIN, r.planner().tolerance) && plan.tight() >= 0
                 ? levers[clicks.get(plan.tight()).lever()].name().toLowerCase(Locale.ROOT) : null;
         LOGGER.info("[WaterSolver] plan {}: {} - new clicks {} (done at +{} ticks, each may be {} ticks off{}{}) -> {}", r.job(), why, clicks,
                 plan.done(), plan.margin(), tight == null ? "" : ", tight: " + tight,
-                from > 0 ? "" : ", first click in " + (r.base() + clicks.get(0).tick() - serverTicks) + " ticks", solutions);
+                from > 0 ? "" : ", first click in " + (r.base() + clicks.get(0).tick() - gateLag - serverTicks) + " ticks, a gate moves " + gateLag + " after its click", solutions);
         if (tight != null) {
             com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.text("The " + tight + " click is tight: within "
                     + String.format(Locale.ROOT, "%.1fs", planMargin / 20f) + " of its time."));

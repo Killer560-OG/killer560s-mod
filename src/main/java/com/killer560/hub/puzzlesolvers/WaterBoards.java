@@ -124,10 +124,27 @@ public final class WaterBoards {
                 .get(extendedSlots);
     }
 
-    /** {@link #bundledSolution} keyed by the lever enum rather than the file's strings. */
-    public static Map<LeverBlock, List<Double>> bundledSolutionByLever(boolean optimizedPath, int identifier,
-                                                                      String extendedSlots) {
-        Map<String, List<Double>> raw = bundledSolution(optimizedPath, identifier, extendedSlots);
+    /**
+     * The fastest bundled timings whose every timed click may be {@code tolerance} ticks early or late; null at the widest
+     * tolerance and for a board whose layout they were not worked out for. A step no faster than the next wider one is not
+     * in the file.
+     */
+    public static Map<String, List<Double>> fastSolution(int tolerance, int identifier, String extendedSlots) {
+        Map<String, List<Double>> times = null;
+        for (int t = tolerance; times == null && SOLUTIONS.containsKey("t" + t); t++) {
+            times = SOLUTIONS.get("t" + t).getOrDefault(String.valueOf(identifier), Map.of()).get(extendedSlots);
+        }
+        return times;
+    }
+
+    /** What is shown on a board whose water cannot be read: the fastest set for the tolerance, else the one of the switch. */
+    static Map<String, List<Double>> solution(boolean optimizedPath, int tolerance, int identifier, String extendedSlots) {
+        Map<String, List<Double>> fast = fastSolution(tolerance, identifier, extendedSlots);
+        return fast != null ? fast : bundledSolution(optimizedPath, identifier, extendedSlots);
+    }
+
+    /** A set keyed by the lever enum rather than the file's strings; null for none. */
+    static Map<LeverBlock, List<Double>> byLever(Map<String, List<Double>> raw) {
         if (raw == null) return null;
         Map<LeverBlock, List<Double>> out = new EnumMap<>(LeverBlock.class);
         for (Map.Entry<String, List<Double>> entry : raw.entrySet()) {
@@ -140,9 +157,9 @@ public final class WaterBoards {
     }
 
     /** The solver's own click ORDER for one board: every remaining click, soonest first (the solver's own sort). */
-    public static List<Map.Entry<LeverBlock, Double>> bundledClickOrder(boolean optimizedPath, int identifier,
+    public static List<Map.Entry<LeverBlock, Double>> bundledClickOrder(boolean optimizedPath, int tolerance, int identifier,
                                                                        String extendedSlots) {
-        Map<LeverBlock, List<Double>> byLever = bundledSolutionByLever(optimizedPath, identifier, extendedSlots);
+        Map<LeverBlock, List<Double>> byLever = byLever(solution(optimizedPath, tolerance, identifier, extendedSlots));
         if (byLever == null) return null;
         List<Map.Entry<LeverBlock, Double>> flat = new ArrayList<>();
         for (Map.Entry<LeverBlock, List<Double>> entry : byLever.entrySet()) {

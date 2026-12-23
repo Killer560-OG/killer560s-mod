@@ -11,13 +11,22 @@ import java.util.TreeSet;
 
 /**
  * The relay room for a party ({@link Mode#PARTY}) or a lobby ({@link Mode#LOBBY}), derived from client state so every
- * member computes the same hash and the relay only sees the hash. There is no global room and no fallback:
- * {@link #current} returns null when the room cannot be computed, and callers stay disconnected
- * ({@link RelayClient.State#NO_ROOM}). Hashes are cut to 32 hex characters to fit the relay's 64-character room limit.
+ * member computes the same hash. A party's names are public, so its hash is no key: the relay is also shown the names
+ * ({@link #shownNames}) and lets only the players on them in. There is no global room and no fallback: {@link #current}
+ * returns null when the room cannot be computed, and callers stay disconnected ({@link RelayClient.State#NO_ROOM}).
+ * Hashes are cut to 32 hex characters to fit the relay's 64-character room limit.
  */
 public final class RelayRoom {
 
     static final int HEX_LENGTH = 32;
+    /** The relay takes no longer list. */
+    private static final int MAX_NAMES = 100;
+
+    /** The last party room, and the names its id is the hash of. */
+    private static volatile Party party = new Party("", "");
+
+    private record Party(String room, String names) {
+    }
 
     private RelayRoom() {
     }
@@ -42,8 +51,24 @@ public final class RelayRoom {
             }
         }
         if (names.size() < 2) return null;
-        String hash = sha256Hex(String.join(",", names));
-        return hash == null ? null : "party:" + hash.substring(0, HEX_LENGTH);
+        String list = String.join(",", names);
+        if (!list.equals(party.names)) {
+            String hash = sha256Hex(list);
+            if (hash == null) return null;
+            party = new Party("party:" + hash.substring(0, HEX_LENGTH), list);
+        }
+        return party.room;
+    }
+
+    /**
+     * The names {@code room} is the hash of, for the relay's check that the signed-in account is one of them. Null when
+     * they would not pass it: no party room, too many names, or the server knows this player by another name (a nick).
+     */
+    static String shownNames(String room) {
+        Party shown = party;
+        List<String> names = List.of(shown.names.split(","));
+        String account = Minecraft.getInstance().getUser().getName().toLowerCase(Locale.ROOT);
+        return room.equals(shown.room) && names.size() <= MAX_NAMES && names.contains(account) ? shown.names : null;
     }
 
     static String sha256Hex(String input) {

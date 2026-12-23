@@ -26,6 +26,11 @@ paths:
   /profit was empty in 26.3 Mod Only Test (2026-11-01). The store moved to `%USERPROFILE%\.killer560smod\shared` (not
   virtualized); the mod folds a real %APPDATA% store into it once. Never put data a game must read under a new %APPDATA% folder
   from an agent tool; existing folders (PrismLauncher) are written in place.
+- A party room's id is a hash of public names, so it is no key. `RelayClient.connect` shows the relay the names it hashed
+  (header `x-room-names`, party rooms only, `RelayRoom.shownNames`) and the relay lets in only who is on them (relay PROTOCOL.md
+  "Who gets into a party room"). A 403, a 426 or close code 4003 means stay out until the party changes, never a retry loop. A
+  new kind of room whose id others can work out needs a proof too. testkit 1222-hx-partyroom-*; its FakeRelay skips `connect()`,
+  so test a header or a refusal against `FakeWebSocketServer`.
 - Whether the relay connects, and to which room, is decided in ONE place, `ModChatFeature.onTick`. A feature that sends or
   reads relay `data` must be named there, or nothing connects for it: Song Tag never was, so no song was ever shared with
   Mod Chat off and no party (fixed 2026-11-01, lobby room; testkit 2866/2867). Testing the receiver by feeding it packets

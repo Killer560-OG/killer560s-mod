@@ -58,6 +58,9 @@ public final class SimHost {
         /** The Water Board solver's Optimized Path setting. */
         default boolean waterOptimizedPath() { return false; }
 
+        /** Ticks a timed click may be off in the Water Board solutions shown (Timing Precision). */
+        default int waterTolerance() { return Integer.MAX_VALUE; }
+
         default void waterForgetBoard() { }
 
         /** Creeper Beams "Hide Completed Beams" for this joined pair. */

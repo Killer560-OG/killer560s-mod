@@ -12,8 +12,10 @@ import net.minecraft.world.level.material.FluidState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 
 /**
  * The Water Board's water plane as the client sees it (relative z 26, x 4..28, y 58..83), read every server tick while a
@@ -43,10 +45,13 @@ final class WaterBoardLive {
     private final boolean[] falling = new boolean[W * H];
     private final boolean[] source = new boolean[W * H];
     private final long[] changed = new long[W * H];
-    private final boolean[] gateCell = new boolean[W * H];
+    /** Whether a cell last changed by its gate moving, not by the water. */
+    private final boolean[] byGate = new boolean[W * H];
     private long readTick = -1;
     /** The last read more than two ticks after the one before it: what it saw change may have changed that much earlier. */
     private long hitch;
+    /** The tick a gate was last seen moving. */
+    long gateMovedAt = -1;
 
     /** The model at the check tick minus one, the check tick and plus one. */
     private WaterFlowModel[] predicted;
@@ -92,7 +97,6 @@ final class WaterBoardLive {
         if (found == 0) return null;
         for (int i = 0; i < live.gates.length; i++) {
             live.gates[i] = cells.get(i).stream().mapToInt(Integer::intValue).toArray();
-            for (int c : live.gates[i]) live.gateCell[c] = true;
         }
         for (WaterBoards.WoolColor c : WaterBoards.WoolColor.values()) live.outlets[c.ordinal()] = c.outletX - X0;
         java.util.Arrays.fill(live.changed, Long.MIN_VALUE / 2);
@@ -125,7 +129,8 @@ final class WaterBoardLive {
                 }
                 if (k != kind[i] || amt != amount[i] || fall != falling[i] || src != source[i]) {
                     if (!first) changed[i] = tick;
-                    gateMoved |= gateCell[i] && (k == WaterFlowModel.SOLID) != (kind[i] == WaterFlowModel.SOLID);
+                    byGate[i] = (k == WaterFlowModel.SOLID) != (kind[i] == WaterFlowModel.SOLID);
+                    gateMoved |= byGate[i];
                     kind[i] = k;
                     amount[i] = (byte) amt;
                     falling[i] = fall;
@@ -133,6 +138,7 @@ final class WaterBoardLive {
                 }
             }
         }
+        if (gateMoved) gateMovedAt = tick;
         if (clicked || gateMoved) { // on a slow connection the gate moves long after its click
             predicted = null;
         } else if (predicted != null && tick >= predictedAt) {
@@ -171,10 +177,10 @@ final class WaterBoardLive {
         }
     }
 
-    /** Whether the board still moves: some cell changed in the last few ticks. */
-    boolean settled(long tick) {
-        for (long c : changed) if (c > tick - 2 * FLUID_DELAY) return false;
-        return true;
+    /** Whether the last read can be judged: none was missed just before it, and no outlet got wet so lately that its door may still have to move. */
+    boolean steady() {
+        for (int o : outlets) if (kind[o] == WaterFlowModel.WATER && readTick - changed[o] <= WaterReplanner.DOOR_TICKS) return false;
+        return readTick - hitch >= FLUID_DELAY;
     }
 
     /** The model of the board as last read, its clock 0 at that read; the fluid ticks still due are put back from when each cell changed. */
@@ -192,8 +198,7 @@ final class WaterBoardLive {
         for (int i = 0; i < kind.length; i++) if (changed[i] > readTick - FLUID_DELAY) recent.add(i);
         recent.sort(java.util.Comparator.comparingLong(i -> changed[i]));
         for (int i : recent) {
-            boolean gate = gateCell[i];
-            int due = (int) (changed[i] + (gate ? GATE_DELAY : FLUID_DELAY) - readTick);
+            int due = (int) (changed[i] + (byGate[i] ? GATE_DELAY : FLUID_DELAY) - readTick);
             if (due < 0) continue;
             due = Math.max(1, due); // due this tick: the read may not show it yet
             if (kind[i] == WaterFlowModel.WATER) m.schedule(i, due);
@@ -244,7 +249,7 @@ final class WaterBoardLive {
     private String pendingAt(long tick) {
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < changed.length; i++) {
-            if (changed[i] > tick - FLUID_DELAY) s.append(i % W).append(',').append(i / W).append(':').append(tick - changed[i]).append(gateCell[i] ? "g " : " ");
+            if (changed[i] > tick - FLUID_DELAY) s.append(i % W).append(',').append(i / W).append(':').append(tick - changed[i]).append(byGate[i] ? "g " : " ");
         }
         return s.toString();
     }
@@ -253,14 +258,21 @@ final class WaterBoardLive {
 
     /** Runs {@code job} on the planner thread (one daemon thread, made on first use). */
     static synchronized void submit(Runnable job) {
-        if (worker == null) {
-            worker = Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "killer560smod-water-planner");
-                t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
-                return t;
-            });
-        }
+        if (worker == null) worker = Executors.newSingleThreadExecutor(WaterBoardLive::thread);
         worker.submit(job);
+    }
+
+    /** Runs {@code job} at the same time as the planner thread's own, on a daemon thread that ends with it. */
+    static <T> FutureTask<T> beside(Callable<T> job) {
+        FutureTask<T> task = new FutureTask<>(job);
+        thread(task).start();
+        return task;
+    }
+
+    private static Thread thread(Runnable job) {
+        Thread t = new Thread(job, "killer560smod-water-planner");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
     }
 }

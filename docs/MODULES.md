@@ -561,7 +561,7 @@ phase moves the statement into its module):
 
 - `ether` (eye, ray, stand height, floor mirror and its drop): lib-movement's `TeleportUtils` and `LevelEtherGrid`, set
   by the sim module itself (`roomsim/SimEtherMath`; the sim requires lib-movement).
-- `solvers` (Quiz and Weirdos resets, Water Board's Optimized Path, active set and forget): the `puzzlesolvers` module.
+- `solvers` (Quiz and Weirdos resets, Water Board's Optimized Path, Timing Precision and forget): the `puzzlesolvers` module.
 - `map` (`drawLabels`, `doorColors`, `typePriority`) and `roomSpot` (the Interactive Map's room spot,
   `AutoClearUtils.roomOverride`): the map module.
 - `runs` (detail lines, current name): Run Summary. `architectDraft`: Architect's First Draft. `pillarGlass`: Diorite Glass.

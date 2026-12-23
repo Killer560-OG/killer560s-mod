@@ -58,6 +58,9 @@ final class FeatureSimHost {
         }
 
         @Override
+        public int waterTolerance() { return com.killer560.hub.puzzlesolvers.WaterSolverFeature.tolerance(); }
+
+        @Override
         public void waterForgetBoard() { com.killer560.hub.puzzlesolvers.WaterSolverFeature.forgetBoard(); }
 
         @Override

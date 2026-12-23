@@ -470,10 +470,10 @@ public final class PartyDataFeature {
             packetsRejected++;
             return;
         }
-        // The party room is a hash of the members' public names, so anyone who knows them can join it (security
-        // audit 2026-10-24). The relay's verified sender must also be on HIS team as this client knows it (Hypixel's
-        // party list or the dungeon tab list), or the packet is dropped. The relay's own "online" list is not used:
-        // it lists whoever joined the room, an intruder included.
+        // The relay lets only the players on the party's name list into its room, but until a member shows that list the
+        // room is open to anyone who knows the names. So the relay's verified sender must also be on HIS team as this
+        // client knows it (Hypixel's party list or the dungeon tab list), or the packet is dropped. The relay's own
+        // "online" list is not used: it lists whoever joined the room, an intruder included.
         // Without the Party Commands module only the party list counts.
         if (!(com.killer560.hub.modules.Modules.installed("partycommands")
                 ? com.killer560.hub.partycommands.PartyCommandsFeature.isTeammate(from)
