@@ -213,6 +213,10 @@ final class BazaarFlipAutopilot {
         purseSettleUntilMs = 0L;
         limits = FlipAutopilot.Limits.defaults().withReserve(reserve).withMaxOrdersPerSession(orderCap)
                 .withMinCycleProfit(cfg.getMinProfitPerCycle());
+        int maxHold = com.killer560.hub.fliphub.FlipHubConfig.getInstance().getMaxHoldHours();
+        if (maxHold > 0) {
+            limits = limits.withCutLossDays(maxHold / 24.0); // Max Hold Time is also how long stock is held at cost
+        }
         // Every Skyblock item he already carries is his: never flipped, so no sale ever takes his own units.
         if (client.player != null) {
             for (int i = 0; i < 36; i++) {
@@ -252,6 +256,7 @@ final class BazaarFlipAutopilot {
         sale = null;
         endingWhy = null;
         holdings.clear();
+        owed.clear();
         costBasis.clear();
         boughtIds.clear();
         avoid.clear();
@@ -430,6 +435,7 @@ final class BazaarFlipAutopilot {
                 costBasis.put(e.productId(), avg + (trueEach - e.each()) * units / held);
                 estimatedCost.remove(e.productId());
             }
+            owe(e.productId(), b.units() - e.units(), trueEach); // bought, not yet arrived when the units were counted
             LOGGER.info("[BazaarFlip] Autopilot: Bought line for {} - {} each, not the quote's {} ({} still held)",
                     e.name(), trueEach, e.each(), held);
         }
@@ -644,8 +650,15 @@ final class BazaarFlipAutopilot {
             FlipAction next = followUp;
             followUp = null;
             followUpRelists = -1;
-            begin(next, now);
-            return;
+            // A relisted sell offer whose items went to the stash has nothing to list: decide afresh instead.
+            if (isSale(next) && holdings.getOrDefault(next.productId(), 0L) < 1) {
+                LOGGER.info("[BazaarFlip] Autopilot: dropped {} - nothing held to list", next);
+            } else if (!saleBlocked(client, next)) {
+                begin(next, now);
+                return;
+            } else {
+                return;
+            }
         }
         currentRelists = -1;
         boolean haveOurs = orders.stream().anyMatch(FlipOrder::ours) || !pending.isEmpty();
@@ -745,27 +758,71 @@ final class BazaarFlipAutopilot {
             return;
         }
         lastWaitWhy = "";
-        if (isSale(next) && client.player != null) {
-            String id = next.productId();
-            long have = carried(client, id);
-            long held = holdings.getOrDefault(id, 0L);
-            if (carriesProtected(client, id)) {
-                avoid.add(id);
-                forget(id);
-                ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "),
-                        ModChat.text("Item Protect protects one you carry."));
-                return;
-            }
-            if (have > held) {
-                // Sell Instantly, a Sell Offer and the NPC take every unit: never his own. Leave the stock with him.
-                avoid.add(id);
-                forget(id);
-                ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "), ModChat.text("you carry " + have
-                        + ", more than the " + held + " the autopilot bought. It is yours to sell now."));
-                return;
+        if (!saleBlocked(client, next)) {
+            begin(next, now);
+        }
+    }
+
+    /** Units a claim or an Insta Buy counted that had not reached the inventory, by product: adopted if they arrive. */
+    private static final Map<String, Owed> owed = new HashMap<>();
+
+    private record Owed(long units, double each) {
+    }
+
+    private static void owe(String id, long units, double each) {
+        if (id != null && units > 0) {
+            owed.merge(id, new Owed(units, each), (a, b) -> new Owed(a.units() + b.units(),
+                    (a.units() * a.each() + b.units() * b.each()) / (a.units() + b.units())));
+        }
+    }
+
+    /**
+     * True when the sale {@code next} must not start now: the books are put right with what is carried first (late
+     * units of a claim adopted, units that never arrived set aside), or the carried units are not all the session's.
+     */
+    private static boolean saleBlocked(Minecraft client, FlipAction next) {
+        if (!isSale(next) || client.player == null) {
+            return false;
+        }
+        String id = next.productId();
+        long have = carried(client, id);
+        long held = holdings.getOrDefault(id, 0L);
+        if (carriesProtected(client, id)) {
+            avoid.add(id);
+            forget(id);
+            ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "),
+                    ModChat.text("Item Protect protects one you carry."));
+            return true;
+        }
+        Owed late = owed.get(id);
+        if (have > held && late != null) {
+            long take = Math.min(have - held, late.units());
+            addHolding(id, take, late.each());
+            held += take;
+            if (late.units() > take) {
+                owed.put(id, new Owed(late.units() - take, late.each()));
+            } else {
+                owed.remove(id);
             }
         }
-        begin(next, now);
+        if (have > held) {
+            // Sell Instantly, a Sell Offer and the NPC take every unit: never his own. Leave the stock with him.
+            avoid.add(id);
+            forget(id);
+            ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "), ModChat.text("you carry " + have
+                    + ", more than the " + held + " the autopilot bought. It is yours to sell now."));
+            return true;
+        }
+        if (have < held) {
+            // Counted but not carried (sacks, stash): only carried units can be sold; the rest are adopted if they arrive.
+            owe(id, held - have, costBasis.getOrDefault(id, 0.0));
+            takeHolding(id, held - have);
+            ModChat.send(CHAT, ModChat.bad(String.format(Locale.US, "%,d %s not in your inventory", held - have,
+                    next.name())), ModChat.text(have > 0 ? String.format(Locale.US, " - selling the %,d carried.", have)
+                    : " (your sacks may have taken them) - sold if they come back."));
+            return true; // decided again on the carried count
+        }
+        return false;
     }
 
     /** {@code base} with every product's inventory room capped by what a live page proved too many ({@link #unitCap}). */
@@ -901,7 +958,11 @@ final class BazaarFlipAutopilot {
         refresh = false;
         startJob(now);
         LOGGER.info("[BazaarFlip] Autopilot: {} ({})", next, next.why());
-        ModChat.log(CHAT, ModChat.text(describe(next)), ModChat.dim(" - " + next.why()));
+        if (next.why().startsWith(FlipAutopilot.BELOW_COST)) {
+            ModChat.send(CHAT, ModChat.bad(describe(next)), ModChat.text(" - " + next.why()));
+        } else {
+            ModChat.log(CHAT, ModChat.text(describe(next)), ModChat.dim(" - " + next.why()));
+        }
     }
 
     private static void beginRefresh(String why, long now) {
@@ -1037,6 +1098,24 @@ final class BazaarFlipAutopilot {
             return;
         }
         BazaarFlipFeature.stopFromAutopilot(why);
+    }
+
+    /** Asked to stop ({@code why}): true while it still sells the stock it holds first, false when it may stop now. */
+    static boolean endSoon(String why) {
+        if (endingWhy != null) {
+            return true;
+        }
+        if (!holdsStock()) {
+            return false;
+        }
+        endingWhy = why;
+        endingIsStop = true;
+        ModChat.log(CHAT, ModChat.text("Stopping (" + why + ") - "), ModChat.dim("selling the stock it holds first."));
+        return true;
+    }
+
+    static double reserve() {
+        return reserve;
     }
 
     /** Ends the session ({@code stop}: as a stop, else as a finish), once the stock it holds is sold. */
@@ -1210,10 +1289,14 @@ final class BazaarFlipAutopilot {
             long units = known ? boughtUnits : delta;
             double each = known ? boughtCoins / units : quoteEach / (1 + FlipAutopilot.INSTANT_BUY_QUOTE_MARGIN);
             if (units > delta) {
+                // Only carried units can be sold; the rest (sacks) are adopted if they come to the inventory later.
                 LOGGER.info("[BazaarFlip] Autopilot: {} of the {} {} bought reached the inventory (the rest went to sacks)",
                         delta, units, b.name());
+                ModChat.send(CHAT, ModChat.bad(String.format(Locale.US, "%,d of the %,d %s bought went to your sacks",
+                        units - delta, units, b.name())), ModChat.text(" - sold only if they come back to your inventory."));
+                owe(b.productId(), units - delta, each);
             }
-            addHolding(b.productId(), units, each);
+            addHolding(b.productId(), Math.min(units, delta), each);
             boughtUnits = 0;
             if (known) {
                 estimatedBuy = null;
@@ -1253,6 +1336,10 @@ final class BazaarFlipAutopilot {
         } else if (action instanceof FlipAction.Collect c) {
             if (arrived > 0 && c.order().buy()) {
                 addHolding(c.order().productId(), arrived, c.order().price());
+            }
+            if (c.order().buy()) {
+                // Units that land after the page settled are this claim's: the next sale adopts them.
+                owe(c.order().productId(), c.order().claimableItems() - arrived, c.order().price());
             }
             if (!c.order().buy()) {
                 long units = c.order().claimableCoins() > 0 && c.order().price() > 0

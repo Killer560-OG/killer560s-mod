@@ -81,34 +81,42 @@ public final class FlipAutopilot {
      * @param collectMinFraction   a part-filled order is collected once this share of it is waiting (a full one always)
      * @param minCycleProfit       coins one new position (an Insta Buy, or a buy order's expected fills) must be expected to
      *                             make, or it is not opened (0 = any)
+     * @param cutLossDays          stock is held at what it cost unless an offer there would take longer than this to sell;
+     *                             then it takes the smallest loss that sells within it
      */
     public record Limits(double reserve, int maxOpenOrders, int maxOrdersPerSession, int maxRelistsPerOrder,
                          long minRelistAgeMs, long maxOrderUnits, double maxSpendFraction, double instaSellSlack,
-                         double maxHoldDays, double collectMinFraction, double minCycleProfit) {
+                         double maxHoldDays, double collectMinFraction, double minCycleProfit,
+                         double cutLossDays) {
 
         public static Limits defaults() {
-            return new Limits(0, ORDER_SLOTS_UNKNOWN, 50, 5, 60_000L, 71_680L, 0.34, 0.005, 1.0, 0.25, 0);
+            return new Limits(0, ORDER_SLOTS_UNKNOWN, 50, 5, 60_000L, 71_680L, 0.34, 0.005, 1.0, 0.25, 0, 3.0);
         }
 
         public Limits withReserve(double coins) {
             return new Limits(Math.max(0, coins), maxOpenOrders, maxOrdersPerSession, maxRelistsPerOrder, minRelistAgeMs,
-                    maxOrderUnits, maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit);
+                    maxOrderUnits, maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit, cutLossDays);
         }
 
         public Limits withMaxOrdersPerSession(int n) {
             return new Limits(reserve, maxOpenOrders, Math.max(0, n), maxRelistsPerOrder, minRelistAgeMs, maxOrderUnits,
-                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit);
+                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit, cutLossDays);
         }
 
         /** Hypixel's real order-slot count, as its max-orders line names it. */
         public Limits withMaxOpenOrders(int n) {
             return new Limits(reserve, Math.max(1, n), maxOrdersPerSession, maxRelistsPerOrder, minRelistAgeMs, maxOrderUnits,
-                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit);
+                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit, cutLossDays);
+        }
+
+        public Limits withCutLossDays(double days) {
+            return new Limits(reserve, maxOpenOrders, maxOrdersPerSession, maxRelistsPerOrder, minRelistAgeMs, maxOrderUnits,
+                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit, Math.max(0.01, days));
         }
 
         public Limits withMinCycleProfit(double coins) {
             return new Limits(reserve, maxOpenOrders, maxOrdersPerSession, maxRelistsPerOrder, minRelistAgeMs, maxOrderUnits,
-                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, Math.max(0, coins));
+                    maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, Math.max(0, coins), cutLossDays);
         }
     }
 
@@ -326,32 +334,108 @@ public final class FlipAutopilot {
             }
             double instaNet = FlipPricing.bazaarSellNet(p, true);
             double offerNet = FlipPricing.bazaarSellNet(p, false);
+            Floor f = floor(s, p, cost, units);
+            double floorNet = f.price() * (1 - FlipPricing.SELL_TAX);
+            // Never under what it cost, unless holding there would take longer than cutLossDays (then the smallest loss).
+            boolean instaPays = instaNet > 0 && (cost == null || instaNet >= cost || f.belowCost() && instaNet >= floorNet);
             if (ans.instaSell()) {
-                if (instaNet > 0) {
-                    return new FlipAction.InstaSell(id, name, units, instaNet, "your sell answer is Insta Sell");
+                if (instaPays) {
+                    return new FlipAction.InstaSell(id, name, units, instaNet,
+                            lossWhy(f, cost, instaNet, units, "your sell answer is Insta Sell"));
                 }
-                continue;
+                if (cost == null) {
+                    continue;
+                }
             }
             if (hasOrder(s, id, false)) {
                 continue; // an offer for it is already up; this stock waits for it (or for a relist)
             }
-            if (instaNet > 0 && instaNet >= offerNet * (1 - s.limits().instaSellSlack())) {
-                return new FlipAction.InstaSell(id, name, units, instaNet, String.format(Locale.US,
-                        "Insta Sell nets %.1f against the offer's %.1f", instaNet, offerNet));
+            if (instaPays && instaNet >= offerNet * (1 - s.limits().instaSellSlack())) {
+                return new FlipAction.InstaSell(id, name, units, instaNet, lossWhy(f, cost, instaNet, units,
+                        String.format(Locale.US, "Insta Sell nets %.1f against the offer's %.1f", instaNet, offerNet)));
             }
             double perDay = expectedOfferFillsPerDay(p);
             boolean slow = perDay <= 0 || units / perDay > s.limits().maxHoldDays();
             boolean noSlot = s.orders().size() >= s.limits().maxOpenOrders();
-            if ((slow || noSlot) && instaNet > 0 && (cost == null || instaNet >= cost)) {
-                return new FlipAction.InstaSell(id, name, units, instaNet,
-                        noSlot ? "every order slot is taken" : "an offer would take more than a day to fill");
+            if ((slow || noSlot) && instaPays && (noSlot || !f.belowCost() || instaNet >= floorNet)) {
+                return new FlipAction.InstaSell(id, name, units, instaNet, lossWhy(f, cost, instaNet, units,
+                        noSlot ? "every order slot is taken" : "an offer would take more than a day to fill"));
             }
-            if (offerNet > 0 && !noSlot) {
-                return new FlipAction.PlaceSellOffer(id, name, round1(p.topSellOfferPrice() - FlipPricing.TICK), units,
-                        "list the stock one tick under the cheapest offer");
+            double price = Math.max(round1(p.topSellOfferPrice() - FlipPricing.TICK), f.price());
+            if (price > 0 && !noSlot) {
+                double net = price * (1 - FlipPricing.SELL_TAX);
+                String why = price > p.topSellOfferPrice() - FlipPricing.TICK + PRICE_EPS && !f.belowCost()
+                        ? String.format(Locale.US, "held at what it cost: listed at %.1f, the cheapest offer is %.1f",
+                        price, p.topSellOfferPrice())
+                        : "list the stock one tick under the cheapest offer";
+                return new FlipAction.PlaceSellOffer(id, name, price, units, lossWhy(f, cost, net, units, why));
             }
         }
         return null;
+    }
+
+    /** The start of a sale's reason when it sells under what the stock cost (the driver puts it in chat). */
+    public static final String BELOW_COST = "below cost";
+
+    /**
+     * The lowest offer price stock may go at. {@code price}: what it cost after tax (0 when unknown) or, when an offer
+     * there would take longer than {@link Limits#cutLossDays} ({@code belowCost}), the highest price that sells within
+     * it (0: only Insta Sell does).
+     */
+    public record Floor(double price, boolean belowCost, double daysAtCost) {
+    }
+
+    static Floor floor(Situation s, BazaarProduct p, Double cost, long units) {
+        if (cost == null || cost <= 0) {
+            return new Floor(0, false, 0);
+        }
+        double atCost = Math.ceil(cost / (1 - FlipPricing.SELL_TAX) / FlipPricing.TICK - 1e-6) * FlipPricing.TICK;
+        double days = daysToSell(p, atCost, units);
+        double limit = s.limits().cutLossDays();
+        if (days <= limit) {
+            return new Floor(round1(atCost), false, days);
+        }
+        double perDay = FlipPricing.soldPerDay(p, false);
+        double best = 0;
+        long ahead = 0;
+        for (com.killer560.hub.auction.BazaarOrderLevel l : p.topSellOffers()) {
+            if (perDay <= 0 || (ahead + units) / perDay > limit) {
+                break;
+            }
+            best = Math.min(round1(l.pricePerUnit() - FlipPricing.TICK), round1(atCost));
+            ahead += l.amount();
+        }
+        return new Floor(Math.max(0, best), true, days);
+    }
+
+    /**
+     * Days an offer of {@code units} at {@code price} takes to sell: the offers at or under it go first, then these, at
+     * the product's instant-buy volume. The API shows only the top of the book, so past it this is a lower bound.
+     */
+    public static double daysToSell(BazaarProduct p, double price, long units) {
+        double perDay = FlipPricing.soldPerDay(p, false);
+        if (perDay <= 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        long ahead = 0;
+        for (com.killer560.hub.auction.BazaarOrderLevel l : p.topSellOffers()) {
+            if (l.pricePerUnit() > price + PRICE_EPS) {
+                break;
+            }
+            ahead += l.amount();
+        }
+        return (ahead + units) / perDay;
+    }
+
+    /** {@code why}, or the below-cost reason when {@code netEach} is under {@code cost}. */
+    private static String lossWhy(Floor f, Double cost, double netEach, long units, String why) {
+        if (cost == null || netEach >= cost) {
+            return why;
+        }
+        String at = Double.isInfinite(f.daysAtCost()) ? "it may never sell at cost"
+                : String.format(Locale.US, "at cost it would take ~%.1f days to sell", f.daysAtCost());
+        return String.format(Locale.US, "%s: %,.1f each against %,.1f paid (-%,.0f in all); %s", BELOW_COST, netEach,
+                cost, (cost - netEach) * units, at);
     }
 
 
@@ -390,6 +474,14 @@ public final class FlipAutopilot {
             }
             // The best price may be another order of his: match it, so his orders never bid against each other.
             double newPrice = round1(hisAt(s, o, best) ? best : o.buy() ? best + FlipPricing.TICK : best - FlipPricing.TICK);
+            Double cost = o.buy() ? null : s.costBasis().get(o.productId());
+            Floor f = o.buy() ? null : floor(s, p, cost, o.unfilled());
+            if (f != null && newPrice < f.price() - PRICE_EPS) {
+                if (!o.expired() && o.price() <= f.price() + PRICE_EPS) {
+                    continue; // already at its floor: it waits there instead of chasing the undercut
+                }
+                newPrice = f.price();
+            }
             if (o.relists() >= lim.maxRelistsPerOrder()) {
                 return new FlipAction.Cancel(o, "relisted " + o.relists() + " times - a price war, giving up on it");
             }
@@ -401,8 +493,12 @@ public final class FlipAutopilot {
                 }
             } else {
                 double newNet = newPrice * (1 - FlipPricing.SELL_TAX);
-                if (newNet <= FlipPricing.bazaarSellNet(p, true)) {
+                double instaNet = FlipPricing.bazaarSellNet(p, true);
+                if (newNet <= instaNet && (cost == null || instaNet >= cost || f.belowCost())) {
                     return new FlipAction.Cancel(o, "undercut below what Insta Sell pays - cancel and Insta Sell");
+                }
+                if (cost != null && newNet < cost) {
+                    return new FlipAction.Relist(o, newPrice, lossWhy(f, cost, newNet, o.unfilled(), "outbid"));
                 }
             }
             return new FlipAction.Relist(o, newPrice, o.expired() ? "expired" : String.format(Locale.US,

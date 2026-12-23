@@ -72,6 +72,10 @@ public final class AhFlipMacro {
     private static boolean keyWasDown;
     private static String haltReason = "";
     private static volatile String purchasedLine;
+    /** Coins in the purse when Confirm was clicked (-1: unread): a missing purchase line is judged by the purse. */
+    private static double purseAtConfirm = -1;
+    /** Purse drop that counts as the buy having gone through, as a share of its price. */
+    static final double PAID_SHARE = 0.9;
 
     private AhFlipMacro() {
     }
@@ -101,6 +105,7 @@ public final class AhFlipMacro {
         if (!running || QUEUE.size() >= 10) {
             return;
         }
+        AhRelistMacro.noteOffered(f.flip()); // a purchase line that comes after the macro gave up is still relisted
         QUEUE.addLast(f);
         com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH);
     }
@@ -249,6 +254,10 @@ public final class AhFlipMacro {
         client.gameMode.handleContainerInput(c.getMenu().containerId, target.index, 0, ContainerInput.PICKUP, client.player);
         LOGGER.info("[AhFlip] Macro: clicked {} (slot {}) on \"{}\"", button, target.index, shown);
         clickedContainer = c.getMenu().containerId;
+        if (next == Step.RESULT) {
+            Double purse = com.killer560.hub.bazaarflip.BazaarFlipFeature.readPurse();
+            purseAtConfirm = purse == null ? -1 : purse;
+        }
         step = next;
         stepSinceMs = now;
         pace(now);
@@ -270,28 +279,45 @@ public final class AhFlipMacro {
                     // bounded: cannot overflow
                 }
             }
-            buys++;
-            failsInARow = 0;
-            AhFlipPricing.Flip f = current.flip();
-            AhPriceCopier.remember(f.key(), f.sellEach());
-            AhRelistMacro.noteBought(f.key(), f.name(), f.itemUuid());
-            com.killer560.hub.fliphub.FlipHub.ahBought(paid);
-            com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
-            int max = cfg.getMacroMaxBuys();
-            ModChat.send(CHAT, ModChat.good("Bought "), ModChat.value(f.name()), ModChat.text(" for "),
-                    ModChat.value(DungeonChestValuer.formatCoins(paid)),
-                    ModChat.dim(String.format(Locale.US, " - relist at %s (Copy My Last Price has it). Buy %d%s.",
-                            DungeonChestValuer.formatCoins(f.sellAt()), buys, max == 0 ? "" : " of " + max)));
-            LOGGER.info("[AhFlip] Macro bought {} for {} (relist at {})", f.name(), paid, f.sellAt());
-            closeIfOpen(client);
-            reset();
-            if (max > 0 && buys >= max) {
-                halt("bought " + buys + " (Max Buys Per Session)");
-            }
+            bought(client, cfg, paid, "");
             return;
         }
-        if (now - stepSinceMs > STEP_TIMEOUT_MS) {
+        if (now - stepSinceMs <= STEP_TIMEOUT_MS) {
+            return;
+        }
+        // No purchase line: the purse says whether it went through (the line was lost) or not (someone bought it first).
+        Double purse = com.killer560.hub.bazaarflip.BazaarFlipFeature.readPurse();
+        long price = current.flip().price();
+        if (purse == null || purseAtConfirm < 0) {
             fail(client, "Hypixel never said the purchase went through");
+        } else if (purseAtConfirm - purse >= price * PAID_SHARE) {
+            bought(client, cfg, price, " (no purchase line; the purse shows it was paid)");
+        } else {
+            drop(client, "not bought - Hypixel sent no purchase line and the purse did not drop (sold to someone else)");
+        }
+    }
+
+    /** The current flip was bought for {@code paid}: Auto Relist claims and lists it. */
+    private static void bought(Minecraft client, AhFlipConfig cfg, long paid, String note) {
+        buys++;
+        failsInARow = 0;
+        AhFlipPricing.Flip f = current.flip();
+        AhPriceCopier.remember(f.key(), f.sellEach());
+        AhRelistMacro.noteBought(f.key(), f.name(), f.itemUuid(), paid / Math.max(1, f.count()));
+        com.killer560.hub.fliphub.FlipHub.ahBought(paid);
+        com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
+        int max = cfg.getMacroMaxBuys();
+        long relistAt = AhPriceCopier.relistPrice(f.key(), f.count(), cfg);
+        ModChat.send(CHAT, ModChat.good("Bought "), ModChat.value(f.name()), ModChat.text(" for "),
+                ModChat.value(DungeonChestValuer.formatCoins(paid)),
+                ModChat.dim(String.format(Locale.US, " - relist at %s (Copy My Last Price has it). Buy %d%s.%s",
+                        DungeonChestValuer.formatCoins(relistAt > 0 ? relistAt : f.sellAt()), buys,
+                        max == 0 ? "" : " of " + max, note)));
+        LOGGER.info("[AhFlip] Macro bought {} for {} (relist at {}){}", f.name(), paid, relistAt, note);
+        closeIfOpen(client);
+        reset();
+        if (max > 0 && buys >= max) {
+            halt("bought " + buys + " (Max Buys Per Session)");
         }
     }
 
@@ -371,6 +397,7 @@ public final class AhFlipMacro {
     private static void reset() {
         step = Step.IDLE;
         current = null;
+        purseAtConfirm = -1;
         clickedContainer = Integer.MIN_VALUE;
     }
 

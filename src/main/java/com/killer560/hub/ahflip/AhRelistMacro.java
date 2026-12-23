@@ -129,6 +129,12 @@ public final class AhRelistMacro {
                     return size() > 256;
                 }
             });
+    /** key -> {coins paid for one, when it was first held at that floor (0: not yet), when bought}: a bought flip is
+     *  relisted at or above what it cost until it has sat there {@link #cutLossHours}. Kept 30 days, at most 300. */
+    private static final Map<String, long[]> PAID = new java.util.HashMap<>();
+    private static final java.nio.file.Path OWED_FILE = com.killer560.hub.util.ModPaths.config("killer560smod-ahflip-relist-owed.json");
+    /** The account whose owed relists are in memory (null: not read yet). */
+    private static String loadedFor;
     /** Hypixel's claim lines this cycle: Claim All is one click for many items. */
     private static final java.util.concurrent.atomic.AtomicInteger CLAIM_LINES = new java.util.concurrent.atomic.AtomicInteger();
     private static boolean bidsClicked;
@@ -210,7 +216,7 @@ public final class AhRelistMacro {
                 if (f != null) {
                     Minecraft.getInstance().execute(() -> {
                         AhPriceCopier.remember(f.key(), f.sellEach());
-                        noteBought(f.key(), f.name(), f.itemUuid());
+                        noteBought(f.key(), f.name(), f.itemUuid(), f.price() / Math.max(1, f.count()));
                         com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
                     });
                 }
@@ -224,14 +230,155 @@ public final class AhRelistMacro {
 
     /** The buying macro bought {@code key}: claim it from View Bids and relist it (AhFlipMacro calls this). */
     static void noteBought(String key, String name, String itemUuid) {
+        noteBought(key, name, itemUuid, -1);
+    }
+
+    /** As {@link #noteBought(String, String, String)}, bought for {@code paidEach} coins an item (-1: unknown, no floor). */
+    static void noteBought(String key, String name, String itemUuid, long paidEach) {
         if (key == null || key.isEmpty()) {
             return;
         }
         TO_LIST.put(key, name == null ? key : name);
         OWED.merge(key, 1, Integer::sum);
         noteCopy(key, itemUuid);
+        if (name != null) {
+            OFFERED.remove(name); // noted once: a late purchase line for it is not a second buy
+        }
+        if (paidEach > 0) {
+            long[] was = PAID.get(key);
+            PAID.put(key, new long[]{was == null ? paidEach : Math.max(was[0], paidEach), was == null ? 0 : was[1],
+                    System.currentTimeMillis()});
+        }
         claimHint = true;
         boughtUnclaimed = true;
+        save();
+    }
+
+    /** Hours a bought flip is held at what it cost before it may go under it: Max Hold Time, else three days. */
+    static double cutLossHours() {
+        int h = com.killer560.hub.fliphub.FlipHubConfig.getInstance().getMaxHoldHours();
+        return h > 0 ? h : 72;
+    }
+
+    /** The lowest price {@code count} of a bought flip lists at: its sale nets at least what it cost (-1: no floor). */
+    static long floorPrice(String key, int count) {
+        long[] p = PAID.get(key);
+        if (p == null) {
+            return -1;
+        }
+        long cost = p[0] * Math.max(1, count);
+        long price = cost;
+        while (AhFlipPricing.netOfSale(price) < cost && price < cost * 2) {
+            price += Math.max(1, (cost - AhFlipPricing.netOfSale(price)));
+        }
+        return price;
+    }
+
+    /**
+     * The price for {@code count} of {@code key} given the market's {@code market}: never under what it cost until it
+     * has been listed at that floor for {@link #cutLossHours}, then the market's (a chat line names the loss).
+     */
+    static long priceWithFloor(String key, String name, int count, long market, long now) {
+        long floor = floorPrice(key, count);
+        if (floor <= 0 || market >= floor) {
+            return market;
+        }
+        long[] p = PAID.get(key);
+        if (p[1] > 0 && now - p[1] >= cutLossHours() * 3_600_000L) {
+            ModChat.send(CHAT, ModChat.bad("Relisting " + name + " below cost: "), ModChat.text(String.format(Locale.US,
+                    "%s against %s paid; it sat %s at cost without selling.", DungeonChestValuer.formatCoins(market),
+                    DungeonChestValuer.formatCoins(p[0] * Math.max(1, count)),
+                    com.killer560.hub.fliphub.FlipSpeed.hoursText((now - p[1]) / 3_600_000.0))));
+            return market;
+        }
+        if (p[1] == 0) {
+            p[1] = now;
+            save();
+        }
+        ModChat.log(CHAT, ModChat.dim("Holding " + name + " at what it cost: " + DungeonChestValuer.formatCoins(floor)
+                + " (the lowest BIN less the undercut is " + DungeonChestValuer.formatCoins(market) + ")."));
+        return floor;
+    }
+
+    /** Reads this account's owed relists once (a restart between a buy and its listing keeps them). */
+    private static void loadOwed(Minecraft client) {
+        String uuid = client.player == null ? null : client.player.getUUID().toString();
+        if (uuid == null || uuid.equals(loadedFor)) {
+            return;
+        }
+        loadedFor = uuid;
+        TO_LIST.clear();
+        OWED.clear();
+        COPIES.clear();
+        PAID.clear();
+        if (!java.nio.file.Files.isRegularFile(OWED_FILE)) {
+            return;
+        }
+        try {
+            com.google.gson.JsonObject root = com.killer560.hub.util.ConfigJson.read(OWED_FILE);
+            com.google.gson.JsonObject items = root == null || !uuid.equals(com.killer560.hub.util.ConfigJson.getString(root,
+                    "uuid", "")) ? null : com.killer560.hub.util.ConfigJson.getObject(root, "items");
+            if (items == null) {
+                return;
+            }
+            for (Map.Entry<String, com.google.gson.JsonElement> e : items.entrySet()) {
+                com.google.gson.JsonArray a = e.getValue().getAsJsonArray();
+                String key = e.getKey();
+                TO_LIST.put(key, a.get(0).getAsString());
+                OWED.put(key, a.get(1).getAsInt());
+                java.util.Set<String> copies = new java.util.HashSet<>();
+                a.get(2).getAsJsonArray().forEach(u -> copies.add(u.getAsString()));
+                COPIES.put(key, copies);
+            }
+            com.google.gson.JsonObject paid = com.killer560.hub.util.ConfigJson.getObject(root, "paid");
+            if (paid != null) {
+                for (Map.Entry<String, com.google.gson.JsonElement> e : paid.entrySet()) {
+                    com.google.gson.JsonArray a = e.getValue().getAsJsonArray();
+                    PAID.put(e.getKey(), new long[]{a.get(0).getAsLong(), a.get(1).getAsLong(), a.get(2).getAsLong()});
+                }
+            }
+            boughtUnclaimed = root.has("unclaimed") && root.get("unclaimed").getAsBoolean();
+            claimHint |= boughtUnclaimed;
+        } catch (Exception e) {
+            LOGGER.warn("[AhRelist] Couldn't read {}: {}", OWED_FILE.getFileName(), e.toString());
+        }
+    }
+
+    /** Writes the owed relists for the account (off-thread). */
+    private static void save() {
+        if (loadedFor == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        PAID.values().removeIf(p -> now - p[2] > 30 * 86_400_000L);
+        while (PAID.size() > 300) {
+            PAID.entrySet().stream().min(java.util.Comparator.comparingLong(e -> e.getValue()[2]))
+                    .ifPresent(e -> PAID.remove(e.getKey()));
+        }
+        com.google.gson.JsonObject paid = new com.google.gson.JsonObject();
+        PAID.forEach((key, p) -> {
+            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+            a.add(p[0]);
+            a.add(p[1]);
+            a.add(p[2]);
+            paid.add(key, a);
+        });
+        com.google.gson.JsonObject items = new com.google.gson.JsonObject();
+        TO_LIST.forEach((key, name) -> {
+            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+            a.add(name);
+            a.add(OWED.getOrDefault(key, 1));
+            com.google.gson.JsonArray copies = new com.google.gson.JsonArray();
+            COPIES.getOrDefault(key, java.util.Set.of()).forEach(copies::add);
+            a.add(copies);
+            items.add(key, a);
+        });
+        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+        root.addProperty("uuid", loadedFor);
+        root.addProperty("unclaimed", boughtUnclaimed);
+        root.add("items", items);
+        root.add("paid", paid);
+        com.killer560.hub.shared.SharedWriter.writeFile(OWED_FILE, root.toString());
     }
 
     /** A flip the flipper announced (AhFlipper calls this). */
@@ -271,6 +418,7 @@ public final class AhRelistMacro {
     }
 
     private static void tick(Minecraft client) {
+        loadOwed(client);
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         boolean relist = cfg.isRelistActive();
         // Auto Relist off: the buying macro's own purchase is still claimed from Your Bids, and nothing else is touched.
@@ -601,6 +749,9 @@ public final class AhRelistMacro {
             }
         }
         expiredHere.forEach((k, n) -> OWED.merge(k, n, Math::max));
+        if (!expiredHere.isEmpty()) {
+            save();
+        }
         if (all >= 0) {
             if (click(client, c, all, "Claim All", now)) {
                 claimClicks++;
@@ -758,14 +909,18 @@ public final class AhRelistMacro {
                 continue;
             }
             long price = AhPriceCopier.relistPrice(key, s.getCount(), cfg);
+            if (price > 0) {
+                price = priceWithFloor(key, name, s.getCount(), price, now);
+            }
             if (price <= 0 || price < cfg.getMinSellPrice()) {
                 TO_LIST.remove(key);
                 OWED.remove(key);
                 COPIES.remove(key);
+                save();
                 LOGGER.info("[AhRelist] not relisting {} ({}): price {}{}", name, key, price,
                         price <= 0 ? " unknown" : " is under Min Sell Price");
-                ModChat.log(CHAT, ModChat.dim("Not relisting " + name + ": "
-                        + (price <= 0 ? "no lowest BIN known" : "under Min Sell Price")));
+                ModChat.send(CHAT, ModChat.bad("Not relisting " + name + ": "), ModChat.text((price <= 0
+                        ? "no lowest BIN known" : "under Min Sell Price") + " - it stays in your inventory."));
                 continue;
             }
             currentKey = key;
@@ -782,6 +937,7 @@ public final class AhRelistMacro {
         TO_LIST.keySet().removeIf(k -> !inMenuInventory(c, k));
         OWED.keySet().retainAll(TO_LIST.keySet());
         COPIES.keySet().retainAll(TO_LIST.keySet());
+        save();
         finish(client, now);
     }
 
@@ -929,6 +1085,7 @@ public final class AhRelistMacro {
             // Only after the last copy: a second buy of one flip is listed at the same price, not under the first.
             AhPriceCopier.remember(currentKey, Math.max(1, currentPrice / Math.max(1, currentCount)));
         }
+        save();
         LOGGER.info("[AhRelist] listed {} x{} at {} ({})", currentName, currentCount, currentPrice, line);
         ModChat.log(CHAT, ModChat.text("Listed "), ModChat.value(currentName),
                 ModChat.dim(" for " + DungeonChestValuer.formatCoins(currentPrice)));
@@ -1041,6 +1198,7 @@ public final class AhRelistMacro {
         String why = "claimed " + claimedThisCycle + ", listed " + listedThisCycle;
         LOGGER.info("[AhRelist] cycle done: {}", why);
         boughtUnclaimed = false;
+        save();
         if (claimOnly || quiet && claimedThisCycle + listedThisCycle == 0) {
             ModChat.log(CHAT, ModChat.good("Done: "), ModChat.text(why + "."));
         } else {
@@ -1056,6 +1214,7 @@ public final class AhRelistMacro {
             return;
         }
         boughtUnclaimed &= !claimOnly; // one try a buy: Auto Relist off never loops on a menu it cannot read
+        save();
         failsInARow++;
         LOGGER.info("[AhRelist] failed in phase {}: {} ({} in a row)", phase, why, failsInARow);
         ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text(why));
@@ -1129,6 +1288,7 @@ public final class AhRelistMacro {
         TO_LIST.clear();
         OWED.clear();
         COPIES.clear();
+        PAID.clear();
         timedCheckOff = true;
         nextBidsCheckAtMs = Long.MAX_VALUE;
         boughtUnclaimed = false;
@@ -1144,6 +1304,25 @@ public final class AhRelistMacro {
             end("reset", true);
         }
         nextCycleAtMs = 0L;
+        save();
+    }
+
+    /** Testkit: forget which account's owed relists are in memory, so the next tick reads the file again (a restart). */
+    public static void reloadForTest() {
+        loadedFor = null;
+    }
+
+    /** Testkit: as {@link #noteBoughtForTest(String, String)}, bought for {@code paid}, first listed at cost
+     *  {@code floorSinceMs} (0: not yet). */
+    public static void noteBoughtPaidForTest(String key, String name, long paid, long floorSinceMs) {
+        noteBought(key, name, null, paid);
+        PAID.get(key)[1] = floorSinceMs;
+        save();
+    }
+
+    /** Testkit: owed relists, as "key=owed" joined by ",", in key order. */
+    public static String owedForTest() {
+        return new java.util.TreeMap<>(OWED).toString();
     }
 
 }

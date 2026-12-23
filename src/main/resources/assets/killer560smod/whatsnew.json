@@ -21,7 +21,9 @@
      "Online Now screen (/online): Refresh and Done sit inside the page, every place has an item symbol next to its name, the page is as tall as its list (it scrolls past 10 places), long names are cut and counts line up, and the page and its buttons follow your menu theme; the F7 Boss chooser, Sim Multiplayer and the Sim \"session ended\" page get the same themed buttons and fit small windows.",
      "Zero Ping Etherwarp no longer moves the camera for a right click that lands on a chest, lever or other block that takes the click, so the view no longer hangs on a false landing until Give Up After runs out",
      "Auto Clear and the Interactive Map: a warp trip whose last warp was blocked while it was still being planned is planned again instead of stopping short.",
-     "Through-walls highlights no longer cut off the stained glass and water behind them: with I Hate Diorite on, the glass pillars behind the Maxor Aggro Sphere are drawn again. The same fix covers every other through-walls highlight, such as Mob ESP, Secret Waypoints and tracers."
+     "Through-walls highlights no longer cut off the stained glass and water behind them: with I Hate Diorite on, the glass pillars behind the Maxor Aggro Sphere are drawn again. The same fix covers every other through-walls highlight, such as Mob ESP, Secret Waypoints and tracers.",
+     "Bazaar Flipper holds its stock at what it cost and sells below cost only after Max Hold Time, sells only the units it carries and sells its stock before the click safety limit stops it. AH Flipper judges a buy with no purchase line by the purse, keeps bought flips waiting to be relisted across a restart and relists at cost until Max Hold Time.",
+     "Water Board Solver no longer writes \"Off the plan\" lines in chat after a late, early or wrong lever click: the new clicks simply take the place of the old ones."
     ]
    }
   ]

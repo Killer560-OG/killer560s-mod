@@ -123,6 +123,8 @@ public final class BazaarFlipFeature {
 
     /** Clicks one autopilot session may send (each order is about five; the cycle's cap is {@link #MAX_CLICKS_PER_SESSION}). */
     private static final int MAX_AUTOPILOT_CLICKS = 1500;
+    /** Clicks past {@link #MAX_AUTOPILOT_CLICKS} the autopilot may spend selling what it holds before it stops. */
+    private static final int AUTOPILOT_SELL_CLICKS = 200;
 
     /** Where a Custom Amount purchase is. */
     private enum Custom {
@@ -279,6 +281,11 @@ public final class BazaarFlipFeature {
         return state != State.IDLE;
     }
 
+    /** The coins a running autopilot session keeps in the purse (0 when none runs): the AH side never spends them. */
+    public static double autopilotReserve() {
+        return state == State.AUTOPILOT ? BazaarFlipAutopilot.reserve() : 0;
+    }
+
     /** Why the last session stopped ("" before any); the testkit reads it. */
     public static String lastStopReason() {
         return lastStopReason;
@@ -416,8 +423,12 @@ public final class BazaarFlipFeature {
         }
         int clickCap = state == State.AUTOPILOT ? MAX_AUTOPILOT_CLICKS : MAX_CLICKS_PER_SESSION;
         if (clicks >= clickCap) {
-            stop("safety limit of " + clickCap + " clicks reached");
-            return;
+            String why = "safety limit of " + clickCap + " clicks reached";
+            // The autopilot sells the stock it holds first, within a bounded number of extra clicks.
+            if (state != State.AUTOPILOT || clicks >= clickCap + AUTOPILOT_SELL_CLICKS || !BazaarFlipAutopilot.endSoon(why)) {
+                stop(why);
+                return;
+            }
         }
         if (state == State.AUTOPILOT) {
             // The autopilot reads the NPC limit itself (BazaarFlipNpcLimit) and simply stops selling to the NPC.

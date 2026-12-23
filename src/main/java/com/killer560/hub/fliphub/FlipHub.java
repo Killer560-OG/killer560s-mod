@@ -76,6 +76,8 @@ public final class FlipHub {
         if (share != 0) {
             spend = Math.min(spend, left(purse, 100 - share, ahHeld));
         }
+        // A running Bazaar session's reserve is coins fixed at its start: going under it would stop that session.
+        spend = Math.min(spend, purse - BazaarFlipFeature.autopilotReserve());
         return Math.max(1L, (long) Math.floor(spend));
     }
 

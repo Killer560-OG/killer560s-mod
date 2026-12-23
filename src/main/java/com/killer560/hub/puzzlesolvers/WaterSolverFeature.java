@@ -729,10 +729,6 @@ public final class WaterSolverFeature {
             for (LeverBlock lever : LeverBlock.values()) lever.clicked = 0;
             remainingCache = null;
             LOGGER.info("[WaterSolver] plan {}: {} - waiting for the water to settle", r.job(), why);
-            if (!stepShown && why != FIRST) {
-                com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Off the plan"),
-                        com.killer560.hub.util.ModChat.text(" - " + why + ". Let the water settle: the next click shows then."));
-            }
             stepShown = true;
             return;
         }
@@ -895,10 +891,6 @@ public final class WaterSolverFeature {
         LOGGER.info("[WaterSolver] plan {}: {} - new clicks {} (done at +{} ticks, each may be {} ticks off{}) -> {}", r.job(), why, clicks,
                 plan.done(), plan.margin(), tight == null ? "" : ", tight: " + tight, solutions);
         stepShown = !plan.ok();
-        if (why != FIRST && why != NEXT && !why.endsWith(OVERDUE)) {
-            com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Off the plan"),
-                    com.killer560.hub.util.ModChat.text(" - " + why + ". The clicks shown are new, from where the board is now."));
-        }
         if (tight != null) {
             com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.text("The " + tight + " click is tight: within "
                     + String.format(Locale.ROOT, "%.1fs", planMargin / 20f) + " of its time."));
