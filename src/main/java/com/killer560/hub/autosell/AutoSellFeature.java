@@ -415,7 +415,7 @@ public final class AutoSellFeature {
     public static boolean isSellScreen(AbstractContainerScreen<?> screen, AutoSellConfig cfg) {
         String title = titleOf(screen);
         // A player trade ("You   Russell") or Legacy Trades: a shift-click there offers the item, never sells it.
-        if (BAZAAR_FLOW.matcher(title).find() || com.killer560.hub.chestvalue.TradeTotal.isTradeTitle(title)
+        if (BAZAAR_FLOW.matcher(title).find() || com.killer560.hub.util.MenuTitles.isTrade(title)
                 || title.regionMatches(true, 0, "Legacy", 0, 6)) {
             return false;
         }

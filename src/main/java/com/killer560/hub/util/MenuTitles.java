@@ -1,9 +1,11 @@
 package com.killer560.hub.util;
 
+import net.minecraft.ChatFormatting;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Paged Hypixel menu titles: "(1/3) Armor Sets", or the older "Wardrobe (1/3)" form. */
+/** Hypixel menu titles: the paged ones ("(1/3) Armor Sets", or the older "Wardrobe (1/3)" form) and the player trade window. */
 public final class MenuTitles {
 
     private static final String PREFIX = "^(?:\\((\\d{1,2})/(\\d{1,2})\\) )?";
@@ -13,12 +15,18 @@ public final class MenuTitles {
     public static final Pattern WARDROBE = paged("(?:Armor Sets|Wardrobe)");
     public static final Pattern PETS = paged("Pets");
     public static final Pattern EQUIPMENT_SETS = paged("Equipment Sets");
+    private static final Pattern TRADE = Pattern.compile("You\\s+\\w+");
 
     private MenuTitles() {
     }
 
     private static Pattern paged(String name) {
         return Pattern.compile(PREFIX + name + SUFFIX);
+    }
+
+    /** A trade with another player, titled "You            Partner". */
+    public static boolean isTrade(String title) {
+        return title != null && TRADE.matcher(ChatFormatting.stripFormatting(title).trim()).matches();
     }
 
     /** {page, pages} if {@code title} matches ({1, 1} with no page number), else null. */

@@ -550,8 +550,8 @@ Shared pieces that stay in legacy although their feature moved: `ItemRarityFeatu
 
 Helpers moved to core so no caller names an optional tab or feature: `OutgoingChat.generated` (a line the mod writes
 itself; Translate takes it over) and `OutgoingChat.chatSafe`, `KeyUtil.bindDisplayName` (was
-`CommandKeybindsTab.bindName`), `ColorSwatch.button` (was `BazaarOrderHelperTab.colorButton`). Testkit
-1210-modules-chatrest.
+`CommandKeybindsTab.bindName`), `ColorSwatch.button` (was `BazaarOrderHelperTab.colorButton`), `MenuTitles.isTrade` (the player
+trade window, which Auto Sell, Item Protect and Trade Total each test for). Testkit 1210-modules-chatrest.
 ## Sim hooks (ms1210-simhooks)
 
 `dungeon/SimHost` (lib-dungeon) is one public static slot per feature the sim asks, so each feature module sets only its

@@ -8,6 +8,7 @@ import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.pricetooltip.PriceTooltipConfig;
 import com.killer560.hub.pricetooltip.ItemKeys;
 import com.killer560.hub.util.ItemNbt;
+import com.killer560.hub.util.MenuTitles;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
@@ -41,7 +42,6 @@ public final class TradeTotal {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-tradetotal");
     private static final String ELEMENT_ID = "trade_total_panel";
-    private static final Pattern TITLE = Pattern.compile("You\\s+\\w+");
     private static final Pattern COINS = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kKmMbB])?");
     private static final int PAD = SidePanel.PAD, LINE = 11;
     private static final List<String> SAMPLE = List.of("§lTrade Total", "§7You give: §61.20M", "§7You get: §61.50M",
@@ -104,10 +104,6 @@ public final class TradeTotal {
         return percent <= lowballAt ? "Lowball" : percent <= 100 ? "Fair" : "Overpay";
     }
 
-    public static boolean isTradeTitle(String title) {
-        return title != null && TITLE.matcher(ChatFormatting.stripFormatting(title).trim()).matches();
-    }
-
     /** The width drawn now: the live list's, or the sample's once the menu has closed. */
     private static int shownWidth() {
         if (panelWidth > 0 && !lines.isEmpty()) {
@@ -122,7 +118,7 @@ public final class TradeTotal {
 
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {
         if (!(screen instanceof AbstractContainerScreen<?> container) || !(container.getMenu() instanceof ChestMenu)
-                || !isTradeTitle(screen.getTitle().getString())) {
+                || !MenuTitles.isTrade(screen.getTitle().getString())) {
             return;
         }
         builtKey = 0;

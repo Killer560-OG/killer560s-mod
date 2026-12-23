@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-23",
+  "summary": "Auto Sell works again in a jar picked on the website without",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Sell works again in a jar picked on the website without Chest Value: before, opening any menu with an item on its list switched Auto Sell off for the session."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-22",
   "summary": "Auto Sell no longer moves items into a player trade window (",
   "sections": [

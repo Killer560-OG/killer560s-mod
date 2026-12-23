@@ -226,8 +226,7 @@ public final class ItemProtect {
         if (lower.contains("auction") && (lower.contains("create") || lower.contains("bin"))) {
             return LossScreen.AUCTION;
         }
-        // Hypixel's trade window is titled "You            <partner>".
-        if (title.startsWith("You") && title.trim().matches("You\\s+\\w+")) {
+        if (com.killer560.hub.util.MenuTitles.isTrade(title)) {
             return LossScreen.TRADE;
         }
         // The sell-menu test: the hopper in the middle of the shop's bottom row says what the menu does. Shops are
