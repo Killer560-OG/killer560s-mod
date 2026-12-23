@@ -246,10 +246,9 @@ what ships in 2.0. The list (keep it complete):
 - ALL Foraging features (`foraging/`).
 - ALL Farming and Garden features, incl. Garden Plot Menu and Look Command (cheat only: `/look`, typed yaw and pitch).
 - Anti Macro Check (cheat only when it returns).
-- Auto Debuff: card, feature and settings.
 - Waypoint Routes: card and commands.
 - Emotes and cosmetics (the planned emote wheel and wearables; not built).
-NOT on the list, they stay: Ender Nodes (a Misc card, testing jars too) and the shipped Chat Emotes card (`emotes/`).
+NOT on the list, they stay: Ender Nodes (a Misc card, testing jars too), the shipped Chat Emotes card (`emotes/`) and Auto Debuff (back since 12-22).
 
 After-2.0 staging work (`staging-*` branches: mining, slayer, rift, fishing, islands, Carnival, module splits) is NEVER shipped to main, a jar, an instance or
 GitHub until 2.0 is out, under no circumstances. It gets compile, modcheck and jar-identity checks only: no testkit or clientslot runs.

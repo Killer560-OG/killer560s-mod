@@ -1,5 +1,6 @@
 package com.killer560.hub.witherdragons;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autodebuff.AutoDebuffConfig;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.hud.BasicHud;
@@ -97,7 +98,7 @@ public final class WitherDragonsFeature {
     static boolean trackingActive() {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
         return cfg.isEnabled() || cfg.isRelicsEnabled()
-                || (com.killer560.hub.autodebuff.AutoDebuffFeature.AVAILABLE && AutoDebuffConfig.getInstance().isEnabled()) || (SPLIT_TIMERS
+                || (BuildVariant.CHEAT_FEATURES_ENABLED && AutoDebuffConfig.getInstance().isEnabled()) || (SPLIT_TIMERS
                 && SplitTimersConfig.getInstance().isEnabled() && SplitTimersConfig.getInstance().isP5DragonLines());
     }
 

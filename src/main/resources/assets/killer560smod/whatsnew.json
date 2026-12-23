@@ -13,7 +13,8 @@
      "New Lowball Ads card (Items): save up to 8 ad lines of your own and send the next one to chat with a Send Key or /lowballad ({purse} becomes your purse); it sends only on your own press, one line each, and a press inside the chat cooldown sends nothing and says so. New Seller Highlight card (Items): public chat lines from sellers (selling, lf lowball, or your own words) get their message in your menu theme's color. Both are off by default, in both builds.",
      "Water Board Solver: after a mistake the new clicks are a whole solution again, there in about half a second while the water is still running, with a countdown on every click that is left. It no longer gives one click at a time with a wait for the water to settle. On a slow connection a click that was on time no longer gets the board solved again.",
      "Spotify Lyrics: new Video Captions switch (off by default) shows a video's captions in the music HUD, in time with the video, when no synced lyrics are found; the video is looked up on YouTube by its title and channel, and captions are used only from a video with the same title, channel and length",
-     "Trade Log: an item you got in a trade and later sold on the Auction House is matched to its trade, and /tradelog shows what the flip sold for, the AH fees and the real profit; a sale that fits no single logged trade is counted as unmatched instead of being guessed."
+     "Trade Log: an item you got in a trade and later sold on the Auction House is matched to its trade, and /tradelog shows what the flip sold for, the AH fees and the real profit; a sale that fits no single logged trade is counted as unmatched instead of being guessed.",
+     "Auto Debuff (M7 dragons, cheat build) is back, off by default, with your saved settings. It now lets your own click or hotbar key go first, does nothing while a menu or your inventory is open, and still sprays a dragon whose spawn tick it could not use."
     ]
    }
   ]
@@ -266,10 +267,7 @@
      "AP3: your own Instant Transmission or etherwarp while AP3 moves you no longer sounds the server correction alarm, and a Use or Block node whose click lands on a block now waits a tick after your own right click in the air instead of drawing an anticheat flag.",
      "New Hide Lyrics In Dungeons switch in Spotify Lyrics (off by default): no lyric lines while in a dungeon, the song cover, title and time stay.",
      "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last.",
-     {
-      "text": "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
-      "removed20": true
-     },
+     "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
      "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture.",
      "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character.",
      "Mod Chat is now one channel for everyone with the mod: /kc <message> reaches all of them wherever they are, and /kc msg <name> <message> reaches one player anywhere (/kc r replies). The Party/Lobby setting and /chat k are gone. Leaving a party inside a dungeon now drops the party at once. Party Commands sent over Mod Chat only run for your own party. Auto Meow no longer answers another Auto Meow. New When Muted Send To Mod Chat switch (off by default).",

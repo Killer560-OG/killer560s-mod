@@ -472,7 +472,7 @@ NOT on the list: Ender Nodes (endernode-1128) is a Misc card that stays in every
   the removed before 2.0 thing ... make it cheat only"): cheat-only Farming card, typed yaw and pitch to 5 decimals, a hotkey
   and `/look` that smooth-turn to the exact angle.
 
-- Auto Debuff (killer560 12-14: "Keep auto debuff saved as a whole, but I no longer want it in the mod. We will release that post 2.0."): the card, feature and settings are out of every build until after 2.0; code kept.
+- Auto Debuff is OFF this list again (killer560 12-22: "add in all that m7 stuff again i have a way of testing it now"); it was held 12-14 to 12-22. Cheat builds only, default off, testing jars too (Untested).
 
 - Waypoint Routes (killer560 12-13: "do not have waypoint routes yet in the mod save that for post 2.0"): the card and its
   commands are out of every build until after 2.0; code kept.

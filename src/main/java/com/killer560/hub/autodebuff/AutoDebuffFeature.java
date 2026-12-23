@@ -1,14 +1,15 @@
 package com.killer560.hub.autodebuff;
 
-import com.killer560.hub.autoroutes.ItemIdentity;
-
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.util.RemoveFor20;
 import com.killer560.hub.autopuzzles.AutoPuzzleUtil;
+import com.killer560.hub.autoroutes.ItemIdentity;
+import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.islands.Islands;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.witherdragons.P5State;
 import com.killer560.hub.witherdragons.WitherDragon;
 import com.killer560.hub.witherdragons.WitherDragonsFeature;
@@ -51,20 +52,19 @@ public final class AutoDebuffFeature {
     private static final int MELEE_COOLDOWN_TICKS = 12;
 
     private static WitherDragon current;
+    /** Which of its spawns: the same dragon can count down again with nothing having told of its death. */
+    private static int currentSpawn;
     private static boolean sprayedThisSpawn;
     private static boolean jumpedThisSpawn;
     private static int jumpHeldUntilTick;
     private static int lastActionTick;
     private static int tickCounter;
 
-    /** Remove for 2.0: no card, tick or ping demand until then; the saved settings are left alone. */
-    public static final boolean AVAILABLE = RemoveFor20.ACTIVE && BuildVariant.CHEAT_FEATURES_ENABLED;
-
     private AutoDebuffFeature() {
     }
 
     public static void register() {
-        if (!AVAILABLE) {
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
         com.killer560.hub.util.PingTracker.register();
@@ -94,18 +94,25 @@ public final class AutoDebuffFeature {
         if (!classAllowed(P5State.selfClass(), cfg)) {
             return;
         }
+        LocalPlayer player = client.player;
+        // Vanilla neither swaps nor jumps with a container up, shown or hidden (the use is the gate's to refuse).
+        if (ActionGate.containerScreenOpen(client) || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
         WitherDragon dragon = com.killer560.hub.modules.Modules.installed("witherdragons")
                 ? WitherDragonsFeature.priorityDragon() : null;
         if (dragon == null) {
             reset();
             return;
         }
-        if (dragon != current) {
+        int spawn = dragon.timesSpawned() + (dragon.state() == WitherDragon.State.SPAWNING ? 1 : 0);
+        if (dragon != current || spawn != currentSpawn) {
             current = dragon;
-            sprayedThisSpawn = false;
+            currentSpawn = spawn;
+            // One already out when it becomes the target gets no spray.
+            sprayedThisSpawn = dragon.state() == WitherDragon.State.ALIVE;
             jumpedThisSpawn = false;
         }
-        LocalPlayer player = client.player;
         switch (dragon.state()) {
             case SPAWNING -> preSpawn(client, player, dragon, cfg);
             case ALIVE -> engage(client, player, dragon, cfg);
@@ -124,9 +131,10 @@ public final class AutoDebuffFeature {
             }
             return;
         }
-        // Stopped firing: get the wand in hand now, so the spray can go out on the spawn tick itself.
-        holdItem(player, id -> sameItem(id, ICE_SPRAY_WAND));
-
+        // Stopped firing: the wand comes to hand now, so the spray can go out on the spawn tick itself.
+        if (!holdItem(player, id -> sameItem(id, ICE_SPRAY_WAND))) {
+            return;
+        }
         if (!jumpedThisSpawn && ticks <= cfg.getJumpLeadTicks() && player.onGround()) {
             pressJump(client);
             jumpedThisSpawn = true;
@@ -139,6 +147,11 @@ public final class AutoDebuffFeature {
 
     /** After it spawns: swap to the damage weapon and keep hitting while it is still in the killbox. */
     private static void engage(Minecraft client, LocalPlayer player, WitherDragon dragon, AutoDebuffConfig cfg) {
+        // The spray the spawn tick could not carry (his own click, a menu, a refusing gate) goes on the first tick that can.
+        if (!sprayedThisSpawn && holdItem(player, id -> sameItem(id, ICE_SPRAY_WAND))) {
+            sprayedThisSpawn = aimAndUse(client, player, dragon.box.getCenter());
+            return;
+        }
         if (!inKillbox(player, dragon)) {
             return;
         }
@@ -234,9 +247,18 @@ public final class AutoDebuffFeature {
         return false;
     }
 
+    /** False while the swap waits a tick: behind a use or click in this server tick (GrimAC PacketOrderE), or so his own
+     *  click or hotbar key still goes with what he holds. */
     private static boolean select(LocalPlayer player, int slot) {
+        if (player.getInventory().getSelectedSlot() == slot) {
+            return true;
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (HotbarSelect.swapWouldFlag() || ActionGate.hisUseGoesThisTick(client) || ActionGate.hisAttackOrSwapQueued(client)) {
+            return false;
+        }
         // START_CLIENT_TICK: sent now, ahead of the use aimAndUse sends after it in the same START.
-        com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, slot);
+        HotbarSelect.select(client, player, slot);
         return true;
     }
 
@@ -253,7 +275,7 @@ public final class AutoDebuffFeature {
 
     private static void releaseJumpIfDue(Minecraft client) {
         if (jumpHeldUntilTick != 0 && tickCounter >= jumpHeldUntilTick && client.options != null) {
-            client.options.keyJump.setDown(false);
+            client.options.keyJump.setDown(McCompat.screen(client) == null && Islands.physical(client, client.options.keyJump));
             jumpHeldUntilTick = 0;
         }
     }
@@ -262,6 +284,10 @@ public final class AutoDebuffFeature {
      *  moved, and the yaw is deliberately NOT wrapped to 0-360, because Hypixel treats an uncapped running
      *  rotation as the normal signal and a wrapped one as a flag. Pitch is always held inside -90..+90. */
     private static boolean aimAndUse(Minecraft client, LocalPlayer player, Vec3 target) {
+        // His hotbar key can reach the wire this tick (a held dig sends it), and a swap behind our use is PacketOrderE.
+        if (ActionGate.hisAttackOrSwapQueued(client)) {
+            return false;
+        }
         Vec3 eye = player.getEyePosition();
         Vec3 d = target.subtract(eye);
         double flat = Math.sqrt(d.x * d.x + d.z * d.z);

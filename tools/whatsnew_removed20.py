@@ -7,7 +7,7 @@ import json, pathlib, re
 F = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/assets/killer560smod/whatsnew.json"
 DOC = pathlib.Path(__file__).resolve().parent.parent / "docs/REMOVED-FOR-2.0.md"
 
-EXTRA = ["Auto Debuff", "Mining", "Foraging", "Farming", "Garden", "Crystal Hollows", "Dwarven Mines", "Glacite", "Mineshaft",
+EXTRA = ["Mining", "Foraging", "Farming", "Garden", "Crystal Hollows", "Dwarven Mines", "Glacite", "Mineshaft",
          "Look Command", "/look", "Drill Fuel", "Powder mining", "Structure Scanner", "Corpse Locator",
          "Swap To Drill On Pigeon", "Anti Macro Check",
          "Waypoint Routes"]
