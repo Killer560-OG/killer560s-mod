@@ -56,8 +56,8 @@ a descriptor's `assets` globs or `jars` name prefixes (`"jna"` owns `META-INF/ja
 core holds every asset and bundled library until a feature module claims its own.
 `modules/core.json` keeps one `owns` entry per line, sorted: every module move edits that list, and wrapped lines made
 two branches that touched different entries conflict on merge.
-Core also claims one single class that sits in a feature package, `routes/AsyncFileWriter` (ProfileManager's background save): it names nothing but
-core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
+Core also claims single classes that sit in feature packages (`owns.classes`): a class claim costs no file move. A claim whose class is
+gone is a descriptor problem in `modcheck`, so delete it with the class.
 
 A module whose descriptor says `"always": true` is in every picked jar, asked for or not: Player Cosmetics
 (`modules/cosmetics.json`, with the Held Item Transform module). Since modsplit-slim-base every library (lib-dungeon,
