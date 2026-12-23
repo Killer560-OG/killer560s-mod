@@ -16,7 +16,8 @@
      "Trade Log: an item you got in a trade and later sold on the Auction House is matched to its trade, and /tradelog shows what the flip sold for, the AH fees and the real profit; a sale that fits no single logged trade is counted as unmatched instead of being guessed.",
      "Auto Debuff (M7 dragons, cheat build) is back, off by default, with your saved settings. It now lets your own click or hotbar key go first, does nothing while a menu or your inventory is open, and still sprays a dragon whose spawn tick it could not use.",
      "Water Board Solver: new Replan Reaction Time setting, 0 to 3 seconds (0.75 s is how it was). After a mistake the new clicks are worked out from where the water will be that much later, so the first one is never due before you can reach it, and every lever shows its countdown.",
-     "Feature list and README text corrected to match the menu cards."
+     "Feature list and README text corrected to match the menu cards.",
+     "Chests, menus and inventories you closed no longer stay in memory: every one opened used to keep its items and the world it was opened in until the game closed, so long sessions use much less RAM."
     ]
    }
   ]

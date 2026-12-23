@@ -4,10 +4,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Overlays on a container screen that must draw UNDER the item tooltip.
@@ -19,38 +16,34 @@ import java.util.WeakHashMap;
  * point the Item Browser panel and Storage Overlay use, which is before the deferred tooltip pass.
  * <p>Register exactly as with {@code ScreenEvents.afterExtract(screen).register}; callbacks are dropped when the screen is
  * re-initialised (Fabric does the same to its own per-screen events), so register from {@code AFTER_INIT}.
+ * <p>They live on the screen: each callback holds its screen, so a static map of them (weak keys too) keeps every closed
+ * container with its items, player and world.
  */
 public final class BelowTooltip {
 
-    private static final Map<Screen, List<ScreenEvents.AfterExtract>> BY_SCREEN = new WeakHashMap<>();
+    /** Every container screen ({@code BelowTooltipContainerMixin}). */
+    public interface Holder {
+        List<ScreenEvents.AfterExtract> killer560smod$belowTooltipCallbacks();
+    }
+
     private static boolean hooked = false;
 
     private BelowTooltip() {
     }
 
-    public static synchronized void register(Screen screen, ScreenEvents.AfterExtract callback) {
+    public static void register(Screen screen, ScreenEvents.AfterExtract callback) {
         if (!hooked) {
             hooked = true;
             ScreenEvents.BEFORE_INIT.register((client, s, w, h) -> {
-                synchronized (BelowTooltip.class) {
-                    BY_SCREEN.remove(s);
-                }
+                if (s instanceof Holder held) held.killer560smod$belowTooltipCallbacks().clear();
             });
         }
-        BY_SCREEN.computeIfAbsent(screen, k -> new ArrayList<>()).add(callback);
+        if (screen instanceof Holder held) held.killer560smod$belowTooltipCallbacks().add(callback);
     }
 
     /** From the mixins: runs this screen's callbacks. */
     public static void fire(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        List<ScreenEvents.AfterExtract> list;
-        synchronized (BelowTooltip.class) {
-            List<ScreenEvents.AfterExtract> l = BY_SCREEN.get(screen);
-            if (l == null) {
-                return;
-            }
-            list = new ArrayList<>(l);
-        }
-        for (ScreenEvents.AfterExtract cb : list) {
+        for (ScreenEvents.AfterExtract cb : ((Holder) screen).killer560smod$belowTooltipCallbacks()) {
             cb.afterExtract(screen, graphics, mouseX, mouseY, partialTick);
         }
     }
