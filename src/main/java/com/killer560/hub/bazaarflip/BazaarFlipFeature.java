@@ -321,7 +321,7 @@ public final class BazaarFlipFeature {
             return "couldn't read your purse off the scoreboard, and every size and failsafe here depends on"
                     + " it - stand somewhere the Purse line is shown (the Hub) and try again.";
         }
-        if (com.killer560.hub.auction.BoosterCookie.state(client) == com.killer560.hub.auction.BoosterCookie.State.INACTIVE) {
+        if (com.killer560.hub.auction.BoosterCookie.off(true)) {
             return "you have no active Booster Cookie - the remote /bz and selling from /trades both need one.";
         }
         if (cfg.getTargetPurse() > 0 && purse >= cfg.getTargetPurse()) {
@@ -1349,10 +1349,15 @@ public final class BazaarFlipFeature {
     static boolean sendCommand(String command) {
         // Asked first, so Priority = Bazaar holds the AH side back even while its buys keep the menus lent.
         boolean turn = com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR);
-        if (System.currentTimeMillis() - grantedAtMs < LEND_MS
+        long now = System.currentTimeMillis();
+        if (now - grantedAtMs < LEND_MS || com.killer560.hub.ahflip.AhRelistMacro.justJoined(now)
                 || com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) == null && !turn) {
             waitingTurn = true;
-            return false; // the AH side goes first, or is at work
+            return false; // the AH side goes first or is at work, or the server takes no command yet
+        }
+        if (com.killer560.hub.auction.BoosterCookie.off(false)) {
+            stop("your Cookie Buff ran out - the remote /bz and selling from /trades both need it");
+            return false;
         }
         if (!ActionGate.tryAct(ActionGate.Actor.BAZAAR_FLIP_CMD)) {
             return false; // retried next tick

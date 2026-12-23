@@ -375,7 +375,9 @@ public final class AuctionHouseScreen extends Screen {
     /** Hypixel's own /ah (Create Auction, Manage Auctions and View Bids live in its menu, reskinned). */
     private void openHypixelAh() {
         commitSearch();
-        ServerCommands.toServer("ah");
+        if (!com.killer560.hub.auction.BoosterCookie.holds("Auction House", "ah", true)) {
+            ServerCommands.toServer("ah");
+        }
     }
 
     private void selectCategory(String cat) {

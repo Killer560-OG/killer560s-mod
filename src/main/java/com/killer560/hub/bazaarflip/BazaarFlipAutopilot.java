@@ -484,7 +484,7 @@ final class BazaarFlipAutopilot {
             }
             if (lent) {
                 lent = false;
-                if (open != null) {
+                if (com.killer560.hub.ahflip.AhRelistMacro.auctionPage(open)) {
                     closeMenu(client); // what the AH macro left open
                     return;
                 }
@@ -976,6 +976,7 @@ final class BazaarFlipAutopilot {
     private static void startJob(long now) {
         actionSinceMs = now;
         commandSentAtMs = 0L;
+        commandRetried = false;
         lastStepAtMs = 0L;
         reopens = 0;
         expect = Expect.NONE;
@@ -1026,7 +1027,6 @@ final class BazaarFlipAutopilot {
     }
 
     private static void done(String what) {
-        commandRetried = false;
         settleBought();
         LOGGER.info("[BazaarFlip] Autopilot done: {}", what);
         action = null;

@@ -178,8 +178,9 @@ public final class AhFlipMacro {
         if (QUEUE.isEmpty()) {
             return;
         }
-        if (screen != null || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhRelistMacro.isRunning()) {
-            return; // never over a menu he has open, never in a run, never over Auto Relist's cycle
+        if (screen != null || AhRelistMacro.justJoined(now) || com.killer560.hub.secrets.DungeonState.isInDungeon()
+                || AhRelistMacro.isRunning()) {
+            return; // never over a menu he has open, in a server's first seconds, in a run, or over Auto Relist's cycle
         }
         AhFlipper.Found f = QUEUE.peekFirst();
         if (now - f.atMs() > AhFlipper.FLIP_MAX_AGE_MS) {
@@ -388,8 +389,9 @@ public final class AhFlipMacro {
                 ModChat.dim("Press Start to buy again."));
     }
 
+    /** Closes the auction it left open; any other menu is the player's and stays. */
     private static void closeIfOpen(Minecraft client) {
-        if (client.player != null && McCompat.screen(client) instanceof AbstractContainerScreen<?>) {
+        if (client.player != null && AhRelistMacro.auctionPage(McCompat.screen(client))) {
             client.player.closeContainer();
         }
     }

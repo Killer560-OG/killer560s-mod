@@ -308,9 +308,10 @@ public final class CraftCost {
             String[] p = cmd.substring(IB.length()).split(" ", 2);
             copied = p[0];
             Minecraft.getInstance().keyboardHandler.setClipboard(copied);
-            return ServerCommands.toServer(p[1]);
+            cmd = p[1];
         }
-        return ServerCommands.toServer(cmd);
+        // Both markets' commands need the Cookie Buff: without it the click says so and sends nothing.
+        return com.killer560.hub.auction.BoosterCookie.holds("Craft Cost", cmd, true) || ServerCommands.toServer(cmd);
     }
 
     private static String id(ItemStack s) {

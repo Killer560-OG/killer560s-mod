@@ -1,5 +1,6 @@
 package com.killer560.hub.ahflip;
 
+import com.killer560.hub.auction.BoosterCookie;
 import com.killer560.hub.bazaarflip.BazaarFlipMenus;
 import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
@@ -55,9 +56,13 @@ import java.util.regex.Pattern;
  * "Claim All" (which closes the menu), "Manage Auctions", "BIN Auction View" with "Collect Auction", and the chat lines
  * in {@link #CLAIMED_LINE}. Your Bids' entry lore and the Create BIN Auction slots 13/29/31 are not from a recording.
  * Every match is tolerant (case, a word inside a longer name, a fixed slot only as the last
- * resort) and logged with the whole page ({@code [AhRelist]} lines). A page it does not know, a button it cannot find,
- * a price that reads back wrong or a step that times out closes the menu and ends the cycle; three failed cycles in a
- * row halt it until it is switched off and on (or Relist Now is pressed).
+ * resort) and logged with the whole page ({@code [AhRelist]} lines). A button it cannot find, a price that reads back
+ * wrong or a step that times out closes the menu and ends the cycle; three failed cycles in a row halt it until it is
+ * switched off and on (or Relist Now is pressed). A menu that is no page of the cycle (the player's harp, an NPC) ends
+ * the cycle too, and is neither clicked nor closed.
+ *
+ * <p>{@code /ah} needs the Cookie Buff ({@link BoosterCookie#holds}): without it no cycle starts and none goes on. It is
+ * never sent in a server's first seconds, and never a second time while the first has brought no page up.
  *
  * <p>Every command and click goes through {@link ActionGate} (its own actors) at START_CLIENT_TICK, 250-500 ms apart at
  * random, and the macro is registered with {@link com.killer560.hub.macrostop.MacroStop} as a click macro: Escape or the
@@ -112,7 +117,14 @@ public final class AhRelistMacro {
     /** Your Bids is looked at this long after Auto Relist comes on, then this often, hint or not. */
     static final long FIRST_BIDS_CHECK_MS = 20_000L;
     static final long BIDS_CHECK_MS = 600_000L;
+    /** Hypixel refuses every command in a server's first 4 s: none is sent until this long after a world change. */
+    static final long AFTER_WORLD_MS = 5_000L;
 
+    private static long worldAtMs;
+    /** Its last /ah has brought no page up yet: it is never sent twice, the step timeout ends the cycle. */
+    private static boolean awaitPage;
+    /** No page of this cycle was open since its last click: a menu that comes up now may be the player's own. */
+    private static boolean menuClosed;
     private static State state = State.IDLE;
     private static Phase phase = Phase.BIDS;
     /** key -> plain name: the items it is to relist (bought flips, expired listings claimed back). */
@@ -196,6 +208,7 @@ public final class AhRelistMacro {
         com.killer560.hub.macrostop.MacroStop.register("AH Relist", com.killer560.hub.macrostop.MacroStop.Kind.CLICK,
                 AhRelistMacro::isRunning, why -> stopByUser("you pressed " + why));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
+            worldAtMs = System.currentTimeMillis();
             if (state != State.IDLE) {
                 end("the world changed", false);
             }
@@ -226,6 +239,11 @@ public final class AhRelistMacro {
 
     public static boolean isRunning() {
         return state != State.IDLE;
+    }
+
+    /** In a server's first seconds, where Hypixel answers any command with "You may only use this command after 4s". */
+    public static boolean justJoined(long now) {
+        return now - worldAtMs < AFTER_WORLD_MS;
     }
 
     /** The buying macro bought {@code key}: claim it from View Bids and relist it (AhFlipMacro calls this). */
@@ -440,15 +458,21 @@ public final class AhRelistMacro {
             wasRelist = true;
             nextBidsCheckAtMs = timedCheckOff ? Long.MAX_VALUE : now + FIRST_BIDS_CHECK_MS;
         }
+        Screen screen = McCompat.screen(client);
         if (state != State.IDLE) {
             com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus(); // Bazaar Flip starts no step under this cycle
+            menuClosed |= screen == null; // seen inside the pace too: a clicked page can close at once
         }
         if (now < nextActionAtMs) {
             return;
         }
-        Screen screen = McCompat.screen(client);
         if (state == State.IDLE) {
             maybeStart(client, screen, now, relist);
+            return;
+        }
+        if (menuClosed && !awaitStarted && !ownPage(screen)
+                && (screen instanceof AbstractContainerScreen<?> || screen instanceof AbstractSignEditScreen)) {
+            leave(screen); // before the settle and the timeout: a harp never settles
             return;
         }
         if (now - progressAtMs > STEP_TIMEOUT_MS) {
@@ -474,6 +498,7 @@ public final class AhRelistMacro {
             return;
         }
         if (screen instanceof AbstractContainerScreen<?> c) {
+            awaitPage = false;
             int id = c.getMenu().containerId;
             String sig = BazaarFlipMenus.signature(c.getMenu());
             if (id == clickedContainer && sig.equals(clickedSignature)) {
@@ -498,11 +523,17 @@ public final class AhRelistMacro {
     }
 
     private static void maybeStart(Minecraft client, Screen screen, long now, boolean relist) {
-        if (halted || screen != null || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhFlipMacro.isBusy() || !requested && now < nextCycleAtMs) {
+        if (halted || screen != null || justJoined(now) || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhFlipMacro.isBusy()
+                || !requested && now < nextCycleAtMs) {
             return;
         }
         boolean known = requested || claimHint || !relist || anyToListInInventory(client);
         if (!known && now < nextBidsCheckAtMs || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")) {
+            return;
+        }
+        if (BoosterCookie.holds(CHAT, "ah", requested)) {
+            requested = false; // Relist Now was answered in chat
+            nextCycleAtMs = now + CYCLE_COOLDOWN_MS; // asked again a minute on: what it knows to do is kept
             return;
         }
         if (!com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus()) { // asked only when a cycle would start
@@ -535,6 +566,8 @@ public final class AhRelistMacro {
         clickedSignature = "";
         loggedPage = "";
         progressAtMs = now;
+        awaitPage = false;
+        menuClosed = true;
         boolean byHand = requested;
         requested = false;
         claimHint = false;
@@ -564,6 +597,13 @@ public final class AhRelistMacro {
     }
 
     private static void reopen(Minecraft client, long now) {
+        if (BoosterCookie.holds(CHAT, "ah", false)) { // it ran out, or Hypixel refused the last /ah
+            putOff("no Cookie Buff");
+            return;
+        }
+        if (awaitPage) {
+            return;
+        }
         int cap = 6 + 3 * Math.max(1, owed()) + claimClicks;
         if (reopens >= cap) {
             fail(client, "the Auction House was opened " + reopens + " times without finishing");
@@ -577,10 +617,45 @@ public final class AhRelistMacro {
             return;
         }
         reopens++;
+        awaitPage = true;
         clickedAtMs = now;
         progressAtMs = now;
         pace(now);
         LOGGER.info("[AhRelist] /ah ({}), phase {}", reopens, phase);
+    }
+
+    /** One of the Auction House's menus, by its title. */
+    public static boolean auctionPage(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> c)) {
+            return false;
+        }
+        String t = BazaarFlipMenus.titleOf(c).toLowerCase(Locale.ROOT);
+        return t.contains("auction") || t.contains(BIDS) || t.startsWith("confirm");
+    }
+
+    /** A page this cycle may have opened: /ah's own, then any page of the Auction House or the sign it asked for. */
+    private static boolean ownPage(Screen screen) {
+        if (screen instanceof AbstractSignEditScreen) {
+            return expectSign;
+        }
+        return auctionPage(screen) && (!awaitPage || BazaarFlipMenus.titleOf((AbstractContainerScreen<?>) screen)
+                .toLowerCase(Locale.ROOT).endsWith("auction house"));
+    }
+
+    /** A menu of the player's own (a harp, an NPC, a flip he clicked) came up: it is neither clicked nor closed. */
+    private static void leave(Screen screen) {
+        LOGGER.info("[AhRelist] \"{}\" is no page of this cycle: left alone", screen.getTitle().getString());
+        putOff("another menu opened");
+    }
+
+    /** Ends a cycle that cannot go on now; what it knew to do is tried again after the cooldown. */
+    private static void putOff(String why) {
+        LOGGER.info("[AhRelist] cycle put off in phase {}: {}", phase, why);
+        if (!quiet && !claimOnly) { // its start was said in chat
+            claimHint = true;
+            ModChat.send(CHAT, ModChat.text("Stopped (" + why + "). "), ModChat.dim("It tries again later."));
+        }
+        end(why, false);
     }
 
     private static void onPage(Minecraft client, AbstractContainerScreen<?> c, long now) {
@@ -621,6 +696,8 @@ public final class AhRelistMacro {
             collecting = !click(client, c, s, "Confirm (collect)", now);
         } else if (t.startsWith("confirm") && t.contains("auction")) {
             onConfirm(client, c, now);
+        } else if (menuClosed) {
+            leave(c);
         } else {
             fail(client, "an unexpected menu opened: " + page);
         }
@@ -1095,7 +1172,7 @@ public final class AhRelistMacro {
         progressAtMs = now;
         pace(now);
         // Hypixel closes the confirm page (or not): the next item starts from /ah again either way.
-        if (client.player != null && McCompat.screen(client) instanceof AbstractContainerScreen<?>) {
+        if (client.player != null && ownPage(McCompat.screen(client))) {
             client.player.closeContainer();
         }
         clickedAtMs = now;
@@ -1155,6 +1232,7 @@ public final class AhRelistMacro {
         }
         client.gameMode.handleContainerInput(c.getMenu().containerId, slot, 0, ContainerInput.PICKUP, client.player);
         LOGGER.info("[AhRelist] clicked {} (slot {}) on \"{}\"", what, slot, BazaarFlipMenus.titleOf(c));
+        menuClosed = false;
         clickedContainer = c.getMenu().containerId;
         clickedSignature = BazaarFlipMenus.signature(c.getMenu());
         clickedAtMs = now;
@@ -1233,15 +1311,18 @@ public final class AhRelistMacro {
         end(why, false);
     }
 
+    /** {@code closeMenu} closes the cycle's own page only: a menu the player opened stays open whatever ended the cycle. */
     private static void end(String why, boolean closeMenu) {
         Minecraft client = Minecraft.getInstance();
-        if (closeMenu && client.player != null && McCompat.screen(client) instanceof AbstractContainerScreen<?>) {
-            client.player.closeContainer();
-        }
-        if (client.player != null && McCompat.screen(client) instanceof AbstractSignEditScreen sign) {
-            // Never leave a typed price behind: the line is emptied, then the sign closed (which sends its lines).
-            ((SignEditScreenAccessor) sign).killer560smod$getMessages()[0] = "";
-            McCompat.setScreen(client, null);
+        Screen screen = McCompat.screen(client);
+        if (client.player != null && ownPage(screen)) {
+            if (screen instanceof AbstractSignEditScreen sign) {
+                // Never leave a typed price behind: the line is emptied, then the sign closed (which sends its lines).
+                ((SignEditScreenAccessor) sign).killer560smod$getMessages()[0] = "";
+                McCompat.setScreen(client, null);
+            } else if (closeMenu) {
+                client.player.closeContainer();
+            }
         }
         lastReason = why;
         state = State.IDLE;
@@ -1299,6 +1380,7 @@ public final class AhRelistMacro {
         listedTotal = 0;
         claimedTotal = 0;
         nextCycleAtMs = 0L;
+        worldAtMs = 0L;
         lastReason = "";
         if (state != State.IDLE) {
             end("reset", true);
