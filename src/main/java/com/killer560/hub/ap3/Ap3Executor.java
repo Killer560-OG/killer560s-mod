@@ -720,11 +720,17 @@ public final class Ap3Executor {
         }
     }
 
+    private static final boolean AUTO_SPRINT = com.killer560.hub.modules.Modules.installed("autosprint");
+
     /** The same echo inside a tick-exact align, which would lose the replica: flag and speed modifier back to {@code sprint}. */
     private static void repairSprint(LocalPlayer p, boolean sprint) {
         AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (a != null && (p.isSprinting() != sprint || a.hasModifier(SPRINT_MODIFIER) != sprint)) {
-            com.killer560.hub.autosprint.AutoSprintFeature.restoreSprint(p, sprint);
+            if (AUTO_SPRINT) {
+                com.killer560.hub.autosprint.AutoSprintFeature.restoreSprint(p, sprint);
+            } else {
+                p.setSprinting(sprint);
+            }
             echoSprintClears++;
         }
     }
@@ -958,7 +964,7 @@ public final class Ap3Executor {
         recentPos[recentAt] = pos;
         recentAt = (recentAt + 1) % LAGBACK_TICKS;
         tickReleaseWatch(client, player);
-        if (player.isDeadOrDying() || player.isSpectator() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)
+        if (player.isDeadOrDying() || player.isSpectator() || com.killer560.hub.leapmenu.PartyTracker.selfDead(client)
                 || McCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen) {
             stop("you died");
             applyFallbackKeys(client);
@@ -3511,8 +3517,7 @@ public final class Ap3Executor {
         }
         Input k = p.input.keyPresses;
         double ax = tickState.x, az = tickState.z;
-        tickState.driven = com.killer560.hub.modules.Modules.installed("autosprint")
-                && com.killer560.hub.autosprint.AutoSprintFeature.modDriving();
+        tickState.driven = AUTO_SPRINT && com.killer560.hub.autosprint.AutoSprintFeature.modDriving();
         Ap3TickAlign.step(tickState, (k.forward() ? 1 : 0) - (k.backward() ? 1 : 0), (k.left() ? 1 : 0) - (k.right() ? 1 : 0),
                 k.shift(), k.sprint(), p.getYRot());
         return tickBoxFor(node).crossed(ax, az, tickState.x, tickState.z);

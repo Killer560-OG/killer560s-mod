@@ -1,9 +1,9 @@
 package com.killer560.hub.copychat;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.copychat.mixin.ChatComponentAccessor;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.mixin.ChatComponentAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ActiveTextCollector;

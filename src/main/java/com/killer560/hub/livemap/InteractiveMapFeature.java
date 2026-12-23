@@ -29,6 +29,8 @@ import com.killer560.hub.compat.McCompat;
 public final class InteractiveMapFeature {
 
     static final String CHAT = "Interactive Map";
+    /** Whether the warp engine is in this jar: it requires the map, so the map can only ask. */
+    public static final boolean ENGINE = com.killer560.hub.modules.Modules.installed("lib-auto");
 
     private static boolean openWasDown = false;
     private static boolean startWasDown = false;
@@ -47,7 +49,9 @@ public final class InteractiveMapFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InteractiveMapFeature.tick", InteractiveMapFeature::tick));
-        ClearExecutor.register();
+        if (ENGINE) {
+            ClearExecutor.register();
+        }
     }
 
     private static void tick(Minecraft client) {

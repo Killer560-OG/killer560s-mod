@@ -1,0 +1,22 @@
+{
+  "id": "interactivemap",
+  "name": "Interactive Map",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "livemap/InteractiveMapModule",
+      "gui/tab/InteractiveMapTab"
+    ]
+  },
+  "entry": "com.killer560.hub.livemap.InteractiveMapModule",
+  "requires": [
+    "core",
+    "livemap",
+    "lib-auto"
+  ]
+}

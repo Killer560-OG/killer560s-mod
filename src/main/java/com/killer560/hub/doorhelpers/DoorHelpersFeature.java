@@ -2,12 +2,10 @@ package com.killer560.hub.doorhelpers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.CheatUtils;
-import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -91,25 +89,5 @@ public final class DoorHelpersFeature {
             return "not in dungeon";
         }
         return DungeonModel.isInBoss() ? "in boss" : null;
-    }
-
-    private static ItemStack lastFirst;
-    private static boolean lastHaunt;
-
-    /** The reference {@code Dungeon.isDead}: the tab list shows you as DEAD, or hotbar slot 1 is the ghost "Haunt" item.
-     *  Route features ask it every tick: the item name is read again only when slot 1 holds a different stack. */
-    public static boolean isDead(Minecraft client) {
-        if (client.player == null) {
-            return true;
-        }
-        if (PartyTracker.isDead(client.player.getGameProfile().name())) {
-            return true;
-        }
-        ItemStack first = client.player.getInventory().getItem(0);
-        if (first != lastFirst) {
-            lastFirst = first;
-            lastHaunt = !first.isEmpty() && first.getHoverName().getString().contains("Haunt");
-        }
-        return lastHaunt;
     }
 }

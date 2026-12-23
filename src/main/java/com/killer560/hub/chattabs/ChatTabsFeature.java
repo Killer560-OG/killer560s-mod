@@ -172,7 +172,7 @@ public final class ChatTabsFeature {
                 return true;
             }
             Tab hit = tabAt(s, event.x(), event.y());
-            if (hit == null || suggestionsAt(s, event.x(), event.y())) {
+            if (hit == null || com.killer560.hub.util.ChatSuggestions.at(s, event.x(), event.y())) {
                 return true;
             }
             select(hit);
@@ -212,32 +212,6 @@ public final class ChatTabsFeature {
             draw(s, graphics, mouseX, mouseY);
         } catch (RuntimeException e) {
             LOGGER.error("[ChatTabs] draw failed", e);
-        }
-    }
-
-    private static java.lang.reflect.Field fSuggestions, fList, fRect;
-
-    /** Whether vanilla's suggestion list is open over (x, y): a click there picks the suggestion, never a tab. Reflection, looked up once. */
-    public static boolean suggestionsAt(Screen s, double x, double y) {
-        net.minecraft.client.renderer.Rect2i r = suggestionRect(s);
-        return r != null && x >= r.getX() && x < r.getX() + r.getWidth() && y >= r.getY() && y < r.getY() + r.getHeight();
-    }
-
-    static net.minecraft.client.renderer.Rect2i suggestionRect(Screen s) {
-        try {
-            if (fSuggestions == null) {
-                fSuggestions = ChatScreen.class.getDeclaredField("commandSuggestions");
-                fList = net.minecraft.client.gui.components.CommandSuggestions.class.getDeclaredField("suggestions");
-                fRect = Class.forName("net.minecraft.client.gui.components.CommandSuggestions$SuggestionsList").getDeclaredField("rect");
-                fSuggestions.setAccessible(true);
-                fList.setAccessible(true);
-                fRect.setAccessible(true);
-            }
-            Object cs = fSuggestions.get(s);
-            Object list = cs == null ? null : fList.get(cs);
-            return list == null ? null : (net.minecraft.client.renderer.Rect2i) fRect.get(list);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
         }
     }
 

@@ -1,0 +1,22 @@
+{
+  "id": "streamsafe",
+  "name": "Stream Safe",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "streamer/StreamSafeModule",
+      "gui/tab/StreamSafeTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "streamer",
+    "lib-jna"
+  ],
+  "entry": "com.killer560.hub.streamer.StreamSafeModule"
+}

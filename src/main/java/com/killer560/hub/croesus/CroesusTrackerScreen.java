@@ -63,6 +63,10 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     /** Top of the cards / list, below the tab row and the account / profile switches. */
     private static final int BODY_TOP = 58 + ProfitScopeBar.HEIGHT + 4;
 
+    public CroesusTrackerScreen(Screen parent) {
+        this(parent, View.OVERVIEW);
+    }
+
     public CroesusTrackerScreen(Screen parent, View view) {
         super(Component.literal("Dungeon Profit"));
         this.parent = parent;

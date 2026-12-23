@@ -102,7 +102,7 @@ public final class CardReset {
                     deleteAll(c.files);
                     call(c.type, "load");
                     call(c.type, "save");
-                    if (c.type == LeapMenuConfig.class) {
+                    if (com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
                         LeapMenuConfig.getInstance().resetSettings();
                     }
                 } catch (Throwable t) {

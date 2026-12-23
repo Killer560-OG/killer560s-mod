@@ -1,7 +1,7 @@
 package com.killer560.hub.enchantcolors;
 
-import com.killer560.hub.slottext.SlotTextFeature;
 import com.killer560.hub.util.ChromaWave;
+import com.killer560.hub.util.Roman;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -234,7 +234,7 @@ public final class EnchantColorsFeature {
             while (m.find()) {
                 String name = EnchantNames.normalize(m.group("enchant"));
                 String lv = m.group("level");
-                int level = Character.isDigit(lv.charAt(0)) ? (lv.length() > 4 ? 0 : Integer.parseInt(lv)) : SlotTextFeature.roman(lv);
+                int level = Character.isDigit(lv.charAt(0)) ? (lv.length() > 4 ? 0 : Integer.parseInt(lv)) : Roman.value(lv);
                 boolean ultimate = EnchantColorsDefaults.ULTIMATES.contains(name.startsWith("ultimate ") ? name.substring(9) : name);
                 if (level > 0 && (ultimate || EnchantColorsDefaults.TIERS.containsKey(name))) {
                     putName(levels, isUltimate, name, level, ultimate);

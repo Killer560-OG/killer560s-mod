@@ -4,6 +4,7 @@ import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ChatObserver;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -968,18 +969,13 @@ public final class LeapManager {
 
     /** A leap item by id, or (p3sim.net, no Hypixel id) by name - the same test {@link #findLeapSlot} makes. */
     static boolean isLeapStack(ItemStack stack) {
-        return isLeapItem(stack) || (skyblockId(stack) == null && !stack.isEmpty()
+        return ItemNbt.isLeap(stack) || (skyblockId(stack) == null && !stack.isEmpty()
                 && ChatObserver.strip(stack.getHoverName().getString()).contains("Spirit Leap"));
-    }
-
-    public static boolean isLeapItem(ItemStack stack) {
-        String id = skyblockId(stack);
-        return "SPIRIT_LEAP".equals(id) || "INFINITE_SPIRIT_LEAP".equals(id);
     }
 
     private static int findLeapSlot(LocalPlayer player) {
         for (int i = 0; i < 9; i++) {
-            if (isLeapItem(player.getInventory().getItem(i))) {
+            if (ItemNbt.isLeap(player.getInventory().getItem(i))) {
                 return i;
             }
         }
@@ -1001,7 +997,7 @@ public final class LeapManager {
         if (data == null) {
             return null;
         }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read-only, no deep copy (fps-auto-1015)
+        CompoundTag tag = ItemNbt.view(stack); // read-only, no deep copy (fps-auto-1015)
         return tag.contains("id") ? tag.getStringOr("id", null) : null;
     }
 

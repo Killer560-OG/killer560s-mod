@@ -150,7 +150,7 @@ public class CroesusTab extends BaseTab {
                     null, contentX, y, half, 18));
             widgets.add(SettingsButtonWidget.builder(Component.literal("Open Profit Tracker"), btn -> {
                         Minecraft client = Minecraft.getInstance();
-                        client.setScreenAndShow(new CroesusTrackerScreen(McCompat.screen(client), CroesusTrackerScreen.View.OVERVIEW));
+                        client.setScreenAndShow(new CroesusTrackerScreen(McCompat.screen(client)));
                     }).bounds(contentX + half + GAP, y, half, 18).build());
             y += 20;
             // Shared by every profit tracker: whose profit, and whether mod profiles share it.

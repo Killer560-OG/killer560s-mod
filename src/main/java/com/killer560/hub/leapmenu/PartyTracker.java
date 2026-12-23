@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -600,6 +601,26 @@ public final class PartyTracker {
     /** True while the dungeon tab list shows this teammate as dead. */
     public static boolean isDead(String name) {
         return name != null && DEAD.contains(name.toLowerCase(Locale.US));
+    }
+
+    private static ItemStack lastFirst;
+    private static boolean lastHaunt;
+
+    /** Whether you are dead: the tab list says so, or hotbar slot 1 is the ghost's "Haunt" item. Route features ask it every
+     *  tick: the item name is read again only when slot 1 holds a different stack. */
+    public static boolean selfDead(Minecraft client) {
+        if (client.player == null) {
+            return true;
+        }
+        if (isDead(client.player.getGameProfile().name())) {
+            return true;
+        }
+        ItemStack first = client.player.getInventory().getItem(0);
+        if (first != lastFirst) {
+            lastFirst = first;
+            lastHaunt = !first.isEmpty() && first.getHoverName().getString().contains("Haunt");
+        }
+        return lastHaunt;
     }
 
     /** A sim teammate's class while the sim runs, else null (set by the sim). */

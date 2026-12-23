@@ -1053,7 +1053,7 @@ public final class AutoClearFeature {
             stop("the boss was entered");
             return;
         }
-        if (player.isDeadOrDying() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)) {
+        if (player.isDeadOrDying() || com.killer560.hub.leapmenu.PartyTracker.selfDead(client)) {
             stop("you died");
             return;
         }

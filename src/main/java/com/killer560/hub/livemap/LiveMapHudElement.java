@@ -323,7 +323,7 @@ public final class LiveMapHudElement extends BasicHud {
             if (tick != namesTick) {
                 namesTick = tick;
                 namesThisTick = cfg.isLeapNames() && client.player != null
-                        && com.killer560.hub.fastleap.LeapManager.isLeapItem(client.player.getMainHandItem());
+                        && com.killer560.hub.util.ItemNbt.isLeap(client.player.getMainHandItem());
             }
             boolean names = cfg.isLeapNames() && namesThisTick;
             paintNames = names;

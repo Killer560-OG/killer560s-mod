@@ -10,8 +10,8 @@ public final class ProfitSources {
 
     public static void install() {
         if (com.killer560.hub.modules.Modules.installed("croesus")) {
-            ProfitTracker.source(ProfitTracker.CROESUS, parent -> new com.killer560.hub.croesus.CroesusTrackerScreen(parent,
-                    com.killer560.hub.croesus.CroesusTrackerScreen.View.OVERVIEW), ProfitSources::croesusSummary);
+            // A constructor reference, not a lambda: "return new XScreen(..)" as a Screen loads XScreen to verify this class.
+            ProfitTracker.source(ProfitTracker.CROESUS, com.killer560.hub.croesus.CroesusTrackerScreen::new, ProfitSources::croesusSummary);
             ProfitTracker.source(ProfitTracker.FLOORS, BestFloorProfitScreen::new, ProfitSources::floorsSummary);
         }
         if (com.killer560.hub.modules.Modules.installed("experiments")) {

@@ -428,7 +428,7 @@ public final class ChatTidy {
     public static int[] testTrimmedOrphans() {
         ChatComponent chat = McCompat.chat(Minecraft.getInstance());
         List<GuiMessage> all = ((com.killer560.hub.chattidy.mixin.ChatTidyAccessor) chat).killer560smod$getAllMessages();
-        List<GuiMessage.Line> lines = ((com.killer560.hub.copychat.mixin.ChatComponentAccessor) chat).killer560smod$getTrimmedMessages();
+        List<GuiMessage.Line> lines = ((com.killer560.hub.util.mixin.ChatComponentAccessor) chat).killer560smod$getTrimmedMessages();
         java.util.Set<GuiMessage> live = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         live.addAll(all);
         int orphans = 0;

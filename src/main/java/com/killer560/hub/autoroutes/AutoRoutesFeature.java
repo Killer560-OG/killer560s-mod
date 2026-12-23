@@ -1126,7 +1126,7 @@ public final class AutoRoutesFeature {
             return;
         }
         // A dungeon ghost (dead until the run revives him) drives nothing: no node arms, a running route stops.
-        if (DungeonState.isInDungeon() && com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)) {
+        if (DungeonState.isInDungeon() && com.killer560.hub.leapmenu.PartyTracker.selfDead(client)) {
             hidden = true;
             gate("inert: you are a ghost");
             if (RouteExecutor.isRunning()) {

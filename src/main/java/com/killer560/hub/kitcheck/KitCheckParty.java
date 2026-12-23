@@ -1,10 +1,10 @@
 package com.killer560.hub.kitcheck;
 
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.LeapMenuConfig;
 import com.killer560.hub.leapmenu.LeapOrderMode;
 import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.util.Alerts;
 import com.killer560.hub.util.OutgoingChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
@@ -77,7 +77,7 @@ final class KitCheckParty {
                 }
             });
             if (notes.size() > before && cfg.isDupeSound()) {
-                DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
+                Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
             }
         }
         if (now.size() > 1) {

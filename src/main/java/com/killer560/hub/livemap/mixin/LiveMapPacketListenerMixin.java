@@ -1,6 +1,7 @@
 package com.killer560.hub.livemap.mixin;
 
 import com.killer560.hub.compat.McPackets;
+import com.killer560.hub.livemap.InteractiveMapFeature;
 import com.killer560.hub.livemap.LiveMapConfig;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -45,17 +46,23 @@ public abstract class LiveMapPacketListenerMixin {
             require = 0)
     private void killer560smod$liveMapPositionSync(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         try {
-            ClearExecutor.onServerPositionPacket();
+            if (InteractiveMapFeature.ENGINE) {
+                ClearExecutor.onServerPositionPacket();
+            }
             // Auto Routes' landing check: a teleport really happened (see RouteExecutor#landed).
             if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
                 com.killer560.hub.autoroutes.RouteExecutor.onServerPositionPacket();
             }
             // Auto Clear: tells its own hops' landings from a server correction (which it never stops on).
-            com.killer560.hub.autoclear.ClearHooks.onServerPosition.run();
+            if (InteractiveMapFeature.ENGINE) {
+                com.killer560.hub.autoclear.ClearHooks.onServerPosition.run();
+            }
             // A walk does not start its keys in the tick that answers this teleport.
             com.killer560.hub.pathfinding.ShortWalk.onServerPositionPacket(net.minecraft.client.Minecraft.getInstance().player);
             // Insta-clear recorder: the next room entry came by teleport (etherwarp, AOTV, leap), not on foot.
-            com.killer560.hub.autosecret.InstaClearTracker.onServerPositionPacket();
+            if (InteractiveMapFeature.ENGINE) {
+                com.killer560.hub.autosecret.InstaClearTracker.onServerPositionPacket();
+            }
         } catch (RuntimeException e) {
             killer560smod$liveMap$hookThrew("movePlayer", e);
         }

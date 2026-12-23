@@ -1,4 +1,4 @@
-package com.killer560.hub.copychat.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.List;
 
-/** Exposes the private per-visual-line state of {@code ChatComponent} ({@code trimmedMessages}, {@code getScale()}, {@code getLineHeight()}) that Copy Chat needs to map a click Y to a line, without duplicating vanilla's formula. */
+/** Exposes the private per-visual-line state of {@code ChatComponent} ({@code trimmedMessages}, {@code getScale()}, {@code getLineHeight()}): Copy Chat maps a click Y to a line with it, Chat In Menus counts the shown lines. */
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
 

@@ -76,8 +76,8 @@ names, same bytes in every entry, only `installed-modules.json` added. Run it af
 `Modules.installed(id)` says whether a module's code is in this jar (always true in a jar the assembler did not
 write). The client entrypoint is `ModBoot` (core): the whole boot in its old order, each feature line a
 `Modules.loadHere` / `Modules.at` call, so no feature class is named there (the JVM verifies a whole class when it loads,
-and a `new XScreen(..)` passed as a Screen loads XScreen). Testkit 1205-core-only-boot boots a core-only jar to the
-title screen and SKIPs on a full jar.
+and a `new XScreen(..)` passed as a Screen loads XScreen: a guard around it does not help, a constructor reference
+`XScreen::new` does). Testkit 1205-core-only-boot boots a core-only jar to the title screen and SKIPs on a full jar.
 
 Lessons: Loom writes fabric.mod.json with a default `Gson`, so the assembler must too or a full jar's file changes
 bytes; Loom adds `META-INF/jars/*` without a directory entry; the bash `java` on this PC is 21, so a build step that
@@ -452,7 +452,7 @@ replaces the hook with one that includes its own switch, legacy's default knows 
 `modules/objecthider.json` (HUD, two cards) owns `objecthider`, `ObjectHiderTab` and `HidePlayersTab`. Its settings class
 `ObjectHiderConfig` stays in legacy (`legacy.json` claims it by class): Health and Mana Bars, the map's text shadow key, the
 fire overlay and the Wither glow all read it. Teammates asks the hook `ObjectHiderConfig.hidesEntity`; the grounded-arrow
-invoker Auto Blaze reads moved to `autopuzzles/mixin` (its own mixin config).
+invoker it shares with Auto Blaze is core's (`util/mixin`).
 
 Not moved, with the reason: (Storage Overlay moved in libinv-1206, below),
 Custom Scoreboard (`scoreboard` is read by 23 packages as the scoreboard parser: lib-market's step), Health and Mana Bars
@@ -637,11 +637,14 @@ the same classes as before); cheat cards and cheat registration sit behind `Buil
 
 - Engines other features call stay in legacy as single classes: the breaker engine (BreakerCharges, BreakerGuard,
   ObsidianDig, DungeonBreakerConfig and its mixin), DungeonExtrasConfig, BreakerAuraStore, LeapManager, Teammates,
-  PosmsgTargets, FastLeapConfig, SecretAuraFeature, FullBlockIgnore, LeverAura, TerminalLayouts. Legacy cannot require a
+  PosmsgTargets, FastLeapConfig, SecretAuraFeature, FullBlockIgnore, LeverAura. Legacy cannot require a
   module that requires legacy (a cycle fails the jar task), so every other legacy call is guarded with `Modules.installed`.
 - `AbstractContainerScreenAccessor` and Auto Correct's command mixin moved from experiments/mixin to util/mixin, so a
   jar without experiments keeps them.
-- Interactive Map stays in legacy: its engine belongs to the map, which is not split yet.
+- Interactive Map is the module `interactivemap` (card only). Its engine is lib-auto's, which requires `livemap`, so
+  `livemap` cannot require it and asks `InteractiveMapFeature.ENGINE` before each call into it.
+- Stream Safe is the module `streamsafe` (card and switches), the only one that needs lib-jna for its window; its settings
+  are saved with Streamer Mode's, which it requires.
 - Tooltips and blurbs for these cards are still in core's data files.
 - Test: testkit 1210-modules-cheatcards.
 ## Dungeon leftovers (ms1210-dungeonrest)
@@ -677,7 +680,7 @@ it any more (156 did); each requires what it names instead.
   discordrpc, carrytracker, etherwarp, secretwaypoints, dungeoninfo, itemhighlight, displayoptions (Fullbright, No Fire,
   Tab On Top), profittracker, secrets, and the library `lib-auto` (the automation engines other modules share: the
   autoclear/autosecret/autopuzzles leftovers, the breaker engine, Fast Leap's LeapManager, Secret Aura's engine, Lever Aura,
-  cheatutils, autodebuff, TerminalLayouts, Shortbows, the clear executor in livemap/autoclear, the Auto Routes mixins and
+  cheatutils, autodebuff, Shortbows, the clear executor in livemap/autoclear, the Auto Routes mixins and
   the dungeonalerts / witherdragons / autoclosechest packet bridges). `livemap` now owns the whole Dungeon Map and no
   longer requires legacy. NeuItemData and ChocolateFactoryMenu are lib-items'.
 - Next (step 2): give each of those an entry `ModModule` that does what `Killer560ModClient` does for it now, called by
@@ -716,3 +719,15 @@ restart: from the running jar, or the kept `source-full.jar` once this session h
 pick, else by downloading the release.
 Its Cheat Build switch (legit jars) moves the install to the cheat variant. One channel for the whole jar; a per-module
 channel is not built.
+
+## Naming another module's class (moduleguards-1222)
+
+A class may name a class of another module when its own module requires that module, or when every path to the use asks
+`Modules.installed("<module>")` first (a cached `static final boolean` in a render, tick or packet path). Otherwise a picked
+jar without the other module throws NoClassDefFoundError there, and a mixin or a screen has no guard above it: the game closes.
+
+- A helper two modules use belongs to core or to a library both require, not to one of them (`util/MenuTitles`, `util/Roman`,
+  `util/ChatSuggestions`, `ItemNbt.isLeap`, `PartyTracker.selfDead`, the accessors in `util/mixin`).
+- `Modules.installed` asked in the caller is enough, but write it beside the use when that is as short: the next reader sees it.
+- Checks: `modcheck` lists the references; `modref_1222.py` (this PC) fails a line that adds an unguarded one and lists the ones nobody
+  has reviewed; testkit 1222-logic-picked-links loads every module with only what it requires and links each class.

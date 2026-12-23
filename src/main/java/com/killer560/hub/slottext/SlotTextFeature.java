@@ -2,6 +2,7 @@ package com.killer560.hub.slottext;
 
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.KeyUtil;
+import com.killer560.hub.util.Roman;
 import com.killer560.hub.util.SkyblockGate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -273,8 +274,8 @@ public final class SlotTextFeature {
         }
         if (on.test(SlotTextType.MINION_TIER) && stack.is(Items.PLAYER_HEAD)) {
             Matcher m = MINION_NAME.matcher(name);
-            if (m.matches() && isRoman(m.group(1))) {
-                out.add(new Entry(SlotTextType.MINION_TIER, Pos.TOP_RIGHT, String.valueOf(roman(m.group(1))), CREAM));
+            if (m.matches() && Roman.is(m.group(1))) {
+                out.add(new Entry(SlotTextType.MINION_TIER, Pos.TOP_RIGHT, String.valueOf(Roman.value(m.group(1))), CREAM));
             }
         }
         if (on.test(SlotTextType.POTION_LEVEL) && tag != null && tag.contains("potion_level")
@@ -329,8 +330,8 @@ public final class SlotTextFeature {
         } else if (wantLevel && enchants.isEmpty() && !title.endsWith(" Essence Shop")) {
             // Bazaar listings (an Essence Shop book is a perk, see menuText) are books with no enchantments tag; the level is the numeral ending the name.
             int sp = name.lastIndexOf(' ');
-            if (sp > 0 && isRoman(name.substring(sp + 1))) {
-                out.add(new Entry(SlotTextType.ENCHANT_LEVEL, Pos.BOTTOM_LEFT, String.valueOf(roman(name.substring(sp + 1))), CREAM));
+            if (sp > 0 && Roman.is(name.substring(sp + 1))) {
+                out.add(new Entry(SlotTextType.ENCHANT_LEVEL, Pos.BOTTOM_LEFT, String.valueOf(Roman.value(name.substring(sp + 1))), CREAM));
             }
         }
     }
@@ -342,24 +343,24 @@ public final class SlotTextFeature {
             if (row >= 1 && row <= 4 && !name.isBlank() && !name.equals("Dungeoneering") && !stack.is(com.killer560.hub.compat.McItems.BLACK_STAINED_GLASS_PANE)) {
                 int sp = name.lastIndexOf(' ');
                 String last = sp < 0 ? "" : name.substring(sp + 1);
-                int level = isRoman(last) ? roman(last) : parseInt(last);
+                int level = Roman.is(last) ? Roman.value(last) : parseInt(last);
                 boolean maxed = loreLines(stack).stream().anyMatch(l -> l.contains("Max Skill level reached!"));
                 out.add(new Entry(SlotTextType.SKILL_LEVEL, Pos.BOTTOM_LEFT, String.valueOf(Math.max(level, 0)), maxed ? GOLD : CREAM));
             }
         }
         if (on.test(SlotTextType.COLLECTION_LEVEL) && COLLECTION_TITLE.matcher(title).matches()) {
             Matcher m = COLLECTION_NAME.matcher(name);
-            if (m.matches() && isRoman(m.group(1))) {
+            if (m.matches() && Roman.is(m.group(1))) {
                 boolean inProgress = loreLines(stack).stream().anyMatch(l -> l.contains("Progress to "));
-                out.add(new Entry(SlotTextType.COLLECTION_LEVEL, Pos.BOTTOM_RIGHT, String.valueOf(roman(m.group(1))), inProgress ? CREAM : GOLD));
+                out.add(new Entry(SlotTextType.COLLECTION_LEVEL, Pos.BOTTOM_RIGHT, String.valueOf(Roman.value(m.group(1))), inProgress ? CREAM : GOLD));
             }
         }
         if (on.test(SlotTextType.BESTIARY_LEVEL) && BESTIARY_TITLE.matcher(title).matches()
                 && ((slot >= 10 && slot <= 16) || (slot >= 19 && slot <= 25) || (slot >= 28 && slot <= 34) || (slot >= 37 && slot <= 43))) {
             Matcher m = BESTIARY_NAME.matcher(name);
-            if (m.matches() && isRoman(m.group(1))) {
+            if (m.matches() && Roman.is(m.group(1))) {
                 boolean done = loreLines(stack).stream().anyMatch(l -> l.contains("Overall Progress: 100%"));
-                out.add(new Entry(SlotTextType.BESTIARY_LEVEL, Pos.BOTTOM_RIGHT, String.valueOf(roman(m.group(1))), done ? GOLD : CREAM));
+                out.add(new Entry(SlotTextType.BESTIARY_LEVEL, Pos.BOTTOM_RIGHT, String.valueOf(Roman.value(m.group(1))), done ? GOLD : CREAM));
             }
         }
         if (on.test(SlotTextType.PERK_LEVEL) && (title.startsWith("Heart of the Mountain") || title.startsWith("Heart of the Forest"))) {
@@ -373,7 +374,7 @@ public final class SlotTextFeature {
         }
         if (on.test(SlotTextType.PERK_LEVEL) && title.endsWith(" Essence Shop")) {
             Matcher m = ESSENCE_PERK.matcher(name);
-            int level = m.matches() ? roman(m.group(1)) : 0;
+            int level = m.matches() ? Roman.value(m.group(1)) : 0;
             if (level > 0 && (stack.getCount() != level || level == 1)) { // count 1 shows no number in vanilla, so level I needs its own
                 // A count other than the level is moved clear of the level by clearOfCount at draw time.
                 out.add(new Entry(SlotTextType.PERK_LEVEL, Pos.BOTTOM_RIGHT, String.valueOf(level), CREAM));
@@ -605,29 +606,5 @@ public final class SlotTextFeature {
         } catch (NumberFormatException e) {
             return 0;
         }
-    }
-
-    /** Whether {@code s} is a non-empty Roman numeral made only of I V X L C D M. */
-    public static boolean isRoman(String s) { return s != null && !s.isEmpty() && s.length() <= 15 && s.matches("[IVXLCDM]+"); }
-
-    /** Value of a Roman numeral (subtractive notation); 0 if {@code s} is not one. Public for the tests. */
-    public static int roman(String s) {
-        if (!isRoman(s)) return 0;
-        int total = 0;
-        int prev = 0;
-        for (int i = s.length() - 1; i >= 0; i--) {
-            int v = switch (s.charAt(i)) {
-                case 'I' -> 1;
-                case 'V' -> 5;
-                case 'X' -> 10;
-                case 'L' -> 50;
-                case 'C' -> 100;
-                case 'D' -> 500;
-                default -> 1000;
-            };
-            total += v < prev ? -v : v;
-            prev = Math.max(prev, v);
-        }
-        return total;
     }
 }

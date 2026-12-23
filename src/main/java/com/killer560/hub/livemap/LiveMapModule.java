@@ -20,9 +20,6 @@ public final class LiveMapModule implements ModModule {
                 com.killer560.hub.util.StreamSafeOverlay.Category.HUD, () -> LiveMapConfig.getInstance().isStreamSafeRaw(),
                 v -> { LiveMapConfig.getInstance().setStreamSafe(v); LiveMapConfig.getInstance().save(); });
         ctx.card("Dungeons", LiveMapTab::new);
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            ctx.card("Dungeons", com.killer560.hub.gui.tab.InteractiveMapTab::new);
-        }
         HudElementRegistry.register(new LiveMapHudElement());
     }
 }

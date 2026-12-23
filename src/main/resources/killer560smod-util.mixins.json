@@ -23,6 +23,8 @@
 		"SlotClickInvoker",
 		"AutoCorrectCommandMixin",
 		"AbstractContainerScreenAccessor",
+		"AbstractArrowInGroundAccessor",
+		"ChatComponentAccessor",
 		"KeyMappingKeyAccessor",
 		"SignEditScreenAccessor",
 		"CommandTreeReloadMixin",

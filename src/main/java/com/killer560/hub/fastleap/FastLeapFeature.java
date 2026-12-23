@@ -340,7 +340,7 @@ public final class FastLeapFeature {
 
     static boolean isHoldingLeap(LocalPlayer player) {
         ItemStack held = player.getMainHandItem();
-        if (LeapManager.isLeapItem(held)) {
+        if (com.killer560.hub.util.ItemNbt.isLeap(held)) {
             return true;
         }
         // p3sim.net items may lack Hypixel's custom_data id

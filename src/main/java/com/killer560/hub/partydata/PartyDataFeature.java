@@ -123,7 +123,9 @@ public final class PartyDataFeature {
         LAST_DRAGON_STATE.clear();
         QUEUE.clear();
         PartyRoomIntel.reset();
-        ClearHooks.partyLoopReset.run();
+        if (LOOP) {
+            ClearHooks.partyLoopReset.run();
+        }
         loopSentMs = 0;
         loopSentTasks = "";
     }
@@ -152,7 +154,7 @@ public final class PartyDataFeature {
 
     /** Party Inner Loop's own switch and a party room, whatever the other sharing switches say (its own opt-in). */
     private static boolean loopPublishActive() {
-        return ClearHooks.partyLoopOn.getAsBoolean() && inPartyRoom();
+        return LOOP && ClearHooks.partyLoopOn.getAsBoolean() && inPartyRoom();
     }
 
     private static long loopSentMs;
@@ -199,6 +201,8 @@ public final class PartyDataFeature {
     }
 
     private static final boolean MELODY = com.killer560.hub.modules.Modules.installed("melody");
+    /** Party Inner Loop's hooks are the automation library's. */
+    private static final boolean LOOP = com.killer560.hub.modules.Modules.installed("lib-auto");
 
     /** Team Melody shares by default whatever the other sharing settings say (killer560, 2026-11-01: "by default make sure
      *  it shares no matter what setting on or off"): only its own Share My Progress (on by default) and a party room. */
@@ -541,7 +545,11 @@ public final class PartyDataFeature {
                     }
                 }
             }
-            case PartyDataProtocol.KEY_LOOP -> ClearHooks.partyLoopOffer.accept(PartyDataProtocol.readLoop(from, value));
+            case PartyDataProtocol.KEY_LOOP -> {
+                if (LOOP) {
+                    ClearHooks.partyLoopOffer.accept(PartyDataProtocol.readLoop(from, value));
+                }
+            }
             default -> {
                 // Unknown key (older/newer protocol version, or a foreign client) - ignored, not logged, so
                 // a party with a mismatched build doesn't spam warnings every packet.

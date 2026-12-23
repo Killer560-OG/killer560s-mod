@@ -56,7 +56,7 @@ public final class MapHooks {
             LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isEnabled());
         }
         LiveMapFeature.addScanConsumer("InteractiveMap", () -> LiveMapConfig.getInstance().isInteractiveMapEnabled());
-        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+        if (BuildVariant.CHEAT_FEATURES_ENABLED && InteractiveMapFeature.ENGINE) {
             // The insta-clear recorder reads room states off the dungeon map, which is only sampled while scanning.
             LiveMapFeature.addScanConsumer("InstaClear", com.killer560.hub.autosecret.InstaClearTracker::wantsMapScan);
         }

@@ -19,6 +19,7 @@ import java.util.Map;
  */
 final class NpcSale {
     static final long RECLICK_MS = 1_500L;
+    private static final boolean AUTO_SELL = com.killer560.hub.modules.Modules.installed("autosell");
 
     enum Result { WORKING, DONE, REFUSED, MENU_CHANGED }
 
@@ -125,7 +126,7 @@ final class NpcSale {
                 c.tries++;
                 c.atMs = now;
             }
-            waitTicks = AutoSellFeature.sellGapTicks();
+            waitTicks = AUTO_SELL ? AutoSellFeature.sellGapTicks() : 1;
         }
         return Result.WORKING;
     }

@@ -1,6 +1,5 @@
 package com.killer560.hub.splittimers;
 
-import com.killer560.hub.doorhelpers.DoorHelpersFeature;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.LeapMenuFeature;
 import com.killer560.hub.leapmenu.PartyTracker;
@@ -141,9 +140,7 @@ final class CoreEntryTimes {
             return;
         }
         // A dead player is a ghost that can fly through the core box: never timed. Our own death shows in the Haunt item.
-        if (player == Minecraft.getInstance().player && com.killer560.hub.modules.Modules.installed("doorhelpers")
-                ? DoorHelpersFeature.isDead(Minecraft.getInstance())
-                : PartyTracker.isDead(name)) {
+        if (player == Minecraft.getInstance().player ? PartyTracker.selfDead(Minecraft.getInstance()) : PartyTracker.isDead(name)) {
             return;
         }
         if (!inCore(player.getX(), player.getY(), player.getZ())) {

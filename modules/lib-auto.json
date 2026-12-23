@@ -31,7 +31,6 @@
       "cheatutils/SecretAuraFeature",
       "leveraura/LeverAuraFeature",
       "leveraura/LeverAuraConfig",
-      "terminals/TerminalLayouts",
       "dungeonextras/BreakerAuraStore",
       "autoclear/AutoClearConfig",
       "autoclear/AutoClearTargets",

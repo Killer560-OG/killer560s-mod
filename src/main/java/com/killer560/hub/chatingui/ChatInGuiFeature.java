@@ -1,12 +1,12 @@
 package com.killer560.hub.chatingui;
 
-import com.killer560.hub.chattabs.ChatTabsFeature;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
-import com.killer560.hub.copychat.mixin.ChatComponentAccessor;
 import com.killer560.hub.inventorysearch.InventorySearchFeature;
+import com.killer560.hub.util.ChatSuggestions;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.TypingDetector;
+import com.killer560.hub.util.mixin.ChatComponentAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -163,7 +163,7 @@ public final class ChatInGuiFeature {
     /** Whether (x, y) is on the chat's shown lines, its input row or the open suggestion list. */
     private static boolean overChat(ChatScreen c, double x, double y) {
         Minecraft client = Minecraft.getInstance();
-        if (y >= c.height - 14 || ChatTabsFeature.suggestionsAt(c, x, y)) {
+        if (y >= c.height - 14 || ChatSuggestions.at(c, x, y)) {
             return true;
         }
         ChatComponent component = McCompat.chat(client);

@@ -90,6 +90,7 @@
       "relay/RelayAuth",
       "relay/RelayEndpoint",
       "terminalaura/TerminalStands",
+      "terminals/TerminalLayouts",
       "witherdragons/ServerTickClock"
     ]
   },

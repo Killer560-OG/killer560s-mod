@@ -350,8 +350,10 @@ public final class LiveMapConfig {
         return com.killer560.hub.util.SkyblockGate.allows();
     }
 
+    private static final boolean INTERACTIVE = com.killer560.hub.modules.Modules.installed("interactivemap");
+
     private static boolean cheatGate() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.util.SkyblockGate.allows();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && INTERACTIVE && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     public boolean isEnabled() {

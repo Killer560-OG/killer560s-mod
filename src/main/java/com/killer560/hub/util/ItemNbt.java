@@ -44,6 +44,12 @@ public final class ItemNbt {
         return tag == null ? null : tag.getStringOr("id", null);
     }
 
+    /** Whether {@code stack} is a Spirit Leap or an InfiniLeap. */
+    public static boolean isLeap(ItemStack stack) {
+        String id = skyblockId(stack);
+        return "SPIRIT_LEAP".equals(id) || "INFINITE_SPIRIT_LEAP".equals(id);
+    }
+
     /** Formatting-stripped lore lines (empty list if none). */
     public static List<String> lore(ItemStack stack) {
         List<String> out = new ArrayList<>();

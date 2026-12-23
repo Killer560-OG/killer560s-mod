@@ -27,6 +27,7 @@
     "puzzlesolvers",
     "architect",
     "livemap",
+    "interactivemap",
     "lib-auto"
   ],
   "entry": "com.killer560.hub.autopuzzles.AutoPuzzlesModule"

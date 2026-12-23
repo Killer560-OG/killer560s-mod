@@ -15,8 +15,7 @@
     "classes": [
       "livemap/LiveMapHudElement",
       "livemap/LiveMapModule",
-      "gui/tab/LiveMapTab",
-      "gui/tab/InteractiveMapTab"
+      "gui/tab/LiveMapTab"
     ]
   },
   "assets": [

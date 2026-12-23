@@ -310,6 +310,7 @@ public final class ModBoot implements ClientModInitializer {
             com.killer560.hub.livemap.LiveMapFeature.register();
         }
         Modules.loadHere("livemap");
+        Modules.loadHere("interactivemap");
         Modules.loadHere("runstats");
         Modules.loadHere("secretwaypoints");
         Modules.loadHere("etherwarp");
@@ -331,6 +332,7 @@ public final class ModBoot implements ClientModInitializer {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             if (Modules.installed("lib-movement")) com.killer560.hub.zpew.ZeroPingEtherwarp.register();
             Modules.loadHere("streamer");
+            Modules.loadHere("streamsafe");
             Modules.loadHere("blink");
             if (Modules.installed("lib-movement")) com.killer560.hub.leftclickew.LeftClickEtherwarp.register();
         }
