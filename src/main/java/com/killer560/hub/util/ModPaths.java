@@ -311,6 +311,7 @@ public final class ModPaths {
         t.put("darkmode", "interface/darkmode");
         t.put("fullbright", "interface/fullbright");
         t.put("packdisabler", "interface/packdisabler");
+        t.put("runedisabler", "interface/runedisabler");
         t.put("nofire", "interface/nofire");
         t.put("objecthider", "interface/objecthider");
         t.put("crosshair", "interface/crosshair");

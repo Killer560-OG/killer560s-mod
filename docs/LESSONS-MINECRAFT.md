@@ -223,6 +223,9 @@ API names that differ between 26.1.2 and 26.2 are in [COMPILING.md](COMPILING.md
 
 ## Mixins beside other mods
 
+- Several `@Inject`s at one point run in the order they are applied: with `shift = AFTER` on the same call the LOWER
+  priority runs first. A handler that cancels a packet needs a priority above 1000, or it takes the packet from the
+  mod's own readers (Rune Disabler, testkit 1222-hx-rune-own: at 500 the Egglocator read none of the hidden ones).
 - Mixin conflict rules (2026-11-01, Lunar Client and the chat-history mods). Two `@Redirect`s on one call: the higher
   priority takes it and the other finds no target; two `@ModifyConstant`s on one constant: the first applied takes it and
   the later one is skipped ("@ModifyConstant conflict. Skipping ... already redirected by ..."). A skipped require-1

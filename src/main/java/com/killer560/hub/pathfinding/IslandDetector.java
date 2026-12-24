@@ -154,6 +154,9 @@ public final class IslandDetector {
     /** Current scoreboard area ("Village"), or "". */
     public static String scoreboardArea() { return scoreboardArea; }
 
+    /** The tab list names the island "Kuudra", the sidebar its area "Kuudra's Hollow (T5)". */
+    public static boolean inKuudra() { return "Kuudra".equals(islandName) || scoreboardArea.startsWith("Kuudra's Hollow"); }
+
     /** The island a fairy-soul count in Hypixel's menu belongs to - Glacite souls are counted under Dwarven Mines. */
     public static String soulMenuGroup(String island) { return "GLACITE_TUNNELS".equals(island) ? "DWARVEN_MINES" : island; }
 

@@ -303,6 +303,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("objecthider");
         Modules.loadHere("chattidy");
         Modules.loadHere("endernodes");
+        Modules.loadHere("runedisabler");
         Modules.loadHere("collectiontracker");
         Modules.loadHere("terminals");
         Modules.loadHere("itembrowser");

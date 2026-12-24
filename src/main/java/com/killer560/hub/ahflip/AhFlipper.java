@@ -112,7 +112,7 @@ public final class AhFlipper {
             return;
         }
         self = client.player.getUUID();
-        if (DungeonState.isInDungeon() || inKuudra()) {
+        if (DungeonState.isInDungeon() || IslandDetector.inKuudra()) {
             // Nobody stops a run to buy a flip: nothing is read, fetched, judged or said until it is over.
             capTicks = 0;
             FOUND.clear();
@@ -167,11 +167,6 @@ public final class AhFlipper {
             p = BazaarFlipFeature.lastPurse();
         }
         cap = p == null ? 0L : FlipHub.ahPurse((long) Math.floor(p));
-    }
-
-    /** The tab list names the island "Kuudra", the sidebar its area "Kuudra's Hollow (T5)". */
-    private static boolean inKuudra() {
-        return "Kuudra".equals(IslandDetector.islandName()) || IslandDetector.scoreboardArea().startsWith("Kuudra's Hollow");
     }
 
     /** Judges every BIN not seen before; queues the flips. Returns how many it found. */

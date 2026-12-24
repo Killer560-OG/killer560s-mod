@@ -1,0 +1,25 @@
+{
+  "id": "runedisabler",
+  "name": "Rune Disabler",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "runedisabler"
+    ],
+    "classes": [
+      "gui/tab/RuneDisablerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/runedisabler/**"
+  ],
+  "entry": "com.killer560.hub.runedisabler.RuneDisablerModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

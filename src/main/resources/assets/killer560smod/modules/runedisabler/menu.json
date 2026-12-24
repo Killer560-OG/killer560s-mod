@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "RuneDisablerTab": "Hides the runes you pick."
+ },
+ "tooltips": {
+  "rune disabler": "Pick any rune in SkyBlock and turn its effect off on your screen: the particles, and for kill runes also the sound or the lightning bolt. Only your own screen changes and nothing is sent. Off by default, and every rune is shown until you turn it off. What each rune looks like comes from public descriptions and is not confirmed in the game yet, so tell us when one still shows. Whatever could be something else, such as the mage beam, Ender Node particles or a boss mechanic, is always drawn.",
+  "rune disabler/your runes": "Hides the runes that are OFF on your own armor, weapons, bows and tools. They are known exactly, because your items say which rune they have.",
+  "rune disabler/other players' runes": "Hides the runes that are OFF around other players too. Their items do not say which rune they have, so the look around the player decides and runes that look the same go together. In a dungeon or Kuudra other players' effects are left alone, because mechanics play at the same spots.",
+  "rune disabler/search runes": "Type a rune's name to find its switch.",
+  "rune disabler/disable all": "Turns every rune OFF, so none of their effects are drawn.",
+  "rune disabler/enable all": "Turns every rune back ON, so all their effects are drawn again."
+ }
+}
