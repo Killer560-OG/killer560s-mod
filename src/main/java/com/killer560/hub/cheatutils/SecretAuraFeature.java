@@ -77,6 +77,16 @@ public final class SecretAuraFeature {
         return idx >= 0 && DungeonModel.isRoomCleared(idx);
     }
 
+    /**
+     * A puzzle room whose reward chest is still locked. Water Board's unlocks with the last gate on its walkway, and Hypixel
+     * checks that room off only once the chest is opened, so its gates are read; Auto Water Board opens it itself.
+     */
+    private static boolean rewardLocked(Minecraft client, String roomName) {
+        return roomName != null && CHESTS_AFTER_SOLVE_ROOMS.contains(roomName) && !puzzleDone(roomName)
+                && !("Water Board".equals(roomName) && !com.killer560.hub.autopuzzles.PuzzleHooks.waterChest.getAsBoolean()
+                && com.killer560.hub.autopuzzles.WaterGates.open(client.level, DungeonModel.currentRoomClayAndRotation()));
+    }
+
     private record Attempt(int count, long lastMs, Boolean leverPoweredAtClick) {
     }
 
@@ -344,8 +354,8 @@ public final class SecretAuraFeature {
         if (gate == null && roomName != null && SKIP_ROOMS.contains(roomName)) {
             gate = "skipped room"; // only ever tested for null: no per-tick concatenation
         }
-        // Nothing in Water Board while the board is being solved (its reward chest spawns on the solve).
-        boolean puzzleOpen = roomName != null && CHESTS_AFTER_SOLVE_ROOMS.contains(roomName) && !puzzleDone(roomName);
+        // Nothing in Water Board while the board is being solved.
+        boolean puzzleOpen = rewardLocked(client, roomName);
         if (gate == null && puzzleOpen && "Water Board".equals(roomName)) {
             gate = "Water Board mid-solve";
         }
@@ -901,7 +911,7 @@ public final class SecretAuraFeature {
         }
         RoomEntry room = DungeonModel.currentRoomEntry();
         String roomName = room == null ? null : room.name;
-        boolean puzzleOpen = roomName != null && CHESTS_AFTER_SOLVE_ROOMS.contains(roomName) && !puzzleDone(roomName);
+        boolean puzzleOpen = rewardLocked(client, roomName);
         if (roomName != null && SKIP_ROOMS.contains(roomName) || puzzleOpen && "Water Board".equals(roomName)) {
             return null;
         }

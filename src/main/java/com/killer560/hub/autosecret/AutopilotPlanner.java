@@ -21,7 +21,8 @@ public final class AutopilotPlanner {
     /**
      * One thing it could do next.
      * @param rushIndex the room's place on the Blood Rush Split path (0 = Entrance), -1 when off it
-     * @param goBack    a SECRET that goes back to a room whose route already ran, for the secrets it missed ({@link #goBack})
+     * @param goBack    a SECRET that goes back to a room whose route already ran, for the secrets it missed ({@link #goBack}),
+     *                  or Water Board left at its last lever, for its chest
      * @param crypts    the part of {@code gain} that is crypt bonus: a route's crypt nodes, a CRYPT's tombs
      */
     public record Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex,
@@ -40,6 +41,11 @@ public final class AutopilotPlanner {
             n = Math.max(0, n);
             return new Candidate(kind, room, kind == Kind.CRYPT ? gain - Math.max(0, crypts - n) : gain, seconds,
                     teammateInside, rushIndex, goBack, n);
+        }
+
+        /** This candidate worth {@code g}. */
+        Candidate withGain(double g) {
+            return new Candidate(kind, room, g, seconds, teammateInside, rushIndex, goBack, crypts);
         }
 
         public double rate() {
@@ -62,7 +68,8 @@ public final class AutopilotPlanner {
 
     /** {@code all} without go-backs: once the secret score needed is covered, going back is never worth a trip. */
     static List<Candidate> withoutGoBacks(List<Candidate> all) {
-        return all.stream().noneMatch(Candidate::goBack) ? all : all.stream().filter(c -> !c.goBack()).toList();
+        return all.stream().noneMatch(Candidate::goBack) ? all
+                : all.stream().filter(c -> !c.goBack() || c.kind() != Kind.SECRET).toList();
     }
 
     /** The pick, why, and every candidate in the order it was weighed (best first); {@code tour}: the order it plans to
@@ -398,6 +405,18 @@ public final class AutopilotPlanner {
                 fronted(c.tour(), best));
     }
 
+    /** {@code here} when it is cleared and {@code take} has its fresh route: its secrets come before he leaves it. Null otherwise. */
+    public static String secretsHere(List<Candidate> all, String here, java.util.Set<String> take) {
+        boolean route = false;
+        for (Candidate c : all) {
+            if (c.room().equals(here) && c.kind() == Kind.CLEAR) {
+                return null;
+            }
+            route |= c.room().equals(here) && c.kind() == Kind.SECRET && c.gain() > 0 && !c.goBack() && !c.teammateInside();
+        }
+        return route && take.contains(here) ? here : null;
+    }
+
     /** A mob clear still worth something with no teammate in it (Clear First: mob clears only; puzzles keep their own switches). */
     public static boolean clearsLeft(List<Candidate> all) {
         for (Candidate c : all) {
@@ -486,53 +505,85 @@ public final class AutopilotPlanner {
                 Map.of(), null);
     }
 
-    /**
-     * Skip Unnecessary Secrets' floor plan: the cheapest set of secret rooms (by real seconds over the whole floor) whose gain covers {@code need}.
-     * A room's price is its route, plus twice the trip from the nearest room visited anyway when no clear or puzzle goes there. Pure, for the testkit.
-     * @return the room keys to take secrets in, in the order chosen
-     */
-    public static List<String> skipPlan(List<Candidate> all, Travel travel, double need) {
-        return skipPlan(all, travel, need, Map.of());
+    /** {@link #workPlan}: the rooms whose secrets are taken, the trap room left undone (null: none), and what it was weighed on. */
+    public record WorkPlan(java.util.Set<String> take, String undone, String why) {
     }
 
-    /** {@link #skipPlan} with {@link #chooseFastest}'s {@code roomPart}: such a room is visited anyway, its route kept. */
-    public static List<String> skipPlan(List<Candidate> all, Travel travel, double need, Map<String, Double> roomPart) {
-        java.util.Set<String> visited = new java.util.HashSet<>();
-        List<Candidate> secrets = new ArrayList<>();
-        List<String> out = new ArrayList<>();
-        double covered = 0;
-        for (Candidate c : all) {
-            if (c.gain() <= 0 || c.kind() == Kind.KEY || c.kind() == Kind.CRYPT) {
-                continue;
+    /** Seconds leaving a trap undone must save: less is within what the estimates are off by. */
+    static final double UNDONE_MIN_SAVES = 0.3;
+
+    /**
+     * Skip Unnecessary Secrets' floor plan: the cheapest set of secret rooms (reachable or behind shut wither doors) that covers {@code need}, by {@link #secretCost}.
+     * {@code unseen}: what the rooms not identified yet should hold, their {@code seconds} the price: without them the need grows with each room found and the plan
+     * comes back for secrets it walked away from. A trap of {@code roomPart} stays undone when the secrets that make up its points are quicker.
+     * {@code need}: secret score wanted with that trap (null: none) left undone, NaN when it may not be. {@code here}: the room he stands in
+     * (null: none), which costs no visit. Pure, for the testkit.
+     */
+    public static WorkPlan workPlan(List<Candidate> all, List<Candidate> unseen, Travel travel,
+                                    java.util.function.Function<String, Double> need, Map<String, Double> roomPart,
+                                    int cryptsLeft, String here) {
+        List<String> options = new ArrayList<>(roomPart.keySet());
+        options.add(0, null);
+        WorkPlan best = null;
+        double bestCost = 0;
+        for (String undone : options) {
+            java.util.Set<String> visited = new java.util.HashSet<>();
+            if (here != null) {
+                visited.add(here);
             }
-            Double room = c.goBack() ? null : roomPart.get(c.room());
-            if (c.kind() == Kind.SECRET && room != null && room > 0) {
-                visited.add(c.room());
-                out.add(c.room());
-                covered += Math.max(0, c.gain() - room);
-            } else if (c.kind() == Kind.SECRET) {
-                secrets.add(c);
-            } else {
-                visited.add(c.room());
+            java.util.Set<String> take = new java.util.HashSet<>();
+            List<Candidate> pool = new ArrayList<>(unseen);
+            List<Candidate> traps = new ArrayList<>();
+            double want = need.apply(undone);
+            for (Candidate c : all) {
+                if (c.gain() <= 0 || c.kind() == Kind.KEY || c.kind() == Kind.CRYPT) {
+                    continue;
+                }
+                Double room = c.goBack() ? null : roomPart.get(c.room());
+                if (c.kind() == Kind.SECRET && room == null) {
+                    pool.add(c);
+                } else if (!c.room().equals(undone)) {
+                    visited.add(c.room());
+                    if (c.kind() == Kind.SECRET) {
+                        traps.add(c);
+                        take.add(c.room());
+                        want -= Math.max(0, c.gain() - room);
+                    }
+                }
+            }
+            if (undone != null && !(pool.stream().mapToDouble(Candidate::gain).sum() >= want - 1e-6)) {
+                continue;   // not enough secrets to make up for it
+            }
+            java.util.function.ToDoubleFunction<Candidate> price = c -> unseen.contains(c) ? c.seconds()
+                    : secretCost(c, visited, travel);
+            pool.sort(Comparator.comparingDouble((Candidate c) -> price.applyAsDouble(c) / c.gain()).thenComparing(Candidate::room));
+            List<Candidate> chosen = List.of();
+            for (int pass = 0, over = 0; pass < 3; pass++) {
+                chosen = cheapestCover(pool, price, want + over);
+                // Crypts past the five the bonus counts give nothing: cover what they were counted for with secrets.
+                int extra = chosen.stream().mapToInt(Candidate::crypts).sum() - cryptsLeft;
+                if (extra <= over) {
+                    break;
+                }
+                over = extra;
+            }
+            double cost = 0;
+            for (Candidate c : traps) {
+                cost += secretCost(c, visited, travel) + nearest(c, visited, travel);   // its room is in visited: the work alone
+            }
+            for (Candidate c : chosen) {
+                cost += price.applyAsDouble(c);
+                if (!unseen.contains(c)) {
+                    take.add(c.room());
+                }
+            }
+            if (best == null || cost < bestCost - UNDONE_MIN_SAVES) {
+                best = new WorkPlan(take, undone, String.format(Locale.US, "%s%.1f secret score in %.1f s%s", best == null ? ""
+                        : best.why() + "; without " + undone + ": ", want, cost, traps.isEmpty() ? "" : " with the trap"));
+                bestCost = cost;
             }
         }
-        java.util.function.ToDoubleFunction<Candidate> price = c -> {
-            double in = Math.max(0, travel.fromHere(c.room()));
-            double work = Math.max(0, c.seconds() - in);
-            if (visited.contains(c.room())) {
-                return work;
-            }
-            double near = visited.isEmpty() ? in : Double.MAX_VALUE;
-            for (String v : visited) {
-                near = Math.min(near, Math.max(0, travel.between(v, c.room())));
-            }
-            return work + 2 * near;
-        };
-        secrets.sort(Comparator.comparingDouble((Candidate c) -> price.applyAsDouble(c) / c.gain()).thenComparing(Candidate::room));
-        for (Candidate c : cheapestCover(secrets, price, need - covered)) {
-            out.add(c.room());
-        }
-        return out;
+        return best;
     }
 
     /** Gain steps of {@link #cheapestCover} (a tenth of a secret score point) and the most steps it works over. */
@@ -685,6 +736,76 @@ public final class AutopilotPlanner {
         return seq.stream().mapToInt(Integer::intValue).toArray();
     }
 
+    /** Seconds from Water Board's last lever to its chest unlocking. */
+    static final double WATER_WAIT_SECONDS = com.killer560.hub.autopuzzles.AutoWater.LAST_WAIT_TICKS / 20.0;
+    /** What opening Water Board's chest takes once he is at it. */
+    static final double WATER_CHEST_SECONDS = 0.25;
+
+    /** An order with Water Board moved, and the seconds of its last wait that other rooms fill (their extra travel taken off). */
+    record WaterOrder(int[] order, double saves) {
+    }
+
+    /**
+     * Leave Puzzle Waits: after the last lever he goes on with the next rooms and comes back for the chest. Water Board is tried
+     * at every place of {@code order} with the chest at every later one, and the soonest whole tour wins (ties keep the order).
+     */
+    static WaterOrder waterOrder(int[] order, List<String> keys, double[] fromHere, double[][] between,
+                                 java.util.Map<String, List<Candidate>> rooms) {
+        int w = -1;
+        for (int i = 0; i < keys.size(); i++) {
+            for (Candidate c : rooms.get(keys.get(i))) {
+                if (c.kind() == Kind.PUZZLE && c.room().equals("Water Board")
+                        && c.seconds() - fromHere[i] > WATER_WAIT_SECONDS + WATER_CHEST_SECONDS) {
+                    w = i;
+                }
+            }
+        }
+        if (w < 0 || order.length < 2) {
+            return new WaterOrder(order, 0);
+        }
+        List<Integer> rest = new ArrayList<>();
+        int base = 0;
+        for (int i : order) {
+            if (i == w) {
+                base = rest.size();
+            } else {
+                rest.add(i);
+            }
+        }
+        int m = rest.size();
+        double bestCost = Double.MAX_VALUE;
+        double bestTravel = 0;
+        int at = base;
+        for (int k = 0; k <= m; k++) {
+            int p = k == 0 ? base : k <= base ? k - 1 : k; // the given place first, so a tie keeps it
+            double travel = 0;
+            for (int g = 0; g <= m; g++) {
+                int x = g < p ? rest.get(g) : g == p ? w : rest.get(g - 1);
+                int prev = g == 0 ? -1 : g - 1 < p ? rest.get(g - 1) : g - 1 == p ? w : rest.get(g - 2);
+                travel += prev < 0 ? fromHere[x] : between[prev][x];
+            }
+            double least = WATER_WAIT_SECONDS;
+            double away = 0;
+            for (int g = p; g < m; g++) {
+                int x = rest.get(g);
+                away += between[g == p ? w : rest.get(g - 1)][x];
+                for (Candidate c : rooms.get(keys.get(x))) {
+                    away += Math.max(0, c.seconds() - fromHere[x]);
+                }
+                double detour = between[x][w] + (g + 1 < m ? between[w][rest.get(g + 1)] - between[x][rest.get(g + 1)] : 0);
+                least = Math.min(least, detour + Math.max(0, WATER_WAIT_SECONDS - away - between[x][w]));
+            }
+            if (travel + least < bestCost - 0.05) {
+                bestCost = travel + least;
+                bestTravel = travel;
+                at = p;
+            }
+        }
+        List<Integer> seq = new ArrayList<>(rest);
+        seq.add(at, w);
+        return new WaterOrder(seq.stream().mapToInt(Integer::intValue).toArray(), WATER_WAIT_SECONDS - (bestCost - bestTravel));
+    }
+
     /** One visit per room (its clear and puzzle, then its route), the visits in Room Order (Fastest Time: least travel). */
     static Visits visits(List<Candidate> needed, Travel travel, long budgetNanos, Shape shape) {
         java.util.Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
@@ -721,6 +842,12 @@ public final class AutopilotPlanner {
         if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && AutoSecretConfig.getInstance().isTicTacToeGaps()) {
             order = tttGapOrder(order, keys, fromHere, between, rooms);
         }
+        double saved = 0;
+        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && AutoSecretConfig.getInstance().isLeavePuzzleWaits()) {
+            WaterOrder water = waterOrder(order, keys, fromHere, between, rooms);
+            order = water.order();
+            saved = water.saves();
+        }
         // Allow Insta Clearing: a clear whose room is still unshown costs its saving less; Fastest Time also moves such a
         // room ahead of its first neighbour when that is sooner overall (the neighbour's visit would show it).
         java.util.Map<String, Double> saving = new java.util.HashMap<>();
@@ -734,7 +861,6 @@ public final class AutopilotPlanner {
             order = instaOrder(order, keys, fromHere, between, saving, shape.neighbours());
         }
         List<String> held = heldInsta(order, keys, saving, shape.neighbours());
-        double saved = 0;
         for (String k : held) {
             saved += saving.get(k);
         }
@@ -922,16 +1048,17 @@ public final class AutopilotPlanner {
 
     /** What taking {@code c} adds: its route, and when its room is not visited anyway, the trip there and back. */
     private static double secretCost(Candidate c, java.util.Set<String> visited, Travel travel) {
-        double in = Math.max(0, travel.fromHere(c.room()));
-        double work = Math.max(0, c.seconds() - in);
-        if (visited.contains(c.room())) {
-            return work;
-        }
-        double near = in;
+        double work = Math.max(0, c.seconds() - Math.max(0, travel.fromHere(c.room())));
+        return visited.contains(c.room()) ? work : work + 2 * nearest(c, visited, travel);
+    }
+
+    /** The trip to {@code c}'s room from here or from the nearest other room visited anyway. */
+    private static double nearest(Candidate c, java.util.Set<String> visited, Travel travel) {
+        double near = Math.max(0, travel.fromHere(c.room()));
         for (String v : visited) {
-            near = Math.min(near, Math.max(0, travel.between(v, c.room())));
+            near = v.equals(c.room()) ? near : Math.min(near, Math.max(0, travel.between(v, c.room())));
         }
-        return work + 2 * near;
+        return near;
     }
 
     /**

@@ -14,7 +14,10 @@
      "Dungeons Autopilot: a Quiz First run no longer opens crypts and princes' tombs on its way to the quiz. Auto Clear now recognizes the prince it lets out of a tomb, kills it, and never opens the same tomb twice.",
      "Dungeons Autopilot: it no longer goes straight back into a room for a secret you had just taken and the map had not counted yet.",
      "Carry Tracker: leaving Pay Every blank means paid in full, so nothing is shown as due; new player rows with head, floor, score, a bar of the runs done and the coins at the right; coins a carried player trades you and coins you pay back are counted by themselves and can be corrected by hand; Show on HUD and a new Finished Alert, both off by default, are switches on the carry screen too. Carry Tracker and Trade Log keep separate records for each account, and a finished trade counts within a second.",
-     "Carry Tracker: pressing Mark Paid just before the trade completes no longer counts the coins twice. The trade covers what you marked, and only what it brings on top is added."
+     "Carry Tracker: pressing Mark Paid just before the trade completes no longer counts the coins twice. The trade covers what you marked, and only what it brings on top is added.",
+     "Dungeons Autopilot plans a room's secrets at the time your own route there really takes (its last 9 whole runs, starting over when you edit the route), so a route that was stopped early or a slow clear no longer throws the order off. A route it runs no longer stands up to 10 s at a node for a secret bat too far away to count",
+     "Dungeons Autopilot: Leave Puzzle Waits no longer stands at Water Board's locked chest while the last water runs: it goes on with the run, comes back for the chest, and the room order puts Water Board where that wait is best filled. Secret Aura opens Water Board's chest as soon as it unlocks when you pull the levers yourself (it never did)",
+     "Dungeons Autopilot: Solo 300 with Skip Unnecessary Secrets on plans the whole floor from the start, takes the secrets it needs from a room before it leaves that room, and leaves the trap room undone when a few more secrets are quicker"
     ]
    }
   ]

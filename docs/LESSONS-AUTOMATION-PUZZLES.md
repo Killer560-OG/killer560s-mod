@@ -99,8 +99,9 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 ## Chests
 
 - **Nothing ever opened Water Board, Ice Path or Ice Fill's reward chest.** Secret Aura skips Ice Path and Ice Fill
-  outright (`SKIP_ROOMS`) and in Water Board waits for the tab list or the map to say the puzzle is over. The autos open it
-  themselves (`autopuzzles/RewardChest`), Secret Aura or not; testkit 93-solve-*-claim run with Secret Aura off.
+  outright (`SKIP_ROOMS`) and in Water Board waited for the tab list or the map to say the puzzle is over, which Hypixel
+  says only once that chest is opened: it reads the gates now (`WaterGates.open`) when Auto Water Board is not playing. The
+  autos open it themselves (`autopuzzles/RewardChest`), Secret Aura or not; testkit 93-solve-*-claim run with Secret Aura off.
 - **A chest is not a block to etherwarp onto.** Tic Tac Toe's chest trip asked the Interactive Map for the chest itself
   ("is not etherwarpable ... Nothing searched") and the secret was never taken. Trips to a block go to a standable block
   that has it in reach (`AutoPuzzleUtil.reachSpots`), as Auto Blaze's already did.

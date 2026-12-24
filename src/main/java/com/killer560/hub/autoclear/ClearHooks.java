@@ -9,6 +9,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
@@ -35,6 +36,8 @@ public final class ClearHooks {
     public static volatile Runnable onServerPosition = () -> { };
     public static volatile Function<Minecraft, HitResult> heldUsePick = c -> null;
     public static volatile BooleanSupplier gapAway = () -> false;
+    /** Water Board has only its last wait and its chest left: true when he goes elsewhere meanwhile, once the given runnable let him go. */
+    public static volatile Predicate<Runnable> leaveForChest = letGo -> false;
     /** Registers what must keep its place after the auto puzzles' tick (Defend Melee). */
     public static volatile Runnable lateRegister = () -> { };
 

@@ -33,6 +33,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.onServerPosition = AutoClearFeature::onServerPositionPacket;
         ClearHooks.heldUsePick = AutoClearFeature::heldUsePick;
         ClearHooks.gapAway = AutoSecretFeature::gapAway;
+        ClearHooks.leaveForChest = AutoSecretFeature::leaveForChest;
         ClearHooks.partyLoopOn = PartyLoop::on;
         ClearHooks.partyLoopReset = PartyLoop::reset;
         ClearHooks.partyLoopSelf = PartyLoop::self;

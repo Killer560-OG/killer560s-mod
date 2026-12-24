@@ -3,6 +3,7 @@ package com.killer560.hub.autosecret;
 import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.autoclear.KeyRooms;
 import com.killer560.hub.autopuzzles.AutoPuzzlesFeature;
+import com.killer560.hub.autopuzzles.AutoWater;
 import com.killer560.hub.autoroutes.AutoRoutesConfig;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.Route;
@@ -1922,7 +1923,6 @@ public final class AutoSecretFeature {
         }
         List<RoomTour.Site> sites = new ArrayList<>();
         List<RoomStatus.Room> cands = new ArrayList<>();
-        List<Route> candRoutes = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (!eligibleForSecrets(r) || trapsOnly && !trapLeft(r) || !dist.containsKey(r.room()) || gapTheirs("SECRET:", r)) {
                 continue;
@@ -1942,7 +1942,6 @@ public final class AutoSecretFeature {
             if (s != null) {
                 sites.add(s);
                 cands.add(r);
-                candRoutes.add(route);
             }
         }
         if (sites.isEmpty()) {
@@ -1969,10 +1968,7 @@ public final class AutoSecretFeature {
             if (clear != null) {
                 quizGapClear.add(cands.get(i).name());
             }
-            // The route's work as his own runs of it took, never less than its nodes' price (his 11-30 R1: Melon priced
-            // 100 ticks took 147, and question 2 waited on him).
-            double work = m.work()[i] * Math.max(1.0, AutopilotEstimates.routeFactor("SECRET:" + Autopilot.keyOf(cands.get(i)),
-                    candRoutes.get(i), m.work()[i] / 20.0));
+            double work = m.work()[i];
             double there = clear != null ? clear[0] : m.fromHere()[i];
             totals[i] = quizGapTotal(clear, m.fromHere()[i], work, m.between()[i][q]);
             unfound[i] = cands.get(i).unfound();
@@ -2499,7 +2495,7 @@ public final class AutoSecretFeature {
         List<String> names = new ArrayList<>();
         // The time it all takes (killer560, 2026-10-18: "an estimated time till completion that counts down"): in tour
         // order, the etherwarp trip from where he is (then from room to room) as Autopilot and Auto Clear price one, and
-        // each route at Autopilot's seconds per node (learned this run when Autopilot has run one, else its start value).
+        // each route as RouteTimes prices it.
         double eta = 0.0;
         Minecraft client = Minecraft.getInstance();
         net.minecraft.world.phys.Vec3 at = client.player == null ? null : client.player.position();
@@ -3192,7 +3188,7 @@ public final class AutoSecretFeature {
         }
     }
 
-    /** Ticks a route takes, travel excluded, at Dungeon Autopilot's learned seconds a node (kept across runs). */
+    /** Ticks a route takes, travel excluded. */
     static double routeWorkTicks(Route route) {
         return 20.0 * com.killer560.hub.autoroutes.RouteTimes.seconds(route);
     }
@@ -3246,9 +3242,44 @@ public final class AutoSecretFeature {
     /** The room a puzzle's gap left for; its visit goes by {@link #tttGapStage}: 0 clear, 1 route, 2 a puzzle near it, 3 back. */
     private static String tttGapRoom;
 
-    /** A puzzle gap (Tic Tac Toe, or Water Board under Leave Puzzle Waits) has the Autopilot out on a room: its auto holds still. */
+    /** A puzzle gap (Tic Tac Toe, or Water Board under Leave Puzzle Waits) has the Autopilot out on a room, or it comes back
+     *  for Water Board's chest later ({@link #leaveForChest}): the puzzle's auto holds still. */
     public static boolean gapAway() {
-        return tttGapRoom != null && ("Water Board".equals(gapPuzzle) || !"Water Board".equals(target));
+        boolean atWater = "Water Board".equals(target);
+        return tttGapRoom != null ? !atWater || "Water Board".equals(gapPuzzle)
+                : pilot && phase != Phase.IDLE && AutoWater.chestLeft() != null && !atWater;
+    }
+
+    /**
+     * Leave Puzzle Waits at Water Board's last lever: only the chest is left, locked until the water is through with nobody
+     * needed there, so the next step is decided now with the chest as one more pick ({@link Autopilot}). {@code letGo} frees
+     * his keys and view for the trip. False keeps him there for the chest.
+     */
+    public static boolean leaveForChest(Runnable letGo) {
+        Minecraft client = Minecraft.getInstance();
+        if (!pilot || phase != Phase.PUZZLE_WAIT || !"Water Board".equals(target) || !PuzzleWaits.on() || QuizPlan.running()
+                || client.player == null || stopChecks(client) || playerTookOver(client) || holdForMimic()) {
+            return false;
+        }
+        letGo.run();
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.release("Water Board: the chest is locked until the water is through");
+        Autopilot.notePaused();
+        permitLeaveHere();
+        puzzlesDone.remove(target);
+        setPhase(Phase.DECIDE);
+        sameTickDecides++;
+        decide(client);
+        if (phase == Phase.IDLE) {
+            return false;
+        }
+        if (!"Water Board".equals(target)) {
+            LOGGER.info("[AutoSecret] Water: last lever clicked - on to {} while the water runs, its chest due in {} tick(s)",
+                    target, AutoWater.chestDueIn());
+            return true;
+        }
+        puzzlesDone.add(target);   // the chest is the best next step, or nothing can start yet
+        setPhase(Phase.PUZZLE_WAIT);
+        return false;
     }
     private static int tttGapStage;
     /** The puzzle a gap left (Tic Tac Toe, or Water Board under Leave Puzzle Waits), and where he stood at it. */
@@ -4034,7 +4065,7 @@ public final class AutoSecretFeature {
     }
 
     private static void goPuzzle(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist) {
-        goPuzzle(layout, r, dist, null);
+        goPuzzle(layout, r, dist, "Water Board".equals(r.name()) && layout.currentRoom() != r.room() ? AutoWater.chestLeft() : null);
     }
 
     /** {@link #goPuzzle}, warping onto {@code spot} (the block to stand on) when it is given. */

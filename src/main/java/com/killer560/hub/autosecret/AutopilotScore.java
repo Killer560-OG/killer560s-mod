@@ -25,6 +25,11 @@ public final class AutopilotScore {
      */
     public record State(String floor, int totalRooms, int completedRooms, int totalSecrets, int secretsFound, int bonus,
                         int deathPenalty, int puzzlesFailed, int speed, int currentTotal, int crypts) {
+        /** This run on a floor with {@code n} secrets. */
+        State withTotalSecrets(int n) {
+            return new State(floor, totalRooms, completedRooms, n, secretsFound, bonus, deathPenalty, puzzlesFailed, speed,
+                    currentTotal, crypts);
+        }
     }
 
     /** Crypts the bonus still pays for (it counts five). */
@@ -46,7 +51,7 @@ public final class AutopilotScore {
      * and the speed as they are now. Zero: nothing more is needed, so Auto Crypt plans no crypt.
      */
     public static double pointsShort(State s) {
-        int required = 40 - s.bonus() + s.deathPenalty() + Math.max(0, s.puzzlesFailed()) * 10 + (100 - s.speed());
+        int required = 40 - s.bonus() + undone + s.deathPenalty() + Math.max(0, s.puzzlesFailed()) * 10 + (100 - s.speed());
         double all = s.totalSecrets() * ScoreCalculator.requiredSecretFraction(s.floor());
         double have = all <= 0 ? 0 : Math.min(40.0, Math.floor(40.0 * s.secretsFound() / all));
         return Math.max(0, required - have);
@@ -81,22 +86,37 @@ public final class AutopilotScore {
         return sweep;
     }
 
+    /** Points the plan gives up by leaving a trap room undone ({@link AutopilotPlanner#workPlan}); secrets make them up. */
+    private static int undone;
+
+    public static void setUndone(int points) {
+        undone = points;
+    }
+
+    /** Points lost for good with {@code tiles} map tiles uncleared: Hypixel counts a room by its tiles, and both room scores round down. */
+    public static int pointsLost(State s, int tiles) {
+        int total = Math.clamp(s.totalRooms(), 1, MAP_TILES);
+        double cleared = (double) Math.max(0, total - tiles) / total;
+        return 140 - (int) Math.floor(80 * cleared + 1e-9) - (int) Math.floor(60 * cleared + 1e-9);
+    }
+
+    /** Tiles of the biggest dungeon map (6 x 6). */
+    public static final int MAP_TILES = 36;
+
     /** Secrets still worth score: what an S+ needs (plus the margin) less what is found; every one left while sweeping. */
     public static int usefulSecrets(State s) {
         int left = Math.max(0, s.totalSecrets() - s.secretsFound());
-        if (sweep) {
-            return left;
-        }
-        if (s.totalSecrets() <= 0) {
-            return left;
-        }
-        int needed = ScoreCalculator.secretsNeededFor(s.floor(), s.totalSecrets(), s.bonus(), s.deathPenalty(),
+        int needed = sweep || s.totalSecrets() <= 0 ? -1 : secretsFor(s, undone);
+        // -1: secrets alone cannot reach S+ any more, so every one still counts toward the best score left.
+        return needed < 0 ? left : needed;
+    }
+
+    /** Secrets still to find for an S+ with {@code lost} points given up, margin included; -1 when secrets cannot make it. */
+    static int secretsFor(State s, int lost) {
+        int needed = ScoreCalculator.secretsNeededFor(s.floor(), s.totalSecrets(), s.bonus() - lost, s.deathPenalty(),
                 s.puzzlesFailed(), s.speed());
-        if (needed == Integer.MAX_VALUE) {
-            // Secrets alone cannot reach S+ any more: every one still counts toward the best score left.
-            return left;
-        }
-        return Math.min(left, Math.max(0, needed + SECRET_MARGIN - s.secretsFound()));
+        return needed == Integer.MAX_VALUE ? -1 : Math.clamp(needed + SECRET_MARGIN - s.secretsFound(), 0,
+                Math.max(0, s.totalSecrets() - s.secretsFound()));
     }
 
     /** What finding {@code n} more secrets is worth to this mode. */

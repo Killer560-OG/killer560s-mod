@@ -91,7 +91,7 @@ public final class SimPuzzles {
     /**
      * Whether the puzzle in the room of this NAME is solved, the per-room signal tests read by reflection. Boulder: chest
      * opened or a way open ({@code isComplete}); Three Weirdos / Quiz: the right answer in THAT room (both run on
-     * {@code SimQuizPuzzle}); Water Board: every click made; Tic Tac Toe: finished without the AI winning; Teleport Maze:
+     * {@code SimQuizPuzzle}); Water Board: its chest opened; Tic Tac Toe: finished without the AI winning; Teleport Maze:
      * the end pad reached; the rest: their own {@code isComplete}.
      *
      * @return false for an unknown room name, or a room whose puzzle is not solved
@@ -104,7 +104,7 @@ public final class SimPuzzles {
                 case "three weirdos" -> SimQuizPuzzle.isWeirdosComplete();
                 case "quiz" -> SimQuizPuzzle.isQuizComplete();
                 case "boulder" -> SimBoulderPuzzle.isComplete();
-                case "water board" -> SimWaterPuzzle.isComplete();
+                case "water board" -> SimWaterPuzzle.isRoomDone();
                 case "tic tac toe" -> SimTicTacToePuzzle.isComplete();
                 case "teleport maze" -> SimTeleportMazePuzzle.isComplete();
                 case "creeper beams" -> SimCreeperPuzzle.isComplete();

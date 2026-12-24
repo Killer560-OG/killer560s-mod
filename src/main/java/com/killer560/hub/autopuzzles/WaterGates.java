@@ -21,6 +21,8 @@ public final class WaterGates {
 
     /** The five cells as {@link BlockPos#asLong}; null while nothing waits on the gates. */
     private static volatile long[] cells;
+    /** The room (clay position and rotation) {@link #cells} belong to. */
+    private static int[] room;
     private static volatile boolean dirty = true;
     private static Boolean state;
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
@@ -28,8 +30,12 @@ public final class WaterGates {
     private WaterGates() {
     }
 
-    /** Watch the gates of the room with this clay position and rotation (from {@code currentRoomClayAndRotation}). */
+    /** Watch the gates of the room with this clay position and rotation (from {@code currentRoomClayAndRotation}), if not already. */
     static void arm(int[] cr) {
+        if (cells != null && java.util.Arrays.equals(cr, room)) {
+            return;
+        }
+        room = cr;
         WaterBoards.WoolColor[] colors = WaterBoards.WoolColor.values();
         long[] c = new long[colors.length];
         for (int i = 0; i < colors.length; i++) {
@@ -38,10 +44,6 @@ public final class WaterGates {
         state = null;
         dirty = true;
         cells = c;
-    }
-
-    static boolean armed() {
-        return cells != null;
     }
 
     static void disarm() {
@@ -70,6 +72,16 @@ public final class WaterGates {
         if (cells != null) {
             dirty = true;
         }
+    }
+
+    /** Whether every gate of this room is out of the way, read anew each call: for Secret Aura, which has nobody arm them. */
+    public static boolean open(ClientLevel level, int[] cr) {
+        if (cr == null) {
+            return false;
+        }
+        arm(cr);
+        dirty = true;
+        return Boolean.TRUE.equals(clear(level));
     }
 
     /** TRUE every gate is out of the way, FALSE one is in it, null not armed or a cell is not loaded. */

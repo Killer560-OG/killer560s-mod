@@ -45,6 +45,7 @@ public final class AutoSecretConfig {
      * Leave Puzzle Waits (ac-puzzle-interleave-1129, default OFF): during a wait the Autopilot can measure (Water Board's
      * next lever after the water opened, the Tic Tac Toe computer's reply) it does a nearby room whose visit and trip back
      * fit inside the wait, so the puzzle's next action goes on the tick it would have anyway ({@link PuzzleWaits}).
+     * After Water Board's last lever it goes on with the run and comes back for the chest.
      */
     private boolean leavePuzzleWaits = false;
     private boolean predictDoors = false;

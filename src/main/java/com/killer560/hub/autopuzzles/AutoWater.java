@@ -88,10 +88,32 @@ public final class AutoWater {
     }
 
     private static boolean atChest = false;
+    /** Where to stand for the chest he left locked after the last lever ({@code ClearHooks.leaveForChest}), else null. */
+    private static BlockPos chestLeft;
+    private static long chestDueTick;
+    /** Ticks from the last lever to the last gate opening: 19 to 159 on 58 real boards, 47 in the middle. */
+    public static final int LAST_WAIT_TICKS = 47;
+
+    /** The spot to open the chest from that he left for later, or null. */
+    public static BlockPos chestLeft() {
+        return chestLeft;
+    }
+
+    /** Ticks until the chest he left should unlock, 0 once it is due. */
+    public static int chestDueIn() {
+        return (int) Math.max(0, chestDueTick - nowTick());
+    }
+
     private static boolean stoppedThisRoom = false;
     private static boolean wasInRoom = false;
     /** Whether the one-shot "walk to the start area" has been attempted for this room visit yet. */
     private static boolean startAreaAttempted = false;
+
+    /** Whether the auto plays the board here, its chest included ({@link PuzzleHooks#waterChest}). */
+    static boolean playsBoard() {
+        return AutoPuzzlesConfig.getInstance().isAutoWaterEnabled() && WaterSolverConfig.getInstance().isEnabled()
+                && !stoppedThisRoom && GUARD.fresh();
+    }
 
     /** Logging only: the tick this room visit began. */
     private static long roomStartTick = 0L;
@@ -107,6 +129,7 @@ public final class AutoWater {
         GUARD.levelChanged();
         CAMERA.drop();
         reset(client);
+        chestLeft = null;
     }
 
     static void tick(Minecraft client, String roomName) {
@@ -133,18 +156,23 @@ public final class AutoWater {
         }
         if (!wasInRoom) {
             roomStartTick = nowTick();
-            LOGGER.info("[AutoPuzzles] Water: entered the room - counted={} next={} reposition={} tick={}",
+            atChest = chestLeft != null;
+            LOGGER.info("[AutoPuzzles] Water: entered the room - counted={} next={} reposition={} tick={}{}",
                     WaterSolverFeature.getCountedClicks(), next == null ? "none" : AutoPuzzleUtil.fmt(next.pos()),
-                    cfg.isEtherwarpReposition(), roomStartTick);
+                    cfg.isEtherwarpReposition(), roomStartTick, !atChest ? "" : ", for the chest left "
+                            + (roomStartTick - chestDueTick + LAST_WAIT_TICKS) + " tick(s) ago");
         }
         wasInRoom = true;
         if (com.killer560.hub.autoclear.ClearHooks.gapAway.getAsBoolean()) {
+            if (chestLeft != null) {
+                WaterSolverFeature.keepBoardWhileAway(); // every tick: he may also pass through on the way elsewhere
+            }
             CAMERA.release(client.player);
             return; // out on a Leave Puzzle Waits gap: marking the room's activity again would hold the clear
         }
         CAMERA.keep(client.player);
         int[] cr = DungeonModel.currentRoomClayAndRotation();
-        if (!startAreaAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
+        if (!startAreaAttempted && !atChest && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             // Pure navigation, tried once per room visit regardless of the solver state below.
             BlockPos start = START_SPOT_RELATIVE == null ? null
                     : PuzzleCoords.real(START_SPOT_RELATIVE[0], START_SPOT_RELATIVE[1], START_SPOT_RELATIVE[2], cr);
@@ -179,12 +207,15 @@ public final class AutoWater {
         LocalPlayer player = client.player;
         // 59 is room-relative (lever floor y 58 + 1); the sim shifts every room, so it is not an absolute height.
         if (atChest) {
-            // Secret Aura waits here for the tab list or map to say the puzzle is over, so the auto opens the chest itself.
-            if (!WaterGates.armed() && cr != null) {
+            // Secret Aura leaves the chest to the auto (playsBoard).
+            if (cr != null) {
                 WaterGates.arm(cr);
             }
             CHEST.start();
             CHEST.tick(client);
+            if (CHEST.isFinished()) {
+                chestLeft = null;
+            }
             return;
         }
         if (cr == null || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
@@ -307,6 +338,15 @@ public final class AutoWater {
             prepare(client, player, cr, after, reposition);
         } else {
             BlockPos chestSpot = PuzzleCoords.real(15, 58, 22, cr);
+            chestLeft = chestSpot;
+            chestDueTick = nowTick() + LAST_WAIT_TICKS;
+            if (!WaterSolverFeature.planning() && com.killer560.hub.autoclear.ClearHooks.leaveForChest.test(() -> {
+                AutoReposition.releaseSneak(client);
+                CAMERA.release(player);
+            })) {
+                return;
+            }
+            chestLeft = null;
             if (reposition && !AutoPuzzleUtil.at(player, chestSpot)) {
                 boolean started = REPOSITION.start(client, chestSpot, false, false, false);
                 LOGGER.info("[AutoPuzzles] Water: last lever clicked - warp to the chest spot {} {}",
@@ -471,6 +511,7 @@ public final class AutoWater {
         if (plan != planSeen) {
             planSeen = plan;
             atChest = false;
+            chestLeft = null;
             CHEST.reset(client);
             WaterGates.disarm();
             LOGGER.info("[AutoPuzzles] Water: the solver made a new plan - clicking it");

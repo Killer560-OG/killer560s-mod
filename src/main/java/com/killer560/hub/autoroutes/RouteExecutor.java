@@ -1069,6 +1069,7 @@ public final class RouteExecutor {
         ordered = r.runOrder(startNode, carry);
         nextNode = Math.max(0, ordered.indexOf(startNode));
         runFrom = nextNode;
+        wholeRun = startNode.start && !carry && r == RouteStore.getInstance().forRoom(r.roomName());
         cursor = Math.max(0, Math.min(Math.max(0, r.path().size() - 1), startNode.pathIndex));
         noProgressTicks = 0;
         bestTargetDistance = Double.MAX_VALUE;
@@ -1210,6 +1211,16 @@ public final class RouteExecutor {
         return endLanding;
     }
 
+    /** The run under way is the room's own route from its start node, with nothing carried over from a run before it. */
+    private static boolean wholeRun;
+
+    /** The run under way is at its route's end (a trap route's: he left the room): a whole one teaches the room's time. */
+    public static void noteRouteEnd() {
+        if (wholeRun) {
+            RouteTimes.ranWhole(route, execTicks);
+        }
+    }
+
     private static void complete() {
         endSecretGap("the route completed");
         justFinished = true;
@@ -1227,6 +1238,7 @@ public final class RouteExecutor {
         }
         LOGGER.info("[AutoRoutes] Route \"{}\" complete", route.roomName());
         RouteTimes.completed(route, execTicks);
+        noteRouteEnd();
         net.minecraft.client.player.LocalPlayer ender = Minecraft.getInstance().player;
         endLanding = warpLanding != null && ender != null && ender.position().distanceTo(warpLanding) > LANDING_TOLERANCE
                 ? warpLanding : null;
@@ -3642,8 +3654,10 @@ public final class RouteExecutor {
                 return false;
             }
         }
+        // AwaitEvents counts a bat within a distance, so one in a corner of this box holds nothing.
         if (!client.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
-                player.getBoundingBox().inflate(AwaitEvents.BAT_SPAWN_RANGE)).isEmpty()) {
+                player.getBoundingBox().inflate(AwaitEvents.BAT_SPAWN_RANGE),
+                b -> b.distanceTo(player) <= AwaitEvents.BAT_SPAWN_RANGE).isEmpty()) {
             return false;
         }
         int index = route.indexOf(node) + 1;

@@ -236,6 +236,7 @@ public final class AutoTrap {
             // walking through a trap by hand with nothing playing changes nothing in Auto Routes.
             boolean ours = isEnabled() && left.equals(RouteExecutor.runningRoom());
             if (ours) {
+                RouteExecutor.noteRouteEnd();
                 Activities.stop("autoroutes", "left the trap room");
                 RouteExecutor.clearJustFinished();
                 RouteExecutor.clearStoppedByUser();

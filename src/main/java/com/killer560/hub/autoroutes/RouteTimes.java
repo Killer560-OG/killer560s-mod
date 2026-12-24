@@ -8,14 +8,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * How long a route takes, read from its own nodes (ap-adaptive-estimates-1129, killer560 2026-11-29: "if i change my auto
- * routes it should auto know that a rooms time will change ... in case someone isnt using my designated routes"). Each node
- * costs what nodes of its kind took in every timed route of every room: its type, whether it is a path's source (plus its
- * saved warps) or arrival, and whether it waits for a secret. The costs start at his 11-29 runs (350 routes, 2,800 nodes:
- * killer560s-mod-logs/adaptest-1129/analyze.py) and learn from each route that runs to its end: a node's cost is the run
- * ticks from its start to the next node's start, kept in the shared store ({@link RecordCatalog#ROUTE_TIMES}). Learning is
- * two calls a node from {@link RouteExecutor}; an estimate is worked out only when a decision asks (one pass over the nodes,
- * as cheap as hashing them, so nothing is cached).
+ * How long a route takes: what its own last whole runs took ({@link RecordCatalog#ROUTE_RUNS}, tagged with its content, so an
+ * edited route starts over), and until it has one, its nodes. Each node costs what nodes of its kind took in every timed route
+ * of every room: its type, whether it is a path's source (plus its saved warps) or arrival, and whether it waits for a secret.
+ * The costs start at 350 of his runs (2,800 nodes) and learn from each route that runs to its end: a node's cost is the run
+ * ticks from its start to the next node's start, kept in the shared store ({@link RecordCatalog#ROUTE_TIMES}). An estimate is
+ * worked out only when a decision asks (one pass over the nodes and one to hash them, so nothing is cached).
  */
 public final class RouteTimes {
 
@@ -35,6 +33,7 @@ public final class RouteTimes {
             Map.entry("CRYPT", 6.6), Map.entry("CRYPT+await", 10.8), Map.entry("BAT", 8.1), Map.entry("BAT+await", 5.2));
 
     private static final CostSamples STORE = new CostSamples(RecordCatalog.ROUTE_TIMES, 40, 64);
+    private static final CostSamples RUNS = new CostSamples(RecordCatalog.ROUTE_RUNS, 9, 400);
 
     /** The route running now and, per node begun in it: kind, ticks of its own (warps, a delay), run tick it began. */
     private static Route running;
@@ -67,13 +66,33 @@ public final class RouteTimes {
         return m == null ? prior : (prior * PRIOR_WEIGHT + m[2] * m[1]) / (PRIOR_WEIGHT + m[1]);
     }
 
-    /** Seconds a whole run of {@code route} takes from its start node, by its nodes. */
+    /** Seconds a whole run of {@code route} takes from its start node: the median of its own, its nodes' price weighing as one more. */
     public static double seconds(Route route) {
-        return route == null ? 0.0 : seconds(route, route.nodes());
+        if (route == null) {
+            return 0.0;
+        }
+        double nodes = nodeSeconds(route, route.nodes());
+        double[] m = timed(route) ? RUNS.median(route.roomName()) : null;
+        return m == null ? nodes : (m[0] * m[1] + nodes) / (m[1] + 1);
     }
 
     /** Seconds {@code only} (nodes of {@code route}, a go-back's missed ones say) take. */
     public static double seconds(Route route, List<RouteNode> only) {
+        return only.size() >= route.nodes().size() ? seconds(route) : nodeSeconds(route, only);
+    }
+
+    /** Whether {@code route} as it is now has run whole. */
+    public static boolean timed(Route route) {
+        String held = RUNS.tag(route.roomName());
+        return held != null && held.equals(hash(route));
+    }
+
+    /** {@link RouteExecutor}: a run of {@code route} from its start node to its end took {@code ticks}. */
+    static void ranWhole(Route route, long ticks) {
+        RUNS.add(route.roomName(), hash(route), ticks / 20.0);
+    }
+
+    private static double nodeSeconds(Route route, List<RouteNode> only) {
         double t = 0;
         int paths = 0;
         for (RouteNode n : route.nodes()) {
@@ -152,6 +171,7 @@ public final class RouteTimes {
     /** Testkit: the starting costs again, nothing learned (the sandbox store's file emptied too). */
     static void resetForTest() {
         STORE.clearForTest();
+        RUNS.clearForTest();
         running = null;
         begun.clear();
     }

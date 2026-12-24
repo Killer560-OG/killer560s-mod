@@ -752,6 +752,10 @@ public final class SimWaterPuzzle {
     }
 
     public static boolean isComplete() { return complete; }
+
+    /** Whether the room counts as done: Hypixel checks it off when its chest is opened, not at the last gate. */
+    static boolean isRoomDone() { return complete && (rewardChest == null || rewardOpened); }
+
     public static int rewardUsesForTest() { return rewardUses; }
     public static void lockRewardForTest(boolean locked) { rewardLockedForTest = locked; }
     /** Testkit: answer the next {@code n} uses of the unlocked chest "locked" too (a server a tick behind the gate). */

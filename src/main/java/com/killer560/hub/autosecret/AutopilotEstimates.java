@@ -7,22 +7,15 @@ import com.killer560.hub.autoroutes.RouteStore;
 import com.killer560.hub.autoroutes.RouteTimes;
 import com.killer560.hub.shared.RecordCatalog;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
- * What a Dungeons Autopilot action is estimated to take, kept true to what his own finished actions took (ac-estimate-1129,
- * killer560 2026-11-29: "the estimated time is really far off"; 370 actions of his F7 Solo runs that night were estimated
- * 1.8x too long). A clear starts at 1.0 s and each puzzle at its own measured time. A route is priced by its own nodes
- * ({@link RouteTimes}: each node kind's cost learned from every timed route of every room), plus the warp onto its start
- * node when he is in the room off it (ap-adaptive-estimates-1129, killer560 2026-11-29: "if i change my auto routes it
- * should auto know that a rooms time will change"). Then for each room and kind a correction factor, the median of real
- * work / estimated work over its last {@value #KEEP} actions, kept for every instance in the shared store
- * ({@link RecordCatalog#AUTOPILOT_COSTS}); a route's factor is tagged with the route's content ({@link RouteTimes#hash}), so
- * an edited route starts from its new nodes' price with no factor. A room's factor from before the tags is still used,
- * turned into this route's terms, until a route of that room is timed.
+ * What a Dungeons Autopilot action is estimated to take. A clear starts at 1.0 s and each puzzle at its own measured time;
+ * for each room and kind of these a correction factor, the median of real work / estimated work over its last {@value #KEEP}
+ * actions, is kept for every instance in the shared store ({@link RecordCatalog#AUTOPILOT_COSTS}). A route is priced by
+ * {@link RouteTimes} (its own whole runs, or its nodes until it has one), plus the warp onto its start node when he is in
+ * the room off it: a factor of an action's whole time would also learn a route left early and the trip's own error.
  */
 final class AutopilotEstimates {
 
@@ -32,30 +25,19 @@ final class AutopilotEstimates {
     /** The warp onto a route's start node (or a go-back's first node) from elsewhere in the room: 419 such warps on 11-29,
      *  median 6 ticks; an in-room route's work less its run took a median 0.25 s more than its run. */
     static final double START_WARP_SECONDS = 0.3;
-    /** How the factors before ap-adaptive-estimates-1129 priced a route's work: 1.0 s + 0.26 s a node. */
-    private static final double OLD_ROUTE_BASE = 1.0;
-    private static final double OLD_ROUTE_PER_NODE = 0.26;
     private static final int KEEP = 9;
     private static final double MIN_FACTOR = 0.1;
     private static final double MAX_FACTOR = 10.0;
 
     private static final CostSamples FACTORS = new CostSamples(RecordCatalog.AUTOPILOT_COSTS, KEEP, 400);
-    /** Per candidate room: the route its estimate was priced from, and the content tag and factor last applied. */
-    private static final Map<String, Route> routes = new HashMap<>();
-    private static final Map<String, String> tags = new HashMap<>();
-    private static final Map<String, Double> applied = new HashMap<>();
-    /** The action under way: its route's tag and the factor its estimate carries. */
-    private static String startedTag;
-    private static double startedFactor = 1.0;
 
     private AutopilotEstimates() {
     }
 
-    /** A learned action's key, or null for one that is not learned (a key pickup, an unexplored room, a go-back). */
+    /** A learned action's key, or null for one that has no factor. */
     static String key(AutopilotPlanner.Candidate c) {
-        return c.goBack() || c.kind() == AutopilotPlanner.Kind.KEY || c.kind() == AutopilotPlanner.Kind.EXPLORE
-                || c.kind() == AutopilotPlanner.Kind.CRYPT ? null
-                : c.kind() + ":" + c.room();
+        return c.kind() == AutopilotPlanner.Kind.CLEAR || c.kind() == AutopilotPlanner.Kind.PUZZLE
+                ? c.kind() + ":" + c.room() : null;
     }
 
     /** Real work over estimated work for {@code key}: its median, drawn toward 1 while it has few actions. */
@@ -73,28 +55,10 @@ final class AutopilotEstimates {
     static final double PUZZLE_PRIOR = 0.25;
 
     /**
-     * {@code key}'s factor for a run of {@code route} estimated at {@code work}: its own content's; none when another
-     * version of the room's route was timed since; the room's untagged one (learned against the old 1 s + 0.26 s a node)
-     * turned into this estimate's terms; else 1.
+     * The work of a run of {@code route}, plus the warp onto its start node when he is {@code offStart} blocks off it inside
+     * the room (-1 outside it: the trip from another room already ends on it).
      */
-    static double routeFactor(String key, Route route, double work) {
-        String held = FACTORS.tag(key);
-        if (held != null) {
-            return held.equals(RouteTimes.hash(route)) ? factor(key) : 1.0;
-        }
-        if (FACTORS.median(key) == null) {
-            return 1.0;
-        }
-        double old = factor(key) * (OLD_ROUTE_BASE + OLD_ROUTE_PER_NODE * route.nodes().size());
-        return Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, old / Math.max(WORK_FLOOR, work)));
-    }
-
-    /**
-     * The work of a run of {@code route} for candidate {@code room}: its nodes, plus the warp onto its start node when he is
-     * {@code offStart} blocks off it inside the room (-1 outside it: the trip from another room already ends on it).
-     */
-    static double routeWork(String room, Route route, double offStart) {
-        routes.put(room, route);
+    static double routeWork(Route route, double offStart) {
         return RouteTimes.seconds(route) + (offStart > 1.5 ? START_WARP_SECONDS : 0.0);
     }
 
@@ -110,55 +74,28 @@ final class AutopilotEstimates {
     }
 
     static AutopilotPlanner.Candidate corrected(AutopilotPlanner.Candidate c, double travel) {
-        String key = key(c);
-        if (key == null) {
-            return c;
-        }
-        Route route = c.kind() == AutopilotPlanner.Kind.SECRET ? routes.get(c.room()) : null;
-        double work = Math.max(0.0, c.seconds() - travel);
-        double f = route == null ? factor(key) : routeFactor(key, route, work);
-        tags.put(c.room(), route == null ? null : RouteTimes.hash(route));
-        applied.put(c.room(), f);
-        double s = travel + work * f;
+        double s = corrected(key(c), c.seconds(), travel);
         return s == c.seconds() ? c
-                : new AutopilotPlanner.Candidate(c.kind(), c.room(), c.gain(), s, c.teammateInside(), c.rushIndex(), c.goBack());
-    }
-
-    /** Autopilot took {@code c}: what its estimate was priced with, for {@link #learn}. */
-    static void began(AutopilotPlanner.Candidate c) {
-        startedTag = c.goBack() ? null : tags.get(c.room());
-        startedFactor = c.goBack() ? 1.0 : applied.getOrDefault(c.room(), 1.0);
+                : new AutopilotPlanner.Candidate(c.kind(), c.room(), c.gain(), s, c.teammateInside(), c.rushIndex(), c.goBack(), c.crypts());
     }
 
     /** An action estimated at {@code seconds} (corrected, trip included) ended after {@code took}: its factor learns. */
     static void learn(String key, double took, double seconds, double travel) {
-        learn(key, null, factor(key), took, seconds, travel);
-    }
-
-    /** The action {@link #began} ended after {@code took}: its factor learns, under its route's tag. */
-    static void learnStarted(String key, double took, double seconds, double travel) {
-        learn(key, startedTag, startedFactor, took, seconds, travel);
-    }
-
-    private static void learn(String key, String tag, double f, double took, double seconds, double travel) {
         if (key == null) {
             return;
         }
-        double uncorrected = Math.max(WORK_FLOOR, (seconds - travel) / Math.max(MIN_FACTOR, f));
+        double uncorrected = Math.max(WORK_FLOOR, (seconds - travel) / Math.max(MIN_FACTOR, factor(key)));
         double work = Math.max(WORK_FLOOR, took - travel);
-        FACTORS.add(key, tag, Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, work / uncorrected)));
+        FACTORS.add(key, Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, work / uncorrected)));
     }
 
-    /**
-     * New Trap's Just Cleared route, his 11 finished runs of 2026-11-29 (median 8.5 s of work; the node count priced it at
-     * 3.1 s, x0.39) less the align onto #6 that running into the pocket's wall replaced (newtrap-corner-1129, 0.3 s in the
-     * sim). Every other trap route is priced by its node count.
-     */
+    /** New Trap's Just Cleared route until it has run whole once: his finished runs of it, which its nodes price at a third. */
     static final double NEW_TRAP_SECONDS = 8.2;
 
-    /** A trap room's route work: New Trap's measured time when the route's own model prices it lower. */
-    static double trapRouteWork(String room, double work) {
-        return "New Trap".equals(room) ? Math.max(NEW_TRAP_SECONDS, work) : work;
+    /** A trap room's route work; {@code cleared} for its Just Cleared route. */
+    static double trapRouteWork(String room, boolean cleared, Route route, double offStart) {
+        double work = routeWork(route, offStart);
+        return cleared && "New Trap".equals(room) && !RouteTimes.timed(route) ? Math.max(NEW_TRAP_SECONDS, work) : work;
     }
 
     /** Seconds each Auto Puzzles auto takes standing in the room: his measured times (11-29), Ice Fill and Quiz unmeasured. */
@@ -178,13 +115,8 @@ final class AutopilotEstimates {
         };
     }
 
-    /** Testkit: the factors and node costs as the store's files have them. */
+    /** Testkit: the factors as the store's file has them. */
     static void resetForTest() {
         FACTORS.reloadForTest();
-        routes.clear();
-        tags.clear();
-        applied.clear();
-        startedTag = null;
-        startedFactor = 1.0;
     }
 }

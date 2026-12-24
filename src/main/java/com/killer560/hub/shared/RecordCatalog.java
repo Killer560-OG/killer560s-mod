@@ -357,6 +357,10 @@ public final class RecordCatalog {
     public static final Kind ROUTE_TIMES = new Kind("killer560smod-route-times.json", null, "route-times.json",
             Scope.GLOBAL, ROOM_COSTS.policy());
 
+    /** Whole Auto Routes runs: per room {"s": the seconds its last ones took, "n": runs counted, "h": the route's content tag}. */
+    public static final Kind ROUTE_RUNS = new Kind("killer560smod-route-runs.json", null, "route-runs.json",
+            Scope.GLOBAL, ROOM_COSTS.policy());
+
     /** Secrets his route ended with where the room data cannot say (covsecrets-1202): per room {"s": counted at the route's
      *  end, "n": runs, "h": the route's content tag}. */
     public static final Kind COVERED_SECRETS = new Kind("killer560smod-covered-secrets.json", null, "covered-secrets.json",
@@ -401,7 +405,7 @@ public final class RecordCatalog {
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG);
 
     /** Sorts the array {@code key} of {@code root} by its "t" and drops all but the newest {@code keep}. */
     static void keepNewest(JsonObject root, String key, int keep) {

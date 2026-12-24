@@ -13,6 +13,8 @@ import net.minecraft.world.phys.Vec3;
  * such a wait on a nearby room whose visit, trip back and {@link #MARGIN_TICKS} fit inside it, so the puzzle's next step goes
  * on the tick it would have anyway, and a visit that runs long is cut short in time ({@link #late}). Water Board's wait is
  * the next lever's due tick (after the water opened; {@link AutoWater#leverDueIn}), Tic Tac Toe's the computer's reply.
+ * After Water Board's last lever only its chest is left, locked until the water is through: he goes on with the run and
+ * comes back for it ({@link AutoSecretFeature#leaveForChest}).
  * Ice Fill is never left (leaving resets it); Ice Path, Blaze and Boulder have no window long enough. The visit itself is
  * {@link AutoSecretFeature}'s puzzle gap (shared with Tic Tac Toe Gaps).
  */
