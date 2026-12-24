@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -13,7 +14,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lowball Ads settings - see {@link com.killer560.hub.lowball.LowballAds}: the switch, the Send Key and the saved lines. */
+/** Lowball Ads settings - see {@link com.killer560.hub.lowball.LowballAds}: the switch, the Send Key, the saved lines and (cheat build)
+ *  Send Ads. */
 public class LowballAdsTab extends BaseTab implements KeyCaptureTab {
 
     private static final int GAP = 6, DELETE_W = 50;
@@ -87,6 +89,22 @@ public class LowballAdsTab extends BaseTab implements KeyCaptureTab {
         }
         if (cfg.adLines().isEmpty()) {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal("§7No ad lines yet - hit \"+ Add Line\"."), font));
+            y += 16;
+        }
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            y += 6;
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat", true));
+            y += 16;
+            widgets.add(SettingsButtonWidget.cycling(Component.literal("Send Ads: " + (cfg.isAutoSend() ? "Auto In New Hub" : "On Keybind")),
+                    (btn, dir) -> {
+                        cfg.setAutoSend(!cfg.isAutoSend());
+                        cfg.save();
+                        requestRebuild.run();
+                    }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
+            if (cfg.isAutoSend() && cfg.adLines().size() < 2) {
+                widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal("§7Two or more ad lines work better."), font));
+            }
         }
         return widgets;
     }

@@ -1,14 +1,15 @@
 {
  "blurbs": {
-  "LowballAdsTab": "Your lowball ad on a key.",
+  "LowballAdsTab": "Your own lowball ad in chat.",
   "LowballCalcTab": "Offer range and profit for an item.",
   "SellerHighlightTab": "Sellers stand out in chat.",
   "TradeLogTab": "Every trade and what it made."
  },
  "tooltips": {
-  "lowball ads": "Your own lowball ad lines, sent to chat by the Send Key or /lowballad: one line per press, the next saved line each time (/lowballad 2 sends line 2). {purse} in a line becomes your purse from the scoreboard, like 512m. It only ever sends on your own press or command, never by itself and never later: a press within 3 seconds of your last chat line (Hypixel's chat cooldown, or the longer wait Hypixel last named) sends nothing and tells you.",
+  "lowball ads": "Your own lowball ad lines, sent to chat by the Send Key or /lowballad: one line per press, the next saved line each time (/lowballad 2 sends line 2). {purse} in a line becomes your purse from the scoreboard, like 512m. Nothing is ever sent later: a press within 3 seconds of your last chat line (Hypixel's chat cooldown, or the longer wait Hypixel last named) sends nothing and tells you.",
+  "lowball ads/send ads": "Auto In New Hub: each time you arrive on another SkyBlock Hub server, your next ad line goes to all chat by itself 2 to 4 seconds after you load in, once per hub. It waits up to 15 seconds for your purse, a closed menu and a moment you stand still, then skips that hub; it also skips while you are typing in chat, within the chat cooldown, and on a hub that got your ad in the last 10 minutes. Hypixel refuses the same line twice in a row, so save two or more. If Hypixel mutes you or refuses an ad, it stops and tells you; switch Lowball Ads off and on to start it again. On Keybind: only the Send Key and /lowballad send, which also work in the other mode.",
   "lowball ads/send key": "The key or mouse button that sends your next ad line while no menu is open. Click, then press it; Escape or Backspace clears it.",
-  "lowball ads/ad lines": "The lines the Send Key and /lowballad take turns sending. Two different lines avoid Hypixel's \"You cannot say the same message twice!\".",
+  "lowball ads/ad lines": "Your ads, sent in turn, one each time. Two different lines avoid Hypixel's \"You cannot say the same message twice!\".",
   "lowball ads/+ add line": "Adds a row for another ad line (up to 8).",
   "lowball ads/ad line": "One ad, as it goes to chat. {purse} becomes your purse (512m, 1.2b); with no Purse line on the scoreboard that line is not sent. An empty row is skipped.",
   "lowball ads/delete": "Removes this line.",

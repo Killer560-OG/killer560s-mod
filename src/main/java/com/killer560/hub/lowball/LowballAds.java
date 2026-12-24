@@ -1,7 +1,9 @@
 package com.killer560.hub.lowball;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.bazaarflip.BazaarFlipFeature;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -19,8 +21,8 @@ import java.util.List;
 
 /**
  * Lowball Ads: the Send Key or {@code /lowballad} sends one saved ad line as one chat line, the next saved line each time,
- * with {@code {purse}} filled from the scoreboard. It sends only on the player's own press or command, never by itself and
- * never later: a press inside the chat cooldown sends nothing and says so.
+ * with {@code {purse}} filled from the scoreboard. Nothing is sent later: a press inside the chat cooldown sends nothing
+ * and says so. In the cheat build {@link AutoLowballAds} also sends one by itself in each new hub.
  */
 public final class LowballAds {
 
@@ -28,12 +30,11 @@ public final class LowballAds {
     public static final String PURSE = "{purse}";
     /** Hypixel's gap between chat lines without a rank; its own refusal line sets the real one. */
     private static final long DEFAULT_COOLDOWN_MS = 3000;
-    private static final String REFUSAL = "You can only chat once every ";
+    static final String REFUSAL = "You can only chat once every ";
 
     private static long cooldownMs = DEFAULT_COOLDOWN_MS;
     /** When this client last sent any chat line (typed or an ad). */
     private static long lastChatMs;
-    private static int next;
     private static boolean wasDown;
 
     private LowballAds() {
@@ -58,6 +59,9 @@ public final class LowballAds {
 
     private static void tick(Minecraft client) {
         LowballConfig cfg = LowballConfig.getInstance();
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            AutoLowballAds.tick(client, cfg);
+        }
         int key = cfg.getAdKey();
         if (!cfg.isAds() || key == KeyUtil.NONE || client.player == null) {
             wasDown = false;
@@ -73,6 +77,9 @@ public final class LowballAds {
 
     /** "You can only chat once every 3 seconds! ...": a longer gap named by the server replaces the default. */
     static void onChat(String plain) {
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            AutoLowballAds.onChat(plain);
+        }
         if (!plain.startsWith(REFUSAL)) {
             return;
         }
@@ -96,38 +103,64 @@ public final class LowballAds {
             return;
         }
         List<String> lines = cfg.adLines();
-        int at = index;
-        if (index < 0) {
-            // The next saved line that is not blank, starting where the last press left off.
-            for (int i = 0; i < lines.size() && at < 0; i++) {
-                int candidate = (next + i) % lines.size();
-                if (!lines.get(candidate).isBlank()) {
-                    at = candidate;
-                }
-            }
-        }
+        int at = index < 0 ? turn(cfg) : index;
         if (at < 0 || at >= lines.size() || lines.get(at).isBlank()) {
             ModChat.send(FEATURE, ModChat.bad(index < 0 ? "No ad line saved yet (Items > Lowball Ads)."
                     : "Ad line " + (index + 1) + " is empty."));
             return;
         }
-        long wait = cooldownMs - (System.currentTimeMillis() - lastChatMs);
+        long wait = cooldownLeft();
         if (wait > 0) {
             ModChat.send(FEATURE, ModChat.bad("Chat cooldown: nothing sent. Press again in " + (wait + 999) / 1000 + " s."));
             return;
         }
-        String line = lines.get(at);
+        String line = fill(lines.get(at));
+        if (line == null) {
+            ModChat.send(FEATURE, ModChat.bad("Your purse is not on the scoreboard, so {purse} has no value: nothing sent."));
+        } else if (OutgoingChat.typed(line)) {
+            if (index < 0) {
+                sent(cfg, at);
+            }
+            if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+                AutoLowballAds.sentHere();
+            }
+        }
+    }
+
+    /** The saved line whose turn it is, blank ones skipped, or -1. */
+    static int turn(LowballConfig cfg) {
+        List<String> lines = cfg.adLines();
+        for (int i = 0; i < lines.size(); i++) {
+            int at = (cfg.getAdTurn() + i) % lines.size();
+            if (!lines.get(at).isBlank()) {
+                return at;
+            }
+        }
+        return -1;
+    }
+
+    /** The line as it goes to chat, or null while it needs a purse the scoreboard does not show. */
+    static String fill(String line) {
         if (line.contains(PURSE)) {
             Double purse = BazaarFlipFeature.readPurse();
             if (purse == null) {
-                ModChat.send(FEATURE, ModChat.bad("Your purse is not on the scoreboard, so {purse} has no value: nothing sent."));
-                return;
+                return null;
             }
             line = line.replace(PURSE, shortCoins((long) Math.floor(purse)));
         }
-        if (OutgoingChat.typed(OutgoingChat.chatSafe(line, "")) && index < 0) {
-            next = at + 1;
-        }
+        return OutgoingChat.chatSafe(line, "").replaceAll("\\s+", " ");
+    }
+
+    /** Milliseconds until Hypixel takes another chat line; 0 or less when it does now. */
+    static long cooldownLeft() {
+        return cooldownMs - (System.currentTimeMillis() - lastChatMs);
+    }
+
+    /** Line {@code at} went out in turn: the cooldown starts and the next line is up, also after a restart. */
+    static void sent(LowballConfig cfg, int at) {
+        lastChatMs = System.currentTimeMillis();
+        cfg.setAdTurn(at + 1);
+        SharedWriter.submit(() -> LowballConfig.getInstance().save());
     }
 
     /** Coins as an ad says them, never rounded up: 512m, 45.3m, 1.2b, 950k. */
@@ -146,7 +179,8 @@ public final class LowballAds {
     public static void resetForTest() {
         lastChatMs = 0;
         cooldownMs = DEFAULT_COOLDOWN_MS;
-        next = 0;
+        LowballConfig.getInstance().setAdTurn(0);
+        AutoLowballAds.resetForTest();
     }
 
     public static long cooldownMsForTest() {

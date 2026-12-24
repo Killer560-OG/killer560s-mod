@@ -10,9 +10,9 @@ import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Settings of the Lowball Calculator, the Trade Log, Lowball Ads and Seller Highlight. All ship disabled. */
 public final class LowballConfig {
@@ -40,6 +40,7 @@ public final class LowballConfig {
             .add("tradeLog", false, c -> c.tradeLog, (c, v) -> c.tradeLog = v)
             .add("tradeSummary", true, c -> c.tradeSummary, (c, v) -> c.tradeSummary = v)
             .add("ads", false, c -> c.ads, (c, v) -> c.ads = v)
+            .add("autoSend", true, c -> c.autoSend, (c, v) -> c.autoSend = v)
             .add("sellerHighlight", false, c -> c.sellerHighlight, (c, v) -> c.sellerHighlight = v);
 
     private static LowballConfig instance;
@@ -52,8 +53,11 @@ public final class LowballConfig {
     private int highPercent = 85;
     private Basis basis = Basis.ITEM_VALUE;
     private boolean ads = false;
+    private boolean autoSend = true;
     private int adKey = KeyUtil.NONE;
-    private final List<String> adLines = new ArrayList<>();
+    /** Copied on write: {@link #save} may read it off the game thread. */
+    private final List<String> adLines = new CopyOnWriteArrayList<>();
+    private int adTurn = 0;
     private boolean sellerHighlight = false;
     private String sellerWords = DEFAULT_SELLER_WORDS;
 
@@ -87,13 +91,14 @@ public final class LowballConfig {
                     }
                 }
             }
+            cfg.adTurn = Math.max(0, ConfigJson.getInt(obj, "adTurn", 0));
             cfg.sellerWords = clip(ConfigJson.getString(obj, "sellerWords", DEFAULT_SELLER_WORDS), MAX_WORDS_LENGTH);
         }
         instance = cfg;
         PriceTooltipFeature.invalidate();
     }
 
-    public void save() {
+    public synchronized void save() {
         JsonObject obj = new JsonObject();
         SWITCHES.save(this, obj);
         obj.addProperty("lowPercent", lowPercent);
@@ -103,6 +108,7 @@ public final class LowballConfig {
         JsonArray lines = new JsonArray();
         adLines.forEach(lines::add);
         obj.add("adLines", lines);
+        obj.addProperty("adTurn", adTurn);
         obj.addProperty("sellerWords", sellerWords);
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -185,6 +191,15 @@ public final class LowballConfig {
         ads = v;
     }
 
+    /** Send Ads: true = Auto In New Hub, false = On Keybind. Only the cheat build acts on it ({@link AutoLowballAds}). */
+    public boolean isAutoSend() {
+        return autoSend;
+    }
+
+    public void setAutoSend(boolean v) {
+        autoSend = v;
+    }
+
     public int getAdKey() {
         return adKey;
     }
@@ -213,7 +228,19 @@ public final class LowballConfig {
     public void removeAdLine(int index) {
         if (index >= 0 && index < adLines.size()) {
             adLines.remove(index);
+            if (index < adTurn) {
+                adTurn--;
+            }
         }
+    }
+
+    /** Index of the saved line whose turn is next; past the end starts over. */
+    public int getAdTurn() {
+        return adTurn;
+    }
+
+    public void setAdTurn(int v) {
+        adTurn = Math.max(0, v);
     }
 
     public boolean isSellerHighlight() {

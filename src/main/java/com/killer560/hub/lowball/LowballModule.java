@@ -32,6 +32,9 @@ public final class LowballModule implements ModModule {
         ctx.searchAlias("advertise", "lowball ads");
         ctx.searchAlias("ad sender", "lowball ads");
         ctx.searchAlias("purse ad", "lowball ads");
+        ctx.searchAlias("auto advertise", "lowball ads");
+        ctx.searchAlias("auto ad", "lowball ads");
+        ctx.searchAlias("new hub", "lowball ads");
         ctx.searchAlias("sellers", "seller highlight");
         ctx.searchAlias("trade chat", "seller highlight");
         ctx.searchAlias("highlight selling", "seller highlight");
