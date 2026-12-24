@@ -105,7 +105,7 @@ public final class ServerTickClock {
 
     /** Client thread only: closes the sample window once a second and picks the clock source for the next one. */
     private static void rollWindow() {
-        long now = System.currentTimeMillis();
+        long now = com.killer560.hub.util.PerTickServerClock.wallMs();
         if (windowStartMs == 0L) {
             windowStartMs = now;
             pingsInWindow = 0;

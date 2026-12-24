@@ -78,7 +78,8 @@ final class ShareBlocklist {
                 return "a value naming " + p.trim();
             }
         }
-        if (EMAIL.matcher(v).find()) {
+        // Without an @ the search is quadratic: seconds of CPU on a dungeon map's 21,848 characters of pixels.
+        if (v.indexOf('@') >= 0 && EMAIL.matcher(v).find()) {
             return "an email";
         }
         if (JWT.matcher(v).find()) {

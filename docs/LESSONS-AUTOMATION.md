@@ -1067,7 +1067,9 @@ The sim side (`SimKeyRoom`) is in [SIM-SECRETS.md](SIM-SECRETS.md).
 - The harness's two-way LagSpike (1.5 s) draws GrimAC TimerLimit with Blink OFF (8 flags, 1026-blink-controls); with a hold
   14, while charging 29 and the next shot is set back. A frozen client (render thread asleep 2.5 s) is clean in all cases.
 - A Hold key down when the world goes (leave, kick, death screen) must latch: the no-world tick path reset `keyWasDown`
-  and the latch, so a rejoin with the key still down started a hold during the join (1026-blink-disconnect).
+  and the latch, so a rejoin with the key still down started a hold during the join (1026-blink-disconnect). The login
+  packet of the rejoin must not clear that latch either (`onWorldChange` does so only while the key was down in the world
+  he leaves over the same connection): it did for eight weeks, and the case read its count after the join, too late to see it.
 - A setback right after a shot is told from a warp by where it puts him: back within 0.75 of the shot's start is "SHOT SET
   BACK" (logged and reported); the watch is cleared on a world change, or the next world's join position reads as one.
 - OWNER DECISION (killer560, 2026-10-27, final, not a setting): "the blink should always be saved through leaps and

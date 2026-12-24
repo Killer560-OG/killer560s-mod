@@ -30,7 +30,8 @@
      "Dungeons Autopilot and Auto Clear go on as soon as the server starts opening the blood door instead of waiting for the door to be gone, with the next warp ready by then.",
      "Interactive Map: very long trips (10 or more warps) are now shortened while you fly them; about one in four of the longest ones takes one warp less.",
      "Party Interop: the Cross-Mod Bridge status lines now have a hover text, the bridge's own switches are found by the menu search while the bridge is off, and the Melody progress line no longer says it covers only some players.",
-     "Auto Clear: choosing the next block to stand on and checking that a spot has a way back out hold the game up much less in rooms with many starred mobs, and a trip is no longer given up for the block its last warp leaves from"
+     "Auto Clear: choosing the next block to stand on and checking that a spot has a way back out hold the game up much less in rooms with many starred mobs, and a trip is no longer given up for the block its last warp leaves from",
+     "Blink: a Hold key still down when you leave a server no longer starts a hold while you join again; let go and press it. Sharing a dungeon map picture no longer costs seconds of processor time in the check for private data."
     ]
    }
   ]

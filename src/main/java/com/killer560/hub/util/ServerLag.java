@@ -86,7 +86,7 @@ public final class ServerLag {
         if (PerTickServerClock.offChain()) {
             return; // a hypixel.net random-id ping is not a server tick
         }
-        long now = System.currentTimeMillis();
+        long now = PerTickServerClock.wallMs();
         // A gap is measured only when the ping that OPENED it came from a server PerTickServerClock trusts; judged at the
         // gap's start, so a real stall still counts when the clock drops trust during it.
         boolean perTick = PerTickServerClock.trusted();
@@ -118,7 +118,7 @@ public final class ServerLag {
     /** The stall in progress right now, in ms (0 when the last ping was on time or the source is not trusted). */
     private static long stallNowMs() {
         if (!trusted || lastPingMs == 0L) return 0L;
-        long gap = System.currentTimeMillis() - lastPingMs;
+        long gap = PerTickServerClock.wallMs() - lastPingMs;
         return gap > STALL_THRESHOLD_MS ? Math.min(MAX_STALL_MS, gap - NOMINAL_TICK_MS) : 0L;
     }
 

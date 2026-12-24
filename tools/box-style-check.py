@@ -21,13 +21,12 @@ IMPL = {"util/WorldRenderUtils.java", "util/BoxBatch.java", "util/BoxVerts.java"
         "util/StyledBoxes.java", "util/EspTypes.java", "util/StreamSafeOverlay.java"}
 
 
-def sites():
+def sites(texts):
     out = {}
-    for f in sorted(SRC.rglob("*.java")):
-        rel = f.relative_to(SRC).as_posix()
-        if rel in IMPL:
+    for rel, text in texts.items():
+        if rel in IMPL or not PRIM.search(text):
             continue
-        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        for i, line in enumerate(text.splitlines(), 1):
             s = line.strip()
             if s.startswith("//") or s.startswith("*") or "import " in s[:7]:
                 continue
@@ -47,7 +46,8 @@ def load_map():
 
 
 def main():
-    found = sites()
+    texts = {f.relative_to(SRC).as_posix(): f.read_text(encoding="utf-8") for f in sorted(SRC.rglob("*.java"))}
+    found = sites(texts)
     m = load_map()
     bad = []
     for rel, lines in found.items():
@@ -57,13 +57,12 @@ def main():
             continue
         kind, rest = entry
         if kind == "style":
-            text = (SRC / rel).read_text(encoding="utf-8")
-            if not rest or rest not in text:
+            if not rest or rest not in texts[rel]:
                 bad.append(f"STYLE TOKEN MISSING {rel}: '{rest}'")
         elif kind == "via":
             # via <caller> [token]: the caller is mapped style, or its own text holds the style token given here
             target, _, tok = rest.partition(" ")
-            ttext = (SRC / target).read_text(encoding="utf-8") if (SRC / target).exists() else ""
+            ttext = texts.get(target, "")
             if m.get(target, ("",))[0] != "style" and not (tok and tok in ttext):
                 bad.append(f"VIA TARGET NOT STYLED {rel}: '{rest}'")
             elif rel.rsplit("/", 1)[-1][:-5] not in ttext:
@@ -73,10 +72,10 @@ def main():
     for rel in m:
         if rel not in found:
             bad.append(f"STALE MAP ENTRY {rel} (no draw site)")
-    keys = re.findall(r"public static final Key (\w+) = key\(", (SRC / "util/BoxStyles.java").read_text(encoding="utf-8"))
-    alltext = {f.relative_to(SRC).as_posix(): f.read_text(encoding="utf-8") for f in SRC.rglob("*.java")}
+    keys = re.findall(r"public static final Key (\w+) = key\(", texts["util/BoxStyles.java"])
+    callers = {r: t for r, t in texts.items() if "BoxStyles." in t and r != "util/BoxStyles.java"}
     for k in keys:
-        users = [r for r, t in alltext.items() if r != "util/BoxStyles.java" and re.search(r"BoxStyles\." + k + r"\b", t)]
+        users = [r for r, t in callers.items() if re.search(r"BoxStyles\." + k + r"\b", t)]
         if not any(r.startswith("gui/") or r.startswith("util/testing") or "TestHook" in r for r in users):
             bad.append(f"KEY WITHOUT A MENU ROW BoxStyles.{k}")
         if not any(not r.startswith("gui/") for r in users):

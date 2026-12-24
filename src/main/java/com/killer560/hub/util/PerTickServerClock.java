@@ -197,7 +197,7 @@ public final class PerTickServerClock {
 
     /** From the ping mixin (through {@link ServerTickClock#onPing}), on the client thread, for every ping id. */
     public static void onPingId(int id) {
-        onPing(id, Boolean.TRUE.equals(forcedHypixel) ? testNanos : System.nanoTime());
+        onPing(id, nanos());
     }
 
     private static void onPing(int id, long nanos) {
@@ -318,7 +318,7 @@ public final class PerTickServerClock {
     /** From the time packet's handler (once a second on a vanilla-style server), on the client thread: the server's game
      *  time, i.e. its own tick count. hypixel.net only (see the class doc). */
     public static void onServerTime(long gameTime) {
-        onServerTime(gameTime, Boolean.TRUE.equals(forcedHypixel) ? testNanos : System.nanoTime());
+        onServerTime(gameTime, nanos());
     }
 
     private static void onServerTime(long gameTime, long nanos) {
@@ -566,6 +566,10 @@ public final class PerTickServerClock {
     public static void wallForTest(long ms) {
         testNanos = ms * 1_000_000L;
         testWallMs = ms;
+    }
+
+    private static long nanos() {
+        return Boolean.TRUE.equals(forcedHypixel) || testWallMs != Long.MIN_VALUE ? testNanos : System.nanoTime();
     }
 
     /** The wall time a case set ({@link #wallForTest}), else {@code System.currentTimeMillis()}. */

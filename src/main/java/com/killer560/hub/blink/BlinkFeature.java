@@ -622,12 +622,13 @@ public final class BlinkFeature {
         // The new world's first position packet is the move into it, not a rubberband after the release.
         ticksSinceRelease = Integer.MAX_VALUE;
         wanted = false;
-        // A Hold key still down starts a new hold in the new world (after the spawn wait).
-        holdLatched = false;
         spawnWaitTicks = 40;
         spawnSettle = true;
         spawnSettleTicks = 0;
+        // A Hold key still down starts a new hold in the new world (after the spawn wait). Not after a disconnect: that
+        // cleared keyWasDown, and its latch holds until the key comes up.
         if (keyWasDown) {
+            holdLatched = false;
             BlinkLog.event("Hold key still down across the world change - a new hold goes on in the new world");
         }
     }
