@@ -111,6 +111,10 @@ Part of the sim docs: [SIM.md](SIM.md).
 
 ## Superboom
 
+- **The answer is Hypixel's** (1,319 of 1,319 recorded booms): one it takes plays `entity.generic.explode` (volume 1, pitch
+  0.79 to 0.98) and an explosion in the middle of the block in front of the face it hit, then the blocks go, then the
+  dig's ack. One sent within 400 ms (8 server ticks) of the player's last one it TOOK, whether that one opened anything or
+  not, is acked with no explosion and does not restart the 400 ms (`SimItems.BOOM_COOLDOWN_TICKS`; dev hook `testBoomGap`).
 - **One Superboom takes everything in reach, by whole groups** (killer560, Big Red Flag: "that whole structure should be
   gone"; "if it is a chain of blocks but any one is within the 3 blocks then it should break them all"). Reach is radius 3
   from the center of the hit FACE to each block's box (`SimItems.inReach`; it was an x/z 3, y 2 cube,

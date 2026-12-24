@@ -431,13 +431,15 @@ public final class SimItems {
     /** How many server ticks apart two STARTs for one block still count as the same held press. */
     private static final int HELD_START_GAP_TICKS = 3;
 
-    /** Testkit hook (dev builds only): a Superboom within this many server ticks of the last one is dropped; 0 = off. */
+    /** Hypixel takes no Superboom within 400 ms of his last one it took; a refused one makes no explosion. */
+    private static final int BOOM_COOLDOWN_TICKS = 8;
+    private static final java.util.Map<java.util.UUID, Long> LAST_BOOM = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Testkit hook (dev builds only): another cooldown in server ticks, 0 = Hypixel's. */
     private static volatile int testBoomGap;
-    private static long testLastBoomTick = Long.MIN_VALUE / 2;
 
     public static void testBoomGap(int ticks) {
         testBoomGap = ticks;
-        testLastBoomTick = Long.MIN_VALUE / 2;
+        LAST_BOOM.clear();
     }
 
     /**
@@ -447,11 +449,16 @@ public final class SimItems {
      */
     private static boolean superboom(ServerPlayer sp, BlockPos target, net.minecraft.core.Direction face) {
         if (target == null || face == null) return false;
-        if (com.killer560.hub.BuildVariant.DEV_TOOLS && testBoomGap > 0) {
-            long t = sp.level().getGameTime();
-            if (t - testLastBoomTick < testBoomGap) return false;
-            testLastBoomTick = t;
-        }
+        long now = sp.level().getGameTime();
+        long since = now - LAST_BOOM.getOrDefault(sp.getUUID(), Long.MIN_VALUE / 2); // below 0: that one was in another world
+        if (since >= 0 && since < (testBoomGap > 0 ? testBoomGap : BOOM_COOLDOWN_TICKS)) return true;
+        LAST_BOOM.put(sp.getUUID(), now);
+        // Hypixel's order: the explosion in the middle of the block in front of the face, then the blocks, then the ack.
+        Vec3 front = Vec3.atCenterOf(target.relative(face));
+        sp.level().playSound(null, front.x, front.y, front.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.8f + sp.getRandom().nextFloat() * 0.19f);
+        ((ServerLevel) sp.level()).sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
+                front.x, front.y, front.z, 1, 0, 0, 0, 0);
         if (com.killer560.hub.bosssim.BossFight.superboomGate((ServerLevel) sp.level(), target)) return true;
         Minecraft client = Minecraft.getInstance();
         BlockPos center = target.immutable();

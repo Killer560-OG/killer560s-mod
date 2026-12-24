@@ -26,4 +26,10 @@ public abstract class ChestClickAckMixin {
             ModLog.get("killer560smod-autoclosechest").error("[AutoCloseChest] block ack hook threw", e);
         }
     }
+
+    /** Client thread only: the network thread's pass ends in the hand-over to it. */
+    @Inject(method = "handleBlockChangedAck", at = @At("TAIL"))
+    private void killer560smod$noteClickAckApplied(ClientboundBlockChangedAckPacket packet, CallbackInfo ci) {
+        com.killer560.hub.util.ChestWindows.noteApplied(packet.sequence());
+    }
 }

@@ -58,9 +58,18 @@ public final class ChestWindows {
      */
     public static void noteAck(int sequence) { ackedUpTo = sequence; }
 
+    /** {@link #ackedUpTo} is set as the packet arrives; this one once the client has handled it, and every packet before it. */
+    private static int appliedUpTo = -1;
+
+    public static void noteApplied(int sequence) { appliedUpTo = sequence; }
+
+    /** Whether the ack of the block click with this sequence, and the block changes sent before it, are in the client's world. */
+    public static boolean applied(int sequence) { return sequence >= 0 && appliedUpTo >= sequence; }
+
     /** A new level numbers its clicks from 1 again: the last level's watermark would read them as already acked. */
     public static void newLevel() {
         ackedUpTo = -1;
+        appliedUpTo = -1;
         ackedAtOpen = -1;
     }
 

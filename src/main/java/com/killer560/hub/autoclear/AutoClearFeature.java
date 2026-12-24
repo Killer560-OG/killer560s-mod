@@ -4453,7 +4453,8 @@ public final class AutoClearFeature {
             if (midasWait++ == 0) {
                 midasLag = com.killer560.hub.util.ServerLag.mark();
             }
-            if (midasWait <= com.killer560.hub.autoroutes.RouteExecutor.boomSettleTicks()
+            if (!com.killer560.hub.util.BoomTap.taken() && !com.killer560.hub.util.BoomTap.refused()
+                    && midasWait <= com.killer560.hub.autoroutes.RouteExecutor.boomSettleTicks()
                     + com.killer560.hub.util.ServerLag.ticksSince(midasLag)) {
                 action = "waiting for " + what + " to break";
                 return true;
@@ -4522,6 +4523,10 @@ public final class AutoClearFeature {
         if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
             // His attack goes in this tick's handleKeybinds: a dig in the same tick is GrimAC MultiActionsF.
             action = "letting his attack go first";
+            return true;
+        }
+        if (com.killer560.hub.util.BoomTap.cooldownLeft() > 0) {
+            action = "too close behind the last Superboom";
             return true;
         }
         com.killer560.hub.util.BoomTap.atMove(client, player, hit.getBlockPos(), hit.getDirection());

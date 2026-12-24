@@ -114,13 +114,14 @@ public final class AwaitEvents {
     private AwaitEvents() {
     }
 
-    /** Once, from the feature: the prince's chat line and the crypt undead's death sound. */
+    /** Once, from the feature: the prince's chat line, the crypt undead's death sound and a Superboom's explosion. */
     static void register() {
         if (registered) {
             return;
         }
         registered = true;
         com.killer560.hub.util.ReaderHooks.SOUND.add(CryptMobs::onSound);
+        com.killer560.hub.util.ReaderHooks.SOUND.add(com.killer560.hub.util.BoomTap::onSound);
         ChatObserver.subscribe(message -> {
             String plain = ChatObserver.strip(message).trim();
             if (plain.startsWith("A Prince falls")

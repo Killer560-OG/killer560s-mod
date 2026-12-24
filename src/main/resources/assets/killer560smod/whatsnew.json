@@ -19,7 +19,8 @@
      "Dungeons Autopilot: Leave Puzzle Waits no longer stands at Water Board's locked chest while the last water runs: it goes on with the run, comes back for the chest, and the room order puts Water Board where that wait is best filled. Secret Aura opens Water Board's chest as soon as it unlocks when you pull the levers yourself (it never did)",
      "Dungeons Autopilot: Solo 300 with Skip Unnecessary Secrets on plans the whole floor from the start, takes the secrets it needs from a room before it leaves that room, and leaves the trap room undone when a few more secrets are quicker",
      "Auto Routes: crypt and bat nodes with the Hyperion now act in the very tick they start and go on the moment the server reports the kill, about two seconds faster over a run and without spending mana on extra Wither Impacts. Dungeon Sim: the tab list refreshes once a second, as on Hypixel.",
-     "Auto Routes: the etherwarp or path after a path that ends on a slab or hopper goes the moment you land over it instead of after the fall onto it, four ticks sooner. Auto Clear no longer leaves the use key held when the game's Use Item option is on Toggle."
+     "Auto Routes: the etherwarp or path after a path that ends on a slab or hopper goes the moment you land over it instead of after the fall onto it, four ticks sooner. Auto Clear no longer leaves the use key held when the game's Use Item option is on Toggle.",
+     "Superboom in Auto Routes, Auto Clear and Autopilot now reads the server's own answer: the route goes on as soon as the blast is confirmed, and a second Superboom never goes inside the 400 ms in which Hypixel refuses one."
     ]
    }
   ]

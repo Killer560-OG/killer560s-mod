@@ -9,6 +9,7 @@ import com.killer560.hub.livemap.autoclear.EtherSearch;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.util.BlockHits;
 import com.killer560.hub.util.BodyAim;
+import com.killer560.hub.util.BoomTap;
 import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModScreens;
@@ -521,7 +522,8 @@ final class PocketBreakOut {
             return DONE_NOT;   // just landed on his stand: a dig from the air is five times slower
         }
         if (waiting >= 0) {
-            if (waiting++ <= RouteExecutor.boomSettleTicks() + ServerLag.ticksSince(lag)) {
+            if ((breaker || !BoomTap.taken() && !BoomTap.refused())
+                    && waiting++ <= RouteExecutor.boomSettleTicks() + ServerLag.ticksSince(lag)) {
                 return DONE_NOT;
             }
             waiting = -1;
@@ -569,8 +571,10 @@ final class PocketBreakOut {
         }
         if (breaker) {
             RouteExecutor.digBlock(mc, p, wall);
+        } else if (BoomTap.cooldownLeft() > 0) {
+            return DONE_NOT;   // refused this close behind the last one
         } else {
-            com.killer560.hub.util.BoomTap.atMove(mc, p, hit.getBlockPos(), hit.getDirection());
+            BoomTap.atMove(mc, p, hit.getBlockPos(), hit.getDirection());
         }
         sends++;
         waiting = 0;
