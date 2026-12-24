@@ -21,7 +21,8 @@ import java.util.Set;
  * their tomb, so the tomb's blocks are the only thing to point at.
  *
  * <p><b>A crypt</b> is the tomb's lid: a horizontal run of smooth stone slabs, mostly bottom slabs, at least two
- * wide both ways, 6 to 20 slabs, filling at least three quarters of its bounding box. Not a lid: a slab staircase
+ * wide both ways, 6 to 20 slabs, filling at least three quarters of its bounding box, or Admin's 5 x 5 tomb
+ * ({@link #isHeadTomb}). Not a lid: a slab staircase
  * ({@link #isStaircase}), a run with full blocks on top ({@link #isCovered}), a wall ledge with no floor within two
  * blocks ({@link #isLedge}), a run flush into a walkway ({@link #isWalkway}) or laid flat on the floor
  * ({@link #isFloorMat}); a one-row bench is ({@link #isBench}). Checked against 134 real room captures: crypts plus
@@ -554,7 +555,7 @@ public final class CryptScanner {
                 }
                 continue; // mostly top or double slabs: a ledge or a ceiling, not a lid
             }
-            if (n < MIN_LID || n > MAX_LID || Math.min(w, d) < 2 || n * 4 < w * d * 3) {
+            if ((n < MIN_LID || n > MAX_LID || Math.min(w, d) < 2 || n * 4 < w * d * 3) && !isHeadTomb(level, run, f)) {
                 if (isBench(level, run) && !touchesAny(run, princeBlocks) && whole(level, f)) {
                     note(f.anchor(), "CRYPT found (bench)", counts);
                     cryptCount++;
@@ -641,6 +642,21 @@ public final class CryptScanner {
             LOGGER.info("[CryptScan] scan result changed: {}", summary);
         }
         return out;
+    }
+
+    /**
+     * Admin's big tomb: a 5 x 5 lid, over {@link #MAX_LID}, whose one missing slab is the iron block in the middle of
+     * a side (the headstone). Without the iron block a 5 x 5 slab square stays a floor.
+     */
+    private static boolean isHeadTomb(Level level, List<BlockPos> run, Found f) {
+        if (run.size() != 24 || f.maxX() - f.minX() != 4 || f.maxZ() - f.minZ() != 4) return false;
+        int y = f.minY();
+        int x = f.minX() + 2;
+        int z = f.minZ() + 2;
+        return level.getBlockState(new BlockPos(x, y, f.minZ())).is(Blocks.IRON_BLOCK)
+                || level.getBlockState(new BlockPos(x, y, f.maxZ())).is(Blocks.IRON_BLOCK)
+                || level.getBlockState(new BlockPos(f.minX(), y, z)).is(Blocks.IRON_BLOCK)
+                || level.getBlockState(new BlockPos(f.maxX(), y, z)).is(Blocks.IRON_BLOCK);
     }
 
     /**

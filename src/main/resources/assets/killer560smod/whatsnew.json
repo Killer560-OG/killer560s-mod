@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Dungeons Autopilot: leaving Ice Fill between two sections for the Quiz (Quiz First) no longer marks Ice Fill as done, so it goes back and finishes it, and it leaves in the tick the section ends"
+     "Dungeons Autopilot: leaving Ice Fill between two sections for the Quiz (Quiz First) no longer marks Ice Fill as done, so it goes back and finishes it, and it leaves in the tick the section ends",
+     "Dungeons Secret Waypoints, Auto Clear and Auto Crypt: the six big tombs in Admin count as crypts now, so the room shows all 34"
     ]
    }
   ]
