@@ -1,6 +1,8 @@
 {
   "id": "streamer",
   "name": "Streamer Mode",
+  "blurb": "Stops or hides automation while you stream.",
+  "cheatParts": ["Streamer Mode"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

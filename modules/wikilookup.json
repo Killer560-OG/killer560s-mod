@@ -1,6 +1,7 @@
 {
   "id": "wikilookup",
   "name": "Wiki Lookup",
+  "blurb": "Opens the wiki page of the item under your mouse.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

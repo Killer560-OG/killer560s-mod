@@ -1,6 +1,7 @@
 {
   "id": "doorkeys",
   "name": "Door Keys",
+  "blurb": "Circles where a dropped Wither or Blood Key lies.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

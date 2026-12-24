@@ -1,6 +1,7 @@
 {
   "id": "darkmode",
   "name": "Dark Mode",
+  "blurb": "Darkens the whole game with one black tint.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

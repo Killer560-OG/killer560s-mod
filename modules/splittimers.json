@@ -1,6 +1,8 @@
 {
   "id": "splittimers",
   "name": "Split Timers, Terminal Timers and Watcher Helper",
+  "blurb": "Times each part of a dungeon run, terminals and the Watcher.",
+  "parts": ["Split Timers", "Terminal Timers", "Watcher Helper"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

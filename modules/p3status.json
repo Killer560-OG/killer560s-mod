@@ -1,6 +1,7 @@
 {
   "id": "p3status",
   "name": "P3 Status",
+  "blurb": "Shows the terminals, device, levers and gate of Phase 3.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

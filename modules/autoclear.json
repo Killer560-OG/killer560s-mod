@@ -1,6 +1,8 @@
 {
   "id": "autoclear",
   "name": "Dungeons Autopilot",
+  "blurb": "Clears a whole dungeon run: rooms, secrets and puzzles.",
+  "cheatParts": ["Dungeons Autopilot"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

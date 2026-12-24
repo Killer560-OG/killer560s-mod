@@ -1,6 +1,7 @@
 {
   "id": "cringe",
   "name": "Cringe",
+  "blurb": "Sends a random cringe line with /cringe.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

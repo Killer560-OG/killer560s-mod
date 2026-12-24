@@ -1,6 +1,7 @@
 {
   "id": "zoom",
   "name": "Zoom",
+  "blurb": "Zooms in while you hold a key.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

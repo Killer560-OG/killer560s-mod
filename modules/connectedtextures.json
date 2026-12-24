@@ -1,6 +1,7 @@
 {
   "id": "connectedtextures",
   "name": "Connected Textures",
+  "blurb": "Joins glass, bookshelves and sandstone side by side.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

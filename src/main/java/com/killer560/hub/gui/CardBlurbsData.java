@@ -18,6 +18,7 @@ final class CardBlurbsData {
         d.put("HomeMainTab", "Update notice, HUD keys and scale.");
         d.put("DiscordRpcTab", "Shows the mod on Discord.");
         d.put("AutoUpdateTab", "Installs new mod versions.");
+        d.put("ModulesTab", "The features in this build. Add more here.");
         d.put("BanReportTab", "Opt-in: reports a Hypixel ban to staff.");
         d.put("CrashReportTab", "Opt-in crash reports.");
         d.put("DiscordLinkTab", "Link your Discord account.");

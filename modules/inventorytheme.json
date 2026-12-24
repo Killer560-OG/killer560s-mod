@@ -1,6 +1,7 @@
 {
   "id": "inventorytheme",
   "name": "Inventory Theme",
+  "blurb": "Recolors inventories and the hotbar to match a theme.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

@@ -1,6 +1,8 @@
 {
   "id": "autopuzzles",
   "name": "Auto Puzzles",
+  "blurb": "Solves the dungeon puzzles for you.",
+  "cheatParts": ["Auto Blaze", "Auto Boulder", "Auto Creeper Beams", "Auto Ice Fill", "Auto Ice Path", "Auto Quiz", "Auto Teleport Maze", "Auto Three Weirdos", "Auto Tic Tac Toe", "Auto Water Board"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "itembrowser",
   "name": "Item Browser",
+  "blurb": "Every SkyBlock item in a list beside your inventory.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

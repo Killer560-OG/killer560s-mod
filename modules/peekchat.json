@@ -1,6 +1,7 @@
 {
   "id": "peekchat",
   "name": "Peek Chat",
+  "blurb": "Shows the whole chat history while you keep playing.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

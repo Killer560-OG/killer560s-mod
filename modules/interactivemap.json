@@ -1,6 +1,8 @@
 {
   "id": "interactivemap",
   "name": "Interactive Map",
+  "blurb": "A full-screen dungeon map: click a room to warp there.",
+  "cheatParts": ["Interactive Map"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

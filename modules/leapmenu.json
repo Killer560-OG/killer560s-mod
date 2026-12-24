@@ -1,6 +1,7 @@
 {
   "id": "leapmenu",
   "name": "Leap Menu",
+  "blurb": "A clearer Spirit Leap menu in the order you choose.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,8 @@
 {
   "id": "screenshotcopy",
   "name": "Screenshot Copy",
+  "blurb": "Crops, marks up and copies your screenshots.",
+  "parts": ["Screenshots"],
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

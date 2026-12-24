@@ -1,6 +1,7 @@
 {
   "id": "inventorysearch",
   "name": "Inventory Search",
+  "blurb": "Search any inventory with Ctrl+F. Also does math.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

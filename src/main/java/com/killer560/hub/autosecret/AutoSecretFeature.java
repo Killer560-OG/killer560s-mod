@@ -161,6 +161,8 @@ public final class AutoSecretFeature {
     /** Predict Doors: gaps it already went to look at this run, and the one this trip is for (-1 none). */
     private static final Set<Integer> predictedTried = new HashSet<>();
     private static int predictedGap = -1;
+    /** Main tile of the room being explored ({@link #exploredRead}), or -1. */
+    private static int exploredTile = -1;
     private static final int MAX_DOOR_REVIVES = 2;
     private static boolean iceFillTried;
     /** Ice Fill stopped between sections for a Quiz that showed on the map (autopilot-quiz-after-icefill-section-1126). */
@@ -611,7 +613,7 @@ public final class AutoSecretFeature {
             case SETTLE -> {
                 if (!gateHold(client)
                         && (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
-                        || predictedGapRead())) {
+                        || predictedGapRead() || exploredRead())) {
                     predictedGap = -1;
                     setPhase(Phase.DECIDE);
                 }
@@ -1354,6 +1356,7 @@ public final class AutoSecretFeature {
 
     private static void decide(Minecraft client) {
         decideEnd = endTicks;
+        exploredTile = -1;
         blockedSecrets = null;
         // killer560, 2026-10-14: "if i have already used auto routes in a room during auto clear then it should treat
         // it as though I got every secret in the room even if it is missing one, since some rooms auto routes will
@@ -3633,6 +3636,7 @@ public final class AutoSecretFeature {
             case EXPLORE -> {
                 target = Autopilot.keyOf(r);
                 targetRoomId = r.room();
+                exploredTile = r.mainTile();
                 status = "Exploring an unidentified room";
                 LOGGER.info("[AutoSecret] autopilot: exploring the unidentified room at tile {}", r.mainTile());
                 note(ModChat.text("Exploring an unidentified room"));
@@ -3822,6 +3826,13 @@ public final class AutoSecretFeature {
                 && LiveMapFeature.isWorldScanned(predictedGap - step) && LiveMapFeature.isWorldScanned(predictedGap + step));
     }
 
+    /** In the room being explored, and the map has what the visit was for: which room it is and how it is turned. */
+    private static boolean exploredRead() {
+        DungeonLayout layout = exploredTile < 0 ? null : DungeonLayout.current();
+        int room = layout == null ? -1 : layout.roomOfCell(exploredTile);
+        return room >= 0 && layout.currentRoom() == room && layout.entry(room) != null && layout.clayRotation(room) != null;
+    }
+
     /**
      * Never stops with rooms still behind a wither door it gave up on (ap-roompick-1130; his 11-30 R5: door 27's trip was
      * refused, three rooms sat behind it, the blood door's path crossed it, and the run ended "nothing left it can reach").
@@ -3930,7 +3941,7 @@ public final class AutoSecretFeature {
                     " from %.1f blocks - trying something else", keyLastDist)));
             Autopilot.keyNotTaken(keyTarget.id());
             keyTarget = null;
-            setPhase(Phase.SETTLE);
+            stepOver();
         }
     }
 
@@ -3969,7 +3980,11 @@ public final class AutoSecretFeature {
         }
         ClearExecutor.setExternalOwner(false);
         keyTarget = null;
-        setPhase(Phase.SETTLE);
+        if (phase == Phase.KEY_WAIT) {
+            stepOver();
+        } else {
+            setPhase(Phase.SETTLE);   // cut mid-path: a warp already sent may still be answered
+        }
         return true;
     }
 
@@ -4378,6 +4393,8 @@ public final class AutoSecretFeature {
     private static BlockPos fetchSpot;
     /** Ticks a fetched secret is waited for at its stand: Secret Aura's re-try comes 1 s after a click that did not take. */
     private static final int FETCH_WAIT_TICKS = 40;
+    /** Ticks a room he warped into for its leftovers is looked at: the client is told of its items after he lands. */
+    private static final int FETCH_LOOK_TICKS = 3;
     /** Feet to an item's position for a pickup, and feet to a chest's or skull's center for Secret Aura's click. */
     private static final double FETCH_ITEM_REACH = 1.0;
     private static final double FETCH_NEAR_ROUTE = 6.0;
@@ -4497,15 +4514,19 @@ public final class AutoSecretFeature {
     /** At a fetched secret's stand: the next one once it is taken, or after {@link #FETCH_WAIT_TICKS}. */
     private static void tickFetchWait() {
         Minecraft mc = Minecraft.getInstance();
+        if (fetchSpot == null && phaseTicks < FETCH_LOOK_TICKS) {
+            return;
+        }
         boolean taken = fetchSpot == null || mc.level == null || leftAt(mc, fetchSpot,
                 com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets().contains(fetchSpot)) == null;
         if (!taken && phaseTicks <= FETCH_WAIT_TICKS) {
             return;
         }
-        LOGGER.info("[AutoSecret] sweep: the secret at {} in {} {} after {} tick(s)", fetchSpot == null ? "-"
-                : fetchSpot.toShortString(), target, taken ? "is taken" : "was not taken - left", phaseTicks);
+        LOGGER.info("[AutoSecret] sweep: {} in {} {} after {} tick(s)", fetchSpot == null ? "nothing seen"
+                : "the secret at " + fetchSpot.toShortString(), target, fetchSpot == null ? "yet" : taken ? "is taken"
+                : "was not taken - left", phaseTicks);
         if (!fetchNext(mc, target)) {
-            setPhase(Phase.SETTLE);
+            stepOver();
         }
     }
 
@@ -5197,7 +5218,7 @@ public final class AutoSecretFeature {
                 if (PocketBreakOut.landed(mc.player)) {
                     beginTravel(Trip.RECOVER);   // on the stand the pocket opens from: the digging is the rest of this trip
                 } else {
-                    setPhase(Phase.SETTLE);
+                    stepOver();
                 }
             }
             case START_NODE, WALK_NODE -> setPhase(Phase.AWAIT_ROUTE);
@@ -5215,10 +5236,8 @@ public final class AutoSecretFeature {
             case EXPLORE -> setPhase(Phase.SETTLE);
             case KEY -> beginKeyWait();
             case FETCH -> {
-                if (fetchSpot != null) {
-                    setPhase(Phase.FETCH_WAIT);
-                } else if (!fetchNext(mc, target)) {
-                    setPhase(Phase.SETTLE);
+                if (fetchSpot != null || !fetchNext(mc, target)) {
+                    setPhase(Phase.FETCH_WAIT);   // nothing seen on the landing tick itself: looked at once more
                 }
             }
             default -> setPhase(Phase.DECIDE);
@@ -5531,7 +5550,7 @@ public final class AutoSecretFeature {
             String reason = RouteExecutor.stopReason();
             LOGGER.info("[AutoSecret] route {} started and ended at once: {} - moving on", target, reason);
             say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" ended: " + reason + " - moving on"));
-            setPhase(Phase.SETTLE);
+            stepOver();
             return;
         }
         if (phaseTicks == 3 && !AutoRoutesFeature.inStartNodeRing() && boomStartWall(Minecraft.getInstance())) {
@@ -5644,7 +5663,7 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] route {} {} - moving on", target,
                         walk ? "waits for a walk to its next node" : "stalled (no node begun)");
                 say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" stalled - moving on"));
-                setPhase(Phase.SETTLE);
+                stepOver();
             } else if (RouteExecutor.secretAuraMayClick()
                     && com.killer560.hub.cheatutils.SecretAuraFeature.stuckTicks() > AURA_STUCK_TICKS) {
                 // The node waits for a secret that Secret Aura has in reach but cannot click (no look reaches it): nothing
@@ -5656,14 +5675,14 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] route {}: its secret await cannot be met by Secret Aura from here - moving on",
                         target);
                 say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" waits for a secret out of reach - moving on"));
-                setPhase(Phase.SETTLE);
+                stepOver();
             } else if (RouteExecutor.aimHoldTicks() > AIM_STUCK_TICKS) {
                 RouteExecutor.giveUpActiveNode();
                 RouteExecutor.stop("Auto Secret: no look from here lands on the warp's block");
                 secreted.add(target);
                 LOGGER.info("[AutoSecret] route {}: a warp has had no landing look for {} ticks - moving on", target, AIM_STUCK_TICKS);
                 say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" cannot aim its warp - moving on"));
-                setPhase(Phase.SETTLE);
+                stepOver();
             }
             return;
         }
@@ -5676,6 +5695,12 @@ public final class AutoSecretFeature {
         String reason = RouteExecutor.stopReason();
         if (reason != null && reason.endsWith(MISSING_ITEM)) {
             missingItem.put(target, reason.substring(0, reason.length() - MISSING_ITEM.length()));
+        }
+        if (com.killer560.hub.autotrap.AutoTrap.LEFT.equals(reason)) {
+            LOGGER.info("[AutoSecret] route {} finished: {}", target, reason);
+            note(ModChat.good("Route done"), ModChat.dim(" - " + target));
+            stepOver();
+            return;
         }
         if (reason == null) {
             LOGGER.info("[AutoSecret] route {} finished", target);
@@ -5914,6 +5939,12 @@ public final class AutoSecretFeature {
                 setPhase(Phase.SETTLE);
             }
         }));
+    }
+
+    /** The step is over for good (done, or its target left out) and nothing is on its way: the next decision goes now. */
+    private static void stepOver() {
+        permitLeaveHere();
+        setPhase(Phase.DECIDE);
     }
 
     private static void setPhase(Phase p) {

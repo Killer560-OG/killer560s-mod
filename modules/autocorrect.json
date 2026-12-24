@@ -1,6 +1,7 @@
 {
   "id": "autocorrect",
   "name": "Auto Correct",
+  "blurb": "Fixes common typos in the chat messages you send.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

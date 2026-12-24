@@ -1,6 +1,7 @@
 {
   "id": "position",
   "name": "Advanced Position",
+  "blurb": "Shows your exact position and where you face.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

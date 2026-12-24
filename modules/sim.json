@@ -1,6 +1,8 @@
 {
   "id": "sim",
   "name": "Dungeon Sim",
+  "blurb": "A practice dungeon on your own computer.",
+  "parts": ["Sim Settings"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

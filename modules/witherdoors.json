@@ -1,6 +1,7 @@
 {
   "id": "witherdoors",
   "name": "Wither Doors",
+  "blurb": "Highlights the Wither and Blood doors.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

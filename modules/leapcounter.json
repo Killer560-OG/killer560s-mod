@@ -1,6 +1,7 @@
 {
   "id": "leapcounter",
   "name": "Leap Counter",
+  "blurb": "Counts how many teammates have leaped to you in Phase 3.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

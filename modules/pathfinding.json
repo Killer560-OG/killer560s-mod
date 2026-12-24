@@ -1,6 +1,9 @@
 {
   "id": "pathfinding",
   "name": "Pathfinding and Auto Fairy Souls",
+  "blurb": "Tracks your Fairy Souls and guides you to the next one.",
+  "parts": ["Fairy Souls"],
+  "cheatParts": ["Auto Fairy Souls"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

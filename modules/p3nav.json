@@ -1,6 +1,8 @@
 {
   "id": "p3nav",
   "name": "P3 Navigation",
+  "blurb": "Boxes the next gate and the terminals you have left.",
+  "parts": ["P3 Nav"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "emotes",
   "name": "Chat Emotes",
+  "blurb": "Types Hypixel's emotes for you in chat.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

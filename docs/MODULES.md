@@ -392,8 +392,9 @@ descriptor claims it; a core tab that names a feature class shows up as `core ->
 - `BaseTab.isMenuThemePage()` replaces ModScreen's `instanceof MenuThemeTab`. The Open Menu key's poll is
   `ModScreen.checkOpenKey`; the feature set calls it from its tick handler as before, and `ModBoot` registers it only in
   a jar without legacy.
-- Home shows a Modules card (`ModulesTab`, the module ids in the jar) only when `Modules.full()` is false, so a full
-  jar and a testing jar are unchanged.
+- Home shows a Modules card (`ModulesTab`: Add More Modules, then the installed features by category) only when
+  `Modules.full()` is false: in every jar built from a pick, also a pick that holds every module. A plain full jar and a
+  testing jar have no card.
 
 Still missing in a jar without legacy: the `/killer560` command (Command Prefix is a feature), the Edit HUD key, and
 the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme page). Testkit 1206-core-menu.
@@ -700,7 +701,7 @@ it any more (156 did); each requires what it names instead.
   only when that module is in the jar (testkit 320 still sees every config class named).
 - Old hover keys of the removed folder tabs: `MenuCategories.OLD_FOLDER`.
 
-## Picked jars: Auto Update and Change Features (modsplit-d34-1213)
+## Picked jars: Auto Update and Add More Modules (modsplit-d34-1213, builder-add-modules-1224)
 
 Every assembled jar carries `killer560smod/module-catalog.json` (the whole catalog of its build, ownership included), and
 `installed-modules.json` lists the `picked` ids of a jar built from a pick. `ModulePack.pick(sourceJar, ids, out)` cuts any
@@ -711,11 +712,15 @@ through the unchanged checksum and signature checks, keeps it as `staging/source
 it and stages `killer560smod-...-picked-<mc>-<variant>.jar`; the helper installs that on exit like any update. It never
 installs the full jar into a picked install. A picked module the release no longer has is dropped and named in chat. With
 Tell Me About New Features on (default), release modules that are in neither this jar's catalog nor the declined list are
-offered on the title screen (Add Ticked / Skip); picks and answers live in `feature-picks.json` beside the staging folder
+offered on the title screen (Add Picked / Skip); picks and answers live in `feature-picks.json` beside the staging folder
 (`autoupdate/FeaturePicks`), and nothing in the staging folder decides what the next jar holds.
 
-Change Features (Auto Update card, picked jars only) ticks modules on and off; Apply stages the new jar for the next
-restart: from the running jar, or the kept `source-full.jar` once this session has checked it, when they hold every
+Add More Modules (Home's Modules card and the Auto Update card, picked jars only) opens `ChangeFeaturesScreen`: every
+feature of the build by category, searched with the menu search's own matching (`MenuSearch.TextIndex`). Its texts come
+from the descriptor: `blurb` (one line, required for a new feature module: testkit 1224-ui-feature-page fails without it),
+`parts` (the cards it brings, when they are not just its name) and `cheatParts` (the cards only a cheat jar has; a module
+with only these is cheat-only). They reach the page through the jar's own catalog; a legit catalog lists the modules it
+lacks in `needsCheat`. Apply stages the new jar for the next restart: from the running jar, or the kept `source-full.jar` once this session has checked it, when they hold every
 pick, else by downloading the release.
 Its Cheat Build switch (legit jars) moves the install to the cheat variant. One channel for the whole jar; a per-module
 channel is not built.

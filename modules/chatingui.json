@@ -1,6 +1,7 @@
 {
   "id": "chatingui",
   "name": "Chat In Menus",
+  "blurb": "Opens the real chat over a chest or any other menu.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

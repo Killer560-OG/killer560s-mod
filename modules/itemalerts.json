@@ -1,6 +1,7 @@
 {
   "id": "itemalerts",
   "name": "Item Alerts",
+  "blurb": "HUD alerts read from the items you carry.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

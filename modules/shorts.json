@@ -1,6 +1,7 @@
 {
   "id": "shorts",
   "name": "Video Browser",
+  "blurb": "Plays YouTube Shorts in a small window over the game.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

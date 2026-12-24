@@ -1,6 +1,7 @@
 {
   "id": "abilitycooldown",
   "name": "Ability Cooldowns",
+  "blurb": "Counts down the cooldowns of the abilities you use.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

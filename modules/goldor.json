@@ -1,6 +1,8 @@
 {
   "id": "goldor",
   "name": "Goldor Triggerbot",
+  "blurb": "Attacks the wither boss your crosshair is on.",
+  "cheatParts": ["Wither Boss Triggerbot"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

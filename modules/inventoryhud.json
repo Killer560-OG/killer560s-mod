@@ -1,6 +1,7 @@
 {
   "id": "inventoryhud",
   "name": "Inventory HUD",
+  "blurb": "Shows your main inventory on the HUD.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

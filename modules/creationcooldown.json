@@ -1,6 +1,7 @@
 {
   "id": "creationcooldown",
   "name": "Creation Cooldown",
+  "blurb": "Shows when you can create the next dungeon.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

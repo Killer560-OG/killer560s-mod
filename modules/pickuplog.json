@@ -1,6 +1,7 @@
 {
   "id": "pickuplog",
   "name": "Item Pickup Log",
+  "blurb": "Shows the items you just picked up or lost.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

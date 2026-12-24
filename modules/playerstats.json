@@ -1,6 +1,7 @@
 {
   "id": "playerstats",
   "name": "Health and Mana Bars",
+  "blurb": "Bars for health, mana, defense, vitality and XP.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

@@ -1,6 +1,8 @@
 {
   "id": "autogfs",
   "name": "Auto GFS",
+  "blurb": "Refills dungeon items from your sacks when you run low.",
+  "cheatParts": ["Auto GFS"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

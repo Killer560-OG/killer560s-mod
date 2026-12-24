@@ -1,6 +1,7 @@
 {
   "id": "packdisabler",
   "name": "Pack Disabler",
+  "blurb": "Draws SkyBlock items without your resource pack.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

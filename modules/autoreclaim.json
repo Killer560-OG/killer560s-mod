@@ -1,6 +1,8 @@
 {
   "id": "autoreclaim",
   "name": "Auto Reclaim",
+  "blurb": "Reclaims every item /reclaim gives something back for.",
+  "cheatParts": ["Auto Reclaim"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

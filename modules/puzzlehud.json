@@ -1,6 +1,7 @@
 {
   "id": "puzzlehud",
   "name": "Puzzle HUD",
+  "blurb": "Shows which puzzles are done, failed or still open.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

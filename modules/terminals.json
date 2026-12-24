@@ -1,6 +1,9 @@
 {
   "id": "terminals",
   "name": "Terminal Solver and Auto Terminal",
+  "blurb": "Highlights the right slots in F7/M7 terminals.",
+  "parts": ["Terminal Solver"],
+  "cheatParts": ["Auto Terminals"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

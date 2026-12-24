@@ -1,6 +1,7 @@
 {
   "id": "ticktimers",
   "name": "Tick Timers",
+  "blurb": "Counts down the phases of the F7/M7 boss.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "collectiontracker",
   "name": "Collection Tracker",
+  "blurb": "Shows your collections and progress to the next tier.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

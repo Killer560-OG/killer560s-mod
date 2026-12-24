@@ -1,6 +1,7 @@
 {
   "id": "kitcheck",
   "name": "Kit Check",
+  "blurb": "Warns at the start of a run when an item is missing.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

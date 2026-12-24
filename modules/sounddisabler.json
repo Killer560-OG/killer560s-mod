@@ -1,6 +1,7 @@
 {
   "id": "sounddisabler",
   "name": "Sound Disabler",
+  "blurb": "Mutes the game sounds you pick.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

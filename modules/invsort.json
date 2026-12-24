@@ -1,6 +1,8 @@
 {
   "id": "invsort",
   "name": "Inventory Sorter",
+  "blurb": "Puts your inventory back into a saved layout.",
+  "cheatParts": ["Inventory Sorter"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

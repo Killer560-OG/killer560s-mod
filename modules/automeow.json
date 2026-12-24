@@ -1,6 +1,7 @@
 {
   "id": "automeow",
   "name": "Auto Meow",
+  "blurb": "Answers meow, purr and nya with a random cat line.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

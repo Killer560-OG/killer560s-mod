@@ -1,6 +1,8 @@
 {
   "id": "streamsafe",
   "name": "Stream Safe",
+  "blurb": "Hides chosen features from recordings and screen shares.",
+  "cheatParts": ["Stream Safe"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

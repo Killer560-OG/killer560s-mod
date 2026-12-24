@@ -1,6 +1,8 @@
 {
   "id": "freecam",
   "name": "Freecam",
+  "blurb": "Flies the camera around while you stand still.",
+  "cheatParts": ["Freecam"],
   "kind": "feature",
   "cheat": true,
   "category": "Misc",

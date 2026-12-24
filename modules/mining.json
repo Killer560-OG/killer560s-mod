@@ -1,6 +1,7 @@
 {
   "id": "mining",
   "name": "Mining",
+  "blurb": "Helpers for mining.",
   "kind": "feature",
   "cheat": false,
   "category": "Mining",

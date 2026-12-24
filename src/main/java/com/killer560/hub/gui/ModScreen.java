@@ -1704,7 +1704,8 @@ public class ModScreen extends Screen {
         return inside(mx, my, b[0] - pad, b[1] - pad, b[2] + 2 * pad, b[3] + 2 * pad);
     }
 
-    private void clickSound() {
+    /** The button click, for rows a screen draws itself. */
+    public static void clickSound() {
         Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                 net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }

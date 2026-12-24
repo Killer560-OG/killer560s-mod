@@ -1,6 +1,8 @@
 {
   "id": "reparty",
   "name": "Reparty",
+  "blurb": "Reparty and other short commands of your own.",
+  "parts": ["Custom Commands"],
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

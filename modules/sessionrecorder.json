@@ -1,6 +1,7 @@
 {
   "id": "sessionrecorder",
   "name": "Session Recorder",
+  "blurb": "Records what the dungeon features do, for bug hunting.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

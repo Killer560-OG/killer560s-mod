@@ -21,6 +21,7 @@ public class ThemedEditBox extends CommitEditBox {
     private final int oh;
     private String themedHint = "";
     private boolean brightHint;
+    private boolean focusedHint;
     /** Alpha of the well's fill, 0 to 255; 255 (the default) draws the theme's well exactly as before. */
     private int wellAlpha = 255;
 
@@ -36,6 +37,12 @@ public class ThemedEditBox extends CommitEditBox {
     /** The hint shown while the box is empty and not focused (drawn flat, in the theme's dim color). */
     public ThemedEditBox hint(String hint) {
         this.themedHint = hint == null ? "" : hint;
+        return this;
+    }
+
+    /** Keeps the hint behind the caret while the empty box is focused, for a screen that opens with it focused. */
+    public ThemedEditBox hintWhileFocused() {
+        this.focusedHint = true;
         return this;
     }
 
@@ -140,8 +147,8 @@ public class ThemedEditBox extends CommitEditBox {
             r.outline(ox - 1, oy - 1, ow + 2, oh + 2, isFocused() ? MenuStyle.OR2 : MenuStyle.KEY_CHIP_EDGE);
         }
         r.submit();
-        if (getValue().isEmpty() && !isFocused() && !themedHint.isEmpty()) {
-            MenuStyle.flat(g, MenuStyle.ellipsize(themedHint, ow - 10), getX(), getY(),
+        if (getValue().isEmpty() && (focusedHint || !isFocused()) && !themedHint.isEmpty()) {
+            MenuStyle.flat(g, MenuStyle.ellipsize(themedHint, ow - (isFocused() ? 18 : 10)), getX() + (isFocused() ? 8 : 0), getY(),
                     brightHint ? MenuStyle.TXT_SOFT : MenuStyle.DIM);
         }
         super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);

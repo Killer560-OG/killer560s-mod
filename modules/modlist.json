@@ -1,6 +1,7 @@
 {
   "id": "modlist",
   "name": "Mods Screen",
+  "blurb": "Lists every mod you have loaded, with search.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

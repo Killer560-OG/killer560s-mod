@@ -1,6 +1,7 @@
 {
   "id": "etherwarpoverlay",
   "name": "Etherwarp Overlay",
+  "blurb": "Highlights the block your etherwarp will land on.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

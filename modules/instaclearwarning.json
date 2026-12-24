@@ -1,6 +1,7 @@
 {
   "id": "instaclearwarning",
   "name": "Insta Clear Warning",
+  "blurb": "Warns when a room is cleared but no key dropped.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,8 @@
 {
   "id": "freelook",
   "name": "Freelook",
+  "blurb": "Looks around without turning your character.",
+  "cheatParts": ["Freelook"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

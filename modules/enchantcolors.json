@@ -1,6 +1,7 @@
 {
   "id": "enchantcolors",
   "name": "Enchants",
+  "blurb": "Colors enchantments in item lore by how good they are.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

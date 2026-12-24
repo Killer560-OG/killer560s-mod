@@ -1,6 +1,7 @@
 {
   "id": "displayoptions",
   "name": "Display Options",
+  "blurb": "Fullbright, no fire overlay, borderless and more.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

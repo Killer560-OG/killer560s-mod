@@ -237,7 +237,7 @@ public final class AutoTrap {
             boolean ours = isEnabled() && left.equals(RouteExecutor.runningRoom());
             if (ours) {
                 RouteExecutor.noteRouteEnd();
-                Activities.stop("autoroutes", "left the trap room");
+                Activities.stop("autoroutes", LEFT);
                 RouteExecutor.clearJustFinished();
                 RouteExecutor.clearStoppedByUser();
             }
@@ -271,6 +271,9 @@ public final class AutoTrap {
 
     /** Blocks past a trap room's edge he must be before he has left it: the map's room edge and the server's are not the same line. A trap route's walk carries him the extra blocks. */
     static final double LEAVE_MARGIN = 2.5;
+
+    /** Why a trap route stops once he is out: its normal end, not a failure. */
+    public static final String LEFT = "left the trap room";
 
     /** The trap room at {@code x, z}, or within {@code margin} blocks of it along either axis, or null. */
     private static String trapWithin(DungeonLayout layout, double x, double z, double margin) {

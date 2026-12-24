@@ -1,6 +1,8 @@
 {
   "id": "terminatorclicker",
   "name": "Terminator Clicker",
+  "blurb": "Left clicks for you while you shoot a shortbow.",
+  "cheatParts": ["Shortbow Auto Clicker"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

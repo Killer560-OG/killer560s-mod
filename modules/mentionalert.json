@@ -1,6 +1,7 @@
 {
   "id": "mentionalert",
   "name": "Chat Mention Alert",
+  "blurb": "Plays a sound when someone says your name in chat.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

@@ -1,6 +1,7 @@
 {
   "id": "runsummary",
   "name": "Run Summary",
+  "blurb": "Saves a summary of every dungeon run to look at later.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

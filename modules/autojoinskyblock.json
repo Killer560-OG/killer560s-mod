@@ -1,6 +1,7 @@
 {
   "id": "autojoinskyblock",
   "name": "Auto Join Skyblock",
+  "blurb": "Joins SkyBlock when you connect to Hypixel.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

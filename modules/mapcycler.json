@@ -1,6 +1,8 @@
 {
   "id": "mapcycler",
   "name": "Map Cycler",
+  "blurb": "Makes new dungeons until Blood is close to the start.",
+  "cheatParts": ["Map Cycler"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

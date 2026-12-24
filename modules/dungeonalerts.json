@@ -1,6 +1,8 @@
 {
   "id": "dungeonalerts",
   "name": "Dungeon Alerts",
+  "blurb": "Alerts for low health, secrets, breaker charges and more.",
+  "parts": ["Breaker Charges", "Class Colors", "Dungeon Alerts", "Low Health Alert", "Terracotta Timer"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

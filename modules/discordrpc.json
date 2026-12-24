@@ -1,6 +1,7 @@
 {
   "id": "discordrpc",
   "name": "Discord Rich Presence",
+  "blurb": "Shows the mod on your Discord profile while you play.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

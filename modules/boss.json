@@ -1,6 +1,9 @@
 {
   "id": "boss",
   "name": "Livid Solver",
+  "blurb": "Outlines the real Livid on F5 and M5.",
+  "parts": ["Livid Solver"],
+  "cheatParts": ["Auto Livid"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

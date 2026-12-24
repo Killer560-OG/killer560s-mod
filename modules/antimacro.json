@@ -1,6 +1,7 @@
 {
   "id": "antimacro",
   "name": "Anti Macro Check",
+  "blurb": "Alerts you when a macro check starts.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

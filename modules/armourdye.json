@@ -1,6 +1,7 @@
 {
   "id": "armourdye",
   "name": "Custom Items",
+  "blurb": "Recolors and reskins your items, on your screen only.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

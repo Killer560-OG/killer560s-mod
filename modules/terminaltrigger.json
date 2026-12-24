@@ -1,6 +1,8 @@
 {
   "id": "terminaltrigger",
   "name": "Terminal Triggerbot",
+  "blurb": "Opens the terminal your crosshair is on.",
+  "cheatParts": ["Terminal Triggerbot"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

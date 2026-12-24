@@ -1,6 +1,7 @@
 {
   "id": "trajectories",
   "name": "Trajectories",
+  "blurb": "Shows where your arrow or Ender Pearl will land.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

@@ -1,6 +1,7 @@
 {
   "id": "commandprefix",
   "name": "Command Prefixes",
+  "blurb": "Picks the commands that open the mod menu.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

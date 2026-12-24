@@ -1,6 +1,8 @@
 {
   "id": "diorite",
   "name": "Diorite Glass",
+  "blurb": "Turns Storm's diorite pillars into see-through glass.",
+  "cheatParts": ["I Hate Diorite"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

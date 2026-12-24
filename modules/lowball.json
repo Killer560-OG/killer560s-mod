@@ -1,6 +1,8 @@
 {
   "id": "lowball",
   "name": "Lowball Tools",
+  "blurb": "Prices, ads and a trade log for lowballing.",
+  "parts": ["Lowball Ads", "Lowball Calculator", "Seller Highlight", "Trade Log"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

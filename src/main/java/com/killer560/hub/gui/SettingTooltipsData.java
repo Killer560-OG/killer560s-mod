@@ -940,6 +940,8 @@ final class SettingTooltipsData {
         d.put("ban reports", "Opt-in, off by default. If you get banned on Hypixel, sends one report to killer560's staff so they can tell whether the mod was the cause.");
         d.put("ban reports/auto report bans", "Off by default. If you're ever banned, sends the Discord admins: the features you had on and their settings, this session's mod log, the ban message and mod version. Never: tokens, passwords, session IDs, other players' names or chat, your IP or API keys. Once per ban.");
         d.put("auto update/channel", "Which release Auto Update follows: Full Release (the newest numbered release) or Beta (the rolling dev build, newer and less tested). Left click forward, right click back.");
+        d.put("tell me about new features", "When an update brings new features, asks on the title screen whether to add them to this build.");
+        d.put("add more modules", "Pick features to add to this build, or take some out. They change after a restart.");
         d.put("check now", "Checks your Auto Update channel right now and downloads the update if there is one. It installs when you close the game.");
         d.put("this build", "The commit this jar was built from, and its Minecraft version and variant. Auto Update compares the commit with the release's.");
         d.put("open menu key", "Key that opens this menu in game, when no screen is open and you are not typing. Click, then press a key; Backspace unbinds.");

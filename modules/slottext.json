@@ -1,6 +1,7 @@
 {
   "id": "slottext",
   "name": "Slot Text",
+  "blurb": "Small texts on items: pet levels, minion tiers and more.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

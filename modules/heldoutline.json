@@ -1,6 +1,7 @@
 {
   "id": "heldoutline",
   "name": "Held Item Outline",
+  "blurb": "Draws an outline around the item in your hand.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

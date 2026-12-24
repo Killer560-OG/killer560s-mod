@@ -318,9 +318,13 @@ public final class MenuSearch {
         final List<String> commands = new ArrayList<>();
 
         Doc(BaseTab tab) {
+            this(tab, tab.name);
+        }
+
+        Doc(BaseTab tab, String name) {
             this.tab = tab;
-            this.name = tab.name;
-            this.nameWords = words(tab.name);
+            this.name = name;
+            this.nameWords = words(name);
             this.nameSq = squash(norm(nameWords));
         }
 
@@ -328,6 +332,42 @@ public final class MenuSearch {
             desc = text;
             descWords = words(text);
             descSq = squash(norm(descWords));
+        }
+    }
+
+    /** The menu search's matching (synonyms, aliases, dropped separators, typos) over plain names and texts that are no tabs. */
+    public static final class TextIndex {
+        private final List<Doc> docs = new ArrayList<>();
+
+        public void add(String name, String text) {
+            Doc d = new Doc(null, name);
+            d.setDesc(text);
+            docs.add(d);
+        }
+
+        /** The places (in {@link #add} order) of what matches, best first. */
+        public List<Integer> search(String query) {
+            double[] score = new double[docs.size()];
+            for (String variant : SearchAliases.variants(query)) {
+                String[][] qw = words(variant);
+                if (qw.length == 0) {
+                    continue;
+                }
+                List<List<Form>> qf = java.util.Arrays.stream(qw).map(w -> forms(w[0])).toList();
+                String norm = norm(qw);
+                for (int i = 0; i < score.length; i++) {
+                    score[i] = Math.max(score[i], Math.max(featureScore(docs.get(i), qf, norm), squashFeature(docs.get(i), squash(norm))));
+                }
+            }
+            if (java.util.Arrays.stream(score).allMatch(s -> s <= 0)) {
+                String[][] qw = words(query);
+                for (int i = 0; i < score.length && qw.length > 0; i++) {
+                    int typos = allTypos(qw, docs.get(i).nameWords, null);
+                    score[i] = typos < 0 ? 0 : 10 - typos;
+                }
+            }
+            return java.util.stream.IntStream.range(0, score.length).filter(i -> score[i] > 0).boxed()
+                    .sorted(Comparator.comparingDouble((Integer i) -> -score[i])).toList();
         }
     }
 

@@ -88,7 +88,11 @@ public final class FeaturePicks {
             return null;
         }
         Set<String> out = new HashSet<>(strings(read().getAsJsonArray("declined")));
-        catalog.getAsJsonArray("modules").forEach(e -> out.add(AutoUpdater.str(e.getAsJsonObject(), "id")));
+        for (String rows : List.of("modules", "needsCheat")) {
+            if (catalog.has(rows)) {
+                catalog.getAsJsonArray(rows).forEach(e -> out.add(AutoUpdater.str(e.getAsJsonObject(), "id")));
+            }
+        }
         return out;
     }
 

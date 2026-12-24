@@ -1,6 +1,7 @@
 {
   "id": "descriptions",
   "name": "Descriptions",
+  "blurb": "Turns the short texts in the menu on or off.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

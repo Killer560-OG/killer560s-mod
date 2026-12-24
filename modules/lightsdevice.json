@@ -1,6 +1,8 @@
 {
   "id": "lightsdevice",
   "name": "Lights Device",
+  "blurb": "Flips the levers of the lights device for you.",
+  "cheatParts": ["Lights Device"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

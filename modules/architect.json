@@ -1,6 +1,7 @@
 {
   "id": "architect",
   "name": "Architect's First Draft",
+  "blurb": "Gets an Architect's First Draft when a puzzle fails.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

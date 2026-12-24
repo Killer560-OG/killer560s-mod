@@ -1,6 +1,7 @@
 {
   "id": "armorhud",
   "name": "Armor HUD",
+  "blurb": "Shows the armor you are wearing on the HUD.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

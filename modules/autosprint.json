@@ -1,6 +1,7 @@
 {
   "id": "autosprint",
   "name": "Auto Sprint",
+  "blurb": "Sprints whenever you walk forward.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

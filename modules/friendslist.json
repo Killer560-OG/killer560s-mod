@@ -1,6 +1,7 @@
 {
   "id": "friendslist",
   "name": "Friends List",
+  "blurb": "Your own friends list with notes.",
   "kind": "feature",
   "cheat": false,
   "category": "Social",

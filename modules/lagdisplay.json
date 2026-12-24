@@ -1,6 +1,7 @@
 {
   "id": "lagdisplay",
   "name": "Performance HUD",
+  "blurb": "Shows TPS, ping, FPS, frame times and clicks.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

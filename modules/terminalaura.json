@@ -1,6 +1,8 @@
 {
   "id": "terminalaura",
   "name": "Terminal Aura",
+  "blurb": "Opens any terminal in range during Phase 3.",
+  "cheatParts": ["Terminal Aura"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

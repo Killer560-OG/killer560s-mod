@@ -1,6 +1,9 @@
 {
   "id": "i4sensors",
   "name": "i4 Sensors and Auto i4",
+  "blurb": "Colors the targets you hit on the fourth device.",
+  "parts": ["Sharp Shooter (i4)"],
+  "cheatParts": ["Auto i4"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

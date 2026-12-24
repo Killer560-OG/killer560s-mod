@@ -1,6 +1,9 @@
 {
   "id": "dungeonextras",
   "name": "Auto Dialogue, Breaker Aura and Custom Mage Beam",
+  "blurb": "One clean Mage beam, plus dialogue and breaker helpers.",
+  "parts": ["Custom Mage Beam"],
+  "cheatParts": ["Auto Dialogue", "Breaker Aura"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

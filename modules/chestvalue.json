@@ -1,6 +1,8 @@
 {
   "id": "chestvalue",
   "name": "Chest Value",
+  "blurb": "Adds up what a chest, backpack or trade is worth.",
+  "parts": ["Chest Value", "Trade Total"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

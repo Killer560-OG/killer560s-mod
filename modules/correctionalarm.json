@@ -1,6 +1,8 @@
 {
   "id": "correctionalarm",
   "name": "Correction Alarm",
+  "blurb": "Plays a siren when the server corrects your position.",
+  "cheatParts": ["Correction Alarm"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

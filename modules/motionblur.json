@@ -1,6 +1,7 @@
 {
   "id": "motionblur",
   "name": "Motion Blur",
+  "blurb": "Blends frames together for a motion blur effect.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

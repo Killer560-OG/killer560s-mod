@@ -246,7 +246,13 @@ public final class SearchAliases {
             Map.entry("screen share", "stream safe"),
             Map.entry("hide esp", "stream safe"),
             Map.entry("hide mage beam", "custom mage beam"),
-            Map.entry("mage beam off", "custom mage beam"));
+            Map.entry("mage beam off", "custom mage beam"),
+            // The Modules card of a picked jar.
+            Map.entry("add modules", "add more modules"),
+            Map.entry("more features", "add more modules"),
+            Map.entry("add features", "add more modules"),
+            Map.entry("change features", "add more modules"),
+            Map.entry("remove features", "add more modules"));
 
     /** A typed prefix shorter than this only matches the alias when typed in full ("e" alone stays plain). */
     private static final int MIN_PREFIX = 2;

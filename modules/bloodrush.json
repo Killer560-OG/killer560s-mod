@@ -1,6 +1,7 @@
 {
   "id": "bloodrush",
   "name": "Blood Rush Helper",
+  "blurb": "Marks starred mobs and the order to kill them in.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

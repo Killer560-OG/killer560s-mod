@@ -1,6 +1,8 @@
 {
   "id": "autosell",
   "name": "Auto Sell",
+  "blurb": "Sells everything on your sell list while a shop is open.",
+  "cheatParts": ["Auto Sell"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

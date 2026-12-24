@@ -1,6 +1,7 @@
 {
   "id": "profileviewer",
   "name": "Profile Viewer",
+  "blurb": "Looks up any player's SkyBlock profile with /pv.",
   "kind": "feature",
   "cheat": false,
   "category": "Social",

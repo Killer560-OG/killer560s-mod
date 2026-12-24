@@ -1,6 +1,7 @@
 {
   "id": "autoclosechest",
   "name": "Auto Close Chest",
+  "blurb": "Closes dungeon secret chests on any key press.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

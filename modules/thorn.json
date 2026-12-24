@@ -1,6 +1,8 @@
 {
   "id": "thorn",
   "name": "Thorn",
+  "blurb": "Bear counter, highlights and stun spots for F4 and M4.",
+  "parts": ["Thorn (F4)"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

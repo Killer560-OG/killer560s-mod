@@ -1,6 +1,7 @@
 {
   "id": "quiver",
   "name": "Quiver Display",
+  "blurb": "Shows how many arrows you have left.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

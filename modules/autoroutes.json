@@ -1,6 +1,8 @@
 {
   "id": "autoroutes",
   "name": "Auto Routes",
+  "blurb": "Records what you do in a dungeon room and plays it back.",
+  "cheatParts": ["Auto Routes", "Auto Trap"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

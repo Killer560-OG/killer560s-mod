@@ -1,6 +1,8 @@
 {
   "id": "clicksound",
   "name": "Click Sounds",
+  "blurb": "Picks the mod's button sound and replaces game sounds.",
+  "parts": ["Click Sounds", "Sound Effects"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

@@ -1,6 +1,7 @@
 {
   "id": "revertmasterstars",
   "name": "Revert Master Stars",
+  "blurb": "Shows Master Stars as red stars instead of a number.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

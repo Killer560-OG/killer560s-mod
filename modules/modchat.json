@@ -1,6 +1,7 @@
 {
   "id": "modchat",
   "name": "Mod Chat",
+  "blurb": "A chat with everyone who uses the mod.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

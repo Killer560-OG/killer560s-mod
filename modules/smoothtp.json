@@ -1,6 +1,7 @@
 {
   "id": "smoothtp",
   "name": "Smooth Teleport",
+  "blurb": "Glides the camera to where a teleport takes you.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

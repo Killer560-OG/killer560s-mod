@@ -1,6 +1,8 @@
 {
   "id": "maxor",
   "name": "Maxor's Crystals",
+  "blurb": "Crystal timers and helpers for Phase 1.",
+  "parts": ["Maxor Aggro Sphere", "Maxor's Crystals"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

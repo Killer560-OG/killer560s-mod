@@ -122,11 +122,29 @@ public final class AutoUpdateFeature {
             } catch (Throwable e) {
                 o = AutoUpdater.Outcome.of(AutoUpdater.Status.ERROR, e.toString());
             }
+            if (o.status() == AutoUpdater.Status.STAGED || o.status() == AutoUpdater.Status.ALREADY_STAGED) {
+                applied = new Applied(List.copyOf(ids), variant);
+            }
             finish(o, done);
         }, "killer560smod-change-features");
         t.setDaemon(true);
         t.start();
         return true;
+    }
+
+    /** The pick whose jar is staged and waits for the restart, or null. */
+    record Applied(List<String> ids, String variant) {
+    }
+
+    private static volatile Applied applied;
+
+    static Applied applied() {
+        return applied;
+    }
+
+    /** Why the staged jar will not install itself when the game closes, or null (also in a dev or test run). */
+    static String installProblem() {
+        return installedJar() == null ? null : gate(request(AutoUpdateConfig.getInstance().getChannel()));
     }
 
     private static AutoUpdater.Outcome stageLocally(List<String> ids, String variant) {

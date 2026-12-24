@@ -1,6 +1,7 @@
 {
   "id": "termism",
   "name": "Termism",
+  "blurb": "Opens practice terminals anywhere.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

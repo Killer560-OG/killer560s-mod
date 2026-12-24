@@ -1,6 +1,9 @@
 {
   "id": "harp",
   "name": "Melody's Harp",
+  "blurb": "Keys and a bigger screen for Melody's Harp.",
+  "parts": ["Melody's Harp Helper"],
+  "cheatParts": ["Auto Melody's Harp"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

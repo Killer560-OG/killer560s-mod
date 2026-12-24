@@ -1,6 +1,7 @@
 {
   "id": "posmsg",
   "name": "Posmsg",
+  "blurb": "Sends a party message when you walk into a marked spot.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,9 @@
 {
   "id": "maskinvincibility",
   "name": "Mask Invincibility, Mask Keybinds and Auto Mask",
+  "blurb": "Timers and keys for Spirit Mask, Bonzo's Mask and Phoenix.",
+  "parts": ["Mask Invincibility", "Mask Keybinds"],
+  "cheatParts": ["Auto Mask"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

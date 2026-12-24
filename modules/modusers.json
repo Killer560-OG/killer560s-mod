@@ -1,6 +1,7 @@
 {
   "id": "modusers",
   "name": "Mod User Tag",
+  "blurb": "Tags other players who use the mod.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

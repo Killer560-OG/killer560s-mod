@@ -1,6 +1,8 @@
 {
   "id": "mobesp",
   "name": "Dungeon ESP",
+  "blurb": "Boxes starred mobs, secret bats and wither bosses.",
+  "cheatParts": ["Dungeon Mob Highlight"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

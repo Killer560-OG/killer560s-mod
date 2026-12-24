@@ -1,6 +1,7 @@
 {
   "id": "helditem",
   "name": "Held Item Transform",
+  "blurb": "Resizes, moves and turns the item in your hand.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

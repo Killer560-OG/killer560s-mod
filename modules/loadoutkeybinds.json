@@ -1,6 +1,8 @@
 {
   "id": "loadoutkeybinds",
   "name": "Loadout Keybinds",
+  "blurb": "Keys for Loadout and Wardrobe slots and pages.",
+  "parts": ["Loadout Keybinds", "Wardrobe Keybinds"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

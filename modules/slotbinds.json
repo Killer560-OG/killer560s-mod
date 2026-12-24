@@ -1,6 +1,7 @@
 {
   "id": "slotbinds",
   "name": "Slot Binds",
+  "blurb": "Shift-click a slot to swap it with a hotbar slot.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

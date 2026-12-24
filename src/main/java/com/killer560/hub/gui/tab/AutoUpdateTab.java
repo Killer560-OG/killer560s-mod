@@ -57,10 +57,7 @@ public class AutoUpdateTab extends BaseTab {
 
         if (com.killer560.hub.autoupdate.FeaturePicks.active()) {
             // a jar built from a pick of features: change the pick, and whether updates offer new features
-            widgets.add(SettingsButtonWidget.builder(Component.literal("Change Features"), btn ->
-                    com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
-                            com.killer560.hub.autoupdate.ChangeFeaturesScreen.open(com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()))))
-                    .bounds(contentX, y, half, 20).build());
+            widgets.add(ModulesTab.addButton(contentX, y, half));
             widgets.add(SettingsButtonWidget.builder(newFeaturesText(ac), btn -> {
                 ac.setNewFeatures(!ac.isNewFeatures());
                 ac.save();

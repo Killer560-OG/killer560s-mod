@@ -1,6 +1,7 @@
 {
   "id": "profittracker",
   "name": "Profit Tracker",
+  "blurb": "All your profit trackers in one place with /profit.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

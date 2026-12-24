@@ -1,6 +1,9 @@
 {
   "id": "experiments",
   "name": "Experiments and Auto Experiments",
+  "blurb": "Shows the answers in the Experimentation Table games.",
+  "parts": ["Experiments"],
+  "cheatParts": ["Auto Experimentation Table"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

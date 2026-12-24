@@ -1,6 +1,7 @@
 {
   "id": "bestfriends",
   "name": "Best Friends",
+  "blurb": "Time and dungeon runs shared with each player you party.",
   "kind": "feature",
   "cheat": false,
   "category": "Social",

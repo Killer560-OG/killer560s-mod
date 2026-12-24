@@ -1,6 +1,8 @@
 {
   "id": "blink",
   "name": "Blink and Inventory Walk",
+  "blurb": "Holds back movement, and walks while a menu is open.",
+  "cheatParts": ["Blink", "Inventory Walk"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

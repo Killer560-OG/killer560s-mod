@@ -1,6 +1,7 @@
 {
   "id": "pricetooltip",
   "name": "Price Tooltip",
+  "blurb": "Adds Bazaar, auction and NPC prices to item tooltips.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

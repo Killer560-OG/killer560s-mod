@@ -1,6 +1,7 @@
 {
   "id": "dungeonqueue",
   "name": "Dungeon Queue",
+  "blurb": "Queues the next run and shows who joins your party.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

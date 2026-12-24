@@ -1,6 +1,7 @@
 {
   "id": "itemrarity",
   "name": "Item Rarity Backgrounds",
+  "blurb": "Draws the rarity color behind SkyBlock items.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

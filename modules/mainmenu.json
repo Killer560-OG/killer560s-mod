@@ -1,6 +1,8 @@
 {
   "id": "mainmenu",
   "name": "Main Menu and Themes",
+  "blurb": "Menu themes and a themed title screen.",
+  "parts": ["Menu Theme", "Main Menu"],
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

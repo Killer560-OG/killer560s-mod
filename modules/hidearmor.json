@@ -1,6 +1,7 @@
 {
   "id": "hidearmor",
   "name": "Hide Armor",
+  "blurb": "Stops drawing worn armor so you see the skin.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",

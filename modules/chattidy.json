@@ -1,6 +1,8 @@
 {
   "id": "chattidy",
   "name": "Chat Hider",
+  "blurb": "Stacks repeated lines, hides spam and copies messages.",
+  "parts": ["Chat Hider", "Copy Chat"],
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

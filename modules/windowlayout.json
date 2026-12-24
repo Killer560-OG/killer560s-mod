@@ -1,6 +1,8 @@
 {
   "id": "windowlayout",
   "name": "Window",
+  "blurb": "Snaps the game window to a part of your monitor.",
+  "parts": ["Window Layout"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

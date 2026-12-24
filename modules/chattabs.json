@@ -1,6 +1,7 @@
 {
   "id": "chattabs",
   "name": "Chat Tabs",
+  "blurb": "Tabs above the chat for Party, Guild, Messages and more.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

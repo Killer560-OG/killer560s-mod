@@ -1,6 +1,7 @@
 {
   "id": "chatchannel",
   "name": "Chat Channel",
+  "blurb": "Shows which chat channel your next message goes to.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

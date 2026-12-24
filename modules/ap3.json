@@ -1,6 +1,8 @@
 {
   "id": "ap3",
   "name": "AP3",
+  "blurb": "Walks a chain of saved spots through each F7/M7 boss phase.",
+  "cheatParts": ["AP3", "Freeze State"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

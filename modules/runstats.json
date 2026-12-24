@@ -1,6 +1,7 @@
 {
   "id": "runstats",
   "name": "Run Stats",
+  "blurb": "Prints rooms, secrets and deaths for each player after a run.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

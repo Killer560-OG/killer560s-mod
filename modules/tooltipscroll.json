@@ -1,6 +1,7 @@
 {
   "id": "tooltipscroll",
   "name": "Scrollable Tooltips",
+  "blurb": "Scrolls long item tooltips with the mouse wheel.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

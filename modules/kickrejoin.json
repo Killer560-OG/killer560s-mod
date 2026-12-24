@@ -1,6 +1,7 @@
 {
   "id": "kickrejoin",
   "name": "Kick Rejoin Timer",
+  "blurb": "Counts down until you can rejoin SkyBlock after a kick.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

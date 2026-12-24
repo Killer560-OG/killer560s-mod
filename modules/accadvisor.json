@@ -1,6 +1,7 @@
 {
   "id": "accadvisor",
   "name": "Accessory Advisor",
+  "blurb": "Lists the best accessories to buy next for Magical Power.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

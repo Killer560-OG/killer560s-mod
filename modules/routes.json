@@ -1,6 +1,7 @@
 {
   "id": "routes",
   "name": "Waypoint Routes",
+  "blurb": "Saved waypoint routes.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

@@ -1,6 +1,7 @@
 {
   "id": "abilitykeybinds",
   "name": "Ability Keybinds",
+  "blurb": "Your own keys for the class Ability and Ultimate.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

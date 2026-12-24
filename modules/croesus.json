@@ -1,6 +1,9 @@
 {
   "id": "croesus",
   "name": "Croesus and Auto Croesus",
+  "blurb": "Shows what each dungeon chest is worth and logs profit.",
+  "parts": ["Croesus"],
+  "cheatParts": ["Auto Croesus"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "petwheel",
   "name": "Pet Wheel",
+  "blurb": "A wheel of your pets: pick one to summon it.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

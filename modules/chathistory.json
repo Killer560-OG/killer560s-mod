@@ -1,6 +1,7 @@
 {
   "id": "chathistory",
   "name": "Chat History",
+  "blurb": "Keeps far more chat lines to scroll back through.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

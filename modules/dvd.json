@@ -1,6 +1,7 @@
 {
   "id": "dvd",
   "name": "DVD",
+  "blurb": "The bouncing DVD logo on your screen.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

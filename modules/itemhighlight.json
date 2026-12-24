@@ -1,6 +1,8 @@
 {
   "id": "itemhighlight",
   "name": "Dungeon Item Highlighter",
+  "blurb": "Marks dungeon gear that is safe to salvage or sell.",
+  "parts": ["Salvage Helper"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

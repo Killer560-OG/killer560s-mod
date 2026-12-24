@@ -52,9 +52,9 @@ public final class Modules {
         return Installed.IDS == null || Installed.IDS.contains(id);
     }
 
-    /** False only in a jar assembled from a pick of modules. */
+    /** False only in a jar assembled from a pick of modules, also a pick that happens to hold every one. */
     public static boolean full() {
-        return Installed.IDS == null || Installed.FULL;
+        return Installed.IDS == null || Installed.FULL && !Installed.JSON.has("picked");
     }
 
     /** The module ids in this jar; empty in a jar the assembler did not write. */

@@ -1,6 +1,8 @@
 {
   "id": "trading",
   "name": "Auction House and Bazaar",
+  "blurb": "Better Auction House and Bazaar menus with flip ideas.",
+  "parts": ["AH Price Buttons", "Auction House", "Bazaar", "Flipper", "Order Helper", "Bazaar Flipper", "Auction House Flipper"],
   "kind": "feature",
   "cheat": false,
   "category": "Items",

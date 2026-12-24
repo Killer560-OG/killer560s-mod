@@ -1,6 +1,8 @@
 {
   "id": "dungeonbreaker",
   "name": "Dungeon Breaker",
+  "blurb": "Keeps the Dungeon Breaker off secrets and safe blocks.",
+  "cheatParts": ["Dungeon Breaker"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

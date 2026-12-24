@@ -1,6 +1,7 @@
 {
   "id": "voicetotext",
   "name": "Voice To Text",
+  "blurb": "Turns your speech into chat messages.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

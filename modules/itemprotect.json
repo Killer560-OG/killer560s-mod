@@ -1,6 +1,7 @@
 {
   "id": "itemprotect",
   "name": "Item Protection",
+  "blurb": "Stops you from dropping or selling your own gear.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

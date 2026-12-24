@@ -1,6 +1,7 @@
 {
   "id": "scoreboard",
   "name": "Custom Scoreboard",
+  "blurb": "A cleaner sidebar in your own style.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

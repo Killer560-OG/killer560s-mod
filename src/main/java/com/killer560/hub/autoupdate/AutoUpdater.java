@@ -387,10 +387,12 @@ public final class AutoUpdater {
             Path part = dir.resolve(assetName + ".part");
             String actual;
             try {
-                actual = download(http, jarUrl, part, MAX_JAR_BYTES);
+                actual = download(http, jarUrl, part, MAX_JAR_BYTES, n -> downloaded = n);
             } catch (Exception e) {
                 Files.deleteIfExists(part);
                 throw e;
+            } finally {
+                downloaded = 0;
             }
             if (!expected.equals(actual)) {
                 Files.deleteIfExists(part);
@@ -568,6 +570,14 @@ public final class AutoUpdater {
     /** Streams {@code url} into {@code out}, returning its SHA-256; more than {@code maxBytes} fails. Blocking, off the
      *  render thread (also the main menu theme downloads, mainmenu/ThemeAssets). */
     public static String download(HttpClient http, String url, Path out, long maxBytes) throws Exception {
+        return download(http, url, out, maxBytes, n -> { });
+    }
+
+    /** Bytes of the release jar that have arrived while it downloads, else 0. */
+    static volatile long downloaded;
+
+    private static String download(HttpClient http, String url, Path out, long maxBytes,
+                                   java.util.function.LongConsumer progress) throws Exception {
         final long stallMs = stallMillis();
         // How often the stall watchdog looks at the download's progress.
         final long checkMs = Math.max(50, Math.min(5_000, stallMs / 4));
@@ -622,6 +632,7 @@ public final class AutoUpdater {
                     }
                     md.update(buf, 0, n);
                     os.write(buf, 0, n);
+                    progress.accept(total);
                 }
             }
             if (stalled.get()) {

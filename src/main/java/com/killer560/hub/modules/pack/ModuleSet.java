@@ -241,17 +241,17 @@ public final class ModuleSet {
         return Pattern.compile(re.toString());
     }
 
-    static String str(JsonObject o, String key) {
+    public static String str(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e == null || e.isJsonNull() ? "" : e.getAsString();
     }
 
-    static boolean bool(JsonObject o, String key) {
+    public static boolean bool(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e != null && !e.isJsonNull() && e.getAsBoolean();
     }
 
-    static List<String> list(JsonObject o, String key) {
+    public static List<String> list(JsonObject o, String key) {
         List<String> out = new ArrayList<>();
         if (o.get(key) instanceof JsonArray a) {
             for (JsonElement e : a) {

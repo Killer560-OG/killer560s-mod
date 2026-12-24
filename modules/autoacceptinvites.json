@@ -1,6 +1,7 @@
 {
   "id": "autoacceptinvites",
   "name": "Auto Accept Invites",
+  "blurb": "Accepts party invites while you are not in a party.",
   "kind": "feature",
   "cheat": false,
   "category": "Social",

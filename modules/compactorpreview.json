@@ -1,6 +1,7 @@
 {
   "id": "compactorpreview",
   "name": "Compactor Preview",
+  "blurb": "Shows what a Personal Deletor deletes in its tooltip.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

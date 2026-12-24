@@ -1,6 +1,7 @@
 {
   "id": "partycommands",
   "name": "Party Commands",
+  "blurb": "Lets your party use commands such as !warp in chat.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

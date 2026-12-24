@@ -1,6 +1,7 @@
 {
   "id": "clicktranslate",
   "name": "Click Translate",
+  "blurb": "Click a chat message to translate it.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

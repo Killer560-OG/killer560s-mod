@@ -1,6 +1,7 @@
 {
   "id": "storagesearch",
   "name": "Storage Search",
+  "blurb": "Searches your Ender Chests and Backpacks with /search.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

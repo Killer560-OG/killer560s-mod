@@ -1,6 +1,7 @@
 {
   "id": "foraging",
   "name": "Foraging",
+  "blurb": "Helpers for cutting trees.",
   "kind": "feature",
   "cheat": false,
   "category": "Foraging",

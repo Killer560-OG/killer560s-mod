@@ -1,6 +1,8 @@
 {
   "id": "doorhelpers",
   "name": "Door Helpers and Clear Wither Doors",
+  "blurb": "Opens wither doors for you and makes them see-through.",
+  "cheatParts": ["Auto Door Opener", "Clear Wither Doors"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

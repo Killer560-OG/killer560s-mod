@@ -1,6 +1,7 @@
 {
   "id": "etherwarp",
   "name": "Etherwarp Waypoints",
+  "blurb": "Saves etherwarp and secret spots for each room.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "livemap",
   "name": "Dungeon Map",
+  "blurb": "Draws the dungeon map on your HUD.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

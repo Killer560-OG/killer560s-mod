@@ -1,6 +1,8 @@
 {
   "id": "scorecalc",
   "name": "Score Calculator",
+  "blurb": "Estimates your dungeon score live and warns you once.",
+  "parts": ["Score Calculator", "Score Warning"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

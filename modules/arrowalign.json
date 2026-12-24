@@ -1,6 +1,9 @@
 {
   "id": "arrowalign",
   "name": "Arrow Align",
+  "blurb": "Shows the clicks each Arrow Align frame still needs.",
+  "parts": ["Arrow Align"],
+  "cheatParts": ["Auto Arrow Align"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

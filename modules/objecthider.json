@@ -1,6 +1,8 @@
 {
   "id": "objecthider",
   "name": "Object Hider and Hide Players",
+  "blurb": "Hides other players, fairies, orbs and other clutter.",
+  "parts": ["Hide Players", "Object Hider"],
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

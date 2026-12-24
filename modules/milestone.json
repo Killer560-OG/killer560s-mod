@@ -1,6 +1,7 @@
 {
   "id": "milestone",
   "name": "Milestone Display",
+  "blurb": "Counts the dungeon milestones you reached this run.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

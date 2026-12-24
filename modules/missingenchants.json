@@ -1,6 +1,7 @@
 {
   "id": "missingenchants",
   "name": "Missing Enchants",
+  "blurb": "Lists the enchantments an item can still get.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

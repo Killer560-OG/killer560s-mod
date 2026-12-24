@@ -1,6 +1,7 @@
 {
   "id": "reminders",
   "name": "Reminders",
+  "blurb": "Reminds you of a note at a time you set.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

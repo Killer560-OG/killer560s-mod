@@ -1,6 +1,8 @@
 {
   "id": "dungeonqol",
   "name": "Room Name, Item Quality and Iced Mob Boxes",
+  "blurb": "Shows the room name, item quality and frozen mobs.",
+  "parts": ["Current Room Name", "Iced Mob Boxes", "Item Quality"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

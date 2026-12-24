@@ -1,6 +1,7 @@
 {
   "id": "storageoverlay",
   "name": "Storage Overlay",
+  "blurb": "Shows all your Ender Chests and Backpacks at once.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

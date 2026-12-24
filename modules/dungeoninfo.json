@@ -1,6 +1,8 @@
 {
   "id": "dungeoninfo",
   "name": "Dungeon Info",
+  "blurb": "Shows the secrets found in your current room.",
+  "parts": ["Secrets HUD"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

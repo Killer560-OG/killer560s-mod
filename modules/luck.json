@@ -1,6 +1,7 @@
 {
   "id": "luck",
   "name": "How Lucky Are You",
+  "blurb": "Counts your kills and drops to show how lucky you are.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

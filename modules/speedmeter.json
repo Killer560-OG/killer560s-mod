@@ -1,6 +1,7 @@
 {
   "id": "speedmeter",
   "name": "Speed Meter",
+  "blurb": "Shows how fast you move, in blocks per second.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

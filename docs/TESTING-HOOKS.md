@@ -71,8 +71,10 @@ against any parent PID; `AutoUpdateFeature.launchGate()` says why this game woul
 A jar built from a pick of modules: `AutoUpdater.checkPicksForTest(channel, gameDir, mc, variant, commit, stagingDir,
 picks, changed, known)` (picks and known comma-separated, known null for this jar's own catalog) returns the outcome
 plus ` new=<ids> dropped=<ids>`; `AutoUpdater.stageLocalPick(source, mc, variant, channel, ids, stagingDir)` cuts a pick
-from a local jar; `ChangeFeaturesScreen` has `rowsForTest()` (`+id` when ticked), `setForTest(id, on)`, `applyForTest()`
-and `statusForTest()`. Testkit 1213-logic-picked-*, 1213-ui-picked-change-features.
+from a local jar; `ChangeFeaturesScreen` has `rowsForTest()` (`+id` when ticked), `setForTest(id, on)`, `applyForTest()`,
+`statusForTest()`, `shownForTest()` (rows in view order), `stateForTest(id)`, `rowForTest(id)` (scrolls to it, its middle),
+`countForTest()`, `canApplyForTest()` and `scrollForTest()`. Testkit 1213-logic-picked-*, 1213-ui-picked-change-features,
+1224-ui-feature-page.
 
 ## Online Count (`onlinecount/OnlinePresence`)
 

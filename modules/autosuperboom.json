@@ -1,6 +1,8 @@
 {
   "id": "autosuperboom",
   "name": "Auto Superboom",
+  "blurb": "Swaps to Superboom TNT when you hit a cracked wall.",
+  "cheatParts": ["Auto Superboom"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

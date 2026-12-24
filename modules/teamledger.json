@@ -1,6 +1,7 @@
 {
   "id": "teamledger",
   "name": "Teammate Ledger",
+  "blurb": "Shows the runs you did before with a player who joins.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

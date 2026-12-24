@@ -1,6 +1,8 @@
 {
   "id": "puzzlesolvers",
   "name": "Puzzle Solvers",
+  "blurb": "Shows the answer to every dungeon puzzle.",
+  "parts": ["Blaze Solver", "Boulder Solver", "Creeper Beams Solver", "Ice Fill Solver", "Ice Path Solver", "Quiz Solver", "Teleport Maze Solver", "Tic Tac Toe Solver", "Water Board Solver", "Weirdos Solver"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

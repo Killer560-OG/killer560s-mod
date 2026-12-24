@@ -1,6 +1,9 @@
 {
   "id": "witherdragons",
   "name": "Wither Dragons and King Relics",
+  "blurb": "Spawn timers and help for the M7 dragons and relics.",
+  "parts": ["Relics", "Wither Dragons"],
+  "cheatParts": ["Auto Debuff"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

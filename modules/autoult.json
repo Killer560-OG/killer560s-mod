@@ -1,6 +1,8 @@
 {
   "id": "autoult",
   "name": "Auto Ult",
+  "blurb": "Uses your class Ultimate on the boss lines you choose.",
+  "cheatParts": ["Auto Ult"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

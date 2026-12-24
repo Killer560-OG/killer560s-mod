@@ -1,6 +1,7 @@
 {
   "id": "reforge",
   "name": "Reforge Helper",
+  "blurb": "Lists every reforge an item can roll and its stats.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

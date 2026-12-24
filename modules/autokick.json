@@ -1,6 +1,7 @@
 {
   "id": "autokick",
   "name": "Auto Kick",
+  "blurb": "Warns about or kicks joiners with a slow S+ time.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

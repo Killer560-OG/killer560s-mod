@@ -1,6 +1,7 @@
 {
   "id": "crosshair",
   "name": "Custom Crosshair",
+  "blurb": "Replaces the crosshair with one you design.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

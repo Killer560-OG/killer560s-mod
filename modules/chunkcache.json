@@ -1,6 +1,7 @@
 {
   "id": "chunkcache",
   "name": "Chunk Cache",
+  "blurb": "Keeps rooms you left loaded for the map and solvers.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

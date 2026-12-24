@@ -1,6 +1,7 @@
 {
   "id": "gyrooverlay",
   "name": "Gyrokinetic Wand Overlay",
+  "blurb": "Draws the ring your Gyrokinetic Wand pulls mobs from.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

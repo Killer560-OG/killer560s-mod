@@ -1,6 +1,7 @@
 {
   "id": "denicker",
   "name": "Denicker",
+  "blurb": "Tells you who a nicked player really is.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

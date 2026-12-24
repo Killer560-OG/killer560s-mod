@@ -1,6 +1,9 @@
 {
   "id": "bloodcamp",
   "name": "Blood Camp and Auto Blood Camp",
+  "blurb": "Tracks the Watcher's mobs and where each will spawn.",
+  "parts": ["Blood Camp"],
+  "cheatParts": ["Auto Blood Camp"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

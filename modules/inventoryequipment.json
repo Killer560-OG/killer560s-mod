@@ -1,6 +1,7 @@
 {
   "id": "inventoryequipment",
   "name": "Inventory Equipment",
+  "blurb": "Shows your equipment inside your own inventory.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

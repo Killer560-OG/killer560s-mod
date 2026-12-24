@@ -1,6 +1,7 @@
 {
   "id": "hideeffects",
   "name": "Hide Potion Effects",
+  "blurb": "Hides the potion list beside your inventory.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

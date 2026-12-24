@@ -1,6 +1,8 @@
 {
   "id": "autochocolate",
   "name": "Auto Chocolate Factory",
+  "blurb": "Plays the Chocolate Factory for you while it is open.",
+  "cheatParts": ["Auto Chocolate Factory"],
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

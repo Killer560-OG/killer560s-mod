@@ -1,6 +1,7 @@
 {
   "id": "chocolatefactory",
   "name": "Chocolate Factory",
+  "blurb": "Stats, best upgrades and reminders for the factory.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

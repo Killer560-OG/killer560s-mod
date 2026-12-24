@@ -1,6 +1,7 @@
 {
   "id": "endernodes",
   "name": "Ender Nodes",
+  "blurb": "Finds and marks Ender Nodes in The End.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

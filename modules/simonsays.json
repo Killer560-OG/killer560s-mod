@@ -1,6 +1,9 @@
 {
   "id": "simonsays",
   "name": "Simon Says",
+  "blurb": "Highlights the next Simon Says button.",
+  "parts": ["Simon Says"],
+  "cheatParts": ["Auto Simon Says"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

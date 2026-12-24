@@ -1,6 +1,7 @@
 {
   "id": "springboots",
   "name": "Spring Boots",
+  "blurb": "Shows how high your Spring Boots jump will go.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

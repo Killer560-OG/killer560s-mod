@@ -1,6 +1,7 @@
 {
   "id": "bosshealth",
   "name": "Boss Health",
+  "blurb": "Shows the health of any Catacombs boss and its minions.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,8 @@
 {
   "id": "spotify",
   "name": "Spotify",
+  "blurb": "Posts the lyrics of your Spotify song into chat.",
+  "parts": ["Spotify Lyrics"],
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

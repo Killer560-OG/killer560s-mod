@@ -1,6 +1,8 @@
 {
   "id": "chatkeybinds",
   "name": "Chat Keybinds",
+  "blurb": "Keys and short commands that send chat or commands.",
+  "parts": ["Chat Keybinds", "Custom Commands"],
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

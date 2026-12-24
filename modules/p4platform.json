@@ -1,6 +1,7 @@
 {
   "id": "p4platform",
   "name": "P4 Platform Highlight",
+  "blurb": "Boxes the platform you mine through to reach Necron.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

@@ -1,6 +1,7 @@
 {
   "id": "teammates",
   "name": "Teammate Highlight",
+  "blurb": "Boxes your party members in their class color.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

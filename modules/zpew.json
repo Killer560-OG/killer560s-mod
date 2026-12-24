@@ -1,6 +1,8 @@
 {
   "id": "zpew",
   "name": "Zero Ping Etherwarp and Left Click Etherwarp",
+  "blurb": "Shows your etherwarp without waiting for the server.",
+  "cheatParts": ["Etherwarp"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

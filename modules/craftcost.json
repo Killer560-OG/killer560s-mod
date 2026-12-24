@@ -1,6 +1,7 @@
 {
   "id": "craftcost",
   "name": "Craft Cost",
+  "blurb": "Lists the ingredients of a recipe and what they cost.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

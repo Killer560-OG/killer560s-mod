@@ -1,6 +1,7 @@
 {
   "id": "translate",
   "name": "Translate",
+  "blurb": "Sends your messages in another language.",
   "kind": "feature",
   "cheat": false,
   "category": "Chat",

@@ -1,6 +1,7 @@
 {
   "id": "lfg",
   "name": "Custom Party Finder",
+  "blurb": "Finds parties for Dungeons, Diana, Fishing and more.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

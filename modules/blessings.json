@@ -1,6 +1,7 @@
 {
   "id": "blessings",
   "name": "Blessings",
+  "blurb": "Shows your five dungeon blessing levels.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

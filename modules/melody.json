@@ -1,6 +1,7 @@
 {
   "id": "melody",
   "name": "Team Melody",
+  "blurb": "Shows your teammates' progress on the Melody terminal.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

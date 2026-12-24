@@ -1,6 +1,7 @@
 {
   "id": "calculator",
   "name": "Calculator",
+  "blurb": "Solves math in chat with /calc and on signs.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

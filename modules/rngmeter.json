@@ -1,6 +1,8 @@
 {
   "id": "rngmeter",
   "name": "RNG Meter",
+  "blurb": "Ranks RNG Meter rewards by coins for each point.",
+  "parts": ["RNG Meter Overlay"],
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

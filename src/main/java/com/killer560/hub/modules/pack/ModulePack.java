@@ -47,6 +47,8 @@ public final class ModulePack {
     private static final String ENTRYPOINT = "killer560smod:module";
     /** Descriptor fields only modcheck needs; the rest of a descriptor is copied into the catalog. */
     private static final List<String> BUILD_ONLY = List.of("strict");
+    /** What a legit catalog says about a module only a cheat jar can hold (its "needsCheat" list), for the feature page. */
+    private static final List<String> NEEDS_CHEAT_FIELDS = List.of("id", "name", "blurb", "cheatParts", "kind", "category", "requires");
 
     private ModulePack() {
     }
@@ -88,8 +90,12 @@ public final class ModulePack {
         catalog.addProperty("testing", Boolean.parseBoolean(build.getProperty("testing")));
         catalog.addProperty("release", Boolean.parseBoolean(build.getProperty("release")));
         JsonArray modules = new JsonArray();
+        JsonArray needsCheat = new JsonArray();
         for (ModuleSet.Module m : set.modules()) {
             if (m.cheat() && legit) {
+                JsonObject stub = new JsonObject();
+                NEEDS_CHEAT_FIELDS.stream().filter(m.json()::has).forEach(k -> stub.add(k, m.json().get(k)));
+                needsCheat.add(stub);
                 continue;
             }
             List<ZipRaw.Entry> own = entries.get(m.id());
@@ -105,6 +111,9 @@ public final class ModulePack {
             modules.add(row);
         }
         catalog.add("modules", modules);
+        if (!needsCheat.isEmpty()) {
+            catalog.add("needsCheat", needsCheat);
+        }
         Files.writeString(outDir.resolve(CATALOG), new GsonBuilder().setPrettyPrinting().create().toJson(catalog) + "\n",
                 StandardCharsets.UTF_8);
     }

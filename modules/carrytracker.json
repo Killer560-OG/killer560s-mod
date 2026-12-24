@@ -1,6 +1,7 @@
 {
   "id": "carrytracker",
   "name": "Carry Tracker",
+  "blurb": "Tracks who you carry, their runs and the payments due.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

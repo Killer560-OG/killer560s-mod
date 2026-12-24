@@ -1,6 +1,7 @@
 {
   "id": "gifplayer",
   "name": "GIF Player",
+  "blurb": "Plays a GIF on your screen, with sound if you like.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

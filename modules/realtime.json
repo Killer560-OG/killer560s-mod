@@ -1,6 +1,7 @@
 {
   "id": "realtime",
   "name": "Real Time",
+  "blurb": "Shows the real time on your HUD.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

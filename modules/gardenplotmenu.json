@@ -1,6 +1,7 @@
 {
   "id": "gardenplotmenu",
   "name": "Garden Plot Menu",
+  "blurb": "A menu of your Garden plots.",
   "kind": "feature",
   "cheat": false,
   "category": "Items",

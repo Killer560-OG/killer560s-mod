@@ -1,6 +1,7 @@
 {
   "id": "ragaxe",
   "name": "Rag Axe",
+  "blurb": "Tells you when to use the Ragnarock Axe and times it.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",

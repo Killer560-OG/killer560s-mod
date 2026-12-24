@@ -1,6 +1,7 @@
 {
   "id": "qolvisuals",
   "name": "QoL Visuals",
+  "blurb": "Draws less clutter for more FPS and a clearer view.",
   "kind": "feature",
   "cheat": false,
   "category": "HUD",

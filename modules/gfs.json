@@ -1,6 +1,7 @@
 {
   "id": "gfs",
   "name": "Legit GFS",
+  "blurb": "Keys that take dungeon items out of your sacks.",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",
