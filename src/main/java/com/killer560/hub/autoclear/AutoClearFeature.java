@@ -11,6 +11,7 @@ import com.killer560.hub.livemap.autoclear.WarpPace;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.mobesp.GhostMobs;
 import com.killer560.hub.mobesp.MobEspFeature;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
@@ -967,6 +968,8 @@ public final class AutoClearFeature {
         unseen.clear();
         batLogs.clear();
         missedAims.clear();
+        noReaction.clear();
+        lookAgain.clear();
         aimKey = Long.MIN_VALUE;
         pendingClears.clear();
         deathsInRoom = 0;
@@ -1296,7 +1299,7 @@ public final class AutoClearFeature {
                 hopLag = com.killer560.hub.util.ServerLag.mark();
             }
             Entity hopTarget = targetId < 0 || client.level == null ? null : client.level.getEntity(targetId);
-            boolean targetDead = targetId >= 0 && (hopTarget == null || !hopTarget.isAlive());
+            boolean targetDead = targetId >= 0 && !alive(hopTarget);
             if (hopLanded) {
                 releaseUse(client);
                 phase = Phase.IDLE;
@@ -1407,7 +1410,7 @@ public final class AutoClearFeature {
         Vec3 land = ClearExecutor.landingAhead();
         long now = ClearExecutor.clientTick();
         Entity target = land == null || land == castAheadOn || client.level == null ? null : client.level.getEntity(targetId);
-        if (target == null || !target.isAlive() || now - lastPressTick < FAST_REPEAT_TICKS
+        if (!alive(target) || now - lastPressTick < FAST_REPEAT_TICKS
                 || !WeaponReach.hyperionHits(land, target.getBoundingBox())
                 || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())
                 || !ClearExecutor.useAhead(client, player, player.getYRot(), 90f)) {
@@ -1528,11 +1531,19 @@ public final class AutoClearFeature {
         return true;
     }
 
+    /** Whether {@code e} is a live mob: one the server says nothing more about after its death ({@link GhostMobs#dead}) is not. */
+    private static boolean alive(Entity e) {
+        return e != null && e.isAlive() && !GhostMobs.dead(e);
+    }
+
     /** The target died: counted once, before anything else reads the room (the map's clear can come on that same tick). */
     private static void countTargetKill(Minecraft client) {
         if (targetId >= 0) {
             Entity previous = client.level.getEntity(targetId);
-            if (previous == null || !previous.isAlive()) {
+            if (previous != null && GhostMobs.noHitFrom(previous) != null) {
+                LOGGER.info("[AutoClear] {} in {} did not react to the casts on it - left alone", targetName, roomName);
+                targetId = -1;
+            } else if (!alive(previous)) {
                 mobsKilled++;
                 killsInRoom++;
                 RoomClock.kill();
@@ -1672,6 +1683,9 @@ public final class AutoClearFeature {
                 boolean roamedAny = roamSpotsTried > 0 || roamKnownTried > 0;
                 List<Known> known = roamDone || roamKnownTried >= ROAM_KNOWN_MAX ? List.of()
                         : knownMobs(client, layout, room);
+                if (known.isEmpty() && !roamDone) {
+                    known = noReactionMobs(client, layout, room);
+                }
                 // A mob known to be in the room (lost from view, or skipped from where he stood) is gone for at once;
                 // with none known the room is looked at a while first, as before.
                 // A tile of the room never within sight this visit can hold mobs his client has not loaded: waiting shows
@@ -2021,6 +2035,9 @@ public final class AutoClearFeature {
         if (!knownMobs(client, layout, room).isEmpty()) {
             return heldAtLastDeath("a mob of the room is still known");
         }
+        if (singleRoom != null && !noReactionMobs(client, layout, room).isEmpty()) {
+            return heldAtLastDeath("a mob that did not react gets one more cast first");   // a whole run comes back by itself
+        }
         if (!spotEmptySince.isEmpty()) {
             // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way)
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
@@ -2164,6 +2181,12 @@ public final class AutoClearFeature {
         }
         if (!rushing && candidates.isEmpty() && !ChestClearRule.releaseHeld(layout).isEmpty()) {
             candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skip);   // the chest rule's rooms are due now
+        }
+        if (candidates.isEmpty() && skippedRooms.removeAll(lookAgain)) {
+            LOGGER.info("[AutoClear] nothing else left - one more look at {}, where a mob did not react", lookAgain);
+            lookAgain.clear();
+            noReaction.replaceAll((id, tried) -> false);
+            candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skippedRooms);
         }
         AutoClearTargets.Choice c = candidates.isEmpty() ? null : AutoClearTargets.choose(layout, candidates);
         int back = rushing ? -1 : comeBackRoom(layout, cfg, c == null ? -1 : c.room());
@@ -3709,9 +3732,12 @@ public final class AutoClearFeature {
             }
             Entity e = client.level.getEntity(entry.getKey());
             if (e != null) {
-                if (!e.isAlive() || e.isRemoved()) {
+                if (!alive(e) || e.isRemoved()) {
                     it.remove();   // dead
                     mobDied(entry.getKey(), s);
+                    if (GhostMobs.noHitFrom(e) != null && noReaction.putIfAbsent(entry.getKey(), false) == null) {
+                        lookAgain.add(s.room());
+                    }
                 }
                 continue;          // still there without its star tag: kept as last seen
             }
@@ -3746,13 +3772,13 @@ public final class AutoClearFeature {
                 continue;
             }
             Entity e = client.level.getEntity(entry.getKey());
-            if (e != null && e.isAlive() && !e.isRemoved()) {
+            if (alive(e) && !e.isRemoved()) {
                 out.add(new Known(s.name(), e.position(), TAGLESS, "in view without its star tag", entry.getKey()));
             }
         }
         for (int id : skippedMobs) {
             Entity e = client.level.getEntity(id);
-            if (e != null && e.isAlive() && inRoom(layout, room, e)) {
+            if (alive(e) && inRoom(layout, room, e)) {
                 out.add(new Known(e.getName().getString(), e.position(), -1, "skipped as out of reach", -1));
             }
         }
@@ -3818,7 +3844,7 @@ public final class AutoClearFeature {
                 continue;
             }
             Entity e = client.level.getEntity(entry.getKey());
-            int under = e == null || !e.isAlive() ? -1 : layout.roomAtWorld(e.getX(), e.getZ());
+            int under = !alive(e) ? -1 : layout.roomAtWorld(e.getX(), e.getZ());
             String home = homeRooms.get(entry.getKey());
             if (under < 0 || under == room || homeable(layout, under)
                     || home != null && homeable(layout, AutoClearTargets.roomByName(layout, home))) {
@@ -3859,6 +3885,58 @@ public final class AutoClearFeature {
 
     /** {@link Known#lostId} of a spawn spot (not a mob). */
     private static final int SPAWN_SPOT = -2;
+
+    // ---- a mob his casts did not touch ({@link GhostMobs#noHitFrom}): dead most likely, but a wall between would look the
+    // same. With nothing else left in the room it gets one more cast from another side, and a room given up with one in it
+    // gets one more look when no other room is left. ----
+
+    /** {@link Known#lostId} of such a mob; its id is in {@link Known#taglessId}. */
+    private static final int NO_REACTION = -4;
+    /** Such mobs of this run by entity id, and whether the cast from another side was spent. */
+    private static final java.util.Map<Integer, Boolean> noReaction = new java.util.HashMap<>();
+    /** The rooms they are in, until the one more look. */
+    private static final Set<String> lookAgain = new HashSet<>();
+
+    private static List<Known> noReactionMobs(Minecraft client, DungeonLayout layout, int room) {
+        List<Known> out = new java.util.ArrayList<>();
+        for (var entry : noReaction.entrySet()) {
+            Entity e = entry.getValue() ? null : client.level.getEntity(entry.getKey());
+            if (e != null && GhostMobs.noHitFrom(e) != null && inRoom(layout, room, e)) {
+                out.add(new Known(e.getName().getString(), e.position(), NO_REACTION, "did not react to the casts on it",
+                        entry.getKey()));
+            }
+        }
+        return out;
+    }
+
+    /** A block to try such a mob from again: three off it, across from the last blast, else to one side. Null when none reaches it. */
+    private static BlockPos otherSide(Entity mob) {
+        Vec3 from = GhostMobs.noHitFrom(mob);
+        Vec3 away = from == null ? Vec3.ZERO : mob.position().subtract(from).multiply(1, 0, 1);
+        away = away.lengthSqr() < 0.01 ? new Vec3(3, 0, 0) : away.normalize().scale(3);
+        for (Vec3 side : List.of(away, new Vec3(-away.z, 0, away.x), new Vec3(away.z, 0, -away.x))) {
+            BlockPos s = TeleportUtils.nearestEtherwarpable(BlockPos.containing(mob.position().add(side)).below());
+            Vec3 feet = s == null ? null : new Vec3(s.getX() + 0.5, s.getY() + 1.0, s.getZ() + 0.5);
+            if (feet != null && (from == null || feet.distanceTo(from) >= KNOWN_THERE)
+                    && WeaponReach.hyperionHits(feet, mob.getBoundingBox())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** On the way to {@code stand} for mob {@code id}: it, and any other such mob a cast from there reaches, is a target again. */
+    private static void tryAgainFrom(Minecraft client, BlockPos stand, int id) {
+        Vec3 feet = new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5);
+        noReaction.replaceAll((other, tried) -> {
+            Entity e = tried ? null : client.level.getEntity(other);
+            if (e == null || other != id && !WeaponReach.hyperionHits(feet, e.getBoundingBox())) {
+                return tried;
+            }
+            GhostMobs.tryAgain(e);
+            return true;
+        });
+    }
 
     /**
      * Takes the next roam spot: of the room's spots (one per quadrant of each of its tiles,
@@ -3985,7 +4063,7 @@ public final class AutoClearFeature {
         int freed = 0;
         for (java.util.Iterator<Integer> it = skippedMobs.iterator(); it.hasNext(); ) {
             Entity e = client.level.getEntity(it.next());
-            if (e != null && e.isAlive() && inRoom(layout, room, e)) {
+            if (alive(e) && inRoom(layout, room, e)) {
                 it.remove();
                 freed++;
             }
@@ -4010,8 +4088,9 @@ public final class AutoClearFeature {
         for (Known k : byDistance) {
             Vec3 p = k.pos();
             AABB box = new AABB(p.x - 0.3, p.y, p.z - 0.3, p.x + 0.3, p.y + 1.95, p.z + 0.3);
-            BlockPos stand = WeaponReach.standSpot(client.level, player, box, weapon);
-            if (stand == null) {
+            Entity unmoved = k.lostId() == NO_REACTION ? client.level.getEntity(k.taglessId()) : null;
+            BlockPos stand = unmoved != null ? otherSide(unmoved) : WeaponReach.standSpot(client.level, player, box, weapon);
+            if (stand == null && unmoved == null) {
                 stand = TeleportUtils.nearestEtherwarpable(BlockPos.containing(p));
             }
             double d = stand == null ? 0.0
@@ -4022,6 +4101,9 @@ public final class AutoClearFeature {
                 }
                 if (k.lostId() == TAGLESS) {
                     taglessGone.add(k.taglessId());   // still alive and loaded: kept, only not gone for again
+                }
+                if (unmoved != null) {
+                    noReaction.put(k.taglessId(), true);
                 }
                 if (k.lostId() >= 0) {
                     seenMobs.remove(k.lostId());
@@ -4059,6 +4141,8 @@ public final class AutoClearFeature {
                 spotsSeen.add(p);   // reached once is looked at once
             } else if (k.lostId() == TAGLESS) {
                 taglessGone.add(k.taglessId());
+            } else if (unmoved != null) {
+                tryAgainFrom(client, spot, k.taglessId());
             }
             roamLookedFrom.add(new Vec3(spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5));
             int freed = freeSkipped(client, layout, room);
@@ -5450,7 +5534,7 @@ public final class AutoClearFeature {
             var entry = it.next();
             Flight f = entry.getValue();
             Entity e = client.level.getEntity(entry.getKey());
-            if (e == null || !e.isAlive()) {
+            if (!alive(e)) {
                 it.remove();   // died (counted by mobDied) or left the view (remembered by observeMobs)
                 continue;
             }
@@ -5554,7 +5638,7 @@ public final class AutoClearFeature {
     private static String doomedIn(Minecraft client, DungeonLayout layout, int room) {
         for (var entry : doomed.entrySet()) {
             Entity e = client.level.getEntity(entry.getKey());
-            if (e != null && e.isAlive() && inRoom(layout, room, e)) {
+            if (alive(e) && inRoom(layout, room, e)) {
                 return entry.getValue().name();
             }
         }
@@ -6150,7 +6234,7 @@ public final class AutoClearFeature {
         }
         if (walkForMob) {
             Entity target = targetId < 0 ? null : client.level.getEntity(targetId);
-            if (target == null || !target.isAlive()) {
+            if (!alive(target)) {
                 endWalk("the mob is gone");
                 phase = Phase.IDLE;
                 planKey = Long.MIN_VALUE;
@@ -7508,7 +7592,7 @@ public final class AutoClearFeature {
             return;
         }
         boolean occupied = !client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                new AABB(s, s).inflate(3.0), e -> e != player && e.isAlive()
+                new AABB(s, s).inflate(3.0), e -> e != player && alive(e)
                         && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand)).isEmpty();
         long now = ClearExecutor.clientTick();
         long[] t = spotEmptySince.get(s);
@@ -7542,7 +7626,7 @@ public final class AutoClearFeature {
             if (boxes.size() == 64) {
                 break;
             }
-            if (m.isAlive() && !com.killer560.hub.mobesp.GhostMobs.hidden(m)) {
+            if (alive(m)) {
                 if (m == target) {
                     must = boxes.size();
                 }
@@ -8552,7 +8636,7 @@ public final class AutoClearFeature {
             }
             for (int id : ids) {
                 Entity e = client.level.getEntity(id);
-                if (e != null && e.isAlive() && !WeaponReach.hyperionHits(feet, e.getBoundingBox())) {
+                if (alive(e) && !WeaponReach.hyperionHits(feet, e.getBoundingBox())) {
                     return false;
                 }
             }

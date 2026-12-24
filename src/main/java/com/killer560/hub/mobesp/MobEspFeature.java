@@ -598,8 +598,8 @@ public final class MobEspFeature {
     private static final com.killer560.hub.util.BoxBatch LINE_WALLS = new com.killer560.hub.util.BoxBatch();
 
     /**
-     * Every starred mob the client can see right now, whatever the ESP's own settings, range or room scope say: Auto
-     * Clear's target list. Client thread.
+     * Every starred mob the client can see right now, whatever the ESP's own settings, range or room scope say, dead bodies
+     * left standing ({@link GhostMobs#dead}) excepted: Auto Clear's target list. Client thread.
      */
     public static List<Entity> starredMobs(Minecraft client) { return starredMobs(client, null); }
 
@@ -627,7 +627,7 @@ public final class MobEspFeature {
             } else if (entity instanceof Player p && isMiniboss(client, p)) {
                 mob = p;
             }
-            if (mob != null && mob.isAlive() && !mob.isRemoved() && !GhostMobs.hidden(mob) && seen.add(mob.getId())) {
+            if (mob != null && mob.isAlive() && !mob.isRemoved() && !GhostMobs.dead(mob) && seen.add(mob.getId())) {
                 out.add(mob);
             }
             if (mob != null && tag != null && tags != null) {
@@ -814,9 +814,27 @@ public final class MobEspFeature {
      * right after it (a Withermancer's three ids on), so that mob is plain and never the body of a starred tag beside it.
      */
     static boolean hasPlainTag(Minecraft client, Entity mob) {
+        ArmorStand tag = tagAfter(client, mob);
+        return tag != null && starredName(tag) == null;
+    }
+
+    private static ArmorStand tagAfter(Minecraft client, Entity mob) {
         return client.level.getEntity(mob.getId() + (mob instanceof WitherSkeleton ? 3 : 1)) instanceof ArmorStand s
-                && starredName(s) == null
-                && s.getCustomName() != null && s.getCustomName().getString().contains(HEART);
+                && s.getCustomName() != null && s.getCustomName().getString().contains(HEART) ? s : null;
+    }
+
+    /** {@code mob}'s own name tag, starred or plain, or null: the one spawned right after it, else the starred one matched to it. */
+    static ArmorStand ownTag(Minecraft client, Entity mob) {
+        ArmorStand tag = tagAfter(client, mob);
+        if (tag != null) {
+            return tag;
+        }
+        for (Map.Entry<Integer, Integer> m : standToMob.entrySet()) {
+            if (m.getValue() == mob.getId() && client.level.getEntity(m.getKey()) instanceof ArmorStand s) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** Only real living, non-bat, non-wither entities (never a dropped item, projectile or you) count as a star mob. */
@@ -934,7 +952,7 @@ public final class MobEspFeature {
         starred.clear();
         for (Integer id : KNOWN_STARRED) {
             Entity e = client.level.getEntity(id);
-            if (e != null && e.isAlive() && !e.isRemoved()) {
+            if (e != null && e.isAlive() && !e.isRemoved() && !GhostMobs.dead(e)) {
                 starred.add(e);
             }
         }

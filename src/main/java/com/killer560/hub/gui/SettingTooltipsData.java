@@ -465,7 +465,7 @@ final class SettingTooltipsData {
         d.put("blood mobs", "Highlights the Watcher's blood mobs (red by default) for as long as they live, even if they walk out of the Blood Room.");
         d.put("fel skulls", "Highlights dormant Fel skulls lying by starred mobs (pink by default); once a room's starred mobs and those Fels are dead, its other Fel skulls until the room is cleared.");
         d.put("mimic", "Highlights the Mimic (purple by default) and, before it comes out, the trapped chest it hides in.");
-        d.put("hide ghost mobs", "Hides starred mobs left behind in rooms the dungeon map shows cleared (ones a far teammate killed): not drawn, highlighted or targeted. Back the moment the server updates one.");
+        d.put("hide ghost mobs", "Hides dead mobs that stay standing: one that died as you warped in, one two casts of yours in a row go right through, and starred ones left in a room the map shows cleared. Back the moment the server updates one.");
         d.put("wither bosses", "Cheat build: highlights the F7/M7 wither bosses through walls.");
         d.put("line width", "Thickness of the drawn lines and box outlines.");
         d.put("box style", "How this card's boxes are drawn in the world: Outline, Fill, or Fill + Outline. Left click forward, right click back.");

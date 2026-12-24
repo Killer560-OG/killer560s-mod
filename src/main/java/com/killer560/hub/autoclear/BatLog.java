@@ -4,6 +4,7 @@ import com.killer560.hub.compat.McPackets;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.mobesp.GhostMobs;
 import com.killer560.hub.mobesp.MobEspFeature;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
@@ -55,6 +56,8 @@ public final class BatLog {
     static final double STRAIGHT_BLOCKS = 0.75;
     /** A straight flight whose line is within this many degrees of the launch look flew along the look. */
     static final double ALONG_DEG = 5.0;
+
+    private static final String WENT_OFF = "removed (it went off)";
 
     /** A position the server sent for a bat, and the client tick it was first seen. */
     record Sample(long tick, Vec3 pos) {
@@ -272,7 +275,8 @@ public final class BatLog {
         for (int pass = 0; pass < 2 && best == null; pass++) {
             Iterable<Entity> pool = pass == 0 ? starred
                     : client.level.getEntities(player, new AABB(eye, eye).inflate(TARGET_RANGE),
-                    e -> e instanceof LivingEntity && !(e instanceof ArmorStand) && !(e instanceof Bat) && e.isAlive());
+                    e -> e instanceof LivingEntity && !(e instanceof ArmorStand) && !(e instanceof Bat) && e.isAlive()
+                            && !(com.killer560.hub.modules.Modules.installed("mobesp") && GhostMobs.dead(e)));
             for (Entity e : pool) {
                 Vec3 c = e.getBoundingBox().getCenter();
                 if (c.distanceTo(eye) > TARGET_RANGE) {
@@ -348,7 +352,7 @@ public final class BatLog {
         }
         Entity e = client.level.getEntity(s.batId);
         if (e == null || e.isRemoved() || !e.isAlive()) {
-            end(s, now, s.last, "removed (it went off)");
+            end(s, now, s.last, WENT_OFF);
             return false;
         }
         if (since > MAX_FLIGHT_TICKS) {
@@ -457,6 +461,9 @@ public final class BatLog {
     }
 
     private static void result(Minecraft client, Shot s) {
+        if (WENT_OFF.equals(s.how) && com.killer560.hub.modules.Modules.installed("mobesp")) {
+            GhostMobs.batWentOff(s.last);
+        }
         Entity target = s.targetId < 0 ? null : client.level.getEntity(s.targetId);
         s.targetGone = s.targetId >= 0 && (target == null || target.isRemoved() || !target.isAlive());
         s.healthAfter = target instanceof LivingEntity l && !s.targetGone ? l.getHealth() : (s.targetGone ? 0f : Float.NaN);

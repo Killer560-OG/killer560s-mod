@@ -382,7 +382,8 @@ public final class HideWhenLow {
     }
 
     private static boolean mobNear(Minecraft client, LocalPlayer p) {
-        return !client.level.getEntitiesOfClass(Monster.class, p.getBoundingBox().inflate(BLAST), m -> m.isAlive()).isEmpty();
+        return !client.level.getEntitiesOfClass(Monster.class, p.getBoundingBox().inflate(BLAST),
+                m -> m.isAlive() && !com.killer560.hub.mobesp.GhostMobs.dead(m)).isEmpty();
     }
 
     /** The sneak up, the look and the slot he held back (the slot on a tick no use of this one went out in). */

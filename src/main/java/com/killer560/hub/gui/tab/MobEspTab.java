@@ -143,7 +143,7 @@ public class MobEspTab extends BaseTab {
                 null, contentX, y, colW, 18));
         y += 22;
         }
-        // A mob a far teammate killed stays on screen ("ghost mobs"); its own switch (GhostMobs).
+        // A mob whose death the server never told this client about stays on screen; its own switch (GhostMobs).
         widgets.add(onOffButton("Hide Ghost Mobs", cfg::isHideGhostMobs, cfg::setHideGhostMobs, cfg::save,
                 null, contentX, y, colW, 18));
         y += 28;

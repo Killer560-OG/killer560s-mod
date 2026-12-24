@@ -48,10 +48,15 @@ public final class CryptMobs {
         return name.length() <= 48 && TAG.matcher(name).matches();
     }
 
+    /** A body left standing after its mob died ({@code mobesp.GhostMobs}). */
+    static boolean deadBody(Entity e) {
+        return com.killer560.hub.modules.Modules.installed("mobesp") && com.killer560.hub.mobesp.GhostMobs.dead(e);
+    }
+
     /** A living mob that can be a crypt's undead at all: not an armor stand, bat, him, or a real player. */
     private static boolean candidate(Minecraft client, Entity e) {
         if (!(e instanceof LivingEntity l) || e instanceof ArmorStand || e instanceof Bat || e == client.player || !l.isAlive() || l.isRemoved() || l.isDeadOrDying()
-                || com.killer560.hub.modules.Modules.installed("mobesp") && com.killer560.hub.mobesp.GhostMobs.hidden(e)) {
+                || deadBody(e)) {
             return false;
         }
         // Hypixel's NPC-style mobs are players too, but with no person's id.

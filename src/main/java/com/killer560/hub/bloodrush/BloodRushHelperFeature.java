@@ -520,10 +520,12 @@ public final class BloodRushHelperFeature {
                 continue; // a mob the scan finds is alive and not removed, so the test below passes it over as before
             }
             Entity e = m.entity;
-            if (e.isRemoved() || !e.isAlive()) {
+            boolean died = !e.isAlive() || com.killer560.hub.modules.Modules.installed("mobesp")
+                    && com.killer560.hub.mobesp.GhostMobs.dead(e);
+            if (e.isRemoved() || died) {
                 double d = Math.hypot(me.x - e.getX(), me.z - e.getZ());
                 boolean withTag = m.tagGoneAt >= 0 && clock - m.tagGoneAt <= 2;
-                if (!e.isAlive() || d < DIES_ALONE || (d < DIES_WITH_TAG && withTag)) {
+                if (died || d < DIES_ALONE || (d < DIES_WITH_TAG && withTag)) {
                     m.dead = true;
                 }
                 m.entity = null;

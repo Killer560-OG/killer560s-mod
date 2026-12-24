@@ -221,9 +221,14 @@ final class LuckKills {
         refreshName(mc, e, t);
     }
 
+    /** A body left standing after its mob died ({@code mobesp.GhostMobs}). */
+    private static boolean deadBody(Entity e) {
+        return com.killer560.hub.modules.Modules.installed("mobesp") && com.killer560.hub.mobesp.GhostMobs.dead(e);
+    }
+
     /** Hypixel's player-model mobs (Shadow Assassin, Lost Adventurer, minibosses) are mobs; real players are not. */
     private static boolean mobLike(Entity e) {
-        return e instanceof LivingEntity && !(e instanceof ArmorStand) && !PlayerKind.isRealPlayer(e);
+        return e instanceof LivingEntity && !(e instanceof ArmorStand) && !PlayerKind.isRealPlayer(e) && !deadBody(e);
     }
 
     private static void markNearest(Minecraft mc, int n, double range) {
@@ -313,7 +318,7 @@ final class LuckKills {
             }
             t.pos = e.position();
             refreshName(mc, e, t);
-            if ((e instanceof LivingEntity le && le.isDeadOrDying()) || t.zeroTag) {
+            if ((e instanceof LivingEntity le && le.isDeadOrDying()) || t.zeroTag || deadBody(e)) {
                 kill(mc, t, t.zeroTag ? "nametag read 0 health" : "died");
                 it.remove();
                 continue;

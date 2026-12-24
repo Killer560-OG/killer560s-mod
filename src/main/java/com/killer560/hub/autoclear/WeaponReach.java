@@ -284,7 +284,9 @@ public final class WeaponReach {
         Vec3 impact = air ? null : stop;
         double best = eye.distanceToSqr(stop);
         for (Entity e : level.getEntities(player, new AABB(eye, stop).inflate(1.0),
-                e -> e instanceof LivingEntity && !(e instanceof ArmorStand) && e.isAlive())) {
+                e -> e instanceof LivingEntity && !(e instanceof ArmorStand) && e.isAlive()
+                        && !(com.killer560.hub.modules.Modules.installed("mobesp")
+                        && com.killer560.hub.mobesp.GhostMobs.dead(e)))) {
             java.util.Optional<Vec3> hit = e.getBoundingBox().clip(eye, stop);
             if (hit.isPresent() && eye.distanceToSqr(hit.get()) < best) {
                 best = eye.distanceToSqr(hit.get());

@@ -462,7 +462,8 @@ public final class InstaClearTracker {
                 continue;
             }
             int id = stand.getId();
-            if (ZERO_HEALTH.matcher(name).find()) {
+            if (ZERO_HEALTH.matcher(name).find() || com.killer560.hub.modules.Modules.installed("mobesp")
+                    && com.killer560.hub.mobesp.GhostMobs.dead(stand)) {
                 if (inside && p.standsSeen.contains(id)) {
                     p.killed.add(id);
                 }

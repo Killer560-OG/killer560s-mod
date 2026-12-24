@@ -6216,7 +6216,7 @@ public final class RouteExecutor {
     /** A crypt mob the node tracked is dead or no longer in his world. */
     private static boolean cryptMobGone(Minecraft client, int id) {
         Entity e = client.level == null ? null : client.level.getEntity(id);
-        return !(e instanceof net.minecraft.world.entity.LivingEntity l) || l.isRemoved() || l.isDeadOrDying();
+        return !(e instanceof net.minecraft.world.entity.LivingEntity l) || l.isRemoved() || l.isDeadOrDying() || CryptMobs.deadBody(e);
     }
 
     /** The tracked crypt mob still owed a use (alive, under its uses, its bat can reach it), else null. */

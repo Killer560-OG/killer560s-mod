@@ -1,6 +1,7 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.mobesp.GhostMobs;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModLog;
@@ -114,7 +115,7 @@ public final class DefendMelee {
         Entity best = null;
         double bestD = REACH * REACH;
         for (Player e : client.level.players()) {
-            if (e != p && e.isAlive() && SA.equals(e.getName().getString())) {
+            if (e != p && e.isAlive() && !GhostMobs.dead(e) && SA.equals(e.getName().getString())) {
                 double d = boxDistSq(p, e.getBoundingBox());
                 if (d <= bestD) {
                     bestD = d;
@@ -217,7 +218,7 @@ public final class DefendMelee {
 
     /** A dungeon mob: a hostile mob, or a player-model miniboss (never a teammate, an NPC or a stand). */
     private static boolean mob(LocalPlayer p, LivingEntity e) {
-        if (e == p || !e.isAlive() || e instanceof ArmorStand) return false;
+        if (e == p || !e.isAlive() || e instanceof ArmorStand || GhostMobs.dead(e)) return false;
         return e instanceof Player pl ? com.killer560.hub.mobesp.MobEspFeature.isMinibossName(pl.getName().getString())
                 : e instanceof Enemy;
     }

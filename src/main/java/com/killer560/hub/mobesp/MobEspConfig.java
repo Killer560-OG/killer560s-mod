@@ -76,7 +76,7 @@ public final class MobEspConfig {
     /** Mimic highlight. */
     private boolean mimic = false;
     private int mimicColor = DEFAULT_MIMIC_COLOR;
-    /** Hide Ghost Mobs: mobs the server stopped updating are not drawn, highlighted or targeted ({@link GhostMobs}). Works with every highlight off. */
+    /** Hide Ghost Mobs: bodies left standing after their mob died are not drawn or highlighted ({@link GhostMobs}). Works with every highlight off. */
     private boolean hideGhostMobs = false;
     private boolean streamSafe = false;
     /** Cheat build only (was Cheat Utils' Wither ESP) - see {@link #isWithersEnabled()}. */
