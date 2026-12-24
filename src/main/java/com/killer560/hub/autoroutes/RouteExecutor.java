@@ -2315,6 +2315,28 @@ public final class RouteExecutor {
         RouteRotation.follow(walkHoldYaw, player.getXRot());
     }
 
+    /**
+     * In the node's ring, or put right over it by a warp: a landing is a whole block and 0.05 up, so over a node on a slab or a
+     * hopper he falls for 4 ticks before he is in its ring. A warp is aimed from where he is and needs none of them.
+     */
+    private static boolean landedIn(RouteNode node, net.minecraft.world.phys.AABB box) {
+        Vec3 at = RouteCoords.toReal(frame, node.relativePos());
+        if (node.contains(frame, at, AutoRoutesConfig.getInstance().getHeight(), box)) {
+            return true;
+        }
+        Vec3 feet = box.getBottomCenter();
+        if (feet.y <= at.y || feet.y > Math.ceil(at.y - 1.0E-3) + LANDING_LIFT + 1.0E-3
+                || !BlockPos.containing(at.x, 0.0, at.z).equals(BlockPos.containing(feet.x, 0.0, feet.z))) {
+            return false;
+        }
+        for (RouteNode n : stackFor(node)) {
+            if (n.type != RouteNode.Type.PATH || route.isPathSource(n)) {
+                return n.type == RouteNode.Type.PATH || n.type == RouteNode.Type.ETHERWARP;
+            }
+        }
+        return true; // a path's end alone does nothing
+    }
+
     /** The node a route-made teleport landed the player in: the next node in order if it is that one, else the first
      *  in path order he is inside - never {@code from}, the node that warped him, nor anything stacked on its tile
      *  (a warp onto its own tile would otherwise fire that stack in place forever). */
@@ -2322,7 +2344,7 @@ public final class RouteExecutor {
         net.minecraft.world.phys.AABB box = player.getBoundingBox();
         if (nextNode < ordered.size()) {
             RouteNode next = ordered.get(nextNode);
-            if (next != from && !next.sameTile(from) && !givenUpNode(next) && next.contains(frame, RouteCoords.toReal(frame, next.relativePos()), cfg.getHeight(), box)) {
+            if (next != from && !next.sameTile(from) && !givenUpNode(next) && landedIn(next, box)) {
                 return next;
             }
         }
@@ -4456,8 +4478,8 @@ public final class RouteExecutor {
         } else {
             RouteNode next = node.type == RouteNode.Type.ETHERWARP && hopIndex < 0 && zpFeet == null && inFlight.isEmpty()
                     ? bareEtherwarpNext(node) : null;
-            if (next == null || !next.hasLanding || !next.contains(frame, RouteCoords.toReal(frame, next.relativePos()),
-                    AutoRoutesConfig.getInstance().getHeight(), player.getBoundingBox().move(target.subtract(player.position())))) {
+            if (next == null || !next.hasLanding
+                    || !landedIn(next, player.getBoundingBox().move(target.subtract(player.position())))) {
                 return;
             }
             yaw = RouteCoords.toRealYaw(frame, next.yaw);

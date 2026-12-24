@@ -7352,7 +7352,7 @@ public final class AutoClearFeature {
     }
 
     private static void holdUse(Minecraft client) {
-        client.options.keyUse.setDown(true);
+        com.killer560.hub.util.HeldKeys.press(client.options.keyUse, true);
         useHeld = true;
     }
 
@@ -7389,9 +7389,7 @@ public final class AutoClearFeature {
      */
     private static void pressUse(Minecraft client) {
         useHeld = true;
-        if (client.options.keyUse.isDown()) {
-            client.options.keyUse.setDown(false);
-        }
+        com.killer560.hub.util.HeldKeys.press(client.options.keyUse, false);
         long now = ClearExecutor.clientTick();
         LocalPlayer p = client.player;
         boolean sceptre = p != null
@@ -7407,7 +7405,7 @@ public final class AutoClearFeature {
             // the accessor did not apply: hold as before
         }
         if (key == null || key.equals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN)) {
-            client.options.keyUse.setDown(true);
+            com.killer560.hub.util.HeldKeys.press(client.options.keyUse, true);
             return;
         }
         KeyMapping.click(key);
@@ -7440,7 +7438,7 @@ public final class AutoClearFeature {
         }
         useHeld = false;
         if (client != null) {
-            client.options.keyUse.setDown(false);
+            com.killer560.hub.util.HeldKeys.press(client.options.keyUse, false);
         }
     }
 

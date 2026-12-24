@@ -107,6 +107,10 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   treats a vine as blocking the feet. A new pass-through block goes in `TeleportUtils.buildFlags` only (testkit
   1125-ew-dripleaf-stem).
 
+- **A landing on a slab or hopper is over its node, not in it**: the server puts him a whole block and 0.05 up, so the node on the low
+  surface waited 4 ticks for the fall. `RouteExecutor.landedIn` counts that landing as in the node when a warp fires first there (it is
+  aimed again from where he is, and with no line from up there `stepOntoWarpSpot` waits for the fall); booms, pearls and the rest still
+  fire from the node's own height. Testkit 96-ar-1223-lowblock, 62-argrim-1223-lowblock.
 - **An etherwarp node's recorded look is right from the node's own spot and nowhere else** (his Museum #10 armed 0.6 off
   center and 0.27 up mid-jump, fired the recorded look, landed a block wide of #11). The ring is up to 0.8 wide either
   side, and only a height difference used to trigger the re-aim. `RouteExecutor.reaimIfMoved` re-aims at the recorded

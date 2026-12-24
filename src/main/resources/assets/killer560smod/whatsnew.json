@@ -18,7 +18,8 @@
      "Dungeons Autopilot plans a room's secrets at the time your own route there really takes (its last 9 whole runs, starting over when you edit the route), so a route that was stopped early or a slow clear no longer throws the order off. A route it runs no longer stands up to 10 s at a node for a secret bat too far away to count",
      "Dungeons Autopilot: Leave Puzzle Waits no longer stands at Water Board's locked chest while the last water runs: it goes on with the run, comes back for the chest, and the room order puts Water Board where that wait is best filled. Secret Aura opens Water Board's chest as soon as it unlocks when you pull the levers yourself (it never did)",
      "Dungeons Autopilot: Solo 300 with Skip Unnecessary Secrets on plans the whole floor from the start, takes the secrets it needs from a room before it leaves that room, and leaves the trap room undone when a few more secrets are quicker",
-     "Auto Routes: crypt and bat nodes with the Hyperion now act in the very tick they start and go on the moment the server reports the kill, about two seconds faster over a run and without spending mana on extra Wither Impacts. Dungeon Sim: the tab list refreshes once a second, as on Hypixel."
+     "Auto Routes: crypt and bat nodes with the Hyperion now act in the very tick they start and go on the moment the server reports the kill, about two seconds faster over a run and without spending mana on extra Wither Impacts. Dungeon Sim: the tab list refreshes once a second, as on Hypixel.",
+     "Auto Routes: the etherwarp or path after a path that ends on a slab or hopper goes the moment you land over it instead of after the fall onto it, four ticks sooner. Auto Clear no longer leaves the use key held when the game's Use Item option is on Toggle."
     ]
    }
   ]
