@@ -143,8 +143,8 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   entity on the line, and the node's sceptre bat in flight is one, so the mob it had just shot read "out of reach" for a
   tick and the node turned to the next mob between a mob's two uses (96-ar-1015-cryptaim "2 mobs": 14, 13, 14).
   `cryptMobOwed` traces blocks only (crypt-aim-2-1016): A, A, B, B, C, C. Crypt mobs are told by Hypixel's whole name tag
-  (`autoroutes/CryptMobs.TAG`, "Crypt Undead" or "Prince" with its health), never by "appeared near me", since entering a
-  room brings every mob into tracking range at once.
+  (`autoroutes/CryptMobs.TAG`, `Crypt Undead 512.6k❤` or a prince with his first name and full health, `Prince Alexander
+  60,000❤`), never by "appeared near me", since entering a room brings every mob into tracking range at once.
 - **A boom node stores only a look, and the look was cast from the live eye.** With the previous warp's sneak still held
   (0.35 lower) a shallow look met the floor a block short of the block it was recorded on, and Hypixel blows only what is
   within 3 of the dug block: his Museum #11 (27 degrees down) dug -167, 68, -163 and changed nothing; fired standing it dug

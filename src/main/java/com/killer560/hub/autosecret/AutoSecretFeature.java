@@ -3571,6 +3571,7 @@ public final class AutoSecretFeature {
 
     /** One decision as Dungeon Autopilot: a known insta clear first (Auto Secret's), then whatever {@link Autopilot} says. */
     private static void decidePilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist, int here) {
+        Autopilot.holdTombs();
         if (!rushFirst(layout) && decideTttGap(layout, dist)) {
             Autopilot.setHud(status, gapPuzzle + " gap");
             return;
@@ -4003,7 +4004,8 @@ public final class AutoSecretFeature {
             arrived(Trip.CLEAR);
             return;
         }
-        if (away != null && com.killer560.hub.autoclear.AutoClearFeature.hasSpawnSpots(layout, r.room())) {
+        // A tomb step goes by the map trip: from afar Auto Clear only answers that a cleared room is cleared.
+        if (away != null && !AutoClearFeature.princeGoing(r.name()) && AutoClearFeature.hasSpawnSpots(layout, r.room())) {
             // Not arrived(): he is nowhere yet, so this room's failed trips and the last arrival stand.
             clearFromAfar = r.name();
             trip = Trip.CLEAR;

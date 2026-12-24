@@ -28,6 +28,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -170,12 +171,12 @@ public final class AutoClearFeature {
 
     private static void resolveWeapon(LocalPlayer player, boolean now) {
         // A prince is killed with his Crypt Weapon setting (cryptlast-1203), whatever the clear's own weapon is.
-        AutoClearConfig.Weapon set = princeHunt
+        AutoClearConfig.Weapon set = tombOpen()
                 ? AutoClearConfig.Weapon.valueOf(com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().getCryptWeapon().name())
                 : AutoClearConfig.getInstance().getWeapon();
         if (set != AutoClearConfig.Weapon.BOTH) {
             if (weaponNow != set) {
-                LOGGER.info("[AutoClear] weapon {}{}", set.label(), princeHunt ? " (the Crypt Weapon setting, for the prince)" : "");
+                LOGGER.info("[AutoClear] weapon {}{}", set.label(), tombOpen() ? " (the Crypt Weapon setting, for the prince)" : "");
                 coverKey = null;   // stand blocks are by the weapon's reach
                 planKey = Long.MIN_VALUE;
             }
@@ -961,7 +962,9 @@ public final class AutoClearFeature {
         resetRoam();
         midasFor = null;
         princeFor = null;
-        princeTried.clear();
+        if (singleRoom == null) {
+            princeTried.clear();   // a room handed over is one visit of a run: its tombs keep their one try
+        }
         seenMobs.clear();
         edgeLogged.clear();
         doomed.clear();
@@ -3674,6 +3677,9 @@ public final class AutoClearFeature {
     }
 
     private static boolean inRoom(DungeonLayout layout, int room, Entity mob) {
+        if (tombOpen() && tombMobIds.contains(mob.getId())) {
+            return princeFor.equals(layout.name(room));   // also out of a tomb beside a room already cleared
+        }
         String home = homeRooms.get(mob.getId());
         if (home != null && homeable(layout, AutoClearTargets.roomByName(layout, home))) {
             return home.equals(layout.name(room));
@@ -4267,7 +4273,9 @@ public final class AutoClearFeature {
     private static boolean midasOpened = false;
     private static int midasBooms = 0;
     /** Etherwarp trips and ticks spent on the tomb or altar in hand: both capped, so no step can repeat with no progress. */
-    private static int tombTrips = 0, tombTicks = 0;
+    private static int tombTicks = 0;
+    /** The blocks those trips went to: one that failed, or gave no face to tap, is not gone to again. */
+    private static final Set<BlockPos> tombTrips = new HashSet<>();
     private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600;
     /** Ticks since the last Superboom on the altar while its answer is awaited, else -1. */
     private static int midasWait = -1;
@@ -4293,7 +4301,7 @@ public final class AutoClearFeature {
             midasSaidNone = false;
             midasOpened = false;
             midasBooms = 0;
-            tombTrips = 0;
+            tombTrips.clear();
             tombTicks = 0;
             midasWait = -1;
         }
@@ -4397,7 +4405,7 @@ public final class AutoClearFeature {
                 }
                 for (int dy = -4; dy <= 1; dy++) {
                     BlockPos pos = new BlockPos(x, y + dy, z);
-                    if (!TeleportUtils.landable(pos) || pos.equals(player.blockPosition().below())) {
+                    if (!TeleportUtils.landable(pos) || pos.equals(player.blockPosition().below()) || tombTrips.contains(pos)) {
                         continue;   // never the block he stands on: his real eye found no face from here
                     }
                     Vec3 eye = new Vec3(x + 0.5, pos.getY() + 1.0 + com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING,
@@ -4474,10 +4482,11 @@ public final class AutoClearFeature {
                 fail.accept("no block to Superboom " + what + " from");
                 return true;
             }
-            if (++tombTrips > TOMB_MAX_TRIPS) {
+            if (tombTrips.size() == TOMB_MAX_TRIPS) {
                 fail.accept("no etherwarp spot reached " + what + " in " + TOMB_MAX_TRIPS + " trips");
                 return true;
             }
+            tombTrips.add(spot);
             action = "etherwarp to " + what;
             startTrip(client, player, () -> {
                 ClearExecutor.etherPath(spot, null);
@@ -4538,8 +4547,10 @@ public final class AutoClearFeature {
 
     /** How far outside the room's tiles a tomb still counts as beside it. */
     static final int PRINCE_BESIDE = 8;
-    /** Ticks (plus server lag) the prince gets to appear after its tomb opened. */
-    static final int PRINCE_SPAWN_TICKS = 30;
+    /** Ticks (plus server lag) the tomb's mob gets to appear: Hypixel sends it 0 to 3 ticks after the blast. */
+    static final int PRINCE_SPAWN_TICKS = 6;
+    /** How much older than the opening the tomb's mob may read: the blast is seen a tick or two after it. */
+    private static final int TOMB_MOB_AGE = 3;
     private static String princeFor = null;
     private static boolean princeDone = true;
     private static boolean princeHunt = false;
@@ -4547,12 +4558,17 @@ public final class AutoClearFeature {
     private static long princeOpenedAt = 0L;
     private static long princeLag = 0L;
     private static BlockPos princeAnchor = null;
-    /** Tombs given a step this run (one try each); cleared when a run starts. */
+    /** Where the opened tomb's mob comes out, and the ids of those that did: one blast can open two crypts. */
+    private static AABB tombBox = null;
+    private static final Set<Integer> tombMobIds = new HashSet<>();
+    /** Tombs a step is finished with, opened or not: no visit tries one again, also from the next room beside it. For the run. */
     private static final Set<Long> princeTried = new HashSet<>();
     /** Dungeons Autopilot Solo (cryptlast-1203): the prince's tomb waits until nothing else can add score. */
     private static boolean princeLast = false;
-    /** Rooms whose standing prince tomb was left for the last phase (bounded: one per room of the floor). */
-    private static final Set<String> princeLater = new java.util.LinkedHashSet<>();
+    /** The wanted tombs (anchor, type) standing in or beside the room the step looked at, and those of each room left for the last phase. */
+    private static java.util.Map<Long, com.killer560.hub.secretwaypoints.CryptScanner.Type> tombsHere = java.util.Map.of();
+    private static final java.util.Map<String, java.util.Map<Long, com.killer560.hub.secretwaypoints.CryptScanner.Type>> princeLater =
+            new java.util.HashMap<>();
     /** The room the last phase is on its way to for its prince: it is walked into, not handed over from next door. */
     private static String princeGoing = null;
 
@@ -4564,6 +4580,7 @@ public final class AutoClearFeature {
     public static void princeReset() {
         princeLast = false;
         princeLater.clear();
+        princeTried.clear();
         princeGoing = null;
     }
 
@@ -4572,9 +4589,29 @@ public final class AutoClearFeature {
         princeLast = on;
     }
 
-    /** Whether {@code room}'s prince tomb or crypt was left for last. */
+    /** Whether a tomb left for last in {@code room} still adds score and is untried (a room next door may have taken it), and he has a Superboom for it. */
     public static boolean princeLaterHas(String room) {
-        return princeLater.contains(room);
+        return princeLater.getOrDefault(room, java.util.Map.of()).entrySet().stream()
+                .anyMatch(t -> tombWanted(t.getValue()) && !princeTried.contains(t.getKey()))
+                && com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(Minecraft.getInstance().player) >= 0;
+    }
+
+    /** Whether the step is finished with the tomb at {@code anchor}, opened or not. */
+    public static boolean tombTried(BlockPos anchor) {
+        return princeTried.contains(anchor.asLong());
+    }
+
+    /** Whether this room's tomb has been opened and its mob is not dead yet. */
+    private static boolean tombOpen() {
+        return princeHunt && roomName != null && roomName.equals(princeFor);
+    }
+
+    /** The step is finished with its tomb; a second one of the room stays noted for the last phase. */
+    private static void tombDone() {
+        princeHunt = false;
+        princeDone = true;
+        princeTried.add(princeAnchor.asLong());
+        princeLater.put(roomName, tombsHere);
     }
 
     /** The last phase goes to {@code room} for its prince: the next visit looks at the tomb again and opens it. */
@@ -4619,15 +4656,31 @@ public final class AutoClearFeature {
     /** The starred mobs, plus the prince while its tomb has been opened by this step (it carries no star). */
     private static List<Entity> starredAndPrince(Minecraft client, java.util.Map<Integer, String> tags) {
         List<Entity> out = MobEspFeature.starredMobs(client, tags);
-        if (princeHunt && client.player != null) {
-            for (Entity p : tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
-                    ? com.killer560.hub.autoroutes.CryptMobs.princeNear(client, client.player, 64)
-                    : com.killer560.hub.autoroutes.CryptMobs.cryptNear(client, client.player, 64)) {
+        if (tombOpen() && client.player != null) {
+            for (Entity p : tombMobs(client, client.player)) {
                 if (!out.contains(p)) {
                     out.add(p);
                     homeRooms.putIfAbsent(p.getId(), roomName);
                     princeSeen = true;
                 }
+            }
+        }
+        return out;
+    }
+
+    /** The living mobs of the opened tomb: those a prince's or crypt undead's tag names, and those that came out of it. */
+    private static List<LivingEntity> tombMobs(Minecraft client, LocalPlayer player) {
+        List<LivingEntity> out = tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
+                ? com.killer560.hub.autoroutes.CryptMobs.princeNear(client, player, 64)
+                : com.killer560.hub.autoroutes.CryptMobs.cryptNear(client, player, 64);
+        for (LivingEntity came : com.killer560.hub.autoroutes.CryptMobs.outOfTomb(client, tombBox,
+                ClearExecutor.clientTick() - princeOpenedAt + TOMB_MOB_AGE)) {
+            tombMobIds.add(came.getId());
+        }
+        for (int id : tombMobIds) {
+            LivingEntity own = com.killer560.hub.autoroutes.CryptMobs.living(client, id);
+            if (own != null && !out.contains(own)) {
+                out.add(own);
             }
         }
         return out;
@@ -4653,7 +4706,7 @@ public final class AutoClearFeature {
         princeHunt = false;
         princeSeen = false;
         midasBooms = 0;
-        tombTrips = 0;
+        tombTrips.clear();
         tombTicks = 0;
         midasWait = -1;
         if (!princeNeeded()) {
@@ -4661,6 +4714,7 @@ public final class AutoClearFeature {
         }
         com.killer560.hub.secretwaypoints.CryptScanner.Found best = null;
         double bestSq = Double.MAX_VALUE;
+        tombsHere = new java.util.HashMap<>();
         for (int tile : layout.tiles(room)) {
             int[] b = DungeonModel.roomWorldBounds(tile);
             if (b == null) {
@@ -4671,10 +4725,11 @@ public final class AutoClearFeature {
                 // The prince's tomb first (a standing prince is the rarer point), then the nearest crypt.
                 double sq = client.player.distanceToSqr(f.anchor().getX(), f.anchor().getY(), f.anchor().getZ())
                         + (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? 0 : 1.0e9);
-                if (tombWanted(f.type()) && sq < bestSq && !princeTried.contains(f.anchor().asLong())
+                if (tombWanted(f.type()) && !tombTried(f.anchor())
                         && princeStanding(client, f.type(), f.blocks()) == f.blocks().size()) {
-                    best = f;
-                    bestSq = sq;
+                    tombsHere.put(f.anchor().asLong(), f.type());
+                    best = sq < bestSq ? f : best;
+                    bestSq = Math.min(sq, bestSq);
                 }
             }
         }
@@ -4682,12 +4737,11 @@ public final class AutoClearFeature {
             return;
         }
         if (princeLast) {
-            princeLater.add(roomName);
+            princeLater.put(roomName, tombsHere);
             LOGGER.info("[AutoClear] Prince: tomb at {} in or beside {} - left for last, after every secret route and room",
                     best.anchor().toShortString(), roomName);
             return;
         }
-        princeTried.add(best.anchor().asLong());
         if (com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(client.player) < 0) {
             // Known now: found at the room's last death instead, it cost that tick.
             LOGGER.info("[AutoClear] Prince: no Superboom in the hotbar to open the tomb at {} beside {} - leaving it",
@@ -4726,23 +4780,24 @@ public final class AutoClearFeature {
             return false;
         }
         if (!princeNeeded()) {
+            princeHunt = false;
             princeDone = true;
             return false;
         }
         if (princeHunt) {
-            // The prince is killed, not just seen: it ends only on its death (the score), or with none left in reach.
-            boolean prince = tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE;
-            boolean gone = (prince ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+            // The tomb's own mobs are dead, not just seen. Only one it never told apart ends on the score, or with none in reach.
+            boolean gone = !tombMobIds.isEmpty()
+                    ? tombMobIds.stream().allMatch(id -> com.killer560.hub.autoroutes.CryptMobs.living(client, id) == null)
+                    : (tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
+                    ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
                     : com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) > cryptsAtOpen && cryptsAtOpen >= 0)
-                    || princeSeen && (prince ? com.killer560.hub.autoroutes.CryptMobs.princeNear(client, player, 64)
-                    : com.killer560.hub.autoroutes.CryptMobs.cryptNear(client, player, 64)).isEmpty();
+                    || princeSeen && tombMobs(client, player).isEmpty();
             if (gone
                     || ClearExecutor.clientTick() - princeOpenedAt
                     > PRINCE_SPAWN_TICKS + com.killer560.hub.util.ServerLag.ticksSince(princeLag)) {
                 LOGGER.info("[AutoClear] Prince: {}", princeSeen || gone
                         ? "killed or gone - on with the clear" : "none appeared after its tomb opened - on with the clear");
-                princeHunt = false;
-                princeDone = true;
+                tombDone();
                 return false;
             }
             releaseUse(client);
@@ -4751,6 +4806,12 @@ public final class AutoClearFeature {
         }
         if (princeStanding(client, tombType, midasLid) < midasLid.size()) {
             princeHunt = true;
+            tombMobIds.clear();
+            tombBox = new AABB(princeAnchor);
+            for (BlockPos p : midasLid) {
+                tombBox = tombBox.minmax(new AABB(p));
+            }
+            tombBox = tombBox.inflate(2).expandTowards(0, -2, 0);
             princeOpenedAt = ClearExecutor.clientTick();
             princeLag = com.killer560.hub.util.ServerLag.mark();
             LOGGER.info("[AutoClear] Prince: tomb at {} opened ({} of {} blocks gone{})", princeAnchor.toShortString(),
@@ -4761,7 +4822,7 @@ public final class AutoClearFeature {
         }
         return tombBoom(client, player, "the prince's tomb", "the tomb", "Prince", why -> {
             LOGGER.info("[AutoClear] Prince: {} - leaving it", why);
-            princeDone = true;
+            tombDone();
         });
     }
 
@@ -5744,6 +5805,7 @@ public final class AutoClearFeature {
             return;
         }
         paceRun = run;
+        princeTried.clear();
         java.util.Arrays.fill(tripMean, 0);
         java.util.Arrays.fill(tripSeen, 0);
         java.util.Arrays.fill(tripMeanAt, 0);

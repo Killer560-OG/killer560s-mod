@@ -105,7 +105,9 @@ Part of the sim docs: [SIM.md](SIM.md).
 - **Crypt zombies are not starred**, and neither is the prince's (a golden crypt is still a crypt). The mimic and the
   sim's `/summon` still spawn starred. Sim mobs are `setNoAi(true)`, so no gravity: `SimMobs.spawnCrypt` drops crypt and
   prince undead to the top of the first collision box below (Big Red Flag's prince once spawned in mid-air above its
-  blasted tomb; testkit 1401/1402 check the feet).
+  blasted tomb; testkit 1401/1402 check the feet). Their tags are Hypixel's: `⚔ Crypt Undead 512.6k❤`, a prince with his
+  first name and full health (`⚔ Prince Alexander 60,000❤`), a staff member's name in the Admin room (`⚔ Nitroholic
+  512.6k❤`). The sim's old `Prince 512.6k❤` hid that no real prince was ever recognized.
 
 ## Superboom
 

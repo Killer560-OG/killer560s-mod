@@ -565,6 +565,9 @@ public final class SimMobs {
 
     /** The health a sim crypt mob's tag shows (the wiki's Floor VII Crypt Undead). */
     static final double CRYPT_UNDEAD_TAG_HEALTH = 512_578;
+    /** The first names and the full health Hypixel's princes carry on their tags. */
+    private static final String[] PRINCES = {"Alexander", "Christian", "Friedrich", "Nicholas", "Pieter"};
+    private static final String PRINCE_TAG_HEALTH = "60,000";
 
     /** Crypt undead alive in the world, id to whether it is the prince that scores. */
     private static final java.util.Map<UUID, Boolean> CRYPT_MOBS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -580,10 +583,12 @@ public final class SimMobs {
         server.execute(() -> {
             ServerLevel level = server.overworld();
             SimZombie undead = new SimZombie(McEntities.ZOMBIE, level);
-            // Hypixel's tag exactly (autoroutes.CryptMobs.TAG reads it); no star, so nothing counts it as starred.
-            // The mob itself still dies to one hit.
-            undead.setCustomName(Component.literal("⚔ " + (scoringPrince ? "Prince" : "Crypt Undead") + " "
-                    + shortHealth(CRYPT_UNDEAD_TAG_HEALTH) + "❤"));
+            // Hypixel's tag exactly (autoroutes.CryptMobs.TAG reads it, but not the staff names of the Admin room's
+            // crypts); no star, so nothing counts it as starred. The mob itself still dies to one hit.
+            undead.setCustomName(Component.literal("⚔ " + (scoringPrince
+                    ? "Prince " + PRINCES[Math.floorMod(pos.hashCode(), PRINCES.length)] + " " + PRINCE_TAG_HEALTH
+                    : ("Admin".equals(SimWhere.roomNameAt(pos)) ? "Nitroholic" : "Crypt Undead") + " "
+                    + shortHealth(CRYPT_UNDEAD_TAG_HEALTH)) + "❤"));
             undead.setCustomNameVisible(true);
             // Drop to the floor: a sim mob has no AI and so no gravity, and the blast removed the block it was placed above.
             BlockPos at = pos;

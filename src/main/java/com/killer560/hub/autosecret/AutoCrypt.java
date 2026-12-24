@@ -1,5 +1,6 @@
 package com.killer560.hub.autosecret;
 
+import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.RoomStatus;
@@ -17,7 +18,8 @@ import java.util.Set;
 /**
  * Auto Crypt's memory of the run: every crypt and prince tomb {@link CryptScanner} has read in a room of the map. Nothing
  * is guessed: a tomb is known only once its room's chunks were on the client, and is dropped the moment a block of it is
- * seen gone. Each room is scanned once a run, at most {@link #SCANS_PER_DECIDE} per Autopilot decision; nothing per tick.
+ * seen gone or Auto Clear is finished with it. Each room is scanned once a run, at most {@link #SCANS_PER_DECIDE} per
+ * Autopilot decision; nothing per tick.
  */
 final class AutoCrypt {
 
@@ -77,9 +79,9 @@ final class AutoCrypt {
             }
         }
         KNOWN.values().removeIf(s -> {
-            boolean gone = opened(level, s.found());
+            boolean gone = opened(level, s.found()) || AutoClearFeature.tombTried(s.found().anchor());
             if (gone) {
-                TRIES.remove(s.room());   // a tomb of the room opened: its trips work
+                TRIES.remove(s.room());   // the trips worked, or were for a tomb that is out now
             }
             return gone;
         });

@@ -10,7 +10,8 @@
      "Dungeons Autopilot: leaving Ice Fill between two sections for the Quiz (Quiz First) no longer marks Ice Fill as done, so it goes back and finishes it, and it leaves in the tick the section ends",
      "Dungeons Secret Waypoints, Auto Clear and Auto Crypt: the six big tombs in Admin count as crypts now, so the room shows all 34",
      "Auto Water Board clicks each lever one tick sooner after its warp lands. Auto Water Board and Auto Tic Tac Toe wait three ticks between a lever or button click and the warp after it, so Hypixel ignores far fewer of those warps; each ignored one had to be sent again.",
-     "Position Messages, Class Overrides, your own Cringe lines and Auto Trap captures are now shared by every profile, so switching profiles no longer replaces them, and what only one profile held was added to the shared ones once. New Blank Profile keeps your settings when one of the files is in use, and a settings file another program holds while the game starts is no longer reset to defaults."
+     "Position Messages, Class Overrides, your own Cringe lines and Auto Trap captures are now shared by every profile, so switching profiles no longer replaces them, and what only one profile held was added to the shared ones once. New Blank Profile keeps your settings when one of the files is in use, and a settings file another program holds while the game starts is no longer reset to defaults.",
+     "Dungeons Autopilot: a Quiz First run no longer opens crypts and princes' tombs on its way to the quiz. Auto Clear now recognizes the prince it lets out of a tomb, kills it, and never opens the same tomb twice."
     ]
    }
   ]

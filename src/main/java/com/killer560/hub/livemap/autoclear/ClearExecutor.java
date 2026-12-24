@@ -2341,7 +2341,8 @@ public final class ClearExecutor {
                 waitReason = "the server hearing the sneak before the charged burst";
                 return;
             }
-            if (!canNext() || issued.size() - confirmed >= MAX_LEAD) {
+            // A burst hop that found him on no spot of the path dropped the position: it is read again next tick.
+            if (position == null || !canNext() || issued.size() - confirmed >= MAX_LEAD) {
                 return;
             }
         }

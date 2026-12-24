@@ -369,14 +369,21 @@ final class Autopilot {
                 rooms);
     }
 
+    /**
+     * A prince's tomb or a crypt is Auto Clear's last step: held back until nothing else is left to take. Said before every
+     * decision, not only {@link #decide}'s: a Quiz First, Ice Fill First or Tic Tac Toe gap clear is picked without it.
+     */
+    static void holdTombs() {
+        AutoClearFeature.princeLast(AutoSecretConfig.getInstance().getRunMode() != AutoSecretConfig.RunMode.PARTY
+                && !princeFinalGiven);
+    }
+
     static Order decide(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                         Set<String> secreted, Set<String> clearsDone, Set<String> puzzlesDone) {
         closeCurrent();
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         boolean party = cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY;
         AutopilotScore.State s = state(layout, rooms);
-        // A prince's tomb is Auto Clear's last step (cryptlast-1203): held back until nothing else is left to take.
-        AutoClearFeature.princeLast(!party && !princeFinalGiven);
         hudScore = s.currentTotal() < 0 ? "score ?" : "score " + s.currentTotal() + " (" + ScoreCalculator.rank(s.currentTotal()) + ")";
         int blood = layout.bloodDoor();
         boolean bloodLocked = blood >= 0 && layout.isLocked(blood);

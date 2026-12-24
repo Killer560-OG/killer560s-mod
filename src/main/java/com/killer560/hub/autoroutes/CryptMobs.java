@@ -21,20 +21,20 @@ import java.util.regex.Pattern;
  *
  * <p>Told by NAME, never by "a mob that appeared near me": entering a room brings every mob in it into tracking range at
  * once, so a spawn cannot be told from a mob coming into view. Hypixel names a crypt's undead on its name-tag armor stand,
- * {@code ⚔ Crypt Undead 512.6k❤}, with no star (it does not count toward the clear), and there are only two kinds,
- * Crypt Undead and Prince (killer560, 2026-10-16, from a run screenshot). The sim's own crypt mob carries the same tag as
- * its custom name ({@code roomsim.SimMobs.spawnCrypt}), read the same way.
+ * {@code ⚔ Crypt Undead 512.6k❤}, with no star (it does not count toward the clear); a prince has a first name and his
+ * health in full, {@code ⚔ Prince Alexander 60,000❤}. The Admin room's crypts name theirs after a staff member, so the one
+ * Auto Clear lets out itself is found by its tomb ({@link #outOfTomb}). The sim's own crypt mob carries the same tag as its
+ * custom name ({@code roomsim.SimMobs.spawnCrypt}), read the same way.
  */
 public final class CryptMobs {
 
     /**
-     * Hypixel's crypt-mob name tag, whole (killer560's run screenshot, 2026-10-16: {@code ⚔ Crypt Undead 512.6k❤}): an
-     * optional icon of one to three symbols (no letter, digit or space, so no {@code [VIP] Name:} chat prefix fits), one
-     * of exactly the two names, a space, the health (up to four digits, an optional one-to-three-digit fraction, an
-     * optional k / M / B) and the heart. Anchored, every quantifier bounded.
+     * The whole tag: an optional icon of one to three symbols (no letter, digit or space, so no {@code [VIP] Name:} chat
+     * prefix fits), Crypt Undead or a prince with his first name, a space, the health (in full with commas, or short with
+     * k / M / B) and the heart. Anchored, every quantifier bounded.
      */
-    static final Pattern TAG = Pattern.compile(
-            "^(?:[^\\sA-Za-z0-9]{1,3} )?(Crypt Undead|Prince) \\d{1,4}(?:\\.\\d{1,3})?[kMB]?❤$");
+    static final Pattern TAG = Pattern.compile("^(?:[^\\sA-Za-z0-9]{1,3} )?(Crypt Undead|Prince(?: [A-Z][a-z]{1,15})?) "
+            + "(?:\\d{1,3}(?:,\\d{3}){1,3}|\\d{1,4}(?:\\.\\d{1,3})?[kMB]?)❤$");
 
     private CryptMobs() {
     }
@@ -81,6 +81,20 @@ public final class CryptMobs {
         return near(client, player, range, false);
     }
 
+    /** {@code id}'s mob while it lives and can be a crypt's; null when it is gone. */
+    public static LivingEntity living(Minecraft client, int id) {
+        return client.level.getEntity(id) instanceof LivingEntity l && candidate(client, l) ? l : null;
+    }
+
+    /**
+     * The mobs a tomb gave, in {@code tomb}: those with a crypt mob's tag, and whatever its name one in his client no longer
+     * than {@code maxAge} ticks. He stands at the tomb when it opens, so a mob that new there can only have come out of it.
+     */
+    public static List<LivingEntity> outOfTomb(Minecraft client, AABB tomb, long maxAge) {
+        return client.level.getEntitiesOfClass(LivingEntity.class, tomb,
+                l -> candidate(client, l) && (l.tickCount <= maxAge || tagged(client, l, false)));
+    }
+
     private static boolean named(String raw, boolean princeOnly) {
         return isCryptName(raw) && (!princeOnly || ChatFormatting.stripFormatting(raw).contains("Prince"));
     }
@@ -95,17 +109,19 @@ public final class CryptMobs {
             if (!candidate(client, e) || e.distanceToSqr(player) > r2) {
                 continue;
             }
-            LivingEntity mob = (LivingEntity) e;
-            if (named(mob.getName().getString(), princeOnly) || (mob.hasCustomName() && named(
-                    mob.getCustomName().getString(), princeOnly)) || tagOver(client, mob, princeOnly)) {
-                out.add(mob);
+            if (tagged(client, (LivingEntity) e, princeOnly)) {
+                out.add((LivingEntity) e);
             }
         }
         return out;
     }
 
-    /** A named armor stand over the mob (Hypixel's name tag) that reads as a crypt mob. */
-    private static boolean tagOver(Minecraft client, LivingEntity mob, boolean princeOnly) {
+    /** The mob's own name, or a named armor stand over it (Hypixel's name tag), reads as a crypt mob. */
+    private static boolean tagged(Minecraft client, LivingEntity mob, boolean princeOnly) {
+        if (named(mob.getName().getString(), princeOnly)
+                || mob.hasCustomName() && named(mob.getCustomName().getString(), princeOnly)) {
+            return true;
+        }
         AABB box = mob.getBoundingBox();
         AABB over = new AABB(box.minX - 0.4, box.minY, box.minZ - 0.4, box.maxX + 0.4, box.maxY + 1.5, box.maxZ + 0.4);
         for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, over, ArmorStand::hasCustomName)) {
