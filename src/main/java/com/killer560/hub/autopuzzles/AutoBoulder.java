@@ -24,8 +24,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.ButtonBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -572,11 +570,8 @@ public final class AutoBoulder {
         if (chestReal == null) {
             return false;
         }
-        if (sawContainer || SecretAuraFeature.isDone(chestReal)) {
-            return true;
-        }
-        BlockEntity be = client.level.getBlockEntity(chestReal);
-        return be instanceof ChestBlockEntity chest && chest.getOpenNess(0f) > 0f;
+        return sawContainer || SecretAuraFeature.isDone(chestReal)
+                || com.killer560.hub.util.ChestWindows.lidOpen(client.level, chestReal);
     }
 
     // ------------------------------------------------------------------ Secret Aura on: along the roof

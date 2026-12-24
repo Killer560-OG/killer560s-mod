@@ -15,8 +15,6 @@ import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -847,9 +845,8 @@ public final class SecretAuraFeature {
             }
             BlockPos pos = BlockPos.of(key);
             BlockState st = client.level.getBlockState(pos);
-            BlockEntity be = client.level.getBlockEntity(pos);
             Attempt a = e.getValue();
-            if (be instanceof ChestBlockEntity chest && chest.getOpenNess(0f) > 0f) {
+            if (com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos)) {
                 markDone(key, "chest opened");
             } else if (a.leverPoweredAtClick() != null && (st.getBlock() != Blocks.LEVER
                     || !st.getValue(LeverBlock.POWERED).equals(a.leverPoweredAtClick()))) {
@@ -967,7 +964,7 @@ public final class SecretAuraFeature {
             if (kind == null || clickedEssenceTaken && a != null && "essence".equals(kind)) {
                 continue;
             }
-            if (client.level.getBlockEntity(pos) instanceof ChestBlockEntity chest && chest.getOpenNess(1f) > 0f
+            if (com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos)
                     || a != null && lastClickKey != null && lastClickKey == key && now - lastClickMs < 2000
                     && (com.killer560.hub.util.ActionGate.containerScreenOpen(client) || windowOpenedAtMs >= lastClickMs)) {
                 continue;   // opened (its lid, or its window after our click): taken, the done-set has it next tick

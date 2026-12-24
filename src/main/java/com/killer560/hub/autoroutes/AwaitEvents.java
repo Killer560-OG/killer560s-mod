@@ -12,7 +12,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -864,7 +863,7 @@ public final class AwaitEvents {
             BlockState st = client.level.getBlockState(u.pos());
             boolean took = u.powered() != null ? st.getBlock() != Blocks.LEVER || st.getValue(LeverBlock.POWERED) != u.powered()
                     : st.getBlock() == Blocks.CHEST
-                    ? menu || client.level.getBlockEntity(u.pos()) instanceof ChestBlockEntity c && c.getOpenNess(0f) > 0f
+                    ? menu || com.killer560.hub.util.ChestWindows.lidOpen(client.level, u.pos())
                     || com.killer560.hub.dungeon.SecretDrops.gaveLoot(u.pos())
                     : !(st.getBlock() instanceof AbstractSkullBlock);
             if (took) {

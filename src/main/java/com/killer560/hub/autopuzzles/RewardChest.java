@@ -7,8 +7,6 @@ import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
@@ -192,7 +190,9 @@ final class RewardChest {
         AutoPuzzleActivity.note(tag);
         if (clickedAwaitingScreen && target != null && com.killer560.hub.util.ChestWindows.since(windowMark)) {
             done(target, com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "its window opened" : "its window arrived (not shown)");
-            return;
+            if (finished || ownWindow > 0) {
+                return;
+            }
         }
         if (ownWindow > 0) {
             // The chest window this step opened itself is not a screen to wait on: close it as Escape does. Only a player's screen is respected below.
@@ -219,7 +219,9 @@ final class RewardChest {
         }
         if (target != null && isOpen(client, target)) {
             done(target, "its lid is open");
-            return;
+            if (finished) {
+                return;
+            }
         }
         camera.keep(player);
         boolean landed = false;
@@ -479,11 +481,8 @@ final class RewardChest {
     }
 
     private static boolean isOpen(Minecraft client, BlockPos pos) {
-        if (com.killer560.hub.cheatutils.SecretAuraFeature.isDone(pos)) {
-            return true;
-        }
-        BlockEntity be = client.level.getBlockEntity(pos);
-        return be instanceof ChestBlockEntity chest && chest.getOpenNess(0f) > 0f;
+        return com.killer560.hub.cheatutils.SecretAuraFeature.isDone(pos)
+                || com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos);
     }
 
     /** The unopened chest nearest the anchor, or null. */

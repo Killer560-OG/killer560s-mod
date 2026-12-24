@@ -1961,8 +1961,7 @@ final class AutoBlaze {
             // The click is done only once the server answers it (as Teleport Maze's chest); unanswered, it goes again.
             String how = com.killer560.hub.util.ChestWindows.since(secretClickMark) ? "its window came"
                     : com.killer560.hub.cheatutils.SecretAuraFeature.isDone(secretClickPos) ? "Secret Aura saw it taken"
-                    : client.level.getBlockEntity(secretClickPos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c
-                    && c.getOpenNess(0f) > 0f ? "its lid opened" : null;
+                    : com.killer560.hub.util.ChestWindows.lidOpen(client.level, secretClickPos) ? "its lid opened" : null;
             if (how != null) {
                 LOGGER.info("[AutoPuzzles] Blaze: secret chest click confirmed - {}", how);
                 secretClickPos = null;

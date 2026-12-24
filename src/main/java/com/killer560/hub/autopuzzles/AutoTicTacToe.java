@@ -732,11 +732,8 @@ public final class AutoTicTacToe {
         if (chestReal == null) {
             return false;
         }
-        if (com.killer560.hub.cheatutils.SecretAuraFeature.isDone(chestReal)) {
-            return true;
-        }
-        var be = client.level.getBlockEntity(chestReal);
-        return be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest && chest.getOpenNess(0f) > 0f;
+        return com.killer560.hub.cheatutils.SecretAuraFeature.isDone(chestReal)
+                || com.killer560.hub.util.ChestWindows.lidOpen(client.level, chestReal);
     }
 
     /** Secret Aura takes it when it will; otherwise (or when it has not in {@link #AURA_TICKS}) the auto clicks it. */

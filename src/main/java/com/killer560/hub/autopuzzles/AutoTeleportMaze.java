@@ -683,9 +683,7 @@ final class AutoTeleportMaze {
         if (com.killer560.hub.cheatutils.SecretAuraFeature.isDone(finishChest)) {
             return "Secret Aura saw it taken";
         }
-        return client.level.getBlockEntity(finishChest)
-                instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest && chest.getOpenNess(0f) > 0f
-                ? "its lid opened" : null;
+        return com.killer560.hub.util.ChestWindows.lidOpen(client.level, finishChest) ? "its lid opened" : null;
     }
 
     /** The click is in: stop at the chest and start the walk to the only pad in the cell. */

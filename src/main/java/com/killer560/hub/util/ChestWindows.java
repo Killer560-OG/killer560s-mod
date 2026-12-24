@@ -83,6 +83,17 @@ public final class ChestWindows {
     public static boolean since(int mark) { return count != mark; }
 
     /**
+     * Whether the chest at {@code pos} stands open on the server, read from its block event the moment that arrives: the
+     * drawn lid follows a tick later (two at partial tick 0). Hypixel opens puzzle reward and blessing chests with no
+     * window, so this is the whole answer to a click on one.
+     */
+    public static boolean lidOpen(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest
+                && (((com.killer560.hub.util.mixin.ChestLidControllerAccessor) ((com.killer560.hub.util.mixin.ChestBlockEntityAccessor)
+                chest).killer560smod$getLid()).killer560smod$shouldBeOpen() || chest.getOpenNess(1f) > 0f);
+    }
+
+    /**
      * Closes the chest window on screen the way Escape does (the normal close-container packet). For a step that opened
      * that window itself, so it never waits on it forever when Auto Close Chest is off.
      * @return whether a chest window was open and is now closed

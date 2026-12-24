@@ -16,7 +16,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -242,7 +241,7 @@ public final class SecretTriggerbotFeature {
             BlockState state = client.level.getBlockState(pos);
             if (state.getBlock() == Blocks.LEVER) {
                 leverSeenState.putIfAbsent(pos.asLong(), state.getValue(LeverBlock.POWERED));
-            } else if (client.level.getBlockEntity(pos) instanceof ChestBlockEntity chest && chest.getOpenNess(0f) > 0f) {
+            } else if (com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos)) {
                 markDone(pos, "chest opened");
             }
         }

@@ -12,6 +12,8 @@
 		"ScreenRestoreOpenMixin",
 		"ScreenRestoreCloseMixin",
 		"BlinkReminderAccessor",
+		"ChestBlockEntityAccessor",
+		"ChestLidControllerAccessor",
 		"CustomDataTagAccessor",
 		"MultiPlayerGameModeInvoker",
 		"ZpewKeyMappingAccessor",

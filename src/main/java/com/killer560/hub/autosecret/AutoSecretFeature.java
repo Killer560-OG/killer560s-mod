@@ -4488,8 +4488,7 @@ public final class AutoSecretFeature {
                 || s.is(net.minecraft.world.level.block.Blocks.TRAPPED_CHEST);
         boolean skull = s.is(net.minecraft.world.level.block.Blocks.PLAYER_HEAD)
                 || s.is(net.minecraft.world.level.block.Blocks.PLAYER_WALL_HEAD);
-        if (chest && client.level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity e
-                && e.getOpenNess(1f) > 0f) {
+        if (chest && com.killer560.hub.util.ChestWindows.lidOpen(client.level, at)) {
             return null;
         }
         return chest || skull ? c : null;
