@@ -45,7 +45,8 @@
      "What's New wording: the note about closed chests, menus and inventories no longer says long sessions use much less RAM, which was never measured.",
      "Saved records no longer lose their history: the first miniboss spot, route time, sim practice or room drill saved after starting the game could erase what earlier games had saved in the same file.",
      "Every Bazaar and Auction House flipping setting now sits on the Flipper card itself, in sections, instead of behind a button that opened a separate window. What a running flipper goes by shows whenever it runs, search opens the exact row, and the card's Reset covers the shared and the Bazaar settings.",
-     "Rune Disabler: new card in Cosmetics, off by default. Search any rune and switch it off, and its particles, sounds and lightning are no longer drawn on your screen, for your own runes and, where the look tells them apart, for other players. Mage beams, Ender Node particles, boss effects and everything unclear stay visible, and a rune whose look was never recorded says so on its row."
+     "Rune Disabler: new card in Cosmetics, off by default. Search any rune and switch it off, and its particles, sounds and lightning are no longer drawn on your screen, for your own runes and, where the look tells them apart, for other players. Mage beams, Ender Node particles, boss effects and everything unclear stay visible, and a rune whose look was never recorded says so on its row.",
+     "Video Browser: a custom address it cannot use is refused."
     ]
    }
   ]

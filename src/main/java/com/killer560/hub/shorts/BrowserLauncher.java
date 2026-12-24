@@ -104,7 +104,8 @@ final class BrowserLauncher {
     static String normalizeUrl(String raw) {
         if (raw == null) return null;
         String v = raw.strip();
-        if (v.isEmpty() || v.length() > MAX_URL_LENGTH) return null;
+        // half of a letter pair has no ASCII form: toASCIIString throws on it
+        if (v.isEmpty() || v.length() > MAX_URL_LENGTH || !StandardCharsets.UTF_8.newEncoder().canEncode(v)) return null;
         try {
             URI u = new URI(v.matches("(?i)^[a-z][a-z0-9+.-]*://.*") ? v : "https://" + v);
             boolean web = "https".equalsIgnoreCase(u.getScheme()) || "http".equalsIgnoreCase(u.getScheme());
