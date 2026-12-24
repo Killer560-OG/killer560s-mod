@@ -7,6 +7,7 @@ import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.util.ChatObserver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
@@ -52,6 +53,12 @@ public final class AbilityCooldownFeature {
         // starting your countdown (the ItemAbilityCooldown.onItemClick).
         UseItemCallback.EVENT.register((player, level, hand) -> noteOwnClick(player, level));
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> noteOwnClick(player, level));
+        ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+            if (clicks > 0 && AbilityCooldownConfig.getInstance().isEnabled()) {
+                AbilityCooldownState.noteLeftClick();
+            }
+            return false;
+        });
 
         // DISCONNECT runs on the Netty thread while the render thread reads the timer map, so it only raises a
         // flag; the next client tick clears (a client.execute task can be dropped by a pause-menu leave).

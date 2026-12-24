@@ -40,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
  * ends as the invulnerability does, then turn to the real Livid with the Blood Camp aura's human aim and hit it when the
  * crosshair is on it, in reach and the weapon is charged.
  * <p>
- * Debuff Only mode skips all of that: it aims the same way and casts only the Ice Spray Wand at the real Livid, every
- * {@link #ICE_COOLDOWN_TICKS} ticks, and puts the held slot back once Livid is gone. With the Ice Spray switch on, Full
+ * Debuff Only mode skips all of that: it aims the same way and casts only the Ice Spray Wand at the real Livid, each time
+ * its cooldown is over, and puts the held slot back once Livid is gone. With the Ice Spray switch on, Full
  * Auto casts it at the same pace: wand out, one use, weapon back. A run stopped with the wand (or an uncast Ragnarock)
  * out puts the slot it took back too.
  * <p>
@@ -65,7 +65,7 @@ public final class AutoM5Feature {
     /** How far the line to Livid is followed for the Mage beam (no melee reach). */
     private static final double BEAM_LOOK = 64.0;
     private static final String ICE_SPRAY = "ICE_SPRAY_WAND";
-    /** The wand's 5 s cooldown. */
+    /** The wand's cooldown before the Mage class cuts it. */
     private static final int ICE_COOLDOWN_TICKS = 100;
     /** The spray's cone reaches 7 blocks; measured to Livid's hitbox edge. */
     private static final double ICE_RANGE = 7.0;
@@ -425,7 +425,7 @@ public final class AutoM5Feature {
         RightClick.beforePlainUse(client, player, "[Auto Livid] Ice Spray");
         client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
         sprays++;
-        nextSprayTick = ticks + ICE_COOLDOWN_TICKS;
+        nextSprayTick = ticks + PartyTracker.ticksToNextUse(ICE_COOLDOWN_TICKS);
         ModChat.log("[Auto Livid] Ice Spray cast");
     }
 

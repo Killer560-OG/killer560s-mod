@@ -39,7 +39,8 @@
      "Rag Axe: the buff countdown and its Ended alert are no longer 3 seconds late, the cooldown counts from your click, and the channel countdown now starts with your click instead of after the channel. Channel and buff wait with a lagging server, as they do on Hypixel. The Sound Is Buff Start switch is gone, and the party is no longer told a running buff was canceled.",
      "Interactive Map paths: a trip of more warps than one tick can carry keeps sneaking between its bursts, so the next one goes the moment the last one lands (3 ticks sooner each time)",
      "Dungeons Autopilot goes straight on after a trap room, a route it had to give up, a key or secret it went for and a room it went to look at, instead of standing half a second first.",
-     "Build your own mod: every jar from the website now has a Modules card on Home with Add More Modules, a searchable page of every feature by category. Pick what to add or remove, press Apply, and restart to get it."
+     "Build your own mod: every jar from the website now has a Modules card on Home with Add More Modules, a searchable page of every feature by category. Pick what to add or remove, press Apply, and restart to get it.",
+     "Ability Cooldowns: a Gyrokinetic Wand's Gravity Storm now starts its 30 second timer from your left click, and a teammate's storm no longer starts it after a right click of yours. Auto Livid casts Ice Spray again as soon as the wand is ready, so a Mage's shorter cooldown is used."
     ]
    }
   ]

@@ -659,6 +659,12 @@ public final class PartyTracker {
         return 1.0 - cut / 100.0;
     }
 
+    /** Ticks from one use of an item ability to the next: its cooldown after the Mage cut, and two more, since a use that
+     *  reaches the server a moment early is refused and lost. */
+    public static int ticksToNextUse(int cooldownTicks) {
+        return (int) Math.ceil(cooldownTicks * mageCooldownMultiplier()) + 2;
+    }
+
     /** Roman ("XLII") or decimal class level from the tab list, else 0. */
     private static int parseLevel(String text) {
         if (text.chars().allMatch(Character::isDigit)) {

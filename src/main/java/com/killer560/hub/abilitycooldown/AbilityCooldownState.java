@@ -48,6 +48,7 @@ public final class AbilityCooldownState {
     private static final Map<ItemAbility, Long> ENDS_AT = new EnumMap<>(ItemAbility.class);
 
     private static long lastItemClickMs = 0L;
+    private static long lastStormClickMs = 0L;
     private static String lastActionBarAbility = "";
 
     private AbilityCooldownState() {
@@ -56,6 +57,7 @@ public final class AbilityCooldownState {
     public static void reset() {
         ENDS_AT.clear();
         lastItemClickMs = 0L;
+        lastStormClickMs = 0L;
         lastActionBarAbility = "";
     }
 
@@ -78,6 +80,13 @@ public final class AbilityCooldownState {
         lastItemClickMs = System.currentTimeMillis();
     }
 
+    /** Your left click: Gravity Storm is the one ability here on it, and only a click with its wand in hand can cast it. */
+    static void noteLeftClick() {
+        if (ItemAbility.GYROKINETIC_WAND_LEFT.matchesItem(heldId())) {
+            lastStormClickMs = System.currentTimeMillis();
+        }
+    }
+
     /** Starts (or restarts) {@code ability} for its table cooldown, after the mage multiplier. */
     private static void activate(ItemAbility ability) {
         activate(ability, (long) (ability.baseCooldownMs() * multiplier(ability)));
@@ -93,11 +102,10 @@ public final class AbilityCooldownState {
 
     /** The {@code ItemAbility.sound} - only yours if you clicked an item inside the window. */
     private static void sound(ItemAbility ability) {
-        long since = System.currentTimeMillis() - lastItemClickMs;
-        if (lastItemClickMs == 0L || since >= AbilityCooldownConfig.getInstance().getClickWindowMs()) {
-            return;
+        long clickMs = ability == ItemAbility.GYROKINETIC_WAND_LEFT ? lastStormClickMs : lastItemClickMs;
+        if (System.currentTimeMillis() - clickMs < AbilityCooldownConfig.getInstance().getClickWindowMs()) {
+            activate(ability);
         }
-        activate(ability);
     }
 
     public static boolean isOnCooldown(ItemAbility ability) {
