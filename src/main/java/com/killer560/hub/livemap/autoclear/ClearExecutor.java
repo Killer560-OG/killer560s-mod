@@ -849,7 +849,7 @@ public final class ClearExecutor {
                             + " for the run to start", list.size(), gate.size());
                     ModChat.log(CHAT, ModChat.text("Route planned - waiting for the door"));
                 } else {
-                    improveInBackground(list, to, tileIdx, layout);
+                    improveInBackground(result, to, tileIdx, layout);
                 }
             });
             client.execute(() -> {
@@ -1458,7 +1458,7 @@ public final class ClearExecutor {
         } else {
             sendFromThisTick(list);
         }
-        improveInBackground(list, to, tileIdx, DungeonLayout.capture());
+        improveInBackground(path, to, tileIdx, DungeonLayout.capture());
         return true;
     }
 
@@ -1713,28 +1713,43 @@ public final class ClearExecutor {
      * yet to the goal, with the exact search (EtherwarpPathfinder.remainderProver) - and swaps the rest of the queue
      * for it on the client thread if he has not reached that warp yet. A try that is not done in
      * {@link #IMPROVE_SLICE_NANOS} starts again from a warp further along (a smaller problem); a try that proves the rest
-     * already the fewest ends it. Client thread.
+     * already the fewest ends it. A long trip is over before its rest is proved, so its next warps are searched a few at
+     * a time first ({@link ExactWarpSearch#inFlight}). Client thread.
      */
-    private static void improveInBackground(List<ClearNode> plan, BlockPos to, int tileIdx, DungeonLayout layout) {
+    private static void improveInBackground(List<EtherwarpPathfinder.Node> plan, BlockPos to, int tileIdx,
+                                            DungeonLayout layout) {
         if (plan.size() < 3) {
             return;   // two warps: the first is already going, and the second is one warp - it cannot get shorter
         }
         int gen = improveGen;
-        List<Vec3> starts = new ArrayList<>();
-        for (ClearNode n : plan) {
-            starts.add(n.pos);
-        }
         long t0 = System.nanoTime();
         IMPROVER.submit(() -> {
             int k = 1;
+            if (plan.size() > ExactWarpSearch.WINDOW + 1) {
+                ExactWarpSearch.Shorter s;
+                try {
+                    s = EtherwarpPathfinder.shorterInFlight(plan, to, tileIdx, layout,
+                            () -> gen == improveGen ? warpsMade(plan.size()) : plan.size());
+                } catch (RuntimeException e) {
+                    LOGGER.warn("[Path] improving the trip failed: {}", e.toString());
+                    return;
+                }
+                if (s != null) {
+                    double ms = (System.nanoTime() - t0) / 1e6;
+                    Minecraft.getInstance().execute(() -> splice(gen, plan.get(s.at()).vec(),
+                            EtherwarpPathfinder.toNodes(s.rest()), s.at(), plan.size() - s.at(), ms));
+                    return;
+                }
+                k = warpsMade(plan.size()) + 1;
+            }
             while (gen == improveGen) {
-                int left = starts.size() - k;
+                int left = plan.size() - k;
                 if (left < 2) {
                     return;
                 }
                 EtherwarpPathfinder.Prover p;
                 try {
-                    p = EtherwarpPathfinder.remainderProver(starts.get(k), to, tileIdx, left, layout);
+                    p = EtherwarpPathfinder.remainderProver(plan.get(k).vec(), to, tileIdx, left, layout);
                 } catch (RuntimeException e) {
                     LOGGER.warn("[Path] improving the trip failed: {}", e.toString());
                     return;
@@ -1757,7 +1772,7 @@ public final class ClearExecutor {
                 if (better != null) {
                     int from = k;
                     double ms = (System.nanoTime() - t0) / 1e6;
-                    Minecraft.getInstance().execute(() -> splice(gen, starts.get(from), better, from, left, ms));
+                    Minecraft.getInstance().execute(() -> splice(gen, plan.get(from).vec(), better, from, left, ms));
                     return;
                 }
                 if (p.proven()) {
@@ -1767,11 +1782,15 @@ public final class ClearExecutor {
                     return;
                 }
                 // Not done in its slice: again from the next warp he has not made, at least one further on.
-                List<ClearNode> now = nodes;
-                int remaining = now == null ? 0 : now.size();
-                k = Math.max(k + 1, starts.size() - remaining + 1);
+                k = Math.max(k + 1, warpsMade(plan.size()) + 1);
             }
         });
+    }
+
+    /** How many warps of a queue that started {@code planned} long are done. Any thread; {@link #splice} looks again. */
+    private static int warpsMade(int planned) {
+        List<ClearNode> now = nodes;
+        return planned - (now == null ? 0 : now.size());
     }
 
     /** Client thread: the rest of the queue from the warp starting at {@code at} becomes {@code better}. */

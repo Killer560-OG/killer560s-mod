@@ -1,6 +1,8 @@
 package com.killer560.hub.bridge;
 
+import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,6 +20,11 @@ public final class BridgeSettingsBlock {
 
     private static final int LINE_HEIGHT = 11;
 
+    private static final String STATUS_TIP = "Shows what each connection is doing right now and, when it is idle, why: Devonian "
+            + "(room secret counts), Odin (Melody progress) and Odin Map (found secrets and room places). If Devonian's "
+            + "sign-in failed, turn its switch off and on to try again. A last line lists everyone's Melody progress, "
+            + "yours included, while any is known.";
+
     private BridgeSettingsBlock() {
     }
 
@@ -31,7 +38,7 @@ public final class BridgeSettingsBlock {
                     requestRebuild.run();
                 }).bounds(x, y, 220, 18).build());
         y += 22;
-        if (!cfg.isEnabled()) {
+        if (!cfg.isEnabled() && !BaseTab.isSearchScan()) {
             return y;
         }
         widgets.add(SettingsButtonWidget.builder(onOff("Devonian Bridge", cfg.isDevonian()), btn -> {
@@ -49,7 +56,9 @@ public final class BridgeSettingsBlock {
                 }).bounds(x, y, 220, 18).build());
         y += 22;
         int lines = BridgeFeature.adapters().size() + (MelodyIntel.snapshot().isEmpty() ? 0 : 1);
-        widgets.add(new LiveText(x, y + 4, width, LINE_HEIGHT * lines, BridgeSettingsBlock::status));
+        LiveText status = new LiveText(x, y + 4, width, LINE_HEIGHT * lines, BridgeSettingsBlock::status);
+        SettingTooltips.live(status, () -> STATUS_TIP); // it has no label to look a hover text up by
+        widgets.add(status);
         return y + 4 + LINE_HEIGHT * lines;
     }
 
@@ -72,7 +81,7 @@ public final class BridgeSettingsBlock {
                 int pct = p.percent();
                 sb.append(p.player()).append(' ').append(pct < 0 ? "?" : pct + "%");
             }
-            lines.add(ModChat.colored("Melody (Odin users): ", ModChat.TEXT).append(ModChat.value(sb.toString())));
+            lines.add(ModChat.colored("Melody progress: ", ModChat.TEXT).append(ModChat.value(sb.toString())));
         }
         return lines;
     }

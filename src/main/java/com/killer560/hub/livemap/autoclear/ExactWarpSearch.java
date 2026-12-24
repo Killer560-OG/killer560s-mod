@@ -10,6 +10,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -58,6 +60,10 @@ public final class ExactWarpSearch {
 
     /** Set from any thread: the search stops at its next check, as if its deadline had passed. */
     public volatile boolean cancelled;
+    /** Set before {@link #plan}: the search stops the same way once this is true. */
+    public BooleanSupplier over = () -> false;
+    /** Set before {@link #plan}: only landings within {@link #LINE_BLOCKS} of this line across the ground (x0, z0, x1, z1, ...). */
+    public double[] line;
     /** The search ended at its deadline: {@link #fewerThan} is what it proved. */
     public boolean timedOut;
     /** The returned route has the fewest warps, but the deadline cut the choice among routes of that many short. */
@@ -184,6 +190,9 @@ public final class ExactWarpSearch {
         int k = 0;
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
+                if (line != null && !nearLine(x, z)) {
+                    continue;
+                }
                 for (int y = minY; y <= maxY; y++) {
                     if (landing(x, y, z)) {
                         if (k == buf.length) {
@@ -198,6 +207,22 @@ public final class ExactWarpSearch {
         columns.put(key, out);
         landings += k;
         return out;
+    }
+
+    private boolean nearLine(int x, int z) {
+        for (int i = 0; i + 3 < line.length; i += 2) {
+            double vx = line[i + 2] - line[i];
+            double vz = line[i + 3] - line[i + 1];
+            double px = x + 0.5 - line[i];
+            double pz = z + 0.5 - line[i + 1];
+            double t = Math.clamp((px * vx + pz * vz) / Math.max(1e-9, vx * vx + vz * vz), 0.0, 1.0);
+            px -= t * vx;
+            pz -= t * vz;
+            if (px * px + pz * pz <= LINE_BLOCKS * LINE_BLOCKS) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Reach radius in x/z from a standing position to any block a hop may land on. */
@@ -303,6 +328,58 @@ public final class ExactWarpSearch {
             nanos = System.nanoTime() - t0;
             rays += own.rays;
             aimTests += own.exactPoints;
+        }
+    }
+
+    /** How far from {@link #line} a search along it may land. */
+    private static final double LINE_BLOCKS = 5;
+    /** The warps of a plan being flown that {@link #inFlight} looks for in fewer at a time (tools/bench/long.sh -Dwarpms). */
+    public static final int WINDOW = 8;
+    private static final long TICK_NANOS = 50_000_000L;
+
+    /** Fewer warps for a plan being flown: its warps from {@code at} on. */
+    public record Shorter(int at, List<EtherSearch.Hop> rest) {
+    }
+
+    /**
+     * Fewer warps for a long plan while he flies it. Proving its whole rest takes far longer than the trip, so this looks
+     * for {@link #WINDOW} of its warps at a time in fewer, along its own line: a window starts as many ticks ahead of him
+     * as the one before took, and ends when he gets to it. Null when none was shorter in time. {@code search}: a new
+     * search over every landing; {@code made}: how many of the warps have gone out.
+     */
+    public static Shorter inFlight(Supplier<ExactWarpSearch> search, List<EtherSearch.Hop> plan, Goal goal, IntSupplier made) {
+        long took = TICK_NANOS * 2;
+        for (int k = 1; ; k++) {
+            k = Math.max(k, made.getAsInt() + 1 + (int) Math.ceilDiv(took, TICK_NANOS));
+            int end = Math.min(plan.size(), k + WINDOW);
+            if (end - k < 2) {
+                return null;
+            }
+            Goal to = goal;
+            if (end < plan.size()) {
+                to = new Goal();
+                to.x = plan.get(end).bx;
+                to.y = plan.get(end).by;
+                to.z = plan.get(end).bz;
+            }
+            double[] xz = new double[(end - k) * 2 + 2];
+            for (int i = k; i < end; i++) {
+                xz[(i - k) * 2] = plan.get(i).x;
+                xz[(i - k) * 2 + 1] = plan.get(i).z;
+            }
+            xz[xz.length - 2] = to.x + 0.5;
+            xz[xz.length - 1] = to.z + 0.5;
+            int first = k;
+            ExactWarpSearch ex = search.get();
+            ex.line = xz;
+            ex.over = () -> made.getAsInt() >= first;
+            List<EtherSearch.Hop> fewer = ex.plan(plan.get(k), to, end - k - 1, Long.MAX_VALUE);
+            if (fewer != null) {
+                List<EtherSearch.Hop> rest = new ArrayList<>(fewer);
+                rest.addAll(plan.subList(end, plan.size()));
+                return new Shorter(k, rest);
+            }
+            took = ex.timedOut ? took * 2 : ex.nanos;
         }
     }
 
@@ -694,7 +771,7 @@ public final class ExactWarpSearch {
             if (i0 >= count) {
                 return;
             }
-            if (cancelled || System.nanoTime() > deadline) {
+            if (cancelled || over.getAsBoolean() || System.nanoTime() > deadline) {
                 late.set(true);
                 return;
             }

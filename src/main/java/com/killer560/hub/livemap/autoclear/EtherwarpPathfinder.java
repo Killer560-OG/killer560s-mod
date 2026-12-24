@@ -207,7 +207,7 @@ public final class EtherwarpPathfinder {
             goal.x = to.getX();
             goal.y = to.getY();
             goal.z = to.getZ();
-            goal.tile = tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
+            goal.tile = tile6(tileIdx);
             goal.deadEnd = deadEnd;
             byte[] f = labels.computeIfAbsent(goal.tile >= 0 ? (Object) goal.tile : to, k ->
                     goal.tile < 0 && (!new EtherSearch(grid).etherwarpable(goal.x, goal.y, goal.z)
@@ -564,7 +564,7 @@ public final class EtherwarpPathfinder {
         goal.z = to.getZ();
         goal.deadEnd = deadEnds(layout);
         goal.refusedFirst = com.killer560.hub.pathfinding.MoveHooks.refusedLandings.apply(from);
-        int tile6 = tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
+        int tile6 = tile6(tileIdx);
         String kind;
         WarpGraph.Goal exactFallback = null;
         if (tile6 >= 0) {
@@ -892,9 +892,31 @@ public final class EtherwarpPathfinder {
         if (level == null || graphRule == null || warpsLeft < 2) {
             return null;
         }
-        int tile6 = tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
+        int tile6 = tile6(tileIdx);
         java.util.function.Supplier<EtherSearch.Grid> grids = () -> new LevelEtherGrid(level);
         return prover(null, grids, deadEnds(layout), startHop(from), exactGoal(to, tile6), warpsLeft - 1);
+    }
+
+    /** {@link ExactWarpSearch#inFlight} for a map trip being flown; null too when the floor graph has never been made. Any thread. */
+    static ExactWarpSearch.Shorter shorterInFlight(List<Node> plan, BlockPos to, int tileIdx, DungeonLayout layout,
+                                                   java.util.function.IntSupplier made) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || graphRule == null) {
+            return null;
+        }
+        List<EtherSearch.Hop> hops = new ArrayList<>(plan.size());
+        for (Node n : plan) {
+            hops.add(new EtherSearch.Hop(n.x, n.y, n.z, n.pos.getX(), n.pos.getY(), n.pos.getZ(), n.yaw, n.pitch));
+        }
+        java.util.function.Supplier<EtherSearch.Grid> grids = () -> new LevelEtherGrid(level);
+        EtherSearch.CellTest deadEnd = deadEnds(layout);
+        return ExactWarpSearch.inFlight(() -> exactSearch(grids.get(), grids, deadEnd), hops, exactGoal(to, tile6(tileIdx)),
+                made);
+    }
+
+    /** The map's 6x6 tile of a layout cell, -1 for none. */
+    private static int tile6(int tileIdx) {
+        return tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
     }
 
     /** Whether every hop of {@code path} lands, in {@code grid}, where the next starts, and the last on {@code to}. */
@@ -1673,7 +1695,7 @@ public final class EtherwarpPathfinder {
         return new EtherSearch.Hop(from.x, from.y, from.z, p.getX(), p.getY(), p.getZ(), 0f, 0f);
     }
 
-    private static List<Node> toNodes(List<EtherSearch.Hop> hops) {
+    static List<Node> toNodes(List<EtherSearch.Hop> hops) {
         List<Node> out = new ArrayList<>(hops.size());
         for (EtherSearch.Hop h : hops) {
             out.add(new Node(h.x, h.y, h.z, new BlockPos(h.bx, h.by, h.bz), h.yaw, h.pitch));

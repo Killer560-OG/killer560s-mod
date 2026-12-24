@@ -25,6 +25,8 @@ import java.util.Random;
  * bound and the row says so.
  *
  * <p>-Dfloors=N (4) -Dtrips=N (6 a floor) -Dseed=N (1126) -Dbudget=MS (60000) -Dthreads=N (FloorBench's).
+ * -Dwarpms=MS: also flies each plan one warp every MS (50: a tick) while {@link ExactWarpSearch#inFlight} looks ahead of
+ * him, as the map does, and counts the warps flown. A slower clock stands in for a faster PC: compare the aim points a ms.
  * Prints one TRIP line each and a SUMMARY; exits 1 on any invalid route. tools/bench/long.sh.
  */
 public final class LongBench {
@@ -157,10 +159,16 @@ public final class LongBench {
             }
         }
         summary(rows);
+        if (planned > 0) {
+            System.out.println("in flight: " + planned + " planned warps flown in " + flown);
+        }
         System.out.println(invalid == 0 ? "LONG-CHECK OK" : "LONG-CHECK FAILED (" + invalid + " invalid)");
         FloorBench.WORKERS.shutdownNow();
         System.exit(invalid == 0 ? 0 : 1);
     }
+
+    private static int planned;
+    private static int flown;
 
     /**
      * Experiment on the graph's plan, same trip, same warm graph: -Dcorridor=D (the exact search over only the
@@ -169,6 +177,35 @@ public final class LongBench {
     static String variants(FloorBench.Floor f, EtherSearch.Grid grid, EtherSearch probe, FloorBench.Click c,
                            List<EtherSearch.Hop> gp, ExactWarpSearch.Goal eg) {
         StringBuilder sb = new StringBuilder();
+        double warpMs = Integer.getInteger("warpms", 0);
+        if (warpMs > 0) {
+            long t0 = System.nanoTime();
+            java.util.function.IntSupplier made = () -> (int) ((System.nanoTime() - t0) / 1e6 / warpMs);
+            long[] work = new long[2];   // aim points, nanos
+            ExactWarpSearch[] last = new ExactWarpSearch[1];
+            Runnable count = () -> {
+                if (last[0] != null) {
+                    work[0] += last[0].aimTests;
+                    work[1] += last[0].nanos;
+                }
+            };
+            ExactWarpSearch.Shorter s = ExactWarpSearch.inFlight(() -> {
+                count.run();
+                return last[0] = ExactBench.search(f, grid, 0, FloorBench.SIZE - 1, 0, FloorBench.SIZE - 1);
+            }, gp, eg, made);
+            count.run();
+            List<EtherSearch.Hop> all = new ArrayList<>(gp);
+            if (s != null && made.getAsInt() < s.at()) {
+                all = new ArrayList<>(gp.subList(0, s.at()));
+                all.addAll(s.rest());
+            }
+            boolean ok = FloorBench.replay(f, probe, c.start, c, all) >= 0;
+            planned += gp.size();
+            flown += all.size();
+            sb.append(String.format(Locale.ROOT, " in flight %d%s (warp %d, %.0f ms, %.0f aim points a ms)", all.size(),
+                    ok ? "" : " INVALID", s == null ? -1 : s.at() + 1, (System.nanoTime() - t0) / 1e6,
+                    work[0] * 1e6 / Math.max(1, work[1])));
+        }
         int d = Integer.getInteger("corridor", 0);
         if (d > 0) {
             boolean[] mask = corridor(gp, c.exact, d);

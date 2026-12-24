@@ -141,7 +141,15 @@ How to measure the mod's frame and tick cost, and the per-call waste that measur
   took 430 -> 418 warps (median gap to best 13.8% -> 7.4%) for under 1 ms median. It must not use firmUp's `bannedEdges`
   (those ban fragile 18-point aims; an exact aim holds by construction), only SETTLED_MISSES and refusedFirst.
 - The exact proof takes 8-60 s on a long trip, so the map's 1.5 s improver never lands there; a corridor exact search
-  (landings within 5 blocks of the plan's line) reached the best on 5 of 6 floor-0 trips in 0.2-2.9 s (not built yet).
+  (landings within 5 blocks of the plan's line) reached the best on 5 of 6 floor-0 trips in 0.2-2.9 s.
+- In flight a trip goes one warp a tick, so a search has only the ticks until he reaches the first warp it replaces.
+  `ExactWarpSearch.inFlight` looks for the next 8 planned warps in fewer, inside that corridor, starting as many ticks
+  ahead of him as the window before took. `tools/bench/long.sh -Dexact=false -Dthreads=6 -Dwarpms=50` (24 trips of 12-23
+  warps): 421 -> 416 warps on a PC full of test clients (1,500 aim points a ms); with the clock slowed to 150 and 400 ms
+  a warp, 418 -> 410 and 408. His game works through 3,370 a ms (median of his 26.3 logs' `exact (background)` lines),
+  between the first two: about one trip in four takes one warp less, none more. The whole rest, or windows from the very
+  next warp on, save 0-1 warps at those speeds; a second swap on the same trip at most 3 more. Only trips of 10+ warps
+  flown one a tick gain (193 of his 4,958 trips in 10 days of play): a Blink bank sends the whole plan in one tick.
 - Island Dijkstra is exact and under 1.1 ms. The old Fairy Soul order (greedy + 2-opt) was exact on only 21 of 60 13-soul
   sets and 16-18% long on Hub, Farming and Deep Caverns; Held-Karp up to 12 stops plus Or-opt and 24 seeded restarts
   made it exact on 60 of 60 and Hub 8200 (was 9690), at most 60 ms on ROUTE_POOL.
