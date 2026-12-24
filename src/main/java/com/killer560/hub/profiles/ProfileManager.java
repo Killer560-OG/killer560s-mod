@@ -312,6 +312,7 @@ public final class ProfileManager {
                     if (!copyPreservingSecrets(file, live)) {
                         Files.copy(file, live, StandardCopyOption.REPLACE_EXISTING);
                     }
+                    ModPaths.retireOtherCopy(file.getFileName().toString());
                     count++;
                 }
             }
@@ -325,6 +326,7 @@ public final class ProfileManager {
                 if (Files.deleteIfExists(live)) {
                     reset++;
                 }
+                ModPaths.retireOtherCopy(fileName);
             }
             // A profile written by another mod version: run the config migrations the version change calls for on the
             // files just copied in, exactly as a startup on a new version does (format 1 has no version: run all).
@@ -566,18 +568,16 @@ public final class ProfileManager {
                             new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(file), StandardCharsets.UTF_8);
                     off++;
                 }
-                // Starts empty for the data too (no presets, cringe lines...); shared routes and layouts are not in it.
+                // Starts empty for the data too (no presets, no scoreboard image); shared content is not in it.
                 ProfileData.keepOnly(dir, Set.of());
             }
         } catch (Throwable t) {
             LOGGER.warn("[Profiles] blank profile failed", t);
             result = new Result(false, "§cFailed to make a blank profile: " + t.getMessage());
         } finally {
+            for (Path live : ModPaths.settingFiles()) saved.putIfAbsent(live, null); // made by the blank values: goes again
             boolean all = true;
             for (java.util.Map.Entry<Path, Path> e : saved.entrySet()) all &= putBack(e.getKey(), e.getValue());
-            for (Path live : ModPaths.settingFiles()) {
-                if (!saved.containsKey(live)) all &= putBack(live, null);
-            }
             if (all) {
                 deleteFolderQuietly(backup);
             } else {
@@ -593,12 +593,24 @@ public final class ProfileManager {
 
     /** Makes a live setting file its backed-up copy again, or removes it when it has none. False when it could not. */
     private static boolean putBack(Path live, Path copy) {
-        for (int tries = 5; ; tries--) {
+        for (int tries = 9; ; tries--) {
             try {
                 if (copy == null) {
                     Files.deleteIfExists(live);
                 } else if (!Files.isRegularFile(live) || Files.mismatch(copy, live) != -1) {
-                    Files.copy(copy, live, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                    try {
+                        Files.copy(copy, live, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                    } catch (IOException refused) {
+                        // Another program has it open: writing in place is not blocked, and that is how the blank values got there.
+                        Files.write(live, Files.readAllBytes(copy));
+                        Files.setLastModifiedTime(live, Files.getLastModifiedTime(copy));
+                    }
+                } else {
+                    try {
+                        // Same bytes: the old time too, or the auto-save takes the file for a change.
+                        Files.setLastModifiedTime(live, Files.getLastModifiedTime(copy));
+                    } catch (IOException ignored) {
+                    }
                 }
                 return true;
             } catch (IOException e) {
@@ -606,7 +618,7 @@ public final class ProfileManager {
                     LOGGER.error("[Profiles] could not put {} back", live, e);
                     return false;
                 }
-                java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L); // another program holds a file for a moment only
+                java.util.concurrent.locks.LockSupport.parkNanos(50_000_000L); // another program holds a file for a moment only
             }
         }
     }
@@ -1220,6 +1232,7 @@ public final class ProfileManager {
         if (autoSaveExecutor != null) return;
         // Once per instance (a marker file after): every profile's old copy of shared content joins the live files, and
         // the stores that may already hold the old live copy read again.
+        SharedContent.mergeV2(PROFILES_DIR);
         if (SharedContent.mergeOnce(PROFILES_DIR) > 0) {
             runOnClientThread(() -> {
                 List<Runnable> stores = new ArrayList<>(SHARED_STORES);

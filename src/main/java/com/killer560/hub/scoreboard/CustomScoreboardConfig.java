@@ -2,10 +2,8 @@ package com.killer560.hub.scoreboard;
 
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -274,12 +272,7 @@ public final class CustomScoreboardConfig {
     public static void load() {
         CustomScoreboardConfig cfg = new CustomScoreboardConfig();
         if (Files.exists(CONFIG_PATH)) {
-            JsonObject obj = null;
-            try {
-                obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-            } catch (Exception ignored) {
-                // unreadable file: keep defaults
-            }
+            JsonObject obj = ConfigJson.read(CONFIG_PATH);
             if (obj != null) {
                 cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
                 cfg.hideVanillaScoreboard = ConfigJson.getBool(obj, "hideVanillaScoreboard", cfg.hideVanillaScoreboard);

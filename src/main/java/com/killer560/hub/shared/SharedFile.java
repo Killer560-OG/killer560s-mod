@@ -157,7 +157,7 @@ public final class SharedFile {
     /** Replaces {@code target} through a temp file, so a quit mid-write never truncates it. */
     public static void writeAtomically(Path target, String json) throws IOException {
         Files.createDirectories(target.getParent());
-        Path tmp = target.resolveSibling(target.getFileName() + "." + ProcessHandle.current().pid() + ".tmp");
+        Path tmp = target.resolveSibling(target.getFileName() + "." + ProcessHandle.current().pid() + "-" + Thread.currentThread().threadId() + ".tmp");
         Files.writeString(tmp, json, StandardCharsets.UTF_8);
         try {
             try {

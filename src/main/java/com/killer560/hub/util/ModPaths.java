@@ -521,6 +521,22 @@ public final class ModPaths {
         Log.LOGGER.info("[ModPaths] {} took the newer copy that was in {}", target, OTHER);
     }
 
+    /** A profile apply just wrote or reset {@code legacyName}: a leftover copy in other/ must not be adopted over it at the
+     *  next start, so it moves to retired/. */
+    public static void retireOtherCopy(String legacyName) {
+        Path target = root().resolve(relativeFor(legacyName));
+        Path other = root().resolve(OTHER).resolve(legacyName.substring(legacyName.indexOf('/') + 1));
+        if (other.equals(target) || !Files.isRegularFile(other)) return;
+        try {
+            Path retired = root().resolve(RETIRED);
+            Files.createDirectories(retired);
+            Files.move(other, retired.resolve(other.getFileName() + ".other-" + System.currentTimeMillis()),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            Log.LOGGER.warn("[ModPaths] could not retire the stale {}", other, e);
+        }
+    }
+
     /** Targets {@link #config} has already looked for leftovers of (once a session each: it is called per save). */
     private static final Set<String> STALE_CHECKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 

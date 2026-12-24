@@ -24,6 +24,9 @@ public final class SharedContent {
     /** Written once the fold ran, so it never runs twice. */
     public static final String MARKER = "shared-content-merged-v1.txt";
 
+    /** Written once the second fold (Position Messages, Class Overrides, Cringe lines) ran. */
+    public static final String MARKER2 = "shared-content-merged-v2.txt";
+
     /** AP3's default chains file inside its folder. */
     public static final String AP3_DEFAULT_FILE = "default.json";
 
@@ -65,6 +68,47 @@ public final class SharedContent {
         LOGGER.info("[Profiles] Shared content: folded {} file(s) from {} profile(s) into the live files", copied,
                 profiles.size());
         return copied;
+    }
+
+    /**
+     * Once per instance: Class Overrides picks and Cringe lines that only a profile's copy holds join the shared ones (what
+     * is live wins, the copies stay in their folders). Position Messages fold their own list on first load
+     * (PosmsgConfig). Returns what was added.
+     */
+    public static int mergeV2(Path profilesDir) {
+        Path marker = profilesDir.resolve(MARKER2);
+        if (!Files.isDirectory(profilesDir) || Files.exists(marker)) return 0;
+        List<Path> picks = new ArrayList<>();
+        List<Path> cringe = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(profilesDir, Files::isDirectory)) {
+            for (Path p : stream) {
+                Path pk = p.resolve(ModPaths.PREFIX + "classoverrides.json");
+                if (Files.isRegularFile(pk)) picks.add(pk);
+                Path cl = p.resolve(ProfileData.DATA_DIR).resolve(ModPaths.PREFIX + "cringe").resolve("cringe-lines.txt");
+                if (Files.isRegularFile(cl)) cringe.add(cl);
+            }
+        } catch (IOException e) {
+            LOGGER.warn("[Profiles] could not list profiles for the second shared-content merge", e);
+            return 0;
+        }
+        picks.sort(null);
+        cringe.sort(null);
+        int addedPicks = 0;
+        if (!picks.isEmpty() && com.killer560.hub.modules.Modules.installed("leapmenu")) {
+            addedPicks = com.killer560.hub.leapmenu.LeapMenuConfig.foldLegacyPicks(picks);
+        }
+        int addedLines = 0;
+        if (!cringe.isEmpty() && com.killer560.hub.modules.Modules.installed("cringe")) {
+            addedLines = com.killer560.hub.cringe.CringeLines.foldIn(cringe);
+        }
+        try {
+            Files.writeString(marker, "Class Overrides and Cringe lines of every profile were folded into the shared ones; see the log.\n");
+        } catch (IOException e) {
+            LOGGER.warn("[Profiles] could not write {}", marker, e);
+        }
+        LOGGER.info("[Profiles] Shared content: {} class pick(s) from {} profile copy(ies) and {} cringe line(s) from {} were added",
+                addedPicks, picks.size(), addedLines, cringe.size());
+        return addedPicks + addedLines;
     }
 
     private static int fold(Path saved, Path live, String profile) {

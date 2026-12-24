@@ -40,7 +40,10 @@ public final class AutoTrap {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autotrap");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    /** Switch and modes: per profile. */
     private static final Path FILE = ModPaths.config("killer560smod-autotrap.json");
+    /** His captures: content shared by every profile (ProfileData.SHARED_NAMES). */
+    private static final Path ROUTES_FILE = ModPaths.config("killer560smod-autotrap-routes.json");
     public static final String BUNDLED = "/assets/killer560smod/autotrap/routes.json";
 
     /** The room database's TRAP rooms. */
@@ -80,6 +83,8 @@ public final class AutoTrap {
     /** Dungeon Autopilot's choice for this run (Solo picks per score), cleared when he leaves the room. */
     private static final Map<String, Mode> runChoice = new HashMap<>();
     private static boolean loaded;
+    /** False while captures of his may sit in a file we could not read (and no copy of it was kept): never written over then. */
+    private static boolean routesWritable = true;
     /** The trap room he stood in last tick, or null. */
     private static String inTrap;
 
@@ -304,7 +309,9 @@ public final class AutoTrap {
         }
         captured.computeIfAbsent(room, k -> new LinkedHashMap<>()).put(mode,
                 new Entry(copy, System.currentTimeMillis(), "captured"));
-        save();
+        if (!saveRoutes()) {
+            return "Captured " + room + " " + mode.label() + " for this session only: " + ROUTES_FILE.getFileName() + " could not be read";
+        }
         LOGGER.info("[AutoTrap] captured {} {} ({} nodes)", room, mode, copy.nodes().size());
         return "Captured " + room + " " + mode.label() + " (" + copy.nodes().size() + " nodes)";
     }
@@ -313,7 +320,7 @@ public final class AutoTrap {
         ensureLoaded();
         Map<Mode, Entry> c = captured.get(room);
         boolean had = c != null && c.remove(mode) != null;
-        save();
+        saveRoutes();
         return had ? "Cleared " + room + " " + mode.label() : "Nothing captured for " + room + " " + mode.label();
     }
 
@@ -341,7 +348,7 @@ public final class AutoTrap {
         for (Map<Mode, Entry> byMode : captured.values()) {
             for (Entry e : byMode.values()) {
                 if (e.route() == route) {
-                    save();
+                    saveRoutes();
                     return true;
                 }
             }
@@ -370,28 +377,38 @@ public final class AutoTrap {
         bundled.clear();
         selected.clear();
         enabled = false;
-        try {
-            if (Files.exists(FILE)) {
-                JsonObject root = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
-                enabled = ConfigJson.getBool(root, "enabled", false);
-                JsonObject modes = ConfigJson.getObject(root, "modes");
-                if (modes != null) {
-                    for (String room : modes.keySet()) {
-                        selected.put(room, parseMode(ConfigJson.getString(modes, room, "CLEARED")));
-                    }
+        routesWritable = true;
+        JsonObject root = ConfigJson.read(FILE);
+        if (root != null) {
+            enabled = ConfigJson.getBool(root, "enabled", false);
+            JsonObject modes = ConfigJson.getObject(root, "modes");
+            if (modes != null) {
+                for (String room : modes.keySet()) {
+                    selected.put(room, parseMode(ConfigJson.getString(modes, room, "CLEARED")));
                 }
-                readInto(captured, ConfigJson.getObject(root, "routes"), true);
-                // A saved FULL from before Full Trap needed his own capture (no route behind it now) becomes CLEARED.
-                selected.replaceAll((room, m) -> m == Mode.FULL && !captured.getOrDefault(room, Map.of())
-                        .containsKey(Mode.FULL) ? Mode.CLEARED : m);
             }
-        } catch (Exception e) {
-            LOGGER.warn("[AutoTrap] could not read {}: {}", FILE, e.toString());
+        }
+        if (Files.exists(ROUTES_FILE)) {
+            JsonObject routes = ConfigJson.read(ROUTES_FILE);
+            try {
+                if (routes != null) {
+                    readInto(captured, ConfigJson.getObject(routes, "routes"), true);
+                }
+            } catch (Exception e) {
+                routes = null;
+                LOGGER.warn("[AutoTrap] could not read {}: {}", ROUTES_FILE, e.toString());
+            }
+            // Never overwrite captures we could not read unless a copy of them was kept.
+            routesWritable = routes != null || ConfigJson.writable(ROUTES_FILE) && ConfigJson.backupBroken(ROUTES_FILE) != null;
+        } else if (ConfigJson.writable(FILE)) {
+            migrateRoutes(root);
+        } else {
+            routesWritable = false; // his captures still sit in the old file, which another program holds: moved by the next load that can read it
         }
         try (InputStream in = AutoTrap.class.getResourceAsStream(BUNDLED)) {
             if (in != null) {
-                JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
-                readInto(bundled, ConfigJson.getObject(root, "routes"), false);
+                JsonObject b = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                readInto(bundled, ConfigJson.getObject(b, "routes"), false);
             }
         } catch (Exception e) {
             LOGGER.warn("[AutoTrap] could not read the bundled routes: {}", e.toString());
@@ -435,34 +452,85 @@ public final class AutoTrap {
         }
     }
 
+    /** Saves the per-profile switch and modes. */
     private static synchronized void save() {
-        try {
-            JsonObject root = new JsonObject();
-            root.addProperty("enabled", enabled);
-            JsonObject modes = new JsonObject();
-            selected.forEach((room, m) -> modes.addProperty(room, m.name()));
-            root.add("modes", modes);
-            JsonObject routes = new JsonObject();
-            for (Map.Entry<String, Map<Mode, Entry>> e : captured.entrySet()) {
-                JsonObject byMode = new JsonObject();
-                for (Map.Entry<Mode, Entry> me : e.getValue().entrySet()) {
-                    JsonObject o = new JsonObject();
-                    o.addProperty("savedMs", me.getValue().savedMs());
-                    o.add("route", RouteStore.routeToJson(me.getValue().route()));
-                    byMode.add(me.getKey().name(), o);
-                }
-                routes.add(e.getKey(), byMode);
+        JsonObject root = new JsonObject();
+        root.addProperty("enabled", enabled);
+        JsonObject modes = new JsonObject();
+        selected.forEach((room, m) -> modes.addProperty(room, m.name()));
+        root.add("modes", modes);
+        ConfigJson.write(FILE, root);
+    }
+
+    /** Saves his captures; false (nothing written) while the file on disk could not be read. */
+    private static synchronized boolean saveRoutes() {
+        if (!routesWritable) {
+            LOGGER.warn("[AutoTrap] {} could not be read this session; captures are not saved over it", ROUTES_FILE);
+            return false;
+        }
+        JsonObject routes = new JsonObject();
+        for (Map.Entry<String, Map<Mode, Entry>> e : captured.entrySet()) {
+            JsonObject byMode = new JsonObject();
+            for (Map.Entry<Mode, Entry> me : e.getValue().entrySet()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("savedMs", me.getValue().savedMs());
+                o.add("route", RouteStore.routeToJson(me.getValue().route()));
+                byMode.add(me.getKey().name(), o);
             }
-            root.add("routes", routes);
-            Files.createDirectories(FILE.getParent());
-            com.killer560.hub.shared.SharedFile.writeAtomically(FILE, GSON.toJson(root));
+            routes.add(e.getKey(), byMode);
+        }
+        JsonObject root = new JsonObject();
+        root.add("routes", routes);
+        try {
+            Files.createDirectories(ROUTES_FILE.getParent());
+            com.killer560.hub.shared.SharedFile.writeAtomically(ROUTES_FILE, GSON.toJson(root));
+            return true;
         } catch (Exception e) {
-            LOGGER.warn("[AutoTrap] could not save {}: {}", FILE, e.toString());
+            LOGGER.warn("[AutoTrap] could not save {}: {}", ROUTES_FILE, e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * First load with the shared routes file: captures used to sit in the per-profile file, so every profile's copy is
+     * folded in (newest per room and mode) and written once. The old copies are left in place.
+     */
+    private static void migrateRoutes(JsonObject live) {
+        if (live != null) {
+            readInto(captured, ConfigJson.getObject(live, "routes"), true);
+        }
+        Path profiles = ModPaths.config("killer560smod-profiles");
+        if (Files.isDirectory(profiles)) {
+            try (java.nio.file.DirectoryStream<Path> dirs = Files.newDirectoryStream(profiles, Files::isDirectory)) {
+                for (Path dir : dirs) {
+                    Path f = dir.resolve(FILE.getFileName().toString());
+                    if (!Files.isRegularFile(f)) continue;
+                    Map<String, Map<Mode, Entry>> theirs = new LinkedHashMap<>();
+                    try {
+                        readInto(theirs, ConfigJson.getObject(JsonParser.parseString(
+                                Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject(), "routes"), true);
+                    } catch (Exception e) {
+                        LOGGER.warn("[AutoTrap] could not read the profile copy {}: {}", f, e.toString());
+                    }
+                    theirs.forEach((room, byMode) -> byMode.forEach((m, en) -> captured.computeIfAbsent(room,
+                            k -> new LinkedHashMap<>()).merge(m, en, (a, b) -> b.savedMs() > a.savedMs() ? b : a)));
+                }
+            } catch (Exception e) {
+                LOGGER.warn("[AutoTrap] could not list profiles for the routes move: {}", e.toString());
+            }
+        }
+        if (!captured.isEmpty() && saveRoutes()) {
+            LOGGER.info("[AutoTrap] moved {} room(s) of captures into {}", captured.size(), ROUTES_FILE.getFileName());
         }
     }
 
     /** Where his captures are saved. */
     public static Path file() {
+        return ROUTES_FILE;
+    }
+
+    /** The per-profile switch and modes. */
+    public static Path settingsFile() {
         return FILE;
     }
 }

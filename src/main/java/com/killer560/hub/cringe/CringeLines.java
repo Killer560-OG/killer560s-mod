@@ -33,6 +33,37 @@ public final class CringeLines {
         return FILE;
     }
 
+    /** Appends to the live file every line of his own (not a built-in, not a comment) that a profile's copy holds and the
+     *  live file lacks, then re-reads. Returns the lines added; the copies are left where they are. */
+    public static synchronized int foldIn(List<Path> copies) {
+        try {
+            load();
+            List<String> live = Files.exists(FILE) ? Files.readAllLines(FILE, StandardCharsets.UTF_8) : new ArrayList<>();
+            Set<String> present = new HashSet<>();
+            for (String l : live) {
+                present.add(l.strip());
+            }
+            present.addAll(DEFAULTS);
+            List<String> add = new ArrayList<>();
+            for (Path copy : copies) {
+                for (String l : Files.readAllLines(copy, StandardCharsets.UTF_8)) {
+                    String t = l.strip().replace("\uFEFF", "");
+                    if (!t.isEmpty() && !t.startsWith("#") && present.add(t)) {
+                        add.add(t);
+                    }
+                }
+            }
+            if (add.isEmpty()) return 0;
+            add.add(0, ""); // his last line may have no line break after it
+            Files.createDirectories(FILE.getParent());
+            Files.write(FILE, add, StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            load();
+            return add.size() - 1;
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
+    }
+
     /* The file carries "#k560" bookkeeping comment lines: "#k560 built-in <stamp>" (content hash of DEFAULTS, so it
      * changes by itself with the list) and "#k560 offered <h> ..." (hash of every built-in line ever given to the
      * file). When the stamp differs, load() appends each built-in line neither in the file nor offered before, keeps

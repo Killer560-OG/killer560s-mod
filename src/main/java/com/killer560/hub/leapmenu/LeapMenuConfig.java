@@ -236,22 +236,7 @@ public final class LeapMenuConfig {
             return;
         }
         try {
-            JsonObject o = JsonParser.parseString(Files.readString(LEGACY_PICKS_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-            JsonElement raw = o.get("overrides");
-            if (raw != null && raw.isJsonArray()) {
-                for (JsonElement el : raw.getAsJsonArray()) {
-                    if (!el.isJsonObject()) {
-                        continue;
-                    }
-                    JsonObject e = el.getAsJsonObject();
-                    addMigrated(cfg, ConfigJson.getString(e, "ign", null), parseUuid(ConfigJson.getString(e, "uuid", null)),
-                            ConfigJson.getString(e, "class", null));
-                }
-            } else if (raw != null && raw.isJsonObject()) {
-                for (String ign : raw.getAsJsonObject().keySet()) {
-                    addMigrated(cfg, ign, null, ConfigJson.getString(raw.getAsJsonObject(), ign, null));
-                }
-            }
+            readLegacyPicks(cfg, LEGACY_PICKS_PATH);
             cfg.save();
             if (Files.readString(CONFIG_PATH, StandardCharsets.UTF_8).contains("classPicks")) {
                 Files.delete(LEGACY_PICKS_PATH);
@@ -259,6 +244,47 @@ public final class LeapMenuConfig {
         } catch (Exception e) {
             // unreadable or unwritable: leave the old file where it is, the next load tries again
         }
+    }
+
+    /** Adds the picks of an old Class Overrides file (both formats it ever wrote); a pick already here wins. Returns how
+     *  many were added. */
+    private static int readLegacyPicks(LeapMenuConfig cfg, Path file) throws java.io.IOException {
+        int before = cfg.classPicks.size();
+        JsonObject o = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonElement raw = o.get("overrides");
+        if (raw != null && raw.isJsonArray()) {
+            for (JsonElement el : raw.getAsJsonArray()) {
+                if (!el.isJsonObject()) {
+                    continue;
+                }
+                JsonObject e = el.getAsJsonObject();
+                addMigrated(cfg, ConfigJson.getString(e, "ign", null), parseUuid(ConfigJson.getString(e, "uuid", null)),
+                        ConfigJson.getString(e, "class", null));
+            }
+        } else if (raw != null && raw.isJsonObject()) {
+            for (String ign : raw.getAsJsonObject().keySet()) {
+                addMigrated(cfg, ign, null, ConfigJson.getString(raw.getAsJsonObject(), ign, null));
+            }
+        }
+        return cfg.classPicks.size() - before;
+    }
+
+    /** Folds old profile copies of the Class Overrides file into the shared picks (a pick already here wins) and saves.
+     *  Returns the picks added; the copies are left where they are. */
+    public static int foldLegacyPicks(List<Path> files) {
+        LeapMenuConfig cfg = getInstance();
+        int added = 0;
+        for (Path f : files) {
+            try {
+                added += readLegacyPicks(cfg, f);
+            } catch (Exception e) {
+                // an unreadable copy adds nothing
+            }
+        }
+        if (added > 0) {
+            cfg.save();
+        }
+        return added;
     }
 
     private static void addMigrated(LeapMenuConfig cfg, String rawIgn, UUID uuid, String className) {

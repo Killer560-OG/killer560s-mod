@@ -164,14 +164,49 @@ public final class ConfigJson {
 
     /** The file's JSON object, or null when it is missing or cannot be read (the caller then keeps its defaults). */
     public static JsonObject read(java.nio.file.Path file) {
-        if (!java.nio.file.Files.exists(file)) return null;
+        java.nio.file.Path key = file.toAbsolutePath().normalize();
+        if (!java.nio.file.Files.exists(file)) {
+            UNREAD.remove(key);
+            return null;
+        }
+        String text = null;
+        for (int attempt = 0; text == null; attempt++) {
+            try {
+                text = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.nio.charset.CharacterCodingException badBytes) {
+                break;
+            } catch (java.io.IOException held) {
+                // Held by another program (a scanner, an editor): not broken, and not to be saved over unread.
+                UNREAD.add(key);
+                if (attempt >= 2) {
+                    ModLog.get("killer560smod-config").warn("[Config] {} could not be read ({}); defaults for now and it is "
+                            + "not saved over this session", file.getFileName(), held.toString());
+                    return null;
+                }
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+        }
+        UNREAD.remove(key);
         try {
-            return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            return com.google.gson.JsonParser.parseString(text).getAsJsonObject();
         } catch (Exception e) {
             backupBroken(file);
             noticeBroken(file);
             return null;
         }
+    }
+
+    /** Files whose last read failed with an IOException: {@link #write} leaves them alone until a read succeeds. */
+    private static final java.util.Set<java.nio.file.Path> UNREAD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** False while the file's last read failed (held by another program): a save would replace settings never read. */
+    public static boolean writable(java.nio.file.Path file) {
+        return UNREAD.isEmpty() || !UNREAD.contains(file.toAbsolutePath().normalize());
     }
 
     private static final java.util.List<String> BROKEN_NOTICES = new java.util.ArrayList<>();
@@ -211,6 +246,7 @@ public final class ConfigJson {
 
     /** Writes the object pretty-printed, creating the folder first; a failure is ignored. */
     public static void write(java.nio.file.Path file, JsonObject obj) {
+        if (!writable(file)) return;
         com.killer560.hub.bugreport.EventLog.configSaved(file, obj);
         try {
             java.nio.file.Files.createDirectories(file.getParent());

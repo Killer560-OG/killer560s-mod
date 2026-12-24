@@ -22,8 +22,20 @@ public final class MelodyHudConfig {
 
     private boolean hudEnabled = false;
     private boolean shareProgress;
+    /** The render thread's stand-in before the read lands: a change made on it goes to the real settings. */
+    private final boolean placeholder;
 
+    /** For BlankProfile, which builds every config through its no-argument constructor. */
     private MelodyHudConfig() {
+        this(false);
+    }
+
+    private MelodyHudConfig(boolean placeholder) {
+        this.placeholder = placeholder;
+    }
+
+    private MelodyHudConfig real() {
+        return placeholder ? ensureLoaded() : this;
     }
 
     /**
@@ -37,7 +49,7 @@ public final class MelodyHudConfig {
             return c;
         }
         if (net.minecraft.client.Minecraft.getInstance().isSameThread()) {
-            return new MelodyHudConfig();
+            return new MelodyHudConfig(true);
         }
         return ensureLoaded();
     }
@@ -59,7 +71,7 @@ public final class MelodyHudConfig {
     public static void load() {
         loadThreadForTest = Thread.currentThread().getName();
         // Sharing is OFF by default, independent of any other setting.
-        MelodyHudConfig cfg = new MelodyHudConfig();
+        MelodyHudConfig cfg = new MelodyHudConfig(false);
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             cfg.hudEnabled = ConfigJson.getBool(obj, "hudEnabled", false);
@@ -69,9 +81,10 @@ public final class MelodyHudConfig {
     }
 
     public void save() {
+        MelodyHudConfig c = real();
         JsonObject obj = new JsonObject();
-        obj.addProperty("hudEnabled", hudEnabled);
-        obj.addProperty("shareProgress", shareProgress);
+        obj.addProperty("hudEnabled", c.hudEnabled);
+        obj.addProperty("shareProgress", c.shareProgress);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -79,11 +92,11 @@ public final class MelodyHudConfig {
 
     public boolean isHudEnabledRaw() { return hudEnabled; }
 
-    public void setHudEnabled(boolean hudEnabled) { this.hudEnabled = hudEnabled; }
+    public void setHudEnabled(boolean hudEnabled) { this.hudEnabled = hudEnabled; real().hudEnabled = hudEnabled; }
 
     /** Publish OUR own read-only tracker's progress (relay + the reference, when its own toggle/connection allow it).
      *  Never affects what we RECEIVE from teammates - that's always shown once known. */
     public boolean isShareProgress() { return shareProgress; }
 
-    public void setShareProgress(boolean shareProgress) { this.shareProgress = shareProgress; }
+    public void setShareProgress(boolean shareProgress) { this.shareProgress = shareProgress; real().shareProgress = shareProgress; }
 }

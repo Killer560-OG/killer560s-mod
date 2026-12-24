@@ -4,10 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.gui.tab.KeyCaptureTab;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModLog;
@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -95,8 +94,8 @@ public final class ModuleKeybinds {
         Map<String, Integer> m = new LinkedHashMap<>();
         if (Files.exists(CONFIG_PATH)) {
             try {
-                JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                JsonObject b = obj.has("binds") && obj.get("binds").isJsonObject() ? obj.getAsJsonObject("binds") : new JsonObject();
+                JsonObject obj = ConfigJson.read(CONFIG_PATH);
+                JsonObject b = obj != null && obj.has("binds") && obj.get("binds").isJsonObject() ? obj.getAsJsonObject("binds") : new JsonObject();
                 for (Map.Entry<String, JsonElement> e : b.entrySet()) {
                     try {
                         int code = KeyUtil.sanitizeBind(e.getValue().getAsInt());
@@ -139,7 +138,9 @@ public final class ModuleKeybinds {
             }
             JsonObject obj = new JsonObject();
             obj.add("binds", b);
-            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
+            if (ConfigJson.writable(CONFIG_PATH)) {
+                com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
+            }
         } catch (Exception e) {
             LOGGER.warn("[Menu] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
         }

@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * Everything a profile carries besides the flat killer560smod-*.json setting files: a small allowlist of data folders -
- * the crosshair presets, the custom scoreboard image and the cringe lines - named in {@link #CARRIED_NAMES} and
+ * the crosshair presets and the custom scoreboard image - named in {@link #CARRIED_NAMES} and
  * {@link #CARRIED_FILE}. Stored under <profile>/data/<legacy name>/ and restored through ModPaths.config. profile.json
  * is the format stamp; a profile without one and without data/ is format 1, and loading it never touches live data.
  */
@@ -81,9 +81,9 @@ public final class ProfileData {
 
     /** Content the player BUILDS, kept as ONE copy shared by every profile: a profile never saves it and applying one never replaces it. Names are after PREFIX; SharedContent folds older profile copies in once. */
     static final Set<String> SHARED_NAMES = Set.of(
-            // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Waypoint Routes, Etherwarp
+            // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Auto Trap captures, Waypoint Routes, Etherwarp
             // Waypoints, Breaker Aura configs.
-            "ap3", "ap3.json", "autoroutes.json", "waypointroutes-routes.json", "secretroutes-own.json", "etherwarp-waypoints.json", "breakeraura",
+            "ap3", "ap3.json", "autoroutes.json", "autotrap-routes.json", "waypointroutes-routes.json", "secretroutes-own.json", "etherwarp-waypoints.json", "breakeraura",
             // Inventory Sorter layouts (crosshair presets stay per profile).
             "invsort",
             // Files he imported: map check-mark sprites, fonts, menu click sounds, theme music.
@@ -91,7 +91,10 @@ public final class ProfileData {
             // Leap Order picks, pins and run memory: data about teammates; an old copy applied mid-run read as a party change.
             "leapmenu.json",
             // Full Block's personal ignore list (/fullblock ignore): blocks he marked, not a setting.
-            "secretsignore.json");
+            "secretsignore.json",
+            // Position Messages' list (the switch stays per profile), Cringe lines, and the old Class Overrides file
+            // (its picks live in leapmenu.json): content he made.
+            "posmsg-entries.json", "cringe", "classoverrides.json");
 
     /** Whether a top-level entry is shared content (a {@link #SHARED_NAMES} entry). */
     static boolean isShared(String name) {
@@ -106,14 +109,14 @@ public final class ProfileData {
             // Every dungeon sim file (boss, loadout, menu, coop, filters, speed, keys...): his own sim setup, the same in every profile.
             "sim-"};
 
-    /** The data folders a profile carries (after PREFIX, exact names). A new one needs a row here and its files in
-     *  {@link #CARRIED_FILE}. */
-    static final Set<String> CARRIED_NAMES = Set.of("cringe", "crosshair-presets", "customscoreboard");
+    /** The data folders a profile carries (after PREFIX, exact names; never one of {@link #SHARED_NAMES}). A new one needs a
+     *  row here and its files in {@link #CARRIED_FILE}. */
+    static final Set<String> CARRIED_NAMES = Set.of("crosshair-presets", "customscoreboard");
 
     /** The files carried from those folders: whole paths, forward slashes. Preset names are what
      *  {@code CustomCrosshairConfig.sanitizePresetName} gives; the scoreboard's data.json is a cache, left out. */
-    private static final Pattern CARRIED_FILE = Pattern.compile("killer560smod-(?:cringe/cringe-lines\\.txt"
-            + "|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)");
+    private static final Pattern CARRIED_FILE = Pattern.compile("killer560smod-(?:customscoreboard/background\\.png"
+            + "|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)");
 
     /** Per-profile cap on carried data, so an import cannot fill the disk. */
     static final long MAX_TOTAL_BYTES = 512L * 1024 * 1024;

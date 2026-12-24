@@ -241,10 +241,11 @@ profile without the file deletes it). Streamer Mode, Legit GFS, the sim loadout,
 2026-11-02; 320's name audit now reads every class in the jar and fails on any that names a profile setting file without
 ProfileManager naming the class (`ProfileReloadCases.NAME_ALLOWED` holds the few reasoned exceptions).
 
-Any other file or folder a feature keeps under `config/killer560/` (named `killer560smod-*`) rides in profiles by default
-(`profiles/ProfileData`, since 2026-10-13): if it is a secret, cache, download, log or history, add it to
-`ProfileData.EXCLUDED_NAMES`; if the feature holds it in memory, add its re-read to `ProfileManager.refreshDerivedState`. Content the player BUILDS (AP3 routes, Auto Routes, Waypoint Routes, etherwarp waypoints, Breaker Aura configs, Inventory
-Sorter layouts, imported check marks/fonts/click sounds/theme music) is SHARED by every profile on the instance (profshare-1112,
+Any other file or folder a feature keeps under `config/killer560/` (named `killer560smod-*`) stays out of profiles unless
+`profiles/ProfileData` names it (since 2026-12-23; before, it rode along by default): one that belongs in a profile needs a row in
+`CARRIED_NAMES` and its files in `CARRIED_FILE`, and, when the feature holds it in memory, its re-read in
+`ProfileManager.refreshDerivedState`; a secret, cache, download, log or history still goes in `ProfileData.EXCLUDED_NAMES`. Content the player BUILDS (AP3 routes, Auto Routes, Auto Trap captures, Waypoint Routes, etherwarp waypoints, Breaker Aura configs, Inventory
+Sorter layouts, the Posmsg list, Cringe lines, imported check marks/fonts/click sounds/theme music) is SHARED by every profile on the instance (profshare-1112,
 killer560 2026-11-12): it goes in `ProfileData.SHARED_NAMES`, which no profile saves, replaces or resets (a plain `.json` there
 is not a setting file either); which file is SELECTED stays a per-profile setting,
 and its store re-reads on apply only when the selection changed (`reloadIfSwitched`), never a shared store whose file did not

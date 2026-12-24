@@ -21,6 +21,9 @@ public final class PosmsgConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-posmsg.json");
+    /** The entries: content shared by every profile (ProfileData.SHARED_NAMES); the switch stays per profile. */
+    private static final Path ENTRIES_PATH = ModPaths.config("killer560smod-posmsg-entries.json");
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-posmsg");
 
     private static PosmsgConfig instance;
 
@@ -47,57 +50,103 @@ public final class PosmsgConfig {
 
     private static void load0() {
         PosmsgConfig cfg = new PosmsgConfig();
-        // A genuine parse failure skips the auto-save, so the broken file is left on disk instead of being overwritten with defaults.
-        boolean parseFailed = false;
-        if (Files.exists(CONFIG_PATH)) {
-            try {
-                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
-                JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                cfg.enabled = ConfigJson.getBool(root, "enabled", false);
+        JsonObject root = ConfigJson.read(CONFIG_PATH);
+        JsonObject list = ConfigJson.read(ENTRIES_PATH);
+        // A file that is there but could not be read skips the auto-save below: it stays on disk instead of being overwritten with defaults.
+        boolean unread = root == null && Files.exists(CONFIG_PATH) || list == null && Files.exists(ENTRIES_PATH);
+        if (root != null) {
+            cfg.enabled = ConfigJson.getBool(root, "enabled", false);
+        }
+        if (list != null) {
+            cfg.recoreRadiusMigrated = ConfigJson.getBool(list, "recoreRadiusMigrated", false);
+            readEntries(cfg.entries, list, ENTRIES_PATH);
+        } else if (!unread) {
+            // First load with the shared list: the per-profile file's list, then every profile's copy folded in.
+            if (root != null) {
                 cfg.recoreRadiusMigrated = ConfigJson.getBool(root, "recoreRadiusMigrated", false);
-                JsonArray array = ConfigJson.getArray(root, "entries");
-                if (array != null) {
-                    for (var el : array) {
-                        try {
-                            if (el == null || !el.isJsonObject()) continue;
-                            JsonObject obj = el.getAsJsonObject();
-                            PosmsgEntry e = new PosmsgEntry();
-                            e.id = ConfigJson.getString(obj, "id", e.id);
-                            e.name = ConfigJson.getString(obj, "name", e.name);
-                            e.message = ConfigJson.getString(obj, "message", "");
-                            e.enabled = ConfigJson.getBool(obj, "enabled", false);
-                            e.x = ConfigJson.getDouble(obj, "x", 0);
-                            e.y = ConfigJson.getDouble(obj, "y", 0);
-                            e.z = ConfigJson.getDouble(obj, "z", 0);
-                            // Deliberately not clamped to the slider's 1-10 range: "posmsg add" accepts any radius.
-                            e.radius = ConfigJson.getDouble(obj, "radius", 3.0);
-                            e.configured = ConfigJson.getBool(obj, "configured", false);
-                            e.showRadius = ConfigJson.getBool(obj, "showRadius", true);
-                            e.thickness = ConfigJson.getDouble(obj, "thickness", 2.0);
-                            e.colorHex = ConfigJson.getString(obj, "colorHex", e.colorHex);
-                            e.onceOnlyPerRun = ConfigJson.getBool(obj, "onceOnlyPerRun", false);
-                            e.builtin = ConfigJson.getBool(obj, "builtin", false);
-                            e.textScale = PosmsgEntry.clampTextScale(ConfigJson.getDouble(obj, "textScale", 1.0));
-                            e.textHeightOffset = PosmsgEntry.clampTextHeight(
-                                    ConfigJson.getDouble(obj, "textHeightOffset", 0.0));
-                            cfg.entries.add(e);
-                        } catch (Exception ignored) {
-                            // Skip just this malformed waypoint; the rest of the list still loads.
-                            com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                parseFailed = true;
-                cfg = new PosmsgConfig();
+                readEntries(cfg.entries, root, CONFIG_PATH);
             }
+            foldProfiles(cfg.entries);
         }
         cfg.migrateLegacyEntries();
         cfg.seedMissingPresets();
         cfg.fillBlankPresetMessages();
         instance = cfg;
-        if (!parseFailed) {
+        if (!unread) {
             instance.save();
+        }
+    }
+
+    private static void readEntries(List<PosmsgEntry> into, JsonObject root, Path file) {
+        JsonArray array = ConfigJson.getArray(root, "entries");
+        if (array == null) return;
+        for (var el : array) {
+            try {
+                if (el == null || !el.isJsonObject()) continue;
+                JsonObject obj = el.getAsJsonObject();
+                PosmsgEntry e = new PosmsgEntry();
+                e.id = ConfigJson.getString(obj, "id", e.id);
+                e.name = ConfigJson.getString(obj, "name", e.name);
+                e.message = ConfigJson.getString(obj, "message", "");
+                e.enabled = ConfigJson.getBool(obj, "enabled", false);
+                e.x = ConfigJson.getDouble(obj, "x", 0);
+                e.y = ConfigJson.getDouble(obj, "y", 0);
+                e.z = ConfigJson.getDouble(obj, "z", 0);
+                // Deliberately not clamped to the slider's 1-10 range: "posmsg add" accepts any radius.
+                e.radius = ConfigJson.getDouble(obj, "radius", 3.0);
+                e.configured = ConfigJson.getBool(obj, "configured", false);
+                e.showRadius = ConfigJson.getBool(obj, "showRadius", true);
+                e.thickness = ConfigJson.getDouble(obj, "thickness", 2.0);
+                e.colorHex = ConfigJson.getString(obj, "colorHex", e.colorHex);
+                e.onceOnlyPerRun = ConfigJson.getBool(obj, "onceOnlyPerRun", false);
+                e.builtin = ConfigJson.getBool(obj, "builtin", false);
+                e.textScale = PosmsgEntry.clampTextScale(ConfigJson.getDouble(obj, "textScale", 1.0));
+                e.textHeightOffset = PosmsgEntry.clampTextHeight(ConfigJson.getDouble(obj, "textHeightOffset", 0.0));
+                into.add(e);
+            } catch (Exception ignored) {
+                // Skip just this malformed waypoint; the rest of the list still loads.
+                ConfigJson.backupBroken(file);
+            }
+        }
+    }
+
+    /** Adds every entry a profile's copy holds that the list lacks (same id, same built-in preset or same name, message
+     *  and spot count as present); what is already in the list wins. */
+    private static void foldProfiles(List<PosmsgEntry> into) {
+        Path profiles = ModPaths.config("killer560smod-profiles");
+        if (!Files.isDirectory(profiles)) return;
+        List<Path> dirs = new ArrayList<>();
+        try (var stream = Files.newDirectoryStream(profiles, Files::isDirectory)) {
+            stream.forEach(dirs::add);
+        } catch (Exception e) {
+            LOGGER.warn("[Posmsg] could not list profiles for the shared list: {}", e.toString());
+            return;
+        }
+        dirs.sort(null);
+        for (Path dir : dirs) {
+            Path f = dir.resolve(CONFIG_PATH.getFileName().toString());
+            if (!Files.isRegularFile(f)) continue;
+            List<PosmsgEntry> theirs = new ArrayList<>();
+            try {
+                readEntries(theirs, JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject(), f);
+            } catch (Exception e) {
+                LOGGER.warn("[Posmsg] could not read the profile copy {}: {}", f, e.toString());
+                continue;
+            }
+            int added = 0;
+            for (PosmsgEntry e : theirs) {
+                boolean known = into.stream().anyMatch(o -> o.id.equals(e.id)
+                        || e.builtin && o.builtin && java.util.Objects.equals(o.name, e.name)
+                        || java.util.Objects.equals(o.name, e.name) && java.util.Objects.equals(o.message, e.message)
+                        && o.x == e.x && o.y == e.y && o.z == e.z);
+                if (!known) {
+                    into.add(e);
+                    added++;
+                }
+            }
+            if (added > 0) {
+                LOGGER.info("[Posmsg] shared list: added {} position message(s) only profile \"{}\" had", added, dir.getFileName());
+            }
         }
     }
 
@@ -228,9 +277,11 @@ public final class PosmsgConfig {
     public void save() {
         JsonObject root = new JsonObject();
         root.addProperty("enabled", enabled);
-        root.addProperty("recoreRadiusMigrated", recoreRadiusMigrated);
         // Still written for builds that latch on it; this build seeds by name.
         root.addProperty("presetsSeeded", true);
+        ConfigJson.write(CONFIG_PATH, root);
+        JsonObject list = new JsonObject();
+        list.addProperty("recoreRadiusMigrated", recoreRadiusMigrated);
         JsonArray array = new JsonArray();
         for (PosmsgEntry e : entries) {
             JsonObject obj = new JsonObject();
@@ -252,8 +303,8 @@ public final class PosmsgConfig {
             obj.addProperty("textHeightOffset", e.textHeightOffset);
             array.add(obj);
         }
-        root.add("entries", array);
-        ConfigJson.write(CONFIG_PATH, root);
+        list.add("entries", array);
+        ConfigJson.write(ENTRIES_PATH, list);
     }
 
     /** Master switch AND the Skyblock gate. The GUI's button text must use {@link #isEnabledRaw()} instead. */
