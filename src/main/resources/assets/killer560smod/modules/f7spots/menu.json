@@ -22,7 +22,7 @@
   "standing spots/remove last spot": "Deletes the last spot you added.",
   "standing spots/show distance": "Shows how far away each spot is.",
   "standing spots/show names": "Shows each spot's name above its box.",
-  "standing spots/spot color": "Color of the boxes.",
+  "standing spots/spot color": "Color of the boxes that mark where to stand.",
   "wither aim spots": "Marks where your class stands and aims its Last Breath at Storm and Goldor: stand in the \"Stand:\" box and put your crosshair on its \"Aim:\" marker.",
   "wither aim spots/add spot where you aim": "While you fight a wither, saves the point your crosshair is on as a spot of your own for that wither and your class.",
   "wither aim spots/aim marker color": "Color of the \"Aim:\" markers and the spots you added.",
