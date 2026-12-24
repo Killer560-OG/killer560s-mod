@@ -138,6 +138,14 @@ public class HealthAndManaBarsTab extends BaseTab {
         return out;
     }
 
+    /** An "Always:" hide works with every switch of the card off, so the drawer must not say that nothing here does. */
+    @Override
+    public boolean liveWhileOff() {
+        ObjectHiderConfig oh = ObjectHiderConfig.getInstance();
+        return oh.getHideHealthBarRaw() || oh.getHideAbsorptionHeartsRaw() || oh.getHideMountHealthBarRaw()
+                || oh.getHideRegenBounceRaw() || oh.getHideArmorBarRaw() || oh.getHideHungerBarRaw();
+    }
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
@@ -311,17 +319,20 @@ public class HealthAndManaBarsTab extends BaseTab {
         }
         // These never depended on Stat Bars, so they show whether it is on or not.
         note(widgets, contentX, contentWidth, y, "Always:");
-        toggle(widgets, contentX, y[0], half, "Health", oh::getHideHealthBarRaw, oh::setHideHealthBar, oh::save, null);
+        toggle(widgets, contentX, y[0], half, "Health", oh::getHideHealthBarRaw, oh::setHideHealthBar, oh::save,
+                requestRebuild);
         toggle(widgets, col2, y[0], half, "Absorption", oh::getHideAbsorptionHeartsRaw, oh::setHideAbsorptionHearts,
-                oh::save, null);
+                oh::save, requestRebuild);
         y[0] += ROW;
         toggle(widgets, contentX, y[0], half, "Mount Health", oh::getHideMountHealthBarRaw, oh::setHideMountHealthBar,
-                oh::save, null);
+                oh::save, requestRebuild);
         toggle(widgets, col2, y[0], half, "Regeneration Bounce", oh::getHideRegenBounceRaw, oh::setHideRegenBounce,
-                oh::save, null);
+                oh::save, requestRebuild);
         y[0] += ROW;
-        toggle(widgets, contentX, y[0], half, "Armor", oh::getHideArmorBarRaw, oh::setHideArmorBar, oh::save, null);
-        toggle(widgets, col2, y[0], half, "Hunger", oh::getHideHungerBarRaw, oh::setHideHungerBar, oh::save, null);
+        toggle(widgets, contentX, y[0], half, "Armor", oh::getHideArmorBarRaw, oh::setHideArmorBar, oh::save,
+                requestRebuild);
+        toggle(widgets, col2, y[0], half, "Hunger", oh::getHideHungerBarRaw, oh::setHideHungerBar, oh::save,
+                requestRebuild);
         y[0] += ROW;
         toggle(widgets, contentX, y[0], half, "XP Bar And Level", ps::isHideXpBar, ps::setHideXpBar, ps::save,
                 requestRebuild);

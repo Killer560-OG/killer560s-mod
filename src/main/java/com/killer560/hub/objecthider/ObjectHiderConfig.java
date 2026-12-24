@@ -34,7 +34,8 @@ public final class ObjectHiderConfig {
 
     private static ObjectHiderConfig instance;
 
-    /** Object Hider as a whole: off, nothing in the pack hides anything (No Fire Overlay too), whatever the switches below say. */
+    /** Object Hider as a whole: off, nothing in the pack hides anything (No Fire Overlay too), whatever the switches below say.
+     *  Only Health and Mana Bars' vanilla bar hides work without it. */
     private boolean objectHiderEnabled = false;
     private boolean hideFairy = false;
     private boolean hideHealerOrbs = false;
@@ -76,6 +77,7 @@ public final class ObjectHiderConfig {
 
     private boolean cancelVanillaNametags = false;
 
+    // Health and Mana Bars' "Always:" hides: each works by itself, with Object Hider off too.
     private boolean hideHealthBar = false;
     private boolean hideAbsorptionHearts = false;
     private boolean hideMountHealthBar = false;
@@ -426,37 +428,37 @@ public final class ObjectHiderConfig {
     public void setCancelVanillaNametags(boolean v) { cancelVanillaNametags = v; }
 
 
-    public boolean isHideHealthBar() { return objectHiderEnabled && hideHealthBar && SkyblockGate.allows(); }
+    public boolean isHideHealthBar() { return hideHealthBar && SkyblockGate.allows(); }
 
     public boolean getHideHealthBarRaw() { return hideHealthBar; }
 
     public void setHideHealthBar(boolean v) { hideHealthBar = v; }
 
-    public boolean isHideAbsorptionHearts() { return objectHiderEnabled && hideAbsorptionHearts && SkyblockGate.allows(); }
+    public boolean isHideAbsorptionHearts() { return hideAbsorptionHearts && SkyblockGate.allows(); }
 
     public boolean getHideAbsorptionHeartsRaw() { return hideAbsorptionHearts; }
 
     public void setHideAbsorptionHearts(boolean v) { hideAbsorptionHearts = v; }
 
-    public boolean isHideMountHealthBar() { return objectHiderEnabled && hideMountHealthBar && SkyblockGate.allows(); }
+    public boolean isHideMountHealthBar() { return hideMountHealthBar && SkyblockGate.allows(); }
 
     public boolean getHideMountHealthBarRaw() { return hideMountHealthBar; }
 
     public void setHideMountHealthBar(boolean v) { hideMountHealthBar = v; }
 
-    public boolean isHideRegenBounce() { return objectHiderEnabled && hideRegenBounce && SkyblockGate.allows(); }
+    public boolean isHideRegenBounce() { return hideRegenBounce && SkyblockGate.allows(); }
 
     public boolean getHideRegenBounceRaw() { return hideRegenBounce; }
 
     public void setHideRegenBounce(boolean v) { hideRegenBounce = v; }
 
-    public boolean isHideArmorBar() { return objectHiderEnabled && hideArmorBar && SkyblockGate.allows(); }
+    public boolean isHideArmorBar() { return hideArmorBar && SkyblockGate.allows(); }
 
     public boolean getHideArmorBarRaw() { return hideArmorBar; }
 
     public void setHideArmorBar(boolean v) { hideArmorBar = v; }
 
-    public boolean isHideHungerBar() { return objectHiderEnabled && hideHungerBar && SkyblockGate.allows(); }
+    public boolean isHideHungerBar() { return hideHungerBar && SkyblockGate.allows(); }
 
     public boolean getHideHungerBarRaw() { return hideHungerBar; }
 

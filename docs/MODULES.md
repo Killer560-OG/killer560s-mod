@@ -454,6 +454,10 @@ replaces the hook with one that includes its own switch, legacy's default knows 
 `ObjectHiderConfig` stays in legacy (`legacy.json` claims it by class): Health and Mana Bars, the map's text shadow key, the
 fire overlay and the Wither glow all read it. Teammates asks the hook `ObjectHiderConfig.hidesEntity`; the grounded-arrow
 invoker it shares with Auto Blaze is core's (`util/mixin`).
+fire overlay and the Wither glow all read it. The vanilla bar hides belong to Health and Mana Bars
+(`playerstats/mixin/VanillaBarHideMixin`): its rows set them and they work without Object Hider. Teammates asks the hook
+`ObjectHiderConfig.hidesEntity`; the grounded-arrow invoker Auto Blaze reads moved to `autopuzzles/mixin` (its own mixin
+config).
 
 Not moved, with the reason: (Storage Overlay moved in libinv-1206, below),
 Custom Scoreboard (`scoreboard` is read by 23 packages as the scoreboard parser: lib-market's step), Health and Mana Bars

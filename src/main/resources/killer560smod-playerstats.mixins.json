@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.playerstats.mixin",
 	"client": [
-		"ManiacBlockMixin"
+		"ManiacBlockMixin",
+		"VanillaBarHideMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
