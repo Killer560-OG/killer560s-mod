@@ -359,7 +359,7 @@ final class AutoIceFill {
                         sectionStart.length);
                 // Let go as the finish tile does, so the camera's lease no longer holds Auto Secret for the Quiz trip.
                 CAMERA.release(client.player);
-                AutoPuzzleActivity.ended();
+                AutoPuzzleActivity.paused("stopped after section " + (done + 1) + " as asked, the rest comes later");
             }
             return;
         }

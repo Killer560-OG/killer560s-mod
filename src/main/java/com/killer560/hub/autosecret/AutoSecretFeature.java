@@ -536,11 +536,13 @@ public final class AutoSecretFeature {
      */
     private static void onPuzzleEnded() {
         Minecraft client = Minecraft.getInstance();
-        if (phase != Phase.PUZZLE_WAIT || client.player == null || stopChecks(client) || playerTookOver(client)
-                || holdForMimic()) {
+        if (phase != Phase.PUZZLE_WAIT && phase != Phase.ICE_FILL || client.player == null || stopChecks(client)
+                || playerTookOver(client) || holdForMimic()) {
             return;
         }
-        tickPuzzleWait();
+        if (!iceFillYieldsToQuiz(true) && phase == Phase.PUZZLE_WAIT) {
+            tickPuzzleWait();
+        }
         if (phase == Phase.DECIDE) {
             airStart = true;
             sameTickDecides++;
@@ -586,7 +588,7 @@ public final class AutoSecretFeature {
             Autopilot.keepPriced(client.player);
         }
         // Before the puzzle hold: Auto Ice Fill's own run holds everything here, so asked after it this never ran.
-        if ((phase == Phase.ICE_FILL || phase == Phase.PUZZLE_WAIT && "Ice Fill".equals(target)) && iceFillYieldsToQuiz()) {
+        if (iceFillYieldsToQuiz(false)) {
             return;
         }
         if (holdForPuzzle() || holdForMimic()) {
@@ -5699,10 +5701,11 @@ public final class AutoSecretFeature {
     /**
      * The Quiz showed on the map during Ice Fill (killer560, 2026-11-26): Auto Ice Fill finishes the section it is on, then
      * this leaves for the Quiz and Ice Fill is taken up again after it (its rest fits the Quiz's question waits). Asked every
-     * 5 ticks; true when it left.
+     * 5 ticks, and {@code now} in the tick Auto Ice Fill stops; true when it left.
      */
-    private static boolean iceFillYieldsToQuiz() {
-        if (++iceFillAskTicks % 5 != 0) {
+    private static boolean iceFillYieldsToQuiz(boolean now) {
+        if (phase != Phase.ICE_FILL && !(phase == Phase.PUZZLE_WAIT && "Ice Fill".equals(target))
+                || !now && ++iceFillAskTicks % 5 != 0) {
             return false;
         }
         boolean quiz = Autopilot.iceFillWaitsForQuiz(RoomStatus.rooms(), pilot);

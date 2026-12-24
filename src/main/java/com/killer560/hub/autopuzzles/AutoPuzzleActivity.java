@@ -69,6 +69,13 @@ public final class AutoPuzzleActivity {
         endListener = listener;
     }
 
+    /** The auto stopped between two parts of its run because it was asked to ({@code why}, logged): told like an end, but the
+     *  puzzle is not marked ended. */
+    static void paused(String why) {
+        release(why);
+        endListener.run();
+    }
+
     /** A last step sent but not yet answered ({@link #endedPending}): what answers it, its room, tick and window. */
     private static java.util.function.BooleanSupplier pendingConfirm;
     private static String pendingRoom;
