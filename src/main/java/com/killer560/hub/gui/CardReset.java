@@ -14,12 +14,14 @@ import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
 import java.io.DataInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -37,6 +39,9 @@ import java.util.Set;
  *
  * <p>Left out: folder/category tabs, Menu Theme and the Profiles/Modules pages, and every config in gui/hud/proxy/profiles/intro
  * packages; keybinds, shared routes and other data files are not touched (only profile setting files are).
+ *
+ * <p>A config's static paths are not a list of what it owns: some name another feature's settings file it once took its
+ * values from. Only a file the config writes itself is replaced ({@link #startOver}).
  */
 public final class CardReset {
 
@@ -97,11 +102,8 @@ public final class CardReset {
             for (Cfg c : cfgs) {
                 try {
                     call(c.type, "save");
-                    SharedWriter.drain(3000); // a queued write would land after the delete and bring the old values back
-                    backup(c);
-                    deleteAll(c.files);
-                    call(c.type, "load");
-                    call(c.type, "save");
+                    SharedWriter.drain(3000); // a queued write would land after the reload and bring the old values back
+                    startOver(c);
                     if (com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
                         LeapMenuConfig.getInstance().resetSettings();
                     }
@@ -160,20 +162,43 @@ public final class CardReset {
         return owned != null && !scanning;
     }
 
-    private static void backup(Cfg c) throws java.io.IOException {
-        for (Path p : c.files) {
-            if (Files.isRegularFile(p)) {
-                Path dir = ModPaths.config(BACKUP);
-                Files.createDirectories(dir);
-                Files.copy(p, dir.resolve(p.getFileName().toString()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    /**
+     * Loads and saves the config with its files out of sight, so it starts from defaults and takes nothing over from an
+     * old file. A file its save wrote again is its own, and the old one becomes the backup. Any other one is a file it only
+     * reads, another feature's settings: that goes back as it was.
+     */
+    private static void startOver(Cfg c) throws ReflectiveOperationException, IOException {
+        Path dir = ModPaths.config(BACKUP);
+        List<Path> held = new ArrayList<>();
+        try {
+            for (Path p : c.files) {
+                if (Files.isRegularFile(p)) {
+                    Files.createDirectories(dir);
+                    Files.move(p, held(dir, p), StandardCopyOption.REPLACE_EXISTING);
+                    held.add(p);
+                }
+            }
+            call(c.type, "load");
+            call(c.type, "save");
+            SharedWriter.drain(3000);
+        } finally {
+            for (Path p : held) {
+                try {
+                    if (Files.exists(p)) {
+                        Files.move(held(dir, p), dir.resolve(p.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        Files.move(held(dir, p), p);
+                    }
+                } catch (IOException e) {
+                    LOGGER.warn("[CardReset] {} is still at {}", p.getFileName(), held(dir, p), e);
+                }
             }
         }
     }
 
-    private static void deleteAll(List<Path> files) throws java.io.IOException {
-        for (Path p : files) {
-            Files.deleteIfExists(p);
-        }
+    /** Where a file waits during a reset: not under its backup name, an older backup of it may be the only copy left. */
+    private static Path held(Path dir, Path file) {
+        return dir.resolve(file.getFileName() + ".held");
     }
 
     private static Object call(Class<?> type, String name) throws ReflectiveOperationException {
@@ -227,7 +252,7 @@ public final class CardReset {
         return out;
     }
 
-    /** The setting files a config writes: its static Path fields that are profile setting files; null when it has none, or no load()/save(). */
+    /** The setting files a config reads or writes: its static Path fields that are profile setting files; null when it has none, or no load()/save(). */
     private static Cfg describe(String className) {
         try {
             Class<?> type = Class.forName(className, false, CardReset.class.getClassLoader());

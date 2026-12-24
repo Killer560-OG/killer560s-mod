@@ -316,8 +316,10 @@ after it has no Off value and shows only while ON, and the value is kept while O
 from the selector era migrates Off to the switch off. Chat History and the Cape section were fixed (realswitch-1102);
 Menu Theme is a pure settings page (no switch). Testkit 530 steps every selector on every card without a switch.
 
-A feature folded into another tab (Thorn Triggerbot into Thorn, 2026-11-02) keeps its own toggle key through
-`ModuleKeybinds` EXTRAS under its old card id, so a saved bind carries over; its row sits in the host tab (testkit 527).
+A feature folded into another tab (Secret Triggerbot into Secret Aura) keeps its own toggle key through
+`ModuleKeybinds` EXTRAS under its old card id, so a saved bind carries over; its row sits in the host tab. The one
+exception is Thorn Triggerbot (killer560, 2026-12-23: "remove the triggerbot keybind option"): no key, no row, and
+`ModuleKeybinds.load` drops a bind saved before (testkit 527).
 
 A row whose feature runs on its own flag (not gated by the tab's first switch) is an independent feature and goes in
 `masterToggles`, and it must be built even while the first switch is off (an early `return` hides it from `switchRows`);

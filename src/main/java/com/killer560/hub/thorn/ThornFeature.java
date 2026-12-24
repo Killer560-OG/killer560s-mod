@@ -1,5 +1,6 @@
 package com.killer560.hub.thorn;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.hud.HudEditorScreen;
@@ -48,6 +49,9 @@ public final class ThornFeature {
         // ChatObserver, not Fabric CHAT/GAME, so a line another mod canceled and re-added still arrives.
         ChatObserver.subscribe(ThornFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ThornFeature.tick", ThornFeature::tick));
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ThornTriggerbot.tick", ThornTriggerbot::tick));
+        }
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             if (!SkyblockGate.allows()) return;
             ThornEspFeature.SAFE.draw(context, ThornEspFeature.seesThroughWalls(), c -> ThornEspFeature.render(c, false),
@@ -98,7 +102,6 @@ public final class ThornFeature {
                 ThornEspFeature.reset();
             }
         }
-        ThornTriggerbot.tick(client, active);
         if (!active) return;
         ThornConfig cfg = ThornConfig.getInstance();
         // Runs only while the HUD or chat reads it; turning one back on mid-fight re-baselines on the first tick.

@@ -128,12 +128,6 @@ final class FeatureAutoHooks {
     private static void cheatKeys() {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Each config is looked up on every press: a profile apply reloads it.
-            if (com.killer560.hub.modules.Modules.installed("thorn")) {
-                ModuleKeybinds.addExtra(ModuleKeybinds.THORN_TRIGGERBOT_ID, "Thorn Triggerbot", ModuleKeybinds.THORN_TRIGGERBOT_LABEL,
-                        () -> com.killer560.hub.thorn.ThornConfig.getInstance().isTriggerbotRaw(),
-                        v -> com.killer560.hub.thorn.ThornConfig.getInstance().setTriggerbot(v),
-                        () -> com.killer560.hub.thorn.ThornConfig.getInstance().save());
-            }
             if (com.killer560.hub.modules.Modules.installed("secretaura")) {
                 ModuleKeybinds.addExtra(ModuleKeybinds.SECRET_TRIGGERBOT_ID, "Secret Triggerbot", ModuleKeybinds.SECRET_TRIGGERBOT_LABEL,
                         () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),

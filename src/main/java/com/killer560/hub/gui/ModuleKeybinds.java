@@ -45,16 +45,13 @@ public final class ModuleKeybinds {
 
     /** A feature folded into another tab's drawer that keeps a toggle key of its own (no card, so no
      *  {@link FeatureCards#toggle}): its id is the bind's key in the saved file, so a bind made while it had its own card
-     *  carries over. Thorn Triggerbot was its own card until it moved under Thorn. */
+     *  carries over. */
     private record Extra(String name, String label, java.util.function.BooleanSupplier on,
                          java.util.function.Consumer<Boolean> set, Runnable save) {
     }
 
     private static final Map<String, Extra> EXTRAS = new LinkedHashMap<>();
 
-    /** The id and row label of Thorn Triggerbot's own toggle key, in the Thorn tab's cheat section. */
-    public static final String THORN_TRIGGERBOT_ID = "ThornTriggerbotTab";
-    public static final String THORN_TRIGGERBOT_LABEL = "Triggerbot Toggle Keybind";
     /** Secret Triggerbot, merged into the Secret Aura card; its old card id keeps old binds. */
     public static final String SECRET_TRIGGERBOT_ID = "SecretTriggerbotTab";
     public static final String SECRET_TRIGGERBOT_LABEL = "Triggerbot Toggle Keybind";
@@ -117,10 +114,12 @@ public final class ModuleKeybinds {
         Integer oldRun = m.remove("MapCyclerRun");
         if (oldRun != null) {
             m.putIfAbsent("MapCyclerTab", oldRun);
-            binds = m;
-            save();
         }
         binds = m;
+        // Thorn Triggerbot has no toggle key: a saved one is dropped from the file.
+        if (m.remove("ThornTriggerbotTab") != null || oldRun != null) {
+            save();
+        }
         wasDown.clear();
         // the old Dungeon Autopilot / Auto Secret / Auto Clear / Blood Rush keys become Dungeons Autopilot's.
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !m.containsKey("AutoClearTab")) {

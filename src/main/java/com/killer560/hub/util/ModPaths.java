@@ -896,11 +896,12 @@ public final class ModPaths {
 
     /** A file directly in a feature folder ({@code <category>/<feature>/file}), or directly in {@link #OTHER}, where a
      *  name with no table row is put ({@code other/file}). Missing the second case kept every setting in other/
-     *  (Zoom, Cape, Legit GFS, Streamer, Mod Users) out of profiles. */
+     *  (Zoom, Cape, Legit GFS, Streamer, Mod Users) out of profiles. A folder in other/ is never a feature folder: it is
+     *  data with no table row (a card Reset's backups), and its copies would be taken for the live settings. */
     private static boolean isFeatureFolderDepth(Path relative) {
         int n = relative.getNameCount();
         if (n >= 1 && relative.getName(0).toString().equals(RETIRED)) return false;
-        return n == 3 || (n == 2 && relative.getName(0).toString().equals(OTHER));
+        return n == (n >= 1 && relative.getName(0).toString().equals(OTHER) ? 2 : 3);
     }
 
     private static boolean isSettingName(String name) {

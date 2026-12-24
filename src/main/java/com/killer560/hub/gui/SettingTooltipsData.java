@@ -1766,8 +1766,8 @@ final class SettingTooltipsData {
         d.put("auto mask/swap step delay", "Pause between each step of an automatic swap, in whole game ticks, 0 to 40 (20 a second, so 40 is 2 seconds); higher is safer on a laggy server.");
         d.put("auto mask/return to slot", "Switches back to what you were holding once the rod has been thrown.");
         d.put("auto mask/phoenix route", "How an automatic swap puts Phoenix out: throw your rod, or open /pets and click it.");
-        d.put("thorn triggerbot", "Cheat build: in the F4/M4 Thorn fight, holds right click while you hold the Tribal Spear, so its throw keeps Thorn stunned.");
-        d.put("triggerbot toggle keybind", "A key that turns Thorn Triggerbot on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape, Backspace or Delete clears it.");
+        d.put("thorn triggerbot", "Cheat build: in the F4/M4 Thorn fight, holds right click while you hold the Tribal Spear, so its throw keeps Thorn stunned. Only while your crosshair is on Thorn with no block in the way.");
+        d.put("triggerbot toggle keybind", "A key that turns Secret Triggerbot on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape, Backspace or Delete clears it.");
         d.put("scanner toggle keybind", "A key that turns the Structure Scanner on and off in game, as its switch does. None by default. Click, then press a key; Backspace clears it.");
         d.put("mask keybinds", "While you have the /stats menu open, a key equips Spirit Mask or Bonzo's Mask: one click in that menu per press, so each press swaps to the other mask. Only a mask on its proc cooldown is refused, with its time left in chat.");
         d.put("mask keybinds/equip mask key", "The key that equips a mask while the /stats menu is open. Escape, Backspace or Delete clears it.");

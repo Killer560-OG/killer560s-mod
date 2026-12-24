@@ -140,15 +140,7 @@ public class ThornTab extends BaseTab {
             widgets.add(toggle(contentX, y, colW, "All Mobs Through Walls", cfg::getAllMobsThroughWallsRaw, cfg::setAllMobsThroughWalls));
             widgets.add(toggle(col2X, y, colW, "Bats Through Walls", cfg::getBatsThroughWallsRaw, cfg::setBatsThroughWalls));
             y += 22;
-            // Thorn Triggerbot: same config keys as its old own card; its toggle key keeps that card's id (ModuleKeybinds.THORN_TRIGGERBOT_ID), so a bind carries over.
-            widgets.add(onOffButton("Thorn Triggerbot", cfg::isTriggerbotRaw, cfg::setTriggerbot, cfg::save, requestRebuild,
-                    contentX, y, colW, 18));
-            if (cfg.isTriggerbotRaw() || isSearchScan()) {
-                widgets.add(toggle(col2X, y, colW, "Only When Aimed At Thorn", cfg::isTriggerbotAimed, cfg::setTriggerbotAimed));
-            }
-            y += 22;
-            widgets.add(com.killer560.hub.gui.ModuleKeybinds.row(com.killer560.hub.gui.ModuleKeybinds.THORN_TRIGGERBOT_ID,
-                    contentX, y, contentWidth));
+            widgets.add(toggle(contentX, y, colW, "Thorn Triggerbot", cfg::isTriggerbotRaw, cfg::setTriggerbot));
         }
         dependents(widgets, requestRebuild, "Stun Spot Waypoints", cfg.getStunSpotsRaw(), "Stun Spot Color", "Stun Spot Labels", "Class Adaptive Spots", "Add Stun Spot Here", "Remove Stun Spots*");
         dependents(widgets, requestRebuild, "Thorn Highlight", cfg.getThornEspRaw(), "Thorn ESP Through Walls");
@@ -160,7 +152,6 @@ public class ThornTab extends BaseTab {
         dependents(widgets, requestRebuild,
                 "Thorn Highlight|Spirit Bear Highlight|Spirit Mob Highlight|Spirit Bow Highlight", "Thorn ESP Style",
                 "Thorn ESP Line Width");
-        dependents(widgets, requestRebuild, "Thorn Triggerbot", "Only When Aimed At Thorn");
         dependents(widgets, requestRebuild, "Stun Spot Waypoints", "Box Style", "Fill Opacity");
         return widgets;
     }

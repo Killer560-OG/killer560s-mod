@@ -144,7 +144,7 @@ from `LegacyHooks.install()`):
 - `ViewAim.engine` (`ViewAim.Engine`, Auto Routes' eased rotation; null = `aim` does nothing).
 - `ServerCommands.blocker(predicate)` (Creation Cooldown) and `ServerCommands.localServer` (the sim answers its own
   roots and chat channels: `SimCommandRoots.answers`).
-- `BlankProfile.extraSwitch(name, off)` (Auto Trap), `ModuleKeybinds.addExtra` for the four folded toggle keys and
+- `BlankProfile.extraSwitch(name, off)` (Auto Trap), `ModuleKeybinds.addExtra` for the folded toggle keys and
   `ModuleKeybinds.oldBind`, `TurnBank.assets` (the theme-asset store the recorded turns download through), `ReportSnapshot.line(order, label, value)` for a bug report's automation.txt (core's own
   lines sit at 20 and 40; a feature picks its order around them).
 

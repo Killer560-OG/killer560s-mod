@@ -81,7 +81,6 @@ public final class ThornConfig {
     private boolean stunSpotsAdaptive = false;
 
     private boolean triggerbot = false;
-    private boolean triggerbotAimed = true;
     private int stunSpotColor = DEFAULT_STUN_SPOT_COLOR;
     private final List<StunSpot> stunSpotList = new ArrayList<>(DEFAULT_STUN_SPOTS);
 
@@ -120,8 +119,7 @@ public final class ThornConfig {
             .add("stunSpots", false, c -> c.stunSpots, (c, v) -> c.stunSpots = v)
             .add("stunSpotLabels", true, c -> c.stunSpotLabels, (c, v) -> c.stunSpotLabels = v)
             .add("stunSpotsAdaptive", false, c -> c.stunSpotsAdaptive, (c, v) -> c.stunSpotsAdaptive = v)
-            .add("triggerbot", false, c -> c.triggerbot, (c, v) -> c.triggerbot = v)
-            .add("triggerbotAimed", true, c -> c.triggerbotAimed, (c, v) -> c.triggerbotAimed = v);
+            .add("triggerbot", false, c -> c.triggerbot, (c, v) -> c.triggerbot = v);
 
     public static void load() {
         ThornConfig cfg = new ThornConfig();
@@ -278,13 +276,10 @@ public final class ThornConfig {
     public boolean getStunSpotsRaw() { return stunSpots; }
     public void setStunSpots(boolean v) { stunSpots = v; }
 
-    /** Thorn Triggerbot: hold right click while holding the Tribal Spear in the Thorn fight. Cheat build only. */
+    /** Thorn Triggerbot: hold right click while the Tribal Spear in his hand is aimed at Thorn. Cheat build only. */
     public boolean isTriggerbotEnabled() { return cheat() && triggerbot && live(); }
     public boolean isTriggerbotRaw() { return triggerbot; }
     public void setTriggerbot(boolean v) { triggerbot = v; }
-    /** Only while the crosshair line meets Thorn with no BLOCK in the way (bats and other mobs do not count). */
-    public boolean isTriggerbotAimed() { return triggerbotAimed; }
-    public void setTriggerbotAimed(boolean v) { triggerbotAimed = v; }
 
     public boolean isStunSpotLabels() { return stunSpotLabels; }
     public void setStunSpotLabels(boolean v) { stunSpotLabels = v; }
