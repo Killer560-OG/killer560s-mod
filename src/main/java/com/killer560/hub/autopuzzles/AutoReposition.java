@@ -26,8 +26,7 @@ final class AutoReposition {
     /** The owning auto's free camera, taken before the warp's aim turns him (see {@link FreeCam}). */
     private final FreeCam camera;
     private Stage stage = Stage.IDLE;
-    /** Water's lever warps keep the sneak down through the landing: the lever click that follows goes between an unshift
-     *  and a reshift packet, so the server's eye never stands up and the next warp needs no sneak-age wait. */
+    /** What follows the landing is done sneaking (another warp, a shot): the sneak stays down through it. */
     boolean keepSneak;
     private BlockPos spot;
     private boolean bow;
@@ -51,8 +50,6 @@ final class AutoReposition {
     /** A look the caller chose ({@link #start(Minecraft, BlockPos, boolean, boolean, boolean, float[])}), good from {@link #fixedFrom}. */
     private float[] fixedAim;
     private net.minecraft.world.phys.Vec3 fixedFrom;
-    /** Client tick of the last landing any reposition saw (see {@link #landedThisTick}). */
-    private static long landingTick = Long.MIN_VALUE;
     /** Client tick the use went out, and how many ticks the last warp took from the use to the client seeing him land. */
     private long useTick = -1;
     private int lastTravelTicks = -1;
@@ -62,16 +59,6 @@ final class AutoReposition {
     private static int resends;
     /** {@link AutoPuzzleUtil#serverPositions()} when the use went out. */
     private long usePositions;
-    /** No use before this client tick ({@link #useNotBefore}). */
-    private long useNotBefore = Long.MIN_VALUE;
-
-    /**
-     * Holds the next use until this ActionGate tick. Auto Water's lever click goes between an unshift and a reshift, and a
-     * warp used the very next tick was usually dropped by Hypixel; two ticks after the click every one landed.
-     */
-    void useNotBefore(long tick) {
-        useNotBefore = tick;
-    }
 
     /**
      * No landing can have come yet: the server has sent no position since the use, and he is where he used it or straight
@@ -117,7 +104,7 @@ final class AutoReposition {
      * in the landing tick itself would be 0 ticks after it.
      */
     static boolean landedThisTick() {
-        return landingTick == com.killer560.hub.util.ActionGate.currentTick();
+        return AutoPuzzleUtil.landingTick == com.killer560.hub.util.ActionGate.currentTick();
     }
 
     /** True from the tick a use went out until the landing (or the warp's end). */
@@ -201,10 +188,7 @@ final class AutoReposition {
                 startAim = dir;
                 aimFrom = player.position();
             }
-            if (!client.options.keyShift.isDown()) {
-                sneakHeldByUs = true; // ours to let go of on the landing (a key he holds himself is never touched)
-            }
-            client.options.keyShift.setDown(true);
+            holdSneak(client);
             // Already sneaking as far as the server knows (his key, or ours let go of in this very landing tick and taken
             // straight back, so this tick's input packet still says sneaking): the use goes next tick. Otherwise the
             // sneak is heard in this tick's input packet and the use goes next tick all the same.
@@ -215,8 +199,7 @@ final class AutoReposition {
             return true; // nothing more this tick: the use goes once both are heard
         }
         if (!client.options.keyShift.isDown()) {
-            client.options.keyShift.setDown(true);
-            sneakHeldByUs = true;
+            holdSneak(client);
             wait = 2;
             stage = Stage.SNEAK_DELAY;
         } else {
@@ -238,7 +221,7 @@ final class AutoReposition {
         }
         switch (stage) {
             case SNEAK_DELAY -> {
-                client.options.keyShift.setDown(true);
+                holdSneak(client);
                 if (--wait <= 0) {
                     stage = awaitStand ? Stage.AWAIT_STAND : Stage.USE;
                     if (nextTick) {
@@ -253,8 +236,9 @@ final class AutoReposition {
                 }
             }
             case USE -> {
-                if (com.killer560.hub.util.ActionGate.currentTick() < useNotBefore) {
-                    return; // stay in USE: the use goes on the tick it is allowed
+                if (nextTick && !player.isShiftKeyDown()) {
+                    holdSneak(client); // let go of meanwhile (a menu he opened, his own key): down again, and the use goes next tick
+                    return;
                 }
                 if (!swapOk) {
                     swapOk = AutoPuzzleUtil.swapTo(client, player, AutoPuzzleUtil::isAotv);
@@ -262,11 +246,25 @@ final class AutoReposition {
                 float[] dir = fixedAim != null && player.position().distanceToSqr(fixedFrom) < 1.0e-6 ? fixedAim
                         : startAim != null && aimFrom != null && player.position().distanceToSqr(aimFrom) < 1.0e-6
                         ? startAim : AutoPuzzleUtil.etherwarpAim(client.level, player, spot);
+                if (!swapOk && com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+                    return; // the swap is held for this tick only (see AutoPuzzleUtil.swapTo): stay in USE
+                }
                 if (!swapOk || dir == null || !AutoPuzzleUtil.isAotv(player.getMainHandItem())) {
                     LOGGER.info("[AutoPuzzles] {}: reposition canceled (swapOk={} dir={} held={})", tag, swapOk,
                             dir != null, AutoPuzzleUtil.skyblockId(player.getMainHandItem()));
                     cancel(client);
                     return;
+                }
+                if (com.killer560.hub.util.ClickGap.pending(player)) {
+                    // A lever or button was just clicked with this same item: Hypixel drops many uses sent sooner. The turn goes
+                    // meanwhile, so the use needs no tick for it - not in the click's own tick, which still reports the click's look.
+                    startAim = dir;
+                    aimFrom = player.position();
+                    if (com.killer560.hub.util.ClickGap.sinceClick() > 0) {
+                        camera.engage(player);
+                        AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
+                    }
+                    return; // stay in USE
                 }
                 // A warp sent while the sneak is fresh is cast from his standing eye (1.62): aim where both eyes land on the
                 // spot, or wait one tick for the sneak to age (playtest-1127am: Creeper Beams' misses, each resent 6-11
@@ -307,7 +305,7 @@ final class AutoReposition {
                             AutoPuzzleUtil.fmt(spot), lastTravelTicks, resent,
                             String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", player.getX(), player.getY(),
                                     player.getZ()), com.killer560.hub.util.ActionGate.currentTick());
-                    landingTick = com.killer560.hub.util.ActionGate.currentTick();
+                    AutoPuzzleUtil.landingTick = com.killer560.hub.util.ActionGate.currentTick();
                     if (nextTick) {
                         // The landing is our own: the gate's teleport settle must not hold the next action for 6 ticks
                         // (a Hypixel landing comes a round trip after the use, past the 3-tick waiver taken then).
@@ -377,12 +375,28 @@ final class AutoReposition {
         stage = Stage.IDLE;
     }
 
+    /** The sneak down, ours to let go of ({@link #releaseSneak}); a key he holds himself is never touched. */
+    static void holdSneak(Minecraft client) {
+        if (!client.options.keyShift.isDown()) {
+            sneakHeldByUs = true;
+            client.options.keyShift.setDown(true);
+        }
+    }
+
     /** Releases sneak only if an auto pressed it (the reference {@code mc.options.keyShift.isDown = false} on finish). */
     static void releaseSneak(Minecraft client) {
         if (sneakHeldByUs) {
             LOGGER.debug("[AutoPuzzles] Reposition: sneak key let go (it was held by an auto)");
-            sneakHeldByUs = false;
-            client.options.keyShift.setDown(false);
+            sneakUp(client);
+        }
+    }
+
+    /** The sneak key up, whoever pressed it. With Toggle Sneak on, {@code setDown(false)} does nothing and another press lets go. */
+    static void sneakUp(Minecraft client) {
+        sneakHeldByUs = false;
+        client.options.keyShift.setDown(false);
+        if (client.options.keyShift.isDown()) {
+            client.options.keyShift.setDown(true);
         }
     }
 }

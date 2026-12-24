@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Dungeons Autopilot: leaving Ice Fill between two sections for the Quiz (Quiz First) no longer marks Ice Fill as done, so it goes back and finishes it, and it leaves in the tick the section ends",
-     "Dungeons Secret Waypoints, Auto Clear and Auto Crypt: the six big tombs in Admin count as crypts now, so the room shows all 34"
+     "Dungeons Secret Waypoints, Auto Clear and Auto Crypt: the six big tombs in Admin count as crypts now, so the room shows all 34",
+     "Auto Water Board clicks each lever one tick sooner after its warp lands. Auto Water Board and Auto Tic Tac Toe wait three ticks between a lever or button click and the warp after it, so Hypixel ignores far fewer of those warps; each ignored one had to be sent again."
     ]
    }
   ]

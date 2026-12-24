@@ -292,7 +292,7 @@ public final class AutoTicTacToe {
             advanceChest(ChestStage.WALK_TO_CHEST, "first move placed");
             chestAuraAttempts = 0;
             // In this same tick: the warp toward the secret turns him and puts sneak down now, after the click, and its use
-            // goes next tick (the click's own tick reports the new look, so the use is not read as the click's tail).
+            // goes as soon as util/ClickGap lets it (the click's own tick reports the new look, so it is not read as the click's tail).
             tickChest(client, player, cr);
         }
         if (!WARP.isActive()) {

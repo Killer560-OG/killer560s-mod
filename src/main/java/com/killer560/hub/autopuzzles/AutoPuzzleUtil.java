@@ -328,8 +328,9 @@ public final class AutoPuzzleUtil {
         return false;
     }
 
-    /** The reference SwapManager: hotbar swap to the first matching item, at most one swap per client tick.
-     *  @return true if that item is now (or already was) selected */
+    /** The reference SwapManager: hotbar swap to the first matching item, at most one swap per client tick and none behind a
+     *  use, click or attack of the same tick (GrimAC PacketOrderE; {@code HotbarSelect.swapWouldFlag}).
+     *  @return true if that item is now (or already was) selected; false also for a swap held back, so ask again next tick */
     public static boolean swapTo(Minecraft client, LocalPlayer player, Predicate<ItemStack> predicate) {
         Inventory inv = player.getInventory();
         for (int i = 0; i < 9; i++) {
@@ -341,9 +342,10 @@ public final class AutoPuzzleUtil {
                 return true;
             }
             long tick = client.level == null ? 0 : client.level.getGameTime();
-            if (tick == lastSwapTick) {
+            String behind = tick == lastSwapTick ? "swap" : com.killer560.hub.util.HotbarSelect.orderConflict();
+            if (behind != null) {
                 if (mayLog("swap-same-tick")) {
-                    LOGGER.info("[PuzzleUtil] swap held: already swapped this tick - slot {} ({}) waits, tick={}", i,
+                    LOGGER.info("[PuzzleUtil] swap held: a {} went out this tick - slot {} ({}) waits, tick={}", behind, i,
                             skyblockId(stack), logTick());
                 }
                 return false;
@@ -1015,12 +1017,18 @@ public final class AutoPuzzleUtil {
      * target's edge by from the settled one, and the click's own check (from the settled eye) turns him again.
      */
     static Vec3 settledEye(LocalPlayer player) {
+        return new Vec3(player.getX(), settledFeet(player) + EYE_STANDING, player.getZ());
+    }
+
+    /** Client tick of the last landing any AutoReposition saw. Kept here, not there: this class ships in jars without the puzzle autos. */
+    static long landingTick = Long.MIN_VALUE;
+
+    /** His feet once gravity has set him on the block an etherwarp landed him over. A teleport leaves {@code onGround} as it was on
+     *  the old spot, so the landing's own tick is asked for by itself. */
+    static double settledFeet(LocalPlayer player) {
         double feet = player.getY();
         double top = Math.floor(feet);
-        if (!player.onGround() && feet - top < LANDING_HOVER) {
-            feet = top;
-        }
-        return new Vec3(player.getX(), feet + EYE_STANDING, player.getZ());
+        return (!player.onGround() || landingTick == com.killer560.hub.util.ActionGate.currentTick()) && feet - top < LANDING_HOVER ? top : feet;
     }
 
     /** The same for an entity (a Three Weirdos NPC): an interact the reported look misses draws GrimAC Hitboxes.

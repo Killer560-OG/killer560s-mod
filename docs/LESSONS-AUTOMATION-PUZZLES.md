@@ -26,7 +26,7 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   reward chest stayed locked. `AutoPuzzleUtil.gateWorldClick` (block and entity) and Auto Water's own check also require
   `RightClick.heardLook` to meet the target; the click goes the next tick. Both clicks were late (22 and 43 ticks) because
   the warps before them, sent a tick after a lever click, got no landing and `AutoReposition` waited its 40-tick timeout;
-  why Hypixel dropped them is NOT found (the server ray met nothing, the same look landed 2 ticks after the resend). A use
+  Hypixel drops warps used too soon after a click with the same item (`util/ClickGap`, below). A use
   with no landing is sent again after twice the measured landing time plus 2 ticks (or `RightClick.eatenRetryTicks`,
   whichever is longer) plus any server stall, once per warp, while he has not moved. Testkit 1018-waterboard-lever and
   1018-waterboard-grim (the real auto on a pasted board, GrimAC).
@@ -426,9 +426,20 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   "stand removed" as the kill drew 2-3 shots at a dead blaze and a "trying another spot" warp each time (216 ticks, 29
   shots that day). `BlazeSolverFeature.isDead` also counts the stand's Blaze mob (about 2 blocks under it) once it is
   dying, but only a mob first seen alive (puzzle-audit-1130, sim hook `SimBlazePuzzle.lingerLabelsForTest`).
-- **An etherwarp used the tick after a sneaking lever click is mostly dropped on Hypixel** (83-87% on 2026-11-30, each
-  resent 6-10 ticks later; two ticks after the click 4 of 4 landed). Auto Water holds the warp's use to the second tick
-  (`AutoReposition.useNotBefore`); sim model `SimAbilities.setTestDropWarpAfterClick`.
+- **A warp used fewer than three ticks after a lever or button click with the same AOTV is often dropped on Hypixel**
+  (water-refusedwarps-1223, his logs 11-15 to 12-23): one tick after Auto Water's lever click 69 of 118, two ticks after 23 of
+  105, five or more 0 of 123; Tic Tac Toe's button the same. Each resend landed, 7 ticks later. Not the aim, sneak, distance or a
+  block. The puzzle autos' `AutoReposition` keeps `util/ClickGap` (three client tick ends, as Auto Routes and Auto Clear do) and
+  turns meanwhile. Testkit 93-solve-waterboard-warpgap1223, 93-solve-tictactoe-warpgap1223, 62-argrim-1223-leverwarp; the older
+  one-tick model is `SimAbilities.setTestDropWarpAfterClick`.
+- **Auto Water's lever click is a plain, unsneaked one.** The landing lets the sneak go and the click's own tick presses it
+  again for the next warp, three ticks before its use. An unshift, the click and a reshift in one tick are two player_input
+  packets (GrimAC experimental BadPacketsZ, every click). `AutoPuzzleUtil.swapTo` holds a swap behind a use, click or attack of the
+  same tick (PacketOrderE), so a caller asks again next tick.
+- **A check on his exact height drops a landing's own tick** (feet 59.05, and `onGround` still true from the old spot): Auto Water's
+  turn onto the lever, and so its click, went a tick late after every warp. `AutoPuzzleUtil.settledFeet`.
+- **Toggle Sneak**: the sneak key is a `ToggleKeyMapping`, where every `setDown(true)` flips it and `setDown(false)` does nothing.
+  Press it only while it is up and let go of it with `AutoReposition.holdSneak` / `sneakUp`, or a warp that waits goes out unsneaked.
 - **How to audit puzzle ticks from his logger**: acruns `ac-*.log` T lines carry room, position and action letters per
   tick; session `seg-*.log(.gz)` carry every packet with its tick. The scripts are in killer560s-mod-logs
   (`pa1130-seg.py` rooms and idle gaps, `pa1130-drop.py` warp landing rate by gap after a click, `pa1130-blazedeath.py`
