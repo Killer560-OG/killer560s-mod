@@ -216,7 +216,11 @@ public final class SharedRecords {
         }
     }
 
-    /** Runs {@code reload} after the account changes (the in-game account switcher), so ACCOUNT records follow it. */
+    /**
+     * Runs {@code reload} after the account changes (the in-game account switcher), so ACCOUNT records follow it. {@link #file}
+     * is the new account's from then on: a store keeps the file its data was read from and saves to that one, and a change
+     * queued on the writer names its file when it is made.
+     */
     public static void onAccountChange(Runnable reload) { ACCOUNT_LISTENERS.add(reload); }
 
     /** Called by {@code AccountApplier} after it swapped the signed-in account. */

@@ -6,18 +6,16 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.ahflip.AhFlipPricing;
 import com.killer560.hub.chestvalue.TradeTotal;
 import com.killer560.hub.shared.RecordCatalog;
+import com.killer560.hub.shared.SharedFile;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
+import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModChat;
-import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.TradeChat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -35,10 +33,6 @@ import java.util.regex.Pattern;
 public final class TradeLog {
 
     public static final String FEATURE = "Trade Log";
-    private static final Logger LOGGER = ModLog.get("killer560smod-tradelog");
-    private static final Pattern DONE = Pattern.compile("^Trade completed with (?:\\[[^\\]]+\\] )?(\\w{1,16})!$");
-    private static final Pattern MOVED = Pattern.compile("^ ([+-]) (.+)$");
-    private static final Pattern COINS = Pattern.compile("^([\\d.,]+[kKmMbB]?) coins$");
     /** "You collected 2,762,100 coins from selling Wither Helmet to [VIP] Name in an auction!": a sold auction paid out its
      *  price less the collection tax. An item's own name may hold " to ". Anchored, bounded. */
     private static final Pattern COLLECTED = Pattern.compile(
@@ -48,30 +42,22 @@ public final class TradeLog {
     private static final int SHOWN = 8;
     private static final long DAY_MS = 86_400_000L;
 
-    private static final class Pending {
-        final long at = System.currentTimeMillis();
-        final String with;
-        final List<String> gave = new ArrayList<>(), got = new ArrayList<>();
-
-        Pending(String with) {
-            this.with = with;
-        }
-    }
-
-    private static Pending pending;
     private static JsonObject root; // writer thread only
+    private static SharedFile file; // the account's file root was read from; writer thread only
 
     private TradeLog() {
     }
 
     public static void register() {
         TradeTotal.keepClosed(() -> LowballConfig.getInstance().isTradeLog());
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (pending != null || !overlay) {
-                safeOnMessage(overlay ? null : message.getString());
+        TradeChat.listen(() -> {
+            if (!LowballConfig.getInstance().isTradeLog()) {
+                return null;
             }
+            SharedFile log = log(); // of the account that made the trade
+            return t -> finished(log, t);
         });
-        SharedRecords.onAccountChange(() -> SharedWriter.submit(() -> root = null));
+        ChatObserver.subscribe(message -> onSale(ChatObserver.strip(message)));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("tradelog")
                         .executes(c -> {
@@ -79,7 +65,7 @@ public final class TradeLog {
                             return 1;
                         })
                         .then(ClientCommands.literal("clear").executes(c -> {
-                            update(r -> {
+                            update(log(), r -> {
                                 r.add("trades", new JsonArray());
                                 r.remove("unmatched");
                             }, () -> ModChat.send(FEATURE, ModChat.text("Cleared.")));
@@ -87,50 +73,22 @@ public final class TradeLog {
                         }))));
     }
 
-    /** A throw on the packet path disconnects, so none may escape. */
-    private static void safeOnMessage(String raw) {
-        try {
-            onMessage(raw);
-        } catch (RuntimeException e) {
-            LOGGER.error("[TradeLog] message failed", e);
-        }
-    }
-
-    /** {@code raw} is a chat line, or null for anything that only ends the open trade's lines (the action bar). */
-    static void onMessage(String raw) {
-        if (pending == null && !LowballConfig.getInstance().isTradeLog()) {
+    /** An auction that paid out, looked up among the logged trades. */
+    private static void onSale(String line) {
+        if (!line.contains("You collected ") || !LowballConfig.getInstance().isTradeLog()) {
             return;
         }
-        String text = raw == null ? null : ChatFormatting.stripFormatting(raw);
-        if (pending != null && text != null) {
-            Matcher m = MOVED.matcher(text);
-            if (m.matches()) {
-                (m.group(1).equals("+") ? pending.got : pending.gave).add(m.group(2).trim());
-                return;
-            }
-        }
-        flush();
-        if (text == null || !LowballConfig.getInstance().isTradeLog()) {
-            return;
-        }
-        String line = text.trim();
-        Matcher done = DONE.matcher(line);
-        if (done.matches()) {
-            pending = new Pending(done.group(1));
-        } else if (line.startsWith("You collected ")) {
-            Matcher sale = COLLECTED.matcher(line);
-            if (sale.matches()) {
-                sold(sale.group(2), Long.parseLong(sale.group(1).replace(",", "")));
-            }
+        Matcher sale = COLLECTED.matcher(line.trim());
+        if (sale.matches()) {
+            TradeChat.flush(); // a trade whose lines are still arriving is logged before its item's sale
+            sold(sale.group(2), Long.parseLong(sale.group(1).replace(",", "")));
         }
     }
 
     private static long chatCoins(JsonArray moved) {
         long sum = 0;
         for (JsonElement e : moved) {
-            if (COINS.matcher(e.getAsString()).matches()) {
-                sum += TradeTotal.parseCoins(e.getAsString());
-            }
+            sum += TradeChat.coins(e.getAsString());
         }
         return sum;
     }
@@ -143,7 +101,7 @@ public final class TradeLog {
         long at = System.currentTimeMillis();
         String want = "1x " + item;
         boolean say = LowballConfig.getInstance().isTradeSummary();
-        update(r -> {
+        update(log(), r -> {
             JsonObject owner = null;
             int slot = -1, holders = 0;
             for (JsonElement e : trades(r)) {
@@ -188,7 +146,7 @@ public final class TradeLog {
         long[] s = new long[4];
         JsonArray got = t.getAsJsonArray("got");
         for (int i = 0; got != null && i < got.size(); i++) {
-            if (COINS.matcher(got.get(i).getAsString()).matches()) {
+            if (TradeChat.coins(got.get(i).getAsString()) > 0) {
                 continue;
             }
             s[0]++;
@@ -221,29 +179,24 @@ public final class TradeLog {
                 .append(real != null ? LowballCalc.signed(real) : ModChat.dim("not known (the trade window was not seen)"));
     }
 
-    private static void flush() {
-        Pending p = pending;
-        if (p == null) {
-            return;
-        }
-        pending = null;
+    private static void finished(SharedFile log, TradeChat.Trade p) {
         TradeTotal.Closed window = TradeTotal.lastClosed();
-        boolean priced = window != null && Math.abs(p.at - window.atMs()) <= WINDOW_MS;
-        JsonArray gaveLines = array(p.gave), gotLines = array(p.got);
+        boolean priced = window != null && Math.abs(p.atMs() - window.atMs()) <= WINDOW_MS;
+        JsonArray gaveLines = array(p.gave()), gotLines = array(p.got());
         long gave = priced ? Math.round(window.result().mine().total()) : chatCoins(gaveLines);
         long got = priced ? Math.round(window.result().theirs().total()) : chatCoins(gotLines);
         JsonObject e = new JsonObject();
-        e.addProperty("t", p.at);
-        e.addProperty("with", p.with);
+        e.addProperty("t", p.atMs());
+        e.addProperty("with", p.with());
         e.add("gave", gaveLines);
         e.add("got", gotLines);
         e.addProperty("gaveValue", gave);
         e.addProperty("gotValue", got);
         e.addProperty("gotCoins", priced ? window.result().theirs().coins() : chatCoins(gotLines));
         e.addProperty("priced", priced);
-        update(r -> trades(r).add(e), null);
+        update(log, r -> trades(r).add(e), null);
         if (LowballConfig.getInstance().isTradeSummary()) {
-            ModChat.send(FEATURE, ModChat.text(p.with + ": gave "), ModChat.value(LowballCalc.coins(gave)), ModChat.text(", got "),
+            ModChat.send(FEATURE, ModChat.text(p.with() + ": gave "), ModChat.value(LowballCalc.coins(gave)), ModChat.text(", got "),
                     ModChat.value(LowballCalc.coins(got)), ModChat.text(", profit "), LowballCalc.signed(got - gave),
                     ModChat.dim(priced ? "" : " (coins only: the trade window was not seen)"));
         }
@@ -273,17 +226,22 @@ public final class TradeLog {
         return t.getAsJsonObject(key);
     }
 
-    /** Runs {@code change} over the loaded file on the writer thread, then saves (merging with the disk). */
-    private static void update(Consumer<JsonObject> change, Runnable done) {
+    /** The signed-in account's log. */
+    private static SharedFile log() {
+        return SharedRecords.file(RecordCatalog.TRADE_LOG);
+    }
+
+    /** Runs {@code change} over {@code target} on the writer thread, then saves (merging with the disk). */
+    private static void update(SharedFile target, Consumer<JsonObject> change, Runnable done) {
         SharedWriter.submit(() -> {
-            var file = SharedRecords.file(RecordCatalog.TRADE_LOG);
-            if (root == null) {
-                root = SharedRecords.load(file);
+            if (root == null || file != target) {
+                root = SharedRecords.load(target);
+                file = target;
             }
             if (change != null) {
                 change.accept(root);
                 // Read back so another game's adopted entries are in the merge base: its /tradelog clear then sticks.
-                root = SharedRecords.saveAndReload(file, root.deepCopy());
+                root = SharedRecords.saveAndReload(target, root.deepCopy());
             }
             if (done != null) {
                 done.run();
@@ -292,8 +250,8 @@ public final class TradeLog {
     }
 
     private static void show() {
-        flush();
-        update(null, () -> {
+        TradeChat.flush();
+        update(log(), null, () -> {
             JsonArray all = trades(root);
             long now = System.currentTimeMillis(), day = 0, total = 0, flips = 0, real = 0;
             for (int i = 0; i < all.size(); i++) {
@@ -347,12 +305,13 @@ public final class TradeLog {
 
     // Testkit hooks.
     public static void messageForTest(String raw) {
-        onMessage(raw);
+        TradeChat.lineForTest(raw);
+        onSale(ChatObserver.stripCodes(raw));
     }
 
-    /** What the action bar does: ends the open trade's lines. */
+    /** What a second without a line does: ends the open trade's lines. */
     public static void endLinesForTest() {
-        onMessage(null);
+        TradeChat.flush();
     }
 
     /** The saved trades, read back through the writer thread. */
@@ -366,7 +325,7 @@ public final class TradeLog {
 
     private static JsonArray savedForTest(String key) throws Exception {
         java.util.concurrent.CompletableFuture<JsonArray> f = new java.util.concurrent.CompletableFuture<>();
-        update(null, () -> f.complete(list(root, key).deepCopy()));
+        update(log(), null, () -> f.complete(list(root, key).deepCopy()));
         return f.get(10, java.util.concurrent.TimeUnit.SECONDS);
     }
 }

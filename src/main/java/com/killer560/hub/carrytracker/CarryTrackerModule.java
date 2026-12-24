@@ -11,5 +11,6 @@ public final class CarryTrackerModule implements ModModule {
         ctx.card("Dungeons", com.killer560.hub.gui.tab.CarryTrackerTab::new);
         com.killer560.hub.hud.HudElementRegistry.register(new com.killer560.hub.carrytracker.CarryHud());
         com.killer560.hub.carrytracker.CarryCommands.register();
+        com.killer560.hub.carrytracker.CarryTracker.register();
     }
 }

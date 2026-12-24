@@ -80,7 +80,10 @@ public final class GuildListRequest {
         apiInFlight = true;
         apiCalls++;
         RelayCalls.call("guild-relay", "GET", "/hypixel/guild?id=" + me.toString().replace("-", ""), null).whenComplete((reply, e) -> {
-            apiFailed = e != null || reply == null || !reply.ok() || !GuildMembers.applyApi(reply.body());
+            // After an account switch this is the old account's guild: the new one asks for its own.
+            if (me.equals(client.getUser().getProfileId())) {
+                apiFailed = e != null || reply == null || !reply.ok() || !GuildMembers.applyApi(reply.body());
+            }
             apiInFlight = false;
         });
     }

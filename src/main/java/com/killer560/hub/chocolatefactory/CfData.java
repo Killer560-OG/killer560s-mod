@@ -60,17 +60,24 @@ public final class CfData {
 
     private static final Gson GSON = new Gson();
     private static CfData instance;
+    /** The account's file {@link #instance} was read from. */
+    private static SharedFile file;
     private static boolean dirty;
 
     static {
-        SharedRecords.onAccountChange(() -> instance = null);
+        // The in-game account switcher: what the old account had unsaved goes to its own file.
+        SharedRecords.onAccountChange(() -> {
+            save();
+            instance = null;
+        });
     }
 
     public static CfData get() {
         if (instance == null) {
             CfData d = null;
+            file = SharedRecords.file(RecordCatalog.CHOCOLATE);
             try {
-                d = GSON.fromJson(SharedRecords.load(SharedRecords.file(RecordCatalog.CHOCOLATE)), CfData.class);
+                d = GSON.fromJson(SharedRecords.load(file), CfData.class);
             } catch (Exception ignored) {
             }
             instance = d == null ? new CfData() : d;
@@ -89,7 +96,7 @@ public final class CfData {
         }
         dirty = false;
         JsonObject root = GSON.toJsonTree(instance).getAsJsonObject();
-        SharedFile target = SharedRecords.file(RecordCatalog.CHOCOLATE);
+        SharedFile target = file;
         SharedWriter.submit(() -> SharedRecords.save(target, root));
     }
 

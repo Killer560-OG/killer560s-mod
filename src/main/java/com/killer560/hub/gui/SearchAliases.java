@@ -133,6 +133,10 @@ public final class SearchAliases {
             Map.entry("carry", "carry tracker"),
             Map.entry("carries", "carry tracker"),
             Map.entry("carry counter", "carry tracker"),
+            Map.entry("carry hud", "carry tracker"),
+            Map.entry("carry alert", "carry tracker"),
+            Map.entry("carry payments", "carry tracker"),
+            Map.entry("paid back", "carry tracker"),
             Map.entry("watcher speed", "watcher helper"),
             // orderhelper-1109: renamed from Bazaar Order Helper.
             Map.entry("bazaar order helper", "order helper"),

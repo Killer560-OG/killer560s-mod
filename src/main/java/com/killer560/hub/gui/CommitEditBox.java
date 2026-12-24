@@ -105,6 +105,11 @@ public class CommitEditBox extends EditBox {
         return this;
     }
 
+    /** Whether a typed value of this box is still waiting to be applied. */
+    public boolean isPending() {
+        return pending == this;
+    }
+
     /** Applies a typed value that is still waiting, now. */
     public static void finishPending() {
         if (pending != null) {

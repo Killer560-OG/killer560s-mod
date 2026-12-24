@@ -134,9 +134,13 @@ public final class GuildMembers {
         ids.forEach((id, rank) -> {
             if (PlayerNames.nameFor(id) == null) {
                 PlayerNames.resolveAsync(id, n -> {
-                    if (n != null) {
-                        add(n, rank);
+                    synchronized (BY_UUID) {
+                        // Names arrive over a minute or so: an account switch or a newer answer drops this guild meanwhile.
+                        if (n == null || !BY_UUID.containsKey(id)) {
+                            return;
+                        }
                     }
+                    add(n, rank);
                 });
             }
         });

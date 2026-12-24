@@ -12,7 +12,9 @@
      "Auto Water Board clicks each lever one tick sooner after its warp lands. Auto Water Board and Auto Tic Tac Toe wait three ticks between a lever or button click and the warp after it, so Hypixel ignores far fewer of those warps; each ignored one had to be sent again.",
      "Position Messages, Class Overrides, your own Cringe lines and Auto Trap captures are now shared by every profile, so switching profiles no longer replaces them, and what only one profile held was added to the shared ones once. New Blank Profile keeps your settings when one of the files is in use, and a settings file another program holds while the game starts is no longer reset to defaults.",
      "Dungeons Autopilot: a Quiz First run no longer opens crypts and princes' tombs on its way to the quiz. Auto Clear now recognizes the prince it lets out of a tomb, kills it, and never opens the same tomb twice.",
-     "Dungeons Autopilot: it no longer goes straight back into a room for a secret you had just taken and the map had not counted yet."
+     "Dungeons Autopilot: it no longer goes straight back into a room for a secret you had just taken and the map had not counted yet.",
+     "Carry Tracker: leaving Pay Every blank means paid in full, so nothing is shown as due; new player rows with head, floor, score, a bar of the runs done and the coins at the right; coins a carried player trades you and coins you pay back are counted by themselves and can be corrected by hand; Show on HUD and a new Finished Alert, both off by default, are switches on the carry screen too. Carry Tracker and Trade Log keep separate records for each account, and a finished trade counts within a second.",
+     "Carry Tracker: pressing Mark Paid just before the trade completes no longer counts the coins twice. The trade covers what you marked, and only what it brings on top is added."
     ]
    }
   ]

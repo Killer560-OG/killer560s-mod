@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Carry Tracker: the switch, the menu {@code /carry} opens, and Remove When Done. */
+/** Carry Tracker: the switch, the menu {@code /carry} opens, its HUD and alert switches, and Remove When Done. */
 public class CarryTrackerTab extends BaseTab {
 
     public CarryTrackerTab() {
@@ -30,6 +30,10 @@ public class CarryTrackerTab extends BaseTab {
             Minecraft client = Minecraft.getInstance();
             McCompat.setScreen(client, new CarryScreen(McCompat.screen(client)));
         }).bounds(contentX, y, contentWidth, 20).build());
+        y += 24;
+        widgets.add(onOffButton("Show on HUD", cfg::isHud, cfg::setHud, cfg::save, null, contentX, y, contentWidth, 20));
+        y += 24;
+        widgets.add(onOffButton("Finished Alert", cfg::isFinishedAlert, cfg::setFinishedAlert, cfg::save, null, contentX, y, contentWidth, 20));
         y += 24;
         widgets.add(onOffButton("Remove When Done", cfg::isRemoveWhenDone, cfg::setRemoveWhenDone, cfg::save, null, contentX, y, contentWidth, 20));
         return widgets;

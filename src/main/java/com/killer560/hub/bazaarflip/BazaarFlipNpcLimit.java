@@ -47,6 +47,15 @@ public final class BazaarFlipNpcLimit {
     private static double others = 0;
     private static boolean loaded = false;
 
+    static {
+        // The in-game account switcher: the next read takes up the new account's own count.
+        SharedRecords.onAccountChange(() -> {
+            synchronized (BazaarFlipNpcLimit.class) {
+                loaded = false;
+            }
+        });
+    }
+
     private BazaarFlipNpcLimit() {
     }
 
@@ -62,10 +71,7 @@ public final class BazaarFlipNpcLimit {
         String now = today();
         String acc = ProfitScope.currentAccountKey();
         if (!now.equals(day) || !acc.equals(account)) {
-            if (!acc.equals(account) && now.equals(day)) {
-                // The file keeps one account's day; a switch starts at 0.
-                LOGGER.info("[BazaarFlip] NPC sell count is per account - starting {}'s at 0", acc);
-            }
+            // Yesterday's count, or an old file folded in that held another account's.
             day = now;
             account = acc;
             soldToday = 0;
@@ -147,13 +153,14 @@ public final class BazaarFlipNpcLimit {
         String d = day;
         String acc = account;
         double sold = soldToday;
+        com.killer560.hub.shared.SharedFile target = SharedRecords.file(RecordCatalog.NPC_SOLD);
         com.killer560.hub.shared.SharedWriter.submit(() -> {
             try {
                 JsonObject o = new JsonObject();
                 o.addProperty("day", d);
                 o.addProperty("account", acc);
                 o.addProperty("soldCoins", sold);
-                JsonObject merged = SharedRecords.save(SharedRecords.file(RecordCatalog.NPC_SOLD), o);
+                JsonObject merged = SharedRecords.save(target, o);
                 // Another instance's sales today count here too.
                 synchronized (BazaarFlipNpcLimit.class) {
                     if (d.equals(day) && acc.equals(account) && d.equals(str(merged, "day")) && acc.equals(str(merged, "account")) && merged.has("soldCoins")) {

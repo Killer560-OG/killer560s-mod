@@ -223,6 +223,13 @@ An instance's old file is folded in on first use (a byte-identical copy never tw
 
 SHARED FOLDERS (univfolders-1104, killer560 2026-11-04): imported menu backgrounds (`ThemeBackgrounds.folder()`) and the GIF / audio folder (`GifPlayerFeature.folder()`) are ONE folder for every instance, `shared/backgrounds/` and `shared/gifs/` under the record store root (a testkit client: its sandbox), through `shared/SharedFolders.folder(name, legacyConfigFolder)`; the first use moves the old per-instance folder in (same bytes once, different bytes kept as `name-2`). They are user files, not records, and are in `ProfileData.EXCLUDED_NAMES` ("gifs", "menu-themebackgrounds"): a profile keeps which GIFs are on, never the files. The converted-audio cache stays per instance (`GifPlayerFeature.CACHE_FOLDER`). Testkit 1104-ui-univfolders.
 
+ONE ACCOUNT, ONE FILE (carrytracker-account-1223): the in-game account switcher moves `SharedRecords.file(kind)` to the new
+account's file in the middle of a game, and the merge takes whatever is saved there as that account's own. Carry Tracker had no
+listener, so the second account's file took in every carry of the first. An `accounts/<uuid>/` store therefore keeps the
+`SharedFile` its memory was read from and saves to that one, names the file when a change is made (on the writer another account
+may be signed in already), and reads the new account's file on `SharedRecords.onAccountChange`. Never start a counter over at 0
+for the switch: on the way back the merge takes the drop as this game's own change. Testkit 1223-logic-*-account.
+
 Every config path goes through `util/ModPaths.config("killer560smod-<name>")`, never `FabricLoader.getConfigDir()`
 directly: files live in `config/killer560/<category>/<feature>/` under their unchanged names, and the folder is
 picked from the prefix table in `ModPaths` (add a row for a new feature, or it lands in `other/`). Code that lists

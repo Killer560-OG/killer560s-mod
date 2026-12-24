@@ -8,8 +8,6 @@ import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.HudVisibility;
-import com.killer560.hub.pathfinding.IslandDetector;
-import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Carry Tracker HUD: one row per carry, "name floor  done/total runs", with the coins due. Shown in dungeons and the Dungeon Hub; rows are
- * rebuilt only when the list, the switch or a count changed.
+ * The Carry Tracker HUD: one row per carry, "name floor  done/total runs", with the coins due. Shown anywhere on SkyBlock while Show on HUD
+ * is on; rows are rebuilt only when the list, a switch or a count changed.
  */
 public final class CarryHud extends BasicHud {
 
@@ -27,7 +25,7 @@ public final class CarryHud extends BasicHud {
     private static final int THEME = 0;
     private static final int DONE_GREEN = 0xFF55FF55;
     private static final int DUE_RED = 0xFFFF5555;
-    private static final List<Row> SAMPLE = List.of(new Row("Steve F7  3/5 runs", THEME), new Row("Alex M5  5/5 runs  pay 5.00M", DUE_RED));
+    private static final List<Row> SAMPLE = List.of(new Row("Steve F7  3/5 runs", THEME), new Row("Alex M5  5/5 done  pay 5.00M", DUE_RED));
 
     /** {@code color} {@link #THEME}: the menu theme's. */
     private record Row(String text, int color) {
@@ -45,14 +43,13 @@ public final class CarryHud extends BasicHud {
     private List<Row> rows() {
         Minecraft client = Minecraft.getInstance();
         CarryTrackerConfig cfg = CarryTrackerConfig.getInstance();
-        if (!cfg.getEnabledRaw()) {
+        if (!isEnabledInSettings()) {
             return List.of();
         }
         if (McCompat.screen(client) instanceof HudEditorScreen) {
             return SAMPLE;
         }
-        if (!cfg.isEnabled() || client.player == null || HudVisibility.hidesHud()
-                || !(DungeonState.isInDungeon() || "Dungeon Hub".equalsIgnoreCase(IslandDetector.islandName()))) {
+        if (!cfg.isEnabled() || client.player == null || HudVisibility.hidesHud()) {
             return List.of();
         }
         long k = ((long) cfg.rev() << 32) | (CarryTracker.rev() & 0xFFFFFFFFL);
@@ -62,7 +59,7 @@ public final class CarryHud extends BasicHud {
             List<Row> out = new ArrayList<>();
             for (CarryTracker.Carry c : CarryTracker.carries()) {
                 long owed = c.owed();
-                out.add(new Row(c.name() + " " + CarryTracker.floorName(c.floor()) + "  " + c.progress() + " runs"
+                out.add(new Row(c.name() + " " + CarryTracker.floorName(c.floor()) + "  " + c.progress() + (c.complete() ? " done" : " runs")
                         + (owed > 0 ? "  pay " + ProfitPanels.coins(owed) : ""),
                         owed > 0 ? DUE_RED : c.complete() ? DONE_GREEN : THEME));
             }
@@ -84,7 +81,8 @@ public final class CarryHud extends BasicHud {
 
     @Override
     public boolean isEnabledInSettings() {
-        return CarryTrackerConfig.getInstance().getEnabledRaw();
+        CarryTrackerConfig cfg = CarryTrackerConfig.getInstance();
+        return cfg.getEnabledRaw() && cfg.isHud();
     }
 
     @Override

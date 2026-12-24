@@ -18,5 +18,8 @@
     "core",
     "lib-dungeon"
   ],
+  "optional": [
+    "lib-social"
+  ],
   "entry": "com.killer560.hub.carrytracker.CarryTrackerModule"
 }

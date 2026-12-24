@@ -231,22 +231,23 @@ public final class RecordCatalog {
         }
     });
 
-    /** Carry Tracker: the carries, runs done and payments paid per player (counters, by lower-case name) and a log of the runs. */
+    /** Carry Tracker: the carries and runs done per player (a counter, by lower-case name), a log of the runs and of the coins paid. */
     public static final Kind CARRY = new Kind("killer560smod-carry-records", "records.json", "carry-tracker.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
         public Function<JsonElement, String> arrayKey(String path) {
-            return path.equals("log") ? JsonMerge.fields("endedAtMs", "player") : null;
+            return path.equals("log") ? JsonMerge.fields("endedAtMs", "player")
+                    : path.equals("coins") ? JsonMerge.fields("t", "player", "got", "gave") : null;
         }
 
         @Override
         public JsonMerge.NumberMode number(String path) {
-            return JsonMerge.matches(path, "counts.*") || JsonMerge.matches(path, "paid.*")
-                    ? JsonMerge.NumberMode.COUNTER : JsonMerge.NumberMode.STATE;
+            return JsonMerge.matches(path, "counts.*") ? JsonMerge.NumberMode.COUNTER : JsonMerge.NumberMode.STATE;
         }
 
         @Override
         public void finish(JsonObject merged) {
+            keepNewest(merged, "coins", 1000);
             JsonArray log = sortBy(merged, "log", "endedAtMs", false);
             if (log != null && log.size() > 1000) {
                 JsonArray kept = new JsonArray();

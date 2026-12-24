@@ -23,13 +23,17 @@ public final class CarryTrackerConfig {
     private static CarryTrackerConfig instance;
 
     private boolean enabled = false;
+    private boolean hud = false;
+    private boolean finishedAlert = false;
     private boolean removeWhenDone = false;
     private final List<OldClient> oldClients = new ArrayList<>();
-    /** Bumped by the switch, so the HUD rebuilds its rows. */
+    /** Bumped by the switches, so the HUD rebuilds its rows. */
     private volatile int rev;
 
     private static final BoolFields<CarryTrackerConfig> BOOLS = new BoolFields<CarryTrackerConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
+            .add("hud", false, c -> c.hud, (c, v) -> c.hud = v)
+            .add("finishedAlert", false, c -> c.finishedAlert, (c, v) -> c.finishedAlert = v)
             .add("removeWhenDone", false, c -> c.removeWhenDone, (c, v) -> c.removeWhenDone = v);
 
     private CarryTrackerConfig() {
@@ -47,6 +51,9 @@ public final class CarryTrackerConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             BOOLS.load(cfg, obj);
+            // Before these had switches they came with the tracker.
+            cfg.hud |= cfg.enabled && !obj.has("hud");
+            cfg.finishedAlert |= cfg.enabled && !obj.has("finishedAlert");
             int runs = obj.get("defaultRuns") != null && obj.get("defaultRuns").isJsonPrimitive()
                     ? obj.get("defaultRuns").getAsInt() : 5;
             if (obj.get("tracked") instanceof JsonArray arr) {
@@ -87,6 +94,14 @@ public final class CarryTrackerConfig {
     public boolean getEnabledRaw() { return enabled; }
 
     public void setEnabled(boolean v) { enabled = v; rev++; }
+
+    public boolean isHud() { return hud; }
+
+    public void setHud(boolean v) { hud = v; rev++; }
+
+    public boolean isFinishedAlert() { return finishedAlert; }
+
+    public void setFinishedAlert(boolean v) { finishedAlert = v; }
 
     public boolean isRemoveWhenDone() { return removeWhenDone; }
 

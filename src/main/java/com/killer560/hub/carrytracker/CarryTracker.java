@@ -1,14 +1,17 @@
 package com.killer560.hub.carrytracker;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.gui.profit.ProfitPanels;
 import com.killer560.hub.runsummary.RunRecord;
 import com.killer560.hub.shared.RecordCatalog;
+import com.killer560.hub.shared.SharedFile;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.Alerts;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.TradeChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
 
@@ -19,7 +22,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Carry Tracker: the carries (player, runs, floor, payments), the runs counted for them and each counted run's details.
+ * Carry Tracker: the carries (player, runs, floor, payments), the runs counted for them with each run's details, and the coins
+ * that moved between you and each player, read from finished trades ({@link TradeChat}) and corrected by hand.
  * All are RECORDS ({@link RecordCatalog#CARRY}); disk work and every change run on {@link SharedWriter}, readers see the
  * in-memory copy (empty until {@link #warm} has loaded the file). Nothing is ever sent to the carried player.
  */
@@ -44,18 +48,40 @@ public final class CarryTracker {
         return "E".equals(floor) ? "Entrance" : ANY.equals(floor) ? "Any Floor" : floor;
     }
 
-    /** One carry. {@code every} 0 = no payments; {@code paid} is how many payments have been marked paid. */
+    /**
+     * One carry. {@code every} 0: they paid up front (the {@code amount}, when one was typed), so nothing falls due. {@code traded}
+     * and {@code back} are the coins that moved in trades with the player, {@code byHand} what was corrected on their page.
+     */
     public record Carry(String name, int runs, String floor, int minScore, int every, long amount, long addedAtMs,
-                        long done, long paid) {
+                        long done, long traded, long byHand, long back) {
         public boolean complete() { return done >= runs; }
 
-        /** Coins due now: one {@code amount} for every full {@code every} runs done (up to the target), less those paid. */
+        /** What all the runs cost. */
+        public long price() { return every > 0 ? runs / every * amount : amount; }
+
+        private long received() { return (every > 0 ? traded : Math.max(amount, traded)) + byHand; }
+
+        /** Coins they have paid you. An amount paid up front is the trade that brought it, so those two are not added up. */
+        public long paid() { return Math.max(0L, received()); }
+
+        public long net() { return paid() - back; }
+
+        /** Coins due now: one {@code amount} for every full {@code every} runs done (up to the target), less the net paid. */
         public long owed() {
-            return every <= 0 ? 0L : Math.max(0L, Math.min(done, runs) / every - paid) * amount;
+            return every <= 0 ? 0L : Math.max(0L, Math.min(done, runs) / every * amount - net());
         }
 
         public String progress() { return done + "/" + runs; }
     }
+
+    /** Coins that moved between you and a player; {@code byHand}: typed on their page. {@code carry} is the carry they count for. */
+    public record Coins(long atMs, long carry, long got, long gave, boolean byHand) {
+    }
+
+    /** {@link Coins#carry} of a trade with a player who is not on the list; it counts for a carry added within {@link #CLAIM_MS}. */
+    public static final long NO_CARRY = -1;
+    /** How far apart a trade and what was done by hand for it (adding the carry, Mark Paid) can be. */
+    private static final long CLAIM_MS = 60 * 60 * 1000L;
 
     /**
      * One run in a carry's history. {@code why} is why it did not count (empty: it did), {@code manual} 1 / -1 for a run
@@ -68,13 +94,34 @@ public final class CarryTracker {
     }
 
     private static JsonObject root = new JsonObject();
-    private static volatile boolean loaded;
+    /** The account's file {@link #root} was read from; null before the first read. */
+    private static volatile SharedFile file;
     private static volatile boolean warming;
     private static volatile int rev;
     private static volatile int alerts;
     private static volatile String lastAlert = "";
 
+    static {
+        // The in-game account switcher: carries are per account, so show the new one's.
+        SharedRecords.onAccountChange(() -> {
+            TradeChat.flush(); // still the old account's trade
+            if (file != null || warming) {
+                refresh(null);
+            }
+        });
+    }
+
     private CarryTracker() {
+    }
+
+    public static void register() {
+        TradeChat.listen(() -> {
+            if (!tracking()) {
+                return null;
+            }
+            SharedFile target = SharedRecords.file(RecordCatalog.CARRY); // of the account that made the trade
+            return t -> onTrade(target, t);
+        });
     }
 
     /** Whether finished runs need recording for the tracker (RunSummaryFeature tracks runs for it even when it is off). */
@@ -111,8 +158,7 @@ public final class CarryTracker {
      * it) gets it in its history as not counted, with why; a finished carry, or an absent player on another floor, gets nothing.
      */
     private static void record(JsonObject run, List<RunRecord.PartyMember> party) {
-        boolean removeWhenDone = CarryTrackerConfig.getInstance().isRemoveWhenDone();
-        List<Runnable> after = new ArrayList<>();
+        News news = new News();
         update(r -> {
             String floor = run.get("floor").getAsString();
             for (Carry c : carriesOf(r)) {
@@ -136,12 +182,12 @@ public final class CarryTracker {
                 }
                 array(r, "log").add(e);
                 if (why.isEmpty()) {
-                    count(r, c, after, removeWhenDone);
+                    count(r, c, news);
                 } else if (m != null) {
-                    after.add(() -> ModChat.send("Carry Tracker", ModChat.text("Not counted for " + c.name() + ": " + why + ".")));
+                    news.chat.add("Not counted for " + c.name() + ": " + why + ".");
                 }
             }
-        }, () -> after.forEach(Runnable::run));
+        }, news::tell);
     }
 
     /** Why a run {@code c}'s player was in does not count, or empty when it does. */
@@ -160,23 +206,111 @@ public final class CarryTracker {
     }
 
     /** One more run for {@code c}, with the alerts and Remove When Done that follow. */
-    private static void count(JsonObject r, Carry c, List<Runnable> after, boolean removeWhenDone) {
+    private static void count(JsonObject r, Carry c, News news) {
         String key = key(c.name());
         obj(r, "counts").addProperty(key, c.done() + 1);
         Carry now = carry(r, key);
-        boolean finished = !c.complete() && now.complete();
-        if (finished || now.every() > 0 && now.done() <= now.runs() && now.done() % now.every() == 0) {
-            after.add(() -> alert(now, finished));
+        JsonObject saved = obj(r, "carries").getAsJsonObject(key);
+        boolean last = !c.complete() && now.complete();
+        // "told": the run total they were already called finished at, so a run taken off and added again stays quiet.
+        if (last && news.finishedAlert && intOr(saved, "told", 0) != now.runs()) {
+            saved.addProperty("told", now.runs());
+            news.finished.add(now);
+        } else if (now.owed() > 0 && (last || now.done() <= now.runs() && now.done() % now.every() == 0)) {
+            news.due.add(now);
         }
-        if (finished && removeWhenDone && now.owed() == 0) {
+        tidy(r, key, news);
+    }
+
+    /** Remove When Done: a finished carry with nothing left to collect leaves the list. */
+    private static void tidy(JsonObject r, String key, News news) {
+        Carry c = carry(r, key);
+        if (news.removeWhenDone && c.complete() && c.owed() == 0) {
             drop(r, key);
         }
     }
 
+    /** Coins of a finished trade count for the carry of that player. */
+    private static void onTrade(SharedFile target, TradeChat.Trade t) {
+        long said = TradeChat.coins(t.got()), gave = TradeChat.coins(t.gave());
+        if (said == 0 && gave == 0) {
+            return;
+        }
+        News news = new News();
+        update(target, r -> {
+            String key = key(t.with());
+            Carry c = carry(r, key);
+            long marked = openMarks(r, key).stream().mapToLong(e -> e.get("open").getAsLong()).sum();
+            long got = said;
+            // Chat shortens big sums: one payment, the rest of the price or what is due, to that rounding, is exactly that.
+            for (long due : c == null ? new long[]{marked}
+                    : new long[]{c.amount(), c.price() - c.traded(), marked, c.owed() + marked}) {
+                if (said > 0 && Math.abs(said - due) < TradeChat.rounding(t.got())) {
+                    got = due;
+                }
+            }
+            long left = useMarks(r, key, got, true);
+            if (c == null) {
+                addCoins(r, t.with(), NO_CARRY, t.atMs(), left, gave, false);
+                return;
+            }
+            addCoins(r, c.name(), c.addedAtMs(), t.atMs(), left, gave, false);
+            Carry now = carry(r, key);
+            if (got > 0) {
+                news.chat.add(c.name() + " paid you " + ProfitPanels.coins(got) + "."
+                        + (now.owed() > 0 ? " " + ProfitPanels.coins(now.owed()) + " still due." : ""));
+            }
+            if (gave > 0) {
+                news.chat.add("You paid " + c.name() + " back " + ProfitPanels.coins(gave) + ".");
+            }
+            tidy(r, key, news);
+        }, news::tell);
+    }
+
+    /** Mark Paid presses of the last hour for this player with coins ("open") that no trade has brought yet, oldest first. */
+    private static List<JsonObject> openMarks(JsonObject r, String player) {
+        long old = System.currentTimeMillis() - CLAIM_MS;
+        return array(r, "coins").asList().stream().map(JsonElement::getAsJsonObject).filter(e -> e.has("open")
+                && e.get("t").getAsLong() >= old && player.equalsIgnoreCase(e.get("player").getAsString())).toList();
+    }
+
+    /** Takes {@code coins} off the open marks and returns what is left; a mark that a {@code trade} covers is that trade's coins. */
+    private static long useMarks(JsonObject r, String player, long coins, boolean trade) {
+        for (JsonObject e : openMarks(r, player)) {
+            long open = e.get("open").getAsLong(), used = Math.min(coins, open);
+            coins -= used;
+            if (used < open) {
+                e.addProperty("open", open - used);
+            } else {
+                e.remove("open");
+                e.addProperty("byHand", !trade);
+            }
+        }
+        return coins;
+    }
+
+    /** Records coins that moved; returns the entry (one of no coins is not kept). */
+    private static JsonObject addCoins(JsonObject r, String player, long carry, long atMs, long got, long gave, boolean byHand) {
+        long old = System.currentTimeMillis() - CLAIM_MS;
+        JsonArray all = array(r, "coins");
+        all.asList().removeIf(e -> e.getAsJsonObject().get("carry").getAsLong() == NO_CARRY
+                && e.getAsJsonObject().get("t").getAsLong() < old);
+        JsonObject e = new JsonObject();
+        e.addProperty("t", atMs);
+        e.addProperty("player", player);
+        e.addProperty("carry", carry);
+        e.addProperty("got", got);
+        e.addProperty("gave", gave);
+        e.addProperty("byHand", byHand);
+        if (got != 0 || gave != 0) {
+            all.add(e);
+        }
+        return e;
+    }
+
     /** Adds ({@code by} 1) or takes off (-1) one run by hand; the history says so. */
     public static void adjust(String name, int by, Runnable done) {
-        boolean removeWhenDone = CarryTrackerConfig.getInstance().isRemoveWhenDone();
-        List<Runnable> after = new ArrayList<>();
+        News news = new News();
         update(r -> {
             Carry c = carry(r, key(name));
             if (c == null || by < 0 && c.done() == 0) {
@@ -192,37 +326,54 @@ public final class CarryTracker {
             e.addProperty("manual", by > 0 ? 1 : -1);
             array(r, "log").add(e);
             if (by > 0) {
-                count(r, c, after, removeWhenDone);
+                count(r, c, news);
             } else {
                 obj(r, "counts").addProperty(key(name), c.done() - 1);
             }
         }, () -> {
-            after.forEach(Runnable::run);
+            news.tell();
             if (done != null) {
                 done.run();
             }
         });
     }
 
-    /** A title, a sound and one chat line, to the player only: stop carrying, and/or the payment to collect. */
-    private static void alert(Carry c, boolean finished) {
-        List<String> parts = new ArrayList<>();
-        if (finished) {
-            parts.add("Stop carrying " + c.name() + ": " + c.runs() + "/" + c.runs() + " runs done");
+    /** What a change has to tell you once it is saved, and the switches it was made under. Nothing is ever sent to the players. */
+    private static final class News {
+        final boolean removeWhenDone = CarryTrackerConfig.getInstance().isRemoveWhenDone();
+        final boolean finishedAlert = CarryTrackerConfig.getInstance().isFinishedAlert();
+        final List<String> chat = new ArrayList<>();
+        /** Carries whose last run just counted, and the others with a payment to collect. */
+        final List<Carry> finished = new ArrayList<>(), due = new ArrayList<>();
+
+        /** A chat line each, and one title and sound for everyone in {@link #finished} or {@link #due}. */
+        void tell() {
+            List<String> alert = new ArrayList<>();
+            for (Carry c : finished) {
+                alert.add(c.name() + " is finished: " + c.progress() + " runs done."
+                        + (c.owed() > 0 ? " They still owe you " + ProfitPanels.coins(c.owed()) + "." : ""));
+            }
+            for (Carry c : due) {
+                alert.add(c.name() + " owes you " + ProfitPanels.coins(c.owed()) + " (" + c.progress() + " runs)");
+            }
+            chat.addAll(alert);
+            chat.forEach(line -> ModChat.send("Carry Tracker", ModChat.text(line)));
+            if (alert.isEmpty()) {
+                return;
+            }
+            boolean done = !finished.isEmpty();
+            List<Carry> who = done ? finished : due;
+            Carry first = who.get(0);
+            boolean one = who.size() == 1;
+            long owed = who.stream().mapToLong(Carry::owed).sum();
+            Alerts.showTitle(done ? "§a" + (one ? first.name() + " is finished" : who.size() + " carries finished")
+                            : "§eCollect from " + (one ? first.name() : who.size() + " players"),
+                    owed > 0 ? "§7" + ProfitPanels.coins(owed) + (done ? " still due" : " due")
+                            : "§7" + (one ? first.progress() + " runs done" : "All runs done"), 0, 40, 10);
+            Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
+            alerts++;
+            lastAlert = String.join("\n", alert);
         }
-        if (c.owed() > 0) {
-            parts.add(c.name() + " owes you " + ProfitPanels.coins(c.owed()) + " (" + c.progress() + " runs)");
-        }
-        if (parts.isEmpty()) {
-            return;
-        }
-        String line = String.join(". ", parts);
-        Alerts.showTitle(finished ? "§aStop carrying " + c.name() : "§eCollect from " + c.name(),
-                c.owed() > 0 ? "§7" + ProfitPanels.coins(c.owed()) + " due" : "§7" + c.progress() + " runs done", 0, 40, 10);
-        Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
-        ModChat.send("Carry Tracker", ModChat.text(line));
-        alerts++;
-        lastAlert = line;
     }
 
     /** Why {@link #add} or {@link #edit} would refuse these numbers, or null. */
@@ -236,8 +387,8 @@ public final class CarryTracker {
         if (every < 0 || every > runs) {
             return "Pay Every must be empty or 1 to the number of runs.";
         }
-        if (amount < 0 || (every > 0) != (amount > 0)) {
-            return "Set both Pay Every and Amount, or neither.";
+        if (amount < 0 || every > 0 && amount == 0) {
+            return "Fill in both Pay Every and Amount, or leave Pay Every blank if they paid in full.";
         }
         return null;
     }
@@ -248,7 +399,7 @@ public final class CarryTracker {
         if (!n.matches("[A-Za-z0-9_]{1,16}")) {
             return "Type the player's name (1 to 16 letters, numbers or _).";
         }
-        if (!loaded) {
+        if (file == null) {
             warm(null);
             return "Still loading, press Add again.";
         }
@@ -266,7 +417,16 @@ public final class CarryTracker {
         }
         update(r -> {
             if (carry(r, key(n)) == null && (!(r.get("carries") instanceof JsonObject o) || o.size() < MAX_CARRIES)) {
-                put(r, n, runs, floor, minScore, every, amount, System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                put(r, n, runs, floor, minScore, every, amount, now);
+                // They often pay first: a trade of the last hour is this carry's.
+                for (JsonElement e : array(r, "coins")) {
+                    JsonObject o = e.getAsJsonObject();
+                    if (o.get("carry").getAsLong() == NO_CARRY && o.get("t").getAsLong() >= now - CLAIM_MS
+                            && n.equalsIgnoreCase(o.get("player").getAsString())) {
+                        o.addProperty("carry", now);
+                    }
+                }
             }
         }, done);
         return null;
@@ -287,12 +447,34 @@ public final class CarryTracker {
         return null;
     }
 
-    /** Marks one payment paid ({@code by} 1) or takes that back (-1). */
+    /** Marks the payment that is due paid ({@code by} 1), or takes one payment off what they have paid (-1). */
     public static void pay(String name, int by, Runnable done) {
+        News news = new News();
+        update(r -> {
+            Carry c = carry(r, key(name));
+            if (c != null && c.every() > 0) {
+                long coins = Math.min(c.amount(), by > 0 ? c.owed() : c.paid());
+                JsonObject e = addCoins(r, c.name(), c.addedAtMs(), System.currentTimeMillis(), by > 0 ? coins : -coins, 0, true);
+                if (by > 0) {
+                    e.addProperty("open", coins); // the trade that brings them does not count them again
+                    tidy(r, key(name), news);
+                } else {
+                    useMarks(r, key(name), coins, false);
+                }
+            }
+        }, done);
+    }
+
+    /** Corrects by hand what they have paid you, or ({@code back}) what you have paid them back. */
+    public static void setCoins(String name, boolean back, long coins, Runnable done) {
         update(r -> {
             Carry c = carry(r, key(name));
             if (c != null) {
-                obj(r, "paid").addProperty(key(name), Math.max(0L, c.paid() + by));
+                addCoins(r, c.name(), c.addedAtMs(), System.currentTimeMillis(), back ? 0 : coins - c.received(),
+                        back ? coins - c.back() : 0, true);
+                if (!back) {
+                    useMarks(r, key(name), Long.MAX_VALUE, false); // the typed total covers them, the next trade is on top of it
+                }
             }
         }, done);
     }
@@ -302,14 +484,19 @@ public final class CarryTracker {
     }
 
     private static void drop(JsonObject r, String key) {
+        Carry c = carry(r, key);
+        if (c != null) {
+            // An amount paid up front that no trade brought stays in the player's coins too.
+            addCoins(r, c.name(), c.addedAtMs(), c.addedAtMs(), c.paid() - c.traded() - c.byHand(), 0, true);
+        }
         obj(r, "carries").remove(key);
         obj(r, "counts").remove(key);
-        obj(r, "paid").remove(key);
     }
 
     private static void put(JsonObject r, String name, int runs, String floor, int minScore, int every, long amount,
                             long addedAtMs) {
-        JsonObject o = new JsonObject();
+        JsonObject all = obj(r, "carries");
+        JsonObject o = all.get(key(name)) instanceof JsonObject old ? old : new JsonObject(); // an edit keeps "told"
         o.addProperty("name", name);
         o.addProperty("runs", runs);
         o.addProperty("floor", floor);
@@ -317,7 +504,7 @@ public final class CarryTracker {
         o.addProperty("every", every);
         o.addProperty("amount", amount);
         o.addProperty("added", addedAtMs);
-        obj(r, "carries").add(key(name), o);
+        all.add(key(name), o);
     }
 
     private static String key(String name) {
@@ -328,13 +515,35 @@ public final class CarryTracker {
         if (!(r.get("carries") instanceof JsonObject all) || !(all.get(key) instanceof JsonObject o)) {
             return null;
         }
+        long added = o.get("added").getAsLong(), traded = 0, byHand = 0, back = 0;
+        for (Coins m : coinsOf(r, key)) {
+            if (m.carry() == added) {
+                traded += m.byHand() ? 0 : m.got();
+                byHand += m.byHand() ? m.got() : 0;
+                back += m.gave();
+            }
+        }
         return new Carry(o.get("name").getAsString(), o.get("runs").getAsInt(), o.get("floor").getAsString(),
-                intOr(o, "minScore", 0), o.get("every").getAsInt(), o.get("amount").getAsLong(), o.get("added").getAsLong(),
-                number(r, "counts", key), number(r, "paid", key));
+                intOr(o, "minScore", 0), o.get("every").getAsInt(), o.get("amount").getAsLong(), added,
+                r.get("counts") instanceof JsonObject m && m.has(key) ? m.get(key).getAsLong() : 0L, traded, byHand, back);
     }
 
-    private static long number(JsonObject r, String map, String key) {
-        return r.get(map) instanceof JsonObject m && m.has(key) ? m.get(key).getAsLong() : 0L;
+    private static List<Coins> coinsOf(JsonObject r, String name) {
+        List<Coins> out = new ArrayList<>();
+        JsonArray all = r.get("coins") instanceof JsonArray a ? a : new JsonArray();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            JsonObject e = all.get(i).getAsJsonObject();
+            if (name.equalsIgnoreCase(e.get("player").getAsString())) {
+                out.add(new Coins(e.get("t").getAsLong(), e.get("carry").getAsLong(), e.get("got").getAsLong(),
+                        e.get("gave").getAsLong(), e.get("byHand").getAsBoolean()));
+            }
+        }
+        return out;
+    }
+
+    /** All coins that moved between you and this player, for any carry, newest first. */
+    public static synchronized List<Coins> coins(String name) {
+        return coinsOf(root, name);
     }
 
     /** The carries, oldest first. */
@@ -376,7 +585,7 @@ public final class CarryTracker {
 
     /** Loads the records once on the writer thread (a no-op afterwards), then runs {@code done} on the client thread. */
     public static void warm(Runnable done) {
-        if (!loaded && !warming) {
+        if (file == null && !warming) {
             warming = true;
             refresh(done);
         }
@@ -396,18 +605,32 @@ public final class CarryTracker {
             }
             obj(r, "migrated").addProperty(key, true);
         }
+        // Payments an older version only counted become the coins they stood for.
+        if (r.get("paid") instanceof JsonObject marks) {
+            for (String key : marks.keySet()) {
+                Carry c = carry(r, key);
+                if (c != null) {
+                    addCoins(r, c.name(), c.addedAtMs(), c.addedAtMs(), marks.get(key).getAsLong() * c.amount(), 0, true);
+                }
+            }
+            r.remove("paid");
+        }
     }
 
-    /** Runs {@code change} on the writer thread over the loaded file, saves (merging with the disk) and keeps the merged copy. */
     private static void update(Consumer<JsonObject> change, Runnable done) {
+        // Named here: another account may be signed in by the time the writer gets to it.
+        update(SharedRecords.file(RecordCatalog.CARRY), change, done);
+    }
+
+    /** Runs {@code change} on the writer thread over the account's file, saves (merging with the disk) and keeps the merged copy. */
+    private static void update(SharedFile target, Consumer<JsonObject> change, Runnable done) {
         CarryTrackerConfig cfg = CarryTrackerConfig.getInstance();
         SharedWriter.submit(() -> {
-            var file = SharedRecords.file(RecordCatalog.CARRY);
-            if (!loaded) {
-                JsonObject disk = SharedRecords.load(file);
+            if (file != target) {
+                JsonObject disk = SharedRecords.load(target);
                 synchronized (CarryTracker.class) {
                     root = disk;
-                    loaded = true;
+                    file = target;
                 }
             }
             List<CarryTrackerConfig.OldClient> old = cfg.takeOldClients();
@@ -417,7 +640,7 @@ public final class CarryTracker {
                 change.accept(root);
                 snap = root.deepCopy();
             }
-            JsonObject merged = SharedRecords.saveAndReload(file, snap);
+            JsonObject merged = SharedRecords.saveAndReload(target, snap);
             synchronized (CarryTracker.class) {
                 root = merged;
             }
@@ -466,7 +689,7 @@ public final class CarryTracker {
         SharedWriter.drain(10000);
         synchronized (CarryTracker.class) {
             root = new JsonObject();
-            loaded = false;
+            file = null;
             warming = false;
         }
         refresh(null);
