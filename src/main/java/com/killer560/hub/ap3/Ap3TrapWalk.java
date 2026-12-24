@@ -52,6 +52,8 @@ public final class Ap3TrapWalk {
     private static final int PLAN_LATENCY = 6;
     private static final int REPLAN_EVERY = 20;
     private static final int RETRY_EVERY = 20;
+    /** Ticks a walk out keeps its last keys when it ends short of the way out, before it is planned again. */
+    private static final int RUN_ON_TICKS = 3;
     private static final double REASK_MOVED = 1.5;
     private static final long BRUTE_FORCE_MS = 4000;
     /** Ap3RouteRunner.takePrePlan: how close a saved plan's start must be, in place and in speed, to be replayed. */
@@ -641,6 +643,13 @@ public final class Ap3TrapWalk {
                     arrive("crossed the way out at speed " + f(player.getDeltaMovement().horizontalDistance()));
                     return null;
                 }
+                if (stepIndex < plan.steps.length + RUN_ON_TICKS && plan.steps.length > 0) {
+                    // A walk ends on the tick it crosses: a hair slower than the model and he is one tick short of it.
+                    if (stepIndex++ == plan.steps.length) {
+                        LOGGER.info("[TrapWalk] {}: {} from the way out at the walk's end - its last keys run on", label, f(off));
+                    }
+                    return drive(plan.steps[plan.steps.length - 1], false);
+                }
                 // the walk ran out short of the way out (a block in the way, a step it did not climb): never call
                 // that crossed - plan on from here
                 LOGGER.info("[TrapWalk] {}: the plan ran out {} from the way out - re-planning", label, f(off));
@@ -733,10 +742,13 @@ public final class Ap3TrapWalk {
         if (predicted != null) {
             Ap3RouteMath.step(predicted, s.keys(), s.yaw(), s.jump(), s.sprint(), planModel, world());
         }
+        return drive(s, s.jump());
+    }
+
+    private static Drive drive(Ap3RoutePlanner.Step s, boolean jump) {
         Ap3DiscretePlanner.Action a = s.keys();
         lastSneak = a.sneak();
-        return new Drive(a.fw() > 0, a.fw() < 0, a.st() > 0, a.st() < 0, s.jump(), a.sneak(), s.sprint() && a.fw() > 0,
-                s.yaw());
+        return new Drive(a.fw() > 0, a.fw() < 0, a.st() > 0, a.st() < 0, jump, a.sneak(), s.sprint() && a.fw() > 0, s.yaw());
     }
 
     /**

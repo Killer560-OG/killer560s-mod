@@ -34,5 +34,24 @@ those pairs (and speeds); the bundled walks of nearby speeds are candidates too.
 for them now, for a walk the sweep showed failing live; every option's align is played out there. A walk whose wall graze
 sits within 0.25 degrees of the sprint-stopping angle is refused (the game and the model can fall on different sides).
 
+## New Trap's way out
+
+The generator plans from one spot. In the pit he stands wherever the dug hole's corner stopped him, room-relative x 27.44 to
+27.7 and z 14.3, and a walk made for one of them left its line from another. So New Trap's `#7->#8` walks are made by
+`WayOutSearch.java`: offline, one per speed (100 has none and keeps its old one) that gets out from every such spot, in all four
+rotations, through both doorways (one has a stair piece hanging into the opening from y 72 up), with and without a step-up
+talisman, starting from the generator's walks (`newtrap-pit.txt.gz` holds the pit's collision boxes). Every jump in them is a
+tap: the game lets a key still held jump again only 10 ticks after the last jump, the model at once. A walk ends on the tick he
+crosses in the slowest of them; one tick slower in the game, `Ap3TrapWalk` keeps its last keys for up to 3 ticks before it
+plans again. After regenerating that pair, run it again:
+
+    javac -d out -cp <cheat dev jar>;<compile class path> WayOutSearch.java
+    java -cp out;<the same> com.killer560.hub.ap3.WayOutSearch newtrap-pit.txt.gz preplans.bin new.bin 2500 4
+
+`0` in place of the last two only judges the table that is in; `missing` behind them searches only the speeds whose walk
+does not hold. `1201-sim-trap-allspeeds` plays them in the sim
+(`TESTKIT_ALLSPEEDS_PAIRS="New Trap:7>8" TESTKIT_ALLSPEEDS_STRIDE=4`), and a route of his own that ends in the room takes
+them too (`1223-sim-trap-wayout`).
+
 Rerun it after any change to a trap route's PATH nodes, the trap captures, or the walk physics (`Ap3RouteMath.step`,
 `Ap3RouteCollide`).

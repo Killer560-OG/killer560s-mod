@@ -113,7 +113,10 @@ public final class TrapPrePlans {
 
     /** The bundled walk for the pair at {@code speed}, in real coordinates for {@code f}, or null. */
     public static TrapWalk.SavedWalk walk(RouteCoords.Frame f, RouteNode src, RouteNode dest, int speed) {
-        Pair p = f == null ? null : find(f.roomName(), src, dest);
+        return walk(f, f == null ? null : find(f.roomName(), src, dest), speed);
+    }
+
+    private static TrapWalk.SavedWalk walk(RouteCoords.Frame f, Pair p, int speed) {
         List<Step> plan = p == null ? null : p.plan(speed);
         if (plan == null) {
             return null;
@@ -162,7 +165,54 @@ public final class TrapPrePlans {
 
     /** A node past a 1x1 room's edge (room-relative x or z outside 0..30): a way out of the room, not a spot to stand on. */
     public static boolean isWayOut(RouteNode n) {
-        return n.x < -0.5 || n.x > 31.5 || n.z < -0.5 || n.z > 31.5;
+        return isWayOut(n.x, n.z);
+    }
+
+    private static boolean isWayOut(double x, double z) {
+        return x < -0.5 || x > 31.5 || z < -0.5 || z > 31.5;
+    }
+
+    /** A bundled walk out of a room: what TrapWalk.begin takes to play it past the room's edge (real coordinates). */
+    public record WayOut(TrapWalk.SavedWalk walk, Vec3 to, double halfX, double halfZ, double[][] crossings) {
+    }
+
+    /** Flat blocks between a route's node and a bundled pair's first one that still mean the same landing spot. */
+    private static final double SAME_LANDING = 0.5;
+    /** Half the box a bundled way out ends in, across the doorway and along it (its node's W 2.4 L 1.0). */
+    private static final double DOOR_HALF_ACROSS = 1.2;
+    private static final double DOOR_HALF_ALONG = 0.5;
+
+    /**
+     * The bundled walk that leaves the room from {@code src}'s spot through the doorway {@code exit} (a walk node) heads
+     * for, or null. For a route of its own: its second node stands inside the room, so its pair would stop there.
+     */
+    public static WayOut wayOut(RouteCoords.Frame f, RouteNode src, RouteNode exit, int speed) {
+        List<Pair> ps = pairs;
+        if (ps == null || f == null || testOff) {
+            return null;
+        }
+        double yaw = Math.toRadians(exit.yaw);
+        for (Pair p : ps) {
+            double dx = p.dx - exit.x;
+            double dz = p.dz - exit.z;
+            double ahead = dz * Math.cos(yaw) - dx * Math.sin(yaw);
+            double aside = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+            if (!p.room.equals(f.roomName()) || !isWayOut(p.dx, p.dz) || !near(p.sy, src.y)
+                    || Math.hypot(p.sx - src.x, p.sz - src.z) > SAME_LANDING || !near(p.dy, exit.y) || ahead <= 0
+                    || Math.abs(aside) > DOOR_HALF_ACROSS) {
+                continue;
+            }
+            TrapWalk.SavedWalk walk = walk(f, p, speed);
+            if (walk == null) {
+                return null;
+            }
+            boolean alongX = p.dx < 0 || p.dx > 31;
+            Vec3 to = RouteCoords.toReal(f, p.dx, p.dy, p.dz);
+            Vec3 corner = RouteCoords.toReal(f, p.dx + (alongX ? DOOR_HALF_ALONG : DOOR_HALF_ACROSS), p.dy,
+                    p.dz + (alongX ? DOOR_HALF_ACROSS : DOOR_HALF_ALONG));
+            return new WayOut(walk, to, Math.abs(corner.x - to.x), Math.abs(corner.z - to.z), crossingsReal(f, p.dx, p.dy, p.dz));
+        }
+        return null;
     }
 
     private static boolean near(double a, double b) {
