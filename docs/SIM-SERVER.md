@@ -331,7 +331,9 @@ Two sim options of the sim's own data (`roomsim/SimLiveMobs`), off unless asked 
   player-info packet has NO public constructor taking entries (every one takes `ServerPlayer`s, javap 26.1.2 and 26.2),
   so it is built empty and filled through the `@Mutable` accessor `SimPlayerInfoPacketAccessor`. `SimScore.roomCleared()`
   and `died()` were never called at the time, so "Completed Rooms" and "Team Deaths" read 0 (room clears since: see
-  [SIM-SECRETS.md](SIM-SECRETS.md)).
+  [SIM-SECRETS.md](SIM-SECRETS.md)). It is sent once a second, every line together, as Hypixel sends its own (all changes of
+  a dungeon's list fall on one phase of 20 ticks): a crypt, a secret or a cleared room shows there up to a second late. A
+  list that changed at once hid waits that Hypixel has.
 - The sim's secret TOTAL was `SimMimic.candidateCount()`, the number of chests that could have been the mimic - a
   different quantity that ignores bats, essences, items and levers. `SimBuilder` now sums each placed room's
   `RoomEntry.secrets`, the same number the map prints beside a room's name.

@@ -39,10 +39,9 @@ public final class SimTabList {
     private static final int ROWS = 20;
     private static final int SLOTS = COLUMNS * ROWS;
 
-    /** Client ticks between unconditional re-publishes (a new connection gets the full list on the next one). */
-    private static final int REPUBLISH_EVERY = 20;
-    /** Client ticks between header/footer packets. */
-    private static final int HEADER_EVERY = 40;
+    /** Client ticks between refreshes: Hypixel sends its whole dungeon list once a second, so a kill or a secret shows there
+     *  up to a second after it happened. */
+    private static final int REFRESH_EVERY = 20;
 
     /** A placeholder Skyblock level: the sim has no profile, and nothing reads the number. */
     private static final int SKYBLOCK_LEVEL = 100;
@@ -60,8 +59,9 @@ public final class SimTabList {
     }
 
     private static List<String> lastComposed = List.of();
-    private static int republishTicks;
-    private static int headerTicks;
+    private static int refreshTicks;
+    /** Header and footer go with every other refresh. */
+    private static boolean headerDue = true;
     private static final Set<String> VISITED = new HashSet<>();
 
     /** Connections that have been sent the ADD_PLAYER for every slot. Weak, so a closed one just drops out. */
@@ -80,8 +80,8 @@ public final class SimTabList {
         VISITED.clear();
         lastComposed = List.of();
         inPuzzleCount = -1;
-        republishTicks = 0;
-        headerTicks = 0;
+        refreshTicks = 0;
+        headerDue = true;
     }
 
     private static void tick(Minecraft client) {
@@ -97,17 +97,12 @@ public final class SimTabList {
             String at = SimState.roomNameAt((int) Math.floor(g.x()), (int) Math.floor(g.z()));
             if (at != null && !at.isBlank()) VISITED.add(at);
         }
+        if (--refreshTicks > 0) return;
+        refreshTicks = REFRESH_EVERY;
         List<String> lines = composeIfChanged(client);
-        boolean header = headerTicks-- <= 0;
-        if (header) {
-            headerTicks = HEADER_EVERY;
-        }
-        boolean due = republishTicks-- <= 0;
-        if (due) {
-            republishTicks = REPUBLISH_EVERY;
-        }
-        if (!header && !due && lines.equals(lastComposed)) return;
         lastComposed = lines;
+        boolean header = headerDue;
+        headerDue = !header;
         server.execute(() -> publish(server, lines, header));
     }
 
@@ -127,7 +122,7 @@ public final class SimTabList {
     /** Room name -> {@link SimRoomPuzzles#puzzleKey} ("" for none): the key is a pure function of the name. */
     private static final java.util.Map<String, String> PUZZLE_KEYS = new java.util.HashMap<>();
 
-    /** {@link #compose}'s eighty lines, rebuilt only when something it reads has changed (puzzle rows compared by the exact state compose would print), else the same list again: composing every tick was ~10 KB of strings. */
+    /** {@link #compose}'s eighty lines, rebuilt only when something it reads has changed (puzzle rows compared by the exact state compose would print), else the same list again. */
     private static List<String> composeIfChanged(Minecraft client) {
         String self = SimCoop.partyKey(client);
         int cleared = SimScore.roomsCleared();

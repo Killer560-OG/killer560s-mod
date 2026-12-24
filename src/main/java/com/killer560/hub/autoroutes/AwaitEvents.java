@@ -97,6 +97,9 @@ public final class AwaitEvents {
      *  one-hit kills with no death state: Diagonal #3, 2026-11-29, secret 1 -> 2/4 with the bat at 100 health). */
     private static final int VANISH_WINDOW = 4;
     private static int lastTabCrypts = -1;
+    /** The tab list's crypt count once it shows every kill counted by its sound, and the tick of the last of those. */
+    private static int tabOwed;
+    private static int heardAt = Integer.MIN_VALUE / 2;
 
     private static BlockPos mimicChest;
     private static int mimicArmedAt;
@@ -111,12 +114,13 @@ public final class AwaitEvents {
     private AwaitEvents() {
     }
 
-    /** Once, from the feature: the prince's chat line. */
+    /** Once, from the feature: the prince's chat line and the crypt undead's death sound. */
     static void register() {
         if (registered) {
             return;
         }
         registered = true;
+        com.killer560.hub.util.ReaderHooks.SOUND.add(CryptMobs::onSound);
         ChatObserver.subscribe(message -> {
             String plain = ChatObserver.strip(message).trim();
             if (plain.startsWith("A Prince falls")
@@ -141,7 +145,7 @@ public final class AwaitEvents {
         active = true;
         beganAt = ticks;
         Minecraft mc = client;
-        lastTabCrypts = com.killer560.hub.modules.Modules.installed("scorecalc") ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(mc) : -1;
+        lastTabCrypts = tabCrypts(mc);
         LOGGER.info("[AwaitEvents] counting started at tick {}: tab crypts {}, {} remembered secret(s) from before the start"
                 + " (lookback {} ticks)", ticks, lastTabCrypts, recent.size(), START_LOOKBACK);
         window(client);
@@ -352,13 +356,17 @@ public final class AwaitEvents {
                     + String.format(Locale.US, " (%.1f blocks from you)", d));
         }
         tickVanished(client, player, nearNow);
-        int now = com.killer560.hub.modules.Modules.installed("scorecalc") ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) : -1;
+        int now = tabCrypts(client);
         if (now >= 0) {
             if (lastTabCrypts >= 0 && now > lastTabCrypts) {
                 LOGGER.info("[AwaitEvents] tab crypts rose {} -> {} at tick {} (last weapon use {} tick(s) ago)",
                         lastTabCrypts, now, ticks, ticks - lastWeaponUse);
                 for (int i = lastTabCrypts; i < now; i++) {
-                    onCryptKill("crypt killed (Crypts " + i + " -> " + (i + 1) + ")");
+                    if (i < tabOwed && ticks - heardAt <= CRYPT_WINDOW) {
+                        LOGGER.info("[AwaitEvents] Crypts {} -> {} is the kill heard {} tick(s) ago", i, i + 1, ticks - heardAt);
+                    } else {
+                        onCryptKill("crypt killed (Crypts " + i + " -> " + (i + 1) + ")");
+                    }
                 }
             }
             lastTabCrypts = now;
@@ -952,6 +960,20 @@ public final class AwaitEvents {
     /** {@link #onUseSent} so far; take the difference, never the value. */
     static int weaponUses() {
         return weaponUses;
+    }
+
+    private static int tabCrypts(Minecraft client) {
+        return com.killer560.hub.modules.Modules.installed("scorecalc")
+                ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) : -1;
+    }
+
+    /** A crypt undead's death was heard ({@link CryptMobs#onSound}): its kill counts now, and the tab list's rise for it,
+     *  up to a second later, is not a second one. A kill with no route running owes its rise too. */
+    static void onCryptHeard() {
+        int tab = tabCrypts(Minecraft.getInstance());
+        tabOwed = (ticks - heardAt <= CRYPT_WINDOW ? Math.max(tabOwed, tab) : tab) + 1;
+        heardAt = ticks;
+        onCryptKill("crypt killed (its death was heard)");
     }
 
     private static void onCryptKill(String what) {

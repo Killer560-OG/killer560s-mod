@@ -2,16 +2,22 @@ package com.killer560.hub.autoroutes;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -36,7 +42,48 @@ public final class CryptMobs {
     static final Pattern TAG = Pattern.compile("^(?:[^\\sA-Za-z0-9]{1,3} )?(Crypt Undead|Prince(?: [A-Z][a-z]{1,15})?) "
             + "(?:\\d{1,3}(?:,\\d{3}){1,3}|\\d{1,4}(?:\\.\\d{1,3})?[kMB]?)❤$");
 
+    /** Crypt mobs whose death sound was heard: their bodies stay alive in the client for up to a dozen ticks after it. */
+    private static final Set<Integer> heardDead = new HashSet<>();
+    private static ClientLevel heardLevel;
+
     private CryptMobs() {
+    }
+
+    /**
+     * A death sound (util/ReaderHooks): the server plays it where the mob dies, in the tick it dies, long before the body
+     * goes or the tab list counts it. The nearest mob of the kind that makes that sound is the one that died, a dying one or
+     * a teammate too, so a mob that falls beside a crypt's undead is not taken for it.
+     */
+    static void onSound(ClientboundSoundPacket packet) {
+        Minecraft client = Minecraft.getInstance();
+        String sound = packet.getSound().value().location().getPath();
+        if (client.level == null || !sound.endsWith(".death")) {
+            return;
+        }
+        if (heardLevel != client.level) {
+            heardLevel = client.level;
+            heardDead.clear();
+        }
+        Vec3 at = new Vec3(packet.getX(), packet.getY(), packet.getZ());
+        LivingEntity died = null;
+        for (LivingEntity e : client.level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 6, 6, 6),
+                l -> !heardDead.contains(l.getId())
+                        && sound.equals("entity." + EntityType.getKey(l.getType()).getPath() + ".death"))) {
+            if (died == null || e.distanceToSqr(at) < died.distanceToSqr(at)) {
+                died = e;
+            }
+        }
+        if (died != null && tagged(client, died, false)) {
+            heardDead.add(died.getId());
+            if (!tagged(client, died, true)) { // a prince's kill is counted by his chat line
+                AwaitEvents.onCryptHeard();
+            }
+        }
+    }
+
+    /** The server said this mob died ({@link #onSound}), whatever the client still shows. */
+    static boolean heardDead(int id) {
+        return heardDead.contains(id);
     }
 
     /** Whether a mob or name-tag name (formatting codes stripped) is a crypt undead's or a prince's tag. */
@@ -56,7 +103,7 @@ public final class CryptMobs {
     /** A living mob that can be a crypt's undead at all: not an armor stand, bat, him, or a real player. */
     private static boolean candidate(Minecraft client, Entity e) {
         if (!(e instanceof LivingEntity l) || e instanceof ArmorStand || e instanceof Bat || e == client.player || !l.isAlive() || l.isRemoved() || l.isDeadOrDying()
-                || deadBody(e)) {
+                || heardDead.contains(e.getId()) || deadBody(e)) {
             return false;
         }
         // Hypixel's NPC-style mobs are players too, but with no person's id.

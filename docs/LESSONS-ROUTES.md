@@ -129,8 +129,8 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   directly or through the input mixin, which run under screens.
 - **A use-on-block packet carries no rotation** - the server uses whatever the last movement packet reported, and vanilla
   sends a tick's held use BEFORE that tick's movement packet. A crypt node turning straight down and holding use the same
-  tick sent its first use at the look he armed with (30.0, or 89.85-89.96 in legit; testkit 96-ar-653). It now holds use
-  only after two ticks reading pitch 90.0. RouteRotation's ease also never reached its target exactly (a decaying arc
+  tick sent its first use at the look he armed with (30.0, or 89.85-89.96 in legit; testkit 96-ar-653). It holds use only
+  after two ticks reading pitch 90.0, unless its own bare use has gone first. RouteRotation's ease also never reached its target exactly (a decaying arc
   tail kept it thousandths off), so its last 0.01 degree now lands exactly and the arc stops there (hype-down).
 - **The sim's ability hook ended vanilla's right click after its block half** (96-ar-chain after 96-ar-awaitskip: every
   corner warp waited a tick, `[0, 0, 1, ...]`). `SimAbilities.onClientUse` answers a block click with an ability item
@@ -139,6 +139,16 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   crypt node's Hyperion floor click unpaired for good. `roomsim/mixin/SimUseHalfMixin` turns that Success into PASS inside
   `startUseItem` only, so vanilla sends the use half; the sim's server pairs it. 96-ar-awaitskip asserts nothing is left
   unpaired.
+- **A Hyperion crypt or bat node acts in its first tick and ends on the kill's own answer.** Its first use in obvious mode
+  is a bare `use_item`, which carries its own straight-down look, so nothing waits for the server to hear the look or for a
+  sneak to end: sneaking changes nothing about Wither Impact, so the sneak of a warp behind the node is already held. The
+  held key takes over 4 ticks later. The server answers a kill about 2 ticks after the use with the mob's death sound; the
+  body leaves the client 1 to 12 ticks after that, and the tab list, sent once a second, counts the crypt up to 20 ticks
+  later. `CryptMobs.onSound` takes the nearest mob of the KIND that makes the sound (a crypt's undead is a player entity,
+  and the room's zombies and skeletons die in the same tick within 6 blocks of it), and `AwaitEvents.onCryptHeard` counts
+  the kill and remembers that the tab list still owes a rise, so the late rise is not a second kill. A node with another
+  crypt mob inside its blast stays: one Superboom can let out two. Leaving before the answer would save 2 ticks and lose
+  the few undead that need a second use. Testkit 96-ar-1223-crypthold, -bathold, -cryptsecond, 62-argrim-1223-cryptquick*.
 - **A sceptre crypt node's reach check must not stop at its own bat.** `WeaponReach.batImpact` ends at the first living
   entity on the line, and the node's sceptre bat in flight is one, so the mob it had just shot read "out of reach" for a
   tick and the node turned to the next mob between a mob's two uses (96-ar-1015-cryptaim "2 mobs": 14, 13, 14).

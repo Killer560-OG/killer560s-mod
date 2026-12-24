@@ -204,8 +204,10 @@ public final class MimicKiller {
                     finish(client, player, "you moved");
                     return;
                 }
-                // The route lets go of sneak while this holds it; the use goes out once the server has shift up.
-                boolean sneakDown = player.getLastSentInput().shift() && stateTicks <= AIM_TIMEOUT;
+                // The route lets go of sneak while this holds it; a sceptre's use, or a legit one, goes out once the server
+                // has shift up. A bare Wither Impact is the same sneaking.
+                boolean sneakDown = (legit || mode != AutoRoutesConfig.KillMimic.HYPERION)
+                        && player.getLastSentInput().shift() && stateTicks <= AIM_TIMEOUT;
                 boolean turning = legit && !RouteRotation.settled(1.0f) && stateTicks <= AIM_TIMEOUT;
                 if (legit && player.getXRot() != STRAIGHT_DOWN) {
                     // NEVER at any other pitch: keep aiming (re-issued if something moved the approach), and past AIM_GIVE_UP give up with nothing used.
