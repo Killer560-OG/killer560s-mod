@@ -67,6 +67,7 @@ public abstract class RightClickSendMixin {
                     RightClick.onMove(mc.player, move);
                 } else if (packet instanceof ServerboundUseItemOnPacket useOn) {
                     RightClick.onUseOn(mc.player, useOn);
+                    com.killer560.hub.dungeon.SecretDrops.onBlockClick(McPackets.useItemOnHitResult(useOn).getBlockPos());
                     com.killer560.hub.util.MiningHooks.treasureUse.accept(McPackets.useItemOnHitResult(useOn).getBlockPos());
                     if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
                         com.killer560.hub.dungeonalerts.SecretSound.onUseSent(McPackets.useItemOnHitResult(useOn).getBlockPos());

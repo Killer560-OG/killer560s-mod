@@ -114,6 +114,9 @@ public final class RouteRunMemory {
             return true;
         }
         deadBats.put(id, pos);
+        Got spawned = got.get("bat " + id);
+        Vec3 home = spawned == null || spawned.pos() == null ? pos : spawned.pos();
+        countOnMap("bat " + id, home.x, home.z);
         LOGGER.info("[RouteMemory] secret bat {} died at {} this run ({} so far; route running={})", id,
                 String.format(Locale.ROOT, "%.1f,%.1f,%.1f", pos.x, pos.y, pos.z), deadBats.size(), RouteExecutor.isRunning());
         return true;
@@ -152,15 +155,23 @@ public final class RouteRunMemory {
         generation = DungeonModel.resetGeneration();
     }
 
+    /** Raises the map's count for his secret at (x, z). */
+    static void countOnMap(String key, double x, double z) {
+        if (LiveMapFeature.noteSecretTakenAt(x, z)) {
+            mapCounted.add(key);
+        }
+    }
+
     /** A secret of his, by {@link AwaitEvents}' key ("block 123", "item 45", "bat 67", "mimic 89"). Once per key. */
     static void gotSecret(String key, Vec3 pos, String what) {
         check();
         if (pos != null && !got.containsKey(key)) {
             Got g = new Got(key, pos, AwaitEvents.now(), what);
             got.put(key, g);
-            // A lever is no secret to Hypixel: it never raises the map's count.
-            if ((what == null || !what.startsWith("lever")) && LiveMapFeature.noteSecretTakenAt(pos.x, pos.z)) {
-                mapCounted.add(key);
+            // The map counts what and when Hypixel does: no lever or key pickup, a bat as it dies ({@link #batDied}), a
+            // mimic on its chest's click (AwaitEvents).
+            if (!isLever(g) && !key.startsWith("bat ") && !key.startsWith("mimic ")) {
+                countOnMap(key, pos.x, pos.z);
             }
             LOGGER.info("[RouteMemory] remembered secret {} [{}] at {} in room {} tick {} ({} this run; route running={},"
                             + " Auto Clear running={})", what, key,
@@ -204,62 +215,16 @@ public final class RouteRunMemory {
         return got.containsKey(key);
     }
 
-    /** The tick count secrets are stamped with ({@link AwaitEvents#now()}), for {@link #gotSince}. */
-    public static int clock() {
-        return AwaitEvents.now();
-    }
-
-    /**
-     * His secrets got at or after {@code sinceTick} ({@link #clock}) where {@code where} holds.
-     */
-    public static int gotSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
+    /** His secrets of {@code room} got in the last {@code ticks} that the map has not counted, like a bat still dying. */
+    public static int uncountedInLast(String room, int ticks) {
         check();
         int n = 0;
         for (Got g : got.values()) {
-            if (g.tick() >= sinceTick && g.pos() != null && where.test(g.pos())) {
+            if (g.tick() >= AwaitEvents.now() - ticks && room.equals(g.room()) && !isLever(g) && !mapCounted.contains(g.key())) {
                 n++;
             }
         }
         return n;
-    }
-
-    /**
-     * {@link #gotSince} without the levers: an await counts lever flips, but they are not among a room's secrets, so
-     * counting them called a room done one secret early.
-     */
-    public static int secretsSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
-        check();
-        int n = 0;
-        for (Got g : got.values()) {
-            if (g.tick() >= sinceTick && g.pos() != null && !isLever(g) && where.test(g.pos())) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    /** {@link #secretsSince} by the room's name, over the last {@code ticks}. */
-    public static int secretsInLast(String room, int ticks) {
-        check();
-        int n = 0;
-        for (Got g : got.values()) {
-            if (g.tick() >= clock() - ticks && room.equals(g.room()) && !isLever(g)) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    /** What {@link #secretsSince} counts, for log lines. */
-    public static List<String> secretsWhatSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
-        check();
-        List<String> out = new ArrayList<>();
-        for (Got g : got.values()) {
-            if (g.tick() >= sinceTick && g.pos() != null && !isLever(g) && where.test(g.pos())) {
-                out.add(g.what());
-            }
-        }
-        return out;
     }
 
     /** A lever flip or a Redstone Key pickup: await events, not among a room's secrets. */

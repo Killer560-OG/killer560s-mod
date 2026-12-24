@@ -132,8 +132,8 @@ scoring, terminals, and the Interactive Map's planner as the features call it. P
   counted, so a LOCKED chest (Hypixel: "That chest is locked!") counted too, and every item pickup counted, so an item
   that came out of a chest he opened (or any non-secret item) read as an item secret (killer560, 2026-11-01). Since
   doc-dhud-1101 `AwaitEvents` takes a chest back on the locked line within 1.5 s, and counts an item only when its name
-  is one of the dungeon secret drops and it was not made after his click within 4.5 blocks of that chest (entity id
-  above the highest id his world held at the click). Testkit 1101-dhud-lockedchest / chestdrop.
+  is one of the dungeon secret drops and it did not come out of a chest he clicked (`SecretDrops.chestOf`). Testkit
+  1101-dhud-lockedchest / chestdrop.
 
 ## Score and run records
 

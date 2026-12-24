@@ -186,12 +186,6 @@ public final class AutoSecretFeature {
     private static int routeStartsSeen;
     /** Ticks a path-less route has stood waiting for a walk to its next node, with him still. */
     private static int walkWaitTicks;
-    /** {@link com.killer560.hub.autoroutes.RouteRunMemory#clock()} then, and the room's found count then. */
-    private static int routeStartClock;
-    private static int routeFoundAtStart;
-    /** {@link #routeStartClock} and {@link #routeFoundAtStart} of the room whose last-node wait is running. */
-    private static int leaveStartClock;
-    private static int leaveFoundAtStart;
     /** The room whose last secrets the next trip's first warp is held for, and the ticks held so far. */
     private static String leaveWaitRoom;
     private static int leaveWaitTicks;
@@ -886,11 +880,6 @@ public final class AutoSecretFeature {
         long tick = ClearExecutor.clientTick();
         LOGGER.info("[AutoSecret] route {} finished (tick {})", room, tick);
         note(ModChat.good("Route done"), ModChat.dim(" - " + room));
-        // This room's own trip start, kept for the wait: decide() below starts the NEXT trip and overwrites the
-        // fields, and the wait then counted the leaving room from the next room's found count (147 on main: "every
-        // secret counted after 1 tick" with the room still 4/5).
-        leaveStartClock = routeStartClock;
-        leaveFoundAtStart = routeFoundAtStart;
         int[] counted = roomCount(room);
         String taking = takingHere(client, room, counted, 0);
         if (taking == null) {
@@ -899,11 +888,12 @@ public final class AutoSecretFeature {
             }
             if (counted == null || counted[0] >= counted[1]) {
                 LOGGER.info("[AutoSecret] {}: every secret counted at the route's end{} - leaving this tick", room,
-                        counted == null ? " (no secrets to count)" : " (" + counted[0] + "/" + counted[1] + ": "
-                                + countWhy(room) + ")");
+                        counted == null ? " (no secrets to count)" : " (" + counted[0] + "/" + counted[1] + ", run "
+                                + fmtPercent(DungeonInfoFeature.secretsFoundPercent()) + "%)");
             } else {
                 LOGGER.info("[AutoSecret] {}: {}/{} secret(s) counted at the route's end and none close - leaving this"
-                        + " tick ({})", room, counted[0], counted[1], countWhy(room));            }
+                        + " tick (run {}%)", room, counted[0], counted[1], fmtPercent(DungeonInfoFeature.secretsFoundPercent()));
+            }
             leaveWaitRoom = null;
             ClearExecutor.setHold(false);
             permitLeaveHere();
@@ -931,7 +921,7 @@ public final class AutoSecretFeature {
     private static void tickLeaveWait() {
         leaveWaitTicks++;
         Minecraft client = Minecraft.getInstance();
-        int[] counted = roomCount(leaveWaitRoom);   // with this room's own start, see leaveStartClock
+        int[] counted = roomCount(leaveWaitRoom);
         boolean done = counted == null || counted[0] >= counted[1];
         String taking = takingHere(client, leaveWaitRoom, counted, leaveWaitTicks);
         boolean timedOut = leaveWaitTicks >= TAKE_TIMEOUT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(leaveWaitLag);
@@ -956,8 +946,8 @@ public final class AutoSecretFeature {
         } else {
             why = "not every secret counted (" + counted[0] + "/" + counted[1] + ") and none close any more";
         }
-        LOGGER.info("[AutoSecret] {}: {} after {} tick(s) of the last-node wait (tick {}) - the next warp goes now ({})",
-                leaveWaitRoom, why, leaveWaitTicks, ClearExecutor.clientTick(), countWhy(leaveWaitRoom));
+        LOGGER.info("[AutoSecret] {}: {} after {} tick(s) of the last-node wait (tick {}) - the next warp goes now (run {}%)",
+                leaveWaitRoom, why, leaveWaitTicks, ClearExecutor.clientTick(), fmtPercent(DungeonInfoFeature.secretsFoundPercent()));
         leaveWaitRoom = null;
         leaveTakingSaid = null;
         ClearExecutor.setHold(false);
@@ -1119,42 +1109,13 @@ public final class AutoSecretFeature {
         return false;
     }
 
-    /**
-     * {found, total} of a room's secrets, or null when it has none to count (or is not on the map): the larger of the map's
-     * count (the action bar's "x/y", or a green check) and the count when ITS trip began ({@link #leaveFoundAtStart},
-     * never the next room's) plus every secret of his taken in the room since
-     * ({@link com.killer560.hub.autoroutes.RouteRunMemory}, counted on the click or pickup itself - the action bar only
-     * says so on its next update).
-     */
+    /** {found, total} of a room's secrets as the map counts them, or null when it has none to count (or is not on the map). */
     private static int[] roomCount(String name) {
         RoomStatus.Room r = roomNamed(name);
         if (r == null || r.secrets() <= 0) {
             return null;
         }
-        if (DungeonInfoFeature.secretsFoundPercent() >= 100.0) {
-            return new int[]{r.secrets(), r.secrets()};
-        }
-        int found = r.secrets() - r.unfound();
-        DungeonLayout layout = DungeonLayout.capture();
-        int id = roomIdOf(layout, name);
-        int got = id < 0 ? 0 : com.killer560.hub.autoroutes.RouteRunMemory.secretsSince(leaveStartClock,
-                p -> layout.roomAtWorld(p.x, p.z) == id);
-        return new int[]{Math.min(r.secrets(), Math.max(found, leaveFoundAtStart + got)), r.secrets()};
-    }
-
-    /** Where {@link #roomCount}'s number came from, for the last-node wait's log lines. */
-    private static String countWhy(String name) {
-        RoomStatus.Room r = roomNamed(name);
-        if (r == null) {
-            return "not on the map";
-        }
-        DungeonLayout layout = DungeonLayout.capture();
-        int id = roomIdOf(layout, name);
-        List<String> got = id < 0 ? List.of() : com.killer560.hub.autoroutes.RouteRunMemory.secretsWhatSince(leaveStartClock,
-                p -> layout.roomAtWorld(p.x, p.z) == id);
-        return "map " + (r.secrets() - r.unfound()) + "/" + r.secrets() + ", run " + fmtPercent(
-                DungeonInfoFeature.secretsFoundPercent()) + "%, at the trip's start " + leaveFoundAtStart + " + yours since "
-                + got;
+        return new int[]{DungeonInfoFeature.secretsFoundPercent() >= 100.0 ? r.secrets() : r.secrets() - r.unfound(), r.secrets()};
     }
 
     /** The auto puzzle last waited under, for the "is done - carrying on" log line. */
@@ -3120,8 +3081,6 @@ public final class AutoSecretFeature {
         routeCompletionsSeen = RouteExecutor.completions();
         routeStartsSeen = RouteExecutor.starts();
         walkWarps = 0;
-        routeStartClock =com.killer560.hub.autoroutes.RouteRunMemory.clock();
-        routeFoundAtStart = Math.max(0, r.secrets() - r.unfound());
         if (!AutoRoutesFeature.warpToStartNode(layout, r.room())) {
             secreted.add(r.name());
             LOGGER.info("[AutoSecret] {}: could not warp to its start node - skipped", r.name());
@@ -4314,11 +4273,11 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * Every secret the room still reads short was taken just now: the server's count trails a take by up to a second, and
-     * a go-back on that reading runs the route again for nothing.
+     * Every secret the room still reads short was taken just now and is not counted yet: a go-back on that reading runs
+     * the route again for nothing.
      */
     static boolean countComing(RoomStatus.Room r) {
-        return r.unfound() > 0 && com.killer560.hub.autoroutes.RouteRunMemory.secretsInLast(r.name(), TAKE_TIMEOUT_TICKS)
+        return r.unfound() > 0 && com.killer560.hub.autoroutes.RouteRunMemory.uncountedInLast(r.name(), TAKE_TIMEOUT_TICKS)
                 >= r.unfound();
     }
 
@@ -4330,7 +4289,6 @@ public final class AutoSecretFeature {
      * route (a finished puzzle such as Tic Tac Toe), the room alone; what still lies there is then fetched
      * ({@link #fetchNext}). Once a room a sweep ({@link #sweptAgain}), never the blood room, the entrance or a trap room
      * (Autopilot.trapCandidate retries an uncleared one), nor a room short only of bats or crypts its route gave up on.
-     * Counted from the map alone: {@link #roomCount}'s trip-start part is the last room left's.
      */
     static GoBack sweepBack(RoomStatus.Room r) {
         String n = r.name();
@@ -4389,8 +4347,6 @@ public final class AutoSecretFeature {
         routeCompletionsSeen = RouteExecutor.completions();
         routeStartsSeen = RouteExecutor.starts();
         walkWarps = 0;
-        routeStartClock = com.killer560.hub.autoroutes.RouteRunMemory.clock();
-        routeFoundAtStart = Math.max(0, r.secrets() - r.unfound());
         // Nothing of the route ran (his Pipes 12-04: all 23 nodes missed): the visit starts at the route's own start node, whose
         // landing the planner aims at exactly, not at the nearest node - #9's block only took a landing 5 blocks off and the
         // route never armed, twice.

@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Block;
@@ -15,7 +14,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
@@ -460,7 +458,7 @@ public final class AwaitEvents {
             return;
         }
         if (b == Blocks.TRAPPED_CHEST) {
-            // A trapped chest is the mimic: its click is not the secret, the mimic's death is.
+            // A trapped chest is the mimic: its click is not the await's secret, the mimic's death is.
             // The same chest clicked again while still watched keeps its snapshot: the mimic that came out of the first
             // click is not "before" the second, and its Kill Mimic cycle would end as a plain chest.
             boolean again = pos.equals(mimicChest);
@@ -468,6 +466,10 @@ public final class AwaitEvents {
             mimicArmedAt = ticks;
             mimicKilledAt = -1;
             if (!again) {
+                String key = "mimic " + pos.asLong();
+                if (!RouteRunMemory.has(key)) {
+                    RouteRunMemory.countOnMap(key, pos.getX() + 0.5, pos.getZ() + 0.5);
+                }
                 zombiesBefore.clear();
                 for (Entity e : client.level.entitiesForRendering()) {
                     if (e instanceof Zombie z && z.isBaby()) {
@@ -480,7 +482,10 @@ public final class AwaitEvents {
             return;
         }
         if (b == Blocks.CHEST) {
-            noteChestClick(client, pos);
+            while (!chestClicks.isEmpty() && System.currentTimeMillis() - chestClicks.peekFirst().atMs() > LOCKED_WINDOW_MS) {
+                chestClicks.pollFirst();
+            }
+            chestClicks.addLast(new ChestClick(pos.immutable(), System.currentTimeMillis()));
         }
         String kind = b == Blocks.CHEST ? "chest"
                 : b == Blocks.LEVER ? "lever" : b == Blocks.PLAYER_HEAD || b == Blocks.PLAYER_WALL_HEAD ? "skull" : null;
@@ -640,7 +645,7 @@ public final class AwaitEvents {
      * Crypt #1 waits for 2 by its chest and the key; the sim stalled there 20 s on every floor of fullclear acplan-1020
      * while the pickup counted nothing), and as {@link KeySpots} prefills one for a spot the key never spawned at. Not one
      * of the room's secrets: Hypixel gives that for the placing ({@link #onNodeClick}), so the run memory files it like a
-     * lever, which {@code RouteRunMemory.secretsSince} leaves out of a room's count.
+     * lever, which never raises a room's count.
      */
     private static void countPickup(BlockPos p) {
         String key = "keypickup " + p.asLong();
@@ -751,45 +756,20 @@ public final class AwaitEvents {
 
     // ------------------------------------------------------------------ chests that are no secret (2026-11-01)
 
-    /** A chest he clicked: where, when (wall clock: {@link #ticks} only runs with Auto Routes on), and the highest entity
-     *  id his world held then - an entity with a higher id was made after the click. */
-    private record ChestClick(BlockPos pos, long atMs, int maxEntityId) {
+    /** A chest he clicked, and when (wall clock: {@link #ticks} only runs with Auto Routes on). */
+    private record ChestClick(BlockPos pos, long atMs) {
     }
 
+    /** His chest clicks a "That chest is locked!" can still answer. */
     private static final java.util.ArrayDeque<ChestClick> chestClicks = new java.util.ArrayDeque<>();
-    private static Object chestClicksLevel;
     /** "That chest is locked!" further than this after the click answers no click of ours. */
     private static final long LOCKED_WINDOW_MS = 1500L;
-    /** An item made after a chest click, this close to the chest, is what came out of the chest. */
-    static final double CHEST_DROP_RANGE = 4.5;
-    /** A chest's loot appears within about a second of the click; later items are secrets, not loot. */
-    static final long CHEST_DROP_WINDOW_MS = 2000L;
-
-    private static void noteChestClick(Minecraft client, BlockPos pos) {
-        if (chestClicksLevel != client.level) {
-            chestClicks.clear();
-            chestClicksLevel = client.level;
-        }
-        long now = System.currentTimeMillis();
-        while (!chestClicks.isEmpty() && now - chestClicks.peekFirst().atMs() > CHEST_DROP_WINDOW_MS) {
-            chestClicks.pollFirst();
-        }
-        int max = 0;
-        for (Entity e : client.level.entitiesForRendering()) {
-            max = Math.max(max, e.getId());
-        }
-        chestClicks.addLast(new ChestClick(pos.immutable(), System.currentTimeMillis(), max));
-        while (chestClicks.size() > 64) {
-            chestClicks.pollFirst();
-        }
-    }
 
     /**
      * Why a picked-up item is no item secret, or null when it is one (killer560, 2026-11-01, Secret Counter HUD: "I think an
      * item came out of a chest and it counted that dropped item as an item secret"): an item that is none of the dungeon's
-     * secret drops (as Secret Sound), or one that came out of a chest he opened - made
-     * after his click on it, beside it. An item already gone from his world cannot be told from a Journal or a head, so it
-     * is no secret (acrun-1204-secrets-rest: Flags counted 7/7 from one such pickup while the map read 6/7).
+     * secret drops (as Secret Sound), or one that came out of a chest he opened. An item already gone from his world cannot
+     * be told from a Journal or a head, so it is no secret (acrun-1204-secrets-rest: Flags counted 7/7 from one such pickup while the map read 6/7).
      */
     static String notASecretItem(Entity item) {
         if (item == null) {
@@ -802,24 +782,15 @@ public final class AwaitEvents {
         if (!com.killer560.hub.dungeon.SecretDrops.isDungeonItemDrop(name)) {
             return "'" + name + "' is not a dungeon secret item";
         }
-        if (chestClicksLevel == Minecraft.getInstance().level) {
-            long now = System.currentTimeMillis();
-            for (ChestClick c : chestClicks) {
-                if (now - c.atMs() <= CHEST_DROP_WINDOW_MS && item.getId() > c.maxEntityId()
-                        && item.position().distanceTo(Vec3.atCenterOf(c.pos())) <= CHEST_DROP_RANGE) {
-                    return "'" + name + "' came out of the chest at " + c.pos().toShortString();
-                }
-            }
-        }
-        return null;
+        BlockPos chest = com.killer560.hub.dungeon.SecretDrops.chestOf(item.getId());
+        return chest == null ? null : "'" + name + "' came out of the chest at " + chest.toShortString();
     }
 
     /** "That chest is locked!": his last chest click (within {@link #LOCKED_WINDOW_MS}) was no secret - taken back from
      *  the run memory, the map's room count (the Secrets HUD) and an open await window. */
     private static void onChestLocked() {
         ChestClick last = chestClicks.peekLast();
-        if (last == null || chestClicksLevel != Minecraft.getInstance().level
-                || System.currentTimeMillis() - last.atMs() > LOCKED_WINDOW_MS) {
+        if (last == null || System.currentTimeMillis() - last.atMs() > LOCKED_WINDOW_MS) {
             return;
         }
         chestClicks.pollLast();
@@ -843,7 +814,7 @@ public final class AwaitEvents {
 
     /** A chest, lever or skull click counts at once (a route waits no tick) but stays on this list until the server shows
      *  it took: the chest opened, the lever flipped, the skull gone. */
-    private record Unconfirmed(BlockPos pos, int tick, long lag, long ms, Boolean powered, int maxEntityId) {
+    private record Unconfirmed(BlockPos pos, int tick, long lag, long ms, Boolean powered) {
     }
 
     private static final Map<Long, Unconfirmed> unconfirmed = new java.util.LinkedHashMap<>();
@@ -864,14 +835,8 @@ public final class AwaitEvents {
             unconfirmed.remove(unconfirmed.keySet().iterator().next());
         }
         Boolean powered = b == Blocks.LEVER ? client.level.getBlockState(pos).getValue(LeverBlock.POWERED) : null;
-        int max = 0;
-        if (b == Blocks.CHEST) {
-            for (Entity e : client.level.entitiesForRendering()) {
-                max = Math.max(max, e.getId());
-            }
-        }
         unconfirmed.putIfAbsent(pos.asLong(), new Unconfirmed(pos.immutable(), ticks,
-                com.killer560.hub.util.ServerLag.mark(), System.currentTimeMillis(), powered, max));
+                com.killer560.hub.util.ServerLag.mark(), System.currentTimeMillis(), powered));
     }
 
     private static void tickUnconfirmed(Minecraft client) {
@@ -900,8 +865,7 @@ public final class AwaitEvents {
             boolean took = u.powered() != null ? st.getBlock() != Blocks.LEVER || st.getValue(LeverBlock.POWERED) != u.powered()
                     : st.getBlock() == Blocks.CHEST
                     ? menu || client.level.getBlockEntity(u.pos()) instanceof ChestBlockEntity c && c.getOpenNess(0f) > 0f
-                    || !client.level.getEntitiesOfClass(ItemEntity.class, new AABB(u.pos()).inflate(CHEST_DROP_RANGE),
-                            i -> i.getId() > u.maxEntityId()).isEmpty()
+                    || com.killer560.hub.dungeon.SecretDrops.gaveLoot(u.pos())
                     : !(st.getBlock() instanceof AbstractSkullBlock);
             if (took) {
                 it.remove();
@@ -927,11 +891,6 @@ public final class AwaitEvents {
     }
 
     private static int lockedChests;
-
-    /** For the testkit: chest clicks currently kept. */
-    static int chestClickCount() {
-        return chestClicksLevel == Minecraft.getInstance().level ? chestClicks.size() : 0;
-    }
 
     /** For the testkit: chest clicks taken back because Hypixel said the chest was locked. */
     static int lockedChests() {

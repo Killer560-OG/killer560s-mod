@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * Secret Sound: plays a sound on every secret you collect in a dungeon (not in boss): BAT death sound, ITEM pickup of a
  * named secret drop within 6 blocks, and CHEST / LEVER / WITHER_ESSENCE / REDSTONE_KEY right clicks (Fabric's
- * {@link UseBlockCallback}). An ITEM within 2000 ms of the last CHEST is skipped (the chest's own drop). The sound is the
+ * {@link UseBlockCallback}). An ITEM that came out of a chest you opened is skipped. The sound is the
  * "Play Sound" action, 5 copies at once (default EXPERIENCE_ORB_PICKUP, volume 0.5, pitch 1.0).
  */
 public final class SecretSound {
@@ -40,7 +40,6 @@ public final class SecretSound {
         return com.killer560.hub.dungeon.SecretDrops.isDungeonItemDrop(name);
     }
 
-    private static long lastChestMs = System.currentTimeMillis();
     private static BlockPos lastInteractPos = null;
     private static long lastInteractMs = 0;
 
@@ -173,7 +172,7 @@ public final class SecretSound {
             return; // cheap test first: most removed items are far away, and the name below builds a string
         }
         String name = ChatFormatting.stripFormatting(item.getItem().getHoverName().getString());
-        if (name == null || !com.killer560.hub.dungeon.SecretDrops.NAMES.contains(name)) {
+        if (!isDungeonItemDrop(name) || com.killer560.hub.dungeon.SecretDrops.chestOf(item.getId()) != null) {
             return;
         }
         LOGGER.info("[SecretSound] secret item: " + name);
@@ -191,11 +190,7 @@ public final class SecretSound {
             return;
         }
         long now = System.currentTimeMillis();
-        if (type == SecretType.ITEM && now - lastChestMs < 2000) {
-            return;
-        }
         if (type == SecretType.CHEST) {
-            lastChestMs = now;
             if (pendingChests.size() >= 16) pendingChests.pollFirst();
             pendingChests.addLast(new Pending(now, pos.immutable(), lockedChests.contains(pos))); // played by tick() once the chest is known not to be locked
             return;

@@ -3679,7 +3679,8 @@ public final class RouteExecutor {
         AABB reach = pickupReach(player);
         for (net.minecraft.world.entity.item.ItemEntity e : client.level.getEntitiesOfClass(
                 net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(AWAIT_ITEM_RANGE))) {
-            if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
+            if (com.killer560.hub.dungeon.SecretDrops.chestOf(e.getId()) == null
+                    && (e.getBoundingBox().intersects(reach) || itemMoving(e))) {
                 return false;
             }
         }

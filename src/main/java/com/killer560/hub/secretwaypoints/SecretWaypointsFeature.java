@@ -255,7 +255,8 @@ public final class SecretWaypointsFeature {
      */
     public static void onItemTaken(net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket packet,
                                    net.minecraft.client.multiplayer.ClientLevel level) {
-        if (level == null || !DungeonState.isInDungeon()) return;
+        if (level == null || !DungeonState.isInDungeon()
+                || com.killer560.hub.dungeon.SecretDrops.chestOf(packet.getItemId()) != null) return;
         WatchedItem watched = WATCHED_ITEMS.get(packet.getItemId());
         if (watched != null) {
             if (COLLECTED.add(watched.waypoint())) {
@@ -296,7 +297,9 @@ public final class SecretWaypointsFeature {
             if (w.kind() != Kind.ITEM || COLLECTED.contains(w.pos())) continue;
             AABB at = new AABB(w.pos()).inflate(ITEM_AT_WAYPOINT);
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, at)) {
-                next.putIfAbsent(e.getId(), new WatchedItem(w.pos(), e.position()));
+                if (com.killer560.hub.dungeon.SecretDrops.chestOf(e.getId()) == null) {
+                    next.putIfAbsent(e.getId(), new WatchedItem(w.pos(), e.position()));
+                }
             }
         }
         WATCHED_ITEMS.clear();

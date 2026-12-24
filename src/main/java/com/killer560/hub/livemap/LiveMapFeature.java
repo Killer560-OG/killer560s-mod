@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ServerLag;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -116,6 +117,8 @@ public final class LiveMapFeature {
     private static boolean groupsDirty = true;
     /** Per-room secrets found, from the action bar's "x/y Secrets" (the ActionBarParser). */
     private static final Map<String, Integer> foundSecretsByRoom = new HashMap<>();
+    /** Per room, his secrets the bar may not have heard of yet ({@link #noteSecretTakenAt}): {wall-clock ms, {@link ServerLag#mark()}}. */
+    private static final Map<String, List<long[]>> unheardSecrets = new HashMap<>();
     private static final Pattern ACTION_BAR_SECRETS = Pattern.compile("(\\d{1,4})/(\\d{1,4}) Secrets");
     private static final Pattern COLOUR_CODE = Pattern.compile("§.");
 
@@ -320,6 +323,7 @@ public final class LiveMapFeature {
         resetGeneration++;
         mapVersion++;
         foundSecretsByRoom.clear();
+        unheardSecrets.clear();
         barRoom = null;
         DungeonMapScanner.reset();
         PartyMapIntel.reset();
@@ -1089,6 +1093,8 @@ public final class LiveMapFeature {
     private static String barRoom;
     private static long barRoomSinceMs;
     private static final long BAR_ROOM_SETTLE_MS = 1000L;
+    /** The bar shows a secret 0 to 12 ticks after it was taken. */
+    private static final long BAR_LAG_MS = 600L;
 
     public static void onActionBar(String text) {
         if (text == null || !DungeonState.isInDungeon() || isInBoss() || !text.contains("Secrets")) {
@@ -1116,9 +1122,14 @@ public final class LiveMapFeature {
             int found = Integer.parseInt(m.group(1));
             int max = Integer.parseInt(m.group(2));
             if (max == group.entry.secrets) {
-                Integer before = foundSecretsByRoom.put(group.entry.name, found);
-                if (before == null || before != found) {
-                    LOGGER.info("[MapScan] {} secrets {} -> {}/{} (action bar)", group.entry.name, before, found, max);
+                List<long[]> unheard = unheardSecrets.computeIfAbsent(group.entry.name, k -> new ArrayList<>());
+                unheard.removeIf(t -> ServerLag.serverMsSince(t[0], t[1]) >= BAR_LAG_MS);
+                Integer before = foundSecretsByRoom.get(group.entry.name);
+                // Its number is right, but for the secrets it has not heard of yet.
+                int count = before == null ? found : Math.max(found, Math.min(before, found + unheard.size()));
+                foundSecretsByRoom.put(group.entry.name, count);
+                if (before == null || before != count) {
+                    LOGGER.info("[MapScan] {} secrets {} -> {}/{} (action bar)", group.entry.name, before, count, max);
                     mapVersion++;
                 }
             } else {
@@ -1681,7 +1692,7 @@ public final class LiveMapFeature {
     /**
      * A secret of his was just taken at (x, z) - a click or a pickup, counted on the packet. The map's count otherwise
      * waits for the action bar's next line, so a room left straight after a secret read one short until he came back in
-     * (killer560, 2026-10-19: "it says 4/5 but if I go back in it updates"). The action bar still corrects it.
+     * (killer560, 2026-10-19: "it says 4/5 but if I go back in it updates"). The action bar still corrects it, once it has heard of this one.
      */
     /** @return whether the room's count went up (not when it already showed its total). */
     public static boolean noteSecretTakenAt(double x, double z) {
@@ -1693,6 +1704,7 @@ public final class LiveMapFeature {
         String name = layout.name(id);
         for (RoomGroup g : groupsView()) {
             if (g.entry != null && name != null && name.equals(g.entry.name) && g.entry.secrets > 0) {
+                unheardSecrets.computeIfAbsent(name, k -> new ArrayList<>()).add(new long[]{System.currentTimeMillis(), ServerLag.mark()});
                 int prev = Math.max(0, foundSecretsByRoom.getOrDefault(name, 0));
                 if (prev >= g.entry.secrets) {
                     return false;

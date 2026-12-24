@@ -564,10 +564,15 @@ public final class SecretAuraFeature {
             return;
         }
         // A skull or the key's redstone block is no vanilla interaction, so Hypixel fires the held item's right click
-        // ability on it (with the Aspect of the Void, Instant Transmission).
-        int safeSlot = skullClick(bestKind) ? safeClickSlot(client.player) : -1;
-        if (safeSlot >= 0 && safeSlot != client.player.getInventory().getSelectedSlot()
-                && com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+        // ability on it (with the Aspect of the Void, Instant Transmission). A chest or lever a route waits for goes from
+        // that slot too: the warp behind it waits a tick longer when the click held the warp's own item (ClickGap).
+        boolean skull = skullClick(bestKind);
+        int safeSlot = skull || routeWaits ? safeClickSlot(client.player) : -1;
+        boolean swapFlags = safeSlot >= 0 && safeSlot != client.player.getInventory().getSelectedSlot()
+                && com.killer560.hub.util.HotbarSelect.swapWouldFlag();
+        if (swapFlags && !skull) {
+            safeSlot = -1;
+        } else if (swapFlags) {
             logHeld("swapOrder", "the swap off the held item would follow "
                     + com.killer560.hub.util.HotbarSelect.orderConflict() + " this tick (GrimAC PacketOrderE) target="
                     + bestKind + "@" + xyz(bestPos));

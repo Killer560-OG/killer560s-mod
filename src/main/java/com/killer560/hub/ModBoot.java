@@ -154,6 +154,7 @@ public final class ModBoot implements ClientModInitializer {
                 s -> Modules.installed("terminals")
                         && com.killer560.hub.terminals.TerminalSolverFeature.isCustomGuiActive());
         if (Modules.installed("lib-dungeon")) {
+            com.killer560.hub.dungeon.SecretDrops.register();
             DungeonState.register();
         }
         Modules.loadHere("posmsg");

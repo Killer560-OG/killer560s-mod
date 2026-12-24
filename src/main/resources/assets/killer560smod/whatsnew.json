@@ -21,7 +21,8 @@
      "Auto Routes: crypt and bat nodes with the Hyperion now act in the very tick they start and go on the moment the server reports the kill, about two seconds faster over a run and without spending mana on extra Wither Impacts. Dungeon Sim: the tab list refreshes once a second, as on Hypixel.",
      "Auto Routes: the etherwarp or path after a path that ends on a slab or hopper goes the moment you land over it instead of after the fall onto it, four ticks sooner. Auto Clear no longer leaves the use key held when the game's Use Item option is on Toggle.",
      "Superboom in Auto Routes, Auto Clear and Autopilot now reads the server's own answer: the route goes on as soon as the blast is confirmed, and a second Superboom never goes inside the 400 ms in which Hypixel refuses one.",
-     "Auto Trap: a New Trap route of your own now runs from the pit straight out of the door at full speed instead of stopping in the pit and again on its last path node, one to two seconds a visit. The bundled walks out of the pit are a few ticks faster and start from wherever you land."
+     "Auto Trap: a New Trap route of your own now runs from the pit straight out of the door at full speed instead of stopping in the pit and again on its last path node, one to two seconds a visit. The bundled walks out of the pit are a few ticks faster and start from wherever you land.",
+     "Auto Routes: an etherwarp right behind a chest or lever goes one tick sooner wherever its landing can be hit standing and crouched, because Secret Aura clicks with another item. Secret counts now follow Hypixel's: an item that came out of a chest you opened is never a secret of its own, so Auto Secret no longer leaves a chest behind, and a room's count on the Dungeon Map no longer dips for a moment. Dungeons Autopilot goes back at once for a secret it missed, also when it took another one just before."
     ]
    }
   ]
