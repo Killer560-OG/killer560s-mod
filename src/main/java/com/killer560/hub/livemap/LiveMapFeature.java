@@ -97,6 +97,8 @@ public final class LiveMapFeature {
     private static final int[] clayXGrid = new int[GRID * GRID];
     private static final int[] clayZGrid = new int[GRID * GRID];
     private static final long[] rotationRetryAtMs = new long[GRID * GRID];
+    /** {@link #markerSight} at a room's last look for its rotation marker. */
+    private static final int[] rotationSight = new int[GRID * GRID];
     private static long lastScanAtMs = 0;
     private static boolean wasInDungeon = false;
     private static Object lastLevel = null;
@@ -562,6 +564,8 @@ public final class LiveMapFeature {
         if (x >= 0 && x < GRID && z >= 0 && z < GRID) {
             arrivedCell[x + z * GRID] = true;
             anyArrived = true;
+        } else if (x >= -1 && x <= GRID && z >= -1 && z <= GRID) {
+            anyArrived = true;   // no cell of its own, but the outer corners of the rooms at the map's edge lie in it
         }
     }
 
@@ -650,13 +654,38 @@ public final class LiveMapFeature {
         ensureGroups();
         long nowMs = System.currentTimeMillis();
         for (RoomGroup group : groups) {
-            if (rotationSourceIdx(group) >= 0 || nowMs < rotationRetryAtMs[group.mainIdx]) {
+            if (rotationSourceIdx(group) >= 0) {
                 continue;
             }
-            // Throttled to 1s per room: each attempt is a full 255-block roof column scan per tile.
+            // Again at once when there is more to go on, else throttled to 1s per room: each attempt is a full 255-block
+            // roof column scan per tile.
+            int sight = markerSight(client, group);
+            if (sight == rotationSight[group.mainIdx] && nowMs < rotationRetryAtMs[group.mainIdx]) {
+                continue;
+            }
+            rotationSight[group.mainIdx] = sight;
             rotationRetryAtMs[group.mainIdx] = nowMs + 1000;
             findRoomRotation(client, group);
         }
+    }
+
+    /** What a look for the room's rotation marker has to go on: its identity, its tiles and their corners' loaded chunks
+     *  (a tile's four corners each lie in the next chunk over, which the server may send later than the tile's own). */
+    private static int markerSight(Minecraft client, RoomGroup group) {
+        int sight = group.entry == null ? 0 : 1;
+        for (int t : group.tiles) {
+            if (grid[t] != Tile.ROOM) {
+                continue;
+            }
+            sight += 2;
+            int wx = START_X + (t % GRID) * HALF_ROOM;
+            int wz = START_Z + (t / GRID) * HALF_ROOM;
+            for (int c = 0; c < 4; c++) {
+                BlockPos corner = new BlockPos(wx + ((c & 1) == 0 ? -15 : 15), 70, wz + ((c & 2) == 0 ? -15 : 15));
+                sight += ChunkCacheManager.isLoadedOrCached(client.level, corner) ? 16 : 0;
+            }
+        }
+        return sight;
     }
 
     private static void identifyTile(Minecraft client, int idx, int wx, int wz) {
