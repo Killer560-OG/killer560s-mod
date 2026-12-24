@@ -46,8 +46,6 @@ public final class RagAxeConfig {
     private boolean cooldownTimer = false;
     private boolean endAlert = true;
     private boolean readyAlert = false;
-    /** false (default): the detected cast sound is the START of the 3 s channel. See {@link RagAxeState}. */
-    private boolean soundIsBuffStart = false;
 
     private String promptText = "rag";
     private boolean promptTitle = false;
@@ -84,7 +82,6 @@ public final class RagAxeConfig {
                 cfg.cooldownTimer = ConfigJson.getBool(o, "cooldownTimer", cfg.cooldownTimer);
                 cfg.endAlert = ConfigJson.getBool(o, "endAlert", cfg.endAlert);
                 cfg.readyAlert = ConfigJson.getBool(o, "readyAlert", cfg.readyAlert);
-                cfg.soundIsBuffStart = ConfigJson.getBool(o, "soundIsBuffStart", cfg.soundIsBuffStart);
                 cfg.promptText = ConfigJson.getString(o, "promptText", cfg.promptText);
                 cfg.promptTitle = ConfigJson.getBool(o, "promptTitle", cfg.promptTitle);
                 cfg.skipTankHealer = ConfigJson.getBool(o, "skipTankHealer", cfg.skipTankHealer);
@@ -147,7 +144,6 @@ public final class RagAxeConfig {
             o.addProperty("cooldownTimer", cooldownTimer);
             o.addProperty("endAlert", endAlert);
             o.addProperty("readyAlert", readyAlert);
-            o.addProperty("soundIsBuffStart", soundIsBuffStart);
             o.addProperty("promptText", promptText);
             o.addProperty("promptTitle", promptTitle);
             o.addProperty("skipTankHealer", skipTankHealer);
@@ -204,10 +200,6 @@ public final class RagAxeConfig {
     public boolean isReadyAlert() { return readyAlert; }
 
     public void setReadyAlert(boolean v) { readyAlert = v; }
-
-    public boolean isSoundIsBuffStart() { return soundIsBuffStart; }
-
-    public void setSoundIsBuffStart(boolean v) { soundIsBuffStart = v; }
 
     public String getPromptText() { return promptText == null || promptText.isEmpty() ? "rag" : promptText; }
 

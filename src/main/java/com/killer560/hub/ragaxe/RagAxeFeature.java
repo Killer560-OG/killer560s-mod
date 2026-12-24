@@ -9,8 +9,11 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.PerTickServerClock;
 import com.killer560.hub.util.SkyblockGate;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,6 +23,8 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -53,9 +58,12 @@ public final class RagAxeFeature {
 
     public static void register() {
         RagAxeConfig.getInstance();
+        PerTickServerClock.register();
         RagAxePrompts.register();
         RagAxePrompts.reset();
         ChatObserver.subscribe(RagAxeFeature::onChat);
+        UseItemCallback.EVENT.register((player, level, hand) -> onUse(player));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> onUse(player));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RagAxeFeature", client -> tick(client)));
         for (HudElement element : hudElements()) {
             net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
@@ -67,6 +75,11 @@ public final class RagAxeFeature {
 
     /** The lead registers these into this mod's {@link HudElementRegistry} so the HUD editor can move them. */
     public static List<HudElement> hudElements() { return List.of(TIMERS_HUD, PROMPT_HUD); }
+
+    private static InteractionResult onUse(Player player) {
+        if (player == Minecraft.getInstance().player) RagAxeState.onUse();
+        return InteractionResult.PASS;
+    }
 
     private static void onChat(Component message) {
         if (!RagAxeConfig.getInstance().isEnabled()) return;

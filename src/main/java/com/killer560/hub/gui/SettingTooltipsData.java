@@ -1112,7 +1112,6 @@ final class SettingTooltipsData {
         d.put("reset colors", "Puts every terminal overlay color back to the default orange.");
 
         // Rag Axe
-        d.put("sound is buff start", "Counts the cast sound as the buff start; flip only if the timers read 3s early.");
         d.put("channel countdown", "HUD line counting down the 3s channel until the Strength buff applies.");
         d.put("buff countdown", "HUD line counting down the 10s Ragnarock Strength buff.");
         d.put("cooldown countdown", "HUD line counting down the ability cooldown from your cast.");

@@ -46,8 +46,6 @@ public class RagAxeTab extends BaseTab {
         y[0] += 22;
         toggle(w, contentX, y[0], half, "Strength Message", cfg::isStrengthMessage, cfg::setStrengthMessage, cfg);
         toggle(w, colB, y[0], half, "Announce in Party", cfg::isAnnounceStrength, cfg::setAnnounceStrength, cfg);
-        y[0] += 22;
-        toggle(w, contentX, y[0], contentWidth, "Sound Is Buff Start", cfg::isSoundIsBuffStart, cfg::setSoundIsBuffStart, cfg);
         y[0] += 26;
 
         header(w, contentX, y, contentWidth, "Timers");

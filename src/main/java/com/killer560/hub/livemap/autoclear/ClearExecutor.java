@@ -3621,7 +3621,9 @@ public final class ClearExecutor {
         if (hopHeld()) {
             return false;
         }
-        if (compDelay == 0) {
+        // Landings still to come and a warp behind them: the sneak stays down for it. Let go, the next burst of a trip of more
+        // warps than one tick carries waited SNEAK_HEARD_TICKS for it again.
+        if (compDelay == 0 && !(issued.size() > confirmed && nodes.get(0) instanceof ClearNode.EtherNode)) {
             active = false;
         }
         return true;

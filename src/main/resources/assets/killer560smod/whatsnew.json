@@ -35,7 +35,9 @@
      "Auto Secret and Auto Clear no longer stand up and crouch again between actions, Secret Aura opens chests and pulls levers while sneak is held for a warp, and your own right click while an aura turns you now goes where you look",
      "Standing Spots: the Spot Color setting says what its boxes mark.",
      "Auto Clear's Hyperion hops go out up to 2 ticks sooner right after a cast in place.",
-     "Auto Puzzles goes on the moment a puzzle's reward chest opens instead of two ticks later, and straight to the second chest when there is one."
+     "Auto Puzzles goes on the moment a puzzle's reward chest opens instead of two ticks later, and straight to the second chest when there is one.",
+     "Rag Axe: the buff countdown and its Ended alert are no longer 3 seconds late, the cooldown counts from your click, and the channel countdown now starts with your click instead of after the channel. Channel and buff wait with a lagging server, as they do on Hypixel. The Sound Is Buff Start switch is gone, and the party is no longer told a running buff was canceled.",
+     "Interactive Map paths: a trip of more warps than one tick can carry keeps sneaking between its bursts, so the next one goes the moment the last one lands (3 ticks sooner each time)"
     ]
    }
   ]
