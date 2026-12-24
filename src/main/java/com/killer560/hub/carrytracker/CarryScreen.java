@@ -1,16 +1,14 @@
 package com.killer560.hub.carrytracker;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
-import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.gui.profit.ProfitPanels;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.leapmenu.PartyTracker;
@@ -29,47 +27,76 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
  * The {@code /carry} menu: add a carry, the list of carries, and (clicking one) its edit fields, the coins that moved and
  * every counted run. Its rows are worked out only when the records change.
  */
-public class CarryScreen extends Screen implements MenuThemedScreen {
+public class CarryScreen extends WindowScreen {
 
-    private static final int ROW_H = 34;
+    private static final int CARD_H = 34;
     private static final int HEAD = 22;
     /** Where a row's texts start: after the head, or without one when the skins library is not in the jar. */
     private static final int TEXT_X = Modules.installed("lib-social") ? 6 + HEAD + 8 : 8;
-    private static final int GAP = 4;
     private static final int PICK_W = 18;
+    /** From a label's top to the text in the box under it. */
+    private static final int TEXT_IN_BOX = LABEL_H + (CONTROL_H - 8) / 2;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d h:mm a", Locale.US);
 
-    private final Screen parent;
     /** The carried player whose page is open, or null for the list. */
     private String selected;
-    private String name = "";
-    private String runs = "";
     private String floor = "F7";
     private int minScore = CarryTracker.SCORES.get(0);
-    private String every = "";
-    private String amount = "";
-    private String status = "";
-
-    private int panelX, panelY, panelW, panelH;
-    private int listY, listH;
-    private int scroll;
     private int seenRev;
     private List<Row> rows = List.of();
     /** The runs bar of every row, as wide as the fullest row leaves room for. */
     private int barW;
     /** The open page's carry, null on the list. */
     private CarryTracker.Carry carry;
-    private ThemedEditBox paidBox, backBox;
+    private ThemedEditBox nameBox, runsBox, everyBox, amountBox, paidBox, backBox;
     private SettingsButtonWidget markPaid, undoPaid, minusRun;
-    /** The open page's text lines. */
+    /** The open page's text lines, and where its net coins go. */
     private List<String> lines = List.of();
+    private int netX, netY;
+
+    private final RowList list = new RowList(CARD_H) {
+        @Override
+        protected int size() {
+            return rows.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "Nobody is being carried. Fill in the boxes and press Add.";
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            drawCard(g, rows.get(i), x, y, w);
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            if (McInput.button(event) != 0) {
+                return false;
+            }
+            open(rows.get(i).c().name());
+            return true;
+        }
+    };
+
+    private final Page page = new Page() {
+        @Override
+        protected int drawPage(GuiGraphicsExtractor g, int x, int y, int w) {
+            for (Row r : rows) {
+                if (r.c() == carry) {
+                    drawCard(g, r, x - 6, y - 4, w + 12);
+                }
+            }
+            return CARD_H + lines(g, lines, x, y + CARD_H, w, 10, MenuStyle.TXT);
+        }
+    };
 
     /**
      * One carry as its row is drawn. {@code score} is empty when the row has no room for it. {@code top} / {@code bottom} are the
@@ -80,86 +107,107 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
     }
 
     public CarryScreen(Screen parent) {
-        super(Component.literal("Carry Tracker"));
-        this.parent = parent;
+        super("Carry Tracker", parent, 460, 320);
         CarryTracker.refresh(null);
     }
 
     @Override
-    protected void init() {
-        DropdownWidget.closeAll();
-        panelW = Math.min(this.width - 12, 460);
-        panelH = Math.min(this.height - 12, 320);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        refreshRows();
-        int x = panelX + 8;
-        int y = panelY + 40;
-        int nameW = share(30);
-        boolean edit = selected != null && carry != null;
-        SettingsButtonWidget commit = SettingsButtonWidget.builder(Component.literal(edit ? "Save" : "Add"), btn -> commit())
-                .bounds(x, y + 22, nameW, 18).build();
-        // On a carry's page the name box's place goes to Back.
-        if (edit) {
-            button(x, y, nameW, "< Back", () -> open(null));
+    protected String headerNote() {
+        return rows.size() + " carried";
+    }
+
+    @Override
+    protected void back() {
+        if (selected == null) {
+            onClose();
         } else {
-            box(x, y, nameW - PICK_W - 2, "Player Name", name, v -> name = v, 16, commit);
-            // Picking a party member fills the name box; the first row is only the list's heading.
-            addRenderableWidget(DropdownWidget.of(x + nameW - PICK_W, y, PICK_W, 18, partyOptions(), "", v -> {
-                name = v;
-                rebuildWidgets();
-            }).refreshOnOpen(CarryScreen::partyOptions).within(this.width, this.height));
+            open(null);
         }
-        int bx = x + nameW + GAP;
-        box(bx, y, share(12), "Runs", runs, v -> runs = v, 3, commit);
-        bx = floorX();
+    }
+
+    @Override
+    protected void build() {
+        refreshRows();
+        boolean edit = carry != null;
+        // Six columns, the same ones on the list and on a carry's page.
+        int step = (inner + GAP) / 6;
+        int col = step - GAP;
+        int two = step + col;
+        int y = top;
+        if (edit) {
+            label("Player Name", left, y); // the box's place holds the name itself
+        } else {
+            nameBox = box("Player Name", null, 16, left, y, two - PICK_W - 2);
+            nameBox.onEnter(this::commit);
+            // Picking a party member fills the name box; the first row is only the list's heading.
+            dropdown(partyOptions(), "", "Fills in the name of someone in your party.", left + two - PICK_W, y + LABEL_H, PICK_W,
+                    v -> {
+                        nameBox.setValue(v);
+                        rebuildWidgets();
+                    }).refreshOnOpen(CarryScreen::partyOptions);
+        }
+        int x = left + 2 * step;
+        runsBox = box("Runs", null, 3, x, y, col);
+        x += step;
         List<DropdownWidget.Option<String>> floors = new ArrayList<>();
         for (String f : CarryTracker.FLOORS) {
             floors.add(DropdownWidget.Option.of(f, CarryTracker.floorName(f)));
         }
-        addRenderableWidget(DropdownWidget.of(bx, y, share(20), 18, floors, floor, v -> floor = v).within(this.width, this.height));
-        bx += share(20) + GAP;
-        ScreenTip.tip(box(bx, y, share(16), "Pay Every", every, v -> every = v, 3, commit),
+        label("Floor", x, y);
+        dropdown(floors, floor, null, x, y + LABEL_H, col, v -> floor = v);
+        x += step;
+        everyBox = ScreenTip.tip(box("Pay Every", null, 3, x, y, col),
                 "How many runs each payment covers. Leave it blank if they paid in full: nothing is ever due then.");
-        bx += share(16) + GAP;
-        ScreenTip.tip(box(bx, y, panelX + panelW - 8 - bx, "Amount", amount, v -> amount = v, 16, commit),
+        x += step;
+        amountBox = ScreenTip.tip(box("Amount", null, 16, x, y, right - x),
                 "The coins of each payment, like 500k or 5m. With Pay Every blank: what they paid up front (may stay blank).");
-        addRenderableWidget(commit);
+        for (ThemedEditBox box : List.of(runsBox, everyBox, amountBox)) {
+            box.onEnter(this::commit);
+        }
 
-        int bw = (panelW - 16 - nameW - 3 * GAP) / 3;
-        bx = x + nameW + GAP;
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(CarryTracker.scoreName(minScore)), (btn, dir) -> {
+        y += LABEL_H + CONTROL_H + GAP;
+        int second = left + 2 * step;
+        int third = left + 4 * step;
+        int last = right - third;
+        add(SettingsButtonWidget.cycling(Component.literal(CarryTracker.scoreName(minScore)), (btn, dir) -> {
             minScore = CarryTracker.SCORES.get(SettingsButtonWidget.step(CarryTracker.SCORES.indexOf(minScore), dir, CarryTracker.SCORES.size()));
             btn.setMessage(Component.literal(CarryTracker.scoreName(minScore)));
-        }).bounds(bx, y + 22, bw, 18).build());
-        int second = bx + bw + GAP;
-        int third = second + bw + GAP;
+        }), null, left, y, two);
         if (edit) {
             String who = selected;
-            markPaid = button(second, y + 22, bw, "Mark Paid", () -> CarryTracker.pay(who, 1, null));
-            undoPaid = button(third, y + 22, bw, "Undo Paid", () -> CarryTracker.pay(who, -1, null));
-            button(bx, y + 44, bw, "+1 Run", () -> CarryTracker.adjust(who, 1, null));
-            minusRun = button(second, y + 44, bw, "-1 Run", () -> CarryTracker.adjust(who, -1, null));
-            button(third, y + 44, bw, "Remove", () -> {
+            danger("Remove", null, second, y, two, () -> {
                 CarryTracker.remove(who, null);
                 open(null);
             });
-            paidBox = coinBox(x, y + 76, "Paid", false,
+            primary("Save", null, third, y, last, this::commit);
+            y += CONTROL_H + GAP;
+            button("+1 Run", null, left, y, col, () -> CarryTracker.adjust(who, 1, null));
+            minusRun = button("-1 Run", null, left + step, y, col, () -> CarryTracker.adjust(who, -1, null));
+            markPaid = button("Mark Paid", null, second, y, two, () -> CarryTracker.pay(who, 1, null));
+            undoPaid = button("Undo Paid", null, third, y, last, () -> CarryTracker.pay(who, -1, null));
+            y += CONTROL_H + GAP;
+            paidBox = coinBox("Paid", false, left, y, two,
                     "Coins they have paid you. Finished trades with them count by themselves; type here to correct it.");
-            backBox = coinBox(x + share(20) + GAP, y + 76, "Paid Back", true,
+            backBox = coinBox("Paid Back", true, second, y, two,
                     "Coins you have paid them back. Finished trades with them count by themselves; type here to correct it.");
+            label("Net", third, y);
+            netX = third;
+            netY = y + TEXT_IN_BOX;
+            y += LABEL_H;
             syncPage();
         } else {
-            button(second, y + 22, bw, "Add Party", this::addParty);
+            button("Add Party", null, second, y, two, this::addParty);
+            primary("Add", null, third, y, last, this::commit);
+            y += CONTROL_H + GAP;
             CarryTrackerConfig cfg = CarryTrackerConfig.getInstance();
-            toggle(third, y + 22, bw, "Tracking", cfg::getEnabledRaw, cfg::setEnabled);
-            int half = (panelW - 16 - GAP) / 2;
-            toggle(x, y + 44, half, "Show on HUD", cfg::isHud, cfg::setHud).active = cfg.getEnabledRaw();
-            toggle(x + half + GAP, y + 44, half, "Finished Alert", cfg::isFinishedAlert, cfg::setFinishedAlert).active = cfg.getEnabledRaw();
+            boolean on = cfg.getEnabledRaw();
+            toggle("Tracking", on, cfg::setEnabled, left, y, two);
+            toggle("Show on HUD", cfg.isHud(), cfg::setHud, second, y, two).active = on;
+            toggle("Finished Alert", cfg.isFinishedAlert(), cfg::setFinishedAlert, third, y, last).active = on;
         }
-        listY = y + (edit ? 110 : 80);
-        listH = Math.max(ROW_H, panelY + panelH - 8 - listY);
-        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        y += CONTROL_H + PAD;
+        footer(8);
+        (edit ? page : list).place(left, y, inner, bottom - y);
     }
 
     /** The party picker's rows: a heading, then everyone in the party but you. */
@@ -173,40 +221,21 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         return out;
     }
 
-    /** {@code percent} of the field row's width. */
-    private int share(int percent) {
-        return (panelW - 16) * percent / 100;
-    }
-
-    private int floorX() {
-        return panelX + 8 + share(30) + share(12) + 2 * GAP;
-    }
-
-    private ThemedEditBox box(int x, int y, int w, String label, String value, Consumer<String> into, int max,
-                     SettingsButtonWidget commit) {
-        ThemedEditBox box = new ThemedEditBox(this.font, x, y, w, 18, Component.literal(label));
-        box.setMaxLength(max);
-        box.setValue(value);
-        box.setResponder(into);
-        box.pressOnEnter(commit);
-        return addRenderableWidget(box);
-    }
-
     /** A total of the open page to correct by hand; what is typed saves when the box is left. */
-    private ThemedEditBox coinBox(int x, int y, String label, boolean back, String tip) {
+    private ThemedEditBox coinBox(String label, boolean back, int x, int y, int w, String tip) {
         String who = selected;
-        ThemedEditBox box = new ThemedEditBox(this.font, x, y, share(20), 18, Component.literal(label));
-        box.setMaxLength(16);
+        ThemedEditBox box = ScreenTip.tip(box(label, null, 16, x, y, w), tip);
         box.appliesOnFinish(() -> {
             Long coins = CoinText.parse(box.getValue(), CarryTracker.MAX_AMOUNT);
-            status = coins == null ? label + " must be a number like 500k or 5m." : "";
             if (coins == null) {
+                complain(label + " must be a number like 500k or 5m.");
                 box.rejected();
             } else {
+                complain(null);
                 CarryTracker.setCoins(who, back, coins, null);
             }
         });
-        return addRenderableWidget(ScreenTip.tip(box, tip));
+        return box;
     }
 
     /** Brings the open page's buttons and coin boxes in line with the numbers, never a box being typed in. */
@@ -221,68 +250,71 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    private SettingsButtonWidget button(int x, int y, int w, String label, Runnable action) {
-        return addRenderableWidget(SettingsButtonWidget.builder(Component.literal(label), btn -> {
-            CommitEditBox.finishPending(); // a coin box typed in counts before the button does
-            action.run();
-        }).bounds(x, y, w, 18).build());
-    }
-
     /** One of the tracker's own switches, as on its card. */
-    private SettingsButtonWidget toggle(int x, int y, int w, String label, BooleanSupplier get, Consumer<Boolean> set) {
-        SettingsButtonWidget out = button(x, y, w, label + ": " + (get.getAsBoolean() ? "§aON" : "§cOFF"), () -> {
-            set.accept(!get.getAsBoolean());
+    private SettingsButtonWidget toggle(String label, boolean on, Consumer<Boolean> set, int x, int y, int w) {
+        return onOff(label, on, SettingTooltips.describeScoped("Carry Tracker", null, label), x, y, w, () -> {
+            set.accept(!on);
             CarryTrackerConfig.getInstance().save();
             rebuildWidgets();
         });
-        String tip = SettingTooltips.describeScoped("Carry Tracker", null, label);
-        return tip == null ? out : ScreenTip.tip(out, tip);
     }
 
+    /** Opens a player's page (null: back to the list) with the fields as that carry has them. */
     private void open(String who) {
         selected = who;
-        scroll = 0;
-        status = "";
+        page.scrollTo(0);
+        complain(null);
         refreshRows();
-        name = "";
         floor = carry == null ? "F7" : carry.floor();
         minScore = carry == null ? CarryTracker.SCORES.get(0) : carry.minScore();
-        runs = carry == null ? "" : String.valueOf(carry.runs());
-        every = carry == null || carry.every() == 0 ? "" : String.valueOf(carry.every());
-        amount = carry == null || carry.amount() == 0 ? "" : String.valueOf(carry.amount());
         rebuildWidgets();
+        nameBox.setValue("");
+        runsBox.setValue(carry == null ? "" : String.valueOf(carry.runs()));
+        everyBox.setValue(carry == null || carry.every() == 0 ? "" : String.valueOf(carry.every()));
+        amountBox.setValue(carry == null || carry.amount() == 0 ? "" : String.valueOf(carry.amount()));
     }
 
     /** Adds or saves what the fields say. */
     private void commit() {
-        Long coins = CoinText.parse(amount, CarryTracker.MAX_AMOUNT);
+        Long coins = CoinText.parse(amountBox.getValue(), CarryTracker.MAX_AMOUNT);
+        int runs = number(runsBox.getValue());
+        String name = nameBox.getValue();
         String bad = coins == null ? "Amount must be a number like 500k or 5m."
-                : selected == null ? CarryTracker.add(name, number(runs), floor, minScore, payEvery(), coins, null)
-                : CarryTracker.edit(selected, number(runs), floor, minScore, payEvery(), coins, null);
-        status = bad != null ? bad : selected == null ? "Added " + name.trim() + "." : "Saved.";
-        if (bad == null && selected == null) {
-            name = "";
+                : selected == null ? CarryTracker.add(name, runs, floor, minScore, payEvery(), coins, null)
+                : CarryTracker.edit(selected, runs, floor, minScore, payEvery(), coins, null);
+        complain(bad);
+        if (bad != null) {
+            return;
+        }
+        say(selected == null ? "Added " + name.trim() + "." : "Saved.", MenuStyle.TXT);
+        if (selected == null) {
+            nameBox.setValue("");
             rebuildWidgets();
         }
     }
 
     private void addParty() {
-        Long coins = CoinText.parse(amount, CarryTracker.MAX_AMOUNT);
+        Long coins = CoinText.parse(amountBox.getValue(), CarryTracker.MAX_AMOUNT);
         String bad = "Nobody else is in your party.";
         int added = 0;
         for (String mate : PartyTracker.teammates()) {
             String why = coins == null ? "Amount must be a number like 500k or 5m."
-                    : CarryTracker.add(mate, number(runs), floor, minScore, payEvery(), coins, null);
+                    : CarryTracker.add(mate, number(runsBox.getValue()), floor, minScore, payEvery(), coins, null);
             if (why == null) {
                 added++;
             } else {
                 bad = why;
             }
         }
-        status = added > 0 ? "Added " + added + " from your party." : bad;
+        if (added > 0) {
+            say("Added " + added + " from your party.", MenuStyle.TXT);
+        } else {
+            complain(bad);
+        }
     }
 
     private int payEvery() {
+        String every = everyBox.getValue();
         return every.isBlank() ? 0 : number(every);
     }
 
@@ -306,8 +338,9 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         lines = carry == null ? List.of() : pageLines(carry);
     }
 
+    /** A row's width in the list beside its scrollbar. */
     private int rowW() {
-        return panelW - 22;
+        return inner - 12;
     }
 
     private Row row(CarryTracker.Carry c) {
@@ -336,7 +369,7 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         List<CarryTracker.Entry> history = CarryTracker.history(c);
         List<String> out = new ArrayList<>();
         out.add(c.every() == 0 ? "§aPaid in full up front."
-                : "§7" + ProfitPanels.coins(c.amount()) + " every " + c.every() + " runs. "
+                : "§7" + ProfitPanels.coins(c.amount()) + (c.every() == 1 ? " every run. " : " every " + c.every() + " runs. ")
                 + (c.owed() > 0 ? "§cDue now: " + ProfitPanels.coins(c.owed()) : "§aNothing due."));
         List<CarryTracker.Coins> coins = CarryTracker.coins(c.name());
         if (coins.stream().anyMatch(m -> m.carry() != c.addedAtMs() && m.carry() != CarryTracker.NO_CARRY)) {
@@ -408,49 +441,15 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         return String.join(" ", r.name(), r.floor(), r.score(), r.runs(), r.top(), r.bottom());
     }
 
-    String statusForTest() { return status; }
+    String statusForTest() { return status == null ? "" : status; }
 
     /** Where the list's row {@code i} is on screen (x, y), for a real click. */
-    int[] rowPointForTest(int i) { return new int[]{panelX + 30, listY + i * ROW_H - scroll + ROW_H / 2}; }
+    int[] rowPointForTest(int i) {
+        int[] box = list.rowBox(i);
+        return new int[]{box[0] + 22, box[1] + CARD_H / 2};
+    }
 
     private static String known(int v) { return v < 0 ? "-" : String.valueOf(v); }
-
-    private int maxScroll() {
-        return Math.max(0, (selected == null ? rows.size() * ROW_H : ROW_H + lines.size() * 10 + 6) - listH);
-    }
-
-    private CarryTracker.Carry rowAt(double mx, double my) {
-        if (selected != null || mx < panelX + 8 || mx >= panelX + panelW - 8 || my < listY || my >= listY + listH) {
-            return null;
-        }
-        int i = (int) ((my - listY + scroll) / ROW_H);
-        return i >= 0 && i < rows.size() ? rows.get(i).c() : null;
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (DropdownWidget.clickOpen(event)) {
-            return true;
-        }
-        CarryTracker.Carry hit = McInput.button(event) == 0 ? rowAt(event.x(), event.y()) : null;
-        if (hit != null) {
-            open(hit.name());
-            return true;
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (DropdownWidget.scrollOpen(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (mouseY >= listY && mouseY <= listY + listH) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
 
     @Override
     public void tick() {
@@ -469,88 +468,16 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(g, this.width, this.height);
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(g, panelX, panelY, panelW, "Carry Tracker");
-        ScreenChrome.headerRight(g, panelX, panelY, panelW, rows.size() + " carried", MenuStyle.DIM);
-        // Each box's label sits above it.
-        for (var child : children()) {
-            if (child instanceof ThemedEditBox box) {
-                ScreenChrome.text(g, box.getMessage().getString(), box.getX(), box.outer()[1] - 10, MenuStyle.DIM);
-            }
-        }
-        ScreenChrome.text(g, "Floor", floorX(), panelY + 30, MenuStyle.DIM);
-        if (selected != null && carry != null) {
-            int nx = panelX + 8 + 2 * (share(20) + GAP) + 4;
-            ScreenChrome.text(g, "Net", nx, panelY + 106, MenuStyle.DIM);
-            ScreenChrome.text(g, ProfitPanels.coins(carry.net()), nx, panelY + 121, carry.net() < 0 ? ScreenChrome.bad() : ScreenChrome.good());
-        }
-        if (!status.isEmpty()) {
-            ScreenChrome.text(g, this.font.plainSubstrByWidth(status, panelW - 16), panelX + 8, listY - 13, MenuStyle.TXT);
-        }
-        int x = panelX + 8;
-        int w = panelW - 16;
-        ScreenChrome.well(g, x - 1, listY - 1, w + 2, listH + 2);
-        g.enableScissor(x, listY, x + w, listY + listH);
-        try {
-            if (selected != null) {
-                drawPage(g, x, w - 6);
-            } else {
-                drawList(g, x, w - 6, mouseX, mouseY);
-            }
-        } finally {
-            g.disableScissor();
-        }
-        if (maxScroll() > 0) {
-            ScreenChrome.scrollbar(g, x + w - 5, listY, listH, scroll, maxScroll(), listH);
-        }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-        DropdownWidget.extractOpen(g, mouseX, mouseY);
-    }
-
-    @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        return DropdownWidget.keyOpen(event) || super.keyPressed(event);
-    }
-
-    private void drawPage(GuiGraphicsExtractor g, int x, int w) {
-        for (Row r : rows) {
-            if (r.c() == carry) {
-                drawRow(g, r, x, listY - scroll, w, false, false);
-            }
-        }
-        int y = listY + ROW_H + 4 - scroll;
-        for (String line : lines) {
-            if (y > listY + listH) {
-                break;
-            }
-            if (!line.isEmpty() && y > listY - 10) {
-                ScreenChrome.text(g, this.font.plainSubstrByWidth(line, w - 6), x + 5, y, MenuStyle.TXT);
-            }
-            y += 10;
-        }
-    }
-
-    private void drawList(GuiGraphicsExtractor g, int x, int w, int mouseX, int mouseY) {
-        if (rows.isEmpty()) {
-            ScreenChrome.text(g, "Nobody is being carried. Fill in the boxes and press Add.", x + 6, listY + 8, MenuStyle.DIM);
-            return;
-        }
-        CarryTracker.Carry hovered = rowAt(mouseX, mouseY);
-        for (int i = scroll / ROW_H; i < rows.size(); i++) {
-            int y = listY + i * ROW_H - scroll;
-            if (y > listY + listH) {
-                break;
-            }
-            drawRow(g, rows.get(i), x, y, w, rows.get(i).c() == hovered, i % 2 == 1);
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (carry != null) {
+            ScreenChrome.text(g, carry.name(), left, top + TEXT_IN_BOX, MenuStyle.TXT);
+            ScreenChrome.text(g, ProfitPanels.coins(carry.net()), netX, netY, carry.net() < 0 ? ScreenChrome.bad() : ScreenChrome.good());
         }
     }
 
     /** Head, name, floor and score over the runs bar; the coins at the right. */
-    private void drawRow(GuiGraphicsExtractor g, Row r, int x, int y, int w, boolean hover, boolean stripe) {
+    private void drawCard(GuiGraphicsExtractor g, Row r, int x, int y, int w) {
         CarryTracker.Carry c = r.c();
-        ScreenChrome.row(g, x, y, w, ROW_H, hover, false, stripe);
         int tx = x + TEXT_X;
         int floorX = tx + this.font.width(r.name()) + 5;
         int scoreX = floorX + pillW(r.floor()) - 1;
@@ -577,13 +504,4 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
                 c.owed() > 0 ? ScreenChrome.bad() : c.every() > 0 ? MenuStyle.DIM : ScreenChrome.good());
         ScreenChrome.text(g, r.bottom(), right - this.font.width(r.bottom()), y + 20, MenuStyle.DIM);
     }
-
-    @Override
-    public void onClose() { McCompat.setScreen(this.minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
-
-    @Override
-    public int[] themedPanelBounds() { return new int[]{panelX, panelY, panelW, panelH}; }
 }

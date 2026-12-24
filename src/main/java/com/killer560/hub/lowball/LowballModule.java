@@ -26,6 +26,7 @@ public final class LowballModule implements ModModule {
         ctx.searchAlias("lowballer", "lowball");
         ctx.searchAlias("price check", "lowball calculator");
         ctx.searchAlias("offer calculator", "lowball calculator");
+        ctx.searchAlias("real sales", "lowball calculator");
         ctx.searchAlias("trade history", "trade log");
         ctx.searchAlias("trade profit", "trade log");
         ctx.searchAlias("flip profit", "trade log");

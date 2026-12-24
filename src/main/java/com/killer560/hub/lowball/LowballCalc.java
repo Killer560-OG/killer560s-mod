@@ -69,6 +69,9 @@ public final class LowballCalc {
 
     /** One unit's market value on {@code basis}, 0 for no Skyblock id or no price. */
     public static double market(CompoundTag tag, String key, LowballConfig.Basis basis) {
+        if (basis == LowballConfig.Basis.REAL_SALES) {
+            return RealSales.value(tag, key);
+        }
         double value = ItemValueCalc.compute(tag, key, PriceTooltipConfig.getInstance().getValueMode()).total();
         if (basis == LowballConfig.Basis.ITEM_VALUE) {
             return value;

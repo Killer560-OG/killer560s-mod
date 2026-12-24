@@ -82,6 +82,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     private Runnable after;
+    /** Built with {@link #back}. */
+    private boolean headerBack;
 
     /** Runs {@code r} after every click that changes this setting (a tab rebuild, for rows that hang on it). */
     public void after(Runnable r) {
@@ -129,11 +131,6 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         void onStep(SettingsButtonWidget button, int dir);
     }
 
-    /**
-     * A button that steps through a setting's values: left click forward, right click back, both wrapping.
-     * Every cycling setting is built through this, so
-     * {@link #isCycling()} names them all (the testkit's 806 walks the menu by it).
-     */
     /** A destructive button: the first press asks "Sure?", a second within 3 s runs {@code action}. */
     public static Builder confirming(String label, Runnable action) {
         long[] armedAt = {0L};
@@ -147,6 +144,20 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         });
     }
 
+    /** Back: the left end of a window's header bar ({@link ScreenChrome#header}), drawn as part of the bar. It has a hover
+     *  text; a screen whose Back does more than close gives its own. */
+    public static SettingsButtonWidget back(int panelX, int panelY, Runnable press) {
+        SettingsButtonWidget b = builder(Component.literal("Back"), w -> press.run())
+                .bounds(panelX + 4, panelY + 4, ScreenChrome.BACK_W, ScreenChrome.HEADER_H).build();
+        b.headerBack = true;
+        return ScreenTip.tip(b, "Goes back to where you were. Esc closes this window too.");
+    }
+
+    /**
+     * A button that steps through a setting's values: left click forward, right click back, both wrapping.
+     * Every cycling setting is built through this, so
+     * {@link #isCycling()} names them all (the testkit's 806 walks the menu by it).
+     */
     public static Builder cycling(Component message, OnStep onStep) {
         Builder b = new Builder(message, w -> onStep.onStep(w, 1)).secondaryPress(w -> onStep.onStep(w, -1));
         b.cycling = true;
@@ -369,35 +380,95 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         return com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) instanceof MenuThemedScreen;
     }
 
+    /** The button on one of the mod's own windows: the menu's raised button, its switch for an on/off setting. */
     private void renderThemed(GuiGraphicsExtractor graphics) {
         MenuStyle.use();
+        anim.hover.set(isHovered && active ? 1f : 0f);
+        if (headerBack) {
+            renderBack(graphics);
+        } else if (toggled != null && !danger) {
+            renderToggle(graphics, com.killer560.hub.hud.GuiRects.begin(graphics), getX(), getY(), getWidth(), getHeight(),
+                    isHovered && active);
+        } else if (!danger && parts().look() == Look.SWITCH
+                && Minecraft.getInstance().font.width(parts().label()) + MenuStyle.SWITCH_W + 16 <= getWidth()) {
+            renderSwitch(graphics);
+        } else {
+            renderAction(graphics);
+        }
+    }
+
+    /** The raised button with its text in the middle, in the menu and on every window. */
+    private void renderAction(GuiGraphicsExtractor graphics) {
         int x0 = getX();
         int y0 = getY();
         int w = getWidth();
         int h = getHeight();
-        boolean hover = isHovered && active;
+        float hv = anim.hover.get();
+        float pr = anim.press.get();
         com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
-        if (toggled != null && !danger) {
-            renderToggle(graphics, r, x0, y0, w, h, hover);
-            return;
-        }
         if (danger) {
-            MenuStyle.dangerButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hover);
+            MenuStyle.dangerButton(r, x0 + 1, y0 + 1, w - 2, h - 2, isHovered && active);
         } else {
-            MenuStyle.raisedButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hover, primary);
+            MenuStyle.raisedButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hv, primary ? 1f : pr);
         }
         r.submit();
         var font = Minecraft.getInstance().font;
-        String raw = getMessage().getString();
-        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(raw) : raw, w - 8);
-        int color = !active ? MenuStyle.DIM2 : (danger ? 0xFFFFD0D0 : (hover || primary ? MenuStyle.OR_HOVER : MenuStyle.OR));
+        int color = faded(!active ? MenuStyle.DIM2 : (danger ? 0xFFFFD0D0
+                : MenuStyle.ease(MenuStyle.OR, MenuStyle.OR_HOVER, primary ? 1f : Math.max(hv, pr))));
         if (swatchColour() != null) {
-            // A ColorSwatch label ("Color: ■"): drawn as the Component so the square keeps its own color (sweep-b).
-            graphics.text(font, getMessage(), x0 + (w - font.width(getMessage())) / 2, y0 + (h - 8) / 2, faded(color),
+            // A ColorSwatch label ("Color: ■"): drawn as the Component so the square keeps its own color.
+            graphics.text(font, getMessage(), x0 + (w - font.width(getMessage())) / 2, y0 + (h - 8) / 2, color,
                     MenuStyle.TEXT_SHADOW);
             return;
         }
-        graphics.text(font, label, x0 + (w - font.width(label)) / 2, y0 + (h - 8) / 2, faded(color), MenuStyle.TEXT_SHADOW);
+        parts();
+        // partsFor is the message's text; a §a / §7 label stays readable on a light theme
+        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(partsFor) : partsFor, w - 8);
+        graphics.text(font, label, x0 + (w - font.width(label)) / 2, y0 + (h - 8) / 2, color, MenuStyle.TEXT_SHADOW);
+    }
+
+    /** An on/off setting on a window: the raised button with the label at its left and the menu's switch at its right. */
+    private void renderSwitch(GuiGraphicsExtractor graphics) {
+        Parts p = parts();
+        int x0 = getX();
+        int y0 = getY();
+        int w = getWidth();
+        int h = getHeight();
+        float hv = anim.hover.get();
+        float on = p.on() ? 1f : 0f;
+        anim.on.set(on);
+        anim.onColour.set(on);
+        com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
+        MenuStyle.raisedButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hv, anim.press.get());
+        MenuStyle.toggle(r, x0 + w - 5 - MenuStyle.SWITCH_W, y0 + (h - MenuStyle.SWITCH_H) / 2, anim.on.get(),
+                anim.onColour.get(), hv);
+        r.submit();
+        graphics.text(Minecraft.getInstance().font, p.label(), x0 + 6, y0 + (h - 8) / 2,
+                faded(!active ? MenuStyle.DIM2 : MenuStyle.ease(MenuStyle.TXT, MenuStyle.TXT_HOVER, hv)),
+                MenuStyle.TEXT_SHADOW);
+    }
+
+    /** The header bar's Back: a chevron and the word on the bar itself, a groove after them, lit under the mouse. */
+    private void renderBack(GuiGraphicsExtractor graphics) {
+        int x0 = getX();
+        int y0 = getY();
+        int x1 = x0 + getWidth();
+        int y1 = y0 + getHeight();
+        float lit = Math.max(anim.hover.get(), anim.press.get());
+        com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
+        if (lit > 0f) {
+            int a = Math.round(0xFF * lit);
+            r.gradient(x0 + 1, y0 + 2, x1 - 1, y1 - 2, MenuStyle.alpha(MenuStyle.BTN_HOVER_TOP, a),
+                    MenuStyle.alpha(MenuStyle.BTN_HOVER_BOTTOM, a));
+        }
+        r.fill(x1 - 1, y0 + 1, x1, y1 - 1, MenuStyle.BLACK);
+        r.fill(x1, y0 + 2, x1 + 1, y1 - 2, MenuStyle.HILITE);
+        r.submit();
+        var font = Minecraft.getInstance().font;
+        int color = faded(MenuStyle.ease(MenuStyle.OR, MenuStyle.OR_HOVER, lit));
+        int y = y0 + (getHeight() - 8) / 2;
+        graphics.text(font, "‹", x0 + 8, y, color, MenuStyle.TEXT_SHADOW);
+        graphics.text(font, "Back", x0 + 16, y, color, MenuStyle.TEXT_SHADOW);
     }
 
     /**
@@ -484,23 +555,11 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         float hv = anim.hover.get();
         float pr = anim.press.get();
         int textY = y0 + (h - 8) / 2;
-        com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
         if (danger || primary || p.look() == Look.ACTION) {
-            if (danger) {
-                MenuStyle.dangerButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hover);
-            } else {
-                MenuStyle.raisedButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hv, primary ? 1f : pr);
-            }
-            r.submit();
-            String label = MenuStyle.ellipsize(partsFor, w - 10); // partsFor: the message text parts() just read
-            if (MenuStyle.LIGHT) {
-                label = MenuStyle.lightReadable(label); // a §a / §7 label stays readable on a light theme
-            }
-            int color = !active ? MenuStyle.DIM2 : (danger ? 0xFFFFD0D0
-                    : MenuStyle.ease(MenuStyle.OR, MenuStyle.OR_HOVER, primary ? 1f : Math.max(hv, pr)));
-            graphics.text(font, label, x0 + (w - font.width(label)) / 2, textY, faded(color), MenuStyle.TEXT_SHADOW);
+            renderAction(graphics);
             return;
         }
+        com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
         if (p.look() == Look.HEADER) {
             boolean red = partsFor.contains("§c"); // the message text parts() just read
             MenuStyle.sectionBand(r, x0, y0 + 1, w, h - 2, red);

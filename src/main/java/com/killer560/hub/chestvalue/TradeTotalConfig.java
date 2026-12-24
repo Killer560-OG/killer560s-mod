@@ -1,6 +1,7 @@
 package com.killer560.hub.chestvalue;
 
 import com.google.gson.JsonObject;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.util.BoolFields;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
@@ -18,6 +19,7 @@ public final class TradeTotalConfig {
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("difference", true, c -> c.difference, (c, v) -> c.difference = v)
             .add("dealRating", false, c -> c.dealRating, (c, v) -> c.dealRating = v)
+            .add("lowballValue", false, c -> c.lowballValue, (c, v) -> c.lowballValue = v)
             .add("itemValues", false, c -> c.itemValues, (c, v) -> c.itemValues = v)
             .add("partnerInfo", false, c -> c.partnerInfo, (c, v) -> c.partnerInfo = v);
 
@@ -27,6 +29,7 @@ public final class TradeTotalConfig {
     private boolean enabled = false;
     private boolean difference = true;
     private boolean dealRating = false;
+    private boolean lowballValue = false;
     private boolean itemValues = false;
     private boolean partnerInfo = false;
     private int lowballPercent = 85;
@@ -92,6 +95,16 @@ public final class TradeTotalConfig {
 
     public void setDealRating(boolean v) {
         dealRating = v;
+        version++;
+    }
+
+    /** Deal Rating counts items by the Lowball Calculator's Value From instead of Est. Item Value (never without that module). */
+    public boolean isLowballValue() {
+        return lowballValue && Modules.installed("lowball");
+    }
+
+    public void setLowballValue(boolean v) {
+        lowballValue = v;
         version++;
     }
 

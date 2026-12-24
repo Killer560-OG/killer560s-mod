@@ -26,5 +26,8 @@
     "lib-items",
     "lib-market",
     "lib-inventory"
+  ],
+  "optional": [
+    "lowball"
   ]
 }

@@ -20,6 +20,8 @@ public final class ScreenChrome {
 
     /** Height of {@link #header}'s bar; it sits 4 units inside the frame, so content can start at {@code y + 30}. */
     public static final int HEADER_H = 22;
+    /** Width of Back, the left end of a window's header bar. */
+    public static final int BACK_W = 48;
 
     /** Derives the palette from the active theme and dims the whole screen behind the panel. */
     public static void backdrop(GuiGraphicsExtractor g, int w, int h) {
@@ -51,6 +53,20 @@ public final class ScreenChrome {
         MenuStyle.bevel(r, x, y, w, HEADER_H, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
         r.submit();
         MenuStyle.gradientText(g, title, x + 6, y + (HEADER_H - 8) / 2, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
+    }
+
+    /** A window's header bar: Back is its left end ({@link SettingsButtonWidget#back} draws it), then the title, and a
+     *  count or hint at the right. */
+    public static void header(GuiGraphicsExtractor g, int panelX, int panelY, int panelW, String title, String note) {
+        header(g, panelX, panelY, panelW, title, false, note, MenuStyle.DIM);
+    }
+
+    /** {@link #header} with the title in bold cheat red for a cheat-only window, and a note in its own color. */
+    public static void header(GuiGraphicsExtractor g, int panelX, int panelY, int panelW, String title, boolean cheat,
+                              String note, int noteColor) {
+        headerBar(g, panelX, panelY, panelW);
+        title(g, title, panelX + 4 + BACK_W + 8, panelY + 4 + (HEADER_H - 8) / 2, cheat);
+        headerRight(g, panelX, panelY, panelW, note, noteColor);
     }
 
     /** Header text right-aligned inside the bar (a count, a hint), in {@code colour}. */

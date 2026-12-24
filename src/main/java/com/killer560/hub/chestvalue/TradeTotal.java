@@ -4,6 +4,8 @@ import com.killer560.hub.hud.SidePanel;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
+import com.killer560.hub.lowball.LowballCalc;
+import com.killer560.hub.lowball.LowballConfig;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.pricetooltip.PriceTooltipConfig;
 import com.killer560.hub.pricetooltip.ItemKeys;
@@ -47,8 +49,8 @@ public final class TradeTotal {
     private static final List<String> SAMPLE = List.of("§lTrade Total", "§7You give: §61.20M", "§7You get: §61.50M",
             "§7Difference: §a+300.0k");
 
-    /** One side's offer: items and coins priced, and how many item stacks had no price. */
-    public record Side(double items, long coins, int unpriced) {
+    /** One side's offer: items and coins priced, how many item stacks had no price, and the items as Deal Rating counts them. */
+    public record Side(double items, long coins, int unpriced, double rated) {
         public double total() {
             return items + coins;
         }
@@ -95,7 +97,7 @@ public final class TradeTotal {
 
     /** What you give as a percent of what you get, or -1 while either side is worth nothing. */
     public static int paidPercent(Result r) {
-        double give = r.mine().total(), get = r.theirs().total();
+        double give = r.mine().rated() + r.mine().coins(), get = r.theirs().rated() + r.theirs().coins();
         return give <= 0 || get <= 0 ? -1 : (int) Math.round(give * 100.0 / get);
     }
 
@@ -161,6 +163,7 @@ public final class TradeTotal {
         long key = sig * 31 + TradeTotalConfig.version();
         key = key * 31 + PriceData.generation();
         key = key * 31 + PriceTooltipConfig.getInstance().getValueMode().ordinal();
+        key = key * 31 + (cfg.isLowballValue() ? LowballConfig.getInstance().getBasis().ordinal() : -1);
         key = key * 31 + System.identityHashCode(menu);
         if (key != builtKey) {
             builtKey = key;
@@ -188,7 +191,9 @@ public final class TradeTotal {
     /** Sums both sides of a trade container's slots (index = row * 9 + column); pure, no screen needed. */
     public static Result compute(List<ItemStack> slots) {
         computes++;
+        boolean lowball = TradeTotalConfig.getInstance().isLowballValue();
         double[] items = new double[2];
+        double[] rated = new double[2];
         long[] coins = new long[2];
         long[] buttonCoins = new long[2];
         int[] unpriced = new int[2];
@@ -215,6 +220,8 @@ public final class TradeTotal {
                 double unit = ChestValue.unitValue(s);
                 if (unit > 0) {
                     items[side] += unit * s.getCount();
+                    rated[side] += s.getCount() * (!lowball ? unit : LowballCalc.market(tag,
+                            ItemKeys.priceKey(tag, s.getHoverName().getString()), LowballConfig.getInstance().getBasis()));
                 } else if (hasId) {
                     unpriced[side] += s.getCount();
                 }
@@ -227,7 +234,7 @@ public final class TradeTotal {
                 coins[side] = buttonCoins[side];
             }
         }
-        return new Result(new Side(items[0], coins[0], unpriced[0]), new Side(items[1], coins[1], unpriced[1]),
+        return new Result(new Side(items[0], coins[0], unpriced[0], rated[0]), new Side(items[1], coins[1], unpriced[1], rated[1]),
                 ChestValue.compute(theirStacks, ChestValueConfig.Sort.VALUE, ITEM_LINES).lines());
     }
 
@@ -285,7 +292,8 @@ public final class TradeTotal {
         if (cfg.isDealRating() && pct >= 0) {
             String v = verdict(pct, cfg.getLowballPercent());
             String c = v.equals("Lowball") ? "§a" : v.equals("Fair") ? "§e" : "§c";
-            out.add("§7You pay: " + c + pct + "% §7of value §8(" + c + v + "§8)");
+            String by = cfg.isLowballValue() ? "§8 by " + LowballConfig.getInstance().getBasis().label : "";
+            out.add("§7You pay: " + c + pct + "% §7of value §8(" + c + v + by + "§8)");
         }
         if (cfg.isItemValues()) {
             for (ChestValue.Line l : r.theirItems()) {

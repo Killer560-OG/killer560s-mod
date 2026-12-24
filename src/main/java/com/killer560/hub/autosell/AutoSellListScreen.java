@@ -1,91 +1,90 @@
 package com.killer560.hub.autosell;
 
-import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Auto Sell sell list as a menu (killer560, 2026-10-18: "/autosell list ... open a custom menu where you can unadd or
- * add items to the list"). Lists every identity on the sell list. Type an identity and press Add, Add Held for the item
- * in your main hand, or Add Defaults for his dungeon-junk list; each row's Remove button takes it off the list. Opened by {@code /autosell list} and the Auto Sell tab's button.
+ * The Auto Sell sell list as a menu: every identity on the list, each with a Remove button. Type an identity and press
+ * Add, Add Held for the item in the main hand, or Add Defaults for the built-in list of dungeon junk. Opened by
+ * {@code /autosell list} and the Auto Sell tab's button.
  */
-public final class AutoSellListScreen extends Screen implements MenuThemedScreen {
+public final class AutoSellListScreen extends WindowScreen {
 
     private static final String FEATURE = "Auto Sell";
-    private static final int PANEL_MAX_W = 320;
-    private static final int PANEL_MAX_H = 280;
-    private static final int ROW_H = 20;
-    private static final int PAD = 8;
-    private static final int GAP = 4;
+    private static final int ADD_W = 56;
     private static final int REMOVE_W = 54;
-    private static final int SCROLLBAR_W = 8;
-    /** Header, the input row, the Add Held / Add Defaults row, then the list (killer560, 2026-11-01: "the items are under
-     *  the buttons already, and the buttons dont really fit the menu" - the list started 6 px above Add Held's bottom). */
-    private static final int LIST_TOP = 70;
-    private static final int FOOTER_H = 16;
 
-    private final Screen parent;
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int listY;
-    private int rows;
-    private int scroll;
-    private com.killer560.hub.gui.CommitEditBox input;
+    private ThemedEditBox input;
+    /** The sell list as its rows show it, read again on every rebuild. */
+    private List<String> all = List.of();
+
+    private final RowList list = new RowList(ROW_H) {
+        @Override
+        protected int size() {
+            return all.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "The sell list is empty.";
+        }
+
+        @Override
+        protected long stamp() {
+            return AutoSellConfig.getInstance().getSellIdentities().size();
+        }
+
+        @Override
+        protected void buildRow(int i, int x, int y, int w) {
+            danger("Remove", "Takes this item off the sell list. Saved at once.", x + w - REMOVE_W - 2, y, REMOVE_W,
+                    () -> remove(all.get(i)));
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            ScreenChrome.text(g, MenuStyle.ellipsize(AutoSellFeature.label(all.get(i)), w - REMOVE_W - 14), x + 6, y + 7,
+                    MenuStyle.TXT);
+        }
+    };
 
     public AutoSellListScreen(Screen parent) {
-        super(Component.literal("Auto Sell List"));
-        this.parent = parent;
+        super("Auto Sell List", parent, 340, 300);
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(PANEL_MAX_W, this.width - 8);
-        panelH = Math.min(PANEL_MAX_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = Math.max(2, (this.height - panelH) / 2);
-        listY = panelY + LIST_TOP;
-        rows = Math.max(1, (panelH - LIST_TOP - FOOTER_H) / ROW_H);
-
-        int inner = panelW - PAD * 2;
-        int addW = 56;
-        input = new ThemedEditBox(this.font, panelX + PAD, panelY + 24, Math.max(40, inner - addW - GAP), 18,
-                Component.literal("Identity")).hint("item id, e.g. ENCHANTED_REDSTONE_BLOCK");
-        input.setMaxLength(64);
+    protected void build() {
+        input = bareBox("Identity", "item id, e.g. ENCHANTED_REDSTONE_BLOCK", 64, left, top, inner - ADD_W - GAP);
         input.onEnter(this::addTyped);
-        addRenderableWidget(ScreenTip.tip(input, "A SkyBlock item id to sell, such as ENCHANTED_REDSTONE_BLOCK. Enter or Add puts it on the list."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add"), b -> addTyped())
-                .bounds(panelX + panelW - PAD - addW, panelY + 24, addW, 18).build(), "Adds the item id typed in the box to the sell list."));
-
+        com.killer560.hub.gui.ScreenTip.tip(input, "A SkyBlock item id to sell, such as ENCHANTED_REDSTONE_BLOCK. Enter or Add puts it on the list.");
+        primary("Add", "Adds the item id typed in the box to the sell list.", right - ADD_W, top, ADD_W, this::addTyped);
+        int y = top + CONTROL_H + GAP;
         int half = (inner - GAP) / 2;
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add Held"), b -> addHeld())
-                .bounds(panelX + PAD, panelY + 46, half, 18).build(), "Adds the item in your main hand to the sell list."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add Defaults"), b -> addDefaults())
-                .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build(),
-                "Adds the built-in list of common junk items; items already on your list are kept once."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build(), "Closes the sell list and goes back. The list is already saved."));
-        setFocused(input);
-        input.setFocused(true);
+        button("Add Held", "Adds the item in your main hand to the sell list.", left, y, half, this::addHeld);
+        button("Add Defaults", "Adds the built-in list of common junk items; items already on your list are kept once.",
+                right - half, y, half, this::addDefaults);
+        y += CONTROL_H + PAD;
+        all = List.copyOf(AutoSellConfig.getInstance().getSellIdentities());
+        list.place(left, y, inner, bottom - y);
+        focus(input);
     }
 
-    /** The list row's width, leaving room for the scrollbar. */
-    private int rowW() {
-        return panelW - PAD * 2 - SCROLLBAR_W - GAP;
+    @Override
+    protected String headerNote() {
+        return all.size() + " item(s) on the list";
+    }
+
+    @Override
+    protected String backTip() {
+        return "Closes the sell list and goes back. The list is already saved.";
     }
 
     private void addDefaults() {
@@ -97,21 +96,12 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
                         ? " (the rest were already on it)." : ".")));
     }
 
-    private List<String> identities() {
-        AutoSellConfig cfg = AutoSellConfig.getInstance();
-        return new ArrayList<>(cfg.getSellIdentities());
-    }
-
     private void addTyped() {
-        String raw = input.getValue() == null ? "" : input.getValue().trim();
-        if (raw.isEmpty()) {
-            return;
+        String raw = input.getValue().trim();
+        if (!raw.isEmpty()) {
+            addIdentity(raw, raw.toUpperCase());
+            input.setValue("");
         }
-        AutoSellConfig cfg = AutoSellConfig.getInstance();
-        boolean added = cfg.addSellIdentity(raw);
-        cfg.save();
-        ModChat.send(FEATURE, added ? ModChat.good("Added ") : ModChat.text("Already on the list: "), ModChat.value(raw.toUpperCase()));
-        input.setValue("");
     }
 
     private void addHeld() {
@@ -122,92 +112,21 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
             ModChat.send(FEATURE, ModChat.bad("Hold an item in your main hand first."));
             return;
         }
+        addIdentity(identity, identity);
+    }
+
+    private static void addIdentity(String identity, String shown) {
         AutoSellConfig cfg = AutoSellConfig.getInstance();
         boolean added = cfg.addSellIdentity(identity);
         cfg.save();
-        ModChat.send(FEATURE, added ? ModChat.good("Added ") : ModChat.text("Already on the list: "), ModChat.value(identity));
+        ModChat.send(FEATURE, added ? ModChat.good("Added ") : ModChat.text("Already on the list: "), ModChat.value(shown));
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Auto Sell List");
-
-        List<String> all = identities();
-        boolean scrollable = all.size() > rows;
-        int rowW = rowW();
-        for (int row = 0; row < rows && scroll + row < all.size(); row++) {
-            String id = all.get(scroll + row);
-            int ry = listY + row * ROW_H;
-            int rx = panelX + PAD;
-            boolean overRow = mouseX >= rx && mouseX < rx + rowW && mouseY >= ry && mouseY < ry + ROW_H;
-            ScreenChrome.row(graphics, rx, ry, rowW, ROW_H, false, false, row % 2 == 1);
-            MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(AutoSellFeature.label(id), rowW - REMOVE_W - 12)),
-                    rx + 4, ry + 6, MenuStyle.TXT);
-            // the Remove button at the right of each item
-            int bx = rx + rowW - REMOVE_W - 2;
-            int by = ry + 2;
-            boolean overBtn = overRow && mouseX >= bx && mouseX < bx + REMOVE_W && mouseY >= by && mouseY < by + ROW_H - 4;
-            graphics.fill(bx, by, bx + REMOVE_W, by + ROW_H - 4, overBtn ? 0xFF7A1F1F : 0xFF4A1414);
-            graphics.outline(bx, by, REMOVE_W, ROW_H - 4, overBtn ? 0xFFFF7070 : 0xFF9A3A3A);
-            graphics.centeredText(this.font, "Remove", bx + REMOVE_W / 2, by + 4, 0xFFFFFFFF);
-        }
-        if (scrollable) {
-            ScreenChrome.scrollbar(graphics, panelX + panelW - PAD - SCROLLBAR_W, listY, rows * ROW_H, scroll,
-                    all.size() - rows, rows);
-        }
-        if (all.isEmpty()) {
-            MenuStyle.text(graphics, "The sell list is empty.", panelX + PAD, listY + 4, MenuStyle.DIM);
-        }
-        MenuStyle.text(graphics, all.size() + " item(s) on the list", panelX + PAD, panelY + panelH - 12, MenuStyle.DIM);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x();
-        double y = event.y();
-        List<String> all = identities();
-        int rowW = rowW();
-        int rx = panelX + PAD;
-        int bx = rx + rowW - REMOVE_W - 2;
-        if (x >= bx && x < bx + REMOVE_W && y >= listY && y < listY + rows * ROW_H) {
-            int row = (int) ((y - listY) / ROW_H);
-            int idx = scroll + row;
-            double inRow = y - (listY + row * ROW_H);
-            if (idx >= 0 && idx < all.size() && inRow >= 2 && inRow < ROW_H - 2) {
-                String id = all.get(idx);
-                AutoSellConfig cfg = AutoSellConfig.getInstance();
-                cfg.removeSellIdentity(id);
-                cfg.save();
-                ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(AutoSellFeature.label(id)), ModChat.text(" from the sell list."));
-                scroll = Math.max(0, Math.min(scroll, Math.max(0, all.size() - 1 - rows)));
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int max = Math.max(0, identities().size() - rows);
-        scroll = Math.max(0, Math.min(scroll - (int) Math.signum(scrollY), max));
-        return true;
-    }
-
-    @Override
-    public void onClose() {
-        this.minecraft.setScreenAndShow(parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
+    private static void remove(String identity) {
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        cfg.removeSellIdentity(identity);
+        cfg.save();
+        ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(AutoSellFeature.label(identity)),
+                ModChat.text(" from the sell list."));
     }
 }

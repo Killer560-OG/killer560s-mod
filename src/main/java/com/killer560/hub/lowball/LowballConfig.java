@@ -23,7 +23,7 @@ public final class LowballConfig {
 
     /** What an item's market value is taken from. */
     public enum Basis {
-        ITEM_VALUE("Item Value"), LOWEST_BIN("Lowest BIN"), SAFE("Lower of BIN and Average");
+        ITEM_VALUE("Item Value"), REAL_SALES("Real Sales"), LOWEST_BIN("Lowest BIN"), SAFE("Lower of BIN and Average");
 
         public final String label;
 
@@ -51,7 +51,7 @@ public final class LowballConfig {
     private boolean tradeSummary = true;
     private int lowPercent = 70;
     private int highPercent = 85;
-    private Basis basis = Basis.ITEM_VALUE;
+    private Basis basis = Basis.REAL_SALES;
     private boolean ads = false;
     private boolean autoSend = true;
     private int adKey = KeyUtil.NONE;
@@ -79,9 +79,9 @@ public final class LowballConfig {
             cfg.lowPercent = clamp(ConfigJson.getInt(obj, "lowPercent", 70));
             cfg.highPercent = Math.max(cfg.lowPercent, clamp(ConfigJson.getInt(obj, "highPercent", 85)));
             try {
-                cfg.basis = Basis.valueOf(ConfigJson.getString(obj, "basis", "ITEM_VALUE").toUpperCase(Locale.ROOT));
+                cfg.basis = Basis.valueOf(ConfigJson.getString(obj, "basis", "REAL_SALES").toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                cfg.basis = Basis.ITEM_VALUE;
+                cfg.basis = Basis.REAL_SALES;
             }
             cfg.adKey = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "adKey", KeyUtil.NONE));
             if (obj.has("adLines") && obj.get("adLines").isJsonArray()) {
