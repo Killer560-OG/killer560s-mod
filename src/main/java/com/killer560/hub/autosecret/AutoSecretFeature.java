@@ -4247,6 +4247,9 @@ public final class AutoSecretFeature {
      * #worthGoingBack} refuses, one with every secret counted, or one where no node can be named for what is missing.
      */
     static GoBack goBackNodes(RoomStatus.Room r) {
+        if (pilot && countComing(r)) {
+            return null;
+        }
         // A route that ran with none of the room's secrets taken (a clear's entry fired its start node) is gone back to
         // like the sweep does, once, while the S+ still needs secrets: from the room he is in it costs a fraction of the trip
         // the endgame would make (acblood-1204: Rare Overgrown's secret a 3 s trip at the end of floor 2, Multi Warp off).
@@ -4277,6 +4280,15 @@ public final class AutoSecretFeature {
             return null;
         }
         return new GoBack(counted[1] - counted[0], missed);
+    }
+
+    /**
+     * Every secret the room still reads short was taken just now: the server's count trails a take by up to a second, and
+     * a go-back on that reading runs the route again for nothing.
+     */
+    static boolean countComing(RoomStatus.Room r) {
+        return r.unfound() > 0 && com.killer560.hub.autoroutes.RouteRunMemory.secretsInLast(r.name(), TAKE_TIMEOUT_TICKS)
+                >= r.unfound();
     }
 
     /**

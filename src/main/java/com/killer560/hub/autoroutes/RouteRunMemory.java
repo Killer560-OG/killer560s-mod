@@ -238,6 +238,18 @@ public final class RouteRunMemory {
         return n;
     }
 
+    /** {@link #secretsSince} by the room's name, over the last {@code ticks}. */
+    public static int secretsInLast(String room, int ticks) {
+        check();
+        int n = 0;
+        for (Got g : got.values()) {
+            if (g.tick() >= clock() - ticks && room.equals(g.room()) && !isLever(g)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** What {@link #secretsSince} counts, for log lines. */
     public static List<String> secretsWhatSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
         check();

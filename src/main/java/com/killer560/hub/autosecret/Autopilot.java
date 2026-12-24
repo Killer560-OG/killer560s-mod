@@ -667,6 +667,9 @@ final class Autopilot {
             return begin(layout, head, new AutopilotPlanner.Choice(pc, "the last step: the prince's tomb or a crypt in "
                     + last.name(), List.of(pc)), rooms);
         }
+        if (rooms.stream().anyMatch(AutoSecretFeature::countComing)) {
+            return WAIT_KEY;   // no finish on a count still coming: a real miss is gone back to once it is old
+        }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
     }
@@ -720,8 +723,8 @@ final class Autopilot {
         return bloodFirst || mode != AutoSecretConfig.Mode.SOLO_300;
     }
 
-    /** Not an order: decide again next tick, the cleared room's key has not shown yet. Compared by identity. */
-    static final Order WAIT_KEY = new Order(Type.FINISH, null, -1, false, false, false, "waiting for the cleared room's key", null);
+    /** Not an order: decide again shortly, a room's key or secret count has not shown yet. Compared by identity. */
+    static final Order WAIT_KEY = new Order(Type.FINISH, null, -1, false, false, false, "waiting for a key or a secret count", null);
 
     /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
     private static boolean sweepLatch;
