@@ -1579,8 +1579,8 @@ public final class ClearExecutor {
     private static int holdTicks = 0;
     /** A safety net only: the holder lets go itself (Auto Secret's waits are bounded well inside this). */
     private static final int HOLD_MAX_TICKS = 200;
-    /** Whether the held warp keeps the sneak down. Not while a secret is being taken: a right click made sneaking with
-     *  the AOTV in hand is the AOTV's (a warp onto the chest or skull), never the block's - on Hypixel and in the sim. */
+    /** Whether the held warp keeps the sneak down. Let go while a secret is taken: Hypixel gives a crouched click to a
+     *  chest or lever, but a button or other click may still be the held item's. */
     private static boolean holdSneak = true;
 
     public static void setHold(boolean value) {
@@ -2193,9 +2193,16 @@ public final class ClearExecutor {
     /** Called from the keyboard-input mixin: the reference forces shift while an etherwarp node is current or next. */
     public static boolean shouldForceSneak() {
         sneakMixinApplied = true;
-        boolean on = forceSneakNow() && menuStoodTick < clientTicks - 1;
+        boolean real = forceSneakNow();
+        if (real) {
+            realSneakTick = clientTicks;
+        }
+        boolean on = (real || linger(Minecraft.getInstance())) && menuStoodTick < clientTicks - 1;
         if (on) {
             sneakForcedTick = clientTicks;
+            if (!real) {
+                lingered++;
+            }
         }
         return on;
     }
@@ -2204,6 +2211,47 @@ public final class ClearExecutor {
     private static long menuStoodTick = Long.MIN_VALUE;
     /** The last client tick the keyboard input was given the path's sneak. */
     private static long sneakForcedTick = Long.MIN_VALUE;
+
+    /** Ticks the sneak is kept past the last thing that asked for it, between two of Auto Secret's actions. */
+    private static final int LINGER_TICKS = 8;
+    private static long realSneakTick = Long.MIN_VALUE / 2;
+
+    /** Ticks the sneak was down only because it was kept, ever - for the testkit. */
+    private static int lingered;
+
+    public static int lingeredTicks() {
+        return lingered;
+    }
+
+    /** A route's sneak went into this tick's input. */
+    public static void noteSneak() {
+        realSneakTick = sneakForcedTick = clientTicks;
+    }
+
+    /**
+     * The gap between two of Auto Secret's or Auto Clear's actions (a route's end, a room cleared, the next trip still
+     * being decided): a sneak already down stays down, so the next warp does not wait for the server to hear it again. Never while anything
+     * moves him, has a screen open, or needs him standing.
+     */
+    private static boolean linger(Minecraft client) {
+        if (sneakForcedTick < clientTicks - 1 || clientTicks - realSneakTick > LINGER_TICKS
+                || !(com.killer560.hub.autoclear.ClearHooks.secretRunning.getAsBoolean()
+                || com.killer560.hub.autoclear.ClearHooks.clearBusy.getAsBoolean())
+                || com.killer560.hub.autoclear.ClearHooks.standDue.getAsBoolean() || com.killer560.hub.pathfinding.ShortWalk.isDriving()
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client) || screenTick >= clientTicks - 1
+                || com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
+            return false;
+        }
+        var room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+        if (room != null && "PUZZLE".equalsIgnoreCase(room.type)) {
+            return false;   // a puzzle auto clicks standing, as soon as it can
+        }
+        var o = client.options;
+        return !(o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()
+                || o.keyUse.isDown())
+                && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client);
+    }
 
     /** Whether the sneak the server hears may be the path's (given this tick or the last). */
     public static boolean sneakIsOurs() {

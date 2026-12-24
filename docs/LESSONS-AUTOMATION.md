@@ -1530,3 +1530,5 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
   Testkit 1205-blink-hypcap-same-* and 1205-ap3-blink-hypcap-20/-max (Hypixel forced by `hypixelForTest`).
 - A test that compares a sent yaw with the asked one allows `PlaceRotationGuard`'s nudge (up to nine 0.01 steps): whether it
   fires depends on the clicks of the cases run before, so 63-ap3-use-swap passed alone and failed after 63-ap3-use-walk.
+- A crouched right click on a chest, lever or essence skull is taken by the block on Hypixel (logger sessions 12-23,
+  AOTV and Dungeonbreaker; he tested it). Secret Aura clicks through our own automation's sneak; vanilla would not.

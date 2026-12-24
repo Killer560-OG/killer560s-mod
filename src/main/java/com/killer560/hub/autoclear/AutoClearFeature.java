@@ -750,6 +750,14 @@ public final class AutoClearFeature {
         airStart = air;
     }
 
+    /** A hop in flight, or a cast or click made standing that this tick turns for or sends. */
+    static boolean mayCast() {
+        return isBusy() && (phase == Phase.HOP || standTick == ClearExecutor.clientTick());
+    }
+
+    /** The client tick such a cast or click was last turned for or sent. */
+    private static long standTick = Long.MIN_VALUE;
+
     public static boolean isBusy() {
         return running;
     }
@@ -2832,6 +2840,7 @@ public final class AutoClearFeature {
 
     /** At the door with its click held: body and camera onto it now, once; the click's own turn comes when it may go. */
     private static void faceWhileWaiting(LocalPlayer player, Vec3 eye, BlockPos target, int door) {
+        standTick = ClearExecutor.clientTick();
         if (doorFacedWaiting == door || !AutoSecretConfig.getInstance().isFaceDoorOnArrival()) {
             return;
         }
@@ -3209,6 +3218,7 @@ public final class AutoClearFeature {
             }
         }
         Vec3 aimAt = Vec3.atCenterOf(target);
+        standTick = ClearExecutor.clientTick();
         // The key's slot and the body's turn on the same tick (WitherDoorOpener's AIM step), the click on the next.
         int keySlot = blood ? -1 : ItemIdentity.findHotbarSlotById(player, "WITHER_KEY");
         boolean swapped = false;
@@ -7073,6 +7083,10 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] the {} is back in the hotbar after {} tick(s)", label, ClearExecutor.clientTick() - weaponMissingSince);
             weaponMissingSince = Long.MIN_VALUE;
         }
+        boolean stands = aim.pitch() < 89.5f;   // aimed from the standing eye; straight down goes crouched as well
+        if (stands) {
+            standTick = ClearExecutor.clientTick();
+        }
         boolean swapped = false;
         if (player.getInventory().getSelectedSlot() != slot) {
             // The weapon and the turn on the same tick (autoclear-speed-1020: the swap was a tick of its own after every
@@ -7105,6 +7119,12 @@ public final class AutoClearFeature {
         }
         if (swapped) {
             return false;   // already aimed: the use goes next tick, a tick after the swap the server has heard
+        }
+        if (stands && ClearExecutor.sneakIsOurs() && player.getLastSentInput().shift()) {
+            releaseUse(client);   // the kept sneak goes up in this tick's input, the use the tick after
+            phase = Phase.IDLE;
+            tickKind = "turning";
+            return false;
         }
         // A block click of his may still wait for its second half and the server's ray along this look may meet a block
         // this client cannot click (a ray through a block's exact corner): the use would be taken as that click's end and
@@ -7176,6 +7196,7 @@ public final class AutoClearFeature {
             return false;
         }
         releaseUse(client);
+        standTick = ClearExecutor.clientTick();
         BODY.turn(player, player.getYRot() + Mth.wrapDegrees(next.yaw() - player.getYRot()), Mth.clamp(next.pitch(), -90f, 90f));
         action = "Wither Impact in place (room plan), turned for the cast after it";
         phase = Phase.IDLE;
@@ -7256,7 +7277,7 @@ public final class AutoClearFeature {
         float yaw = player.getYRot() + Mth.wrapDegrees(hop.yaw() - player.getYRot());
         float pitch = Mth.clamp(hop.pitch(), -90f, 90f);
         BODY.turn(player, yaw, pitch);
-        preHopTick = ClearExecutor.clientTick();
+        standTick = preHopTick = ClearExecutor.clientTick();
         preHopTarget = next.getId();
         preHopFrom = feet;
         preHopYaw = yaw;

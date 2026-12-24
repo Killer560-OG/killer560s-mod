@@ -227,21 +227,26 @@ public final class SimAbilities {
     }
 
     /**
-     * A button, lever or chest wins over the item, as on Hypixel: the block's own use runs first and the item is only
-     * used when you sneak. Asked identically on both sides so they cannot disagree about who owns the click.
+     * A button, lever or chest wins over the item, as on Hypixel: the block's own use runs first. A secret (chest,
+     * lever, essence, Redstone Key) takes the click crouched too; a button or board cell only standing. Asked identically
+     * on both sides so they cannot disagree about who owns the click.
      */
     private static boolean blockWins(Player player, Level level, BlockHitResult hit) {
         net.minecraft.world.level.block.Block clicked = level.getBlockState(hit.getBlockPos()).getBlock();
         // A wither essence too (by its skull profile): a right click collects it whatever is held.
-        return !player.isShiftKeyDown()
-                && (clicked instanceof net.minecraft.world.level.block.ButtonBlock
-                || clicked instanceof net.minecraft.world.level.block.LeverBlock
-                || clicked instanceof net.minecraft.world.level.block.ChestBlock
+        return crouchable(clicked)
                 || com.killer560.hub.secrets.SecretSkulls.isWitherEssence(level, hit.getBlockPos())
                 // The Redstone Key, and its node once the key is found: a click places or takes it, never an ability.
                 || com.killer560.hub.secrets.SecretSkulls.isRedstoneKey(level, hit.getBlockPos())
                 || SimRedstoneKey.isReadyNode(hit.getBlockPos())
+                || !player.isShiftKeyDown() && (clicked instanceof net.minecraft.world.level.block.ButtonBlock
                 || com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle.isCell(hit.getBlockPos()));
+    }
+
+    /** A chest or lever: vanilla would skip these for a crouched click with an item, Hypixel does not. */
+    private static boolean crouchable(net.minecraft.world.level.block.Block block) {
+        return block instanceof net.minecraft.world.level.block.LeverBlock
+                || block instanceof net.minecraft.world.level.block.ChestBlock;
     }
 
     /**
@@ -303,6 +308,11 @@ public final class SimAbilities {
     private static InteractionResult onServerUse(ServerPlayer sp, InteractionHand hand, BlockHitResult onBlock) {
         if (!simServer(sp)) return InteractionResult.PASS;
         ItemStack held = sp.getItemInHand(hand);
+        if (onBlock != null && sp.isSecondaryUseActive() && hand == InteractionHand.MAIN_HAND && !held.isEmpty()
+                && crouchable(sp.level().getBlockState(onBlock.getBlockPos()).getBlock())) {
+            sp.level().getBlockState(onBlock.getBlockPos()).useWithoutItem(sp.level(), sp, onBlock);
+            return InteractionResult.SUCCESS;
+        }
         String id = ItemNbt.skyblockId(held);
         if (id == null) return InteractionResult.PASS;
         // A bare use first: is it the second half of a stored block click (storedClicks)? Then nothing happens.

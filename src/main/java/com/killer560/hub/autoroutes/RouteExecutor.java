@@ -1700,6 +1700,11 @@ public final class RouteExecutor {
         return running && (wantForward || wantBackward || wantLeft || wantRight || wantJump || wantSneak || wantSprint);
     }
 
+    /** A running route's sneak is the one the server has: Secret Aura clicks through it. */
+    public static boolean sneakIsOurs() {
+        return running && wantSneak;
+    }
+
     /**
      * The route is holding sneak between nodes ({@link #forceSneak}). The input mixin adds it to his own keys on a
      * tick it leaves them alone (he is walking a path-less route to the next node himself), so the held sneak is not
@@ -1764,6 +1769,9 @@ public final class RouteExecutor {
             } else if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug("[AutoRoutes] input installed at tick {}: {}", execTicks, inputString(bits));
             }
+        }
+        if (wantSneak) {
+            com.killer560.hub.livemap.autoclear.ClearExecutor.noteSneak();
         }
         return new Input(wantForward, wantBackward, wantLeft, wantRight, wantJump, wantSneak, wantSprint);
     }

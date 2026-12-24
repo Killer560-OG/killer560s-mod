@@ -217,6 +217,11 @@ public final class AutoSecretFeature {
         AutoStatusHud.register();
     }
 
+    /** A door click is being made; a right click on the door goes standing. */
+    public static boolean doorClickDue() {
+        return WitherDoorOpener.isBusy();
+    }
+
     public static boolean isRunning() {
         return phase != Phase.IDLE;
     }

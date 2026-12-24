@@ -46,7 +46,7 @@ import com.killer560.hub.compat.McCompat;
  * cleared on the map. Ice Path / Ice Fill / Teleport Maze need room-relative coordinates, so they are skipped entirely.
  * <li>Boss: nothing, unless "In Boss" is on - then ONLY the hardcoded F7 P3 levers (with a "Not Activated" stand above).
  * Never the six S2 Lights levers ({@code lightsdevice.LightsDeviceFeature}'s own), whatever either switch says.
- * <li>Never while a screen is open, while sneaking (optional), or while holding a configured item.
+ * <li>Never while a screen is open, while he sneaks himself (optional), or while holding a configured item.
  * <li>While an Auto Routes route runs, only on a node waiting for secrets ({@code RouteExecutor.secretAuraMayClick}).
  * <li>Never while Auto Clear is killing with no route running ({@code AutoClearFeature.holdsSecretClicks}).
  * </ul>
@@ -327,7 +327,7 @@ public final class SecretAuraFeature {
             gate = "not in dungeon";
         } else if (com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             gate = "a container screen is open";
-        } else if (cfg.isAuraPauseWhileSneaking() && client.player.isShiftKeyDown()) {
+        } else if (cfg.isAuraPauseWhileSneaking() && client.player.isShiftKeyDown() && !crouchClicks(client)) {
             gate = "sneaking";
         } else if (heldItemPaused(cfg, client.player.getMainHandItem())) {
             gate = "holding paused item";
@@ -896,7 +896,21 @@ public final class SecretAuraFeature {
      * START of a tick, before that tick's input packet, so it is the sneak already sent that it would be made with.
      */
     public static boolean clickDue(Minecraft client) {
-        return scanTaking(client, Taking.DUE, false, true) != null;
+        return !crouchClicks(client) && scanTaking(client, Taking.DUE, false, true) != null;
+    }
+
+    /** Held items a crouched chest, lever or skull click is proven with on Hypixel: the block takes it, never the item. */
+    private static final java.util.Set<String> CROUCH_ITEMS = java.util.Set.of("ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END",
+            "DUNGEONBREAKER", "HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE");
+
+    /** The sneak he has now is our own automation's and the item in hand lets the click through it. */
+    private static boolean crouchClicks(Minecraft client) {
+        var held = client.player.getMainHandItem();
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(held);
+        return (held.isEmpty() || id != null && CROUCH_ITEMS.contains(id))
+                && (com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
+                || com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
     }
 
     private enum Taking { ANY, CLICKED, DUE }

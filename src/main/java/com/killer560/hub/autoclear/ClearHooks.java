@@ -25,6 +25,8 @@ public final class ClearHooks {
 
     public static volatile BooleanSupplier clearBusy = () -> false;
     public static volatile Runnable clearCancel = () -> { };
+    /** A cast, hop or click that must not go crouched may be next: a kept sneak is let go. */
+    public static volatile BooleanSupplier standDue = () -> false;
     public static volatile BooleanSupplier secretRunning = () -> false;
     public static volatile Consumer<String> secretStop = why -> { };
     public static volatile Supplier<String> status = () -> "not installed";

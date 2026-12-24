@@ -21,6 +21,8 @@ public final class AutoClearModule implements ModModule {
     public void register(ModuleContext ctx) {
         ctx.menuFile();
         ClearHooks.clearBusy = AutoClearFeature::isBusy;
+        ClearHooks.standDue = () -> AutoClearFeature.mayCast()
+                || com.killer560.hub.autosecret.AutoSecretFeature.doorClickDue();
         ClearHooks.clearCancel = AutoClearFeature::cancel;
         ClearHooks.secretRunning = AutoSecretFeature::isRunning;
         ClearHooks.secretStop = why -> AutoSecretFeature.stop(why, true);

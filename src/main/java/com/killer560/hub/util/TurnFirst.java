@@ -143,6 +143,8 @@ public final class TurnFirst {
     /** {@link ViewFreeze#holdCount()} right after this owner's last hold: more since means somebody else holds too. */
     private long myLastHold;
     private int foreignWait;
+    /** Ticks in a row his right click went first while this aura had a turn to make. */
+    private int gaveWay;
     /** A no-look click is being held for GrimAC RotationPlace's buffer (logged once per hold). */
     private boolean placeHeld;
     /** This ask (not an earlier one) held a no-look click and moved no look. */
@@ -164,6 +166,7 @@ public final class TurnFirst {
      * is still to go out, and gives it back the tick after.
      */
     public void tick(LocalPlayer player) {
+        boolean hisUse = hisUseThisTick();   // asked every tick: a free one ends the row it counts
         if (pending && ++pendingAge > MAX_WAIT) {
             pending = false;
         }
@@ -182,8 +185,9 @@ public final class TurnFirst {
             return;
         }
         ticksSinceTurn++;
-        // His attack goes out this tick: the body is given back in this tick's packet, which Grim judges his hit by.
-        boolean hisAttack = hisAttackThisTick();
+        // His attack goes out this tick: the body is given back in this tick's packet, which Grim judges his hit by. His
+        // right click too: it would warp or shoot along the aura's aim, not his view.
+        boolean hisAttack = hisAttackThisTick() || hisUse;
         if (hisAttack) {
             pending = false;
         }
@@ -231,6 +235,22 @@ public final class TurnFirst {
 
     private static boolean hisAttackThisTick() {
         return ActionGate.hisClickQueued(net.minecraft.client.Minecraft.getInstance().options.keyAttack);
+    }
+
+    /** His right click goes this tick, and before a turn: one in every tick holds an aura up for {@link #MAX_WAIT} ticks, no longer. */
+    private boolean hisUseThisTick() {
+        if (!aura || !ActionGate.hisUseGoesThisTick(net.minecraft.client.Minecraft.getInstance())) {
+            gaveWay = 0;
+            return false;
+        }
+        return gaveWay < MAX_WAIT;
+    }
+
+    /** The look the server heard last, the one it judges a click sent now by, meets the target. */
+    private static boolean heardHits(LocalPlayer player, java.util.function.BiPredicate<Vec3, Vec3> ray, double reach) {
+        float[] heard = RightClick.heardLook();
+        Vec3 eye = RightClick.heardFeet(player).add(0, player.getEyeHeight(), 0);
+        return heard != null && ray.test(eye, eye.add(Vec3.directionFromRotation(heard[1], heard[0]).scale(reach)));
     }
 
     private void release() {
@@ -323,6 +343,7 @@ public final class TurnFirst {
         if (hits) {
             pending = false; // acting now; the body (if turned) is still held this tick and given back the next
             foreignWait = 0;
+            gaveWay = 0;
             LOGGER.info("[TurnFirst] click on {} with {}", what, turned ? method : "the look he already had");
             return true;
         }
@@ -344,16 +365,12 @@ public final class TurnFirst {
         if (keys || Activities.isRunning("ap3")) {
             // An AP3 route walks this body, or he does: never turn it. The look rides one movement packet
             // (util/PacketLook); with keys held an aura uses a pitch-only look or no look.
-            if (keys && keysRay != ray) {
-                float[] heard = RightClick.heardLook(); // the packet the server judges this click by
-                Vec3 eye = RightClick.heardFeet(player).add(0, player.getEyeHeight(), 0);
-                if (heard != null && keysRay.test(eye, eye.add(Vec3.directionFromRotation(heard[1], heard[0]).scale(reach)))) {
-                    pending = false;
-                    foreignWait = 0;
-                    placeHeld = false;
-                    LOGGER.info("[TurnFirst] click on {} with the look he already had (its block, keys held)", what);
-                    return true;
-                }
+            if (keys && keysRay != ray && heardHits(player, keysRay, reach)) {
+                pending = false;
+                foreignWait = 0;
+                placeHeld = false;
+                LOGGER.info("[TurnFirst] click on {} with the look he already had (its block, keys held)", what);
+                return true;
             }
             if (PacketLook.struck(player, keys ? keysRay : ray, reach)) {
                 pending = false;
@@ -389,6 +406,15 @@ public final class TurnFirst {
             LOGGER.info("[TurnFirst] click on {} with {} (keys held, body untouched)", what,
                     m == PacketLook.Moving.CLICK ? "a pitch-only look" : "no look");
             return true;
+        }
+        if (hisUseThisTick()) {
+            if (!ahead && heardHits(player, ray, reach)) {
+                LOGGER.info("[TurnFirst] click on {} with the look last tick's packet told (body back for his right click)", what);
+                return true;
+            }
+            gaveWay += ahead ? 0 : 1;
+            method = "deferred";
+            return false;
         }
         float[] allowed = yawConstraint();
         if (allowed != null) {
