@@ -2,6 +2,7 @@ package com.killer560.hub.i4sensors;
 
 import com.killer560.hub.islands.Islands;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.i4sensors.I4SensorsConfig.Weapon;
 import com.killer560.hub.util.ChatObserver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -785,7 +786,7 @@ public final class AutoI4Feature {
             return false;
         }
         shotHeld = false;
-        client.options.keyUse.setDown(Islands.physical(client, client.options.keyUse));
+        HeldKeys.press(client.options.keyUse, Islands.physical(client, client.options.keyUse));
         TURN.tick(client.player);
         return true;
     }
@@ -795,7 +796,7 @@ public final class AutoI4Feature {
     private static void use(Minecraft client, LocalPlayer player) {
         client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
         if (player.isUsingItem()) {
-            client.options.keyUse.setDown(true);
+            HeldKeys.press(client.options.keyUse, true);
             shotHeld = true;
         }
     }

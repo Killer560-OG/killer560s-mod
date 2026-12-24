@@ -10,6 +10,7 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.ticktimers.TickTimersFeature;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.PingTracker;
@@ -168,7 +169,7 @@ public final class GoldorStun {
                 return;
             }
             // Vanilla's own held-key draw (startUseItem) starts later this tick.
-            client.options.keyUse.setDown(true);
+            HeldKeys.press(client.options.keyUse, true);
             keyHeld = true;
             return;
         }
@@ -195,7 +196,7 @@ public final class GoldorStun {
         // Vanilla releases later this tick, after the hotbar keys and dropping queued clicks, so neither lands behind the
         // release (experimental GrimAC PacketOrderI/E). Under a screen handleKeybinds does not run.
         keyHeld = false;
-        client.options.keyUse.setDown(false);
+        HeldKeys.press(client.options.keyUse, false);
         if (com.killer560.hub.compat.McCompat.screen(client) != null) {
             client.gameMode.releaseUsingItem(player);
         }
@@ -211,7 +212,7 @@ public final class GoldorStun {
 
     private static void swapBack(Minecraft client, LocalPlayer player) {
         if (Islands.physical(client, client.options.keyUse)) {
-            client.options.keyUse.setDown(true);
+            HeldKeys.press(client.options.keyUse, true);
         }
         if (backSlot < 0 || backSlot == player.getInventory().getSelectedSlot() || ++backWait > SWAP_BACK_BUDGET) {
             step = Step.DONE;
@@ -250,7 +251,7 @@ public final class GoldorStun {
     private static void giveKeyBack(Minecraft client) {
         if (keyHeld) {
             keyHeld = false;
-            client.options.keyUse.setDown(Islands.physical(client, client.options.keyUse));
+            HeldKeys.press(client.options.keyUse, Islands.physical(client, client.options.keyUse));
         }
     }
 
