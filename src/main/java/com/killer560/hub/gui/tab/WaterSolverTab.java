@@ -26,7 +26,6 @@ public class WaterSolverTab extends BaseTab {
         }
         y += 26;
 
-        // Optimized solutions: the alternate lever-timing set.
         widgets.add(onOffButton("Optimized Solutions", cfg::isOptimizedPath, cfg::setOptimizedPath, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         if (cfg.isOptimizedPath() || isSearchScan()) {

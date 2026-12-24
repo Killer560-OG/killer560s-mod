@@ -303,16 +303,14 @@ Two sim options of the sim's own data (`roomsim/SimLiveMobs`), off unless asked 
   ran for every singleplayer world; it now runs after `SimState.enter`. It also turns off `MOB_DROPS` (loot and XP orbs,
   read in `LivingEntity.dropExperience`), `ENTITY_DROPS` and `BLOCK_DROPS`; the sim's own drops are spawned directly and
   unaffected.
-- **Water stands still outside the Water Board.** killer560: "make it so if there is water it will not update its flow
+- **Water stands still in the sim.** killer560: "make it so if there is water it will not update its flow
   path outside of water board in sim." Hypixel's dungeon water is static; vanilla water drained, ran over floors and
   escaped through breaker holes. `roomsim/mixin/SimStaticWaterMixin` cancels
-  `FlowingFluid.tick(ServerLevel, BlockPos, BlockState, FluidState)` at HEAD for water (`WaterFluid` does not override
-  it; same descriptor in 26.1.2 and 26.2, javap) on the integrated server's overworld while `SimState.isActive()`, unless
-  the column is inside a placed Water Board's paste box. `SimStaticWater` reads that box from `SimRoomIndex` (cached on
-  its `version()`): `cellCenter - TILE/2 - margin`, the PasteJob anchor, by the room's size turned by its paste rotation,
-  every y - so it holds whether or not the puzzle armed. A canceled tick is consumed; nothing reschedules it.
-  `frozenTicks()`/`allowedTicks()` count both ways, and the first freeze on a floor logs "Sim water: holding water still
-  outside the Water Board". Testkit 1410-sim-water-static.
+  `FlowingFluid.tick(ServerLevel, BlockPos, BlockState, FluidState)` at HEAD for water and lava (neither overrides
+  it) on the integrated server's overworld while `SimState.isActive()`; a canceled tick is consumed, nothing reschedules
+  it, and `SimStaticWater.frozenTicks()` counts them. The Water Board's own water is moved by `SimWaterPuzzle` with the
+  model the solver plans with (`WaterFlowModel`), because today's vanilla water does not run as Hypixel's does. Testkit
+  1410-sim-water-static.
 - Anything the sim holds that names a `ServerLevel` must be dropped on EVERY unload, not only while `SimState` is still
   active: `SimBreakerState`'s regrowing blocks survived a leave that turned the sim off before the disconnect, and the
   next world's server tried to put them back into the dead level, so its loading screen never finished (96-ar).

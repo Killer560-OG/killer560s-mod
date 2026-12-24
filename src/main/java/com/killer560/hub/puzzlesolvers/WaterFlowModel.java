@@ -3,10 +3,11 @@ package com.killer560.hub.puzzlesolvers;
 import java.util.Arrays;
 
 /**
- * The Water Board's water plane (room-relative z 26) as a grid, run by vanilla's own fluid rules (FlowingFluid / WaterFluid
- * of 26.x, ported): tick delay 5, drop-off 1, slope distance 4, falling water 8, source conversion, and the scheduled-tick
- * queue with its per-cell dedupe and first-scheduled-first-run order. The glass in front and the board behind hold no water,
- * so only the plane's own four neighbors matter. No Minecraft types: the planner copies it thousands of times off-thread.
+ * The Water Board's water plane (room-relative z 26) as a grid, run by the water rules Hypixel's servers follow: those of Minecraft 1.8
+ * (BlockDynamicLiquid and BlockStaticLiquid, ported), not today's. A cell that takes a new level lets the cells around it know and ticks again
+ * {@link #DELAY} ticks later; falling water carries the level it fell from, so a cut-off column fades cell by cell. The glass in front and the
+ * board behind hold no water, so only the plane's own four neighbors matter. Only luck is left out: flowing water also takes a random tick
+ * there now and then, which moves it on a few ticks early. No Minecraft types: the planner copies it thousands of times off-thread.
  */
 public final class WaterFlowModel {
 
@@ -14,65 +15,82 @@ public final class WaterFlowModel {
     public static final byte SOLID = 1;
     public static final byte WATER = 2;
 
-    private static final int DELAY = 5;
+    /** Ticks from a change to the water beside it moving. */
+    static final int DELAY = 5;
+    /** The lever that opens the water: it acts as the click comes in, every other one through pistons at the end of that tick. */
+    static final int WATER_LEVER = 6;
+    /** Ticks an ore block takes to come to rest: only then does the water beside a cell that was dry hear of it. */
+    static final int ORE_MOVES = 2;
     private static final int SLOPE_FIND = 4;
     /** The slope distance of a side water cannot enter: more than that of one it can with no way down near (1000). */
     private static final int NO_WAY = 1001;
-    /** Direction ordinals as Minecraft numbers them (DOWN 0, UP 1, NORTH 2, SOUTH 3, WEST 4, EAST 5). */
-    private static final int DOWN = 0;
-    private static final int UP = 1;
-    private static final int[] NOTIFY_ORDER = {4, 5, 0, 1, 2, 3};
+    private static final int FALLING = 8;
 
     final int w;
     final int h;
     final byte[] kind;
-    /** Water amount 1..8 (a source is 8). */
-    final byte[] amount;
-    final boolean[] falling;
-    final boolean[] source;
+    /** Of a water cell: 0 a source, 1-7 its distance from one, 8-15 falling, 8 more than the level it fell from. */
+    final byte[] level;
+    /** Water that ticks once more; the rest stands still until something beside it changes. */
+    private final boolean[] flowing;
+    private final boolean[] pending;
     /** Cells above the gate that feed it: they spread but never change. */
     final boolean[] frozen;
-    /** World direction ordinal of the plane's -x and +x neighbor. */
-    final int dirMinusX;
-    final int dirPlusX;
     /** Cells each lever moves, by lever index. */
     final int[][] gates;
+    /** Each cell's four neighbors (-1: none) in the order a 1.8 server tells them of a change: west, east, down, up, north, south. */
+    final short[] around;
+    /** Each cell's two sides, the one 1.8 flows into first ahead (north, south, west, east). */
+    final short[] sides;
     long now;
+    /** The levers clicked since the last tick, a bit each: their gates move at the end of the next one. */
+    private int clicked;
 
     private long[] heap = new long[64];
     private int heapSize;
     private long seq;
-    private final boolean[] pending;
 
+    /** @param dirMinusX world direction (Minecraft's number) of the plane's -x neighbor, {@code dirPlusX} of its +x one */
     public WaterFlowModel(int w, int h, int dirMinusX, int dirPlusX, int[][] gates) {
         this.w = w;
         this.h = h;
         int n = w * h;
         kind = new byte[n];
-        amount = new byte[n];
-        falling = new boolean[n];
-        source = new boolean[n];
+        level = new byte[n];
+        flowing = new boolean[n];
         frozen = new boolean[n];
-        pending = new boolean[n];
-        this.dirMinusX = dirMinusX;
-        this.dirPlusX = dirPlusX;
+        pending = new boolean[2 * n];
         this.gates = gates;
         Arrays.fill(kind, SOLID);
+        around = new short[4 * n];
+        sides = new short[2 * n];
+        boolean minusFirst = dirMinusX < dirPlusX;
+        for (int i = 0; i < n; i++) {
+            short minus = (short) (i % w > 0 ? i - 1 : -1);
+            short plus = (short) (i % w < w - 1 ? i + 1 : -1);
+            sides[2 * i] = minusFirst ? minus : plus;
+            sides[2 * i + 1] = minusFirst ? plus : minus;
+            int side = dirMinusX > 3 ? 0 : 2; // west and east hear of it before the cells below and above, north and south after
+            around[4 * i + side] = sides[2 * i];
+            around[4 * i + side + 1] = sides[2 * i + 1];
+            around[4 * i + 2 - side] = (short) (i >= w ? i - w : -1);
+            around[4 * i + 3 - side] = (short) (i + w < n ? i + w : -1);
+        }
     }
 
     private WaterFlowModel(WaterFlowModel o) {
         w = o.w;
         h = o.h;
         kind = o.kind.clone();
-        amount = o.amount.clone();
-        falling = o.falling.clone();
-        source = o.source.clone();
+        level = o.level.clone();
+        flowing = o.flowing.clone();
         frozen = o.frozen;
         pending = o.pending.clone();
-        dirMinusX = o.dirMinusX;
-        dirPlusX = o.dirPlusX;
         gates = o.gates;
+        around = o.around;
+        sides = o.sides;
         now = o.now;
+        clicked = o.clicked;
         heap = Arrays.copyOf(o.heap, Math.max(16, o.heapSize));
         heapSize = o.heapSize;
         seq = o.seq;
@@ -84,43 +102,33 @@ public final class WaterFlowModel {
     WaterFlowModel set(WaterFlowModel o) {
         int n = kind.length;
         System.arraycopy(o.kind, 0, kind, 0, n);
-        System.arraycopy(o.amount, 0, amount, 0, n);
-        System.arraycopy(o.falling, 0, falling, 0, n);
-        System.arraycopy(o.source, 0, source, 0, n);
-        System.arraycopy(o.pending, 0, pending, 0, n);
+        System.arraycopy(o.level, 0, level, 0, n);
+        System.arraycopy(o.flowing, 0, flowing, 0, n);
+        System.arraycopy(o.pending, 0, pending, 0, 2 * n);
         if (heap.length < o.heapSize) heap = new long[o.heap.length];
         System.arraycopy(o.heap, 0, heap, 0, o.heapSize);
         heapSize = o.heapSize;
         now = o.now;
+        clicked = o.clicked;
         seq = o.seq;
         return this;
     }
 
-    public int idx(int x, int y) { return y * w + x; }
+    public boolean solid(int i) { return kind[i] == SOLID; }
 
-    public void setAir(int x, int y) { kind[idx(x, y)] = AIR; }
-
-    /** A water cell as the world shows it: amount 1..8, falling, source. */
-    public void setWater(int x, int y, int amt, boolean isFalling, boolean isSource) {
-        int i = idx(x, y);
-        kind[i] = WATER;
-        amount[i] = (byte) (isSource ? 8 : amt);
-        falling[i] = isFalling;
-        source[i] = isSource;
-    }
-
-    public void freeze(int x, int y) { frozen[idx(x, y)] = true; }
-
-    public boolean water(int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && kind[idx(x, y)] == WATER; }
-
-    public boolean solid(int x, int y) { return x < 0 || y < 0 || x >= w || y >= h || kind[idx(x, y)] == SOLID; }
-
-    public int level(int x, int y) { return water(x, y) ? amount[idx(x, y)] : 0; }
+    /** The level (0-15) of the water in a cell, -1 for none. */
+    public int level(int i) { return kind[i] == WATER ? level[i] : -1; }
 
     public long now() { return now; }
 
-    /** Schedules a tick {@code delay} ticks from now for a cell, as a block update would (ignored while one is pending). */
-    public void schedule(int i, int delay) {
+    /** Water told of a change beside it {@code delay} ticks before it ticks; nothing for water that is flowing already. */
+    void wake(int i, int delay) {
+        if (kind[i] != WATER || flowing[i]) return;
+        flowing[i] = true;
+        schedule(i, delay);
+    }
+
+    void schedule(int i, int delay) {
         if (pending[i]) return;
         pending[i] = true;
         if (heapSize == heap.length) heap = Arrays.copyOf(heap, heapSize * 2);
@@ -151,18 +159,13 @@ public final class WaterFlowModel {
         return top;
     }
 
-    /** Whether any fluid tick is still due: false once the water has settled. */
-    public boolean busy() { return heapSize > 0; }
+    /** Whether any water still moves: false once the board has settled. */
+    public boolean busy() { return heapSize > 0 || clicked != 0; }
 
     /** A hash of every cell, for telling two boards at rest apart. */
-    public long stateHash() {
-        long hash = java.util.Arrays.hashCode(kind);
-        hash = hash * 1_000_003 + java.util.Arrays.hashCode(amount);
-        hash = hash * 1_000_003 + java.util.Arrays.hashCode(falling);
-        return hash * 1_000_003 + java.util.Arrays.hashCode(source);
-    }
+    public long stateHash() { return Arrays.hashCode(kind) * 1_000_003L + Arrays.hashCode(level); }
 
-    /** Runs the fluid ticks due this tick, then moves the clock on by one. */
+    /** Runs the water due this tick, then the gates of the levers clicked before it, and moves the clock on by one. */
     public void step() {
         int count = 0;
         int[] run = scratch;
@@ -172,172 +175,119 @@ public final class WaterFlowModel {
             if (count == run.length) run = scratch = Arrays.copyOf(run, count * 2);
             run[count++] = i;
         }
-        for (int k = 0; k < count; k++) fluidTick(run[k]);
+        int n = kind.length;
+        for (int k = 0; k < count; k++) if (run[k] < n) tick(run[k]);
+        for (; clicked != 0; clicked &= clicked - 1) move(Integer.numberOfTrailingZeros(clicked));
+        for (int k = 0; k < count; k++) if (run[k] >= n) wakeAround(run[k] - n, DELAY); // an ore came to rest
         now++;
     }
 
     private int[] scratch = new int[64];
 
-    /**
-     * A lever moves its gate cells: an open cell (or its water) is filled by the ore, a filled one opened. Each is a block
-     * update, so the water beside it ticks {@code delay} ticks later.
-     */
-    public void toggle(int lever, int delay) {
-        int[] cells = gates[lever];
-        if (cells == null) return;
-        for (int i : cells) {
-            if (kind[i] == SOLID) {
-                kind[i] = AIR;
-            } else {
-                kind[i] = SOLID;
-            }
-            source[i] = false;
-            falling[i] = false;
-            amount[i] = 0;
-            notifyNeighbors(i, delay);
-        }
-    }
-
-    private int neighbor(int i, int dir) {
-        int x = i % w;
-        int y = i / w;
-        if (dir == DOWN) return y > 0 ? i - w : -1;
-        if (dir == UP) return y < h - 1 ? i + w : -1;
-        if (dir == dirMinusX) return x > 0 ? i - 1 : -1;
-        if (dir == dirPlusX) return x < w - 1 ? i + 1 : -1;
-        return -1;
-    }
-
-    private void notifyNeighbors(int i, int delay) {
-        for (int dir : NOTIFY_ORDER) {
-            int n = neighbor(i, dir);
-            if (n >= 0 && kind[n] == WATER) schedule(n, delay);
-        }
-    }
-
-    /** setBlockAndUpdate: onPlace schedules the new water, then the six neighbors hear of it. */
-    private void set(int i, byte k, int amt, boolean fall, boolean src) {
-        if (kind[i] == k && (k != WATER || amount[i] == amt && falling[i] == fall && source[i] == src)) return;
-        kind[i] = k;
-        amount[i] = (byte) amt;
-        falling[i] = fall;
-        source[i] = src;
-        if (k == WATER) schedule(i, DELAY);
-        notifyNeighbors(i, DELAY);
-    }
-
-    // getNewLiquid's answer for a cell, packed: 0 = empty, else amount | falling << 4 | source << 5.
-    private static final int F_FALL = 16;
-    private static final int F_SRC = 32;
-
-    private int newLiquid(int i) {
-        int highest = 0;
-        int sources = 0;
-        for (int dir = 2; dir <= 5; dir++) {
-            int n = neighbor(i, dir);
-            if (n >= 0 && kind[n] == WATER) {
-                if (source[n]) sources++;
-                highest = Math.max(highest, amount[n]);
-            }
-        }
-        if (sources >= 2) {
-            int below = neighbor(i, DOWN);
-            if (below < 0 || kind[below] == SOLID || kind[below] == WATER && source[below]) return 8 | F_SRC;
-        }
-        int above = neighbor(i, UP);
-        if (above >= 0 && kind[above] == WATER) return 8 | F_FALL;
-        int amt = highest - 1;
-        return amt <= 0 ? 0 : amt;
-    }
-
-    private boolean sameAs(int i, int liquid) {
-        if (kind[i] != WATER) return liquid == 0;
-        return liquid != 0 && amount[i] == (liquid & 15) && falling[i] == ((liquid & F_FALL) != 0)
-                && source[i] == ((liquid & F_SRC) != 0);
-    }
-
-    private void setLiquid(int i, int liquid) {
-        if (liquid == 0) set(i, AIR, 0, false, false);
-        else set(i, WATER, liquid & 15, (liquid & F_FALL) != 0, (liquid & F_SRC) != 0);
-    }
-
-    private void fluidTick(int i) {
-        if (kind[i] != WATER) return;
-        if (!source[i] && !frozen[i]) {
-            int liquid = newLiquid(i);
-            if (liquid == 0) {
-                set(i, AIR, 0, false, false);
-                return;
-            }
-            if (!sameAs(i, liquid)) {
-                setLiquid(i, liquid);
-                schedule(i, DELAY);
-            }
-        }
-        spread(i);
-    }
-
-    /** canMaybePassThrough: not a source, and air or water (the only cells in the plane that hold fluid). */
-    private boolean passable(int n) {
-        return n >= 0 && kind[n] != SOLID && !(kind[n] == WATER && source[n]);
-    }
-
-    /** isWaterHole: what is under this cell takes water. */
-    private boolean hole(int i) {
-        int below = neighbor(i, DOWN);
-        return below >= 0 && kind[below] != SOLID;
-    }
-
-    private void spread(int i) {
-        if (kind[i] != WATER) return;
-        int below = neighbor(i, DOWN);
-        if (passable(below) && kind[below] == AIR) {
-            setLiquid(below, newLiquid(below));
-            if (sourceNeighbors(i) >= 3) spreadToSides(i);
+    /** A lever is clicked, just before the tick that runs next: the water lever lets the water in or shuts it at once, the gates of the others move after that tick. */
+    public void toggle(int lever) {
+        if (lever != WATER_LEVER) {
+            clicked ^= 1 << lever;
             return;
         }
-        if (source[i] || !hole(i)) spreadToSides(i);
-    }
-
-    private int sourceNeighbors(int i) {
-        int count = 0;
-        for (int dir = 2; dir <= 5; dir++) {
-            int n = neighbor(i, dir);
-            if (n >= 0 && kind[n] == WATER && source[n]) count++;
+        for (int i : gates[lever]) {
+            boolean shut = kind[i] == SOLID;
+            kind[i] = shut ? WATER : SOLID;
+            level[i] = 0;
+            flowing[i] = false;
+            if (shut) wake(i, DELAY - 1);
+            else wakeAround(i, DELAY - 1);
         }
-        return count;
     }
 
-    private void spreadToSides(int i) {
-        int left = falling[i] ? 7 : amount[i] - 1;
-        if (left <= 0) return;
-        // The plane's two sides in the order of their directions, which is vanilla's EnumMap order.
-        int dirA = Math.min(dirMinusX, dirPlusX);
-        int dirB = Math.max(dirMinusX, dirPlusX);
-        int a = neighbor(i, dirA);
-        int b = neighbor(i, dirB);
-        int slopeA = !passable(a) ? NO_WAY : hole(a) ? 0 : slopeDistance(a, 1, dirB);
-        int slopeB = !passable(b) ? NO_WAY : hole(b) ? 0 : slopeDistance(b, 1, dirA);
+    /** The pistons of a lever: an open cell (or its water) is filled by the ore, a filled one opened. */
+    private void move(int lever) {
+        for (int i : gates[lever]) {
+            boolean dry = kind[i] == AIR;
+            kind[i] = kind[i] == SOLID ? AIR : SOLID;
+            level[i] = 0;
+            flowing[i] = false;
+            if (dry) schedule(kind.length + i, ORE_MOVES);
+            else wakeAround(i, DELAY);
+        }
+    }
+
+    private void wakeAround(int i, int delay) {
+        for (int k = 4 * i, end = k + 4; k < end; k++) if (around[k] >= 0) wake(around[k], delay);
+    }
+
+    /** A cell gets water of a level: it ticks {@link #DELAY} later, and the water around it hears of it. */
+    private void fill(int i, int lv) {
+        kind[i] = WATER;
+        level[i] = (byte) lv;
+        flowing[i] = true;
+        schedule(i, DELAY);
+        wakeAround(i, DELAY);
+    }
+
+    /** The level the water of a cell should have by the cells around it: -1 for none. */
+    private int nextLevel(int i) {
+        int above = i + w < kind.length ? i + w : -1;
+        int a = sides[2 * i];
+        int b = sides[2 * i + 1];
+        int la = a >= 0 && kind[a] == WATER ? level[a] : -1;
+        int lb = b >= 0 && kind[b] == WATER ? level[b] : -1;
+        if (la == 0 && lb == 0 && (i < w || kind[i - w] == SOLID || kind[i - w] == WATER && level[i - w] == 0)) return 0;
+        if (above >= 0 && kind[above] == WATER) return level[above] >= FALLING ? level[above] : level[above] + FALLING;
+        if (la >= FALLING) la = 0;
+        if (lb >= FALLING) lb = 0;
+        int least = la < 0 ? lb : lb < 0 ? la : Math.min(la, lb);
+        return least < 0 || least >= 7 ? -1 : least + 1;
+    }
+
+    private void tick(int i) {
+        if (kind[i] != WATER || !flowing[i]) return;
+        int lv = level[i];
+        int next = lv == 0 || frozen[i] ? lv : nextLevel(i);
+        if (next == lv) {
+            flowing[i] = false;
+        } else if (next < 0) {
+            kind[i] = AIR;
+            level[i] = 0;
+            flowing[i] = false;
+            wakeAround(i, DELAY);
+        } else {
+            fill(i, next);
+        }
+        int below = i - w;
+        if (below >= 0 && kind[below] == AIR) {
+            fill(below, next >= FALLING ? next : next + FALLING); // 1.8 lets water that just dried fall once more, as level 7
+        } else if (next == 0 || next > 0 && !hole(i)) {
+            spread(i, next >= FALLING ? 1 : next + 1);
+        }
+    }
+
+    /** Whether what is under a cell takes water. */
+    private boolean hole(int i) { return i >= w && kind[i - w] != SOLID; }
+
+    /** Not a wall and not a source: water looks for a way down through it. */
+    private boolean passable(int i) { return i >= 0 && kind[i] != SOLID && !(kind[i] == WATER && level[i] == 0); }
+
+    /** Water of level {@code lv} goes to the side with the shorter way down, or to both. */
+    private void spread(int i, int lv) {
+        if (lv >= FALLING) return;
+        int a = sides[2 * i];
+        int b = sides[2 * i + 1];
+        int slopeA = !passable(a) ? NO_WAY : hole(a) ? 0 : slope(a, a - i);
+        int slopeB = !passable(b) ? NO_WAY : hole(b) ? 0 : slope(b, b - i);
         boolean toA = slopeA < NO_WAY && slopeA <= slopeB && kind[a] == AIR;
         boolean toB = slopeB < NO_WAY && slopeB <= slopeA && kind[b] == AIR;
-        int liquidA = toA ? newLiquid(a) : 0;
-        int liquidB = toB ? newLiquid(b) : 0;
-        if (toA) setLiquid(a, liquidA);
-        if (toB) setLiquid(b, liquidB);
+        if (toA) fill(a, lv);
+        if (toB) fill(b, lv);
     }
 
-    private int slopeDistance(int i, int pass, int from) {
-        int lowest = 1000;
-        for (int dir = 2; dir <= 5; dir++) {
-            if (dir == from) continue;
-            int n = neighbor(i, dir);
-            if (!passable(n)) continue;
-            if (hole(n)) return pass;
-            if (pass < SLOPE_FIND) {
-                int v = slopeDistance(n, pass + 1, dir == dirMinusX ? dirPlusX : dirMinusX);
-                if (v < lowest) lowest = v;
-            }
+    /** Cells from {@code i} on, a side step {@code by} each, to the first with a way down; 1000 when there is none near. The plane's outer columns are wall. */
+    private int slope(int i, int by) {
+        for (int pass = 1; pass <= SLOPE_FIND; pass++) {
+            i += by;
+            if (!passable(i)) return 1000;
+            if (hole(i)) return pass;
         }
-        return lowest;
+        return 1000;
     }
 }

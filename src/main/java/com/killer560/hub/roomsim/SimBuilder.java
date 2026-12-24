@@ -120,6 +120,7 @@ public final class SimBuilder {
             SimMimic.reset();
             SimDoors.clear();
             SimBuilder.clearEntranceDoor();
+            com.killer560.hub.roomsim.puzzles.SimPuzzles.forget("water"); // else the last board's water runs on into the floor being built
             SimRoomIndex.clear();
             SimBuildAudit.clear();
             // Whole floor (not buildSingleRoom's room). Set here, where all floor-building paths meet, because
@@ -1535,6 +1536,7 @@ public final class SimBuilder {
             SimMimic.reset();
             SimDoors.clear();
             SimBuilder.clearEntranceDoor();
+            com.killer560.hub.roomsim.puzzles.SimPuzzles.forget("water"); // else the last board's water runs on into the floor being built
             // Breaker blocks waiting to regrow belong to the wiped room (as in SimWorld.resetPerMapState), or a restore
             // fires into the next build.
             SimBreakerState.reset();

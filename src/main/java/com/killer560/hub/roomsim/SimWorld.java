@@ -338,6 +338,7 @@ public final class SimWorld {
             buildFinished(client, null);
             return;
         }
+        com.killer560.hub.roomsim.puzzles.SimPuzzles.forget("water"); // before the flag is on: the server runs a board left with its water on
         SimState.enter(code);
         // Only once this is known to be the sim: running earlier switched off random ticks, clock, weather and drops in ANY singleplayer world.
         freezeWorld(client);

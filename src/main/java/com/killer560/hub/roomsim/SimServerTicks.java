@@ -1,6 +1,8 @@
 package com.killer560.hub.roomsim;
 
+import com.killer560.hub.util.PerTickServerClock;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +19,10 @@ public final class SimServerTicks {
     private SimServerTicks() {
     }
 
-    public static void register() { ServerTickEvents.END_SERVER_TICK.register(SimServerTicks::serverTick); }
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(SimServerTicks::serverTick);
+        PerTickServerClock.ownSim(() -> SimState.canAct(Minecraft.getInstance()));
+    }
 
     private static void serverTick(MinecraftServer server) {
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {

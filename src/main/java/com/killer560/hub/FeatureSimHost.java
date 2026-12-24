@@ -53,11 +53,6 @@ final class FeatureSimHost {
         public void weirdosNewRound() { com.killer560.hub.puzzlesolvers.WeirdosSolverFeature.clearForNewRound(); }
 
         @Override
-        public boolean waterOptimizedPath() {
-            return com.killer560.hub.puzzlesolvers.WaterSolverConfig.getInstance().isOptimizedPath();
-        }
-
-        @Override
         public int waterTolerance() { return com.killer560.hub.puzzlesolvers.WaterSolverFeature.tolerance(); }
 
         @Override

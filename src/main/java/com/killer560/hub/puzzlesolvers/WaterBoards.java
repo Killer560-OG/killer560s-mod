@@ -63,7 +63,6 @@ public final class WaterBoards {
         public String solutionKey() { return solutionKey; }
     }
 
-    /** One of the four blocks that say which board layout is active; tested in the solver's scan order. Published so the sim's practice copy reads the same markers. */
     /** Which lever an ore block on the board belongs to. The lapis slot is in no lever's list. */
     public static LeverBlock leverForOre(net.minecraft.world.level.block.state.BlockState state) {
         if (state.is(Blocks.COAL_BLOCK)) return LeverBlock.COAL;
@@ -77,6 +76,7 @@ public final class WaterBoards {
         return null;
     }
 
+    /** One of the four blocks that say which board layout is active; tested in the solver's scan order. Published so the sim's practice copy reads the same markers. */
     public record IdentifierMarker(int x, int y, int z, net.minecraft.world.level.block.Block block,
                                    int identifier) {
     }
@@ -86,6 +86,9 @@ public final class WaterBoards {
             new IdentifierMarker(16, 78, 27, Blocks.EMERALD_BLOCK, 1),
             new IdentifierMarker(14, 78, 27, Blocks.DIAMOND_BLOCK, 2),
             new IdentifierMarker(14, 78, 27, Blocks.QUARTZ_BLOCK, 3));
+
+    /** The levers whose gates stand open on each board as Hypixel builds it, a bit per {@link LeverBlock}: the lever times count from there. */
+    private static final int[] START_GATES = {28, 57, 8, 5};
 
     private static final Type SOLUTIONS_TYPE =
             new TypeToken<Map<String, Map<String, Map<String, Map<String, List<Double>>>>>>() {
@@ -111,62 +114,40 @@ public final class WaterBoards {
     }
 
     /**
-     * One board's bundled lever timings, published so the sim's practice copy runs on the same numbers (including {@code optimizedPath}).
+     * The fastest lever times that finish a board as Hypixel builds it with every timed click up to {@code tolerance} ticks early or late: seconds
+     * from the water lever, 0.0 for a click before it. A tolerance no faster than the next wider one is not in the file.
      *
-     * @param extendedSlots indices into {@link WoolColor#values()} of the colors pushed out, as the file's own key, e.g. {@code "012"}
-     * @return the times per {@link LeverBlock#solutionKey()}, or null when that board is not in the file
+     * @param slots indices into {@link WoolColor#values()} of the colors pushed out, as the file's own key, e.g. {@code "012"}
+     * @return null when the board is not in the file
      */
-    public static Map<String, List<Double>> bundledSolution(boolean optimizedPath, int identifier,
-                                                            String extendedSlots) {
-        return SOLUTIONS
-                .getOrDefault(String.valueOf(optimizedPath), Map.of())
-                .getOrDefault(String.valueOf(identifier), Map.of())
-                .get(extendedSlots);
+    public static Map<LeverBlock, List<Double>> solution(int tolerance, int identifier, String slots) {
+        for (int t = tolerance; t <= WaterReplanner.WIDEST; t++) {
+            Map<String, List<Double>> times = SOLUTIONS.getOrDefault("t" + t, Map.of()).getOrDefault(String.valueOf(identifier), Map.of()).get(slots);
+            if (times == null) continue;
+            Map<LeverBlock, List<Double>> out = new EnumMap<>(LeverBlock.class);
+            times.forEach((key, list) -> out.put(fromKey(key), new ArrayList<>(list)));
+            return out;
+        }
+        return null;
     }
 
-    /**
-     * The fastest bundled timings whose every timed click may be {@code tolerance} ticks early or late; null at the widest
-     * tolerance and for a board whose layout they were not worked out for. A step no faster than the next wider one is not
-     * in the file.
-     */
-    public static Map<String, List<Double>> fastSolution(int tolerance, int identifier, String extendedSlots) {
-        Map<String, List<Double>> times = null;
-        for (int t = tolerance; times == null && SOLUTIONS.containsKey("t" + t); t++) {
-            times = SOLUTIONS.get("t" + t).getOrDefault(String.valueOf(identifier), Map.of()).get(extendedSlots);
+    /** The same for a board on which the levers of {@code gates} (a bit each) stand open now: only those that do not stand as wanted are clicked before the water. */
+    static Map<LeverBlock, List<Double>> solution(int tolerance, int identifier, String slots, int gates) {
+        Map<LeverBlock, List<Double>> times = solution(tolerance, identifier, slots);
+        if (times == null) return null;
+        for (LeverBlock lever : LeverBlock.values()) {
+            if (lever == LeverBlock.WATER || ((gates ^ START_GATES[identifier]) & 1 << lever.ordinal()) == 0) continue;
+            List<Double> list = times.computeIfAbsent(lever, k -> new ArrayList<>());
+            if (!list.remove((Double) 0.0)) list.add(0, 0.0);
+            if (list.isEmpty()) times.remove(lever);
         }
         return times;
     }
 
-    /** What is shown on a board whose water cannot be read: the fastest set for the tolerance, else the one of the switch. */
-    static Map<String, List<Double>> solution(boolean optimizedPath, int tolerance, int identifier, String extendedSlots) {
-        Map<String, List<Double>> fast = fastSolution(tolerance, identifier, extendedSlots);
-        return fast != null ? fast : bundledSolution(optimizedPath, identifier, extendedSlots);
-    }
-
-    /** A set keyed by the lever enum rather than the file's strings; null for none. */
-    static Map<LeverBlock, List<Double>> byLever(Map<String, List<Double>> raw) {
-        if (raw == null) return null;
-        Map<LeverBlock, List<Double>> out = new EnumMap<>(LeverBlock.class);
-        for (Map.Entry<String, List<Double>> entry : raw.entrySet()) {
-            LeverBlock lever = fromKey(entry.getKey());
-            if (lever != null) {
-                out.put(lever, entry.getValue());
-            }
-        }
-        return out;
-    }
-
-    /** The solver's own click ORDER for one board: every remaining click, soonest first (the solver's own sort). */
-    public static List<Map.Entry<LeverBlock, Double>> bundledClickOrder(boolean optimizedPath, int tolerance, int identifier,
-                                                                       String extendedSlots) {
-        Map<LeverBlock, List<Double>> byLever = byLever(solution(optimizedPath, tolerance, identifier, extendedSlots));
-        if (byLever == null) return null;
+    /** The clicks of {@link #solution}, soonest first, in the solver's own order. */
+    public static List<Map.Entry<LeverBlock, Double>> clickOrder(int tolerance, int identifier, String slots) {
         List<Map.Entry<LeverBlock, Double>> flat = new ArrayList<>();
-        for (Map.Entry<LeverBlock, List<Double>> entry : byLever.entrySet()) {
-            for (double time : entry.getValue()) {
-                flat.add(Map.entry(entry.getKey(), time));
-            }
-        }
+        solution(tolerance, identifier, slots).forEach((lever, times) -> times.forEach(t -> flat.add(Map.entry(lever, t))));
         flat.sort(CLICK_ORDER);
         return flat;
     }

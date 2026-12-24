@@ -17,6 +17,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
  * wall clock pays the lead back (never down). "Real" hypixel.net is the address AND a non-local remote: the testkit's
  * loopback Grim server is labeled mc.hypixel.net and its transaction ids form a chain too, so they must never count.
  * <p>
+ * <b>Our own sim</b> ({@link #ownSim}) sends exactly one ping a server tick and nothing else, so it is trusted at once and
+ * every ping counts, however late or bunched it comes. A paused sim ticks nothing: no trust, so the pause is no lag.
+ * <p>
  * <b>Any other server</b> is trusted only after two 20-client-tick windows in a row in which at least
  * {@link #TRUST_TICKS_WITH_PING} ticks saw a ping and no more than {@link #MAX_WINDOW_PINGS} came in all (Grim's ~15
  * transactions a second fail it), loses it after two failing windows, and for the rest of the world once its pings run
@@ -58,6 +61,7 @@ public final class PerTickServerClock {
     private static boolean registered;
     private static boolean hypixel;
     private static Boolean forcedHypixel;
+    private static java.util.function.BooleanSupplier ownSim = () -> false;
     private static Object lastLevel;
     private static long lastGameTime;
     private static int windowTicks;
@@ -120,6 +124,9 @@ public final class PerTickServerClock {
                 delta = 1L; // a new world's game time says nothing about the old one's
             }
             lastGameTime = gameTime;
+            if (trusted && client.isPaused()) {
+                pause();
+            }
             // A wild jump (a /time command) counts as one tick, a correction BACKWARDS as none.
             onClientTick(Math.abs(delta) > 100L ? 1L : Math.max(0L, delta));
         }));
@@ -146,6 +153,18 @@ public final class PerTickServerClock {
 
     private static synchronized void setHypixel(boolean on) {
         hypixel = on;
+    }
+
+    /** The sim's own check whether this game is in a sim world it runs itself; never true on a server. */
+    public static void ownSim(java.util.function.BooleanSupplier check) { ownSim = check; }
+
+    private static void pause() {
+        synchronized (PerTickServerClock.class) {
+            trusted = false;
+            goodWindows = 0;
+            trustChanges++;
+        }
+        StallLag.onTick(); // untrusted: the next counted tick starts a new gap
     }
 
     /** Testkit: act as the real hypixel.net (true), not (false), or by the connection (null). While true every ping is
@@ -194,12 +213,13 @@ public final class PerTickServerClock {
             pingsThisTick++;
             offChain = hypixel && !inChain;
             double since = since(nanos);
-            if (hypixel) {
+            boolean sim = !hypixel && ownSim.getAsBoolean();
+            if (hypixel || sim) {
                 if (!trusted) {
                     trusted = true;
                     trustChanges++;
                 }
-                advanced = inChain && withinWall(since);
+                advanced = sim || inChain && withinWall(since);
             } else {
                 checkPace(since);
                 advanced = trusted && withinWall(since);
@@ -430,7 +450,7 @@ public final class PerTickServerClock {
         pingsThisTick = 0;
         if (++windowTicks >= WINDOW_TICKS) {
             lastWindowPings = windowPings;
-            if (!hypixel) {
+            if (!hypixel && !ownSim.getAsBoolean()) {
                 judgeWindow();
             }
             windowPings = 0;
@@ -472,6 +492,7 @@ public final class PerTickServerClock {
     public static synchronized String auditState() {
         return String.format(java.util.Locale.ROOT, "%s, %s, wall credit %.1f, %d pings", trusted ? "trusted" : "untrusted",
                 hypixel ? (offChain ? "hypixel.net chain (last ping off it)" : "hypixel.net chain")
+                        : ownSim.getAsBoolean() ? "our own sim"
                         : notPerTick ? "pace rule (not a per-tick pinger)" : "pace rule", 0.0 - wallExcess + 0.0, rawPings);
     }
 

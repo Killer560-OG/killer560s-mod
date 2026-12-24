@@ -24,7 +24,8 @@
      "Auto Trap: a New Trap route of your own now runs from the pit straight out of the door at full speed instead of stopping in the pit and again on its last path node, one to two seconds a visit. The bundled walks out of the pit are a few ticks faster and start from wherever you land.",
      "Auto Routes: an etherwarp right behind a chest or lever goes one tick sooner wherever its landing can be hit standing and crouched, because Secret Aura clicks with another item. Secret counts now follow Hypixel's: an item that came out of a chest you opened is never a secret of its own, so Auto Secret no longer leaves a chest behind, and a room's count on the Dungeon Map no longer dips for a moment. Dungeons Autopilot goes back at once for a secret it missed, also when it took another one just before.",
      "Auto i4 and Auto Stun Goldor let go of the bow again when Minecraft's Use Item control is set to Toggle.",
-     "The dungeon map reads which way a room faces the tick its corner loads instead of up to a second later, so Dungeons Autopilot no longer waits for it."
+     "The dungeon map reads which way a room faces the tick its corner loads instead of up to a second later, so Dungeons Autopilot no longer waits for it.",
+     "Water Board Solver: every board has its lever times ready the moment it is read again. More than half of the boards made you wait about 3 seconds for a search first, and could be solved again halfway because the mod's idea of how the water runs was off. The times of all boards are new, worked out with the water rules Hypixel's boards run by, and most are 1 to 7 seconds shorter. When lag makes a lever click reach the server too late, new clicks now come at once while the water still runs, at any Timing Precision and for a second late click in a row too. The Dungeon Sim's Water Board runs by the same water, and the sim's timers stay exact on a busy PC."
     ]
    }
   ]

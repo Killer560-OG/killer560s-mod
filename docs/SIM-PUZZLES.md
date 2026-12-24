@@ -130,14 +130,13 @@ Part of the sim docs: [SIM.md](SIM.md).
   The capture is one frozen frame with every color retracted; Hypixel moves blocks by `setblock`, so the sim drives the
   visible parts with its own rules. A sealed column at `(15, 59..62, 4)` (source `(15, 62, 3)`) just runs and is never
   touched.
-- **Three of five colors must be out or the solver sits out.** `WaterSolverFeature.scan` wants exactly three extended plus
-  a matching identifier. `SimWaterPuzzle.bindAt` picks a board `water-solutions.json` contains (`"012"` first), pushes
-  those three out, and drives `WaterSolverFeature.bundledClickOrder` for that board - reading his **Optimized Path** and Timing Precision
-  setting, which switches the whole sequence.
-- **The bundled data kills "one click opens one color"**: true for 6 of 80 boards; click counts run 1 to 10 against always
-  3 colors, and 12 of 80 flip the back lever a second time. The sim spreads the three colors over the timed clicks,
-  nearest the entrance first, and treats a later `water` entry as a timed click that also toggles the flow (the sim's own
-  choice, written in `SimWaterPuzzle`'s class doc).
+- **Three of five colors must be out.** The capture has every color retracted, so `SimWaterPuzzle.arm` pushes three out,
+  "012" unless a test forces others. The practice arena (`/simpuzzle water`) has no water: its doors open once the
+  solver's clicks for that board (`WaterBoards.clickOrder`) are made on time.
+- **The water is Hypixel's, not vanilla's.** `runWater` steps a `WaterFlowModel` of the plane in each server tick and
+  writes each changed cell with its level and no block update; `SimStaticWater` holds the vanilla ticks. The solver plans
+  with the same model, so the sim cannot show that model wrong: that takes his real boards (testkit
+  `water-1223-*.txt`, recorded packets).
 - **The gates are the back wall.** Twenty-seven sticky pistons at relative `z=28` each push an ore block naming the slot's
   owner (`coal_block` COAL, `terracotta` CLAY - the solution file says `hardened_clay` - and so on); retracted the ore is at
   `z=27`, extended it is pushed to `z=26`. Counts: coal 4, gold 3, quartz 5, diamond 6, emerald 4, clay 4, plus one
@@ -146,10 +145,9 @@ Part of the sim docs: [SIM.md](SIM.md).
 - **The back lever is the lapis slot.** The top water (sources `(15, 91|95, 20)`, channel along y 89 to z 26, fall at
   `x 14..16, y 82..88, z 26`) always runs and rests on the `lapis_block` at `(15, 82, 26)`, pushed by a sticky piston at
   `(15, 82, 28)` with a redstone block behind it. Pulling it drops the water down the one-wide shaft x 15, y 78..81 into
-  the maze plane (z 26, front glass z 25). Slot moves write the maze-plane cell with `UPDATE_ALL` (water flows or drains)
-  and everything else with no updates; each slot's power block (relative z 29: redstone out, polished andesite in) moves
-  with it. No piston is under another, so nothing is quasi-powered. **The puzzle cannot fail**; an off-script click is
-  named in chat. Water leaving the maze's five bottom gaps spreads on the floor at y 59 - not measured in game.
+  the maze plane (z 26, front glass z 25). Slot moves write with no updates; each slot's power block (relative z 29:
+  redstone out, polished andesite in) moves with it. No piston is under another, so nothing is quasi-powered. **The puzzle
+  cannot fail.**
 - **Whole color layers.** The bottom path is a walkway under the glass: stairs at z 9..11 down to y 56, walkway x 14..16 to
   an end wall at z 24, each color owning one layer at its z (red 15 .. purple 19). A layer has FIVE sticky pistons: up
   under the middle at (15, 54, z) and inward at (12, 56|57, z) and (18, 56|57, z) with wool at (13|17, 56|57, z). The middle push lands in
@@ -161,11 +159,10 @@ Part of the sim docs: [SIM.md](SIM.md).
   Secret Aura opens it through the glass (server reach has no line-of-sight check). It stands from arm time and is
   LOCKED until the board is complete, as Hypixel's is (waterboard-chest-timed-click-1126): a use before then answers
   "That chest is locked!" and fails; a reset puts it back locked, `forget` drops it; `isRewardChestOpened` on the server.
-- **Water takes time.** A timed lever's layer moves `WATER_TRAVEL_TICKS` (30) after the click, not at once (his logger
-  sessions: the last gate pulled back 25-53 ticks after the last lever), so the board is complete, and the chest
-  unlocked, only when the last layer is down. Testkit 93-solve-waterboard-chest-gate / -retry time the chest click by it. Testkit 93-solve-waterboard checks all of it through
-  `PuzzleCoords` (old jar fails at the start, "0,0,1,1,1").
-- Water stands still outside the Water Board: see [SIM-SERVER.md](SIM-SERVER.md).
+- **The chest unlocks with the last door**, not with the last click: it is up to nine seconds later. Testkit
+  93-solve-waterboard-chest-gate / -retry time the chest click by it, and 93-solve-waterboard checks the room through
+  `PuzzleCoords`.
+- Vanilla water stands still in the sim: see [SIM-SERVER.md](SIM-SERVER.md).
 
 ## Boulder
 

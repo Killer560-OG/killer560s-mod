@@ -420,8 +420,12 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 - **Timed puzzle clicks run on the SERVER clock** (waterboard-fail-1129, his 26.3 run 11-29 22:25, board 1 / 014): a
   1.85 s Hypixel stall between two Water Board levers paused the water while the solver's client-tick countdown ran on,
   so the last two levers went ~37 water ticks early and the board never finished. The solver now counts
-  `PerTickServerClock` ticks (a `Step` in its tick wrapper), and so does the sim's judge. In the client gametest the
-  integrated server runs in lockstep, so a server sleep stalls nothing: `PerTickServerClock.holdForTest` is the stall.
+  `PerTickServerClock` ticks (a `Step` in its tick wrapper). In the client gametest the integrated server runs in
+  lockstep, so a server sleep stalls nothing: `PerTickServerClock.holdForTest` is the stall.
+- **The sim's water runs in the server's own tick** (water-secondloss-1223-b, 2026-12-24): stepped by the client's count of
+  pings it came a round trip behind that count, so with 300 ms of latency on a busy PC the water the solver read was off
+  its clock by several ticks (`93-solve-waterboard-lag1222`: 2 of 12 looks at the water model missed). Anything of the sim
+  that a client times by the server's ticks has to happen in those ticks.
 - **A piston cell mid-move is `moving_piston`, not air**: the Water Board wool read counted it as out. It waits now.
 - **Hypixel can leave a dead blaze's name tag up for 23-26 ticks** (5 of 42 kills on 2026-11-30; normally 3-6). Reading
   "stand removed" as the kill drew 2-3 shots at a dead blaze and a "trying another spot" warp each time (216 ticks, 29
@@ -465,50 +469,67 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 - **Blaze walk reposition (blazewalk-1204): a "walk" that only stands him up from his sneak misses.** The shot is judged from the standing eye (1.62), but the server still has the sneaking eye (1.27) the tick the sneak release goes out, so the arrow flew from another height and missed (sim: blaze 3 twice). `AutoBlaze.walkToShot` returns false when the standing eye already sees the blaze; a real walk has moved him at least a tick after the release, and the shot is judged again from where he stands when it ends.
 - Auto Quiz pressed 7-16 ticks after he entered the room (quiz-fast-click-1129, his 11-29 run): it waited for the answer holograms (an ArmorStand named with the circled c within 20 blocks), a gate from the original QUOI port with no measured Hypixel reason; the pillar is already known from the clay origin, rotation and chat. The gate is gone: the press goes the first tick in reach (the body turn costs one tick). Question 1 entering 75 ticks after it opened was the Autopilot taking its deliberate least-late Quiz-gap route (Old Trap, 84 late) instead of standing 46 ticks (quiz-early-1126); unchanged. Testkit 1129-sim-quiz-fast-click (holograms removed, press within 2 ticks of entry; fails on origin), 1129-same-quizpress-*. Case traps (11-30): Answer Delay defaults to 250 ms (set 0 to measure the press itself); a test TELEPORT into the room starts ActionGate's 6-tick settle and reads as a late press, so the case walks in; his queued attack makes TurnFirst give a turn back and ActionGate hold the press, so a turn-first press needs two free ticks between his clicks (a dig every 2nd tick holds it for good, by design for every aura; the dig case clicks every 3rd tick).
 
-- Water Board failed three runs in a row on the same clicks (acruns-1205, 12-05, board 2 / wool 234, standard set, no stalls or lag in the log): a bundled entry can be wrong on Hypixel with nothing the mod can see. A failed board now retries once with the other bundled set (`WaterSolverFeature.trySecondSet`, log "trying the ... set"); the sim follows through `WaterSolverFeature.optimized()`, rebuilt in `SimWaterPuzzle.restart`. Whether the other set is right for 2/234 is unproven; the sim has no water physics. Testkit 93-solve-waterboard-otherset1205.
+- Water Board failed three runs in a row on the same clicks (acruns-1205, 12-05, board 2 / wool 234, no stalls or lag in the log): the clicks
+  bundled then left one lever 2 ticks of room, and Auto Water Board comes 0 to 4 ticks late. Every set has the room of its step now (below).
 - A warp held because no look lands on its block (`RouteExecutor.aimHoldTicks`) stood 10 s in the Pit until Route Stall (acruns-1205); Auto Secret now ends the route after 60 ticks of it. The real cause (a go-back etherwarp node whose spot the planner cannot land on) is not fixed.
 
+- **Hypixel's Water Board runs by vanilla 1.8.9's water rules, not by today's** (water-slowdown-1223, his "our waterboard solutions ... have
+  slowed down a dramatic amount"). `WaterFlowModel` is those rules: a cell runs 5 ticks after something beside it changed, an ore needs 2 more to
+  be out of the way, water looks for the nearest drop four cells to each side, and the server's random ticks now and then run a flowing cell early (the
+  only thing no plan can know). Checked on 64 boards of his logs, which hold every change of the water plane by server tick: 94 percent
+  of 29,108 reads exact, against 64 to 69 with today's rules. With those the solver had turned down the bundled clicks of 22 of the 40 boards since
+  12-14 (`7b583324c9` shows them only when the model finishes with them) and searched for 3 s with nothing to click, and on board 1 wool 124 it
+  called its own right plan wrong twice. **The gates of one lever move in the order of world x, then y, then z, whichever way the room is
+  turned**, and the water beside them runs in that order: a set can finish in three rotations and not in the fourth, so each is checked in all four.
+  The sim runs the same model (`SimWaterPuzzle.runWater`) and so can never show it wrong; only recordings of Hypixel can (testkit
+  1223-logic-water-boards, whose `water-1223-boards.txt` also has Hypixel's four mazes; each maze carries its own marker, the face of a gate that is in).
+- A read shows the water, not which cells still have to run, and two flows that meet go by who runs first. `WaterPlane.take` keeps each cell's next
+  run by going through the cells that were due in the server's own order: water due later in the same tick is not told again, and what a cell did
+  counts from the tick it was due, not from the one it was seen in. Before that a third of the boards restored from a read ran another way within 40
+  ticks. A model check in game that is off now and then comes from there or from a client that stood still, not from the water rules; the exact
+  check is in 1223-logic-water-boards ("boards restored from a read").
+- **Every Water Board has bundled clicks at every Timing Precision step** (`t8` to `t0` in water-solutions.json; a step no faster than the wider one
+  is not in the file). Worked out offline on the four mazes with the solver's own classes: each set finishes in all four rotations with each of its
+  timed clicks, all of them or every other one off by up to the step, and with nearly all random mixes. The scan runs the model once (well under
+  a millisecond) and shows them at once when the board finishes with them, with one more click first for each lever that stands the other way than the
+  maze starts. Only a board they do not finish (water still in it, a maze no one has seen) is solved live: the first plan shows after
+  0.4 s, and a second search of 2.5 s runs while he sets the levers of that one, its plan taken only when it is 10 ticks faster. Room for late clicks costs
+  time: the sets take 229 ticks on average at 8 ticks (levers before the water counted), 220 at 4, 207 at 0. Water is not monotone: a plan that works
+  8 ticks off can fail at 5, so a set has to finish at every smaller shift as well. And a board that finishes with a click a few ticks late can finish
+  50 to 100 ticks later than planned: Auto Water's timed clicks land 0 to 4 ticks late, so a set is chosen by its mean time with clicks that late, not by
+  its time with every click on the tick.
 - Water Board never resets (water-good-recovery-1214, his rule: "you can never reset a board every time you just resolve"). One
-  planner (`WaterReplanner.plan`) makes the first clicks and every re-solve from the live board: doors shut now, gates as
+  planner (`WaterReplanner.plan`) makes every re-solve from the live board: doors shut now, gates as
   they stand, water where it is. It looks first for plans whose timed clicks may each be 4+ ticks off (tiers 8/6/4/2) and
   gives a tighter whole plan before none. The answer is always a whole plan or `NONE`, which is searched again at once and
   longer: there is no wait-for-the-water state, no single step and no untimed mode. That mode (three missed times on one
   board) was why he got one click per settle: every later search on running water returned at once ("search 0 clicks, done
   in -1 ticks"). What finds a plan in 0.4 s from any water: `clicksLeft`, a table of what each lever does to the doors once
   the water has settled, from every setting of the levers (896 runs of the model, 5 to 17 ms), gives the clicks left from
-  every state, and partial plans go by that instead of by doors still shut (all 61 logged boards whole, 48 of them at the
-  widest margin; the plain beam missed 4). Also needed: the lever-setting prefixes whenever the water lever is shut, also
-  while it still drains; no pruning by a plan a person cannot click (one tick-perfect find pruned every other plan); the
+  every state, and partial plans go by that instead of by doors still shut. Also needed: the lever-setting prefixes whenever the water lever is
+  shut, also while it still drains; no pruning by a plan a person cannot click (one tick-perfect find pruned every other plan); the
   first click centered no earlier than the lead; a stale check that stops a search when a click starts the next one (one
   planner thread); and no later click times tried once the water is at rest. When the clicks were all made and no door moved,
   the same board gives the same plan again: `fresh` shuts the water and lets it in anew. A gate moves when the server has the
-  click, which on a slow connection or a server that lags is long after it: a gate that moves ends the 20-tick check of the
-  water model and throws away a plan searched from before it moved (counting 4 ticks from the click instead called every plan
-  wrong at 250 ms). Never add a click-back path.
+  click, which on a slow connection or a server that lags is long after it: a gate that moves throws away a plan searched from before it moved.
+  Never add a click-back path.
   His Replan Reaction Time is part of the lead (search time + 1 tick + the setting), so the planner runs the water that far
   on before its first click; a search that ends too late for it is thrown away and run again 5 ticks further on. Auto Water
   Board keeps 15 ticks whatever the slider says (`PuzzleHooks.autoWater`).
-  Timing Precision (water-precision-slider-1222) is the ticks T a timed click may be off, 8 (as before) to 0. Under 8 the
+  Timing Precision (water-precision-slider-1222) is the ticks T a timed click may be off, 8 to 0. Under 8 the
   walk between levers is counted quicker too, and `polish` anneals the beam's plan, because a beam cannot trade the time of
   one click against the ones after it. `centered` moves the first timed click to as little as 1 tick after the one before it
-  at 8 (left as it was, so the usual solutions stay the same); under 8 it leaves that walk its time as well. Water is not monotone: a plan that works 8 ticks off can fail at 5, and one that
-  survives every shift of one click, all, or alternating clicks still failed up to 26% of random mixes, so a plan has to
-  finish at every smaller shift and 100 random mixes as well (a fragile one is kept only when it is over 10 ticks faster).
-  Boards 0 and 3 come from a table worked out offline (`t7` to `t0` in water-solutions.json, 3000 random mixes each; a step
-  no faster than the wider one is not in the file, and none is slower than the usual solution); boards 1 and 2, whose
-  geometry is not in the repo, are solved live, with the widest search beside the tighter one on a thread of its own
-  (`orBetter`): alone, 7 of 160 tighter searches of 2.5 s ended 1 to 3 s slower than the widest one's plan.
+  at 8; under 8 it leaves that walk its time as well.
   The way of a click to the server and back counts at these steps: `gateLag`,
   measured from a click to its gate moving, is taken off every shown time of a plan for running water. A click on time here
-  can still reach the server a tick or two too late for a step under 8, and nothing showed it until the water had settled,
-  5 to 10 s on: `lost` looks every 5 ticks whether the clicks left finish the board from the live read, and five looks in a
+  can still reach the server too late, and nothing showed it until the water had settled,
+  5 to 10 s on: `lost` looks every 5 ticks, at every step, whether the clicks left finish the board from the live read, and five looks in a
   row that say no have it solved again while the water runs. One look is not enough: a read can be a tick old, and an outlet
-  that just got wet has a door still to move (`steady`); without both, 20 to 40 of 100 good flows were called lost. A second
-  time with the same doors shut waits for the water to settle, or doors that do not follow the water would have the board
-  solved again without end. A gate cell that
-  fills with water is ticked 5 ticks later like any other cell, not 4 like one whose gate has moved (`byGate`). Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
-  order and is mirrored in x (rel x = 30 - x); with that, 17 of the 20 bundled board-0 entries finish under the
-  entry-toggle door rule. Only board 0 has geometry in the repo; boards 1-3 are solved from the live read and were never
-  checked offline. The sim calls the board solved the moment all doors are open, so a case must also read the doors 10 s later.
+  that just got wet has a door still to move (`steady`); 7 of 2,974 single looks at boards he finished say no, never five in a row. With the
+  same doors shut as the last time they look again once he has made one of the new clicks (water-secondloss-1223). Doors that
+  do not follow the water would have the board solved again without end, so the water has to settle first once it has come to
+  an outlet with no door moving (`outletWetAt`), and after three such plans in a row. The sim capture `rooms/Water_Board.json` decodes in y,x,z
+  order and is mirrored in x (rel x = 30 - x); it is board 0. The sim calls the board solved the moment all doors are open, so a case must also read
+  the doors 10 s later.
 - Auto SS Timer Target has a floor (autoss-overshoot-1215): the completion line's split time counts from Goldor's line, and in the sim's S1 fight with a 3-click skip and Rotate the device itself takes about 8.0 s of that (first start click 0.68 s after the line, burst plus first show 1.85 s, shows 2.1 and 2.5 s, completion 6 ticks after the last press), so 8.1 s came out 9.46-9.49 s with every click already scheduled at the 50 ms minimum. A target under the floor is not a miss: the done message says it was out of reach. Rotate hops cost 245-354 ms because the next turn began only after the last click's server confirmation; when the plan has no time to spare the turn now starts at the click (`rotatePreAim`: camera only, the fire still waits for `tickRotateClick`). Testkit 1215-sim-ss-target-fight.
 - Auto Ice Fill hops ahead of its landings only by a setting (icefill-chain-1127pm, killer560 2026-11-27: "ice fill depends on the setting"): `AutoIceFill.chainsHops` is true only with Zero Ping Etherwarp on and its Works For Auto Puzzles switch on. A hop was always aimed from its own path point, so chaining is just not waiting for the landing: Ice Fill Delay still spaces the hops, a section's first tile and Adaptive still wait for the server, at most four hops are out, and none goes ahead while `ServerLag` reports a stall. The risk stays the one icefillbugs-1118 fixed: two uses handled in one server tick are a two-tile move and Hypixel breaks the section, which is why the default (switch off) still waits for every landing. Testkit 93-solve-icefill-1127-chain / -chain-off.

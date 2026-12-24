@@ -7,16 +7,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.LavaFluid;
-import net.minecraft.world.level.material.WaterFluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Holds sim water still outside the Water Board, and all sim lava - see {@link SimStaticWater}.
- * {@code FlowingFluid.tick} is the scheduled fluid tick; {@code WaterFluid} does not override it.
+ * Holds all sim water and lava still - see {@link SimStaticWater}. {@code FlowingFluid.tick} is the scheduled fluid tick, which neither overrides.
  */
 @Mixin(FlowingFluid.class)
 public abstract class SimStaticWaterMixin {
@@ -26,10 +23,6 @@ public abstract class SimStaticWaterMixin {
             at = @At("HEAD"), cancellable = true)
     private void killer560smod$staticSimWater(ServerLevel level, BlockPos pos, BlockState blockState,
                                               FluidState fluidState, CallbackInfo ci) {
-        Object self = this;
-        if (self instanceof WaterFluid ? SimStaticWater.shouldFreeze(level, pos)
-                : self instanceof LavaFluid && SimStaticWater.holdsStill(level)) {
-            ci.cancel();
-        }
+        if (SimStaticWater.holdsStill(level)) ci.cancel();
     }
 }
