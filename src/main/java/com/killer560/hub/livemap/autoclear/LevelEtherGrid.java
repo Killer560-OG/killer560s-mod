@@ -421,8 +421,16 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return false;
     }
 
+    /** Goes up with every block and chunk the server changes (client thread). */
+    private static int changes;
+
+    public static int changes() {
+        return changes;
+    }
+
     /** A block changed: forget its section. Called on the client thread after vanilla has applied it. */
     public static void invalidate(BlockPos pos, BlockState state) {
+        changes++;
         if (state.is(net.minecraft.world.level.block.Blocks.BARRIER)) {
             if (GATE.size() >= GATE_MAX) {
                 GATE.clear();
@@ -449,6 +457,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
 
     /** A chunk was resent or forgotten: forget every section of the column. */
     public static void invalidateColumn(int chunkX, int chunkZ) {
+        changes++;
         if (watch != null && Math.abs((chunkX << 4) + 8 - watch.getX()) <= 40 && Math.abs((chunkZ << 4) + 8 - watch.getZ()) <= 40) {
             watchHits++;
         }

@@ -1541,7 +1541,7 @@ final class AutoBlaze {
                     continue;
                 }
                 Vec3 eye = new Vec3(via.getX() + 0.5, via.getY() + 1 + AutoPuzzleUtil.EYE_SNEAKING, via.getZ() + 0.5);
-                if (com.killer560.hub.livemap.autoclear.TeleportUtils.getEtherwarpDirection(eye, far, 57.0, false) != null
+                if (com.killer560.hub.livemap.autoclear.TeleportUtils.oneHop(eye, far, 57.0)
                         && AutoPuzzleUtil.etherwarpAim(client.level, player, via) != null) {
                     return via;
                 }

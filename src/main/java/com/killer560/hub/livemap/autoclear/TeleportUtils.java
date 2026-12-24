@@ -182,15 +182,7 @@ public final class TeleportUtils {
      * blocks) and refused unless that ray lands on {@code to}. The edge points remain as a last resort, under the same check.
      */
     public static Rotation getEtherwarpDirection(Vec3 from, BlockPos to, double dist) {
-        return getEtherwarpDirection(from, to, dist, true);
-    }
-
-    /** The same, with {@code thorough == false} trying only the face-center {@link #AIM_POINTS} (18 rays instead of 48), for pairs the path smoother asks about that are mostly not visible. */
-    public static Rotation getEtherwarpDirection(Vec3 from, BlockPos to, double dist, boolean thorough) {
-        double cx = to.getX() + 0.5 - from.x;
-        double cy = to.getY() + 0.5 - from.y;
-        double cz = to.getZ() + 0.5 - from.z;
-        if (cx * cx + cy * cy + cz * cz > (dist + 1) * (dist + 1)) {
+        if (pastHop(from, to, dist)) {
             return null;
         }
         // FIRM FIRST: an aim that lands for its exact float yaw and pitch can still be a coin toss, since a line to a point
@@ -198,21 +190,10 @@ public final class TeleportUtils {
         // bits off, breaks the tie the other way. So an aim that lands for every look within EtherSearch.AIM_MARGIN
         // (holds()) is taken first; only when there is none does the first exact landing go.
         Rotation fragile = null;
-        for (double[][] set : thorough ? new double[][][]{AIM_POINTS, FIRM_POINTS, VISIBLE_OFFSETS}
-                : new double[][][]{AIM_POINTS, FIRM_POINTS}) {
-            if (set == FIRM_POINTS && fragile == null && !thorough) {
-                break;   // nothing on the face points lands: the block is out of sight, and the path smoother asks often
-            }
+        for (double[][] set : new double[][][]{AIM_POINTS, FIRM_POINTS, VISIBLE_OFFSETS}) {
             for (double[] o : set) {
-                double tx = to.getX() + o[0];
-                double ty = to.getY() + o[1];
-                double tz = to.getZ() + o[2];
-                RaycastResult hit = traverseVoxels(from.x, from.y, from.z, tx, ty, tz, true);
-                if (!to.equals(hit.pos())) {
-                    continue;
-                }
-                Rotation r = getDirection(from, new Vec3(tx, ty, tz));
-                if (!landsOn(from, r.yaw(), r.pitch(), dist, to)) {
+                Rotation r = aimAt(from, to, o, dist);
+                if (r == null) {
                     continue;
                 }
                 if (holdsOn(from, r.yaw(), r.pitch(), dist, to)) {
@@ -232,6 +213,35 @@ public final class TeleportUtils {
             fragileAims++;
         }
         return fragile;
+    }
+
+    /**
+     * Whether one etherwarp from {@code from} lands on {@code to} at one of its face-center {@link #AIM_POINTS}: the yes or
+     * no for many blocks, most of them out of sight, without working out which aim holds.
+     */
+    public static boolean oneHop(Vec3 from, BlockPos to, double dist) {
+        if (!pastHop(from, to, dist)) {
+            for (double[] o : AIM_POINTS) {
+                if (aimAt(from, to, o, dist) != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean pastHop(Vec3 from, BlockPos to, double dist) {
+        return Vec3.atCenterOf(to).distanceToSqr(from) > (dist + 1) * (dist + 1);
+    }
+
+    /** The look from {@code from} at the point {@code o} of {@code to}, when that hop lands on it; else null. */
+    private static Rotation aimAt(Vec3 from, BlockPos to, double[] o, double dist) {
+        Vec3 at = new Vec3(to.getX() + o[0], to.getY() + o[1], to.getZ() + o[2]);
+        if (!to.equals(traverseVoxels(from.x, from.y, from.z, at.x, at.y, at.z, true).pos())) {
+            return null;
+        }
+        Rotation r = getDirection(from, at);
+        return landsOn(from, r.yaw(), r.pitch(), dist, to) ? r : null;
     }
 
     /** The planner's exhaustive firm aim ({@link EtherSearch#aimExact}) from {@code from} onto {@code to}, or null. Costly; for a run-time aim that found nothing on the sample points. */

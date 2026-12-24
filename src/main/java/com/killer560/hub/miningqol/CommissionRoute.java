@@ -465,7 +465,7 @@ public final class CommissionRoute {
                     if (ground == null) continue;
                     Vec3 eye = stand.add(0, TeleportUtils.SNEAK_EYE, 0);
                     if (Vec3.atCenterOf(ground).distanceTo(eye) > ETHERWARP_RANGE
-                            || TeleportUtils.getEtherwarpDirection(eye, ground, ETHERWARP_RANGE, false) == null) {
+                            || !TeleportUtils.oneHop(eye, ground, ETHERWARP_RANGE)) {
                         continue;
                     }
                     s.relax(u, j, ETHER_COST, true, ground,

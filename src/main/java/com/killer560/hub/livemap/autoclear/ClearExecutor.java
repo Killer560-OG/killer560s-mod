@@ -819,15 +819,14 @@ public final class ClearExecutor {
                     offPath("the plan was impossible (" + impossible + ")", complete);
                     return;
                 }
-                if (gate == null && endsOffGoal(list.get(list.size() - 1), to, tileIdx)) {
+                BlockPos land = landing(list.get(list.size() - 1));
+                if (gate == null && endsOffGoal(land, to, tileIdx)) {
                     planGoalAgain();
                     return;
                 }
-                EtherwarpPathfinder.Node last = result.get(result.size() - 1);
-                BlockPos near = BlockPos.containing(last.x, last.y, last.z).below();   // the stand block under the landing
-                if (goalNearVeto != null && !near.equals(to) && goalNearVeto.test(near)) {
+                if (goalNearVeto != null && land != null && !land.equals(to) && goalNearVeto.test(land)) {
                     LOGGER.info("[Path] refused a plan of {} warp(s) to {}: it ends near it on {}, which the caller refuses",
-                            list.size(), to.toShortString(), near.toShortString());
+                            list.size(), to.toShortString(), land.toShortString());
                     lastPathFailed = true;
                     failSeq++;
                     goalTo = null;
@@ -861,23 +860,25 @@ public final class ClearExecutor {
         });
     }
 
-    /**
-     * The last warp of a plan just searched, cast in the world as it is now, ends off its goal (a block came into its line
-     * during the search; "arrived" only checks the server agreed with the cast). Plans again once per goal, so a planner
-     * fallback that always ends further off still flies.
-     */
-    private static boolean endsOffGoal(ClearNode last, BlockPos to, int tileIdx) {
-        if (heldReplans > 0) {
-            return false;
-        }
+    /** The block {@code hop} lands on, cast in the world as it is now, or null (a hop's own position is where it starts). */
+    private static BlockPos landing(ClearNode hop) {
         TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(
-                new Vec3(last.pos.x, last.pos.y + TeleportUtils.eyeHeight(true), last.pos.z), last.yaw, last.pitch, 61.0);
-        if (!hit.succeeded() || hit.pos() == null || !EtherwarpPathfinder.missesGoal(hit.pos(), to, tileIdx)) {
+                new Vec3(hop.pos.x, hop.pos.y + TeleportUtils.eyeHeight(true), hop.pos.z), hop.yaw, hop.pitch, 61.0);
+        return hit.succeeded() ? hit.pos() : null;
+    }
+
+    /**
+     * The last warp of a plan just searched lands ({@code land}) off its goal (a block came into its line during the search;
+     * "arrived" only checks the server agreed with the cast). Plans again once per goal, so a planner fallback that always
+     * ends further off still flies.
+     */
+    private static boolean endsOffGoal(BlockPos land, BlockPos to, int tileIdx) {
+        if (heldReplans > 0 || land == null || !EtherwarpPathfinder.missesGoal(land, to, tileIdx)) {
             return false;
         }
         heldReplans++;
         LOGGER.info("[Path] the plan's last warp now ends on {}, not at its goal {} (the world changed while it was"
-                + " searched) - planning again", hit.pos().toShortString(), to.toShortString());
+                + " searched) - planning again", land.toShortString(), to.toShortString());
         return true;
     }
 

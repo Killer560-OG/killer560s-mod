@@ -58,6 +58,9 @@ final class LocalPlanner {
         planHeight = height;
         int maxUp = Math.max(1, (int) Math.floor(jumpHeight - 0.05));
         planJump = jumpHeight;
+        if (!anyInBox(start, goals, exact ? 0 : 1, Math.max(MAX_FALL, maxUp))) {
+            return List.of();   // the search would walk every cell of the box for nothing
+        }
         PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
         Map<Long, Double> cost = new HashMap<>();
         Map<Long, Long> parent = new HashMap<>();
@@ -87,6 +90,17 @@ final class LocalPlanner {
             }
         }
         return List.of();
+    }
+
+    /** Whether a cell the search may reach (a drop or a step up can leave the box by {@code dy}) is within {@code near} of a goal. */
+    private static boolean anyInBox(BlockPos start, List<BlockPos> goals, int near, int dy) {
+        for (BlockPos g : goals) {
+            if (Math.max(Math.abs(g.getX() - start.getX()), Math.abs(g.getZ() - start.getZ())) <= planRadius + near
+                    && Math.abs(g.getY() - start.getY()) <= planHeight + dy + near) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private record Move(BlockPos to, double cost) {

@@ -10,6 +10,7 @@ import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.WarpPace;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
+import com.killer560.hub.livemap.autoclear.LevelEtherGrid;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.mobesp.GhostMobs;
 import com.killer560.hub.mobesp.MobEspFeature;
@@ -992,6 +993,7 @@ public final class AutoClearFeature {
         coverSpots = List.of();
         coverMobs = List.of();
         coverGen++;
+        oneWarpFrom = null;
         refined = null;
         resetRoomTargets(List.of());
         planKey = Long.MIN_VALUE;
@@ -5886,14 +5888,13 @@ public final class AutoClearFeature {
 
     /**
      * Warps an etherwarp trip from {@code feet} onto {@code stand} needs: one when a sneaking look from here lands on it
-     * ({@link TeleportUtils#getEtherwarpDirection}, its face points only - the cheap check), else at least two, and one more
-     * for every further hop range of straight distance.
+     * ({@link TeleportUtils#oneHop}), else at least two, and one more for every further hop range of straight distance.
      */
     static int warpsTo(Vec3 feet, BlockPos stand) {
         Vec3 eye = feet.add(0, TeleportUtils.eyeHeight(true), 0);
         double hop = Math.max(1.0, ClearExecutor.hopRange());
         double d = eye.distanceTo(Vec3.atCenterOf(stand));
-        if (d <= hop + 1.0 && TeleportUtils.getEtherwarpDirection(eye, stand, hop + 1.0, false) != null) {
+        if (d <= hop + 1.0 && TeleportUtils.oneHop(eye, stand, hop + 1.0)) {
             return 1;
         }
         return Math.max(2, (int) Math.ceil(d / hop) + 1);
@@ -7826,7 +7827,7 @@ public final class AutoClearFeature {
      */
     private static BlockPos preferOneWarp(Minecraft client, Vec3 feet, BlockPos planned, boolean quiet) {
         int at = coverAllIndex(planned);
-        if (at < 0 || warpsTo(feet, planned) == 1) {
+        if (at < 0 || oneWarpTo(feet, planned)) {
             return planned;
         }
         long need = 0;
@@ -7841,17 +7842,14 @@ public final class AutoClearFeature {
         if (need == 0) {
             return planned;
         }
-        final long needed = need;
         int needs = Long.bitCount(need);
-        List<Integer> order = new java.util.ArrayList<>();
-        for (int i = 0; i < coverAllKeys.length; i++) {
-            if (i != at && (coverAllMasks[i] & need) == need) {
-                order.add(i);
-            }
-        }
-        order.sort(java.util.Comparator.comparingDouble(i -> Vec3.atCenterOf(BlockPos.of(coverAllKeys[i])).distanceToSqr(feet)));
+        long[] near = coverNearest(feet);
         int tried = 0;
-        for (int i : order) {
+        for (long n : near) {
+            int i = (int) n;
+            if (i == at || (coverAllMasks[i] & need) != need) {
+                continue;
+            }
             if (++tried > ONE_WARP_TRIES) {
                 break;
             }
@@ -7859,7 +7857,7 @@ public final class AutoClearFeature {
             if (BlockPos.containing(feet).below().equals(b)) {
                 continue;
             }
-            if (warpsTo(feet, b) == 1) {
+            if (oneWarpTo(feet, b)) {
                 if (!quiet) {
                     LOGGER.info("[AutoClear] trip: {} reaches the same {} mob(s) as the plan's {} and is one warp from here"
                             + " (the plan's block is not) - going there", b.toShortString(), needs, planned.toShortString());
@@ -7877,42 +7875,66 @@ public final class AutoClearFeature {
             }
         }
         if ((need & targetBit) != 0 && needs > 1) {
-            BlockPos best = null;
-            int bestGot = 0;
             tried = 0;
-            List<Integer> partial = new java.util.ArrayList<>();
-            for (int i = 0; i < coverAllKeys.length; i++) {
-                if (i != at && (coverAllMasks[i] & targetBit) != 0) {
-                    partial.add(i);
+            for (int got = needs; got * 2 >= needs; got--) {   // the most of it first
+                for (long n : near) {
+                    int i = (int) n;
+                    if (i == at || (coverAllMasks[i] & targetBit) == 0 || Long.bitCount(coverAllMasks[i] & need) != got) {
+                        continue;
+                    }
+                    if (++tried > ONE_WARP_TRIES) {
+                        return planned;
+                    }
+                    BlockPos b = BlockPos.of(coverAllKeys[i]);
+                    if (!BlockPos.containing(feet).below().equals(b) && oneWarpTo(feet, b)) {
+                        if (!quiet) {
+                            LOGGER.info("[AutoClear] trip: {} reaches {} of the plan block {}'s {} mob(s) (the target among"
+                                    + " them) and is one warp from here - going there", b.toShortString(), got,
+                                    planned.toShortString(), needs);
+                        }
+                        return b;
+                    }
                 }
-            }
-            partial.sort(java.util.Comparator.comparingInt((Integer i) -> -Long.bitCount(coverAllMasks[i] & needed))
-                    .thenComparingDouble(i -> Vec3.atCenterOf(BlockPos.of(coverAllKeys[i])).distanceToSqr(feet)));
-            for (int i : partial) {
-                if (++tried > ONE_WARP_TRIES) {
-                    break;
-                }
-                int got = Long.bitCount(coverAllMasks[i] & need);
-                if (got <= bestGot || got * 2 < needs) {
-                    continue;
-                }
-                BlockPos b = BlockPos.of(coverAllKeys[i]);
-                if (!BlockPos.containing(feet).below().equals(b) && warpsTo(feet, b) == 1) {
-                    best = b;
-                    bestGot = got;
-                    break;   // sorted by how much it does: the first one-warp block is the best
-                }
-            }
-            if (best != null) {
-                if (!quiet) {
-                    LOGGER.info("[AutoClear] trip: {} reaches {} of the plan block {}'s {} mob(s) (the target among them)"
-                            + " and is one warp from here - going there", best.toShortString(), bestGot,
-                            planned.toShortString(), needs);
-                }
-                return best;
             }
         }
         return planned;
+    }
+
+    /** {@link #coverNearest}'s answer, and the place and the candidates it is for. */
+    private static long[] coverNear = new long[0];
+    private static Vec3 coverNearFrom = null;
+    private static long[] coverNearKeys = null;
+
+    /** The plan's candidates nearest {@code feet} first, each its index into {@link #coverAllKeys} in the low half. */
+    private static long[] coverNearest(Vec3 feet) {
+        if (coverNearKeys != coverAllKeys || !feet.equals(coverNearFrom)) {
+            coverNear = new long[coverAllKeys.length];
+            for (int i = 0; i < coverNear.length; i++) {
+                double d = Vec3.atCenterOf(BlockPos.of(coverAllKeys[i])).distanceToSqr(feet);
+                coverNear[i] = (long) Float.floatToIntBits((float) d) << 32 | i;
+            }
+            java.util.Arrays.sort(coverNear);
+            coverNearFrom = feet;
+            coverNearKeys = coverAllKeys;
+        }
+        return coverNear;
+    }
+
+    /** {@link #oneWarpTo}'s answers from {@link #oneWarpFrom}: plan after plan asks for the same blocks while he stands there. */
+    private static final it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap ONE_WARP =
+            new it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap();
+    private static Vec3 oneWarpFrom = null;
+    private static int oneWarpChanges = -1;
+
+    /** Whether one warp from {@code feet} lands on {@code b} ({@link #warpsTo}), kept until he moves or a block changes. */
+    private static boolean oneWarpTo(Vec3 feet, BlockPos b) {
+        int changes = LevelEtherGrid.changes();
+        if (changes != oneWarpChanges || !feet.equals(oneWarpFrom)) {
+            ONE_WARP.clear();
+            oneWarpFrom = feet;
+            oneWarpChanges = changes;
+        }
+        return ONE_WARP.computeIfAbsent(b.asLong(), k -> warpsTo(feet, b) == 1);
     }
 
     private static int coverAllIndex(BlockPos b) {
