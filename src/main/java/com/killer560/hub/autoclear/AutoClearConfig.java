@@ -89,7 +89,7 @@ public final class AutoClearConfig {
     private boolean doorOnly = false;
     /** Plan and time clears from how long each room really took before. */
     private boolean learnedRoomCosts = true;
-    /** Blood Rush Split also clears the yellow (miniboss) room, which is never on the blood path. */
+    /** After Blood Rush: Clear the yellow (miniboss) room is cleared even where the rest of the run would leave it. */
     private boolean clearYellowRoom = false;
 
     private AutoClearConfig() {

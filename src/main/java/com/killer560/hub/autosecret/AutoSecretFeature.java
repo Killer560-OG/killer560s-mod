@@ -1452,8 +1452,7 @@ public final class AutoSecretFeature {
             return;
         }
         // The Quiz before everything, Blood First included (killer560, 2026-10-20: "It should have focused quiz from the
-        // start prioritizing opening it as fast as possible"), except while Blood First owes the blood door
-        // (bloodFirstHoldsPuzzles, killer560 2026-11-18).
+        // start prioritizing opening it as fast as possible"), except while the rush owes the blood door (rushFirst).
         if (decideQuiz(layout, rooms, dist) || decideIceFill(layout, rooms, dist) || decideClearHere(layout, rooms, here) || decideInstaClear(layout, rooms, dist, here) || decideSecrets(layout, rooms, dist)) {
             return;
         }
@@ -1511,25 +1510,27 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * Blood First still owes the blood door: no Quiz (not even the answers of one already started), no Ice Fill and no
-     * other puzzle until it reads open (killer560, 2026-11-18: "if it is on blood rush first that should ignore quiz until
-     * after blood rush same with things like ice fill"). A puzzle room on the way is only crossed, as any room is.
+     * The Blood Rush still owes the Blood door, so nothing else runs: no Quiz (not even the answers of one already
+     * started), no Ice Fill or other puzzle, no yellow room, no come-back, no detour of any kind. A puzzle room on the way
+     * is only crossed, as any room is. False from the tick the server takes the door away, and while the rush cannot go on
+     * ({@link Autopilot#rushOwed}).
      */
-    static boolean bloodFirstHoldsPuzzles(DungeonLayout layout) {
+    public static boolean rushFirst(DungeonLayout layout) {
         int blood = layout.bloodDoor();
-        if (blood >= 0 && !layout.isLocked(blood)) {
+        if (com.killer560.hub.doorkeys.DungeonKeys.bloodDoorOpened()
+                || blood >= 0 && (!layout.isLocked(blood) || DungeonLayout.doorOpening(blood))) {
             return false;
         }
-        return pilot && AutoSecretConfig.getInstance().isBloodRushOn() && !Autopilot.bloodOpened();
+        return AutoClearFeature.isRushRun() || pilot && Autopilot.rushOwed();
     }
 
     /**
      * The room the Autopilot's next priority trip goes to by Auto Secret's own walk (not the planner's tour): the Quiz while
-     * Quiz First has not started it, else Ice Fill while Ice Fill First would go now; null when neither would (or Blood
-     * First holds the puzzles). The same conditions as {@link #decideQuiz} / {@link #decideIceFill}, without their state.
+     * Quiz First has not started it, else Ice Fill while Ice Fill First would go now; null when neither would (or the
+     * rush goes first). The same conditions as {@link #decideQuiz} / {@link #decideIceFill}, without their state.
      */
     private static RoomStatus.Room priorityTrip(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
-        if (bloodFirstHoldsPuzzles(layout)) {
+        if (rushFirst(layout)) {
             return null;
         }
         boolean quizTrip = QuizPlan.wanted() && !QuizPlan.gaveUp() && !com.killer560.hub.puzzlesolvers.QuizState.done()
@@ -1553,7 +1554,7 @@ public final class AutoSecretFeature {
     }
 
     private static boolean decideIceFill(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
-        if (bloodFirstHoldsPuzzles(layout)) {
+        if (rushFirst(layout)) {
             return false;
         }
         if (iceFillTried || !AutoSecretConfig.getInstance().isIceFillFirst()
@@ -1593,7 +1594,7 @@ public final class AutoSecretFeature {
      * @return true when this decision is the Quiz's
      */
     private static boolean decideQuiz(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
-        if (bloodFirstHoldsPuzzles(layout)) {
+        if (rushFirst(layout)) {
             return false;
         }
         if (!QuizPlan.wanted() || QuizPlan.gaveUp() || com.killer560.hub.puzzlesolvers.QuizState.done()) {
@@ -3568,7 +3569,7 @@ public final class AutoSecretFeature {
 
     /** One decision as Dungeon Autopilot: a known insta clear first (Auto Secret's), then whatever {@link Autopilot} says. */
     private static void decidePilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist, int here) {
-        if (decideTttGap(layout, dist)) {
+        if (!rushFirst(layout) && decideTttGap(layout, dist)) {
             Autopilot.setHud(status, gapPuzzle + " gap");
             return;
         }
@@ -3584,6 +3585,7 @@ public final class AutoSecretFeature {
             setPhase(Phase.SETTLE);
             return;
         }
+        Autopilot.rushAgain(layout, dist, secreted);
         // A priority trip (Quiz First's walk-in, Ice Fill First) that would show a room worth an insta clear on the map
         // clears that room first (autopilot-instaclear-roomcost-1126); then the trip goes as before.
         RoomStatus.Room prio = priorityTrip(layout, rooms, dist);
@@ -3665,7 +3667,7 @@ public final class AutoSecretFeature {
      */
     private static boolean comeBackFirst(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                          int here, Autopilot.Order o) {
-        if (!AutoClearFeature.isAvailable() || Autopilot.stcSecretsLeft()) {
+        if (!AutoClearFeature.isAvailable() || Autopilot.stcSecretsLeft() || rushFirst(layout)) {
             return false;   // Secret Then Clear: the come-back is a normal clear in the clears phase (stcback-1202)
         }
         int next = -1;
@@ -4073,7 +4075,7 @@ public final class AutoSecretFeature {
                 puzzles.add(r);
             }
         }
-        if (bloodFirstHoldsPuzzles(layout)) {
+        if (rushFirst(layout)) {
             puzzles.clear();
         }
         puzzles.sort(Comparator.comparingInt(r -> dist.get(r.room())));
@@ -4972,6 +4974,9 @@ public final class AutoSecretFeature {
             if (!noKeySaid) {
                 noKeySaid = true;
                 LOGGER.info("[AutoSecret] waiting at the {} door at cell {}: no {} key", kind, doorCell, kind);
+                if (rushLeavesDoor()) {
+                    return;
+                }
                 say(ModChat.bad("No " + kind + " key"), ModChat.dim(" - waiting at the " + kind
                         + " door for a key or a teammate"));
             }
@@ -4982,6 +4987,9 @@ public final class AutoSecretFeature {
                 String why = WitherDoorOpener.lastResult();
                 LOGGER.info("[AutoSecret] the {} door at cell {} stayed shut after {} click(s){}", kind, doorCell, doorClicks,
                         why == null ? "" : " (" + why + ")");
+                if (rushLeavesDoor()) {
+                    return;
+                }
                 say(ModChat.bad("The " + kind + " door stayed shut"), ModChat.dim(" - waiting there for a teammate"));
             }
         }
@@ -4989,6 +4997,22 @@ public final class AutoSecretFeature {
             // Something else may have become useful (a teammate opened another way, the map showed more).
             setPhase(Phase.DECIDE);
         }
+    }
+
+    /** The Blood Rush does not stand at a door it cannot open: decided again at once, and the rest runs until it can. */
+    private static boolean rushLeavesDoor() {
+        if (!pilot || !rushFirst(DungeonLayout.capture())) {
+            return false;
+        }
+        noKeySaid = false;
+        setPhase(Phase.DECIDE);
+        return true;
+    }
+
+    /** The door stayed shut through a full round of our clicks and no key has come since. */
+    static boolean doorRefused(int cell, boolean blood) {
+        return cell == doorCell && doorClicks >= DOOR_CLICKS && (blood ? com.killer560.hub.doorkeys.DungeonKeys.bloodKey()
+                : com.killer560.hub.doorkeys.DungeonKeys.witherKeys()) <= doorClickKeys;
     }
 
     private static String describe(List<RoomStatus.Room> rooms) {

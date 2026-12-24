@@ -756,9 +756,28 @@ public final class AutoClearFeature {
         return AutoClearTargets.isMobRoom(layout, room);
     }
 
-    /** The rooms of the Blood Rush Split path, Entrance first, or null while the Blood door is not on the map. */
+    /** The rooms on the way to Blood, Entrance first, as far as the map shows it; null while no door on it does. */
     public static List<Integer> bloodRushRooms(DungeonLayout layout) {
         return AutoClearTargets.bloodRushRooms(layout);
+    }
+
+    /** A Blood Rush run of the whole map: its rooms, or its doors. One room's clear is not. */
+    public static boolean isRushRun() {
+        return running && singleRoom == null
+                && (doorOnly || AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT);
+    }
+
+    /** Clear Yellow Room's room while it is not cleared and open to him, or null. */
+    public static String yellowRoomLeft() {
+        DungeonLayout layout = DungeonLayout.capture();
+        int here = layout.currentRoom();
+        for (int r = 0; here >= 0 && AutoClearConfig.getInstance().isClearYellowRoom() && r < layout.roomCount(); r++) {
+            if (AutoClearTargets.isYellowRoom(layout, r) && !AutoClearTargets.isCleared(layout, r)
+                    && (r == here || DungeonMapPathfinder.findPath(layout, here, r, false) != null)) {
+                return layout.name(r);
+            }
+        }
+        return null;
     }
 
     /** Stops whatever is running, with no callback (the caller canceled). */
@@ -845,7 +864,8 @@ public final class AutoClearFeature {
 
     private static void doorOnlyStep(Minecraft client, DungeonLayout layout) {
         int blood = layout.bloodDoor();
-        if (blood >= 0 && !layout.isLocked(blood)
+        // The server taking the door away is enough: nothing Door Only does lies behind it.
+        if (blood >= 0 && (!layout.isLocked(blood) || DungeonLayout.doorOpening(blood))
                 && com.killer560.hub.chunkcache.ChunkCacheManager.isLoadedOrCached(client.level, DungeonLayout.doorBlock(blood))) {
             doorOnlyDone = new java.lang.ref.WeakReference<>(client.level);
             finish("the Blood door is open");
@@ -853,10 +873,37 @@ public final class AutoClearFeature {
         }
         int door = forcedDoor >= 0 ? forcedDoor : com.killer560.hub.livemap.autoclear.BloodRush.nextDoor(layout);
         if (door < 0) {
-            action = "waiting for a locked door on the map";
+            heldUp(client.player, -1, "waiting for a locked door on the map");
             return;
         }
         openDoor(layout, door, "Blood");
+    }
+
+    /** A rush run standing still this long at one door ends, so the rest of Dungeons Autopilot's run goes on. */
+    static final int RUSH_HELD_TICKS = 60;
+    /** The door the rush waits for, where he stood and the ticks it began and was last asked. Kept past the run's end: the
+     *  Door run after the split does not wait at the same door a second time. Back from anything longer it waits anew. */
+    private static int heldDoor = -1;
+    private static Vec3 heldAt;
+    private static long heldSince;
+    private static long heldLast;
+    private static long heldLag;
+
+    /** The rush can only wait now, for {@code why}. With nothing to do after it (Disable After Blood Rush) it keeps waiting. */
+    private static void heldUp(LocalPlayer player, int door, String why) {
+        action = why;
+        long now = ClearExecutor.clientTick();
+        if (door != heldDoor || heldAt == null || now - heldLast > 20 || player.position().distanceTo(heldAt) > 3) {
+            heldDoor = door;
+            heldAt = player.position();
+            heldSince = now;
+            heldLag = com.killer560.hub.util.ServerLag.mark();
+        }
+        heldLast = now;
+        if (now - heldSince >= RUSH_HELD_TICKS + com.killer560.hub.util.ServerLag.ticksSince(heldLag) && onGiveUp != null
+                && isRushRun() && !com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isDisableAfterBloodRush()) {
+            stop(why);
+        }
     }
 
     private static void begin(String what) {
@@ -1407,15 +1454,15 @@ public final class AutoClearFeature {
                     keyStandsFailed.add(lastKeyStand);
                 }
                 if (keyStandsFailed.size() < KEY_STAND_TRIES) {
-                    LOGGER.info("[AutoClear] key: the trip to Wither Key #{} failed ({} of {}) - trying another stand", keyId,
-                            keyStandsFailed.size(), KEY_STAND_TRIES);
+                    LOGGER.info("[AutoClear] key: the trip to {} #{} failed ({} of {}) - trying another stand",
+                            keyKind(keyBlood), keyId, keyStandsFailed.size(), KEY_STAND_TRIES);
                     keyTripDone = false;
                 } else if (keyWalkTried) {
-                    LOGGER.info("[AutoClear] key: the trip to the Wither Key #{} failed - leaving it", keyId);
+                    LOGGER.info("[AutoClear] key: the trip to {} #{} failed - leaving it", keyKind(keyBlood), keyId);
                     keysTried.add(keyId);
                     keyId = -1;
                 } else {
-                    LOGGER.info("[AutoClear] key: the trips to Wither Key #{} failed - walking to it next", keyId);
+                    LOGGER.info("[AutoClear] key: the trips to {} #{} failed - walking to it next", keyKind(keyBlood), keyId);
                 }
             }
             travelStarted = false;
@@ -1499,10 +1546,6 @@ public final class AutoClearFeature {
         bodyWanted = false;
         DungeonLayout layout = DungeonLayout.capture();
         AutoClearConfig cfg = AutoClearConfig.getInstance();
-        if (doorOnly) {
-            doorOnlyStep(client, layout);
-            return;
-        }
 
         // A key HE picked up while standing in a room that can drop one (his chat line) is that room's key, seen or not as
         // it lay there. A teammate's pickup anywhere on the map says nothing about this room.
@@ -1517,8 +1560,13 @@ public final class AutoClearFeature {
         }
 
         // ---- a dropped Wither Key first: the door it opens is the way on (before "room cleared" - the key often
-        // drops from the room's last mob, and a single-room clear would hand back with it lying there) ----
-        if (cfg.isPickUpKeys() && pickUpKey(client, player, layout)) {
+        // drops from the room's last mob, and a single-room clear would hand back with it lying there). Door Only: once its
+        // door wants one ----
+        if (cfg.isPickUpKeys() && (!doorOnly || keyAnyRange || keyId >= 0) && pickUpKey(client, player, layout)) {
+            return;
+        }
+        if (doorOnly) {
+            doorOnlyStep(client, layout);
             return;
         }
 
@@ -2089,7 +2137,9 @@ public final class AutoClearFeature {
             doorTarget = -1;
             return r;
         }
-        if (startQuizFirst(layout)) {
+        // Until the Blood door opens the rush is all there is: no Quiz, no come-back.
+        boolean rushing = com.killer560.hub.autosecret.AutoSecretFeature.rushFirst(layout);
+        if (!rushing && startQuizFirst(layout)) {
             return -1;
         }
         if (quizGapNext >= 0) {
@@ -2105,17 +2155,32 @@ public final class AutoClearFeature {
             skip.addAll(pending);
         }
         List<Integer> candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skip);
+        if (rushing) {
+            candidates.removeIf(r -> ChestClearRule.comeBackDue(layout.name(r)));
+        }
         if (candidates.isEmpty() && !pending.isEmpty()) {
             action = "waiting for the map to clear " + String.join(", ", pending);
             return -1;   // nothing else to do: the room left at its last death is counted, or taken again, shortly
         }
-        if (candidates.isEmpty() && !ChestClearRule.releaseHeld(layout).isEmpty()) {
+        if (!rushing && candidates.isEmpty() && !ChestClearRule.releaseHeld(layout).isEmpty()) {
             candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skip);   // the chest rule's rooms are due now
         }
         AutoClearTargets.Choice c = candidates.isEmpty() ? null : AutoClearTargets.choose(layout, candidates);
-        int back = comeBackRoom(layout, cfg, c == null ? -1 : c.room());
+        int back = rushing ? -1 : comeBackRoom(layout, cfg, c == null ? -1 : c.room());
         if (back >= 0) {
             return back;
+        }
+        if (c != null) {
+            publishPlan(layout, c.room(), AutoClearTargets.ordered(layout, candidates));
+        }
+        // The rush's rooms done, its next door may still want the key of one that only counted as cleared for its chest.
+        int door = c != null ? c.door() : rushing ? com.killer560.hub.livemap.autoclear.BloodRush.nextDoor(layout) : -1;
+        int keyRoom = keyRoomBefore(layout, door, skip);
+        if (keyRoom >= 0) {
+            doorTarget = -1;
+            LOGGER.info("[AutoClear] door {} wants a key and the team has none - clearing {}, which holds it", door,
+                    layout.name(keyRoom));
+            return keyRoom;
         }
         if (candidates.isEmpty()) {
             finish(roomsCleared + " room(s) cleared, nothing left" + (skippedRooms.isEmpty() ? ""
@@ -2125,14 +2190,6 @@ public final class AutoClearFeature {
         if (c == null) {
             finish("the uncleared rooms left are behind doors it does not open");
             return -1;
-        }
-        publishPlan(layout, c.room(), AutoClearTargets.ordered(layout, candidates));
-        int keyRoom = c.door() >= 0 ? keyRoomBefore(layout, c.door(), skip) : -1;
-        if (keyRoom >= 0) {
-            doorTarget = -1;
-            LOGGER.info("[AutoClear] wither door {} wants a key and the team has none - clearing {}, which holds it", c.door(),
-                    layout.name(keyRoom));
-            return keyRoom;
         }
         if (c.door() >= 0) {
             // Nothing else reachable: the wither door on the way is the only thing left before it can go on.
@@ -2148,20 +2205,21 @@ public final class AutoClearFeature {
     }
 
     /**
-     * The room holding the key to the shut wither {@code door} when the team has none, a key is not lying in reach and the
-     * room is open to him (acmodes-1202, his 1:58 PM floor: 29 s at door 27, no key, the room that drops it left uncleared
-     * because the rush path did not include it); -1 when the door can be opened or none is reachable.
+     * The room holding the key to the shut wither or Blood {@code door} when the team has none, a key is not lying in reach
+     * and the room is open to him (29 s at a door with no key, the room that drops it left uncleared because the rush path
+     * did not include it); -1 when the door can be opened or none is reachable. One that counts as cleared for its chest
+     * still has the mob that drops the key.
      */
     private static int keyRoomBefore(DungeonLayout layout, int door, Set<String> skip) {
         int here = layout.currentRoom();
-        if (here < 0 || layout.doorType(door) != DungeonLayout.DOOR_WITHER
-                || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0) {
+        if (here < 0 || door < 0 || doorKeys(Minecraft.getInstance().player, door == layout.bloodDoor()) > 0) {
             return -1;
         }
         for (KeyRooms.Guard g : KeyRooms.guards(layout)) {
-            if (g.door() == door && !g.blood() && !skip.contains(layout.name(g.room()))
-                    && !AutoClearTargets.isCleared(layout, g.room())
-                    && (g.room() == here || DungeonMapPathfinder.findPath(layout, here, g.room(), false) != null)) {
+            if (g.door() == door && !skip.contains(layout.name(g.room()))
+                    && (g.room() == here || DungeonMapPathfinder.findPath(layout, here, g.room(), false) != null)
+                    && (!AutoClearTargets.isCleared(layout, g.room())
+                    || ChestClearRule.returnNow(layout.name(g.room()), "it holds the key to door " + door))) {
                 return g.room();
             }
         }
@@ -2286,7 +2344,7 @@ public final class AutoClearFeature {
         if (from < 0) {
             return out;
         }
-        List<Integer> rush = mode == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT ? AutoClearTargets.bloodRushRooms(layout) : null;
+        List<Integer> rush = AutoClearTargets.rushPool(layout, mode);
         for (int r = 0; r < layout.roomCount(); r++) {
             if (layout.entry(r) != null || r == from || counted.contains(r) || AutoClearTargets.isClearedOnMap(layout, r)
                     || (rush != null && !rush.contains(r))) {
@@ -2805,10 +2863,14 @@ public final class AutoClearFeature {
         return Math.max(n, ItemIdentity.findHotbarSlotById(player, "WITHER_KEY") >= 0 ? 1 : 0);
     }
 
-    /** Keys for a door: the team's blood key for the blood door (not an item; 1 also when no Keys line has said, a click
-     *  without it is only refused), else the wither keys. */
+    /** Keys for a door: the team's blood key for the blood door (not an item; with no Keys line yet 1 unless one lies in
+     *  view, a click without it is only refused), else the wither keys. */
     private static int doorKeys(LocalPlayer player, boolean blood) {
-        return blood ? (com.killer560.hub.doorkeys.DungeonKeys.bloodKey() != 0 ? 1 : 0) : witherKeyCount(player);
+        if (!blood) {
+            return witherKeyCount(player);
+        }
+        int held = com.killer560.hub.doorkeys.DungeonKeys.bloodKey();
+        return held > 0 || held < 0 && !keyInView(Minecraft.getInstance(), true) ? 1 : 0;
     }
 
     /** Whether a click from an eye at {@code eye} reaches the door block {@code target} (its box, as the server
@@ -2909,7 +2971,7 @@ public final class AutoClearFeature {
         releaseUse(client);
         if (door == blockedDoor) {
             if (layout.currentRoom() == blockedRoom && layout.isLocked(door)) {
-                action = "no way to the wither door";
+                heldUp(player, door, "no way to the wither door");
                 return;
             }
             blockedDoor = -1;
@@ -2944,12 +3006,24 @@ public final class AutoClearFeature {
             doorWait(door, "waiting for the wither door to finish opening");
             return;
         }
+        boolean key = doorKeys(player, blood) > 0;
+        if (key) {
+            keyAnyRange = false;
+        } else if (doorClicks == 0 && !keyAnyRange && AutoClearConfig.getInstance().isPickUpKeys() && keyInView(client, blood)) {
+            // Before the trip to the door: it is the way on, however far it lies.
+            keyAnyRange = true;
+            LOGGER.info("[AutoClear] door {} wants a key and a {} lies in view - going for it", door, keyKind(blood));
+            if (pickUpKey(client, player, layout)) {
+                return;
+            }
+        }
         Vec3 eye = player.getEyePosition();
         boolean inReach = doorInReach(player, eye, target);
         int cur = layout.currentRoom();
         BlockPos approach = cur < 0 ? null : DungeonMapPathfinder.getDoorPos(layout, cur, door);
         if (approach == null && !inReach) {
             doorWait(door, "no way to the wither door");
+            heldUp(player, door, action);
             return;
         }
         // Once a trip there has finished he is as close as the map takes him: its planner calls anything within five
@@ -2975,6 +3049,7 @@ public final class AutoClearFeature {
                 int[] step = loadedRoomToward(client, layout, cur, door);
                 if (step == null) {
                     doorWait(door, "no block to stand on at the wither door");
+                    heldUp(player, door, action);
                     return;
                 }
                 action = "etherwarp toward the wither door (" + layout.name(step[0]) + ")";
@@ -3007,10 +3082,6 @@ public final class AutoClearFeature {
             }
             return;
         }
-        boolean key = doorKeys(player, blood) > 0;
-        if (key) {
-            keyAnyRange = false;
-        }
         long now = ClearExecutor.clientTick();
         if (doorClicks > 0) {
             // The door still stands (target != null above): it is open only when its blocks go.
@@ -3033,7 +3104,6 @@ public final class AutoClearFeature {
                 doorClicks = DOOR_MAX_CLICKS;
             }
             if (doorClicks >= DOOR_MAX_CLICKS) {
-                action = "waiting at the wither door - it stayed shut";
                 if (!doorShutSaid) {
                     doorShutSaid = true;
                     LOGGER.info("[AutoClear] wither door {} still shut {} ticks after click {} of {} (key taken {}, last click"
@@ -3042,6 +3112,7 @@ public final class AutoClearFeature {
                             doorClickSeq >= 0 && com.killer560.hub.util.ChestWindows.acked(doorClickSeq));
                     say(ModChat.bad("The wither door stayed shut"), ModChat.dim(" - waiting there for a teammate"));
                 }
+                heldUp(player, door, "waiting at the wither door - it stayed shut");
                 return;
             }
             if (doorAccepted && !key) {
@@ -3057,24 +3128,19 @@ public final class AutoClearFeature {
                         DOOR_MAX_CLICKS);
             }
         }
-        if (!doorOnly && !blood && !key && !keyAnyRange && !witherKeyInView(client)) {
+        if (!key) {
             // A key left earlier (no way to it then) may be reachable now that more doors are open: once more each.
             for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
-                if (!k.blood() && keysTried.contains(k.id()) && keysRetried.add(k.id())) {
+                if (k.blood() == blood && keysTried.contains(k.id()) && keysRetried.add(k.id())) {
                     keysTried.remove(k.id());
-                    LOGGER.info("[AutoClear] at wither door {} with no key - trying Wither Key #{} again, left earlier", door,
-                            k.id());
+                    keyAnyRange = false;
+                    LOGGER.info("[AutoClear] at wither door {} with no key - trying {} #{} again, left earlier", door,
+                            keyKind(blood), k.id());
                 }
             }
         }
-        if (!doorOnly && !blood && !key && !keyAnyRange && witherKeyInView(client)) {
-            keyAnyRange = true;
-            LOGGER.info("[AutoClear] at wither door {} with no key, and a Wither Key lies in view - going for it", door);
-            return;
-        }
         if (!inReach) {
             // A correction, a mob's knockback or a trip that ended short: go in again, at once and then every 2 s.
-            action = "waiting for the door to come into reach";
             long at = player.blockPosition().asLong();
             if (now - doorShortTick >= 40 || at != doorShortAt) {   // the same short spot again: every 2 s, not every tick
                 doorShortTick = now;
@@ -3083,15 +3149,22 @@ public final class AutoClearFeature {
                 LOGGER.info("[AutoClear] wither door {} is {} blocks away, out of reach - going to it again", door,
                         String.format(Locale.US, "%.1f", Math.sqrt(new AABB(target).distanceToSqr(eye))));
             }
+            heldUp(player, door, "waiting for the door to come into reach");
             return;
         }
         if (!key) {
             faceWhileWaiting(player, eye, target, door);
-            action = "waiting at the " + (blood ? "blood" : "wither") + " door - no key";
             if (!saidNoKey) {
                 saidNoKey = true;
                 ModChat.log(CHAT, ModChat.text("Waiting at the " + (blood ? "blood" : "wither") + " door - nobody has the key yet"));
                 LOGGER.info("[AutoClear] at wither door {} with no key - waiting", door);
+            }
+            String why = "waiting at the " + (blood ? "blood" : "wither") + " door - no key";
+            if (com.killer560.hub.autosecret.AutoSecretConfig.getInstance().getRunMode()
+                    == com.killer560.hub.autosecret.AutoSecretConfig.RunMode.PARTY) {
+                action = why;   // Party Secrets: a teammate brings it
+            } else {
+                heldUp(player, door, why);
             }
             return;
         }
@@ -3177,6 +3250,7 @@ public final class AutoClearFeature {
         doorClickSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
         doorClicks++;
         doorLastClickTick = now;
+        heldAt = null;
         action = "opening the wither door";
         LOGGER.info("[AutoClear] clicked wither door {} at {} with the key (click {}, seq {}, {} ticks after the door"
                 + " trip began)", door, target.toShortString(), doorClicks, doorClickSeq,
@@ -3189,20 +3263,33 @@ public final class AutoClearFeature {
     /** Keys further than this from him are left to Auto Secret / Autopilot (or him): a detour across the map is not "on
      *  the way". A key stand is only tracked by the client within its entity range anyway. */
     static final double KEY_SEARCH_RANGE = 40.0;
-    /** Set while a shut wither door waits on a key: the key search has no range then. Cleared when a key is held. */
+    /** Set while a shut door waits on a key: the search has no range then and takes that door's kind. Cleared when one is held. */
     private static boolean keyAnyRange = false;
+    /** The key being gone for is the Blood Key. */
+    private static boolean keyBlood = false;
     /** Keys given another go after they had been left (one retry each). */
     private static final Set<Integer> keysRetried = new HashSet<>();
 
-    /** Whether a dropped Wither Key not yet given up on is in the client's world. */
-    private static boolean witherKeyInView(Minecraft client) {
+    /** Whether a dropped key of that kind not yet given up on is in the client's world. */
+    private static boolean keyInView(Minecraft client, boolean blood) {
         for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
-            if (!k.blood() && !keysTried.contains(k.id())) {
+            if (k.blood() == blood && !keysTried.contains(k.id())) {
                 return true;
             }
         }
         return false;
     }
+
+    private static String keyKind(boolean blood) {
+        return blood ? "Blood Key" : "Wither Key";
+    }
+
+    /** What the team holds of the kind being gone for. */
+    private static int keysHeld() {
+        return keyBlood ? Math.max(0, com.killer560.hub.doorkeys.DungeonKeys.bloodKey())
+                : com.killer560.hub.doorkeys.DungeonKeys.witherKeys();
+    }
+
     /** Ticks to stand in pickup range of a key before calling the try failed (Auto Secret's KEY_WAIT_TICKS). */
     static final int KEY_WAIT_TICKS = 40;
     /** Within this many blocks a key vanishing from the client means it was taken (Auto Secret's KEY_GONE_NEAR). */
@@ -3231,7 +3318,8 @@ public final class AutoClearFeature {
     private static final Set<Integer> keysTried = new HashSet<>();
 
     /**
-     * Goes for a Wither Key lying within {@link #KEY_SEARCH_RANGE}: Auto Secret's key trip ({@code goKey}) - an
+     * Goes for a Wither Key lying within {@link #KEY_SEARCH_RANGE} (or the key a shut door waits on, Blood Key too, at any
+     * distance): Auto Secret's key trip ({@code goKey}) - an
      * Interactive Map etherwarp onto the block nearest to him within the pickup range
      * ({@link com.killer560.hub.livemap.autoclear.TeleportUtils#standWithin}, Key Base Range + 5 less a margin), then standing there
      * until the server picks it up. The key is taken when the team's count goes up
@@ -3243,21 +3331,20 @@ public final class AutoClearFeature {
         double range = com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange();
         if (keyId >= 0) {
             Entity e = client.level.getEntity(keyId);
-            boolean counted = com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > keyCountBefore;
+            boolean counted = keysHeld() > keyCountBefore;
             if (counted || e == null || e.isRemoved()) {
                 double gone = Math.max(KEY_GONE_NEAR, range + 4.0);
                 if (counted || (keyLastDist >= 0 && keyLastDist <= gone)) {
-                    LOGGER.info(String.format(Locale.US, "[AutoClear] key: Wither Key #%d picked up (%s), %.2f blocks"
-                                    + " from it the tick before; team now %d wither key(s); chat: %s", keyId,
-                            counted ? "the team's count went up" : "the key left the world", keyLastDist,
-                            com.killer560.hub.doorkeys.DungeonKeys.witherKeys(),
+                    LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d picked up (%s), %.2f blocks"
+                                    + " from it the tick before; team now %d; chat: %s", keyKind(keyBlood), keyId,
+                            counted ? "the team's count went up" : "the key left the world", keyLastDist, keysHeld(),
                             com.killer560.hub.doorkeys.DungeonKeys.lastPickupLine()));
-                    ModChat.log(CHAT, ModChat.good("Wither Key"), ModChat.dim(" picked up"));
+                    ModChat.log(CHAT, ModChat.good(keyKind(keyBlood)), ModChat.dim(" picked up"));
                     keyTakenRoom = roomName;
                 } else {
                     // Gone from the client far off is not picked up: it left tracking range.
-                    LOGGER.info(String.format(Locale.US, "[AutoClear] key: Wither Key #%d left the client's view %.1f"
-                            + " blocks away - not counted as picked up", keyId, keyLastDist));
+                    LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d left the client's view %.1f"
+                            + " blocks away - not counted as picked up", keyKind(keyBlood), keyId, keyLastDist));
                 }
                 keyId = -1;
                 return false;
@@ -3265,12 +3352,16 @@ public final class AutoClearFeature {
             keyLastDist = player.position().distanceTo(e.position());
         } else {
             com.killer560.hub.doorkeys.DungeonKeys.Dropped best = null;
-            // Waiting at a shut wither door with no key: a key anywhere in view is the way on (doc-sim-1101: a 2x2
-            // room's key dropped 50 blocks from the door he went to wait at, and he waited there for 12 minutes).
+            // A shut door wants a key: one anywhere in view is the way on (a 2x2 room's key dropped 50 blocks from the
+            // door he went to wait at, and he waited there for 12 minutes).
             double bestD = keyAnyRange ? Double.MAX_VALUE : KEY_SEARCH_RANGE;
+            // The door's own kind; in the rooms of a Blood Rush either one, the Blood Key opens its last door.
+            boolean bloodDoor = doorTarget >= 0 && doorTarget == layout.bloodDoor();
+            boolean wantBlood = keyAnyRange ? bloodDoor : isRushRun();
+            boolean wantWither = !keyAnyRange || !bloodDoor;
             for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k
                     : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
-                if (k.blood() || keysTried.contains(k.id())) {
+                if (!(k.blood() ? wantBlood : wantWither) || keysTried.contains(k.id())) {
                     continue;
                 }
                 double d = player.position().distanceTo(new Vec3(k.x(), k.y(), k.z()));
@@ -3283,35 +3374,36 @@ public final class AutoClearFeature {
                 return false;
             }
             keyId = best.id();
+            keyBlood = best.blood();
             keyTripDone = false;
             keyWalkTried = false;
             keyStandsFailed.clear();
             lastKeyStand = null;
             keyWaitTicks = 0;
-            keyCountBefore = com.killer560.hub.doorkeys.DungeonKeys.witherKeys();
+            keyCountBefore = keysHeld();
             keyLastDist = bestD;
             releaseUse(client);
-            ModChat.log(CHAT, ModChat.text("Picking up the "), ModChat.value("Wither Key"),
+            ModChat.log(CHAT, ModChat.text("Picking up the "), ModChat.value(keyKind(keyBlood)),
                     ModChat.dim(String.format(Locale.US, " (%.1f blocks away)", bestD)));
-            LOGGER.info(String.format(Locale.US, "[AutoClear] key: a Wither Key #%d lies at %.1f %.1f %.1f, %.1f blocks"
-                            + " away (pickup range %.1f; team has %d) - going for it before %s", keyId, best.x(), best.y(),
-                    best.z(), bestD, range, keyCountBefore, roomName == null ? "the next room" : roomName));
+            LOGGER.info(String.format(Locale.US, "[AutoClear] key: a %s #%d lies at %.1f %.1f %.1f, %.1f blocks"
+                            + " away (pickup range %.1f; team has %d) - going for it before %s", keyKind(keyBlood), keyId,
+                    best.x(), best.y(), best.z(), bestD, range, keyCountBefore, roomName == null ? "the next room" : roomName));
         }
         releaseUse(client);
         Entity stand = client.level.getEntity(keyId);
         Vec3 keyPos = stand.position();
         double reach = Math.max(1.0, range - com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN);
         if (keyLastDist <= reach) {
-            action = "waiting for the Wither Key pickup";
+            action = "waiting for the " + keyKind(keyBlood) + " pickup";
             if (++keyWaitTicks == 1) {
                 keyWaitLag = com.killer560.hub.util.ServerLag.mark();
-                LOGGER.info(String.format(Locale.US, "[AutoClear] key: %.2f blocks from Wither Key #%d, inside the %.1f"
-                        + " reach - waiting for the pickup", keyLastDist, keyId, reach));
+                LOGGER.info(String.format(Locale.US, "[AutoClear] key: %.2f blocks from %s #%d, inside the %.1f"
+                        + " reach - waiting for the pickup", keyLastDist, keyKind(keyBlood), keyId, reach));
             }
             if (keyWaitTicks > KEY_WAIT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(keyWaitLag)) {
-                LOGGER.info(String.format(Locale.US, "[AutoClear] key: Wither Key #%d still lying there after %d ticks"
-                        + " %.2f blocks away - leaving it", keyId, keyWaitTicks, keyLastDist));
-                ModChat.log(CHAT, ModChat.bad("The Wither Key was not picked up"),
+                LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d still lying there after %d ticks"
+                        + " %.2f blocks away - leaving it", keyKind(keyBlood), keyId, keyWaitTicks, keyLastDist));
+                ModChat.log(CHAT, ModChat.bad("The " + keyKind(keyBlood) + " was not picked up"),
                         ModChat.dim(String.format(Locale.US, " from %.1f blocks - going on", keyLastDist)));
                 keysTried.add(keyId);
                 keyId = -1;
@@ -3325,24 +3417,24 @@ public final class AutoClearFeature {
             BlockPos walkTo = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position());
             final double keyReach = reach;
             targetId = keyId;
-            targetName = "Wither Key";
+            targetName = keyKind(keyBlood);
             if (walkTo != null && walkInsteadOfTrip(client, player, walkTo, feet -> feet.distanceTo(keyPos) <= keyReach,
-                    "the Wither Key", false, true)) {
-                LOGGER.info(String.format(Locale.US, "[AutoClear] key: the etherwarps ended %.2f blocks from Wither Key #%d"
-                        + " - walking to it", keyLastDist, keyId));
+                    "the " + targetName, false, true)) {
+                LOGGER.info(String.format(Locale.US, "[AutoClear] key: the etherwarps ended %.2f blocks from %s #%d"
+                        + " - walking to it", keyLastDist, targetName, keyId));
                 keyTripDone = false;
                 return true;
             }
         }
         if (keyTripDone) {
-            LOGGER.info(String.format(Locale.US, "[AutoClear] key: the trip ended %.2f blocks from Wither Key #%d (reach"
-                    + " %.1f) - the map gets no closer, leaving it", keyLastDist, keyId, reach));
+            LOGGER.info(String.format(Locale.US, "[AutoClear] key: the trip ended %.2f blocks from %s #%d (reach"
+                    + " %.1f) - the map gets no closer, leaving it", keyLastDist, keyKind(keyBlood), keyId, reach));
             keysTried.add(keyId);
             keyId = -1;
             return false;
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to the Wither Key";
+            action = "waiting to land before the trip to the " + keyKind(keyBlood);
             return true;
         }
         BlockPos goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position(), keyStandsFailed);
@@ -3350,14 +3442,14 @@ public final class AutoClearFeature {
             goal = TeleportUtils.nearestEtherwarpable(BlockPos.containing(keyPos));
         }
         if (goal == null) {
-            LOGGER.info("[AutoClear] key: no block to stand on near Wither Key #{} - leaving it", keyId);
+            LOGGER.info("[AutoClear] key: no block to stand on near {} #{} - leaving it", keyKind(keyBlood), keyId);
             keysTried.add(keyId);
             keyId = -1;
             return false;
         }
         final BlockPos stand0 = goal;
         lastKeyStand = goal.immutable();
-        action = "etherwarp to the Wither Key";
+        action = "etherwarp to the " + keyKind(keyBlood);
         startTrip(client, player, () -> {
             // The trip ends on the first landing in range should the warps to the stand pass one (etherPathWithin).
             ClearExecutor.etherPathWithin(stand0, keyPos, reach, true, null);
@@ -3368,8 +3460,8 @@ public final class AutoClearFeature {
         if (phase == Phase.TRAVEL) {
             keyTrip = true;
             keyTripDone = true;
-            LOGGER.info(String.format(Locale.US, "[AutoClear] key: trip to Wither Key #%d, standing on %s (%.1f from the"
-                    + " key)", keyId, stand0.toShortString(),
+            LOGGER.info(String.format(Locale.US, "[AutoClear] key: trip to %s #%d, standing on %s (%.1f from the"
+                    + " key)", keyKind(keyBlood), keyId, stand0.toShortString(),
                     keyPos.distanceTo(new Vec3(stand0.getX() + 0.5, stand0.getY() + 1.0, stand0.getZ() + 0.5))));
         }
         return true;

@@ -242,6 +242,13 @@ public final class DungeonLayout {
         return false;
     }
 
+    /** A wither or blood door the server is taking away: its blocks stand as barriers for ~14 ticks before they go. */
+    public static boolean doorOpening(int idx) {
+        Minecraft client = Minecraft.getInstance();
+        return client.level != null
+                && client.level.getBlockState(doorBlock(idx)).is(net.minecraft.world.level.block.Blocks.BARRIER);
+    }
+
     /** Must be called on the client thread. */
     public static DungeonLayout capture() {
         Minecraft client = Minecraft.getInstance();

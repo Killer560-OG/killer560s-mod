@@ -237,12 +237,25 @@ public final class DungeonsAutopilot {
     private static void doors() {
         rushStep = DungeonsAutopilot::doors;
         if (!AutoClearFeature.startRun(AutoClearConfig.Mode.ANY_MOB_ROOM, true,
-                () -> after(null, DungeonsAutopilot::rushDone), r -> after(r, DungeonsAutopilot::rushDone))) {
+                () -> after(null, DungeonsAutopilot::rushDone), r -> after(r, DungeonsAutopilot::rushOver))) {
             rushDone();   // the Blood door is already open
         }
     }
 
+    /** The Blood door is open. Switched off now, nothing else would clear the room Clear Yellow Room asks for. */
     private static void rushDone() {
+        rushStep = DungeonsAutopilot::rushDone;
+        String yellow = cfg().isDisableAfterBloodRush() && cfg().getBloodRush() == AutoSecretConfig.BloodRush.CLEAR
+                ? AutoClearFeature.yellowRoomLeft() : null;
+        if (yellow == null) {
+            rushOver();
+            return;
+        }
+        AutoClearFeature.clearRoom(yellow, () -> after(null, DungeonsAutopilot::rushOver),
+                r -> after(r, DungeonsAutopilot::rushOver));
+    }
+
+    private static void rushOver() {
         if (cfg().isDisableAfterBloodRush()) {
             ModChat.send(CHAT, ModChat.dim("Blood Rush done - switched off"));
             stop("Disable After Blood Rush");

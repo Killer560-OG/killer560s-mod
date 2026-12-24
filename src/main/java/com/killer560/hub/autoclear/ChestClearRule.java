@@ -315,6 +315,12 @@ public final class ChestClearRule {
         return true;
     }
 
+    /** Whether {@code name} counted as cleared for its chest and is due its come-back: the Blood Rush leaves it for later. */
+    public static boolean comeBackDue(String name) {
+        Entry e = name == null ? null : rooms.get(name);
+        return e != null && e.state == State.RETURNED;
+    }
+
     /**
      * When nothing else is left, every room counted as cleared for its chest that the map does not show cleared is due its
      * come-back now (once a run).

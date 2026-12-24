@@ -95,7 +95,10 @@ final class Autopilot {
     private static boolean noRoutesSaid;
     private static boolean noClearSaid;
     private static boolean noScoreSaid;
-    private static String lastBloodFirstWait;
+    /** Why the rush waits (logged once until it changes). */
+    private static String rushWait;
+    /** The rush cannot go on: how many doors were shut then, so the rest runs until one falls or it can. -1 = it can. */
+    private static int rushStuckAt = -1;
     /** The room (candidate key) it cleared before its secrets; its SECRET goes next ({@link AutopilotPlanner#clearFirst}). */
     private static String clearedFirst;
 
@@ -131,7 +134,7 @@ final class Autopilot {
 
     static void reset() {
         stcSecretsLeft = false;
-        bloodOpened = false;
+        bloodOpened = DungeonKeys.bloodDoorOpened();
         sweepLatch = false;
         princeFinalGiven = false;
         AutoClearFeature.princeReset();
@@ -144,7 +147,8 @@ final class Autopilot {
         noRoutesSaid = false;
         noClearSaid = false;
         noScoreSaid = false;
-        lastBloodFirstWait = null;
+        rushWait = null;
+        rushStuckAt = -1;
         clearedFirst = null;
         skipPlan = null;
         instaSaid.clear();
@@ -223,6 +227,70 @@ final class Autopilot {
 
     static boolean bloodOpened() {
         return bloodOpened;
+    }
+
+    /** Blood Rush is on, the Blood door is not open yet and the rush can go on: nothing else is planned or started. */
+    static boolean rushOwed() {
+        return AutoSecretConfig.getInstance().isBloodRushOn() && !bloodOpened && rushStuckAt < 0;
+    }
+
+    /** While the rush is held up: once a door fell, or its next one can be gone for, it goes on before anything else. */
+    static void rushAgain(DungeonLayout layout, Map<Integer, Integer> dist, Set<String> secreted) {
+        if (rushStuckAt < 0 || bloodOpened) {
+            return;
+        }
+        lastDist = dist;
+        if (shutDoors(layout) != rushStuckAt || rushDoor(layout, secreted) != null) {
+            rushStuckAt = -1;
+            LOGGER.info("[Autopilot] the Blood Rush can go on");
+        }
+    }
+
+    private static int shutDoors(DungeonLayout layout) {
+        int n = 0;
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+            n += layout.isLocked(idx) ? 1 : 0;
+        }
+        return n;
+    }
+
+    private static void rushWaits(String why) {
+        if (!why.equals(rushWait)) {
+            rushWait = why;
+            LOGGER.info("[Autopilot] Blood First: {}", why);
+        }
+    }
+
+    /** The next door on the way to Blood, or the key lying for it; null when it cannot be gone for now ({@link #rushWait}). */
+    private static Order rushDoor(DungeonLayout layout, Set<String> secreted) {
+        int blood = layout.bloodDoor();
+        bloodFirstWantsKey = false;
+        Order o = bloodFirstDoor(layout, blood, blood >= 0 && layout.isLocked(blood));
+        if (o == null) {
+            if (!bloodFirstWantsKey) {
+                rushWaits("no shut door on the way to Blood that he can reach");
+            }
+            return null;
+        }
+        if (o.type() != Type.DOOR) {
+            return o;
+        }
+        if (secreted.contains(AutoSecretFeature.doorName(o.door()))) {
+            // Its trip failed three times (tripFailed left it out): picked again it only re-ran the failing warp, ~13 ticks
+            // a go. The door is left to the finish.
+            rushWaits("the door at cell " + o.door() + " is out of reach (its trip failed)");
+            return null;
+        }
+        if (AutoSecretFeature.doorRefused(o.door(), o.blood())) {
+            rushWaits("the door at cell " + o.door() + " stayed shut");
+            return null;
+        }
+        if (PartyLoop.takenByOther("DOOR:" + o.door())) {
+            // Party Inner Loop: one opener per door; the member it goes to opens it.
+            rushWaits("the door at cell " + o.door() + " is another member's to open");
+            return null;
+        }
+        return o;
     }
 
     static String hudAction() {
@@ -312,7 +380,7 @@ final class Autopilot {
         hudScore = s.currentTotal() < 0 ? "score ?" : "score " + s.currentTotal() + " (" + ScoreCalculator.rank(s.currentTotal()) + ")";
         int blood = layout.bloodDoor();
         boolean bloodLocked = blood >= 0 && layout.isLocked(blood);
-        if (blood >= 0 && !bloodLocked && !bloodOpened) {
+        if (blood >= 0 && !bloodOpened && (!bloodLocked || DungeonLayout.doorOpening(blood))) {
             bloodOpened = true;
             LOGGER.info("[Autopilot] the blood door reads open");
         }
@@ -335,55 +403,52 @@ final class Autopilot {
 
         if (cfg.isBloodRushOn() && !bloodOpened) {
             // The Blood Rush part (DungeonsAutopilot) ran first; this holds the plan to it when it stopped with the door shut.
-            AutopilotPlanner.Choice rush = cfg.getBloodRush() == AutoSecretConfig.BloodRush.CLEAR
-                    ? AutopilotPlanner.chooseBloodFirst(cands) : null;
-            if (rush != null && cfg.isInstaClear()) {
-                // The rush trip shows the rooms beside its path: one worth an insta clear goes first (never a rush room).
-                AutopilotPlanner.Choice ir = AutopilotPlanner.instaNextDoor(rush, cands, tourTravel(),
-                        shape(layout, rooms, cands, s, party, false), hereKey(layout, rooms));
-                if (ir != rush) {
-                    LOGGER.info("[Autopilot] {} {}: {}", ir.pick().kind(), ir.pick().room(), ir.why());
-                    rush = ir;
+            AutopilotPlanner.Choice rush = cfg.getBloodRush() != AutoSecretConfig.BloodRush.CLEAR ? null
+                    : AutopilotPlanner.chooseBloodFirst(cands.stream().filter(k
+                            -> !com.killer560.hub.autoclear.ChestClearRule.comeBackDue(k.room())).toList());
+            Order door = rush != null ? null : rushDoor(layout, secreted);
+            if (rush == null && door == null) {
+                // The rush waits on a key or on the map: only the keys and the rooms that hold one are planned, never a
+                // secret, puzzle, trap or other room. A room on the way counts too: beside the door may be the Fairy room.
+                Set<String> keyRooms = new HashSet<>();
+                for (com.killer560.hub.autoclear.KeyRooms.Guard g : com.killer560.hub.autoclear.KeyRooms.guards(layout)) {
+                    keyRooms.add(layout.name(g.room()));
                 }
+                rush = AutopilotPlanner.choose(party, cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.KEY
+                        || k.kind() == AutopilotPlanner.Kind.CLEAR
+                        && (k.rushIndex() >= 0 || keyRooms.contains(k.room()))).toList());
+            }
+            if (rush == null && door == null && rushStuckAt < 0) {
+                rushStuckAt = shutDoors(layout);
+                LOGGER.info("[Autopilot] the Blood Rush cannot go on ({}) - the rest of the run until it can", rushWait);
+                return WAIT_KEY;   // decided again with nothing held back
+            }
+            if (rush != null || door != null) {
+                rushStuckAt = -1;
+                rushWait = null;
             }
             if (rush != null) {
                 AutopilotPlanner.Choice byRate = AutopilotPlanner.choose(party, cands);
+                credited = Map.of();   // no route first in a room of the rush
                 return begin(layout, head + (byRate == null ? "" : " | by rate alone: " + byRate.pick().describe()), rush, rooms);
             }
-            Order door = bloodFirstDoor(layout, blood, bloodLocked);
-            if (door != null && secreted.contains(AutoSecretFeature.doorName(door.door()))) {
-                // Its trip failed three times (tripFailed left it out): picking it again only re-ran the failing warp,
-                // ~13 ticks a go, for 8 s in Altar (his 11-15 log, 15:28:22-30). The tour goes on; the door is left to
-                // the finish.
-                String note = "out " + door.door();
-                if (!note.equals(lastBloodFirstWait)) {
-                    lastBloodFirstWait = note;
-                    LOGGER.info("[Autopilot] Blood First: the door at cell {} is out of reach (its trip failed) - planning"
-                            + " the rest", door.door());
-                }
-                door = null;
-            }
-            if (door != null && PartyLoop.takenByOther("DOOR:" + door.door())) {
-                // Party Inner Loop: one opener per door; the member it goes to opens it, the rest is planned meanwhile.
-                LOGGER.info("[Autopilot] Party Inner Loop: the door at cell {} is another member's to open", door.door());
-                door = null;
-            }
             if (door != null) {
-                PartyLoop.setTask("DOOR:" + door.door(), List.of());
-                LOGGER.info("{} | pick DOOR cell {} ({}) - {}", head, door.door(), door.blood() ? "blood" : "wither", door.why());
-                setHud(door.blood() ? "Opening the blood door" : "Opening a wither door on the blood path", door.why());
+                if (door.type() == Type.DOOR) {
+                    PartyLoop.setTask("DOOR:" + door.door(), List.of());
+                    LOGGER.info("{} | pick DOOR cell {} ({}) - {}", head, door.door(), door.blood() ? "blood" : "wither", door.why());
+                    setHud(door.blood() ? "Opening the blood door" : "Opening a wither door on the blood path", door.why());
+                }
                 return door;
             }
-            // The rush waits on a key or on the map: only the keys and the rooms that hold one are planned, never a
-            // secret, puzzle, trap or other room (acmodes-1202). Nothing of that kind left: the plan goes on as before.
-            Set<String> keyRooms = new HashSet<>();
-            for (com.killer560.hub.autoclear.KeyRooms.Guard g : com.killer560.hub.autoclear.KeyRooms.guards(layout)) {
-                keyRooms.add(layout.name(g.room()));
-            }
-            List<AutopilotPlanner.Candidate> rushOnly = cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.KEY
-                    || k.kind() == AutopilotPlanner.Kind.CLEAR && keyRooms.contains(k.room())).toList();
-            if (!rushOnly.isEmpty()) {
-                cands = rushOnly;
+        }
+
+        // Party's clears come after every route; the yellow room Clear Yellow Room asks for goes right after the rush.
+        if (party && cfg.getBloodRush() == AutoSecretConfig.BloodRush.CLEAR && bloodOpened) {
+            String yellow = AutoClearFeature.yellowRoomLeft();
+            AutopilotPlanner.Choice y = AutopilotPlanner.choose(true, cands.stream().filter(k -> k.room().equals(yellow)
+                    && k.kind() == AutopilotPlanner.Kind.CLEAR).toList());
+            if (y != null) {
+                return begin(layout, head, new AutopilotPlanner.Choice(y.pick(), "Clear Yellow Room", y.ranked()), rooms);
             }
         }
 
@@ -1007,14 +1072,9 @@ final class Autopilot {
                 return keyOrder(lying, "Blood First: the next door wants " + (isBlood ? "the blood key" : "a wither key")
                         + " and one is lying there");
             }
-            String what = isBlood ? "the blood key" : "a wither key";
-            if (!what.equals(lastBloodFirstWait)) {
-                lastBloodFirstWait = what;
-                LOGGER.info("[Autopilot] Blood First: the next door wants {} - planning the rest meanwhile", what);
-            }
+            rushWaits("the next door wants " + (isBlood ? "the blood key" : "a wither key"));
             return null;
         }
-        lastBloodFirstWait = null;
         return new Order(Type.DOOR, null, door, isBlood, false, false,
                 isBlood ? "Blood First: the blood door is next" : "Blood First: the next wither door on the blood path", null);
     }
@@ -1074,13 +1134,13 @@ final class Autopilot {
      * door to go and actually do Icefill early"; his 8:55 PM F7 held the key from 20:55:44 and did the whole near side
      * first, the door only at "Nothing left on this side" 20:57:34). The door has to be opened for the puzzle either way,
      * so opening it now costs only the stop at it, and every room past it joins the plan instead of waiting for the end.
-     * The Quiz first; Ice Fill not while it waits for the Quiz; never under Blood First before the blood door opens; a door
+     * The Quiz first; Ice Fill not while it waits for the Quiz; never while the rush owes the blood door; a door
      * whose trip failed is left to the finish. Null when nothing applies.
      */
     static Order puzzleDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                             Set<String> secreted) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        if (!cfg.isDoPuzzles() || cfg.isBloodRushOn() && !bloodOpened
+        if (!cfg.isDoPuzzles() || rushOwed()
                 || !WitherDoorOpener.haveKey(Minecraft.getInstance().player)) {
             return null;
         }
@@ -1620,7 +1680,7 @@ final class Autopilot {
             if (puzzleTheirs) {
                 loopSkipped.add("PUZZLE " + key);
             }
-            if (cfg.isDoPuzzles() && !puzzleTheirs && !(cfg.isBloodRushOn() && !bloodOpened) && r.isType("PUZZLE")
+            if (cfg.isDoPuzzles() && !puzzleTheirs && !rushOwed() && r.isType("PUZZLE")
                     && !puzzlesDone.contains(r.name()) && !puzzleFinished(r) && autoFor(r.name())) {
                 // Ice Fill held for the Quiz is still listed and timed, as later work.
                 (into == out && "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true) ? later : into)
@@ -2408,7 +2468,7 @@ final class Autopilot {
     /** An unfinished puzzle this run does: its auto is on and nobody else is at it. */
     static boolean puzzleOpen(RoomStatus.Room r) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        return r.isType("PUZZLE") && cfg.isDoPuzzles() && !(cfg.isBloodRushOn() && !bloodOpened) && !puzzleFinished(r)
+        return r.isType("PUZZLE") && cfg.isDoPuzzles() && !rushOwed() && !puzzleFinished(r)
                 && autoFor(r.name()) && !teammateInside(r)
                 && com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) == null
                 && !PartyLoop.takenByOther("PUZZLE:" + keyOf(r));

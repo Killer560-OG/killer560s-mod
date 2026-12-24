@@ -39,11 +39,6 @@ public final class AutoClearTargets {
         return entry != null && "CHAMPION".equalsIgnoreCase(entry.type);
     }
 
-    /** A room the Blood Rush Split takes off its path: the yellow room, while Clear Yellow Room is on. */
-    private static boolean splitExtra(DungeonLayout layout, int room) {
-        return AutoClearConfig.getInstance().isClearYellowRoom() && isYellowRoom(layout, room);
-    }
-
     /**
      * Cleared as Auto Clear reads it: on the map, or by the chest rule ({@link ChestClearRule}: its secret chest grabbed a
      * few seconds ago, under Auto Clear or Auto Secret, and not yet 30 s without the map agreeing).
@@ -89,32 +84,50 @@ public final class AutoClearTargets {
     }
 
     /**
-     * The rooms on the shortest path from the Entrance (or where he stands) to the room in front of the Blood door, locked
-     * doors passable. Null when the Blood door is not on the map yet.
+     * The way to Blood, Entrance (or where he stands) first, locked doors passable: the rooms up to the Blood door, or while
+     * no way to that one is on the map, up to the farthest wither door and the room behind it (every wither door is on the
+     * way to Blood). Null when no such door is on the map.
      */
     static List<Integer> bloodRushRooms(DungeonLayout layout) {
-        int blood = layout.bloodDoor();
-        if (blood < 0) {
-            return null;
+        List<Integer> out = roomsTo(layout, layout.bloodDoor());
+        if (out != null) {
+            return out;
         }
+        int last = -1;
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+            List<Integer> way = layout.doorType(idx) == DungeonLayout.DOOR_WITHER ? roomsTo(layout, idx) : null;
+            if (way != null && (out == null || way.size() > out.size())) {
+                out = way;
+                last = idx;
+            }
+        }
+        if (out != null) {
+            for (int r : KeyRooms.sides(layout, last)) {
+                if (r >= 0 && !out.contains(r)) {
+                    out.add(r);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The rooms on the shortest path to the room in front of {@code door}, or null. */
+    private static List<Integer> roomsTo(DungeonLayout layout, int door) {
         int start = entranceRoom(layout);
         if (start < 0) {
             start = layout.currentRoom();
         }
-        if (start < 0) {
-            return null;
-        }
-        int[] resolved = DungeonMapPathfinder.resolve(layout, start, blood, true);
+        int[] resolved = door < 0 || start < 0 ? null : DungeonMapPathfinder.resolve(layout, start, door, true);
         if (resolved == null) {
             return null;
         }
-        int bloodSide = layout.roomOfCell(resolved[1]);
+        int side = layout.roomOfCell(resolved[1]);
         List<Integer> out = new ArrayList<>();
-        if (bloodSide == start) {
+        if (side == start) {
             out.add(start);
             return out;
         }
-        List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, start, bloodSide, true);
+        List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, start, side, true);
         if (path == null) {
             return null;
         }
@@ -124,86 +137,31 @@ public final class AutoClearTargets {
         return out;
     }
 
-    /**
-     * The rooms the Blood Rush Split may take, or null for every room: the path to the Blood door when mapped, else the
-     * way to the nearest shut wither door and its key room.
-     */
+    /** The rooms the Blood Rush Split may take, or null for every room. */
     static List<Integer> rushPool(DungeonLayout layout, AutoClearConfig.Mode mode) {
-        if (mode != AutoClearConfig.Mode.BLOOD_RUSH_SPLIT) {
-            return null;
-        }
-        List<Integer> rush = bloodRushRooms(layout);
-        if (rush != null || layout.bloodDoor() >= 0) {
-            return rush;
-        }
-        int here = layout.currentRoom();
-        int door = -1;
-        int best = Integer.MAX_VALUE;
-        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID && here >= 0; idx++) {
-            if (layout.doorType(idx) == DungeonLayout.DOOR_WITHER && layout.isLocked(idx)) {
-                int d = DungeonMapPathfinder.getDistToDoor(layout, here, idx, true);
-                if (d < best) {
-                    best = d;
-                    door = idx;
-                }
-            }
-        }
-        int[] near = door < 0 ? null : DungeonMapPathfinder.resolve(layout, here, door, true);
-        if (near == null) {
-            return null;
-        }
-        List<Integer> out = new ArrayList<>();
-        out.add(here);
-        int side = layout.roomOfCell(near[1]);
-        List<DungeonMapPathfinder.RoomStep> path = side == here || side < 0 ? List.of()
-                : DungeonMapPathfinder.findPath(layout, here, side, true);
-        for (DungeonMapPathfinder.RoomStep step : path == null ? List.<DungeonMapPathfinder.RoomStep>of() : path) {
-            out.add(step.room());
-        }
-        if (com.killer560.hub.doorkeys.DungeonKeys.witherKeys() <= 0) {
-            for (KeyRooms.Guard g : KeyRooms.guards(layout)) {
-                if (!g.blood() && g.door() == door && !out.contains(g.room())) {
-                    out.add(g.room());
-                }
-            }
-        }
-        return out;
+        return mode == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT ? bloodRushRooms(layout) : null;
     }
 
     /** Uncleared mob rooms the mode allows, minus the ones given up on this run (by name). */
     static List<Integer> candidates(DungeonLayout layout, AutoClearConfig.Mode mode, Set<String> skipped) {
-        List<Integer> pool = new ArrayList<>();
-        // Until the Blood door is on the map, the split clears the mob rooms like Full Clear instead of stopping; once it is,
-        // the rush order takes over.
+        // While no door on the way to Blood is on the map, the split clears the mob rooms like Full Clear instead of stopping.
         List<Integer> rush = rushPool(layout, mode);
-        if (rush != null) {
-            pool.addAll(rush);
-            for (int r = 0; r < layout.roomCount(); r++) {
-                if (!rush.contains(r) && splitExtra(layout, r)) {
-                    pool.add(r);
-                }
-            }
-        } else {
-            for (int r = 0; r < layout.roomCount(); r++) {
-                pool.add(r);
-            }
-        }
-        List<Integer> out = new ArrayList<>();
-        for (int r : pool) {
-            if (isMobRoom(layout, r) && !isCleared(layout, r) && !skipped.contains(layout.name(r))) {
-                out.add(r);
-            }
-        }
+        List<Integer> out = new ArrayList<>(rush != null ? rush
+                : java.util.stream.IntStream.range(0, layout.roomCount()).boxed().toList());
+        out.removeIf(r -> !inPool(layout, mode, rush, r) || isCleared(layout, r) || skipped.contains(layout.name(r)));
         return out;
     }
 
     /** Whether {@link #candidates} would take {@code room} if it were uncleared: a mob room the mode allows, not given up. */
     static boolean allowedByMode(DungeonLayout layout, AutoClearConfig.Mode mode, Set<String> skipped, int room) {
-        if (room < 0 || !isMobRoom(layout, room) || skipped.contains(layout.name(room))) {
-            return false;
-        }
-        List<Integer> rush = rushPool(layout, mode);
-        return rush == null || rush.contains(room) || splitExtra(layout, room);
+        return room >= 0 && inPool(layout, mode, rushPool(layout, mode), room) && !skipped.contains(layout.name(room));
+    }
+
+    /** A mob room the mode works through. The split never leaves its path for the yellow room: that one is a dead end, so it
+     *  is on no way to Blood, and the rush opens the Blood door first. */
+    private static boolean inPool(DungeonLayout layout, AutoClearConfig.Mode mode, List<Integer> rush, int room) {
+        return isMobRoom(layout, room) && (rush != null ? rush.contains(room)
+                : mode != AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || !isYellowRoom(layout, room));
     }
 
     /** What to do next: clear {@code room}, or first open the wither {@code door} that is all that stands in the way. */
@@ -256,16 +214,11 @@ public final class AutoClearTargets {
         if (rush != null) {
             path.sort(java.util.Comparator.comparingInt(rush::indexOf));
         }
-        // Blood Rush Split keeps its rush order (its rooms are all on the path, the yellow room after them); Full Clear tours
-        // every room he can reach in the fewest tiles, with no room forced first.
+        // Blood Rush Split keeps its rush order (its rooms are all on the path); Full Clear tours every room he can reach in
+        // the fewest tiles, with no room forced first.
         boolean split = AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT;
-        List<Integer> extra = new ArrayList<>();
-        if (split) {
-            off.removeIf(r -> splitExtra(layout, r) && extra.add(r));
-        }
         List<Integer> out = new ArrayList<>(off);
         out.addAll(path);
-        out.addAll(extra);
         return toured(layout, candidates, out, split ? off : out, split ? off : List.of());
     }
 
