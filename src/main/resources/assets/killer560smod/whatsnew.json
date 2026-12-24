@@ -26,7 +26,8 @@
      "Auto i4 and Auto Stun Goldor let go of the bow again when Minecraft's Use Item control is set to Toggle.",
      "The dungeon map reads which way a room faces the tick its corner loads instead of up to a second later, so Dungeons Autopilot no longer waits for it.",
      "Water Board Solver: every board has its lever times ready the moment it is read again. More than half of the boards made you wait about 3 seconds for a search first, and could be solved again halfway because the mod's idea of how the water runs was off. The times of all boards are new, worked out with the water rules Hypixel's boards run by, and most are 1 to 7 seconds shorter. When lag makes a lever click reach the server too late, new clicks now come at once while the water still runs, at any Timing Precision and for a second late click in a row too. The Dungeon Sim's Water Board runs by the same water, and the sim's timers stay exact on a busy PC.",
-     "Dungeons Autopilot: Solo 300 with Skip Unnecessary Secrets leaves fewer single rooms to come back for, by weighing the whole path and ending the run in the room with secrets to spare. With Auto Crypt on, it keeps opening crypts until the tab counts five, also after 300"
+     "Dungeons Autopilot: Solo 300 with Skip Unnecessary Secrets leaves fewer single rooms to come back for, by weighing the whole path and ending the run in the room with secrets to spare. With Auto Crypt on, it keeps opening crypts until the tab counts five, also after 300",
+     "Dungeons Autopilot and Auto Clear go on as soon as the server starts opening the blood door instead of waiting for the door to be gone, with the next warp ready by then."
     ]
    }
   ]

@@ -132,8 +132,6 @@ public final class AutoSecretFeature {
     private static boolean noKeySaid;
     /** The wait for the mobs behind the door was logged (KeyRooms.unmadeBehind). */
     private static boolean unmadeSaid;
-    /** The door's lock block (read every DOOR tick for Hypixel's barriers), or null. */
-    private static BlockPos doorCenter;
     /** The phase tick the door's blocks turned to barriers after our click (Hypixel took it), or -1. */
     private static int doorOpeningTick = -1;
     /** Secret rooms behind a closed door, from the last decision (waited on only when nothing else is left). */
@@ -4830,7 +4828,6 @@ public final class AutoSecretFeature {
         doorLastClickTick = -1000;
         noKeySaid = false;
         unmadeSaid = false;
-        doorCenter = null;
         doorOpeningTick = -1;
     }
 
@@ -4872,15 +4869,17 @@ public final class AutoSecretFeature {
         Minecraft client = Minecraft.getInstance();
         // The door's own blocks, not a whole layout built every tick; open = the whole opening is clear, so the next
         // trip goes the same tick with nothing left to settle (acslow-1121: the 10-tick SETTLE after every door).
-        if (doorCell < 0 || !DungeonLayout.doorShut(doorCell, doorBlood)) {
-            LOGGER.info("[AutoSecret] the {} door at cell {} is open ({} click(s) of ours, {} tick(s) at it) - carrying on{}",
-                    doorBlood ? "blood" : "wither", doorCell, doorClicks, phaseTicks,
+        // No step of the Autopilot lies behind the blood door, so that one is done with once the server takes it away.
+        boolean opening = doorCell >= 0 && DungeonLayout.doorOpening(doorCell);
+        if (doorCell < 0 || !DungeonLayout.doorShut(doorCell, doorBlood) || doorBlood && opening) {
+            LOGGER.info("[AutoSecret] the {} door at cell {} is {} ({} click(s) of ours, {} tick(s) at it) - carrying on{}",
+                    doorBlood ? "blood" : "wither", doorCell, opening ? "opening" : "open", doorClicks, phaseTicks,
                     doorOpeningTick < 0 ? "" : " (barriers from tick " + doorOpeningTick + ")");
             note(ModChat.good(doorBlood ? "Blood door open" : "Wither door open"), ModChat.dim(" - carrying on"));
             if (doorBlood) {
                 Autopilot.onBloodDoorOpened();
             }
-            boolean opened = doorOpeningTick >= 0;
+            boolean opened = opening || doorOpeningTick >= 0;
             resetDoor();
             lastDoorSaid = null;
             setPhase(Phase.DECIDE);
@@ -4894,16 +4893,15 @@ public final class AutoSecretFeature {
             }
             return;
         }
-        if (doorCenter == null) {
-            doorCenter = DungeonLayout.doorBlock(doorCell);
-        }
         if (WitherDoorOpener.isBusy()) {
             doorLastClickTick = phaseTicks; // the gap to the next try runs from the click going, not from asking for it
             return;
         }
         String kind = doorBlood ? "blood" : "wither";
-        if ((doorClicks > 0 ? phaseTicks - doorLastClickTick : phaseTicks) < DOOR_OPENING_TICKS && client.level != null
-                && client.level.getBlockState(doorCenter).is(net.minecraft.world.level.block.Blocks.BARRIER)) {
+        if (doorBlood && doorClicks > 0 && phaseTicks - doorLastClickTick < doorGapTicks() && !clickComing(client)) {
+            ClearExecutor.primeNextWarp();   // the next trip goes on the server's answer to this click
+        }
+        if (opening && (doorClicks > 0 ? phaseTicks - doorLastClickTick : phaseTicks) < DOOR_OPENING_TICKS) {
             // Hypixel took our click: the door's blocks are barriers for ~14 ticks before they go (his log 11-22: click,
             // barriers 3 ticks on, air 14 after that). No second click; the next warp is made ready meanwhile. Barriers
             // on arrival with no click of ours: the door was opened on the way in (his 12-03 15:55:20, a key spent while
