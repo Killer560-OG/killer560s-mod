@@ -149,6 +149,13 @@ public class ModScreen extends Screen {
     private int paletteScroll = 0;
     /** How many of {@link #results} are features (they come first); the rest are settings (searchsplit-1202). */
     private int palFeatures = 0;
+    /** The text changed since {@link #results} was listed. */
+    private boolean searchDue;
+    /** Tabs are still being read for the typed text ({@link MenuSearch#step}): {@link #results} can grow. */
+    private boolean searchReading;
+    private long searchListedAt;
+    /** The longest a frame reads tabs for the search, and how often the hits are listed again meanwhile. */
+    private static final long SEARCH_STEP_NANOS = 4_000_000L, SEARCH_LIST_NANOS = 100_000_000L;
     private int palX, palY, palW, palRowsY, palRows;
     private static final int PAL_ROW = 16;
     private static final int PAL_HEAD_FEATURES = -1, PAL_HEAD_SETTINGS = -2, PAL_GAP = -3;
@@ -357,11 +364,16 @@ public class ModScreen extends Screen {
         MenuSearch.invalidate();
         searchField.setValue(searchQuery);
         searchField.setResponder(text -> {
+            if (text.isBlank()) {
+                MenuSearch.invalidate();
+            } else if (searchQuery.isBlank()) {
+                FeatureCards.invalidate();
+            }
             searchQuery = text;
             paletteOpen = !text.isBlank();
             paletteSel = 0;
             paletteScroll = 0;
-            computeResults();
+            searchDue = true;
         });
         rebuild();
     }
@@ -1457,6 +1469,12 @@ public class ModScreen extends Screen {
                 clearSearch();
                 return true;
             }
+            boolean opens = key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER;
+            // text typed since the last frame, or nothing found so far: these keys act on the whole list
+            if (paletteOpen && (searchDue || results.isEmpty())
+                    && (opens || key == InputConstants.KEY_DOWN || key == InputConstants.KEY_UP)) {
+                searchResults();
+            }
             if (paletteOpen && !results.isEmpty()) {
                 if (key == InputConstants.KEY_DOWN) {
                     paletteSel = Math.min(results.size() - 1, paletteSel + 1);
@@ -1468,7 +1486,7 @@ public class ModScreen extends Screen {
                     keepPaletteSelVisible();
                     return true;
                 }
-                if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+                if (opens) {
                     activate(results.get(Math.max(0, Math.min(paletteSel, results.size() - 1))));
                     return true;
                 }
@@ -2036,8 +2054,12 @@ public class ModScreen extends Screen {
         return null;
     }
 
-    /** The search hits for the text in the box (features first, then settings). For the testkit too. */
+    /** Every search hit for the text in the box (features first, then settings), whatever is not read yet read now.
+     *  For Enter and the testkit. */
     public List<Result> searchResults() {
+        if (searchDue || searchReading) {
+            computeResults();
+        }
         return new ArrayList<>(results);
     }
 
@@ -2046,26 +2068,47 @@ public class ModScreen extends Screen {
         if (searchQuery.isBlank()) {
             return tabs;
         }
-        return results.stream().map(r -> MenuCategories.category(r.tab())).distinct().collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        return searchResults().stream().map(r -> MenuCategories.category(r.tab())).distinct().collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
     /** The search: every typed word, in any order, against each feature's name, description,
      *  rows and tooltips, with partial words, plurals and synonyms, best first - see {@link MenuSearch}. The text is read
      *  once per search and kept, so a keystroke does not rebuild every tab. */
     private void computeResults() {
+        if (!searchQuery.isBlank()) {
+            MenuSearch.step(allLeaves(), Long.MAX_VALUE);
+        }
+        searchReading = false;
+        listResults();
+    }
+
+    private void listResults() {
+        searchDue = false;
+        searchListedAt = System.nanoTime();
+        Result selected = paletteSel > 0 && paletteSel < results.size() ? results.get(paletteSel) : null;
         results.clear();
         palFeatures = 0;
-        FeatureCards.invalidate();
         if (searchQuery.isBlank()) {
-            MenuSearch.invalidate();
             return;
         }
-        for (MenuSearch.Hit h : MenuSearch.search(searchQuery, allLeaves(), ModScreen::hiddenByStreamer)) {
+        for (MenuSearch.Hit h : MenuSearch.searchRead(searchQuery, allLeaves(), ModScreen::hiddenByStreamer)) {
             results.add(new Result(h.tab(), h.label(), h.feature(),
                     h.feature() ? where(h.tab()) : where(h.tab()) + " › " + h.tab().name));
             if (h.feature()) {
                 palFeatures++; // MenuSearch lists every feature before the first setting
             }
+        }
+        paletteSel = Math.max(0, results.indexOf(selected));
+    }
+
+    /** Once a frame: the typed keys' hits, over the tabs read so far, until every tab is read. */
+    private void stepSearch() {
+        if (!searchDue && !searchReading) {
+            return;
+        }
+        searchReading = !searchQuery.isBlank() && MenuSearch.step(allLeaves(), SEARCH_STEP_NANOS);
+        if (searchDue || !searchReading || System.nanoTime() - searchListedAt > SEARCH_LIST_NANOS) {
+            listResults();
         }
     }
 
@@ -2196,6 +2239,8 @@ public class ModScreen extends Screen {
         if (openFeature != null && drawerMaster != null) {
             FeatureCards.setKnownState(openFeature, drawerMaster.isOn());
         }
+        FeatureCards.frame();
+        stepSearch();
         MenuStyle.use();
         // Opening: the whole menu fades in and grows from 96%; closing (drawn over the next screen) the reverse.
         boolean closed = closedAt != Long.MIN_VALUE;
@@ -2675,7 +2720,7 @@ public class ModScreen extends Screen {
     private void drawCard(GuiGraphicsExtractor g, Item it, CardAnim a, int x, int y, int w, boolean hoverNow,
                           boolean swHover, boolean starHover, boolean smooth) {
         BaseTab tab = it.tab;
-        Boolean state = FeatureCards.state(tab);
+        Boolean state = FeatureCards.drawnState(tab);
         boolean selected = openFeature == tab;
         boolean fav = MenuConfig.getInstance().isFavourite(id(tab));
         int h = it.h;
@@ -2894,7 +2939,7 @@ public class ModScreen extends Screen {
                 r.fill(palX + 1, ry, palX + 3, ry + PAL_ROW, MenuStyle.OR);
             }
             Result res = results.get(idx);
-            Boolean st = res.feature() ? FeatureCards.state(res.tab()) : null;
+            Boolean st = res.feature() ? FeatureCards.drawnState(res.tab()) : null;
             if (st != null) {
                 int sx = palX + palW - 8 - MenuStyle.SWITCH_W;
                 MenuStyle.toggle(r, sx, ry + 3, st, hover && mouseX >= sx - 3);
@@ -2903,7 +2948,7 @@ public class ModScreen extends Screen {
         MenuStyle.scrollbar(r, palX + palW - 5, palRowsY, palRows * PAL_ROW, paletteScroll,
                 Math.max(0, palRowCount() - palRows), palRows);
         r.submit();
-        String head = results.isEmpty() ? "No features or settings match \"" + searchQuery + "\""
+        String head = results.isEmpty() ? searchReading ? "Searching..." : "No features or settings match \"" + searchQuery + "\""
                 : results.size() + " result" + (results.size() == 1 ? "" : "s") + " for \"" + searchQuery + "\"";
         MenuStyle.text(g, MenuStyle.ellipsize(head, palW - 120), palX + 8, palY + 5, MenuStyle.DIM);
         MenuStyle.flat(g, "↑↓  Enter opens", palX + palW - 8 - font.width("↑↓  Enter opens"), palY + 5, MenuStyle.DIM2);
@@ -2924,7 +2969,7 @@ public class ModScreen extends Screen {
             Result res = results.get(idx);
             boolean sel = idx == paletteSel;
             int ind = res.feature() ? 0 : 12; // settings sit indented under their header, dimmer, with no switch
-            int right = palX + palW - 8 - (res.feature() && FeatureCards.state(res.tab()) != null ? MenuStyle.SWITCH_W + 8 : 0);
+            int right = palX + palW - 8 - (res.feature() && FeatureCards.drawnState(res.tab()) != null ? MenuStyle.SWITCH_W + 8 : 0);
             String where = res.where();
             int whereW = Math.min(font.width(where), palW / 3);
             where = MenuStyle.ellipsize(where, whereW);

@@ -199,7 +199,9 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
      */
     private int controls(List<AbstractWidget> widgets, int contentX, int y, int contentWidth, int half,
                          Runnable requestRebuild) {
-        SpotifyControls.tabOpened();
+        if (isOnScreenBuild()) {
+            SpotifyControls.tabOpened();
+        }
         SpotifyControlsConfig cfg = SpotifyControlsConfig.getInstance();
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Controls", false));
         y += 14;

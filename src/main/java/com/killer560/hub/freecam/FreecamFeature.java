@@ -5,6 +5,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.compat.McCompat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
@@ -45,12 +46,15 @@ public final class FreecamFeature {
         if (saveIn > 0 && --saveIn == 0) {
             FreecamConfig.getInstance().save();
         }
-        boolean want = FreecamConfig.getInstance().isEnabled() && mc.player != null && mc.level != null;
+        // Vanilla's loading screen waits for the chunk at the camera, so a camera kept at its place in the old world held
+        // it for the full 30 s: the camera is his while a world loads, and starts at him in the new one.
+        boolean loading = mc.player == null || McCompat.screen(mc) instanceof LevelLoadingScreen;
+        boolean want = FreecamConfig.getInstance().isEnabled() && !loading && mc.level != null;
         if (want && !active) {
             start(mc);
         } else if (!want) {
             active = false;
-            if (mc.player == null) {
+            if (loading) {
                 placed = false;
             }
         }

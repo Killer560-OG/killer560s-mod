@@ -310,8 +310,9 @@ public final class MenuSearch {
         final String name;
         final String[][] nameWords;
         final String nameSq;
+        String desc;
         String[][] descWords;
-        String descSq = "";
+        String descSq;
         final List<Row> rows = new ArrayList<>();
         /** The chat commands this card owns ({@link SearchCommands}), lower case, no "/". */
         final List<String> commands = new ArrayList<>();
@@ -322,13 +323,22 @@ public final class MenuSearch {
             this.nameWords = words(tab.name);
             this.nameSq = squash(norm(nameWords));
         }
+
+        void setDesc(String text) {
+            desc = text;
+            descWords = words(text);
+            descSq = squash(norm(descWords));
+        }
     }
 
     private static final Map<BaseTab, Doc> INDEX = new IdentityHashMap<>();
     private static List<BaseTab> indexedLeaves = List.of();
+    /** How many of {@link #indexedLeaves} have their rows read; the rest have only their names, card texts and commands. */
+    private static int rowsRead;
 
-    /** Testkit: how long the last index build and the last query took. */
+    /** Testkit: how long the last index build (its steps added up), its longest step and the last query took. */
     public static volatile long lastIndexNanos;
+    public static volatile long worstStepNanos;
     public static volatile long lastQueryNanos;
     /** Testkit: how many times the index was built. */
     public static volatile int indexBuilds;
@@ -337,13 +347,34 @@ public final class MenuSearch {
     public static void invalidate() {
         INDEX.clear();
         indexedLeaves = List.of();
+        rowsRead = 0;
     }
 
-    private static void ensureIndex(List<BaseTab> leaves) {
-        if (!INDEX.isEmpty() && sameLeaves(leaves)) {
+    /**
+     * Reads the rows of the tabs not read yet, for about {@code budgetNanos}; true while some are left. A tab's rows are
+     * read by building the tab, and all of them at once stalled the first typed key for 0.4 to 0.8 s.
+     */
+    public static boolean step(List<BaseTab> leaves, long budgetNanos) {
+        long t0 = System.nanoTime();
+        start(leaves);
+        if (rowsRead >= indexedLeaves.size()) {
+            return false;
+        }
+        long spent;
+        do {
+            readRows(INDEX.get(indexedLeaves.get(rowsRead++)));
+            spent = System.nanoTime() - t0;
+        } while (rowsRead < indexedLeaves.size() && spent < budgetNanos);
+        lastIndexNanos += spent;
+        worstStepNanos = Math.max(worstStepNanos, spent);
+        return rowsRead < indexedLeaves.size();
+    }
+
+    /** Lists the tabs with what is known without building any: names, card texts and commands. */
+    private static void start(List<BaseTab> leaves) {
+        if (!INDEX.isEmpty() && leaves.equals(indexedLeaves)) {
             return;
         }
-        long t0 = System.nanoTime();
         INDEX.clear();
         Map<String, List<String>> commandsByTab = new HashMap<>();
         try {
@@ -355,7 +386,12 @@ public final class MenuSearch {
         } catch (RuntimeException ignored) {
         }
         for (BaseTab leaf : leaves) {
-            Doc d = read(leaf);
+            Doc d = new Doc(leaf);
+            StringBuilder desc = new StringBuilder();
+            append(desc, leaf.cardDescription());
+            append(desc, FeatureDescriptions.get(leaf));
+            append(desc, CardBlurbs.get(leaf));
+            d.setDesc(desc.toString());
             List<String> cmds = commandsByTab.get(leaf.getClass().getSimpleName());
             if (cmds != null) {
                 d.commands.addAll(cmds);
@@ -363,31 +399,27 @@ public final class MenuSearch {
             INDEX.put(leaf, d);
         }
         indexedLeaves = new ArrayList<>(leaves);
+        rowsRead = 0;
         indexBuilds++;
-        lastIndexNanos = System.nanoTime() - t0;
+        lastIndexNanos = 0;
+        worstStepNanos = 0;
     }
 
-    private static boolean sameLeaves(List<BaseTab> leaves) {
-        return leaves.equals(indexedLeaves);
-    }
-
-    private static Doc read(BaseTab leaf) {
-        StringBuilder desc = new StringBuilder();
-        try {
-            append(desc, FeatureCards.description(leaf));
-            append(desc, FeatureCards.longDescription(leaf));
-            append(desc, FeatureDescriptions.get(leaf));
-            append(desc, CardBlurbs.get(leaf));
-        } catch (RuntimeException ignored) {
-        }
-        Doc d = new Doc(leaf);
+    /** Builds the tab once and reads its rows, their tooltips and the card's long text. */
+    private static void readRows(Doc d) {
+        BaseTab leaf = d.tab;
         String category = MenuCategories.legacyCategory(leaf);
+        StringBuilder desc = new StringBuilder(d.desc);
         Set<String> seen = new LinkedHashSet<>();
         List<AbstractWidget> scan;
         try {
             scan = leaf.searchScanWidgets();
         } catch (RuntimeException e) {
             scan = List.of();
+        }
+        try {
+            append(desc, FeatureCards.longText(leaf, leaf.masterToggle(scan)));
+        } catch (RuntimeException ignored) {
         }
         for (AbstractWidget w : scan) {
             String text;
@@ -401,9 +433,7 @@ public final class MenuSearch {
         for (String extra : leaf.searchExtraTexts()) {
             addRow(d, extra, null, category, seen, desc);
         }
-        d.descWords = words(desc.toString());
-        d.descSq = squash(norm(d.descWords));
-        return d;
+        d.setDesc(desc.toString());
     }
 
     /** A row this long, or holding a sentence break, is a line of explanation, not a setting: its words count for the
@@ -447,12 +477,18 @@ public final class MenuSearch {
      * Every hit for {@code query} among {@code leaves} (skipping those {@code hidden} says to), features first, best first.
      */
     public static List<Hit> search(String query, List<BaseTab> leaves, Predicate<BaseTab> hidden) {
+        step(leaves, Long.MAX_VALUE);
+        return searchRead(query, leaves, hidden);
+    }
+
+    /** {@link #search} over the rows {@link #step} has read so far. */
+    static List<Hit> searchRead(String query, List<BaseTab> leaves, Predicate<BaseTab> hidden) {
         List<Hit> features = new ArrayList<>();
         List<Hit> settings = new ArrayList<>();
         if (query == null || query.isBlank()) {
             return features;
         }
-        ensureIndex(leaves);
+        start(leaves);
         long t0 = System.nanoTime();
         Map<BaseTab, Double> featureScore = new LinkedHashMap<>();
         Map<BaseTab, Map<String, Double>> rowScore = new LinkedHashMap<>();
@@ -541,7 +577,7 @@ public final class MenuSearch {
         List<Hit> out = new ArrayList<>(features.size() + settings.size());
         out.addAll(features);
         out.addAll(settings);
-        if (features.isEmpty()) {
+        if (features.isEmpty() && rowsRead >= indexedLeaves.size()) {
             fuzzy(query, leaves, hidden, out, best);
         }
         lastQueryNanos = System.nanoTime() - t0;

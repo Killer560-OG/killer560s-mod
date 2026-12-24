@@ -165,6 +165,20 @@ public final class FeatureCards {
         return STATE.get(tab);
     }
 
+    /** The longest one frame spends re-reading out-of-date states. */
+    private static final long FRAME_NANOS = 3_000_000L;
+    private static long readUntil;
+
+    /** A new frame starts: {@link #drawnState} may read again. */
+    static void frame() {
+        readUntil = System.nanoTime() + FRAME_NANOS;
+    }
+
+    /** {@link #state} for drawing: once this frame's time is used up, the state read last is shown until a later frame. */
+    static Boolean drawnState(BaseTab tab) {
+        return HAS_MASTER.containsKey(tab) && System.nanoTime() > readUntil ? STATE.get(tab) : state(tab);
+    }
+
     /** Record a state read elsewhere (the open drawer's own master row, read every frame). */
     public static void setKnownState(BaseTab tab, boolean on) {
         HAS_MASTER.put(tab, true);
@@ -228,9 +242,14 @@ public final class FeatureCards {
      */
     public static String longDescription(BaseTab tab) {
         String shortText = description(tab);
+        String full = longText(tab, master(tab, null));
+        return full == null || full.isBlank() || full.trim().equals(shortText == null ? "" : shortText.trim()) ? null : full;
+    }
+
+    /** The tooltip of the tab's master toggle {@code m} (null = it has none), else the tab's own, else its description. */
+    static String longText(BaseTab tab, SettingsButtonWidget m) {
         String full = null;
         String category = MenuCategories.legacyCategory(tab);
-        SettingsButtonWidget m = master(tab, null);
         if (m != null) {
             full = SettingTooltips.describeScoped(tab.name, category, m.getMessage().getString());
         }
@@ -239,9 +258,6 @@ public final class FeatureCards {
         }
         if (full == null || full.isBlank()) {
             full = FeatureDescriptions.get(tab);
-        }
-        if (full == null || full.isBlank() || full.trim().equals(shortText == null ? "" : shortText.trim())) {
-            return null;
         }
         return full;
     }

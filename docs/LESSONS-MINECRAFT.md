@@ -42,6 +42,12 @@ API names that differ between 26.1.2 and 26.2 are in [COMPILING.md](COMPILING.md
   returns the DRAWN position once the lerp steps run out (javap 26.1.2), and a vanilla bat flaps on the client in between, so
   BatLog's first sim run summed those steps and read 0.53-0.84 b/t for a bat flying 1.02, and "curved" for straight shots
   (2026-10-20). Keep the last target yourself, sample only new positions, and fit speed over them (`autoclear/BatLog`).
+- **The loading screen waits for the section at the CAMERA, not at the player.** `LevelRenderer.render` calls
+  `playerCompiledSectionCallback` only once `isSectionCompiledAndVisible(cameraRenderState.blockPos, ..)`, so a camera held at a
+  place in the old world (no chunk there in the new one) keeps "Loading terrain..." up until vanilla's 30 s limit ("Timed out
+  while waiting for the client to load chunks"). Anything that writes the camera position lets go while a `LevelLoadingScreen` is up.
+  The section is built only when all eight chunks around it are there too: on 12-13 Hypixel left out one chunk next to his and he
+  waited 30 s; `LoadingScreenMissingChunkMixin` lets him in once nothing has come for 2 s.
 - **Moving the camera does not move the crosshair.** `GameRenderer.pick` -> `LocalPlayer.raycastHitResult` casts from
   `Entity.getEyePosition`, never from `Camera.position()` (javap 26.1.2 and 26.2), so a `Camera.setPosition` at the TAIL of
   `Camera.alignWithEntity` changes only where the frame is drawn from (chunks, culling, every renderer reading the camera).

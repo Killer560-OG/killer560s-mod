@@ -32,7 +32,8 @@
 		"SlotHighlightsFrameMixin",
 		"SlotHighlightsRecipeBookFrameMixin",
 		"StreamSafeProjectionMixin",
-		"ShaderReloadMixin"
+		"ShaderReloadMixin",
+		"LoadingScreenMissingChunkMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
