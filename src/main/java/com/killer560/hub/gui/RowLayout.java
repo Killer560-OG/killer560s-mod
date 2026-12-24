@@ -37,7 +37,7 @@ public final class RowLayout {
     }
 
     private static int rowHeight(AbstractWidget w) {
-        return w instanceof RangeSliderWidget || w instanceof ThemedSliderButton s && !s.rowLayout() ? SLIDER_H : ROW_H;
+        return w instanceof RangeSliderWidget || w instanceof ThemedSliderButton s && !s.fitsOneLine() ? SLIDER_H : ROW_H;
     }
 
     /** Builds a tab's widgets laid out to the standard (what the menu shows). */
@@ -93,6 +93,9 @@ public final class RowLayout {
                 w.setY(newTop + (w.getY() - top));
                 if (kind != Kind.OTHER) {
                     w.setHeight(h);
+                    if (w instanceof ThemedSliderButton s) {
+                        s.twoLines(h == SLIDER_H);
+                    }
                 }
             }
             // A row that grew pushes what follows a kept gap down too.

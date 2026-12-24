@@ -137,20 +137,19 @@ public final class SimRoomDrills {
         return String.format(Locale.ROOT, "%.1fs", ms / 1000.0);
     }
 
-    /** One clear: best (smaller wins), last, total and runs (the shared store adds counters across instances). */
+    /** One clear, off this thread: best (smaller wins), last, total and runs (the shared store adds counters across instances). */
     private static void save(String name, int ms) {
-        JsonObject d = data == null ? new JsonObject() : data.deepCopy();
-        JsonObject rooms = d.has("rooms") ? d.getAsJsonObject("rooms") : new JsonObject();
-        JsonObject e = rooms.has(name) ? rooms.getAsJsonObject(name) : new JsonObject();
-        int best = e.has("bestMs") ? e.get("bestMs").getAsInt() : 0;
-        e.addProperty("bestMs", best <= 0 ? ms : Math.min(best, ms));
-        e.addProperty("lastMs", ms);
-        e.addProperty("totalMs", (e.has("totalMs") ? e.get("totalMs").getAsLong() : 0) + ms);
-        e.addProperty("runs", (e.has("runs") ? e.get("runs").getAsInt() : 0) + 1);
-        rooms.add(name, e);
-        d.add("rooms", rooms);
-        data = d;
-        SharedWriter.submit(() -> data = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_ROOM_DRILLS), d));
+        SharedWriter.submit(() -> data = SharedRecords.update(SharedRecords.file(RecordCatalog.SIM_ROOM_DRILLS), data, d -> {
+            JsonObject rooms = d.has("rooms") ? d.getAsJsonObject("rooms") : new JsonObject();
+            JsonObject e = rooms.has(name) ? rooms.getAsJsonObject(name) : new JsonObject();
+            int best = e.has("bestMs") ? e.get("bestMs").getAsInt() : 0;
+            e.addProperty("bestMs", best <= 0 ? ms : Math.min(best, ms));
+            e.addProperty("lastMs", ms);
+            e.addProperty("totalMs", (e.has("totalMs") ? e.get("totalMs").getAsLong() : 0) + ms);
+            e.addProperty("runs", (e.has("runs") ? e.get("runs").getAsInt() : 0) + 1);
+            rooms.add(name, e);
+            d.add("rooms", rooms);
+        }));
     }
 
     private static JsonObject entry(String name) {

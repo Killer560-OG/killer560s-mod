@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig;
 import com.killer560.hub.bazaarflip.BazaarFlipConfig;
 import com.killer560.hub.bazaarflip.BazaarFlipNpcLimit;
@@ -12,9 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Bazaar Advisor settings - legit, read-only: prints what to buy and how much each time a Bazaar menu opens. The four
- *  answers are set with {@code /bzflip}. The settings also steer the Bazaar Flipper (and are saved in its file), so they
- *  show whatever the switch says. A section of the Flipper menu ({@link FlipperTab.Sections}). */
+/** The Flipper card's Bazaar section: the Bazaar Advisor's switch (legit, read-only: prints what to buy each time a Bazaar menu
+ *  opens) and how to trade. The Bazaar Flipper trades by the same rows, so they show while either of the two is on. */
 public class BazaarAdvisorTab extends BaseTab {
 
     public BazaarAdvisorTab() {
@@ -26,23 +26,40 @@ public class BazaarAdvisorTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
         BazaarAdvisorConfig cfg = BazaarAdvisorConfig.getInstance();
+        BazaarFlipConfig flip = BazaarFlipConfig.getInstance();
 
         widgets.add(onOffButton("Bazaar Advisor", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth, 20));
         y += 26;
+        if (!cfg.isEnabledRaw() && !(BuildVariant.CHEAT_FEATURES_ENABLED && flip.isEnabledRaw()) && !isSearchScan()) {
+            return widgets;
+        }
 
-        AbstractWidget setup = SettingsButtonWidget.builder(Component.literal("Setup: " + cfg.summary()), btn -> {
-                }).bounds(contentX, y, contentWidth, 18).build();
-        setup.active = false;
-        widgets.add(setup);
+        int half = (contentWidth - 8) / 2;
+        int right = contentX + half + 8;
+        // An answer picked here counts like one given in the setup screen: the Flipper does not ask again this game start.
+        Runnable save = () -> {
+            cfg.save();
+            BazaarAdvisorConfig.markAnsweredThisBoot();
+        };
+        widgets.add(SettingsButtonWidget.cycleEnum(() -> answer("Buy With", cfg.getBuyMethod().label),
+                cfg::getBuyMethod, cfg::setBuyMethod, save).bounds(contentX, y, half, 18).build());
+        widgets.add(SettingsButtonWidget.cycleEnum(() -> answer("Sell To", cfg.getMode().label),
+                cfg::getMode, cfg::setMode, () -> {
+                    save.run();
+                    requestRebuild.run();
+                }).bounds(right, y, half, 18).build());
         y += 22;
-        AbstractWidget change = SettingsButtonWidget.builder(Component.literal("Change the answers with /bzflip"), btn -> {
-                }).bounds(contentX, y, contentWidth, 18).build();
-        change.active = false;
-        widgets.add(change);
+        boolean npc = cfg.getMode() == BazaarAdvisorConfig.Mode.NPC;
+        if (!npc || isSearchScan()) {
+            widgets.add(SettingsButtonWidget.cycleEnum(() -> answer("Sell With", cfg.getSellMethod().label),
+                    cfg::getSellMethod, cfg::setSellMethod, save).bounds(contentX, y, half, 18).build());
+        }
+        widgets.add(SettingsButtonWidget.cycleEnum(() -> answer("Rank By",
+                        cfg.getGoal() == BazaarAdvisorConfig.Goal.TOTAL_PROFIT ? "Total Profit" : "Profit %"),
+                cfg::getGoal, cfg::setGoal, save).bounds(right, y, half, 18).build());
         y += 22;
 
-        BazaarFlipConfig flip = BazaarFlipConfig.getInstance();
         // Min Profit Per Cycle: Off (0) takes any flip that pays after fees.
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, minProfitText(flip), flip.minProfitSliderValue()) {
             @Override
@@ -58,19 +75,17 @@ public class BazaarAdvisorTab extends BaseTab {
         });
         y += 22;
 
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            widgets.add(onOffButton("Stop At Max Orders", flip::isStopAtMaxOrders, flip::setStopAtMaxOrders,
-                    flip::save, requestRebuild, contentX, y, contentWidth, 18));
-            y += 22;
+        if (npc || isSearchScan()) {
+            // What the NPCs have paid today against Hypixel's daily cap.
+            widgets.add(BazaarFlipTab.inertLabel(contentX, y, contentWidth, String.format(Locale.US,
+                    "NPC Sales Today: %,.0f of %,.0f, resets in %s", BazaarFlipNpcLimit.soldToday(),
+                    BazaarFlipNpcLimit.DAILY_LIMIT, BazaarFlipNpcLimit.resetsIn())));
         }
-
-        // What the NPCs have paid today against Hypixel's daily cap.
-        widgets.add(BazaarFlipTab.inertLabel(contentX, y, contentWidth, String.format(Locale.US,
-                "NPC Sales Today: §6%,.0f§7 of %,.0f, resets in %s", BazaarFlipNpcLimit.soldToday(),
-                BazaarFlipNpcLimit.DAILY_LIMIT, BazaarFlipNpcLimit.resetsIn())));
-
-        dependents(widgets, requestRebuild, "Bazaar Advisor", "*");
         return widgets;
+    }
+
+    private static Component answer(String label, String value) {
+        return Component.literal(label + ": §6" + value);
     }
 
     private static Component minProfitText(BazaarFlipConfig cfg) {

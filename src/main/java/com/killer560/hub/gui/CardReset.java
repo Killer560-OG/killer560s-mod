@@ -33,9 +33,9 @@ import java.util.Set;
 /**
  * "Reset to defaults" of a feature card: every setting goes back to its default, the card's on/off switches stay as they were.
  *
- * <p>A card owns the {@code *Config} classes only its own tab class refers to (found once, off the render thread, by
- * reading the constant pool of each tab class); a config two cards share belongs to neither, so a reset never reaches
- * another card.
+ * <p>A card owns the {@code *Config} classes only its own tab class and its {@link BaseTab#sections} refer to (found once, off
+ * the render thread, by reading the constant pool of each tab class); a config two cards share belongs to neither, so a
+ * reset never reaches another card.
  *
  * <p>Left out: folder/category tabs, Menu Theme and the Profiles/Modules pages, and every config in gui/hud/proxy/profiles/intro
  * packages; keybinds, shared routes and other data files are not touched (only profile setting files are).
@@ -127,22 +127,25 @@ public final class CardReset {
     /** The card's switch rows by label, and whether each is on. */
     private static Map<String, Boolean> switches(BaseTab tab) {
         Map<String, Boolean> out = new LinkedHashMap<>();
+        switchRows(tab).forEach(p -> out.put(p.parts().label(), p.isOn()));
+        return out;
+    }
+
+    /** The switch rows of the card's sections, then its own (a section turned on can turn the card's switch on), freshly built. */
+    private static List<SettingsButtonWidget> switchRows(BaseTab tab) {
+        List<SettingsButtonWidget> out = new ArrayList<>();
+        tab.sections().forEach(s -> out.addAll(switchRows(s)));
         MasterSwitch m = FeatureCards.masterSwitch(tab, null);
         if (m != null) {
-            m.parts().forEach(p -> out.put(p.parts().label(), p.isOn()));
+            out.addAll(m.parts());
         }
         return out;
     }
 
     /** Presses each switch the reset changed, on freshly built rows: one press can change what the others read. */
     private static void restore(BaseTab tab, Map<String, Boolean> was) {
-        was.forEach((label, on) -> {
-            MasterSwitch m = FeatureCards.masterSwitch(tab, null);
-            if (m != null) {
-                m.parts().stream().filter(p -> p.parts().label().equals(label) && p.isOn() != on).findFirst()
-                        .ifPresent(SettingsButtonWidget::press);
-            }
-        });
+        was.forEach((label, on) -> switchRows(tab).stream().filter(p -> p.parts().label().equals(label) && p.isOn() != on)
+                .findFirst().ifPresent(SettingsButtonWidget::press));
     }
 
     /** The configs a card resets, by class name (tests). */
@@ -228,7 +231,10 @@ public final class CardReset {
             if (t.isMenuThemePage() || t.getClass().getName().startsWith("com.killer560.hub.testing.")) {
                 continue;
             }
-            Set<String> refs = byClass.computeIfAbsent(t.getClass(), k -> configRefs(k, known));
+            Set<String> refs = new java.util.TreeSet<>(byClass.computeIfAbsent(t.getClass(), k -> configRefs(k, known)));
+            for (BaseTab s : t.sections()) {
+                refs.addAll(byClass.computeIfAbsent(s.getClass(), k -> configRefs(k, known)));
+            }
             uses.put(t, refs);
             for (String r : refs) {
                 users.merge(r, 1, Integer::sum);

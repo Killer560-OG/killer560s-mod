@@ -18,7 +18,6 @@
       "fliphub"
     ],
     "classes": [
-      "gui/FlipperScreen",
       "gui/tab/AhAdvisorTab",
       "gui/tab/AhFlipperTab",
       "gui/tab/AhPriceButtonsTab",

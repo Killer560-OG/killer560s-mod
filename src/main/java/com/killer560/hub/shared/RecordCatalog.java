@@ -196,8 +196,8 @@ public final class RecordCatalog {
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
         public JsonMerge.NumberMode number(String path) {
-            return path.startsWith("strayCount.") || path.startsWith("strayChoc.") ? JsonMerge.NumberMode.COUNTER
-                    : JsonMerge.NumberMode.STATE;
+            return JsonMerge.matches(path, "strayCount.*") || JsonMerge.matches(path, "strayChoc.*")
+                    ? JsonMerge.NumberMode.COUNTER : JsonMerge.NumberMode.STATE;
         }
     });
 
@@ -264,7 +264,7 @@ public final class RecordCatalog {
             Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
         public Function<JsonElement, String> arrayKey(String path) {
-            return path.equals("mobs") ? JsonMerge.fields("room", "x", "y", "z") : null;
+            return path.equals("mobs") ? JsonMerge.fields("room", "x", "y", "z", "miniboss") : null;
         }
 
         @Override

@@ -220,6 +220,15 @@ new record type gets a `RecordCatalog.Kind` with its merge policy (which numbers
 An instance's old file is folded in on first use (a byte-identical copy never twice) and moved to
 `<game dir>/killer560smod-records-moved/`. A testkit client gets a sandbox store in its game folder, emptied at start.
 `tools/shared-records/run-test.sh` tests the merge and two JVMs at once; `combine.sh` folds Prism instances in by hand.
+SNAPSHOT BEFORE THE READ (sharedloss-1222): the merge takes an entry that is in the base (what this game last read) and not in
+the save as removed here. Four stores queued their read on `SharedWriter` but built a save from what they held before that read
+was in, so the first save of a game could delete all it had not seen: `sim-mob-looks.json` went from 189 entries to 1 on
+2026-11-24 (wiped 11 times by 12-22) and `route-times.json` lost its history. Such a store changes its record on the writer,
+through `SharedRecords.update(file, copy or null, change)`; a store that reads synchronously before its snapshot is safe. A
+throttled save also needs a flush at `CLIENT_STOPPING`. A save that drops over half of a file keeps the old one beside it as
+`<name>.shrunk-<ms>`, a file that is no JSON object is kept as `.corrupt-<ms>` (newest 3 of each); after a player's own reset
+the copy is expected, any other one is a bug to look into. Testkit 1222-menu-moblooks-keep, 1222-logic-costsamples-early,
+1222-logic-practice-early, 1222-logic-sharedfile-holes, 1222-logic-chocolate-exit.
 
 SHARED FOLDERS (univfolders-1104, killer560 2026-11-04): imported menu backgrounds (`ThemeBackgrounds.folder()`) and the GIF / audio folder (`GifPlayerFeature.folder()`) are ONE folder for every instance, `shared/backgrounds/` and `shared/gifs/` under the record store root (a testkit client: its sandbox), through `shared/SharedFolders.folder(name, legacyConfigFolder)`; the first use moves the old per-instance folder in (same bytes once, different bytes kept as `name-2`). They are user files, not records, and are in `ProfileData.EXCLUDED_NAMES` ("gifs", "menu-themebackgrounds"): a profile keeps which GIFs are on, never the files. The converted-audio cache stays per instance (`GifPlayerFeature.CACHE_FOLDER`). Testkit 1104-ui-univfolders.
 

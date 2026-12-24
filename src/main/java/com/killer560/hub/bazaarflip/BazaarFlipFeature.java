@@ -304,7 +304,7 @@ public final class BazaarFlipFeature {
         waitingTurn = false;
         BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
         if (!cfg.isEnabled()) {
-            return "the Bazaar Flipper is OFF - turn it on in its tab first.";
+            return "the Bazaar Flipper is OFF - turn it on in Items > Flipper first.";
         }
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {

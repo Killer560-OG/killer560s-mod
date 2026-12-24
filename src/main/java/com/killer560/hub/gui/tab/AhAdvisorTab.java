@@ -23,24 +23,30 @@ public class AhAdvisorTab extends BaseTab {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         w.add(onOffButton("AH Advisor", cfg::isAdvisorEnabledRaw, cfg::setAdvisorEnabled, cfg::save, requestRebuild,
                 contentX, contentY, contentWidth, 20));
-        int x = contentX;
+        boolean cheat = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED;
+        boolean picks = cfg.isAdvisorEnabledRaw() || cheat && cfg.isFlipperEnabledRaw() || isSearchScan();
+        if (!picks && !(cheat && cfg.isAutoRelist())) {
+            return w;
+        }
+        int half = (contentWidth - 8) / 2;
+        int right = contentX + half + 8;
         int y = contentY + 26;
-        int width = contentWidth;
-        w.add(valueSlider(x, y, width, "Min Profit %", "%", 1, AhFlipConfig.MAX_PROFIT_PERCENT, 1, 0,
-                cfg::getMinProfitPercent, v -> cfg.setMinProfitPercent((int) Math.round(v)), cfg::save));
+        if (picks) {
+            w.add(coins(contentX, y, half, "Min Profit", "Off", false, cfg::getMinProfit, cfg::setMinProfit, cfg));
+            w.add(valueSlider(right, y, half, "Min Profit %", "%", 1, AhFlipConfig.MAX_PROFIT_PERCENT, 1, 0,
+                    cfg::getMinProfitPercent, v -> cfg.setMinProfitPercent((int) Math.round(v)), cfg::save));
+            y += 22;
+            w.add(coins(right, y, half, "Max Buy Price", "Your purse", true, cfg::getMaxBuyPrice, cfg::setMaxBuyPrice, cfg));
+        }
+        // Auto Relist keeps back what would sell under this, whatever the other two switches say.
+        w.add(coins(contentX, y, half, "Min Sell Price", "Off", false, cfg::getMinSellPrice, cfg::setMinSellPrice, cfg));
         y += 22;
-        w.add(valueSlider(x, y, width, "Undercut", "%", 0, AhFlipConfig.MAX_UNDERCUT_TENTHS / 10.0, 0.1, 1,
-                () -> cfg.getUndercutTenths() / 10.0, v -> cfg.setUndercutTenths((int) Math.round(v * 10)), cfg::save));
-        y += 22;
-        w.add(coins(x, y, width, "Min Profit", "Off", false, cfg::getMinProfit, cfg::setMinProfit, cfg));
-        y += 22;
-        w.add(coins(x, y, width, "Min Sell Price", "Off", false, cfg::getMinSellPrice, cfg::setMinSellPrice, cfg));
-        y += 22;
-        w.add(coins(x, y, width, "Max Buy Price", "Your purse", true, cfg::getMaxBuyPrice, cfg::setMaxBuyPrice, cfg));
-        y += 22;
-        w.add(valueSlider(x, y, width, "Min Listings", "", 1, AhFlipConfig.MAX_MIN_LISTINGS, 1, 0,
-                cfg::getMinListings, v -> cfg.setMinListings((int) Math.round(v)), cfg::save));
-        dependents(w, requestRebuild, "AH Advisor", "*");
+        if (picks) {
+            w.add(valueSlider(contentX, y, half, "Undercut", "%", 0, AhFlipConfig.MAX_UNDERCUT_TENTHS / 10.0, 0.1, 1,
+                    () -> cfg.getUndercutTenths() / 10.0, v -> cfg.setUndercutTenths((int) Math.round(v * 10)), cfg::save));
+            w.add(valueSlider(right, y, half, "Min Listings", "", 1, AhFlipConfig.MAX_MIN_LISTINGS, 1, 0,
+                    cfg::getMinListings, v -> cfg.setMinListings((int) Math.round(v)), cfg::save));
+        }
         return w;
     }
 

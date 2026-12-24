@@ -1005,15 +1005,12 @@ public class ModScreen extends Screen {
 
         if (pendingFocusLabel != null) {
             String want = pendingFocusLabel.toLowerCase(Locale.ROOT);
-            boolean found = false;
-            for (AbstractWidget w : widgets) {
-                if (w != banner && label(w).toLowerCase(Locale.ROOT).contains(want)) {
-                    scrollOffset = Math.max(0, w.getY() - contentY - 24);
-                    flashWidget = w;
-                    flashUntil = System.currentTimeMillis() + 1600;
-                    found = true;
-                    break;
-                }
+            AbstractWidget hit = rowNamed(widgets, banner, want);
+            boolean found = hit != null;
+            if (found) {
+                scrollOffset = Math.max(0, hit.getY() - contentY - 24);
+                flashWidget = hit;
+                flashUntil = System.currentTimeMillis() + 1600;
             }
             if (!found && dropped != null && label(dropped).toLowerCase(Locale.ROOT).contains(want)) {
                 // The card's own switch, now the drawer's: show the banner if there is one.
@@ -1053,6 +1050,21 @@ public class ModScreen extends Screen {
         contentPane = new ScrollingContentPane(contentX - 4, contentY - 4, contentW + 8, visibleContentHeight + 4, widgets);
         contentPane.dimmed = dimmed;
         this.addRenderableWidget(contentPane);
+    }
+
+    /** The row whose whole name is {@code want} ("Min Profit", not "Min Profit Per Day" above it), else the first that holds it. */
+    private static AbstractWidget rowNamed(List<AbstractWidget> rows, AbstractWidget banner, String want) {
+        AbstractWidget part = null;
+        for (AbstractWidget w : rows) {
+            String l = w == banner ? "" : label(w).toLowerCase(Locale.ROOT);
+            if (l.equals(want) || l.startsWith(want + ":")) {
+                return w;
+            }
+            if (part == null && l.contains(want)) {
+                part = w;
+            }
+        }
+        return part;
     }
 
     private long resetArmedAt;

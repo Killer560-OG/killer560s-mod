@@ -322,6 +322,11 @@ public abstract class BaseTab {
         return m == null ? List.of() : List.of(m);
     }
 
+    /** The tabs whose rows this card shows as sections of its own: a card reset covers their settings too. */
+    public List<BaseTab> sections() {
+        return List.of();
+    }
+
     /** The ON/OFF rows of {@code built} labeled {@code labels} (those that exist, in the order given). */
     protected static List<com.killer560.hub.gui.SettingsButtonWidget> switchRows(List<AbstractWidget> built, String... labels) {
         List<com.killer560.hub.gui.SettingsButtonWidget> out = new java.util.ArrayList<>();

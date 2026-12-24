@@ -37,11 +37,8 @@ Every jar is now an assembled one. After the normal compile and the jar task's o
   one summary line per module pair, except for a module whose descriptor says `"strict": true`: that fails the build.
   Every core reference into a module sits behind `Modules.installed`. A strict module may name an id it lists under
   `optional` (it asks `Modules.installed` first).
-  Core may name the `always` libraries; every other core reference into a module sits behind `Modules.installed`.
   It also fails the build when a mixin of a module with `omitFrom` calls a module that stays: a jar without the
   first loses that hook, so it goes in a mixin of the module it serves.
-  Every core reference into a module sits behind `Modules.installed`. A strict module may name an id it lists under
-  `optional` (it asks `Modules.installed` first).
 - the split and the assembler (`modules/pack/ModulePack`, run inside the jar task): the jar is cut into
   `build/modules/<mc>-<variant>/<id>.zip` plus `catalog.json` (each module's descriptor fields, its mixin configs, zip
   size and sha256, and a content hash), then put back together from those zips. Entries move as stored bytes
@@ -191,12 +188,6 @@ registration calls (DungeonState and PartyTracker from the client entrypoint, P3
 using it behind its own once-guard, DungeonKeys from Door Keys only: a module that needs keys without Door Keys must
 register it, and its `register` has no guard yet). Testkit 1206-modules-libdungeon, 1206-libdungeon-only-boot (`-Pmodules=lib-dungeon`), 1206-modules-libscanner,
 1206-libscanner-only-boot.
-Not in the library yet: the room scanner (LiveMapFeature's grid and room groups, DungeonMapScanner, PartyMapIntel) and what
-is built from it (`DungeonLayout`, `DummyLevers`), `SimState`, and ChunkCacheManager (a feature). A feature that needs the
-real room answers needs the map module until the scanner moves into the library. The library's trackers keep their old
-registration calls (DungeonState and PartyTracker from the client entrypoint, P3SectionTracker from each feature
-using it behind its own once-guard, DungeonKeys from Door Keys only: a module that needs keys without Door Keys must
-register it, and its `register` has no guard yet). Testkit 1206-modules-libdungeon, 1206-libdungeon-only-boot (`-Pmodules=lib-dungeon`).
 
 ## Item library (lib-items, libitems-1206)
 
@@ -452,12 +443,9 @@ replaces the hook with one that includes its own switch, legacy's default knows 
 
 `modules/objecthider.json` (HUD, two cards) owns `objecthider`, `ObjectHiderTab` and `HidePlayersTab`. Its settings class
 `ObjectHiderConfig` stays in legacy (`legacy.json` claims it by class): Health and Mana Bars, the map's text shadow key, the
-fire overlay and the Wither glow all read it. Teammates asks the hook `ObjectHiderConfig.hidesEntity`; the grounded-arrow
-invoker it shares with Auto Blaze is core's (`util/mixin`).
 fire overlay and the Wither glow all read it. The vanilla bar hides belong to Health and Mana Bars
 (`playerstats/mixin/VanillaBarHideMixin`): its rows set them and they work without Object Hider. Teammates asks the hook
-`ObjectHiderConfig.hidesEntity`; the grounded-arrow invoker Auto Blaze reads moved to `autopuzzles/mixin` (its own mixin
-config).
+`ObjectHiderConfig.hidesEntity`; the grounded-arrow invoker it shares with Auto Blaze is core's (`util/mixin`).
 
 Not moved, with the reason: (Storage Overlay moved in libinv-1206, below),
 Custom Scoreboard (`scoreboard` is read by 23 packages as the scoreboard parser: lib-market's step), Health and Mana Bars

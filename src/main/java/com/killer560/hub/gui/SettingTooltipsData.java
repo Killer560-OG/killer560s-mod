@@ -2018,8 +2018,7 @@ final class SettingTooltipsData {
         d.put("secret waypoints/lever color", "Color of the lever waypoints.");
         d.put("open bazaar", "Opens the Bazaar browser now. Without an active Booster Cookie it says why it cannot.");
         d.put("reserve", "The share of your purse the autopilot keeps back, from 0 to 100%. 10% by default.");
-        d.put("configure /bzflip", "Opens the same setup screen as /bzflip: the advisor's four answers.");
-        d.put("max new orders per session", "Caps the new orders and Insta Buys the autopilot places in a session: 1 to 10, or Infinite at the far right for no cap. Stock it already bought is always sold first. Stop At Max Orders says what happens when the cap is reached.");
+        d.put("max new orders", "Caps the new orders and Insta Buys the autopilot places in a session: 1 to 10, or Infinite at the far right for no cap. Stock it already bought is always sold first. Stop At Max Orders says what happens when the cap is reached.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");

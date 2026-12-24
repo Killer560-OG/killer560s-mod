@@ -45,9 +45,6 @@ final class SettingTooltipsAudit {
         }
         String[][] rows = {
             {"turn on", "Turns this feature on, the same as its switch at the top. The settings below keep their values."},
-            {"bazaar advisor/change the answers with /bzflip", "Run /bzflip to redo the setup questions; this line only shows your current answers."},
-            {"bazaar flipper//bzscan - price the market now, no clicks", "Run /bzscan to price the whole Bazaar right now from the live prices, without opening any menu or clicking."},
-            {"bazaar flipper/needs a booster cookie (remote /bz, selling from /trades).", "Remote Bazaar (/bz from anywhere) and selling from /trades only work while a booster cookie is active."},
             {"beacon ready alert/cooldown timer", "Shows a small countdown of your beacon's remaining cooldown until it is ready again."},
             {"chat mention alert/mention sound", "Plays a ping when someone says your name or one of your extra words in chat."},
             {"door keys/blood circle color", "Color of the pickup circle around a Blood Key. Left click opens the picker, right click resets it."},

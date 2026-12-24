@@ -14,10 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Bazaar-to-NPC Flipper settings. Cheat build only - see
- * {@link com.killer560.hub.bazaarflip.BazaarFlipFeature}.
- */
+/** The Flipper card's Bazaar Flipper section, cheat build only ({@link BazaarFlipFeature}). How it trades and what a cycle must
+ *  make are the card's Bazaar section ({@link BazaarAdvisorTab}). */
 public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
 
     /** Non-zero while the start key is being captured - same pattern as {@link BreakerAuraTab}. */
@@ -78,25 +76,13 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         int col2bX = contentX + col2W + gap;
         int y = contentY;
 
-        widgets.add(SettingsButtonWidget.builder(onOff("Bazaar Flipper", cfg.isEnabledRaw()), btn -> {
-                    cfg.setEnabled(!cfg.isEnabledRaw());
-                    cfg.save();
-                    if (!cfg.isEnabledRaw()) {
-                        BazaarFlipFeature.requestStop();
-                    } else {
-                        // Every time it turns on, the advisor's answers are asked again, with Use last at the bottom.
-                        com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
-                                new com.killer560.hub.bazaaradvisor.BazaarAdvisorSetupScreen());
-                        return;
-                    }
-                    requestRebuild.run();
-                }).bounds(contentX, y, contentWidth, 20).build());
-        y += 24;
-
-        widgets.add(warningLabel(contentX, y, contentWidth,
-                "§7Needs a Booster Cookie (remote /bz, selling from /trades)."));
-        y += 22;
-
+        widgets.add(onOffButton("Bazaar Flipper", cfg::isEnabledRaw, on -> {
+            cfg.setEnabled(on);
+            if (!on) {
+                BazaarFlipFeature.requestStop();
+            }
+        }, cfg::save, requestRebuild, contentX, y, contentWidth, 20));
+        y += 26;
         if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return widgets;
         }
@@ -111,18 +97,8 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // The autopilot is always on. Its answers come from /bzflip: this button opens the same setup screen.
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Configure /bzflip"), btn ->
-                        com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
-                                new com.killer560.hub.bazaaradvisor.BazaarAdvisorSetupScreen()))
-                .bounds(contentX, y, contentWidth, 18).build());
-        y += 22;
-
-        widgets.add(inertLabel(contentX, y, contentWidth, "Reserve and profit settings: Bazaar Advisor"));
-        y += 20;
-
-        // Max New Orders Per Session: 1 to 10, Infinite at the far right.
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, orderCapText(cfg), cfg.orderCapSliderValue()) {
+        // Max New Orders (a session): 1 to 10, Infinite at the far right.
+        widgets.add(new ThemedSliderButton(contentX, y, col2W, 18, orderCapText(cfg), cfg.orderCapSliderValue()) {
             @Override
             protected void updateMessage() {
                 setMessage(orderCapText(cfg));
@@ -134,8 +110,9 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
+        widgets.add(onOffButton("Stop At Max Orders", cfg::isStopAtMaxOrders, cfg::setStopAtMaxOrders, cfg::save, null,
+                col2bX, y, col2W, 18));
         y += 22;
-        // The best flip by Rank By is taken whenever its profit after fees is above 0.
 
         // Target Purse is typed: digits with or without commas, or 750k / 5m / 2.5m / 1b (BazaarFlipConfig.parseCoins).
         // It applies as typed; text that is not a number is ignored and the label says so. Empty or 0 is no target.
@@ -146,6 +123,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         CommitEditBox purseBox = new CommitEditBox(Minecraft.getInstance().font, col2bX, y, col2W, 18,
                 Component.literal("Target Purse"));
         purseBox.setMaxLength(24);
+        purseBox.setHint(Component.literal("§8500m, 1.5b, empty for off"));
         purseBox.setValue(cfg.getTargetPurse() > 0 ? String.format(Locale.US, "%,d", cfg.getTargetPurse()) : "");
         purseBox.setResponder(text -> {
             Long coins = BazaarFlipConfig.parseCoins(text);
@@ -178,22 +156,17 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
-        y += 22;
-
-        widgets.add(inertLabel(contentX, y, contentWidth, "/bzscan - price the market now, no clicks"));
-        // /bazaarflip scan prints its result in chat, and /profit bazaarflip has every finished cycle.
-
         return widgets;
     }
 
     private static Component targetPurseText(long coins) {
         return Component.literal(coins <= 0
-                ? "Target Purse: §6Off"
-                : String.format(Locale.US, "Target Purse: §6%,d", coins));
+                ? "Target Purse: Off"
+                : String.format(Locale.US, "Target Purse: %,d", coins));
     }
 
     private static Component orderCapText(BazaarFlipConfig cfg) {
-        return Component.literal("Max New Orders Per Session: §6"
+        return Component.literal("Max New Orders: §6"
                 + (cfg.isAutopilotMaxOrdersOn() ? String.valueOf(cfg.getAutopilotMaxOrders()) : "Infinite"));
     }
 
@@ -204,13 +177,6 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
 
     static AbstractWidget inertLabel(int x, int y, int width, String text) {
         SettingsButtonWidget w = SettingsButtonWidget.builder(Component.literal("§7" + text), btn -> {
-        }).bounds(x, y, width, 16).build();
-        w.active = false;
-        return w;
-    }
-
-    private static AbstractWidget warningLabel(int x, int y, int width, String text) {
-        SettingsButtonWidget w = SettingsButtonWidget.builder(Component.literal(text), btn -> {
         }).bounds(x, y, width, 16).build();
         w.active = false;
         return w;

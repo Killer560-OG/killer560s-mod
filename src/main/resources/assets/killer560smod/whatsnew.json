@@ -41,7 +41,10 @@
      "Dungeons Autopilot goes straight on after a trap room, a route it had to give up, a key or secret it went for and a room it went to look at, instead of standing half a second first.",
      "Build your own mod: every jar from the website now has a Modules card on Home with Add More Modules, a searchable page of every feature by category. Pick what to add or remove, press Apply, and restart to get it.",
      "Ability Cooldowns: a Gyrokinetic Wand's Gravity Storm now starts its 30 second timer from your left click, and a teammate's storm no longer starts it after a right click of yours. Auto Livid casts Ice Spray again as soon as the wand is ready, so a Mage's shorter cooldown is used.",
-     "Health and Mana Bars: the hides under Always (Health, Absorption, Mount Health, Regeneration Bounce, Armor and Hunger) now work on their own. Before, they did nothing while Object Hider was off. If one of them is already on in your settings with Object Hider off, it takes effect now."
+     "Health and Mana Bars: the hides under Always (Health, Absorption, Mount Health, Regeneration Bounce, Armor and Hunger) now work on their own. Before, they did nothing while Object Hider was off. If one of them is already on in your settings with Object Hider off, it takes effect now.",
+     "What's New wording: the note about closed chests, menus and inventories no longer says long sessions use much less RAM, which was never measured.",
+     "Saved records no longer lose their history: the first miniboss spot, route time, sim practice or room drill saved after starting the game could erase what earlier games had saved in the same file.",
+     "Every Bazaar and Auction House flipping setting now sits on the Flipper card itself, in sections, instead of behind a button that opened a separate window. What a running flipper goes by shows whenever it runs, search opens the exact row, and the card's Reset covers the shared and the Bazaar settings."
     ]
    }
   ]
@@ -64,7 +67,7 @@
      "Auto Debuff (M7 dragons, cheat build) is back, off by default, with your saved settings. It now lets your own click or hotbar key go first, does nothing while a menu or your inventory is open, and still sprays a dragon whose spawn tick it could not use.",
      "Water Board Solver: new Replan Reaction Time setting, 0 to 3 seconds (0.75 s is how it was). After a mistake the new clicks are worked out from where the water will be that much later, so the first one is never due before you can reach it, and every lever shows its countdown.",
      "Feature list and README text corrected to match the menu cards.",
-     "Chests, menus and inventories you closed no longer stay in memory: every one opened used to keep its items and the world it was opened in until the game closed, so long sessions use much less RAM.",
+     "Chests, menus and inventories you closed no longer stay in memory: every one opened used to keep its items and the world it was opened in until the game closed.",
      "Party Dungeon Data, Team Melody and Party Inner Loop: only the players in your party can get into its room on the mod's server",
      "Water Board Solver: new Timing Precision slider under Optimized Solutions, 0 to 0.4 seconds: how far off its time each lever click may be. 0.4 is how it was; every step down gives faster solutions with less room for an early or late click, for the first clicks and for the new ones after a mistake. Below 0.4 the solver also notices while the water still runs when lag made a click reach the server too late, and gives new clicks at once. Auto Water Board clicks the same solutions.",
      "Profile import and Auto Update check files more strictly.",

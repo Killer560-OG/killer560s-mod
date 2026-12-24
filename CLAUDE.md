@@ -113,8 +113,9 @@ python tools/verify-artifact.py JARS_OR_DIRS [--git REPO]   # secret scan; gates
   `ProfileData.EXCLUDED_NAMES`; a data `.json` in `ProfileManager.EXCLUDED_FILES`; content the player BUILDS (routes, waypoints, layouts,
   imports) in `ProfileData.SHARED_NAMES`; what a feature holds in memory is re-read in `ProfileManager.refreshDerivedState`.
 - RECORDS (profit, logs, run history, stats) are not settings: one store for all instances, `%USERPROFILE%\.killer560smod\shared\`, only
-  through `SharedRecords.file/load/save`; a new type gets a `RecordCatalog.Kind` with its merge policy. User media folders shared by all
-  instances go through `shared/SharedFolders.folder`.
+  through `SharedRecords.file/load/save`; a new type gets a `RecordCatalog.Kind` with its merge policy. A store that reads its file on
+  `SharedWriter` changes the record there too, through `SharedRecords.update`: a snapshot taken before that read is in deletes every entry
+  it lacks. User media folders shared by all instances go through `shared/SharedFolders.folder`.
 - Croesus run memory never guesses: a run it cannot place reads "not looked at". Built-in cringe lines can be edited freely.
 - A renamed command, label, enum label or config key: rename its tooltip key with it (hovers are keyed by label).
 - Quiz answers: the bundled `puzzles/quiz-answers*.json` are overlaid by the hosted `killer560s-site/site/quiz-answers.json`; a change to the

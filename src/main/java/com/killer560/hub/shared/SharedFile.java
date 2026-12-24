@@ -54,13 +54,16 @@ public final class SharedFile {
     /** Reads the file (an empty object when there is none or it is unreadable) and makes it the merge base. */
     public JsonObject load() throws IOException {
         try (Locked ignored = lock()) {
-            JsonObject disk = read();
+            JsonObject disk = orEmpty(read());
             synchronized (this) {
                 base = disk.deepCopy();
             }
             return disk;
         }
     }
+
+    /** What this instance last read or wrote (empty when nothing): the state to go on from when a read fails, as it is still the merge base. */
+    public synchronized JsonObject lastKnown() { return base == null ? new JsonObject() : base.deepCopy(); }
 
     /** Merges {@code mine} (this instance's whole state) onto the file and writes it; returns the merged JSON. {@code mine} becomes the base. */
     public JsonObject save(JsonObject mine) throws IOException {
@@ -70,7 +73,8 @@ public final class SharedFile {
             synchronized (this) {
                 b = base;
             }
-            JsonObject merged = JsonMerge.merge(disk, b, mine, policy);
+            // No usable file: the base stands in, or the merge would take every entry unchanged here as removed elsewhere.
+            JsonObject merged = JsonMerge.merge(disk == null ? lastKnown() : disk, b, mine, policy);
             write(merged);
             synchronized (this) {
                 base = mine.deepCopy();
@@ -88,7 +92,7 @@ public final class SharedFile {
         String hash = sha256(legacyBytes);
         try (Locked ignored = lock()) {
             Path ledgerFile = ledgerPath();
-            JsonObject ledger = readJson(ledgerFile);
+            JsonObject ledger = orEmpty(readJson(ledgerFile));
             JsonObject hashes = obj(ledger, "hashes");
             JsonObject sources = obj(ledger, "sources");
             if (hashes.has(hash)) return false;
@@ -99,9 +103,10 @@ public final class SharedFile {
                     prior = readJson(priorFile);
                 }
             }
-            // First import: a union where the store's values win state conflicts. Re-import: applies what changed.
-            JsonObject merged = prior == null ? JsonMerge.merge(legacy, null, read(), policy)
-                    : JsonMerge.merge(read(), prior, legacy, policy);
+            JsonObject disk = read();
+            // First import, or no store file any more: a union where the store's values win state conflicts. Re-import: applies what changed.
+            JsonObject merged = prior == null || disk == null ? JsonMerge.merge(legacy, null, orEmpty(disk), policy)
+                    : JsonMerge.merge(disk, prior, legacy, policy);
             write(merged);
             Files.createDirectories(ledgerDir());
             writeAtomically(ledgerDir().resolve(hash + ".json"), GSON.toJson((JsonElement) legacy));
@@ -118,28 +123,24 @@ public final class SharedFile {
 
     private JsonObject read() throws IOException { return readJson(file); }
 
-    /** An IOException (a scanner or another game holding the file) is not corruption: it propagates and nothing is overwritten. */
+    /** The object in {@code p}, or null when there is no file or it holds none (then a copy is kept). An IOException (a scanner or
+     *  another game holding the file) is not corruption: it propagates and nothing is overwritten. */
     private static JsonObject readJson(Path p) throws IOException {
-        if (!Files.exists(p)) return new JsonObject();
-        String text;
+        if (!Files.exists(p)) return null;
         try {
-            text = Files.readString(p, StandardCharsets.UTF_8);
-        } catch (CharacterCodingException badBytes) {
-            keepCorrupt(p);
-            return new JsonObject();
+            if (JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)) instanceof JsonObject o) return o;
+        } catch (CharacterCodingException | RuntimeException unreadable) {
+            // bad bytes or broken JSON
         }
-        try {
-            JsonElement e = JsonParser.parseString(text);
-            return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
-        } catch (RuntimeException unreadable) {
-            keepCorrupt(p);
-            return new JsonObject();
-        }
+        keepCopy(p, ".corrupt-");
+        return null;
     }
 
+    private static JsonObject orEmpty(JsonObject o) { return o == null ? new JsonObject() : o; }
+
     /** Keeps the bytes before the next write replaces them; only the newest 3 copies stay. */
-    private static void keepCorrupt(Path p) {
-        String prefix = p.getFileName() + ".corrupt-";
+    private static void keepCopy(Path p, String mark) {
+        String prefix = p.getFileName() + mark;
         try {
             Files.copy(p, p.resolveSibling(prefix + System.currentTimeMillis()));
             try (var copies = Files.list(p.getParent())) {
@@ -151,7 +152,10 @@ public final class SharedFile {
     }
 
     private void write(JsonObject merged) throws IOException {
-        writeAtomically(file, GSON.toJson((JsonElement) merged));
+        String json = GSON.toJson((JsonElement) merged);
+        // A reset and a store that forgot what it had read look the same here: the old file is kept when over half of it goes.
+        if (Files.exists(file) && Files.size(file) > 2L * json.getBytes(StandardCharsets.UTF_8).length) keepCopy(file, ".shrunk-");
+        writeAtomically(file, json);
     }
 
     /** Replaces {@code target} through a temp file, so a quit mid-write never truncates it. */

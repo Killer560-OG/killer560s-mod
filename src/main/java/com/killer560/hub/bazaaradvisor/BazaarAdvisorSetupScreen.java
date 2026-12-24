@@ -11,8 +11,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The {@code /bzflip} setup menu: four steps, one question each. An answer is stored at once; the last step prints the
- * summary in chat.
+ * The four trading answers as questions, one a step: {@code /bzflip} opens it, and the Bazaar Flipper asks them before its first
+ * start of a game session. The same answers are plain rows on the Flipper card. An answer is stored at once; the last step prints
+ * the summary in chat.
  */
 public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemedScreen {
 
@@ -72,7 +73,7 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
                 .bounds(panelX + 12, panelY + PANEL_H - 28, panelW - 24, 20).build());
     }
 
-    /** Keeps the saved answers. The Flipper's switch uses this screen every time it turns on. */
+    /** Keeps the saved answers. */
     private void useLast() {
         BazaarAdvisorConfig cfg = BazaarAdvisorConfig.getInstance();
         ModChat.send("Bazaar Advisor", ModChat.text("Using last answers: "), ModChat.value(cfg.summary()));
@@ -98,7 +99,7 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
         ModChat.send("Bazaar Advisor", ModChat.text("Setup saved: "), ModChat.value(cfg.summary()));
         BazaarAdvisorConfig.markAnsweredThisBoot();
         if (!cfg.isEnabled()) {
-            ModChat.send("Bazaar Advisor", ModChat.dim("The advisor is off - turn it on in Items > Bazaar Advisor."));
+            ModChat.send("Bazaar Advisor", ModChat.dim("The advisor is off - turn it on in Items > Flipper."));
         }
         onClose();
     }

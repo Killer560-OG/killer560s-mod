@@ -10,7 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** AH Flipper settings (cheat build): the buying macro, and Auto Relist, each with its own switch. */
+/** The Flipper card's AH Flipper section (cheat build): the buying macro and Auto Relist, each with its own switch. What it buys
+ *  is set in the card's Auction House section ({@link AhAdvisorTab}). */
 public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturing;
@@ -71,12 +72,6 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
                 btn.setMessage(Component.literal("Press any key..."));
             }).bounds(contentX + half + 8, y, contentWidth - half - 8, 18).build());
             y += 22;
-            SettingsButtonWidget note = SettingsButtonWidget.builder(Component.literal("§7Profit and price filters: AH Advisor"),
-                    btn -> {
-                    }).bounds(contentX, y, contentWidth, 16).build();
-            note.active = false;
-            w.add(note);
-            y += 20;
             // One stop past MAX_BUYS is Infinite (saved as 0).
             int max = AhFlipConfig.MAX_BUYS;
             w.add(steppedSlider(contentX, y, contentWidth, 18, maxBuysText(cfg), 1, max + 1,
@@ -88,8 +83,11 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
                 contentX, y, contentWidth, 18));
         y += 22;
         if (cfg.isAutoRelist() || isSearchScan()) {
+            int half = (contentWidth - 8) / 2;
             w.add(onOffButton("Relist at My Last Price", cfg::isCopierOwnPrice, cfg::setCopierOwnPrice, cfg::save, null,
-                    contentX, y, contentWidth, 18));
+                    contentX, y, half, 18));
+            w.add(SettingsButtonWidget.builder(Component.literal("Relist Now"),
+                    btn -> com.killer560.hub.ahflip.AhRelistMacro.requestNow()).bounds(contentX + half + 8, y, half, 18).build());
             y += 22;
             w.add(SettingsButtonWidget.cycling(durationText(cfg), (btn, dir) -> {
                 int[] hours = AhFlipConfig.RELIST_HOURS;
@@ -98,9 +96,6 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
                 cfg.save();
                 btn.setMessage(durationText(cfg));
             }).bounds(contentX, y, contentWidth, 18).build());
-            y += 22;
-            w.add(SettingsButtonWidget.builder(Component.literal("Relist Now"),
-                    btn -> com.killer560.hub.ahflip.AhRelistMacro.requestNow()).bounds(contentX, y, contentWidth, 18).build());
         }
         return w;
     }

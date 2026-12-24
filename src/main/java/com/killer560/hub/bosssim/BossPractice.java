@@ -211,7 +211,7 @@ public final class BossPractice {
         int pb = pbMs(device);
         boolean newPb = pb <= 0 || ms < pb;
         sessionBest[device] = sessionBest[device] <= 0 ? ms : Math.min(sessionBest[device], ms);
-        save(KEY[device], newPb ? ms : pb);
+        save(KEY[device], ms);
         ModChat.send("Practice", ModChat.text(NAME[device] + ": "), ModChat.value(secs(ms)),
                 ModChat.text("   Misses: "), misses == 0 ? ModChat.good("0") : ModChat.bad(String.valueOf(misses)),
                 ModChat.text(ss ? "   Clicks: " : "   Arrows: "), ModChat.value(String.valueOf(ss ? clicks : Math.max(shots, hitArrows))),
@@ -241,15 +241,15 @@ public final class BossPractice {
                 ? d.getAsJsonObject(KEY[dev]).get("bestMs").getAsInt() : 0;
     }
 
-    /** Records an attempt: the best time (smaller wins) and one more run, merged into the shared store off this thread. */
-    private static void save(String key, int bestMs) {
-        JsonObject d = data == null ? new JsonObject() : data.deepCopy();
-        JsonObject e = d.has(key) && d.get(key).isJsonObject() ? d.getAsJsonObject(key) : new JsonObject();
-        e.addProperty("bestMs", bestMs);
-        e.addProperty("runs", (e.has("runs") ? e.get("runs").getAsInt() : 0) + 1);
-        d.add(key, e);
-        data = d;
-        SharedWriter.submit(() -> data = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_DEVICE_PRACTICE), d));
+    /** Records an attempt off this thread: the best time (smaller wins) and one more run. */
+    private static void save(String key, int ms) {
+        SharedWriter.submit(() -> data = SharedRecords.update(SharedRecords.file(RecordCatalog.SIM_DEVICE_PRACTICE), data, d -> {
+            JsonObject e = d.has(key) && d.get(key).isJsonObject() ? d.getAsJsonObject(key) : new JsonObject();
+            int best = e.has("bestMs") ? e.get("bestMs").getAsInt() : 0;
+            e.addProperty("bestMs", best <= 0 ? ms : Math.min(best, ms));
+            e.addProperty("runs", (e.has("runs") ? e.get("runs").getAsInt() : 0) + 1);
+            d.add(key, e);
+        }));
     }
 
     /** Testkit: forgets the in-memory record and reads the file again (what a restart does). */

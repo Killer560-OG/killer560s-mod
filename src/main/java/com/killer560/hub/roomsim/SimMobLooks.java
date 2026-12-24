@@ -1,5 +1,6 @@
 package com.killer560.hub.roomsim;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.shared.RecordCatalog;
@@ -45,11 +46,7 @@ public final class SimMobLooks {
     /** room -> entries, each {room, x, y, z, type, name, skin, yaw, gear{slot: {item, tex, color, glint}}, seen}. */
     private static final Map<String, List<JsonObject>> ROOMS = new HashMap<>();
     private static boolean loaded;
-    private static boolean loading;
     private static int total;
-    private static boolean dirty;
-    private static long lastSave;
-    private static final long SAVE_EVERY_MS = 10_000L;
     /** A miniboss is recorded only when no real player (not a version-2 UUID) stands this close: an untouched one has not moved. */
     private static final double ALONE = 4.0;
     /** Test hook: record in the Dungeon Sim too (never on in play). */
@@ -66,67 +63,49 @@ public final class SimMobLooks {
     public record MinibossSpot(BlockPos rel, String name, float yaw) {
     }
 
-    /** Records a miniboss first seen in {@code room} (once a room), room-relative, saved off the render thread; skipped when a real player is within {@link #ALONE}. Client thread. */
+    /** Records a miniboss first seen in {@code room} (once a room), room-relative, on the shared writer; skipped when a real player is within {@link #ALONE}. Client thread. */
     public static void recordMiniboss(String room, RouteCoords.Frame frame, Player boss, Iterable<? extends Player> players) {
         if (room == null || frame == null || (SimState.isActive() && !recordInSimForTest)) return;
         for (Player o : players) {
             if (o != boss && o.getUUID().version() != 2 && o.distanceToSqr(boss) < ALONE * ALONE) return;
         }
-        synchronized (LOCK) {
-            if (!loaded && !loading) {
-                loading = true;
-                SharedWriter.submit(SimMobLooks::loadNow);
+        String name = boss.getName().getString();
+        JsonObject e = miniboss(room, RouteCoords.toRelativeBlock(frame, BlockPos.containing(boss.position())), name,
+                Math.round(RouteCoords.toRelativeYaw(frame, boss.getYRot())));
+        SharedWriter.submit(() -> {
+            if (minibossIn(room) != null) return;
+            JsonObject saved = SharedRecords.update(SharedRecords.file(RecordCatalog.SIM_MOB_LOOKS), null, root -> {
+                if (!root.has("mobs")) root.add("mobs", new JsonArray());
+                root.getAsJsonArray("mobs").add(e);
+            });
+            synchronized (LOCK) {
+                install(saved);
             }
-            for (JsonObject o : ROOMS.getOrDefault(room, List.of())) {
-                if (o.has("miniboss")) return;
-            }
-            BlockPos rel = RouteCoords.toRelativeBlock(frame, BlockPos.containing(boss.position()));
-            JsonObject e = new JsonObject();
-            e.addProperty("room", room);
-            e.addProperty("x", rel.getX());
-            e.addProperty("y", rel.getY());
-            e.addProperty("z", rel.getZ());
-            e.addProperty("type", "minecraft:player");
-            e.addProperty("name", boss.getName().getString());
-            e.addProperty("miniboss", true);
-            e.addProperty("yaw", Math.round(RouteCoords.toRelativeYaw(frame, boss.getYRot())));
-            e.addProperty("seen", 1);
-            if (!put(e)) return;
-            dirty = true;
-        }
-        LOGGER.info("[SimMobLooks] recorded miniboss {} in {}", boss.getName().getString(), room);
-        saveIfDirty(false);
+            LOGGER.info("[SimMobLooks] recorded miniboss {} in {}", name, room);
+        });
     }
 
-    /** Writes the memory to the shared store (merged onto the disk) when something changed; throttled unless {@code now}. */
-    public static void saveIfDirty(boolean now) {
-        JsonObject snap;
-        synchronized (LOCK) {
-            long t = System.currentTimeMillis();
-            if (!dirty || (!now && t - lastSave < SAVE_EVERY_MS)) return;
-            dirty = false;
-            lastSave = t;
-            com.google.gson.JsonArray all = new com.google.gson.JsonArray();
-            for (List<JsonObject> l : ROOMS.values()) {
-                for (JsonObject o : l) all.add(o.deepCopy());
-            }
-            snap = new JsonObject();
-            snap.addProperty("version", 1);
-            snap.add("mobs", all);
-        }
-        SharedWriter.submit(() -> {
-            JsonObject merged = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_MOB_LOOKS), snap);
-            synchronized (LOCK) {
-                install(merged);
-            }
-        });
+    private static JsonObject miniboss(String room, BlockPos rel, String name, Number yaw) {
+        JsonObject e = entry(room, rel, "minecraft:player", name, yaw);
+        e.addProperty("miniboss", true);
+        return e;
+    }
+
+    private static JsonObject entry(String room, BlockPos rel, String type, String name, Number yaw) {
+        JsonObject e = new JsonObject();
+        e.addProperty("room", room);
+        e.addProperty("x", rel.getX());
+        e.addProperty("y", rel.getY());
+        e.addProperty("z", rel.getZ());
+        e.addProperty("type", type);
+        e.addProperty("name", name);
+        e.addProperty("yaw", yaw);
+        e.addProperty("seen", 1);
+        return e;
     }
 
     /** The miniboss recorded in {@code room}, or null (no spot known: the sim keeps its own placement). */
     public static MinibossSpot minibossIn(String room) {
-        synchronized (LOCK) {
-            if (!loaded) loading = true;
-        }
         if (!isLoaded()) loadNow();
         synchronized (LOCK) {
             for (JsonObject o : ROOMS.getOrDefault(room, List.of())) {
@@ -139,32 +118,6 @@ public final class SimMobLooks {
         return null;
     }
 
-    /** Adds or updates (the newest look wins, seen counts up); false when it only updated or the store is full. */
-    private static boolean put(JsonObject e) {
-        String room = e.get("room").getAsString();
-        List<JsonObject> list = ROOMS.computeIfAbsent(room, k -> new ArrayList<>());
-        int x = e.get("x").getAsInt(), y = e.get("y").getAsInt(), z = e.get("z").getAsInt();
-        for (JsonObject o : list) {
-            if (o.has("miniboss") != e.has("miniboss")) continue;
-            if (Math.abs(o.get("x").getAsInt() - x) <= MERGE && Math.abs(o.get("y").getAsInt() - y) <= MERGE
-                    && Math.abs(o.get("z").getAsInt() - z) <= MERGE) {
-                int seen = o.has("seen") ? o.get("seen").getAsInt() : 1;
-                for (String k : List.of("type", "name", "skin", "yaw", "gear", "miniboss")) {
-                    o.remove(k);
-                    if (e.has(k)) o.add(k, e.get(k));
-                }
-                o.addProperty("seen", seen + 1);
-                return false;
-            }
-        }
-        if (list.size() >= MAX_PER_ROOM || total >= MAX) {
-            return false;
-        }
-        list.add(e);
-        total++;
-        return true;
-    }
-
     // ---- reading (the sim, any thread but the render thread) ---------------------------------------------------------
 
     /** Reads the store once (the server thread at GO, or the shared writer). */
@@ -173,7 +126,6 @@ public final class SimMobLooks {
         synchronized (LOCK) {
             install(root);
             loaded = true;
-            loading = false;
         }
     }
 
@@ -206,11 +158,6 @@ public final class SimMobLooks {
         int cy = (box[1] + box[4]) / 2;
         int cz = (box[2] + box[5]) / 2;
         JsonObject best = null;
-        synchronized (LOCK) {
-            if (!loaded) {
-                loading = true;
-            }
-        }
         if (!isLoaded()) {
             loadNow();
         }
@@ -282,32 +229,12 @@ public final class SimMobLooks {
 
     /** Test hook: a miniboss for {@code room} at a room-relative block (memory only, never saved). */
     public static void putMinibossForTest(String room, int x, int y, int z, String name, float yaw) {
-        JsonObject e = new JsonObject();
-        e.addProperty("room", room);
-        e.addProperty("x", x);
-        e.addProperty("y", y);
-        e.addProperty("z", z);
-        e.addProperty("type", "minecraft:player");
-        e.addProperty("name", name);
-        e.addProperty("miniboss", true);
-        e.addProperty("yaw", yaw);
-        e.addProperty("seen", 1);
-        synchronized (LOCK) {
-            loaded = true;
-            put(e);
-        }
+        addForTest(miniboss(room, new BlockPos(x, y, z), name, yaw));
     }
 
     /** Test hook: one look for {@code room} at a room-relative block (memory only, never saved). */
     public static void putForTest(String room, int x, int y, int z, String type, String name, String headTexture, float yaw) {
-        JsonObject e = new JsonObject();
-        e.addProperty("room", room);
-        e.addProperty("x", x);
-        e.addProperty("y", y);
-        e.addProperty("z", z);
-        e.addProperty("type", type);
-        e.addProperty("name", name);
-        e.addProperty("yaw", yaw);
+        JsonObject e = entry(room, new BlockPos(x, y, z), type, name, yaw);
         JsonObject gear = new JsonObject();
         if (headTexture != null) {
             JsonObject h = new JsonObject();
@@ -320,10 +247,13 @@ public final class SimMobLooks {
         chest.addProperty("color", 0x3366FF);
         gear.add(EquipmentSlot.CHEST.getName(), chest);
         e.add("gear", gear);
-        e.addProperty("seen", 1);
+        addForTest(e);
+    }
+
+    private static void addForTest(JsonObject e) {
         synchronized (LOCK) {
             loaded = true;
-            put(e);
+            ROOMS.computeIfAbsent(e.get("room").getAsString(), k -> new ArrayList<>()).add(e);
         }
     }
 
@@ -333,7 +263,6 @@ public final class SimMobLooks {
             ROOMS.clear();
             total = 0;
             loaded = !reload;
-            loading = false;
         }
     }
 

@@ -104,7 +104,7 @@ public final class CostSamples {
             savePending = false;
             snapshot = toJson();
         }
-        merge(SharedRecords.saveAndReload(SharedRecords.file(kind), snapshot));
+        merge(SharedRecords.saveAndReload(SharedRecords.file(kind), snapshot), false);
     }
 
     /** Testkit: forgets what is in memory and reads the file again (what a restart does). */
@@ -117,7 +117,7 @@ public final class CostSamples {
             medians = Map.of();
             loadStarted = true;
         }
-        merge(SharedRecords.load(SharedRecords.file(kind)));
+        merge(SharedRecords.load(SharedRecords.file(kind)), true);
     }
 
     /** Testkit: forgets every sample, in memory and in the store's file. */
@@ -141,31 +141,43 @@ public final class CostSamples {
             }
             loadStarted = true;
         }
-        SharedWriter.submit(() -> merge(SharedRecords.load(SharedRecords.file(kind))));
+        SharedWriter.submit(() -> merge(SharedRecords.load(SharedRecords.file(kind)), true));
     }
 
-    /** Takes the disk's figures for keys this session has not recorded (so a late load never drops a new sample). */
-    private void merge(JsonObject disk) {
+    /**
+     * Takes the disk's figures for keys this session has not recorded. On the {@code first} read, samples taken before it go on
+     * top of the disk's: the disk is the merge base from here on, so a key left at its early samples would lose the rest there.
+     */
+    private void merge(JsonObject disk, boolean first) {
         if (disk == null) {
             return;
         }
         synchronized (samples) {
             for (Map.Entry<String, JsonElement> e : disk.entrySet()) {
-                if (samples.containsKey(e.getKey()) || !e.getValue().isJsonObject() || samples.size() >= maxKeys) {
+                if (!e.getValue().isJsonObject()) {
                     continue;
                 }
                 JsonObject o = e.getValue().getAsJsonObject();
+                String tag = o.has("h") && o.get("h").isJsonPrimitive() ? o.get("h").getAsString() : null;
+                List<Double> early = samples.get(e.getKey());
+                if (early == null ? samples.size() >= maxKeys : !first || !java.util.Objects.equals(tag, tags.get(e.getKey()))) {
+                    continue;
+                }
                 List<Double> s = new ArrayList<>();
                 if (o.has("s") && o.get("s").isJsonArray()) {
                     for (JsonElement x : o.getAsJsonArray("s")) {
                         s.add(x.getAsDouble());
                     }
                 }
-                samples.put(e.getKey(), s);
-                if (o.has("h") && o.get("h").isJsonPrimitive()) {
-                    tags.put(e.getKey(), o.get("h").getAsString());
+                count.merge(e.getKey(), o.has("n") ? o.get("n").getAsInt() : s.size(), Integer::sum);
+                if (early != null) {
+                    s.addAll(early);
+                    s.subList(0, Math.max(0, s.size() - keep)).clear();
                 }
-                count.put(e.getKey(), o.has("n") ? o.get("n").getAsInt() : s.size());
+                samples.put(e.getKey(), s);
+                if (tag != null) {
+                    tags.put(e.getKey(), tag);
+                }
             }
             rebuild();
         }

@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * The shared record store: records ({@link RecordCatalog}) live outside every instance (see {@link #defaultRoot}),
@@ -156,13 +157,13 @@ public final class SharedRecords {
         return f;
     }
 
-    /** Reads {@code kind}, never throwing: an empty object when there is nothing or it failed. */
+    /** Reads {@code kind}, never throwing: an empty object when there is nothing, what was last read when it failed. */
     public static JsonObject load(SharedFile f) {
         try {
             return f.load();
         } catch (Exception e) {
             LOGGER.warn("[SharedRecords] Could not read {}", f.path(), e);
-            return new JsonObject();
+            return f.lastKnown();
         }
     }
 
@@ -185,6 +186,17 @@ public final class SharedRecords {
             LOGGER.warn("[SharedRecords] Could not write {}", f.path(), e);
             return mine;
         }
+    }
+
+    /**
+     * Applies {@code change} to {@code root}, a store's copy of the record (null: not read yet, so it is read first), saves it and
+     * returns the store's new copy. For a store that reads its file on {@link SharedWriter}: change it there through this. A
+     * snapshot taken before that read is in lacks what the file holds, and the merge takes all of it as removed here.
+     */
+    public static JsonObject update(SharedFile f, JsonObject root, Consumer<JsonObject> change) {
+        JsonObject mine = root == null ? load(f) : root.deepCopy();
+        change.accept(mine);
+        return saveAndReload(f, mine);
     }
 
     private static synchronized void migrateLegacy(RecordCatalog.Kind kind, SharedFile f) {

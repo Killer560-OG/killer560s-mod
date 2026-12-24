@@ -278,8 +278,19 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
         return new String[]{plain.substring(0, colon).trim(), plain.substring(colon + 1).trim()};
     }
 
+    /** The row is tall because a slider beside this one needs two lines, so this one is drawn the same way. */
+    private boolean twoLines;
+
+    void twoLines(boolean two) {
+        twoLines = two;
+    }
+
+    private boolean rowLayout() {
+        return !twoLines && fitsOneLine();
+    }
+
     /** Whether the menu row layout (label | track | value) fits; otherwise the text sits above a full-width track. */
-    boolean rowLayout() {
+    boolean fitsOneLine() {
         var font = Minecraft.getInstance().font;
         String[] s = split();
         return getWidth() - font.width(s[0]) - Math.max(24, font.width(s[1])) - 24 >= 36;

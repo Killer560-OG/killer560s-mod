@@ -6,7 +6,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * One background thread for shared-store saves from the client thread ({@link SharedRecords#save} can wait up to
- * 10 s on a file lock). The caller builds its snapshot and submits; saves run in order, {@link #drain} (also at JVM exit) waits.
+ * 10 s on a file lock). Saves run in order, {@link #drain} (also at JVM exit) waits. The caller builds its snapshot and submits
+ * only if it has read the file itself; when the read is queued here too, so is the snapshot ({@link SharedRecords#update}).
  */
 public final class SharedWriter {
 

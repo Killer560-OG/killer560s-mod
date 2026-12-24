@@ -41,7 +41,7 @@ public final class BazaarAdvisorCommands {
         cfg.save();
         ModChat.send(FEATURE, ModChat.text("Set to "), ModChat.value(answer), ModChat.text(". Now: "), ModChat.dim(cfg.summary()));
         if (!cfg.isEnabled()) {
-            ModChat.send(FEATURE, ModChat.dim("The advisor is off - turn it on in Items > Bazaar Advisor, or /bzflip on."));
+            ModChat.send(FEATURE, ModChat.dim("The advisor is off - turn it on in Items > Flipper, or /bzflip on."));
         }
         return 1;
     }
