@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -49,6 +50,8 @@ public final class SimProxy {
     static final int NET = 3;
     private static final int DATA = 1, ACK = 2, CLOSE = 3;
     private static final int MAX_DATA = 16 * 1024, MAX_UNACKED = 8 << 20, ACK_EVERY = 32 * 1024, MAX_SESSIONS = 16;
+    /** Gateway connections with no session yet: the port faces the internet, so more than this are closed unread. */
+    private static final Semaphore KNOCKS = new Semaphore(32);
     private static final long ACK_MS = 500, RESUME_MS = 60_000, HELLO_MS = 8_000, ACCEPT_MS = 30_000;
     private static final Pattern HEX32 = Pattern.compile("[0-9a-f]{32}");
     private static final SecureRandom RNG = new SecureRandom();
@@ -429,9 +432,7 @@ public final class SimProxy {
             }
             SocketLink l = new SocketLink(sock);
             l.write(("K5G1 " + s.nonce + " " + s.sid + " " + s.received() + "\n").getBytes(StandardCharsets.US_ASCII));
-            sock.setSoTimeout((int) HELLO_MS);
-            String line = readLine(sock.getInputStream());
-            sock.setSoTimeout(0);
+            String line = readLine(sock);
             s.attach(l, okCount(line));
             l.pump(s);
         };
@@ -591,7 +592,17 @@ public final class SimProxy {
             while (!ss.isClosed()) {
                 try {
                     Socket c = ss.accept();
-                    daemon("k560-simproxy-accept", () -> accepted(c));
+                    if (!KNOCKS.tryAcquire()) {
+                        close(c);
+                        continue;
+                    }
+                    daemon("k560-simproxy-accept", () -> {
+                        try {
+                            accepted(c);
+                        } finally {
+                            KNOCKS.release();
+                        }
+                    });
                 } catch (IOException e) {
                     break;
                 }
@@ -612,9 +623,8 @@ public final class SimProxy {
 
     private static void accepted(Socket c) {
         try {
-            c.setSoTimeout((int) HELLO_MS);
             c.setTcpNoDelay(true);
-            String line = readLine(c.getInputStream());
+            String line = readLine(c);
             if ("K5PROBE1".equals(line)) {
                 SocketLink l = new SocketLink(c);
                 l.write(("K5KEY " + probeKey + "\n").getBytes(StandardCharsets.US_ASCII));
@@ -627,7 +637,6 @@ public final class SimProxy {
                 close(c);
                 return;
             }
-            c.setSoTimeout(0);
             SocketLink l = new SocketLink(c);
             Stream s = SESSIONS.get(p[2]);
             if (s != null && !s.nonce.equals(p[1])) {
@@ -662,13 +671,18 @@ public final class SimProxy {
 
     // ---- small helpers ----
 
-    /** One ASCII line (at most 200 bytes), read a byte at a time so nothing after it is consumed. */
-    private static String readLine(InputStream in) throws IOException {
+    /** One ASCII line (at most 200 bytes, {@link #HELLO_MS} for all of it), read a byte at a time so nothing after it is consumed. */
+    private static String readLine(Socket c) throws IOException {
+        long until = System.currentTimeMillis() + HELLO_MS;
         StringBuilder sb = new StringBuilder();
-        for (int b; (b = in.read()) >= 0; ) {
-            if (b == '\n') return sb.toString().trim();
-            if (sb.length() >= 200) return null;
-            sb.append((char) b);
+        for (int b; sb.length() < 200; sb.append((char) b)) {
+            c.setSoTimeout((int) Math.max(1, until - System.currentTimeMillis()));
+            b = c.getInputStream().read();
+            if (b < 0) return null;
+            if (b == '\n') {
+                c.setSoTimeout(0);
+                return sb.toString().trim();
+            }
         }
         return null;
     }

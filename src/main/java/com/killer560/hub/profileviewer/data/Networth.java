@@ -245,10 +245,13 @@ public final class Networth {
     /** Part labels of {@link ItemValueCalc} that are cosmetic: dye, armor/helmet skin, rune, and a pet's skin. */
     private static final java.util.Set<String> COSMETIC_PARTS = java.util.Set.of("Dye", "Skin", "Rune", "Pet Skin");
 
-    /** Items that are only cosmetic, valued entirely as cosmetic: pet skins, dyes, runes and armor/minion/other skins (our own list from item ids). */
+    /** Items that are only cosmetic, valued entirely as cosmetic: what Hypixel's item list calls so (many skin ids do not say SKIN), and by id
+     *  pet skins, dyes, runes and skins, for ids that list does not have or while it is not loaded. */
     public static boolean isCosmeticItem(String id) {
         if (id == null || id.isEmpty()) return false;
         String u = id.toUpperCase(Locale.ROOT);
+        PriceData.ItemInfo info = PriceData.item(u);
+        if (info != null && info.cosmetic()) return true;
         return u.startsWith("PET_SKIN_") || u.startsWith("DYE_") || u.equals("RUNE") || u.equals("UNIQUE_RUNE")
                 || u.startsWith("RUNE_") || u.contains("_RUNE") || u.startsWith("SKIN_") || u.contains("_SKIN");
     }

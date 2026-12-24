@@ -1,5 +1,6 @@
 package com.killer560.hub.roomsim;
 
+import com.google.common.net.InetAddresses;
 import com.killer560.hub.util.ModNet;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -83,7 +84,7 @@ public final class SimUpnp {
             } catch (Exception e) {
                 r = new Result(false, null, 0, noPort(port, "your router did not answer (" + e.getClass().getSimpleName() + ")"));
             }
-            SimCoop.LOGGER.info("[SimCoop] port {}: {} {}", port, r.ok() ? "mapped" : "not mapped", r.message());
+            SimCoop.LOGGER.info("[SimCoop] port {}: {}", port, r.ok() ? "mapped" : r.message()); // never the public address
             if (r.ok()) keep(port);
             out.complete(r);
         });
@@ -140,7 +141,7 @@ public final class SimUpnp {
         mappedPort = port;
         String[] ip = soap(g, "GetExternalIPAddress", "");
         String external = ip[0] == null ? null : tag(ip[0], "NewExternalIPAddress");
-        if (external == null || external.isBlank()) {
+        if (external == null || !InetAddresses.isInetAddress(external.trim())) {
             return new Result(false, null, 0, noPort(port, "it would not say its public address"));
         }
         return checked(InetAddress.getByName(external.trim()), port, port, SSDP_PROPERTY);
@@ -339,7 +340,7 @@ public final class SimUpnp {
         return new InetSocketAddress(o.substring(0, c), Integer.parseInt(o.substring(c + 1).trim()));
     }
 
-    /** One M-SEARCH for an internet gateway; the first LOCATION that answers, or null. */
+    /** One M-SEARCH for an internet gateway; the first LOCATION that is on the device that answered, or null. */
     private static String discover(InetSocketAddress target) throws IOException {
         String search = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\n"
                 + "ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n";
@@ -353,11 +354,11 @@ public final class SimUpnp {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 try {
                     s.receive(p);
-                } catch (SocketTimeoutException e) {
-                    continue;
+                    Matcher m = LOCATION.matcher(new String(p.getData(), 0, p.getLength(), StandardCharsets.US_ASCII));
+                    if (m.find() && p.getAddress().getHostAddress().equals(URI.create(m.group(1)).getHost())) return m.group(1);
+                } catch (SocketTimeoutException | IllegalArgumentException e) {
+                    // the next answer
                 }
-                Matcher m = LOCATION.matcher(new String(p.getData(), 0, p.getLength(), StandardCharsets.US_ASCII));
-                if (m.find()) return m.group(1);
             }
         }
         return null;
@@ -367,11 +368,8 @@ public final class SimUpnp {
     private static Gateway describe(String location) throws Exception {
         URL url = URI.create(location).toURL();
         if (!"http".equals(url.getProtocol())) return null;
-        HttpURLConnection c = (HttpURLConnection) url.openConnection();
-        c.setConnectTimeout(HTTP_TIMEOUT_MS);
-        c.setReadTimeout(HTTP_TIMEOUT_MS);
         byte[] xml;
-        try (InputStream in = c.getInputStream()) {
+        try (InputStream in = open(url).getInputStream()) {
             xml = in.readNBytes(256 * 1024);
         }
         DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
@@ -385,11 +383,22 @@ public final class SimUpnp {
             String control = text(s, "controlURL");
             if (type == null || control == null) continue;
             if (type.contains(":WANIPConnection:") || type.contains(":WANPPPConnection:")) {
+                URI ctl = url.toURI().resolve(control.trim());
+                if (!url.getHost().equals(ctl.getHost())) continue;
                 String local = localFor(InetAddress.getByName(url.getHost())).getHostAddress();
-                return new Gateway(url.toURI().resolve(control.trim()).toString(), type.trim(), local);
+                return new Gateway(ctl.toString(), type.trim(), local);
             }
         }
         return null;
+    }
+
+    /** A request to the router itself: it is never sent on to another address. */
+    private static HttpURLConnection open(URL url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(HTTP_TIMEOUT_MS);
+        c.setReadTimeout(HTTP_TIMEOUT_MS);
+        return c;
     }
 
     private static String text(Element parent, String tag) {
@@ -407,9 +416,7 @@ public final class SimUpnp {
         String envelope = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
                 + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action + " xmlns:u=\""
                 + g.serviceType + "\">" + args + "</u:" + action + "></s:Body></s:Envelope>";
-        HttpURLConnection c = (HttpURLConnection) URI.create(g.controlUrl).toURL().openConnection();
-        c.setConnectTimeout(HTTP_TIMEOUT_MS);
-        c.setReadTimeout(HTTP_TIMEOUT_MS);
+        HttpURLConnection c = open(URI.create(g.controlUrl).toURL());
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");

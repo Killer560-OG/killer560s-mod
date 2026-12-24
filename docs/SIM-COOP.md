@@ -111,14 +111,15 @@ The sim menu's **Multiplayer** entry (`SimMenuNav`, its own separator above Back
 menu's "Sim Session", `SimPauseEntry`).
 
 - **Create** (`SimHost.create`): Room Name (relay cap 32), Password (optional), Max Players 2-5. Starts the F7 boss sim,
-  publishes the integrated server on a free port (LAN, authentication off as vanilla's Open to LAN), asks the router
+  publishes the integrated server on a free port (LAN; guests are authenticated, as in vanilla's Open to LAN), asks the router
   (`SimUpnp`), and lists the room (`SimRooms.create`, relay `/simrooms/*`, metadata only: name, lock, players, max, mode,
   versions and the gateway port the relay probes; never an address). The room is refreshed every 600 server ticks and at once when a
   guest comes or goes (the relay's capacity is players + live tickets); the refresh answer carries new tickets. Close or
   leaving sends a relay delete and removes the port mapping. With guests in, Close Room and the pause menu's quit ask
   first ("N player(s) will be disconnected.").
 - **UPnP** (`SimUpnp`): SSDP M-SEARCH, the WANIPConnection/WANPPPConnection control URL, AddPortMapping (TCP, lease 0 = until removed; Close and leaving delete it),
-  GetExternalIPAddress. Every failure says why and what is left: "Your router did not open the port (<reason>): friends on
+  GetExternalIPAddress. Only the device that answered the search is asked: a description or control URL on another host is
+  ignored and no redirect is followed. Every failure says why and what is left: "Your router did not open the port (<reason>): friends on
   your network can still join; others need port forwarding of TCP port N." In a client gametest UPnP is OFF unless
   `-Dkiller560.simcoop.ssdp=host:port` names a gateway (the testkit's `FakeGateway`), so no test ever asks the real router.
 - **Join**: the relay list for this MC version (fetched on opening Join, on Refresh, and at most every 30 s while open),
@@ -291,7 +292,8 @@ well to never charge me". By default no player ever learns another's address.
   guest session (hello `K5G1 <nonce> <sid> <recv>` -> `K5OK <recv>`) is spliced to the LAN port, so vanilla and every
   server-side check see a local connection; at most 16 sessions. A new session needs a ticket nonce the relay handed this
   host, used once (`SimHost.redeem`: an unknown one forces a refresh, at most every 2 s, and waits 6 s); anything else is
-  answered `K5NO` and closed. A resume is matched by session id and nonce.
+  answered `K5NO` and closed. A resume is matched by session id and nonce. At most 32 connections without a session are
+  held at once (more are closed unread), each with 8 s in all to send its hello.
 - **Guest** (`SimProxy.guest`): a 127.0.0.1 port for vanilla, framed both ways ([type u8][len u16][payload]: 1 DATA, 2 ACK
   u64, 3 CLOSE), unacked bytes kept (8 MB max) and resent from the peer's count after a drop: a dropped relay link (4010 at
   90,000 messages or 2 h, network blip) resumes within 60 s and says "Co-op connection resumed." Refusals map to plain

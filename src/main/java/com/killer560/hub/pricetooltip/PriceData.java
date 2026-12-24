@@ -68,9 +68,10 @@ public final class PriceData {
         }
     }
 
-    /** Facts about one item id from the items resource; {@code accessory} is null for anything not an accessory. */
+    /** Facts about one item id from the items resource; {@code accessory} is null for anything not an accessory, {@code cosmetic} is
+     *  Hypixel's own category (loose skins and displays). */
     public record ItemInfo(Double npcPrice, String museumCategory, List<String> museumSets, String museumParent,
-                           List<List<Cost>> upgradeCosts, List<GemSlot> gemSlots, Accessory accessory) {
+                           List<List<Cost>> upgradeCosts, List<GemSlot> gemSlots, Accessory accessory, boolean cosmetic) {
     }
 
     private static volatile Map<String, ItemInfo> items = Map.of();
@@ -339,8 +340,9 @@ public final class PriceData {
                     ? new Accessory(str(it, "name"), str(it, "tier") == null ? "COMMON" : str(it, "tier"),
                     "RIFT".equals(str(it, "origin")), it.has("soulbound"), "false".equals(str(it, "can_recombobulate")),
                     str(it, "obtainment"), needs(it)) : null;
-            if (npc == null && museumCat == null && upgrades.isEmpty() && slots.isEmpty() && acc == null) continue;
-            out.put(id, new ItemInfo(npc, museumCat, sets, museumParent, upgrades, slots, acc));
+            boolean cosmetic = "COSMETIC".equals(str(it, "category"));
+            if (npc == null && museumCat == null && upgrades.isEmpty() && slots.isEmpty() && acc == null && !cosmetic) continue;
+            out.put(id, new ItemInfo(npc, museumCat, sets, museumParent, upgrades, slots, acc, cosmetic));
         }
         return Collections.unmodifiableMap(out);
     }
@@ -515,6 +517,9 @@ public final class PriceData {
             }
             o.addProperty("needs", info.accessory().needs());
         }
+        if (info.cosmetic()) {
+            o.addProperty("category", "COSMETIC");
+        }
         if (info.museumCategory() != null) {
             JsonObject md = new JsonObject();
             md.addProperty("category", info.museumCategory());
@@ -586,11 +591,12 @@ public final class PriceData {
                 JsonObject wrap = JsonParser.parseString(Files.readString(itemsFile, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (wrap.has("items") && wrap.get("items").isJsonArray()) {
                     items = parseItems(wrap.getAsJsonArray("items"));
-                    // A cache written before accessories (accadvisor-1113), their Rift origin (pv0273-1117) or how they are
-                    // obtained (accadvisor-1202) were kept is refetched on the next pass.
-                    boolean hasAccessories = items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().rift())
-                            && items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().obtainment() != null);
-                    itemsFetchedAt = hasAccessories ? (long) num(wrap.get("fetchedAt")) : 0;
+                    // A list saved by an older version lacks the accessories' Rift origin, how they are obtained or the cosmetic
+                    // category: it serves until the next pass fetches it again.
+                    boolean complete = items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().rift())
+                            && items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().obtainment() != null)
+                            && items.values().stream().anyMatch(ItemInfo::cosmetic);
+                    itemsFetchedAt = complete ? (long) num(wrap.get("fetchedAt")) : 0;
                 }
             }
             Path pricesFile = CACHE_DIR.resolve("prices.json");
