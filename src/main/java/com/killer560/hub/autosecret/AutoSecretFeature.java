@@ -214,6 +214,7 @@ public final class AutoSecretFeature {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoSecretFeature.tickStart",
                 AutoSecretFeature::tickStart));
         com.killer560.hub.autopuzzles.AutoPuzzleActivity.onEnded(AutoSecretFeature::onPuzzleEnded);
+        com.killer560.hub.util.AfterStartup.run(FinishPlan::warmUpAsync);
         WitherDoorOpener.register();
         AutoStatusHud.register();
     }

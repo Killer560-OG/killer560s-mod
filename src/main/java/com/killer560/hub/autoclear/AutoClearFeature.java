@@ -4647,7 +4647,10 @@ public final class AutoClearFeature {
                 ? !com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled() : cryptsShort();
     }
 
-    /** Whether the score still wants the prince's or a crypt's point and Blood Rush Split is not what is running. */
+    /**
+     * Whether the score still wants the prince's or a crypt's point (with Auto Crypt on also from 300 on, while the tab counts
+     * under five) and Blood Rush Split is not what is running.
+     */
     private static boolean princeNeeded() {
         if (AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || doorOnly
                 || !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE)
@@ -4655,7 +4658,8 @@ public final class AutoClearFeature {
             return false;
         }
         var res = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
-        return res == null || res.total() < 300;
+        return res == null || res.total() < 300
+                || com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isAutoCrypt() && cryptsShort();
     }
 
     /** The starred mobs, plus the prince while its tomb has been opened by this step (it carries no star). */

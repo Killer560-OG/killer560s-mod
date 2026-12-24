@@ -43,6 +43,10 @@ public final class AutopilotPlanner {
                     teammateInside, rushIndex, goBack, n);
         }
 
+        Candidate withSeconds(double s) {
+            return new Candidate(kind, room, gain, s, teammateInside, rushIndex, goBack, crypts);
+        }
+
         /** This candidate worth {@code g}. */
         Candidate withGain(double g) {
             return new Candidate(kind, room, g, seconds, teammateInside, rushIndex, goBack, crypts);
@@ -505,23 +509,28 @@ public final class AutopilotPlanner {
                 Map.of(), null);
     }
 
-    /** {@link #workPlan}: the rooms whose secrets are taken, the trap room left undone (null: none), and what it was weighed on. */
-    public record WorkPlan(java.util.Set<String> take, String undone, String why) {
+    /**
+     * {@link #workPlan}: the rooms whose secrets are taken, the trap room left undone (null: none), the room whose route the run
+     * ends in (null: any), and what it was weighed on.
+     */
+    public record WorkPlan(java.util.Set<String> take, String undone, String last, String why) {
     }
 
     /** Seconds leaving a trap undone must save: less is within what the estimates are off by. */
     static final double UNDONE_MIN_SAVES = 0.3;
+    /** Seconds off the price of the route in the room he stands in: on a near tie he takes it now instead of coming back for it. */
+    static final double STAY_SECONDS = 0.3;
 
     /**
      * Skip Unnecessary Secrets' floor plan: the cheapest set of secret rooms (reachable or behind shut wither doors) that covers {@code need}, by {@link #secretCost}.
      * {@code unseen}: what the rooms not identified yet should hold, their {@code seconds} the price: without them the need grows with each room found and the plan
      * comes back for secrets it walked away from. A trap of {@code roomPart} stays undone when the secrets that make up its points are quicker.
      * {@code need}: secret score wanted with that trap (null: none) left undone, NaN when it may not be. {@code here}: the room he stands in
-     * (null: none), which costs no visit. Pure, for the testkit.
+     * (null: none), which costs no visit. {@code value}: the score a secret gives. Pure, for the testkit.
      */
     public static WorkPlan workPlan(List<Candidate> all, List<Candidate> unseen, Travel travel,
                                     java.util.function.Function<String, Double> need, Map<String, Double> roomPart,
-                                    int cryptsLeft, String here) {
+                                    int cryptsLeft, String here, double value) {
         List<String> options = new ArrayList<>(roomPart.keySet());
         options.add(0, null);
         WorkPlan best = null;
@@ -541,7 +550,8 @@ public final class AutopilotPlanner {
                 }
                 Double room = c.goBack() ? null : roomPart.get(c.room());
                 if (c.kind() == Kind.SECRET && room == null) {
-                    pool.add(c);
+                    pool.add(c.room().equals(here) && !c.goBack() ? c.withSeconds(
+                            Math.max(travel.fromHere(here) + 0.05, c.seconds() - STAY_SECONDS)) : c);
                 } else if (!c.room().equals(undone)) {
                     visited.add(c.room());
                     if (c.kind() == Kind.SECRET) {
@@ -571,19 +581,88 @@ public final class AutopilotPlanner {
             for (Candidate c : traps) {
                 cost += secretCost(c, visited, travel) + nearest(c, visited, travel);   // its room is in visited: the work alone
             }
-            for (Candidate c : chosen) {
-                cost += price.applyAsDouble(c);
-                if (!unseen.contains(c)) {
-                    take.add(c.room());
+            List<Candidate> rooms = pool.stream().filter(c -> !unseen.contains(c)).toList();
+            FinishPlan.Plan path = finish(rooms, chosen, unseen, travel, visited, want, value, cryptsLeft);
+            cost += path.seconds();
+            String last = path.last() < 0 ? null : rooms.get(path.last()).room();
+            for (int i = 0; i < rooms.size(); i++) {
+                if (path.in()[i]) {
+                    take.add(rooms.get(i).room());
                 }
             }
             if (best == null || cost < bestCost - UNDONE_MIN_SAVES) {
-                best = new WorkPlan(take, undone, String.format(Locale.US, "%s%.1f secret score in %.1f s%s", best == null ? ""
+                best = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score in %.1f s%s", best == null ? ""
                         : best.why() + "; without " + undone + ": ", want, cost, traps.isEmpty() ? "" : " with the trap"));
                 bestCost = cost;
             }
         }
         return best;
+    }
+
+    /**
+     * {@link FinishPlan} over this decision: {@code rooms} (a site each, with every room of {@code visited} he still goes to),
+     * starting from {@code chosen}. {@code value}: the score a secret gives.
+     */
+    private static FinishPlan.Plan finish(List<Candidate> rooms, List<Candidate> chosen, List<Candidate> unseen, Travel travel,
+                                          java.util.Set<String> visited, double want, double value,
+                                          int cryptsLeft) {
+        List<String> sites = new ArrayList<>(visited);
+        for (Candidate c : rooms) {
+            if (!sites.contains(c.room())) {
+                sites.add(c.room());
+            }
+        }
+        int n = sites.size();
+        double[] from = new double[n];
+        double[][] between = new double[n][n];
+        boolean[] go = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            from[i] = Math.max(0, travel.fromHere(sites.get(i)));
+            go[i] = visited.contains(sites.get(i));
+            for (int j = 0; j < n; j++) {
+                between[i][j] = i == j ? 0 : Math.max(0, travel.between(sites.get(i), sites.get(j)));
+            }
+        }
+        List<FinishPlan.Route> routes = new ArrayList<>();
+        boolean[] start = new boolean[rooms.size()];
+        for (int i = 0; i < start.length; i++) {
+            Candidate c = rooms.get(i);
+            int site = sites.indexOf(c.room());
+            double secrets = c.gain() - c.crypts();
+            routes.add(new FinishPlan.Route(site, secrets, c.crypts(), Math.max(0, c.seconds() - from[site]),
+                    (int) Math.round(secrets / value)));
+            start[i] = chosen.contains(c);
+        }
+        List<Candidate> parts = new ArrayList<>(unseen);
+        parts.sort(Comparator.comparingDouble(c -> c.seconds() / c.gain()));
+        double[] gain = new double[parts.size() + 1];
+        double[] seconds = new double[parts.size() + 1];
+        for (int i = 0; i < parts.size(); i++) {
+            gain[i + 1] = gain[i] + parts.get(i).gain();
+            seconds[i + 1] = seconds[i] + parts.get(i).seconds();
+        }
+        return FinishPlan.best(from, between, go, routes, gain, seconds, want, cryptsLeft, start);
+    }
+
+    /** {@code travel} with {@code last} at the end of every plan: going on from it costs more than any order without that. */
+    public static Travel endingIn(Travel travel, String last) {
+        return last == null ? travel : new Travel() {
+            @Override
+            public double fromHere(String key) {
+                return travel.fromHere(key);
+            }
+
+            @Override
+            public double between(String fromKey, String toKey) {
+                return travel.between(fromKey, toKey) + (fromKey.equals(last) && !toKey.equals(last) ? 1000 : 0);
+            }
+        };
+    }
+
+    /** Whether a plan that ends in {@code last} still has work in another room, here or in {@code later}. */
+    static boolean workBefore(String last, List<Candidate> all, List<Candidate> later, java.util.Set<String> take) {
+        return java.util.stream.Stream.concat(all.stream(), later.stream()).anyMatch(k -> k.gain() > 0 && !k.room().equals(last)
+                && (k.kind() != Kind.SECRET || take.contains(k.room())));
     }
 
     /** Gain steps of {@link #cheapestCover} (a tenth of a secret score point) and the most steps it works over. */

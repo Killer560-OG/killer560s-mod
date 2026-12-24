@@ -483,6 +483,10 @@ final class Autopilot {
         // The room he stands in, cleared, with secrets the plan takes: they come before any door or trip (coming back costs both ways).
         String hereSecrets = skipPlan == null || mode != AutoSecretConfig.Mode.SOLO_300 || cfg.clearsFirst() ? null
                 : AutopilotPlanner.secretsHere(cands, hereKey(layout, rooms), skipPlan);
+        if (hereSecrets != null && hereSecrets.equals(skipLast)
+                && AutopilotPlanner.workBefore(skipLast, cands, laterWork, skipPlan)) {
+            hereSecrets = null;   // the run ends in this room: 300 comes part way through its secrets
+        }
         Order puzzleWay = hereSecrets != null ? null : puzzleDoor(layout, rooms, dist, secreted);
         if (puzzleWay != null) {
             LOGGER.info("{} | pick DOOR cell {} (wither) - {}", head, puzzleWay.door(), puzzleWay.why());
@@ -497,8 +501,9 @@ final class Autopilot {
         // Auto Crypt: Solo 300 only (the one mode that plans to a score), and only with a score reading to plan from.
         boolean cryptOn = cfg.isAutoCrypt() && !party && mode == AutoSecretConfig.Mode.SOLO_300 && s.currentTotal() >= 0
                 && AutoClearFeature.isAvailable();
-        double pointsShort = cryptOn ? AutopilotScore.pointsShort(s) : 0;
         int cryptsLeft = cryptOn ? Math.max(0, AutopilotScore.CRYPT_CAP - Math.max(0, s.crypts())) : Integer.MAX_VALUE;
+        // From 300 on everything left is worth taking: the crypts too, up to the five the bonus counts.
+        double pointsShort = !cryptOn ? 0 : AutopilotScore.reached300(s) ? cryptsLeft : AutopilotScore.pointsShort(s);
         // No trip while a room (Blood aside) is still behind a door or unexplored: its routes may give the crypts.
         String cryptWait = cryptOn && pointsShort > 0 ? unreachedRooms(rooms, dist) : null;
         List<AutopilotPlanner.Candidate> cryptCands = cryptOn && pointsShort > 0
@@ -522,7 +527,7 @@ final class Autopilot {
                         clearsPhase ? cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.CLEAR
                                 || k.kind() == AutopilotPlanner.Kind.KEY).toList() : trapLate ? trapsAsClears(cands) : cands,
                         tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape), trapLate ? cands : List.of())
-                : AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
+                : AutopilotPlanner.chooseFastest(party, cands, AutopilotPlanner.endingIn(tourTravel(), skipLast),
                         Math.max(secretNeed, cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
         if (cryptOn && !ordered) {
@@ -635,7 +640,8 @@ final class Autopilot {
         // held, or a key in reach), still planning for 300 - not the sweep (acplan-mw-1203: his alpha runs and the sim's mob
         // floors latched "the plan is used up short of 300" at the first wither door and swept every room after it).
         if (!party && !ordered && !AutopilotScore.sweeping() && !laterWork.isEmpty()) {
-            AutopilotPlanner.Choice behind = AutopilotPlanner.chooseFastest(false, laterWork, tourTravel(),
+            AutopilotPlanner.Choice behind = AutopilotPlanner.chooseFastest(false, laterWork,
+                    AutopilotPlanner.endingIn(tourTravel(), skipLast),
                     plannedSecrets(s, laterWork), cfg.isClearBeforeSecret(), 3_000_000L, shape, Map.copyOf(trapRoomPart),
                     laterWork);
             Order way = behind == null ? null : frontierDoor(layout, rooms, dist, behind.pick(), secreted);
@@ -807,7 +813,7 @@ final class Autopilot {
             }
         }
         String line = trips > 0 ? trips + " crypt trip(s) planned"
-                : pointsShort <= 0 ? "no crypt trip: the score needs no more points"
+                : pointsShort <= 0 ? s.currentTotal() >= 300 ? "no crypt trip: the tab counts five" : "no crypt trip: the score needs no more points"
                 : s.crypts() + fromRoutes >= AutopilotScore.CRYPT_CAP ? "no crypt trip: the routes left already give the "
                 + Math.max(0, AutopilotScore.CRYPT_CAP - s.crypts()) + " crypt(s) still needed"
                 : waitsOn != null ? "no crypt trip yet: " + waitsOn + " still behind a door or unexplored"
@@ -2112,6 +2118,8 @@ final class Autopilot {
     /** Skip Unnecessary Secrets: the rooms whose secrets this decision's floor plan takes (null: no plan), and the trap it leaves. */
     private static Set<String> skipPlan;
     private static String skipTrap;
+    /** The room that plan ends in (null: any). */
+    private static String skipLast;
     /** The secret visit {@link #holdBackPreBlood} took out of this decision (null: none); the work plan counts on it. */
     private static AutopilotPlanner.Candidate heldBack;
     private static double planValue;
@@ -2379,6 +2387,7 @@ final class Autopilot {
         String trapBefore = skipTrap;
         skipPlan = null;
         skipTrap = null;
+        skipLast = null;
         AutopilotScore.setUndone(0);
         if (off || AutopilotScore.sweeping() || s.currentTotal() < 0 || rooms.isEmpty()) {
             return;
@@ -2414,16 +2423,18 @@ final class Autopilot {
         AutopilotPlanner.WorkPlan plan = AutopilotPlanner.workPlan(all, hidden, tourTravel(), trap -> {
             int need = AutopilotScore.secretsFor(t, trap == null ? 0 : AutopilotScore.pointsLost(s, size.getOrDefault(trap, 1)));
             return need >= 0 && (trap == null || leaveTrap) ? need * value : trap == null ? 40.0 : Double.NaN;
-        }, Map.copyOf(trapRoomPart), AutopilotScore.CRYPT_CAP - Math.clamp(s.crypts(), 0, AutopilotScore.CRYPT_CAP), lastHere);
+        }, Map.copyOf(trapRoomPart), AutopilotScore.CRYPT_CAP - Math.clamp(s.crypts(), 0, AutopilotScore.CRYPT_CAP), lastHere, value);
         skipPlan = plan.take();
         skipTrap = plan.undone();
+        skipLast = plan.last();
         if (skipTrap != null) {
             AutopilotScore.setUndone(AutopilotScore.pointsLost(s, size.getOrDefault(skipTrap, 1)));
         }
         if (!skipPlan.equals(before) || !java.util.Objects.equals(skipTrap, trapBefore)) {
-            LOGGER.info("[Autopilot] work plan: secrets in {}{} | {} | {} secrets in {} rooms known, {} expected in the rest",
+            LOGGER.info("[Autopilot] work plan: secrets in {}{}{} | {} | {} secrets in {} rooms known, {} expected in the rest",
                     skipPlan.isEmpty() ? "no room" : String.join(", ", new java.util.TreeSet<>(skipPlan)),
-                    skipTrap == null ? "" : ", " + skipTrap + " left undone", plan.why(), known, rooms.size(), Math.round(unseen));
+                    skipTrap == null ? "" : ", " + skipTrap + " left undone",
+                    skipLast == null ? "" : ", ending in " + skipLast, plan.why(), known, rooms.size(), Math.round(unseen));
         }
     }
 
