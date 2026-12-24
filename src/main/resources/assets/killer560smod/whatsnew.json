@@ -33,7 +33,8 @@
      "Auto Clear: choosing the next block to stand on and checking that a spot has a way back out hold the game up much less in rooms with many starred mobs, and a trip is no longer given up for the block its last warp leaves from",
      "Blink: a Hold key still down when you leave a server no longer starts a hold while you join again; let go and press it. Sharing a dungeon map picture no longer costs seconds of processor time in the check for private data.",
      "Auto Secret and Auto Clear no longer stand up and crouch again between actions, Secret Aura opens chests and pulls levers while sneak is held for a warp, and your own right click while an aura turns you now goes where you look",
-     "Standing Spots: the Spot Color setting says what its boxes mark."
+     "Standing Spots: the Spot Color setting says what its boxes mark.",
+     "Auto Clear's Hyperion hops go out up to 2 ticks sooner right after a cast in place."
     ]
    }
   ]

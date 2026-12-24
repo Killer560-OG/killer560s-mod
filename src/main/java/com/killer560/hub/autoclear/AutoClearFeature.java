@@ -1315,6 +1315,8 @@ public final class AutoClearFeature {
             boolean targetDead = targetId >= 0 && !alive(hopTarget);
             if (hopLanded) {
                 releaseUse(client);
+                // The landing answers the hop's press: a cast in place from here may go at once.
+                lastPressTick = Math.min(lastPressTick, ClearExecutor.clientTick() - FAST_REPEAT_TICKS);
                 phase = Phase.IDLE;
                 planKey = Long.MIN_VALUE;
             } else if (hopRefused) {
@@ -1346,10 +1348,14 @@ public final class AutoClearFeature {
                     com.killer560.hub.livemap.autoclear.ClearExecutor.sendHisSlotFirst(client);
                     select(client, player, hype);
                 }
+                if (hopUseDue) {
+                    hopUse(client);
+                } else {
+                    holdUse(client);
+                }
                 if (hopTicks <= USE_REPEAT_TICKS - 2) {
                     primeOverHop(client);   // the held use's repeat (USE_REPEAT_TICKS) would carry this input's eye
                 }
-                holdUse(client);
                 return;
             }
         }
@@ -7141,7 +7147,7 @@ public final class AutoClearFeature {
         if (next == Phase.ATTACK) {
             pressUse(client);
         } else {
-            holdUse(client);   // a Hyperion hop keeps its one held use along the dash until it lands
+            hopUse(client);
         }
         return true;
     }
@@ -7385,6 +7391,22 @@ public final class AutoClearFeature {
     private static void holdUse(Minecraft client) {
         com.killer560.hub.util.HeldKeys.press(client.options.keyUse, true);
         useHeld = true;
+    }
+
+    /** The hop in flight still waits for its use: a cast went out less than {@link #FAST_REPEAT_TICKS} before it. */
+    private static boolean hopUseDue = false;
+
+    /**
+     * A Hyperion hop's use: a fresh press, so it goes this tick also right after a cast in place (a held key waits out
+     * vanilla's {@link #USE_REPEAT_TICKS} first), then the key stays down along the dash until it lands. His own right
+     * click queued this tick goes along the hop's look and is that use already.
+     */
+    private static void hopUse(Minecraft client) {
+        hopUseDue = ClearExecutor.clientTick() - lastPressTick < FAST_REPEAT_TICKS;
+        if (!hopUseDue && hisUseClicksQueued(client) == 0) {
+            pressUse(client);
+        }
+        holdUse(client);
     }
 
     // ---- the fast repeat (autoclear-speed-1020; his study: vanilla repeats a HELD use only every 4 ticks
@@ -7751,7 +7773,7 @@ public final class AutoClearFeature {
      * already went with the eye the server heard before, and the trip then goes on the landing's tick, not two after.
      */
     private static void primeOverHop(Minecraft client) {
-        if (hopLand != null && tripAfterHop(hopLand) && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client)
+        if (!hopUseDue && hopLand != null && tripAfterHop(hopLand) && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client)
                 && ClearExecutor.primeSneak()) {
             primedHopTicks++;
         }
