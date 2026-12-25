@@ -500,7 +500,8 @@ public final class ClearExecutor {
     public static boolean etherDirectFast(BlockPos to, Runnable complete) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        if (player == null || client.level == null || pathPending || replanPending || testSearchEveryTrip) {
+        if (player == null || client.level == null || pathPending || replanPending || testSearchEveryTrip
+                || AutoClearUtils.etherwarpRefusedHere()) {
             return false;
         }
         Vec3 at = player.position();
@@ -632,6 +633,12 @@ public final class ClearExecutor {
             return;
         }
         if (pathPending) {
+            return;
+        }
+        if (AutoClearUtils.etherwarpRefusedHere()) {
+            failSeq++;
+            lastFailReason = NO_WARP_HERE;
+            refuseHere();
             return;
         }
         // Before the run starts the green room's gate is shut: no trip can leave yet, and a plan made in that world
@@ -2979,6 +2986,19 @@ public final class ClearExecutor {
     /** @param correction the server's position packet put him off the plan: reported as a correction, and planned
      *                    again whatever {@link #replans} says (a correction never stops the map's runner). */
     private static void offPath(String why, Runnable completion, boolean correction) {
+        // Every warp sent from a room that refuses them fails the same way: nothing is planned again from in it.
+        if (AutoClearUtils.etherwarpRefusedHere()) {
+            LOGGER.warn("[Path] off the plan: {} - {}", why, NO_WARP_HERE);
+            cachedRun = null;
+            dropQueue();
+            if (correction) {
+                com.killer560.hub.util.ServerCorrections.report("Interactive Map", "(" + why + ") - " + NO_WARP_HERE,
+                        com.killer560.hub.util.ServerCorrections.lastMoveDistance());
+            }
+            lastFailReason = NO_WARP_HERE;
+            refuseHere();
+            return;
+        }
         BlockPos to = goalTo;
         int tile = goalTile;
         Runnable complete = goalComplete != null ? goalComplete : completion;
@@ -3017,6 +3037,19 @@ public final class ClearExecutor {
         lastPathFailed = true;
         externalOwner = false;
         ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text(why));
+    }
+
+    private static final String NO_WARP_HERE = "etherwarp does not work in this room";
+
+    /** A trip that cannot leave from where he stands: one line for one he started, silent for automation (it walks out). */
+    private static void refuseHere() {
+        lastPathFailed = true;
+        if (externalOwner) {
+            LOGGER.info("[Path] no trip from here: {}", NO_WARP_HERE);
+        } else {
+            ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text(NO_WARP_HERE + " - walk out"));
+        }
+        externalOwner = false;
     }
 
     /** Plans a goal {@link #offPath} kept again, once he stands somewhere a path can start from. */

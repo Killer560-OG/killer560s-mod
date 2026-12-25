@@ -1,5 +1,7 @@
 package com.killer560.hub.autosecret;
 
+import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.BodyAim;
@@ -17,7 +19,8 @@ import org.slf4j.Logger;
  * block holding his feet and eye; the warp grid reads a fence as a wall, so "start 0 landing(s)" and every trip and the
  * recovery warp failed from there until he pressed A, walked 1.3 blocks and a 4-warp chain went at once). With his feet
  * or eye block in a post, wall or pane it walks to the nearest open block and the run decides again the tick he stands in
- * one, so the trip's sneak goes in that tick's input. Discrete keys only ({@link ShortWalk}).
+ * one, so the trip's sneak goes in that tick's input. The same walk takes him out of Boulder ({@link #leave}). Discrete
+ * keys only ({@link ShortWalk}).
  */
 final class WalkOut {
 
@@ -34,6 +37,8 @@ final class WalkOut {
     private static int started;
     /** Ticks since he first stood open with the keys let go; -1 while still walking. */
     private static int resting = -1;
+    /** Whether he is where the walk was going: it ends there. */
+    private static java.util.function.Predicate<LocalPlayer> out;
 
     private WalkOut() {}
 
@@ -57,10 +62,7 @@ final class WalkOut {
     static boolean begin(Minecraft mc) {
         LocalPlayer p = mc.player;
         Level level = mc.level;
-        if (p == null || level == null || active || Activities.isRunning("shortwalk") || !ShortWalk.mixinApplied() || !p.onGround()) {
-            return false;
-        }
-        if (standsOpen(level, p)) {
+        if (!canStart(mc) || standsOpen(level, p)) {
             return false;
         }
         ShortWalk.Plan plan = null;
@@ -82,20 +84,40 @@ final class WalkOut {
                 }
             }
         }
-        if (plan == null) {
+        return plan != null && start(p, plan, q -> standsOpen(q.level(), q), "a post's block holds his feet or eye");
+    }
+
+    /** Out of a room etherwarp is refused in (Boulder), onto its doorway spot; ends the tick he is out of the room. */
+    static boolean leave(Minecraft mc, DungeonLayout layout, int room) {
+        BlockPos door = canStart(mc) ? AutoClearUtils.overrideGoal(layout, room, layout.tiles(room)[0], true) : null;
+        if (door == null) {
             return false;
         }
+        ShortWalk.Plan plan = ShortWalk.plan(mc.level, mc.player, door.above(),
+                feet -> layout.roomAtWorld(feet.x, feet.z) != room);
+        return plan != null && start(mc.player, plan, q -> !AutoClearUtils.etherwarpRefusedHere(),
+                "etherwarp is refused in this room");
+    }
+
+    private static boolean canStart(Minecraft mc) {
+        return mc.player != null && mc.level != null && !active && !Activities.isRunning("shortwalk")
+                && ShortWalk.mixinApplied() && mc.player.onGround();
+    }
+
+    private static boolean start(LocalPlayer p, ShortWalk.Plan plan, java.util.function.Predicate<LocalPlayer> until,
+                                 String why) {
         active = true;
         resting = -1;
+        out = until;
         started++;
-        LOGGER.info("[AutoSecret] no warp leaves {}: a post's block holds his feet or eye - walking out to {} ({})",
-                p.blockPosition().toShortString(), plan.goal().toShortString(), plan.describe());
+        LOGGER.info("[AutoSecret] no warp leaves {}: {} - walking out to {} ({})",
+                p.blockPosition().toShortString(), why, plan.goal().toShortString(), plan.describe());
         ShortWalk.start(plan, WHO, false);
         return true;
     }
 
     /**
-     * One START_CLIENT_TICK of the walk. {@code DONE_DECIDE}: he stands open, the run decides this tick;
+     * One START_CLIENT_TICK of the walk. {@code DONE_DECIDE}: he is out, the run decides this tick;
      * {@code DONE_FAILED}: the walk ended short of it.
      */
     static int tick(Minecraft mc) {
@@ -108,7 +130,7 @@ final class WalkOut {
             end(p, "a screen opened");
             return DONE_FAILED;
         }
-        if (resting >= 0 || standsOpen(mc.level, p)) {
+        if (resting >= 0 || out.test(p)) {
             // keys go at once, the warp waits for the stop: a warp aimed while he still slides lands off his spot
             if (resting < 0) {
                 Activities.stop("shortwalk", "open");

@@ -17,7 +17,8 @@
      "Auto Clear casts Wither Impact again on the same spot only once the server has answered the last cast, so it no longer spends mana on mobs that cast already killed.",
      "Dungeons Autopilot moves on in the tick an Auto Puzzle gives up (Boulder, Teleport Maze, Ice Fill, Three Weirdos, Water Board) instead of standing there until a timeout, and does not count that puzzle as done; out of the Teleport Maze, where no warp works, Auto Teleport Maze walks you first",
      "Settings and profiles: loading a profile, everything on the Profiles page and changing a setting no longer freeze the game, even while the disk is busy. Updating from the 1.1.0 release or the one named 26.1.2 (final) keeps every setting: features you had on stay on, deleted cringe lines stay deleted, and your Storage Overlay look, Emergency Cancel Key and DVD boxes carry over. One damaged value or entry in a settings file no longer resets the rest of that file, a crash while saving no longer leaves half a file, and a change is no longer lost when another program has the settings file open",
-     "Dungeons Autopilot: stopping it partway through a room no longer counts the room as done or learns that short time as the room's real one, so later room orders stay accurate."
+     "Dungeons Autopilot: stopping it partway through a room no longer counts the room as done or learns that short time as the room's real one, so later room orders stay accurate.",
+     "Dungeon automation: if the server puts you back inside Boulder, where etherwarp does not work, Auto Secret, Autopilot and Auto Clear now walk out before warping instead of sending refused warps"
     ]
    }
   ]

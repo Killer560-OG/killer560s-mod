@@ -1420,6 +1420,17 @@ public final class AutoSecretFeature {
                     + " walk out and start it again (a trap route should end outside the room)", false);
             return;
         }
+        if (AutoClearUtils.etherwarpRefusedHere()) {
+            int in = layout.roomAtWorld(client.player.getX(), client.player.getZ());
+            status = "Walking out of " + layout.name(in);
+            // At once, then every half second: a walk that could not be planned is not searched for every tick.
+            if ((phaseTicks < 3 || phaseTicks % 10 == 0)
+                    && !com.killer560.hub.autopuzzles.AutoBoulder.holdsHim(AutoClearUtils.roomDone(layout, in))
+                    && WalkOut.leave(client, layout, in)) {
+                beginTravel(Trip.RECOVER);
+            }
+            return;
+        }
         if (here < 0 || !(airStart ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout, true))) {
             status = "Waiting to be able to path from here";
             if (phaseTicks == 100) {
@@ -5146,6 +5157,13 @@ public final class AutoSecretFeature {
         if (!busySeen && phaseTicks < 10 && ClearExecutor.failSeq() == failSeqAtStart) {
             // The search is handed to the planner thread; give it a few ticks to show up as busy. One that already
             // answered "no plan" is not waited for (rlfc-noway: his Dome top, 11-27, 10 dead ticks a failed plan, twice).
+            return;
+        }
+        if (ClearExecutor.lastPathFailed() && AutoClearUtils.etherwarpRefusedHere()) {
+            // Pulled back into Boulder: not this trip's failure. Decided now, so the walk out starts this tick.
+            ClearExecutor.setExternalOwner(false);
+            setPhase(Phase.DECIDE);
+            decide(client);
             return;
         }
         boolean landed = ClearExecutor.arrivalSeq() != arrivalSeqAtStart;

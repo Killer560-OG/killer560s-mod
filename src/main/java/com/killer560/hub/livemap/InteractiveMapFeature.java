@@ -325,6 +325,10 @@ public final class InteractiveMapFeature {
         if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
             com.killer560.hub.autoroutes.AutoRoutesFeature.cancelForInteractiveMap("Interactive Map");
         }
+        if (AutoClearUtils.etherwarpRefusedHere()) {
+            ModChat.send(CHAT, ModChat.bad("Etherwarp does not work in this room - walk out"));
+            return;
+        }
         boolean busy = ClearExecutor.isBusy() || pendingGoal != null;
         if (!busy) {
             DungeonLayout layout = DungeonLayout.capture();

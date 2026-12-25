@@ -179,6 +179,9 @@ public final class TripCache {
         BlockPos b = BlockPos.containing(landing.x, landing.y - 1.0, landing.z);
         String f = fromKey(from);
         long l = EtherSearch.pack(b.getX(), b.getY(), b.getZ());
+        if (AutoClearUtils.etherwarpRefusedHere()) {
+            return;   // the room refused it, not the warp
+        }
         REFUSED_HOPS.put(f + "|" + l, new RefusedHop(f, l, new double[]{from.x, from.y + EtherSearch.SNEAK_EYE, from.z,
                 b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5}));
         LOGGER.info("[Path] the warp from {} to {} never landed - no plan from there starts with it again", fmt(from),

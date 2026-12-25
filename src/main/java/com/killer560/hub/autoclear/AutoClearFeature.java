@@ -1340,7 +1340,8 @@ public final class AutoClearFeature {
             } else {
                 noteTripEnd(BlockPos.containing(player.position()).below());   // ended where it began: nothing near that goal is a warp from here
             }
-            if (!tripEnded(player, ClearExecutor.lastPathFailed())) {
+            // pulled back into a room that refuses etherwarp: not the target's failure (the next trip walks out first)
+            if (!tripEnded(player, ClearExecutor.lastPathFailed() && !AutoClearUtils.etherwarpRefusedHere())) {
                 return;
             }
         }

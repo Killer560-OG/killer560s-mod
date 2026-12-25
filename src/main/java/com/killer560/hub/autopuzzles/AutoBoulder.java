@@ -387,6 +387,11 @@ public final class AutoBoulder {
         return engaged && stage != Stage.DONE;
     }
 
+    /** Whether the auto will move him itself, so nothing else should walk him out of the room. */
+    public static boolean holdsHim(boolean roomDone) {
+        return AutoPuzzlesConfig.getInstance().isAutoBoulderEnabled() && (engaged ? stage != Stage.DONE : !roomDone);
+    }
+
     private static void engage(Minecraft client, int[] c, String why) {
         engaged = true;
         cr = c;

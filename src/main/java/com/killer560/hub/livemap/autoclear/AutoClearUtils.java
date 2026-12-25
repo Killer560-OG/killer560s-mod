@@ -77,11 +77,27 @@ public final class AutoClearUtils {
         leavePermitLevel = client == null ? null : client.level;
     }
 
+    /** Hypixel refuses etherwarp while you stand in Boulder, solved or not: the way out is on foot. */
+    public static boolean etherwarpRefusedIn(String room) {
+        return "Boulder".equals(room);
+    }
+
+    /** {@link #etherwarpRefusedIn} where he stands, by his position: right the tick a correction puts him back. */
+    public static boolean etherwarpRefusedHere() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.current();
+        int room = layout.roomAtWorld(player.getX(), player.getZ());
+        return room >= 0 && etherwarpRefusedIn(layout.name(room));
+    }
+
     /**
-     * The reference {@code canPath}: on ground, not in a maze or boulder room, never inside a trap room. Maze and Boulder refuse by
-     * room NAME while the puzzle is being done, and stop refusing once it is done: cleared on the map, finished or failed
-     * on the tab list, or a {@link #permitLeave} for it (the puzzle that took him in there has ended) - without that the
-     * Teleport Maze's end pad stranded Dungeon Autopilot. A trap room always refuses: no ability works in one.
+     * The reference {@code canPath}: on ground, not in a maze or boulder room, never inside a trap room. Boulder and trap rooms
+     * always refuse. A maze refuses by room NAME while the puzzle is being done, and stops refusing once it is done: cleared
+     * on the map, finished or failed on the tab list, or a {@link #permitLeave} for it (the puzzle that took him in there has
+     * ended) - without that the Teleport Maze's end pad stranded Dungeon Autopilot.
      */
     public static boolean canPath(DungeonLayout layout) {
         return canPath(layout, false);
@@ -104,6 +120,9 @@ public final class AutoClearUtils {
      * the Void landing high in the room (beams-exit-1129: 13 ticks of falling waited out before the next trip).
      */
     public static boolean roomAllowsPath(DungeonLayout layout) {
+        if (etherwarpRefusedHere()) {
+            return false;   // by position: the live map may still file him in the room he was pulled back from
+        }
         int room = layout.currentRoom();
         if (room < 0) {
             return true;
@@ -115,12 +134,8 @@ public final class AutoClearUtils {
         if (isTrap(layout, room)) {
             return false;
         }
-        boolean restricted = name.contains("Maze") || name.contains("Boulder");
-        if (restricted && roomDone(layout, room, name)) {
-            return true;
-        }
-        if (name.contains("Maze") || name.contains("Boulder")) {
-            return false;
+        if (name.contains("Maze")) {
+            return roomDone(layout, room);
         }
         // No by-NAME trap rule after isTrap: the "Trap in the name, back half refuses" outlived the rule above, and
         // the only room it still caught was Arrow Trap - a NORMAL room - so the map did nothing while he stood in its
@@ -157,7 +172,9 @@ public final class AutoClearUtils {
         return name != null && name.contains("Trap");
     }
 
-    private static boolean roomDone(DungeonLayout layout, int room, String name) {
+    /** Done with: cleared on the map, finished or failed on the tab list, or a {@link #permitLeave} for it. */
+    public static boolean roomDone(DungeonLayout layout, int room) {
+        String name = layout.name(room);
         Minecraft client = Minecraft.getInstance();
         if (name.equals(leavePermit) && client != null && client.level == leavePermitLevel) {
             return true;
