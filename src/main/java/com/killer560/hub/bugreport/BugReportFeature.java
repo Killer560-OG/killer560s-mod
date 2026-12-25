@@ -494,6 +494,9 @@ public final class BugReportFeature {
     private static String ownUuid;
     private static Pattern ownUuidPattern;
 
+    /** The mod's own chat errors quote the line they failed on. */
+    private static final Pattern QUOTED_CHAT = Pattern.compile("(\\[ChatObserver] \\w+ threw on \").*");
+
     private static final Pattern LOG_LINE_START = Pattern.compile("^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}");
 
     /** The redacted {@code logs/latest.log}, or null if missing or unreadable. Never throws. */
@@ -517,6 +520,7 @@ public final class BugReportFeature {
                 if (inChat) {
                     line = line.substring(0, chat + 7) + "<chat removed>";
                 }
+                line = QUOTED_CHAT.matcher(line).replaceFirst("$1<chat removed>\"");
                 line = noOwnUuid(CONNECT_HOST.matcher(line).replaceAll("$1<server>"), selfUuid);
                 out.append(com.killer560.hub.banreport.BanReportFeature.scrub(redactLogLine(line), self, selfUuid, names)).append('\n');
             }

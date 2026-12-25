@@ -358,9 +358,8 @@ public final class ScreenshotEdit {
                 || name.contains(":") || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
             return null;
         }
-        Path dir = folder().toAbsolutePath().normalize();
-        Path file = dir.resolve(name).normalize();
-        return file.getParent() != null && file.getParent().equals(dir) && Files.isRegularFile(file) ? file : null;
+        Path file = com.killer560.hub.util.ModPaths.inFolder(folder(), name);
+        return file != null && Files.isRegularFile(file) ? file : null;
     }
     /** Moves {@code file} to the Recycle Bin (blocking: never on the render thread); false leaves it where it is. AWT is
      *  headless in the game, so the OS is asked. With {@code killer560smod.test.trashdir} set the file moves there. */

@@ -46,20 +46,17 @@ public final class OutgoingChat {
     /** The last line Auto Meow wrote: Mod Chat flags it as automatic when it goes out there. */
     public static volatile String autoReplyLine;
 
+    private static final java.util.regex.Pattern UNSENDABLE = java.util.regex.Pattern.compile("[§\\p{Cntrl}]");
+
+    /** {@code text} with a space for every section sign and control character: the server kicks for them. */
+    public static String sendable(String text) { return UNSENDABLE.matcher(text).replaceAll(" "); }
+
     /**
-     * What may go to a chat: no section signs or control characters (the server kicks for them), no leading slash,
-     * and short enough that the prefix plus the line fits the 256-character limit.
+     * What may go to a chat: {@link #sendable}, no leading slash, and short enough that the prefix plus the line fits the
+     * 256-character limit.
      */
     public static String chatSafe(String message, String prefix) {
-        StringBuilder sb = new StringBuilder(message.length());
-        for (int i = 0; i < message.length(); i++) {
-            char c = message.charAt(i);
-            if (c == '§' || c < 32 || c == 127) {
-                c = ' ';
-            }
-            sb.append(c);
-        }
-        String s = sb.toString().strip();
+        String s = sendable(message).strip();
         int start = 0;
         while (start < s.length() && s.charAt(start) == '/') {
             start++;
@@ -175,7 +172,7 @@ public final class OutgoingChat {
         if (command) {
             ServerCommands.toServer(text);
         } else {
-            Minecraft.getInstance().player.connection.sendChat(text);
+            Minecraft.getInstance().player.connection.sendChat(sendable(text));
         }
         LOGGER.info("[OutgoingChat] sent {}{}", command ? "/" : "", text);
     }

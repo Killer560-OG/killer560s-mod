@@ -81,9 +81,8 @@ public final class ThemeMusicFiles {
     /** The file an {@code import:} id names, or null when it is gone (or names something outside the folder). */
     static Path fileOf(String id) {
         if (id == null || !id.startsWith(IMPORT_PREFIX)) return null;
-        Path dir = folder().normalize();
-        Path f = dir.resolve(id.substring(IMPORT_PREFIX.length())).normalize();
-        return dir.equals(f.getParent()) && Files.isRegularFile(f) ? f : null;
+        Path f = ModPaths.inFolder(folder(), id.substring(IMPORT_PREFIX.length()));
+        return f != null && Files.isRegularFile(f) ? f : null;
     }
 
     public static String label(String id) {

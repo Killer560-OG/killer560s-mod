@@ -410,6 +410,21 @@ public final class ModPaths {
         return r;
     }
 
+    /**
+     * {@code name} as a path directly inside {@code dir}, or null when it is no file name or would land anywhere else. For
+     * names a shared profile can carry: {@code resolve} throws for a malformed one, and returns an absolute, {@code ..} or
+     * UNC name as it is, so a crafted one could read outside the folder or make Windows sign in to a remote host.
+     */
+    public static Path inFolder(Path dir, String name) {
+        try {
+            Path folder = dir.toAbsolutePath().normalize();
+            Path file = folder.resolve(name).normalize();
+            return folder.equals(file.getParent()) ? file : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** The folder (relative to {@link #root()}, forward slashes) that {@code legacyName} belongs in. A name may carry
      *  a leading folder ({@code "killer560smod/ap3-routes.json"}); the FIRST segment is what is looked up. */
     public static String folderFor(String legacyName) {

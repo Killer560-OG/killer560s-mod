@@ -264,7 +264,8 @@ public final class EtherwarpFeature {
             if (!text.startsWith("{") && text.length() < 1000) {
                 try {
                     java.nio.file.Path file = java.nio.file.Path.of(text.replace("\"", ""));
-                    if (java.nio.file.Files.isRegularFile(file)
+                    // Never a network path (\\computer\share): only looking at one signs Windows in to that computer.
+                    if (!file.toString().startsWith("\\\\") && java.nio.file.Files.isRegularFile(file)
                             && java.nio.file.Files.size(file) <= OdinWaypoints.MAX_CHARS) {
                         text = java.nio.file.Files.readString(file);
                     }

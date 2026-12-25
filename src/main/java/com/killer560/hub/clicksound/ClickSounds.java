@@ -200,9 +200,8 @@ public final class ClickSounds {
         float pitch = at == null ? 1.0f : pitchOf(at);
         if (id.startsWith(IMPORT_PREFIX)) {
             String name = id.substring(IMPORT_PREFIX.length());
-            Path dir = importDirPath().normalize();
-            Path file = dir.resolve(name).normalize();
-            if (!dir.equals(file.getParent()) || !Files.isRegularFile(file)) {
+            Path file = ModPaths.inFolder(importDirPath(), name);
+            if (file == null || !Files.isRegularFile(file)) {
                 return null;
             }
             String key = "imported/s" + Integer.toHexString(name.toLowerCase(Locale.ROOT).hashCode());
@@ -237,10 +236,8 @@ public final class ClickSounds {
             return true;
         }
         if (id.startsWith(IMPORT_PREFIX)) {
-            String name = id.substring(IMPORT_PREFIX.length());
-            Path dir = importDirPath().normalize();
-            Path file = dir.resolve(name).normalize();
-            return dir.equals(file.getParent()) && Files.isRegularFile(file);
+            Path file = ModPaths.inFolder(importDirPath(), id.substring(IMPORT_PREFIX.length()));
+            return file != null && Files.isRegularFile(file);
         }
         for (Preset p : PRESETS) {
             if (p.id().equals(id)) {

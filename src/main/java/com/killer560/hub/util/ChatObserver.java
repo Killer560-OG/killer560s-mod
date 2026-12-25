@@ -199,7 +199,7 @@ public final class ChatObserver {
                         }
                     } catch (RuntimeException e) {
                         recordFailure(rewriter, e);
-                        LOGGER.error("[ChatObserver] Rewriter threw on \"{}\"", plain, e);
+                        LOGGER.error("[ChatObserver] Rewriter threw on \"{}\"", plain.replace('\n', ' '), e);
                     }
                 }
             }
@@ -239,7 +239,7 @@ public final class ChatObserver {
                     listener.accept(message);
                 } catch (RuntimeException e) {
                     recordFailure(listener, e);
-                    LOGGER.error("[ChatObserver] Listener threw on \"{}\"", plain, e);
+                    LOGGER.error("[ChatObserver] Listener threw on \"{}\"", plain.replace('\n', ' '), e);
                 }
             }
         } finally {

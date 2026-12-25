@@ -34,13 +34,17 @@ final class ReportPrivacy {
             "mining-profit", "nucleus-profit", "qol-reminder-list", "profileviewer-reminders", "storageoverlay-cache",
             "storagesearch-chests", "storagesearch-extras", "storagesearch-timestamps", "loadout-cache", "armorhud-equipment");
 
-    /** Fields of a kept settings file that are history or a list of other players: the value is removed. */
+    /** Fields of a kept settings file that are history, a list of other players, or another account of this player: the
+     *  value is removed. */
     private static final Map<String, Set<String>> REMOVED = Map.of(
             "profileviewer", Set.of("recentViews"),
             "auction-house", Set.of("recentSearches", "recentViewed"),
             "namechanger", Set.of("mappings"),
             "namechanger-names", Set.of("mappings"),
-            "leapmenu", Set.of("legacyClassOrders"));
+            "leapmenu", Set.of("legacyClassOrders"),
+            "profit-trackers", Set.of("pickedAccount"),
+            "ahflip-relist-owed", Set.of("uuid"),
+            "bazaarflip-held", Set.of("uuid"));
 
     /** Fields holding player names: each becomes {@code <playerN>}, so which entry is which still reads. */
     private static final Map<String, Set<String>> NAMES = Map.of(

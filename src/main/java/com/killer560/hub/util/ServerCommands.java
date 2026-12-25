@@ -47,6 +47,7 @@ public final class ServerCommands {
      */
     public static boolean toServer(String command) {
         if (command == null || command.isBlank()) return false;
+        command = OutgoingChat.sendable(command);
         // Mod-sent commands leave here, below Fabric's ALLOW_COMMAND that catches typed ones.
         for (Predicate<String> blocker : BLOCKERS) {
             if (blocker.test(command)) return false;

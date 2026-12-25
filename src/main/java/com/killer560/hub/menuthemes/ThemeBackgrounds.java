@@ -114,14 +114,13 @@ public final class ThemeBackgrounds {
     /** The GIF file or video folder an id names, or null when it is gone (or names something outside the folder). */
     static Path fileOf(String id) {
         if (id == null) return null;
-        Path dir = folder().normalize();
         if (id.startsWith(GIF_PREFIX)) {
-            Path f = dir.resolve(id.substring(GIF_PREFIX.length())).normalize();
-            return dir.equals(f.getParent()) && Files.isRegularFile(f) ? f : null;
+            Path f = ModPaths.inFolder(folder(), id.substring(GIF_PREFIX.length()));
+            return f != null && Files.isRegularFile(f) ? f : null;
         }
         if (id.startsWith(VIDEO_PREFIX)) {
-            Path f = dir.resolve(id.substring(VIDEO_PREFIX.length())).normalize();
-            return dir.equals(f.getParent()) && Files.isRegularFile(f.resolve(INFO_FILE)) ? f : null;
+            Path f = ModPaths.inFolder(folder(), id.substring(VIDEO_PREFIX.length()));
+            return f != null && Files.isRegularFile(f.resolve(INFO_FILE)) ? f : null;
         }
         return null;
     }

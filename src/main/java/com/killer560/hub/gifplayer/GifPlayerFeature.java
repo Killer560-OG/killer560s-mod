@@ -419,23 +419,9 @@ public final class GifPlayerFeature {
         return Files.isDirectory(dir) ? Files.list(dir) : Stream.empty();
     }
 
-    /**
-     * {@code name} as a file directly inside {@link #folder()}, or null when it would land anywhere else. Names can come
-     * from a shared profile (DVD's GIF and corner-hit sound), and {@code resolve} of an absolute, {@code ..} or UNC name
-     * returns that path, so a crafted one could read outside the folder or make Windows sign in to a remote host. The
-     * same rule {@code ClickSounds.make} and {@code ThemeBackgrounds} use: normalize, then the parent must be the folder.
-     */
+    /** {@code name} (DVD's GIF and corner-hit sound can come from a shared profile) as a file in {@link #folder()}, or null. */
     public static Path fileInFolder(String name) {
-        if (name == null || name.isBlank()) {
-            return null;
-        }
-        try {
-            Path dir = folder().toAbsolutePath().normalize();
-            Path file = dir.resolve(name).normalize();
-            return dir.equals(file.getParent()) ? file : null;
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return ModPaths.inFolder(folder(), name);
     }
 
     private static List<Path> gifFiles() throws IOException {

@@ -76,7 +76,7 @@ public final class CommandKeybindsFeature {
     }
 
     private static void send(Minecraft client, String text) {
-        String line = text == null ? "" : text.trim();
+        String line = text == null ? "" : com.killer560.hub.util.OutgoingChat.sendable(text).trim();
         if (line.isEmpty()) {
             return;
         }

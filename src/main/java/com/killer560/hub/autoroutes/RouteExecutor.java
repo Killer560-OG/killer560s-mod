@@ -3186,7 +3186,7 @@ public final class RouteExecutor {
                 // always be an option"). The old opt-in existed because a shared routes file can carry one; /ar add
                 // cannot make a command node, so one only arrives by hand-editing or receiving the file.
                 if (node.command != null && !node.command.isBlank()) {
-                    String cmd = node.command.trim();
+                    String cmd = com.killer560.hub.util.OutgoingChat.sendable(node.command).trim();
                     // The first word only: the rest of a hand-written command is his and may be anything.
                     int sp = cmd.indexOf(' ');
                     LOGGER.info("[AutoRoutes] Node #{} COMMAND: sending {} \"{}\" ({} chars) at tick {}",
