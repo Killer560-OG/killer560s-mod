@@ -1575,11 +1575,6 @@ public final class AutoSecretFeature {
         if (!QuizPlan.wanted() || QuizPlan.gaveUp() || com.killer560.hub.puzzlesolvers.QuizState.done()) {
             return false;
         }
-        if (com.killer560.hub.puzzlesolvers.QuizSolverFeature.noKnownAnswer()) {
-            QuizPlan.giveUp("no known answer");
-            LOGGER.info("[AutoSecret] Quiz: no known answer for this question - left to the player");
-            return false;
-        }
         RoomStatus.Room quiz = null;
         for (RoomStatus.Room r : rooms) {
             if ("Quiz".equals(r.name()) && !r.cleared() && !r.failed() && dist.containsKey(r.room())) {
@@ -2719,7 +2714,7 @@ public final class AutoSecretFeature {
         }
         for (RoomStatus.Room r : RoomStatus.rooms()) {
             if (r.isType("PUZZLE") && !r.cleared() && !r.failed() && !"Unknown".equals(r.name())
-                    && !puzzlesDone.contains(r.name())) {
+                    && !puzzlesDone.contains(r.name()) && !("Quiz".equals(r.name()) && QuizPlan.noAnswer())) {
                 return true;
             }
         }
@@ -4088,7 +4083,8 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> puzzles = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (r.isType("PUZZLE") && !r.cleared() && !r.failed() && !"Unknown".equals(r.name())
-                    && !puzzlesDone.contains(r.name()) && dist.containsKey(r.room())) {
+                    && !puzzlesDone.contains(r.name()) && dist.containsKey(r.room())
+                    && !("Quiz".equals(r.name()) && QuizPlan.noAnswer())) {
                 puzzles.add(r);
             }
         }

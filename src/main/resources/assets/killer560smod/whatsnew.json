@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-25",
+  "summary": "Dungeons Autopilot no longer goes back to a Quiz whose quest",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Dungeons Autopilot no longer goes back to a Quiz whose question it has no answer for; the Quiz counts again once you answer it"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-24",
   "summary": "Dungeons Autopilot: leaving Ice Fill between two sections fo",
   "sections": [

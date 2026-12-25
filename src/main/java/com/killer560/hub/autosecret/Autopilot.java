@@ -2580,7 +2580,7 @@ final class Autopilot {
                     && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.gaveUpTwice("Water Board");
             case "tic tac toe" -> a.isAutoTicTacToeEnabled();
             case "teleport maze" -> a.isAutoTeleportMazeEnabled();
-            case "quiz" -> a.isAutoQuizEnabled();
+            case "quiz" -> a.isAutoQuizEnabled() && !QuizPlan.noAnswer();
             case "three weirdos" -> a.isAutoWeirdosEnabled();
             default -> false;
         } && a.isAutoPuzzlesMasterEnabled();
