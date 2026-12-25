@@ -129,6 +129,12 @@ public final class GifDecoder {
                 screenHeight = reader.getHeight(0);
             }
 
+            // Every frame is kept as a full int[] canvas.
+            int frameCount = reader.getNumImages(true);
+            if (frameCount <= 0) {
+                throw new IOException("GIF has no frames: " + file);
+            }
+            checkFits(screenWidth, screenHeight, frameCount, file);
             BufferedImage canvas = new BufferedImage(screenWidth, screenHeight, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = canvas.createGraphics();
 
@@ -137,13 +143,6 @@ public final class GifDecoder {
             Rectangle pendingRect = null;
             BufferedImage restoreSnapshot = null;
 
-            int frameCount = reader.getNumImages(true);
-            // Every frame is kept as a full int[] canvas: refuse a GIF that would not fit in memory instead of
-            // throwing OutOfMemoryError out of the decode.
-            if ((long) screenWidth * screenHeight * 4L * frameCount > MAX_DECODED_BYTES) {
-                throw new IOException("GIF too large to hold in memory (" + screenWidth + "x" + screenHeight + ", "
-                        + frameCount + " frames): " + file);
-            }
             for (int i = 0; i < frameCount; i++) {
                 if (pendingRect != null) {
                     switch (pendingDisposal) {
@@ -164,6 +163,7 @@ public final class GifDecoder {
                     }
                 }
 
+                checkFits(reader.getWidth(i), reader.getHeight(i), 1, file); // a frame names its own size
                 BufferedImage frameImage = reader.read(i);
                 IIOMetadataNode root = (IIOMetadataNode) reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
                 IIOMetadataNode gce = findNode(root, "GraphicControlExtension");
@@ -193,12 +193,16 @@ public final class GifDecoder {
             }
 
             g.dispose();
-            if (frames.isEmpty()) {
-                throw new IOException("GIF has no frames: " + file);
-            }
             return new GifImage(screenWidth, screenHeight, frames);
         } finally {
             reader.dispose();
+        }
+    }
+
+    /** Refuses frames that would not fit in memory, before a picture of that size is made. */
+    private static void checkFits(int w, int h, int frames, String file) throws IOException {
+        if ((long) w * h * 4L * frames > MAX_DECODED_BYTES) {
+            throw new IOException("GIF too large to hold in memory (" + w + "x" + h + ", " + frames + " frames): " + file);
         }
     }
 

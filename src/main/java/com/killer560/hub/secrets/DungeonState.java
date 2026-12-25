@@ -241,7 +241,10 @@ public final class DungeonState {
         if (sidebar == floorFromSidebar) {
             return floorFromSidebarResult; // the very text the last answer was read from (see readSidebarText)
         }
-        String floor = floorFrom(sidebar);
+        // Hypixel embeds literal color codes MID-WORD (e.g. "The Catac§combs §7(F7)"), so strip first, as BOSS_START_PATTERN does.
+        String plain = com.killer560.hub.util.ChatObserver.stripCodes(sidebar);
+        noteServer(plain);
+        String floor = floorFrom(plain);
         floorFromSidebar = sidebar;
         floorFromSidebarResult = floor;
         return floor;
@@ -250,12 +253,34 @@ public final class DungeonState {
     private static String floorFromSidebar;
     private static String floorFromSidebarResult;
 
-    private static String floorFrom(String sidebar) {
-        // Hypixel embeds literal color codes MID-WORD (e.g. "The Catac§combs §7(F7)"), so strip first, as BOSS_START_PATTERN does.
-        String plain = com.killer560.hub.util.ChatObserver.stripCodes(sidebar);
+    private static String floorFrom(String plain) {
         if (plain == null || plain.contains("Queue")) return null;
         Matcher matcher = CATACOMBS_FLOOR_PATTERN.matcher(plain);
         return matcher.find() ? matcher.group(1) : null;
+    }
+
+    /** The connection the last SkyBlock sidebar came over, and whether it was alpha's. */
+    private static java.lang.ref.WeakReference<Object> serverSeen = new java.lang.ref.WeakReference<>(null);
+    private static boolean alphaSeen;
+
+    /** Every SkyBlock sidebar ends in the server's own name, www.hypixel.net or alpha.hypixel.net. */
+    private static void noteServer(String sidebar) {
+        if (sidebar == null) return;
+        boolean alpha = sidebar.contains("alpha.hypixel");
+        if (!alpha && !sidebar.contains("www.hypixel")) return;
+        alphaSeen = alpha;
+        if (serverSeen.get() != connection()) serverSeen = new java.lang.ref.WeakReference<>(connection());
+    }
+
+    private static Object connection() {
+        var listener = Minecraft.getInstance().getConnection();
+        return listener == null ? null : listener.getConnection();
+    }
+
+    /** Whether this connection's sidebar names Hypixel's alpha server, whatever address or proxy led there; null before one came. */
+    public static Boolean alphaBySidebar() {
+        Object now = connection();
+        return now != null && now == serverSeen.get() ? alphaSeen : null;
     }
 
     /** The room name off the sidebar's {@code Room: X} line, or null (single-room practice worlds have no {@code The Catacombs} line, so this names the room). */

@@ -276,8 +276,11 @@ records) goes in `ProfileManager.EXCLUDED_FILES`, or a profile apply copies an o
 
 Quiz answers (quiz-answers-remote-1214): the jar's `assets/killer560smod/puzzles/quiz-answers*.json` are overlaid by
 `killer560s-site/site/quiz-answers.json` (`version` must rise above `QuizAnswers.BUNDLED_VERSION`; an empty list withdraws
-an answer; never publish a guess). `km-scripts/quizupdate-1214.py` checks it (every patch scan and daily); a change to the
-bundled files bumps BUNDLED_VERSION and goes into the hosted file too.
+an answer; never publish a guess). `game_version` ("SkyBlock v0.28", as main's join message names it) is the update every count was
+checked for: until it equals the update main names, the solver shows counts as guesses. `km-scripts/quizupdate-1214.py` checks the file
+(every patch scan and daily); `km-scripts/quizledger-1223.py` lists per server what Oruo proved since the last update and what is still
+unproved, and `--site` makes the corrected file (dry run; it never deploys). A change to the bundled files bumps BUNDLED_VERSION and
+BUNDLED_FOR and goes into the hosted file too.
 
 ## Menu, tabs, search and text boxes
 

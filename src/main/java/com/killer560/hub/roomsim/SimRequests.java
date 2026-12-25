@@ -51,7 +51,7 @@ public final class SimRequests {
     public static final CustomPacketPayload.Type<Request> TYPE = new CustomPacketPayload.Type<>(
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_request"));
 
-    /** Requests honored and refused on this server, and the last one's "name kind arg -> answer", for tests. */
+    /** Requests honored and refused on this server, and the last one's "name kind -> answer", for tests. */
     private static volatile int honored, refused;
     private static volatile String last = "";
 
@@ -97,9 +97,10 @@ public final class SimRequests {
             if (!ok) answer = answer.substring(1);
         }
         if (ok) honored++; else refused++;
-        last = sp.getGameProfile().name() + " " + (kindIndex >= 0 && kindIndex < kinds.length ? kinds[kindIndex] : kindIndex)
-                + " " + arg + " -> " + answer;
-        SimCoop.LOGGER.info("[SimCoop] request {}", last);
+        String what = sp.getGameProfile().name() + " " + (kindIndex >= 0 && kindIndex < kinds.length ? kinds[kindIndex] : kindIndex);
+        last = what + " -> " + answer;
+        // Not the answer: it can quote what the guest typed, and the log goes into a bug report.
+        SimCoop.LOGGER.info("[SimCoop] request {} {}", what, ok ? "done" : "refused");
         sp.sendSystemMessage(Component.literal("[Sim] " + answer));
         return answer;
     }

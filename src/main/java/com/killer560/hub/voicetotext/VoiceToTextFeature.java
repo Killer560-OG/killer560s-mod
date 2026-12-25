@@ -27,7 +27,7 @@ import com.killer560.hub.compat.McCompat;
 
 /**
  * Voice To Text: push-to-talk or Open Mic speech sent to chat, fully offline with Vosk. A small English model (~40MB) and
- * the Vosk library (~26MB, {@link VoskLibrary}, checksum-verified) are downloaded once on first use, never bundled.
+ * the Vosk library (~26MB, {@link VoskLibrary}) are downloaded once on first use, checksum-verified, never bundled.
  * <p>
  * Every Vosk/JNA reference is confined to methods called only after the feature starts listening, never at init, and is
  * wrapped in a broad catch so a native-library problem fails as a caught error with a chat message.
@@ -37,6 +37,9 @@ public final class VoiceToTextFeature {
     private static final Logger LOGGER = ModLog.get("killer560smod-voicetotext");
     private static final String MODEL_URL = ModNet.url("vosk", "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip");
     private static final String MODEL_DIR_NAME = "vosk-model-small-en-us-0.15";
+    /** The model zip's exact size and SHA-256: any other file is refused before it is unpacked. */
+    private static final long MODEL_ZIP_BYTES = 41_205_931L;
+    private static final String MODEL_SHA256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498";
 
     private enum State { IDLE, PREPARING_MODEL, READY, RECORDING, TRANSCRIBING, ERROR }
 
@@ -242,10 +245,6 @@ public final class VoiceToTextFeature {
 
     private static Path modelDirectory() { return voiceDirectory().resolve(MODEL_DIR_NAME); }
 
-    /** Caps for the Vosk model archive; they only fire on a hostile or broken response. */
-    private static final long MAX_MODEL_ZIP_BYTES = 512L * 1024 * 1024;
-    /** The small English model's zip (about 40 MB), used for the percent only when the server sends no length. */
-    private static final long MODEL_ZIP_ESTIMATE_BYTES = 40_000_000L;
     private static final long MAX_MODEL_EXTRACTED_BYTES = 1024L * 1024 * 1024;
 
     private static void downloadAndExtractModel(Path modelDir) throws IOException {
@@ -262,10 +261,12 @@ public final class VoiceToTextFeature {
             if (conn instanceof java.net.HttpURLConnection http && http.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
                 throw new IOException("HTTP " + http.getResponseCode() + " from " + MODEL_URL);
             }
-            long length = conn.getContentLengthLong();
             try (InputStream in = conn.getInputStream()) {
-                com.killer560.hub.util.BoundedDownload.toFile(in, zipFile, MAX_MODEL_ZIP_BYTES, "speech model download",
-                        downloadProgress("speech model", length > 0 ? length : MODEL_ZIP_ESTIMATE_BYTES));
+                com.killer560.hub.util.BoundedDownload.toFile(in, zipFile, MODEL_ZIP_BYTES, "speech model download",
+                        downloadProgress("speech model", MODEL_ZIP_BYTES));
+            }
+            if (!MODEL_SHA256.equals(VoskLibrary.sha256(zipFile))) {
+                throw new IOException("the downloaded speech model failed its integrity check - not using it");
             }
             LOGGER.info("[VoiceToText] Extracting speech model...");
             deleteTree(staging);

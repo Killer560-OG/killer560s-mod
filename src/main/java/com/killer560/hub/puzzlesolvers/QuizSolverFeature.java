@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * Quiz solver. Oruo asks a trivia question in chat with 3 lettered options on fixed floor positions; the correct one is looked up in a
- * database ({@link QuizAnswers}) and highlighted. Never answers for you.
+ * database ({@link QuizAnswers}), checked against what the Quiz itself has shown ({@link QuizFacts}) and highlighted. Never answers for you.
  */
 public final class QuizSolverFeature {
 
@@ -34,13 +34,21 @@ public final class QuizSolverFeature {
     /** Logging only: last room state logged ("none" outside the Quiz room), so lines are written on CHANGE. */
     private static final SolverLog LOG = new SolverLog(LOGGER, "[QuizSolver]");
 
-    /** Answers learned from questions the bundled table could not answer (question line to the option text the player
-     *  clicked when Oruo called it correct); they win over the bundled table. File killer560smod-quizsolver-learned.txt,
-     *  one "question TAB answer" per line, never carried by a profile. */
+    /** Answers the tables do not have (question line to the option text the player clicked when Oruo called it correct);
+     *  they win over the bundled table until he calls them wrong. File killer560smod-quizsolver-learned.txt, one
+     *  "question TAB answer" per line, never carried by a profile. */
     private static final Map<String, String> LEARNED = new java.util.LinkedHashMap<>();
     /** Alpha asks the same questions with some different answers, so an answer learned on one server never answers on the other. */
     private static final Map<String, String> LEARNED_ALPHA = new java.util.LinkedHashMap<>();
     private static final String ALPHA_TAG = "#alpha\t";
+    /** The bundled tables' version when the file was written. */
+    private static final String TABLES_TAG = "#tables\t";
+    private static final String YEAR = "What SkyBlock year is it?";
+    private static final String MINIONS = "How many unique minions are there?";
+    /** Alpha's entry for a count that is not main's there and that nobody has proved: no answer, so main's is not shown either. */
+    private static final List<String> UNKNOWN = List.of("?");
+    /** Hypixel's join message: the latest update's name follows, then CLICK. */
+    private static final String UPDATE = "Latest update: ";
     /** Above loadLearned: it reads HEADER while the class is still initializing. */
     private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
     static { loadLearned(); }
@@ -49,7 +57,12 @@ public final class QuizSolverFeature {
     private static String question;
     private static final String[] optionText = new String[3];
     private static int clickedOption = -1;
+    private static long clickedAt;
+    /** Oruo's verdict on a press comes within a few hundred ms; one later than this is not about it. */
+    private static final int PRESS_MS = 2000;
     private static boolean noAnswer;
+    /** The marked option can be wrong on this server: shown as a guess. */
+    private static boolean unproved;
     private static boolean afterHeader;
 
     private static String letterOf(int index) { return index == 0 ? "a" : index == 1 ? "b" : index == 2 ? "c" : "?"; }
@@ -74,10 +87,16 @@ public final class QuizSolverFeature {
     }
 
     private static void loadLearned() {
+        long tables = 0;
         try {
             java.nio.file.Path file = learnedFile();
             if (java.nio.file.Files.isRegularFile(file)) {
                 for (String line : java.nio.file.Files.readAllLines(file)) {
+                    if (QuizFacts.read(line)) continue;
+                    if (line.startsWith(TABLES_TAG)) {
+                        tables = Long.parseLong(line.substring(TABLES_TAG.length()));
+                        continue;
+                    }
                     boolean alpha = line.startsWith(ALPHA_TAG);
                     String body = alpha ? line.substring(ALPHA_TAG.length()) : line;
                     int tab = body.indexOf('\t');
@@ -91,6 +110,11 @@ public final class QuizSolverFeature {
             LOGGER.warn("[QuizSolver] learned answers could not be read: {}", e.toString());
         }
         migrateAlpha(LEARNED, LEARNED_ALPHA, QuizAnswers.BUNDLED.main(), QuizAnswers.BUNDLED.alpha());
+        if (tables < QuizAnswers.BUNDLED_VERSION) {
+            // A newer jar's answer was checked after the learned one.
+            LEARNED.keySet().removeIf(q -> QuizFacts.oneAnswer(q) && answered(QuizAnswers.BUNDLED.main(), q));
+            LEARNED_ALPHA.keySet().removeIf(q -> QuizFacts.oneAnswer(q) && answered(QuizAnswers.BUNDLED.alpha(), q));
+        }
     }
 
     /** An old unprefixed learned file is main's, except an entry that contradicts the main table and equals the alpha
@@ -113,8 +137,15 @@ public final class QuizSolverFeature {
         return null;
     }
 
+    private static boolean answered(Map<String, List<String>> table, String line) {
+        List<String> answers = tableAnswers(table, line);
+        return answers != null && !answers.equals(UNKNOWN);
+    }
+
     /** True on alpha.hypixel.net, the server whose Quiz answers differ from main's. */
     private static boolean onAlpha() {
+        Boolean named = DungeonState.alphaBySidebar();
+        if (named != null) return named;
         net.minecraft.client.multiplayer.ServerData server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("alpha.hypixel.net");
     }
@@ -127,8 +158,15 @@ public final class QuizSolverFeature {
         List<String> found = alpha ? tableAnswers(live.alpha(), line) : null;
         List<String> shipped = tableAnswers(found != null ? QuizAnswers.BUNDLED.alpha() : QuizAnswers.BUNDLED.main(), line);
         if (found == null) found = tableAnswers(live.main(), line);
+        // Hypixel's public item list is main's, and it has every minion the day an update adds one.
+        int minions = !alpha && line.equals(MINIONS) ? com.killer560.hub.itembrowser.SkyblockItemRepository.minionCount() : 0;
+        if (minions > 0) found = List.of(minions + " Minions");
         String learned = (alpha ? LEARNED_ALPHA : LEARNED).get(line);
-        return learned != null && (found == null || found.equals(shipped)) ? List.of(learned) : found;
+        if (learned == null || found != null && !found.equals(shipped) && !found.equals(UNKNOWN)) return found;
+        if (found == null || QuizFacts.oneAnswer(line)) return List.of(learned);
+        List<String> all = new java.util.ArrayList<>(found);
+        all.add(learned);
+        return all;
     }
 
     /** Oruo's centered "Question #1" header in front of the question: never the question. Public for the testkit. */
@@ -136,38 +174,53 @@ public final class QuizSolverFeature {
         return HEADER.matcher(line.trim()).matches();
     }
 
-    /** A real quiz question ends in a question mark (or is a table key); the stash reminder and headers are not. */
+    /** A real quiz question ends in a question mark (or is a table key); the stash reminder, headers and a player's chat are not. */
     public static boolean isQuestionLine(String line) {
         String t = line.trim();
-        return !isHeaderLine(t) && (t.endsWith("?") || tableAnswers(QuizAnswers.live().main(), t) != null
+        return !isHeaderLine(t) && t.indexOf(':') < 0 && (t.endsWith("?") || tableAnswers(QuizAnswers.live().main(), t) != null
                 || tableAnswers(QuizAnswers.live().alpha(), t) != null);
     }
 
-    /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
-    private static void learnFromClick(boolean alpha) {
-        if (!noAnswer || question == null || clickedOption < 0 || optionText[clickedOption] == null) {
+    /** Oruo judged his own press: that option is now proved right, or wrong, on this server. */
+    private static void verdict(boolean alpha, QuizFacts facts, boolean right) {
+        String text = clickedOption < 0 || System.currentTimeMillis() - clickedAt > PRESS_MS ? null : optionText[clickedOption];
+        if (text == null || question == null || question.equals(YEAR)) {
             if (noAnswer) LOGGER.info("[QuizSolver] not learned: question={} clicked={}", question, clickedOption);
-            return;
+        } else if (right) {
+            learn(alpha, question, text);
+        } else {
+            facts.wrong(question, text, java.util.Arrays.stream(optionText).filter(java.util.Objects::nonNull).toList());
+            boolean dropped = (alpha ? LEARNED_ALPHA : LEARNED).remove(question, text);
+            LOGGER.info("[QuizSolver] wrong on {}: \"{}\" -> \"{}\"{}", alpha ? "alpha" : "main", question, text,
+                    dropped ? ", the learned answer is dropped" : "");
+            save();
         }
-        learn(alpha, question, optionText[clickedOption]);
     }
 
-    /** Keeps an answer for one server and saves both servers' answers. Public for the testkit. */
+    /** Keeps an answer Oruo called correct on one server; one that server's table already gives is only noted as proved. Public for the testkit. */
     public static void learn(boolean alpha, String q, String answer) {
         if (!isQuestionLine(q)) return;
+        QuizFacts.of(alpha).right(q, answer);
+        List<String> table = tableAnswers(alpha ? QuizAnswers.live().alpha() : QuizAnswers.live().main(), q);
         Map<String, String> into = alpha ? LEARNED_ALPHA : LEARNED;
-        into.put(q, answer);
-        if (into.size() > MAX_LEARNED) {
-            var it = into.keySet().iterator();
-            it.next();
-            it.remove();
+        if (table != null && table.contains(answer)) {
+            if (QuizFacts.oneAnswer(q)) into.remove(q);
+        } else {
+            into.put(q, answer);
+            if (into.size() > MAX_LEARNED) into.remove(into.keySet().iterator().next());
+            LOGGER.info("[QuizSolver] learned on {}: \"{}\" -> \"{}\"", alpha ? "alpha" : "main", q, answer);
         }
-        LOGGER.info("[QuizSolver] learned on {}: \"{}\" -> \"{}\"", alpha ? "alpha" : "main", q, answer);
-        StringBuilder sb = new StringBuilder();
+        save();
+    }
+
+    private static void save() {
+        StringBuilder sb = new StringBuilder(TABLES_TAG).append(QuizAnswers.BUNDLED_VERSION).append('\n');
         LEARNED.forEach((k, v) -> sb.append(k).append('\t').append(v).append('\n'));
         LEARNED_ALPHA.forEach((k, v) -> sb.append(ALPHA_TAG).append(k).append('\t').append(v).append('\n'));
+        QuizFacts.MAIN.write(sb);
+        QuizFacts.ALPHA.write(sb);
         String text = sb.toString();
-        java.util.concurrent.CompletableFuture.runAsync(() -> {
+        com.killer560.hub.shared.SharedWriter.submit(() -> {
             try {
                 java.nio.file.Files.writeString(com.killer560.hub.util.ModPaths.forWrite(learnedFile()), text);
             } catch (Exception e) {
@@ -231,16 +284,25 @@ public final class QuizSolverFeature {
     }
 
     private static void onMessage(Component message) {
+        String line = ChatObserver.strip(message);
+        if (line.startsWith(UPDATE) && !onAlpha()) {
+            String name = line.substring(UPDATE.length()).replace("CLICK", "").trim();
+            if (!name.isEmpty() && name.length() <= 60 && QuizFacts.MAIN.update(name)) save();
+        }
         if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
-        handleLine(ChatObserver.strip(message), onAlpha());
+        boolean alpha = onAlpha();
+        handle(line, alpha, DungeonState.simActive() ? null : QuizFacts.of(alpha));
     }
 
     /** One chat line of the Quiz on the given server. Public for the testkit. */
-    public static void handleLine(String msg, boolean alpha) {
+    public static void handleLine(String msg, boolean alpha) { handle(msg, alpha, QuizFacts.of(alpha)); }
 
+    /** @param facts what that server's Quiz has shown, or null in the dungeon sim: it asks from our own table, so it proves nothing. */
+    private static void handle(String msg, boolean alpha, QuizFacts facts) {
         // Oruo's three lock lines open a new question (clears the options on each): nothing
         // known about the last one applies to the next.
         String whole = msg.trim();
+        if (whole.isEmpty()) return;
         if (whole.equals(QuizState.INTRO) || whole.equals(QuizState.SECOND) || whole.equals(QuizState.THIRD)) {
             LOGGER.info("[QuizSolver] new question line from Oruo - previous answers and highlight cleared ({})",
                     whole.equals(QuizState.INTRO) ? "intro" : whole.equals(QuizState.SECOND) ? "question 2" : "question 3");
@@ -248,90 +310,105 @@ public final class QuizSolverFeature {
             return;
         }
 
+        // Only his own answer teaches: after a teammate's, the button he clicked says nothing.
+        String me = net.minecraft.client.Minecraft.getInstance().getUser().getName();
         // Oruo's wrong-answer line fails the puzzle; the answer it shows is of no use any more.
-        if (QuizState.WRONG.matcher(whole).matches()) {
+        java.util.regex.Matcher wrong = QuizState.WRONG.matcher(whole);
+        if (wrong.matches()) {
             boolean shown = getCorrectAnswerPos() != null;
+            if (facts != null && wrong.group(1).equals(me)) verdict(alpha, facts, false);
             clearForNewQuestion();
             wrongAnswers++;
             LOGGER.info("[QuizSolver] wrong answer line from Oruo - highlight removed (was shown: {})", shown);
             return;
         }
 
-        if (msg.startsWith("[STATUE] Oruo the Omniscient: ") && msg.endsWith("correctly!")) {
-            // Only his own answer teaches: after a teammate's, the button he clicked says nothing.
-            if (msg.contains(": " + net.minecraft.client.Minecraft.getInstance().getUser().getName() + " answered ")) {
-                learnFromClick(alpha);
-            }
-            if (msg.contains("answered the final question")) {
+        if (whole.startsWith(QuizState.PREFIX) && whole.endsWith("correctly!")) {
+            if (facts != null && whole.contains(": " + me + " answered ")) verdict(alpha, facts, true);
+            if (whole.contains("answered the final question")) {
                 LOGGER.info("[QuizSolver] final question answered - solver reset, puzzle done");
                 reset();
                 return;
             }
-            if (msg.contains("answered Question #")) {
+            if (whole.contains("answered Question #")) {
                 LOGGER.info("[QuizSolver] question answered - highlight and answers cleared until the next question");
                 // The next question's answers aren't known yet - don't match its options against the old answers.
                 clearForNewQuestion();
             }
         }
 
-        String trimmed = msg.trim();
-        int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
-        if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
-        // The question is the first non-blank line after Oruo's "Question #N" header (its centering padding shrinks
-        // with its length); a stash reminder or other centered line before it is ignored.
-        if (isHeaderLine(trimmed) && !trimmed.isEmpty()) {
-            afterHeader = true;
-        } else if (!trimmed.isEmpty()) {
-            if (question == null && slot < 0 && afterHeader) question = trimmed;
+        int slot = "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(whole.charAt(0)));
+        if (slot >= 0) {
             afterHeader = false;
-        }
-        if (startsWithAnswerLetter(trimmed) && triviaAnswers != null
-                && triviaAnswers.stream().anyMatch(trimmed::endsWith)) {
-            char letter = Character.toLowerCase(trimmed.charAt(0));
-            int index = switch (letter) {
-                case 'ⓐ' -> 0;
-                case 'ⓑ' -> 1;
-                case 'ⓒ' -> 2;
-                default -> -1;
-            };
-            if (index >= 0) {
-                options[index].correct = true;
-                BlockPos pillar = options[index].blockPos;
-                LOGGER.info("[QuizSolver] solution: option {} \"{}\" is correct - pillar {}", letterOf(index), trimmed,
-                        pillar == null ? "not placed yet (not in the Quiz room / clay unknown)" : pillar.toShortString());
-            } else {
-                LOGGER.info("[QuizSolver] answer line \"{}\" matched an answer but its letter is not a/b/c - not marked",
-                        trimmed);
-            }
-        } else if (startsWithAnswerLetter(trimmed)) {
-            LOGGER.info("[QuizSolver] option line \"{}\" is not correct (answers known={})", trimmed, triviaAnswers != null);
-        }
-        if (slot == 2 && !options[0].correct && !options[1].correct && !options[2].correct && !noAnswer) {
-            noAnswer = true;
-            LOGGER.info("[QuizSolver] no option matches a known answer for \"{}\" (answers known={})", question, triviaAnswers != null);
-            com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.bad("No known answer"),
-                    com.killer560.hub.util.ModChat.dim(" - answer this one yourself, the solver learns it if it is right."));
-        }
-
-        if (trimmed.equals("What SkyBlock year is it?")) {
-            long skyblockYear = ((System.currentTimeMillis() / 1000L) - 1560276000L) / 446400L + 1;
-            triviaAnswers = List.of("Year " + skyblockYear);
-            LOGGER.info("[QuizSolver] question recognized: SkyBlock year -> answer \"Year {}\"", skyblockYear);
+            optionText[slot] = whole.substring(1).trim();
+            // The whole text: "5 Fairy Souls" is not "15 Fairy Souls".
+            options[slot].correct = triviaAnswers != null && triviaAnswers.contains(optionText[slot]);
+            if (slot == 2) settle(alpha, facts);
             return;
         }
+        if (isHeaderLine(whole)) {
+            afterHeader = true;
+            return;
+        }
+        // The question is the first such line after Oruo's "Question #N" header; a stash reminder or other centered line before it is ignored.
+        if (question == null && afterHeader && isQuestionLine(whole)) {
+            question = whole;
+            afterHeader = false;
+        }
         // Oruo's question is a server line with nothing in front, so a party/guild/DM line quoting one cannot overwrite the answers.
-        // startsWith, not equals: some keys are only the first line of a wrapped question.
-        List<String> known = answersFor(trimmed, alpha);
+        List<String> known = whole.equals(YEAR) ? List.of("Year " + ((QuizAnswers.now() / 1000L - 1560276000L) / 446400L + 1))
+                : facts == null ? tableAnswers(QuizAnswers.live().main(), whole) : answersFor(whole, alpha);
         if (known != null) {
+            question = whole;
             triviaAnswers = known;
-            LOGGER.info("[QuizSolver] question recognized: \"{}\" -> accepted answer(s) {}", trimmed, known);
+            LOGGER.info("[QuizSolver] question recognized: \"{}\" -> accepted answer(s) {}", whole, known);
         }
     }
 
-    private static boolean startsWithAnswerLetter(String trimmed) {
-        return !trimmed.isEmpty()
-                && (trimmed.startsWith("ⓐ") || trimmed.startsWith("ⓑ") || trimmed.startsWith("ⓒ")
-                || trimmed.startsWith("Ⓐ") || trimmed.startsWith("Ⓑ") || trimmed.startsWith("Ⓒ"));
+    /** Whether our answer can be wrong here: a count that an update may have changed, or on alpha main's answer that Oruo has not confirmed there. */
+    private static boolean guess(boolean alpha, QuizFacts facts) {
+        return !facts.checked() && (question.startsWith("How many") || alpha && !answered(QuizAnswers.live().alpha(), question)
+                && !java.util.Arrays.asList(optionText).contains(LEARNED_ALPHA.get(question)));
+    }
+
+    /** The options are in: leaves the one right option marked, or says that none is known. */
+    private static void settle(boolean alpha, QuizFacts facts) {
+        if (facts != null && question != null && !question.equals(YEAR) && optionText[0] != null && optionText[1] != null) {
+            List<String> can = facts.narrow(question, List.of(optionText));
+            if (can.size() == 1) triviaAnswers = can;
+            for (int i = 0; i < options.length; i++) {
+                options[i].correct = triviaAnswers != null && triviaAnswers.contains(optionText[i]) && can.contains(optionText[i]);
+            }
+            unproved = can.size() > 1 && guess(alpha, facts);
+            LOGGER.info("[QuizSolver] can still be right on {}: {}", alpha ? "alpha" : "main", can);
+            save();
+        }
+        int marked = 0;
+        int index = -1;
+        for (int i = 0; i < options.length; i++) {
+            if (!options[i].correct) continue;
+            marked++;
+            index = i;
+        }
+        if (marked == 1) {
+            BlockPos pillar = options[index].blockPos;
+            LOGGER.info("[QuizSolver] solution: option {} \"{}\" is {} - pillar {}", letterOf(index), optionText[index], unproved ? "likely" : "correct",
+                    pillar == null ? "not placed yet (not in the Quiz room / clay unknown)" : pillar.toShortString());
+            if (unproved) {
+                com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.value(letterOf(index)),
+                        com.killer560.hub.util.ModChat.text(" is likely, but not proved "),
+                        com.killer560.hub.util.ModChat.dim(alpha ? "on alpha yet." : "since the last SkyBlock update."));
+            }
+            return;
+        }
+        // Oruo offers one right answer: with two marked, one of ours is out of date.
+        for (TriviaOption option : options) option.correct = false;
+        unproved = false;
+        if (noAnswer) return;
+        noAnswer = true;
+        LOGGER.info("[QuizSolver] no option matches a known answer for \"{}\" (known {})", question, triviaAnswers);
+        com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.bad("No known answer"),
+                com.killer560.hub.util.ModChat.dim(" - answer this one yourself, the solver learns it if it is right."));
     }
 
     private static void onWorldRender(LevelRenderContext context) {
@@ -339,7 +416,9 @@ public final class QuizSolverFeature {
         for (TriviaOption option : options) {
             if (!option.correct || option.blockPos == null) continue;
             // The block itself, not the one under it: these coordinates name the pillars Oruo's answer buttons hang off.
-            SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.QUIZ, 0, context, new AABB(option.blockPos), 0.2f, 1.0f, 0.3f, 2f);
+            // A guess is yellow, whatever color he picked for the answer.
+            SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.QUIZ, unproved ? -1 : 0, context, new AABB(option.blockPos),
+                    unproved ? 1.0f : 0.2f, unproved ? 0.85f : 1.0f, unproved ? 0.1f : 0.3f, 2f);
         }
     }
 
@@ -409,7 +488,9 @@ public final class QuizSolverFeature {
         question = null;
         afterHeader = false;
         noAnswer = false;
+        unproved = false;
         clickedOption = -1;
+        clickedAt = 0;
         java.util.Arrays.fill(optionText, null);
     }
 
@@ -423,28 +504,23 @@ public final class QuizSolverFeature {
      */
     public static boolean shouldBlockClick(BlockPos pos, boolean sneaking) {
         QuizSolverConfig cfg = QuizSolverConfig.getInstance();
-        if (pos != null && noAnswer) {
-            for (int i = 0; i < options.length; i++) {
-                if (options[i].blockPos != null && options[i].blockPos.distManhattan(pos) <= 1) clickedOption = i;
-            }
-        }
-        if (pos == null || !cfg.isBlockWrongAnswers() || !cfg.isEnabled() || triviaAnswers == null) return false;
+        if (pos == null) return false;
         int correct = -1;
         int clicked = -1;
         for (int i = 0; i < options.length; i++) {
-            BlockPos pillar = options[i].blockPos;
-            if (pillar == null) return false;
-            if (options[i].correct) {
-                correct = i;
-            }
-            if (pillar.distManhattan(pos) <= 1) {
-                clicked = i;
-            }
+            if (options[i].correct) correct = i;
+            if (options[i].blockPos != null && options[i].blockPos.distManhattan(pos) <= 1) clicked = i;
         }
-        if (correct < 0 || clicked < 0 || clicked == correct) return false;
+        if (clicked < 0) return false;
+        // A guess blocks nothing: he may know better.
+        if (correct < 0 || clicked == correct || unproved || triviaAnswers == null || !cfg.isBlockWrongAnswers() || !cfg.isEnabled()) {
+            notePress(clicked);
+            return false;
+        }
         if (sneaking && cfg.isSneakOverride()) {
             LOGGER.info("[QuizSolver] wrong answer {} let through at {} - sneaking overrides Block Wrong Answers",
                     letterOf(clicked), pos.toShortString());
+            notePress(clicked);
             return false;
         }
         blockedClicks++;
@@ -459,6 +535,13 @@ public final class QuizSolverFeature {
                     com.killer560.hub.util.ModChat.dim(cfg.isSneakOverride() ? ". Sneak to click it anyway." : "."));
         }
         return true;
+    }
+
+    /** His press on a pillar. With two pillars pressed close together Oruo's next line could be about either, so it counts for none. */
+    private static void notePress(int i) {
+        long now = System.currentTimeMillis();
+        clickedOption = now - clickedAt > PRESS_MS || clickedOption == i ? i : -2;
+        clickedAt = now;
     }
 
     private static int wrongAnswers = 0;

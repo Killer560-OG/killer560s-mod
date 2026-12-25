@@ -37,6 +37,11 @@ public final class SimCoop {
     /** How often, in server ticks, the host greets new players and checks the state for a change. */
     private static final int EVERY = 10;
 
+    private static final java.util.regex.Pattern PLAIN = java.util.regex.Pattern.compile("[0-9A-Za-z._+-]{1,40}");
+
+    /** A name or version the other side sent, for the log: as it is, or "?" when it is anything but one short plain word. */
+    static String plain(String sent) { return PLAIN.matcher(sent).matches() ? sent : "?"; }
+
     /** What the host says about the sim: hello (first) and state (every change) carry the same fields. */
     public record Info(boolean hello, int proto, String modVersion, String mc, String mode, String floor,
                        boolean master, String phase, int section, String owner, long nonce)
@@ -192,7 +197,7 @@ public final class SimCoop {
         ServerPlayNetworking.registerGlobalReceiver(ACK, (ack, ctx) -> {
             acks++;
             LOGGER.info("[SimCoop] {} joined with protocol {} mod {} MC {} {} {}{}", ctx.player().getGameProfile().name(),
-                    ack.proto(), ack.modVersion(), ack.mc(), ack.variant(), ack.commit(),
+                    ack.proto(), plain(ack.modVersion()), plain(ack.mc()), plain(ack.variant()), plain(ack.commit()),
                     ack.ticket().isEmpty() ? "" : " (ticket)");
             SimHost.acked(ctx.player(), ack.ticket());
         });

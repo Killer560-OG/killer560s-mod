@@ -140,8 +140,8 @@ public final class SimGuest {
         accepted++;
         if (was == null) {
             com.killer560.hub.secrets.DungeonState.setRoomSim(true);
-            SimCoop.LOGGER.info("[SimCoop] guest of {}'s sim: {} {} (host mod {}, MC {})", info.owner(), info.mode(),
-                    info.floor(), info.modVersion(), info.mc());
+            SimCoop.LOGGER.info("[SimCoop] guest of {}'s sim: {} {} (host mod {}, MC {})", SimCoop.plain(info.owner()),
+                    SimCoop.plain(info.mode()), SimCoop.plain(info.floor()), SimCoop.plain(info.modVersion()), SimCoop.plain(info.mc()));
             if (ClientPlayNetworking.canSend(SimCoop.ACK)) {
                 ClientPlayNetworking.send(new SimCoop.Ack(SimCoop.PROTOCOL, modVersion(), mc(),
                         com.killer560.hub.autoupdate.BuildInfo.shortCommit(),

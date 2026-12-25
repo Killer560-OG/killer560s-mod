@@ -17,6 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,12 +28,15 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * The Quiz answer tables: the jar's two files, overlaid by our website's {@code quiz-answers.json} when that is newer
- * ({@code {"version": n, "main": {question: [answers]}, "alpha": {...}}}; an empty answer list withdraws an answer).
+ * ({@code {"version": n, "game_version": "SkyBlock v0.28", "main": {question: [answers]}, "alpha": {...}}}; an empty
+ * answer list withdraws an answer, and {@code ["?"]} under alpha says that main's answer does not hold there and alpha's is unknown).
  */
 public final class QuizAnswers {
 
     /** Date and serial of the bundled quiz-answers files: bump it whenever they change. */
-    public static final long BUNDLED_VERSION = 2026121401L;
+    public static final long BUNDLED_VERSION = 2026122301L;
+    /** The update, as Hypixel's join message names it, that the bundled counts were checked for: bump it with them. */
+    private static final String BUNDLED_FOR = "SkyBlock v0.28";
     private static final String URL = "https://killer560smod.pages.dev/quiz-answers.json";
     private static final int MAX_BYTES = 64 * 1024;
     private static final int MAX_QUESTIONS = 200;
@@ -44,6 +50,9 @@ public final class QuizAnswers {
     public static final Tables BUNDLED = new Tables(bundled("quiz-answers.json"), bundled("quiz-answers-alpha.json"));
     private static volatile Tables live = BUNDLED;
     private static volatile long liveVersion = BUNDLED_VERSION;
+    private static volatile String checkedFor = BUNDLED_FOR;
+    /** Our website's clock minus this PC's, in ms. */
+    private static volatile long clockOffset;
     private static volatile long nextFetch;
     private static boolean cacheRead;
 
@@ -57,6 +66,16 @@ public final class QuizAnswers {
 
     public static Tables live() {
         return live;
+    }
+
+    /** The update the counts in use were checked for ("SkyBlock v0.28"). */
+    static String checkedFor() {
+        return checkedFor;
+    }
+
+    /** The time by our website's clock once it has answered: the SkyBlock year follows from the time, and a PC's clock can be hours off. */
+    static long now() {
+        return System.currentTimeMillis() + clockOffset;
     }
 
     private static Path cache() {
@@ -84,6 +103,7 @@ public final class QuizAnswers {
                 .timeout(Duration.ofSeconds(10)).header("User-Agent", "killer560smod").build();
         try (HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
             HttpResponse<InputStream> response = ModNet.send(http, request, HttpResponse.BodyHandlers.ofInputStream());
+            response.headers().firstValue("date").ifPresent(QuizAnswers::setClock);
             try (InputStream in = response.body()) {
                 byte[] body = in.readNBytes(MAX_BYTES + 1);
                 if (response.statusCode() != 200 || body.length > MAX_BYTES) {
@@ -98,6 +118,14 @@ public final class QuizAnswers {
         }
     }
 
+    private static void setClock(String date) {
+        try {
+            clockOffset = ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - System.currentTimeMillis();
+        } catch (DateTimeParseException e) {
+            LOGGER.info("[QuizSolver] website date \"{}\" unusable", date);
+        }
+    }
+
     /** True when {@code json} is well formed and at least as new as the tables in use; throws when it is malformed. */
     private static boolean apply(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
@@ -105,8 +133,10 @@ public final class QuizAnswers {
         if (version <= BUNDLED_VERSION || version < liveVersion) return false;
         Tables next = new Tables(overlay(BUNDLED.main(), root.getAsJsonObject("main")),
                 overlay(BUNDLED.alpha(), root.getAsJsonObject("alpha")));
+        String game = root.has("game_version") ? checked(root.get("game_version").getAsString(), 1) : checkedFor;
         live = next;
         liveVersion = version;
+        checkedFor = game;
         LOGGER.info("[QuizSolver] using website answers version {}", version);
         return true;
     }
@@ -135,6 +165,8 @@ public final class QuizAnswers {
     public static synchronized void resetForTest() {
         live = BUNDLED;
         liveVersion = BUNDLED_VERSION;
+        checkedFor = BUNDLED_FOR;
+        clockOffset = 0;
         nextFetch = System.currentTimeMillis() + EVERY_MS;
         cacheRead = false;
     }

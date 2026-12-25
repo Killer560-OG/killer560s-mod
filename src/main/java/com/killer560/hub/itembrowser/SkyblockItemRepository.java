@@ -103,6 +103,13 @@ public final class SkyblockItemRepository {
         return items;
     }
 
+    /** How many different minions Hypixel's list has; 0 while nothing has loaded it. Loads nothing. */
+    public static int minionCount() {
+        int n = 0;
+        for (SkyblockItemEntry entry : items) if (entry.id().endsWith("_GENERATOR_1")) n++;
+        return n;
+    }
+
     /** Item id lookup, used to resolve a recipe's ingredient ids back into a {@link SkyblockItemEntry} for the grid icons. */
     public static SkyblockItemEntry findById(String id) {
         if (id == null) {
