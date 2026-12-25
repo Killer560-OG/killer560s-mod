@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The one place every external service's address is resolved, so a test harness can point the mod at local
  * fakes or cut it off from the internet. With none of the properties below set, {@link #url} returns its
- * default argument unchanged and the send helpers just call through.
+ * default argument unchanged and the send helpers only cap how long an answer can be.
  *
  * <h2>Properties</h2>
  * <ul>
@@ -70,7 +70,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>{@code presence-relay} - the relay's {@code /presence} only (Online Count heartbeat), applied on top of
  *       {@code relay} and read on every call</li>
  *   <li>{@code lrclib} - lrclib.net: Spotify lyrics</li>
- *   <li>{@code kugou} - lyrics.kugou.com and mobilecdn.kugou.com: word-timed lyrics</li>
+ *   <li>{@code kugou} - lyrics.kugou.com and mobiles.kugou.com: word-timed lyrics</li>
  *   <li>{@code youtube} - www.youtube.com: Video Captions' search, caption list and caption file (read on every
  *       lookup, so a harness may set it at run time)</li>
  *   <li>{@code google-translate} - translate.googleapis.com</li>
@@ -234,13 +234,16 @@ public final class ModNet {
         return new ConnectException("killer560.net.offline is set; refused " + target);
     }
 
+    /** Far above any answer the mod asks for: a host that never ends its body fails here instead of filling the memory. */
+    private static final long MAX_BODY_BYTES = 64L << 20;
+
     /** {@link HttpClient#send}, refused with a {@link ConnectException} when offline. */
     public static <T> HttpResponse<T> send(HttpClient client, HttpRequest request,
                                            HttpResponse.BodyHandler<T> handler) throws IOException, InterruptedException {
         record(request.uri());
         if (forbidden(request.uri())) throw forbiddenError(request.uri());
         if (blocked(request.uri())) throw offlineError(request.uri());
-        return client.send(request, handler);
+        return client.send(request, HttpResponse.BodyHandlers.limiting(handler, MAX_BODY_BYTES));
     }
 
     /** {@link HttpClient#sendAsync}, completed exceptionally with a {@link ConnectException} when offline. */
@@ -249,7 +252,7 @@ public final class ModNet {
         record(request.uri());
         if (forbidden(request.uri())) return CompletableFuture.failedFuture(forbiddenError(request.uri()));
         if (blocked(request.uri())) return CompletableFuture.failedFuture(offlineError(request.uri()));
-        return client.sendAsync(request, handler);
+        return client.sendAsync(request, HttpResponse.BodyHandlers.limiting(handler, MAX_BODY_BYTES));
     }
 
     /** {@code URI.create(url).toURL().openConnection()}, refused with a {@link ConnectException} when offline. */

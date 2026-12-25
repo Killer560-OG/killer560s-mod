@@ -50,7 +50,8 @@
      "Lowball Calculator: new Value From choice Real Sales, which counts enchants, stars and other upgrades at what buyers really paid for them in Auction House sales (it is what Value From starts on; a choice you saved stays). Trade Total's Deal Rating can count by it too with the new Rate By Lowball Value switch, off by default",
      "Carry Tracker, Reminders, the Auto Sell list and the Stun Spots list now share one window look: Back is the left end of the header instead of a box at its right, and text boxes, buttons, switches, tabs and lists have the same size, spacing and place in each of them; long reminder notes show more of their text.",
      "Profile Viewer: skins and decor items lying in an inventory or storage no longer count in the Non-Cosmetic networth.",
-     "Under the hood: sturdier Sim co-op hosting"
+     "Under the hood: sturdier Sim co-op hosting",
+     "Under the hood: web requests and lyrics lookups are a little sturdier"
     ]
    }
   ]

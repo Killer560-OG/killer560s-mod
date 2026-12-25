@@ -34,9 +34,9 @@ import java.util.zip.Inflater;
 public final class KugouLyrics {
 
     private static final String SEARCH_URL = ModNet.url("kugou", "https://lyrics.kugou.com/search");
-    /** Kugou's song search: finds songs its lyrics keyword search misses. Plain http (that host has no valid
-     *  certificate): it only supplies a hash, whose lyrics come from the https search and download. */
-    private static final String SONG_URL = ModNet.url("kugou", "http://mobilecdn.kugou.com/api/v3/search/song");
+    /** Kugou's song search: finds songs its lyrics keyword search misses. It only supplies a hash, whose lyrics come from
+     *  the search and download above. */
+    private static final String SONG_URL = ModNet.url("kugou", "https://mobiles.kugou.com/api/v3/search/song");
     private static final String DOWNLOAD_URL = ModNet.url("kugou", "https://lyrics.kugou.com/download");
     /** The KRC key every KRC reader uses. */
     private static final byte[] KEY = {64, 71, 97, 119, 94, 50, 116, 71, 81, 54, 49, 45, (byte) 206, (byte) 210, 110, 105};
