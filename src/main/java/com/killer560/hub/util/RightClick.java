@@ -126,6 +126,27 @@ public final class RightClick {
         PlaceRotationGuard.onTeleportAnswered(sentYaw);
         sentPitch = player.getXRot();
         sentKnown = true;
+        // Wither Impact moves him 10 blocks at most, and the server answers it before any later use.
+        if (impactFrom != null) {
+            if (ActionGate.currentTick() - impactTick <= 2L * eatenRetryTicks() && player.position().distanceTo(impactFrom) <= 11.0) {
+                impactTo = player.position();
+            }
+            impactFrom = null;
+        }
+    }
+
+    /** The feet and tick of a Wither Impact still unanswered, and where the last one's teleport put him. */
+    private static Vec3 impactFrom;
+    private static long impactTick;
+    private static Vec3 impactTo;
+
+    /** True once when {@code at} is where a Wither Impact's own teleport put him. */
+    public static boolean impactLandedAt(Vec3 at) {
+        if (impactTo == null || at.distanceTo(impactTo) > 0.1) {
+            return false;
+        }
+        impactTo = null;
+        return true;
     }
 
     /** Item uses and item-in-hand block clicks that have left this client, ever (only goes up), whoever sent them. */
@@ -186,6 +207,9 @@ public final class RightClick {
                 clickTaken ? " | the block takes the click" : "");
     }
 
+    private static final java.util.Set<String> WITHER_BLADES =
+            java.util.Set.of("HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE");
+
     /** A use is leaving: the server traces it now, along the look it last heard. */
     public static void onUse(LocalPlayer player, ServerboundUseItemPacket p) {
         checkLevel(player);
@@ -196,6 +220,11 @@ public final class RightClick {
         itemUseEye = sentEye(player, null);
         itemUseLook = Vec3.directionFromRotation(McPackets.useItemXRot(p), McPackets.useItemYRot(p));
         itemUseHeardLook = Vec3.directionFromRotation(sentPitch, sentYaw);
+        String used = itemId(player, McPackets.useItemHand(p));
+        if (WITHER_BLADES.contains(used)) {
+            impactFrom = itemUseFeet;
+            impactTick = itemUseTick;
+        }
         BlockHitResult ray = useRay(player, p);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
                 : "meets " + blockName(player, ray.getBlockPos()) + " at " + ray.getBlockPos().toShortString()
@@ -592,6 +621,8 @@ public final class RightClick {
         useTaken = false;
         clickItem = null;
         sentKnown = false;
+        impactFrom = null;
+        impactTo = null;
     }
 
 

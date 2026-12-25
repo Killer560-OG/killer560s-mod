@@ -41,8 +41,9 @@ public final class BloodCampMoveTimer {
     private static final Pattern WATCHER_ANY = Pattern.compile("^\\[BOSS] The Watcher: .+$");
 
     /** The last wave going out - the {@code BLOOD_MOVE_REGEX}. */
-    private static final Pattern BLOOD_MOVE =
-            Pattern.compile("^\\[BOSS] The Watcher: Let's see how you can handle this\\.$");
+    private static final Pattern BLOOD_MOVE = com.killer560.hub.modules.Modules.installed("splittimers")
+            ? com.killer560.hub.splittimers.SplitTimersFeature.WATCHER_FIGHT
+            : Pattern.compile("^\\[BOSS\\] The Watcher: Let's see how you (?:can )?handle this[.!]$");
 
     /** How long "KILL" stays up once the window opens - the title length. */
     private static final int KILL_HOLD_TICKS = 30;
@@ -187,6 +188,9 @@ public final class BloodCampMoveTimer {
             return;
         }
         if (BLOOD_MOVE.matcher(plain).matches()) {
+            if (!firstSpawns && bloodOpenTick >= 0) {
+                return; // F2 says it twice: the first counts
+            }
             firstSpawns = false;
             if (bloodOpenTick < 0) {
                 // Joined mid-blood, or the greeting was eaten by another mod's chat rewrite.

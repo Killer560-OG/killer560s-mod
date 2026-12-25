@@ -2562,6 +2562,9 @@ public final class ClearExecutor {
         if (goalFinishSelf && finishArrivalEarly(client)) {
             return;
         }
+        if (syncDelay == 1 && pendingInteract != null) {
+            return;   // the last hop is still held (mana, his click): the wait for its landing has not started
+        }
         boolean answered = issued.isEmpty() ? positionPacketSeen : confirmed >= issued.size();
         if (syncDelay == 1 && syncWaitTicks == 0) {
             syncLag = ServerLag.mark();
@@ -2858,6 +2861,14 @@ public final class ClearExecutor {
                 if (confirmed == 0 && strayDue()) {
                     return strayLanding(at);
                 }
+                // The server answers in order: a Wither Impact sent before the path's first warp teleports him first, and
+                // that warp then casts from there. Not a correction, but the path is planned again from where he is.
+                if (confirmed == 0 && com.killer560.hub.util.RightClick.impactLandedAt(at) && planGoalAgain()) {
+                    LOGGER.info("[Path] a Wither Impact's teleport arrived as this path started - not a correction; planning "
+                            + "again from {}", fmt(at));
+                    foreignLandings++;
+                    return false;
+                }
                 serverCorrections++;
                 Vec3 want = confirmed < issued.size() ? issued.get(confirmed) : null;
                 offPath(want == null ? "the server moved you off the path"
@@ -2887,12 +2898,23 @@ public final class ClearExecutor {
         // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
         boolean noMana = com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(client.player == null ? net.minecraft.world.item.ItemStack.EMPTY : client.player.getMainHandItem());
-        if (noMana && pendingInteract != null) {
+        // With a sent warp still unanswered the server may have refused it, and every hop behind was planned from its
+        // landing: none goes until it lands (manaHolds, doInteract) and the clock runs on it.
+        manaDoubt = inFlight && (manaDoubt || noMana);
+        if (noMana && !inFlight && pendingInteract != null) {
             ticksSinceProgress = 0;
             return true;
         }
         if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
-            int sameTick = inFlight ? sameTickLost() : 0;
+            // Refused for mana: planned again from where he stands, quietly and not counted; the plan's hop waits for mana.
+            if (manaDoubt) {
+                LOGGER.info("[Path] warp {} got no landing and mana ran short - planning again from here", confirmed + 1);
+                cachedRun = null;
+                if (planGoalAgain()) {
+                    return false;
+                }
+            }
+            int sameTick = inFlight && !noMana ? sameTickLost() : 0;
             if (sameTick > 0) {
                 com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(sameTick);
                 com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(hopSource(), sameTick);
@@ -3040,8 +3062,12 @@ public final class ClearExecutor {
     }
 
     /** Everything about the running queue except the goal (callers keep or drop that themselves). */
+    /** Mana ran short while a sent warp was unanswered. */
+    private static boolean manaDoubt;
+
     private static void dropQueue() {
         noteStrayWarps();
+        manaDoubt = false;
         eatenHop = null;
         sendNow = false;
         hold = false;
@@ -3291,12 +3317,10 @@ public final class ClearExecutor {
         }
         sneakHeldSince = 0;
         sneakHeldWarned = false;
-        // A queue's first hop goes from wherever the server has him now: no landing of ours is in flight, and he may have
-        // moved since it was planned, falling a block or more a tick (his 26.3 log 11-25 15:40:19: planned from y 62.75 in
-        // mid-air, cast from 60.09 after the sneak's tick, and none of six warps landed). So it is aimed again from the spot
-        // the last movement packet reported, no tick spent; with no ray from there a block or more off, the goal is planned
-        // again from here (tickReplan plans once he stands).
-        if (pendingBlock != null && pendingFrom != null && issued.size() == 1 && confirmed == 0) {
+        // With no landing of ours in flight (a queue's first hop, or a later burst's) the server casts from the spot the last
+        // movement packet reported: he may have fallen, or settled the 0.05 under the landing the hop was planned from, and a
+        // flat ray then clips a block early. Aimed again from there, no tick spent; with no look that lands, planned again.
+        if (pendingBlock != null && pendingFrom != null && confirmed == issued.size() - 1) {
             if (positionPackets != positionPacketsSeen && !strayDue()) {
                 // A server teleport before the first use is a correction: the use waits for this tick's checkLandings,
                 // which reports it and plans again (re-aimed quietly it was never reported, testkit 131 'correction').
@@ -3305,18 +3329,26 @@ public final class ClearExecutor {
             Vec3 heard = com.killer560.hub.util.RightClick.heardFeet(player);
             double off = heard.distanceTo(pendingFrom);
             if (off > 0.01) {
-                TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(
-                        new Vec3(heard.x, heard.y + TeleportUtils.eyeHeight(true), heard.z), pendingBlock, hopRange() + 1.0);
+                Vec3 eye = new Vec3(heard.x, heard.y + TeleportUtils.eyeHeight(true), heard.z);
+                TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
+                if (rot == null) {
+                    rot = TeleportUtils.exactEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
+                }
                 if (rot != null) {
-                    LOGGER.info("[Path] Warp: first hop aimed again from where the server has him {} ({} off the planned spot) at {}",
+                    LOGGER.info("[Path] Warp: aimed again from where the server has him {} ({} off the planned spot) at {}",
                             fmt(heard), String.format(java.util.Locale.ROOT, "%.2f", off), pendingBlock.toShortString());
                     interact = new float[]{rot.yaw(), rot.pitch()};
                     pendingInteract = interact;
                     pendingFrom = heard;
                     firstHopReaims++;
-                } else if (off >= 1.0 && replanHeldHop(heard)) {
-                    pendingInteract = null;
-                    return;
+                } else if (!TeleportUtils.landsOn(eye, interact[0], interact[1], hopRange() + 1.0, pendingBlock)) {
+                    TripCache.dropSettledMiss(BlockPos.containing(heard.x, heard.y - 0.2, heard.z), pendingBlock);
+                    if (replanHeldHop(heard)) {
+                        pendingInteract = null;
+                        return;
+                    }
+                    LOGGER.info("[Path] Warp: no ray from {} lands on {} - sending the planned look",
+                            fmt(heard), pendingBlock.toShortString());
                 }
             }
         }
@@ -3416,7 +3448,7 @@ public final class ClearExecutor {
         final float pitch = pitch1;
         // A block click with the item this warp uses went under two ticks ago: Hypixel drops a warp one tick after such a
         // click (45 of 69 on 2026-10-19), so the hop waits, as Auto Routes' click-gap hold does.
-        if (com.killer560.hub.modules.Modules.installed("playerstats")
+        if (manaDoubt && confirmed < sentHops() || com.killer560.hub.modules.Modules.installed("playerstats")
                 && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;

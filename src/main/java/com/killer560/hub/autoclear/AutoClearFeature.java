@@ -172,13 +172,15 @@ public final class AutoClearFeature {
     }
 
     private static void resolveWeapon(LocalPlayer player, boolean now) {
-        // A prince is killed with his Crypt Weapon setting (cryptlast-1203), whatever the clear's own weapon is.
-        AutoClearConfig.Weapon set = tombOpen()
-                ? AutoClearConfig.Weapon.valueOf(com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().getCryptWeapon().name())
-                : AutoClearConfig.getInstance().getWeapon();
+        AutoClearConfig.Weapon set = AutoClearConfig.getInstance().getWeapon();
+        // A prince is killed with his Crypt Weapon setting, whatever the clear's own weapon is, when he has that one with him.
+        AutoClearConfig.Weapon crypt = !tombOpen() ? null : AutoClearConfig.Weapon.valueOf(
+                com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().getCryptWeapon().name());
+        boolean useCrypt = crypt == AutoClearConfig.Weapon.BOTH || crypt != null && hotbarSlot(player, crypt.itemId()) >= 0;
+        set = useCrypt ? crypt : set;
         if (set != AutoClearConfig.Weapon.BOTH) {
             if (weaponNow != set) {
-                LOGGER.info("[AutoClear] weapon {}{}", set.label(), tombOpen() ? " (the Crypt Weapon setting, for the prince)" : "");
+                LOGGER.info("[AutoClear] weapon {}{}", set.label(), useCrypt ? " (the Crypt Weapon setting, for the prince)" : "");
                 coverKey = null;   // stand blocks are by the weapon's reach
                 planKey = Long.MIN_VALUE;
             }
@@ -999,6 +1001,7 @@ public final class AutoClearFeature {
         resetRoam();
         midasFor = null;
         princeFor = null;
+        princeHunt = false;   // a run that ended in a hunt would leave this one on the Crypt Weapon
         if (singleRoom == null) {
             princeTried.clear();   // a room handed over is one visit of a run: its tombs keep their one try
         }
@@ -2213,12 +2216,20 @@ public final class AutoClearFeature {
         }
         // Until the Blood door opens the rush is all there is: no Quiz, no come-back.
         boolean rushing = com.killer560.hub.autosecret.AutoSecretFeature.rushFirst(layout);
-        if (!rushing && startQuizFirst(layout)) {
+        if (quizGapNext != null && quizGapLost(layout)) {
+            quizGapNext = null;
+        }
+        if (quizGapNext == null && !rushing && startQuizFirst(layout)) {
             return -1;
         }
-        if (quizGapNext >= 0) {
-            int gap = quizGapNext;
-            quizGapNext = -1;
+        if (quizGapNext != null) {
+            int gap = AutoClearTargets.roomByName(layout, quizGapNext);
+            int door = AutoClearTargets.choose(layout, List.of(gap)).door();
+            if (door >= 0) {
+                openDoor(layout, door, quizGapNext);
+                return -1;
+            }
+            quizGapNext = null;
             doorTarget = -1;
             return gap;
         }
@@ -2555,10 +2566,11 @@ public final class AutoClearFeature {
     /** The last reason the Quiz was put off ("behind a wither door, no key"), so each is logged once. */
     private static String quizPutOff = null;
     /** A room to clear while Oruo's countdown runs (killer560, 2026-11-17: "if that timer isn't ready then don't go back
-     *  to click it or wait there have it go clear"), taken by the next pick; -1 none. */
-    private static int quizGapNext = -1;
-    /** The question opening tick the Quiz's own gap check last ran for, so it runs once per countdown, not every tick. */
-    private static long quizGapCheckedFor = Long.MIN_VALUE;
+     *  to click it or wait there have it go clear"), taken by the next pick once its way is open; null none. By name: the
+     *  map may number its rooms anew while a wither door on the way opens. */
+    private static String quizGapNext = null;
+    /** The {@link #quizGapState} the Quiz's own gap check last ran for, so it runs once per countdown, not every tick. */
+    private static int quizGapCheckedFor = 0;
     /** Testkit: rooms cleared in Quiz gaps this run, and ticks stood at the Quiz with Oruo begun. */
     private static int quizGaps = 0;
     private static int quizIdleTicks = 0;
@@ -2568,8 +2580,8 @@ public final class AutoClearFeature {
     public static int quizIdleTicks() { return quizIdleTicks; }
 
     private static void resetQuiz() {
-        quizGapNext = -1;
-        quizGapCheckedFor = Long.MIN_VALUE;
+        quizGapNext = null;
+        quizGapCheckedFor = 0;
         quizGaps = 0;
         quizIdleTicks = 0;
         quizActive = false;
@@ -2628,13 +2640,8 @@ public final class AutoClearFeature {
             return false;
         }
         quizPutOff = null;
-        if (quizGapNext >= 0) {
-            return false;   // the Quiz's own step found a room for this countdown: pickRoom takes it
-        }
-        int gap = quizGapPick(layout, quiz);
-        if (gap >= 0) {
-            quizGapNext = gap;
-            return false;
+        if (quizGapPick(layout, quiz)) {
+            return false;   // pickRoom takes it
         }
         quizActive = true;
         quizWaitTicks = 0;
@@ -2691,21 +2698,17 @@ public final class AutoClearFeature {
         }
         int here = layout.currentRoom();
         BlockPos spot = com.killer560.hub.autopuzzles.AutoPuzzlesFeature.quizAnswerSpot();
+        // As soon as a countdown is known, not only once he stands on the answer spot.
+        if (com.killer560.hub.puzzlesolvers.QuizState.started() && quizGapState() != quizGapCheckedFor
+                && quizGapPick(layout, quiz)) {
+            quizActive = false;   // the next pick clears it, then asks the Quiz again
+            return;
+        }
         // Two trips onto the spot that left him off it: where he stands will do (Auto Quiz moves into reach of the answer).
         if (here == quiz && (spot == null || quizSpotTrips >= 2 || player.blockPosition().below().distSqr(spot) <= 2)) {
             action = "at the Quiz: " + com.killer560.hub.puzzlesolvers.QuizState.describe();
             if (com.killer560.hub.puzzlesolvers.QuizState.started()) {
                 quizWaitTicks = 0;
-                long opens = com.killer560.hub.puzzlesolvers.QuizState.answerAtTick();
-                if (opens != quizGapCheckedFor) {
-                    quizGapCheckedFor = opens;
-                    int gap = quizGapPick(layout, quiz);
-                    if (gap >= 0) {
-                        quizGapNext = gap;
-                        quizActive = false;   // the next pick clears it, then asks the Quiz again
-                        return;
-                    }
-                }
                 quizIdleTicks++;
                 return;   // Auto Quiz clicks each answer the solver gives, when its cooldown ends
             }
@@ -2799,27 +2802,28 @@ public final class AutoClearFeature {
     public static final int QUIZ_GAP_LATE_TICKS = 100;
 
     /**
-     * While Oruo's countdown runs and its opening tick is known, and going back now would only stand him at the Quiz: a room
-     * to clear first, through open doors, from its clear from here (trips included, {@link #estimateClear}) plus the trip
-     * back onto the answer spot. The longest clear that is back in time (with
+     * While Oruo's countdown runs (from the last answer on, not only from his next line), and going back now would only
+     * stand him at the Quiz: a room to clear first, from its clear from here (trips included, {@link #estimateClear}) plus
+     * the trip back onto the answer spot. The longest clear that is back in time (with
      * {@link com.killer560.hub.autosecret.AutoSecretFeature#QUIZ_GAP_CLEAR_SPARE_TICKS} in hand) saves the most; failing
      * that, the one back least late, if within {@link #QUIZ_GAP_LATE_TICKS} - the room is work the floor needs anyway, so a
-     * small late return costs less than the wait. -1: an unknown countdown, no answer spot yet, the answer (nearly) open,
-     * or no room in reach; he goes back and waits, as before. Asked only at a pick and once per countdown at the Quiz.
+     * small late return costs less than the wait. With none through open doors and a Wither Key in hand, a room behind one
+     * wither door by the same rule. False: no answer spot yet, the answer (nearly) open, or no room in reach; he goes back
+     * and waits. Asked at a pick, and with the Quiz as the goal once per {@link #quizGapState}.
+     *
+     * @return whether {@link #quizGapNext} is set
      */
-    private static int quizGapPick(DungeonLayout layout, int quiz) {
-        if (!com.killer560.hub.puzzlesolvers.QuizState.awaitingAnswer()) {
-            return -1;
-        }
+    private static boolean quizGapPick(DungeonLayout layout, int quiz) {
         long left = com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable();
         BlockPos spot = com.killer560.hub.autopuzzles.AutoPuzzlesFeature.quizAnswerSpot();
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || spot == null) {
-            return -1;
+            return false;
         }
+        quizGapCheckedFor = quizGapState();
         Vec3 back = Vec3.atBottomCenterOf(spot.above());
         if (left <= etherTicks(player.position(), back) + ETHER_FIXED_TICKS) {
-            return -1;   // the answer opens about as he would get there: go now
+            return false;   // the answer opens about as he would get there: go now
         }
         int spare = com.killer560.hub.autosecret.AutoSecretFeature.QUIZ_GAP_CLEAR_SPARE_TICKS;
         Set<String> skip = new HashSet<>(skippedRooms);
@@ -2828,32 +2832,86 @@ public final class AutoClearFeature {
         double bestTicks = 0;
         int late = -1;
         double lateBy = QUIZ_GAP_LATE_TICKS;
-        for (int r : AutoClearTargets.candidates(layout, AutoClearConfig.getInstance().getMode(), skip)) {
-            AutoClearTargets.Choice c = r == quiz ? null : AutoClearTargets.choose(layout, List.of(r));
-            double[] est = c == null || c.door() >= 0 ? null : estimateClearOrGuess(player.position(), layout.name(r), layout);
-            if (est == null) {
-                continue;
-            }
-            double over = est[0] + etherTicks(new Vec3(est[1], est[2], est[3]), back) + spare - left;
-            if (over <= 0 && est[0] > bestTicks) {
-                best = r;
-                bestTicks = est[0];
-            } else if (over > 0 && over <= lateBy) {
-                late = r;
-                lateBy = over;
+        List<Integer> rooms = AutoClearTargets.candidates(layout, AutoClearConfig.getInstance().getMode(), skip);
+        int passes = witherKeyCount(player) > 0 ? 2 : 1;
+        for (int pass = 1; pass <= passes && best < 0 && late < 0; pass++) {
+            for (int r : rooms) {
+                double[] est = r == quiz ? null : quizGapClear(layout, r, player.position(), pass == 2);
+                if (est == null) {
+                    continue;
+                }
+                double over = est[0] + etherTicks(new Vec3(est[1], est[2], est[3]), back) + spare - left;
+                if (over <= 0 && est[0] > bestTicks) {
+                    best = r;
+                    bestTicks = est[0];
+                } else if (over > 0 && over <= lateBy) {
+                    late = r;
+                    lateBy = over;
+                }
             }
         }
         String q = com.killer560.hub.puzzlesolvers.QuizState.describe();
         int pick = best >= 0 ? best : late;
         if (pick < 0) {
             LOGGER.info("[AutoClear] Quiz countdown ({} ticks, {}): no room in reach to clear meanwhile - waiting there", left, q);
-            return -1;
+            return false;
         }
         quizGaps++;
-        LOGGER.info("[AutoClear] Quiz countdown ({} ticks, {}): clearing {} meanwhile ({})", left, q, layout.name(pick),
+        quizGapNext = layout.name(pick);
+        int door = AutoClearTargets.choose(layout, List.of(pick)).door();
+        LOGGER.info("[AutoClear] Quiz countdown ({} ticks, {}): clearing {} meanwhile ({}{})", left, q, quizGapNext,
+                door < 0 ? "" : "through wither door " + door + ", ",
                 best >= 0 ? "back in time" : "back about " + Math.round(lateBy) + " ticks late");
-        ModChat.log(CHAT, ModChat.text("Quiz countdown: clearing " + layout.name(pick) + " meanwhile"));
-        return pick;
+        ModChat.log(CHAT, ModChat.text("Quiz countdown: clearing " + quizGapNext + " meanwhile"));
+        return true;
+    }
+
+    /**
+     * {@link #estimateClearOrGuess} of {@code room} for a Quiz gap from {@code from}. {@code throughDoor}: only a room behind
+     * one shut wither door, with the trip to that door and its opening; else only a room with an open way. Null: not that
+     * kind, or no way.
+     */
+    private static double[] quizGapClear(DungeonLayout layout, int room, Vec3 from, boolean throughDoor) {
+        AutoClearTargets.Choice c = AutoClearTargets.choose(layout, List.of(room));
+        if (c == null || c.door() >= 0 != throughDoor) {
+            return null;
+        }
+        if (!throughDoor) {
+            return estimateClearOrGuess(from, layout.name(room), layout);
+        }
+        int here = layout.currentRoom();
+        BlockPos stand = DungeonMapPathfinder.getDoorPos(layout, here, c.door());
+        if (stand == null || doorRefuses(layout, c.door()) || DungeonMapPathfinder.findPath(layout, here, room, true)
+                .stream().filter(s -> s.door() >= 0 && layout.isLocked(s.door())).count() > 1) {
+            return null;
+        }
+        Vec3 door = Vec3.atBottomCenterOf(stand);
+        double[] est = estimateClearOrGuess(door, layout.name(room), layout);
+        if (est != null) {
+            est[0] += etherTicks(from, door) + DOOR_THROUGH_TICKS;
+        }
+        return est;
+    }
+
+    /** The question waited for and the team's keys (one more may open a door): on the way to the Quiz and in it, the gap
+     *  check runs once for each. */
+    private static int quizGapState() {
+        return com.killer560.hub.puzzlesolvers.QuizState.nextQuestion()
+                + 4 * witherKeyCount(Minecraft.getInstance().player);
+    }
+
+    /** The Quiz gap's room is done or out of reach, or its shut door will not open in this countdown: it refuses, the key
+     *  is gone, or the answer is open. Once clicked, a missing key is the server taking it. */
+    private static boolean quizGapLost(DungeonLayout layout) {
+        int r = AutoClearTargets.roomByName(layout, quizGapNext);
+        AutoClearTargets.Choice c = r < 0 || AutoClearTargets.isCleared(layout, r) ? null
+                : AutoClearTargets.choose(layout, List.of(r));
+        if (c == null || c.door() < 0) {
+            return c == null;
+        }
+        boolean opening = c.door() == doorTarget && doorClicks > 0 || DungeonLayout.doorOpening(c.door());
+        return doorRefuses(layout, c.door()) || !opening && (witherKeyCount(Minecraft.getInstance().player) <= 0
+                || com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable() <= 0);
     }
 
     /** The Quiz is over for now (done, or it cannot be got at): the rooms take over; a later pick may come back to it. */
@@ -2931,6 +2989,14 @@ public final class AutoClearFeature {
      */
     static final int DOOR_RETRY_TICKS = 5;
     static final int DOOR_MAX_CLICKS = 12;
+    /** From landing at a shut wither door with its key to the way through: the turn, the click, the server's answer and
+     *  the ticks the door stands as barriers. */
+    static final int DOOR_THROUGH_TICKS = 21;
+
+    /** Nothing opens this door for now: it stayed shut after every click, or no trip from this room gets to it. */
+    private static boolean doorRefuses(DungeonLayout layout, int door) {
+        return door == doorTarget && doorShutSaid || door == blockedDoor && layout.currentRoom() == blockedRoom;
+    }
 
     /** The team's wither keys as this client can count them: the sidebar / chat count, the sim's, a hotbar key item. */
     private static int witherKeyCount(LocalPlayer player) {

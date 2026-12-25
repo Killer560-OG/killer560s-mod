@@ -230,6 +230,14 @@ public final class PartyFinderStatsApi {
     /** True when the last lookup for {@code name} failed (no answer, or no SkyBlock dungeon data for it). */
     public static boolean hasFailed(String name) { return name != null && FAILED.containsKey(name.toLowerCase(Locale.ROOT)); }
 
+    /** True when {@link #get} holds a fresh answer for {@code name}: not a disk entry or the relay's stale copy still being followed. */
+    public static boolean hasFreshAnswer(String name) {
+        if (name == null) return false;
+        String key = name.toLowerCase(Locale.ROOT);
+        Want w = WANTS.get(key);
+        return isFresh(key, System.currentTimeMillis()) && (w == null || w.staleSince == 0);
+    }
+
     /** Ask for every name that has no fresh answer (names on the open page). Cheap and network-free: safe on the
      *  client tick. */
     public static void request(Collection<String> names) { request(names, false); }
@@ -802,9 +810,17 @@ public final class PartyFinderStatsApi {
 
     private static Path diskPath() { return ModPaths.config("killer560smod-partyfinder-stats-cache.json"); }
 
-    /** Loads the last sessions' answers once, so players seen before show at once (refreshed behind new ones). */
+    /** Loads the last sessions' answers once, on the cache thread, so players seen before show soon (refreshed behind new ones). */
     static void loadDiskOnce() {
         if (!DISK_LOADED.compareAndSet(false, true)) return;
+        try {
+            DISK_IO.execute(PartyFinderStatsApi::loadDisk);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[PartyFinder] could not read the stats cache: {}", e.toString());
+        }
+    }
+
+    private static void loadDisk() {
         int loaded = 0;
         try {
             Path p = diskPath();

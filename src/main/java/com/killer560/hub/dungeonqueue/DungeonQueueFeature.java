@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
 /**
  * Auto Requeue: after Requeue Delay seconds from the "{@code > EXTRA STATS <}" end-of-run line, sends {@code /instancerequeue}
  * unless requeueing was disabled meanwhile. A party leave / kick / disband message skips the next requeue (cleared on world
- * change). At most one requeue per world, dropped on disconnect or when the feature is turned off.
+ * change); a "!dt" skips the next run's end, wherever it was typed. At most one requeue per world plus one retry when Hypixel
+ * refuses it to a dead player, dropped on disconnect or when the feature is turned off.
  */
 public final class DungeonQueueFeature {
 
@@ -42,10 +43,20 @@ public final class DungeonQueueFeature {
 
     private static final String NOT_CREATOR = "Only the instance creator can re-queue!";
     private static final Pattern YOU_JOINED_PARTY = Pattern.compile("^You have joined " + NAME + "'s? party!$");
+    /** Hypixel's answer to a dead player's requeue; it works once Hypixel offers the re-queue line. */
+    private static final String SPECTATOR = "You are not allowed to use that command as a spectator!";
+    private static final Pattern REQUEUE_OFFER = Pattern.compile("^Click HERE to re-queue into .+!$");
+    /** A refusal this long after our send is taken as its answer. */
+    private static final int REPLY_TICKS = 60;
     private static boolean disableRequeue = false;
-    /** Why {@link #disableRequeue} is set: "a party member left" or "downtime was requested". */
-    private static String skipReason = "a party member left";
+    /** A "!dt" is waiting for the next run's end; kept across world changes (it is often typed before the dungeon loads). */
+    private static boolean downtimeSkip = false;
     private static boolean requeuedThisRun = false;
+    /** Ticks since our /instancerequeue went out, -1 when none this world. */
+    private static int sinceSend = -1;
+    private static boolean retried = false;
+    private static boolean waitOffer = false;
+    private static boolean offerSeen = false;
     /** The server said "Only the instance creator can re-queue!": nothing is sent again until the party changes. */
     private static boolean notCreator = false;
     private static int pendingTicks = -1;
@@ -67,6 +78,27 @@ public final class DungeonQueueFeature {
         }
         String plain = ChatObserver.strip(message);
 
+        if (SPECTATOR.equals(plain.trim())) {
+            if (sinceSend >= 0 && sinceSend <= REPLY_TICKS && !retried) {
+                retried = true;
+                // Once Hypixel has offered the re-queue the retry goes 3 s later, else on its offer line.
+                if (offerSeen) {
+                    pendingTicks = 60;
+                } else {
+                    waitOffer = true;
+                }
+                ModChat.log(FEATURE, ModChat.text("Refused while dead - retrying when Hypixel offers the re-queue."));
+            }
+            return;
+        }
+        if (REQUEUE_OFFER.matcher(plain.trim()).matches()) {
+            offerSeen = true;
+            if (waitOffer) {
+                waitOffer = false;
+                pendingTicks = 0;
+            }
+            return;
+        }
         if (NOT_CREATOR.equals(plain.trim())) {
             notCreator = true;
             return;
@@ -81,9 +113,11 @@ public final class DungeonQueueFeature {
                 return;
             }
             requeuedThisRun = true;
-            if (disableRequeue) {
+            if (disableRequeue || downtimeSkip) {
+                String why = downtimeSkip ? "downtime was requested" : "a party member left";
                 disableRequeue = false;
-                ModChat.send(FEATURE, ModChat.text("Skipped - " + skipReason + "."));
+                downtimeSkip = false;
+                ModChat.send(FEATURE, ModChat.text("Skipped - " + why + "."));
                 return;
             }
             pendingTicks = cfg.getDelaySeconds() * 20;
@@ -95,7 +129,6 @@ public final class DungeonQueueFeature {
             notCreator = false;
             if (cfg.isDisableOnLeave()) {
                 disableRequeue = true;
-                skipReason = "a party member left";
                 if (pendingTicks >= 0) {
                     pendingTicks = -1;
                     ModChat.send(FEATURE, ModChat.text("Canceled - a party member left."));
@@ -104,14 +137,20 @@ public final class DungeonQueueFeature {
         }
     }
 
-    /** Called by Party Commands' "!dt": it also disables the pending auto-requeue for that run. Safe to call at any time. */
+    /** Called by Party Commands' "!dt": skips the pending requeue, else the next run's. Safe to call at any time. */
     public static void skipRequeueForThisRun() {
-        disableRequeue = true;
-        skipReason = "downtime was requested";
         if (pendingTicks >= 0) {
             pendingTicks = -1;
+            waitOffer = false;
             ModChat.send(FEATURE, ModChat.text("Skipped - downtime was requested."));
+        } else {
+            downtimeSkip = true;
         }
+    }
+
+    /** Party Commands' "!undt" left no downtime: the next run requeues again. */
+    public static void downtimeCleared() {
+        downtimeSkip = false;
     }
 
     private static void tick(Minecraft client) {
@@ -124,7 +163,12 @@ public final class DungeonQueueFeature {
             lastLevel = client.level;
             disableRequeue = false;
             requeuedThisRun = false;
+            sinceSend = -1;
+            retried = waitOffer = offerSeen = false;
             pendingTicks = -1; // a requeue armed in the old world must not fire in the next one (e.g. left to the lobby within the delay)
+        }
+        if (sinceSend >= 0 && sinceSend <= REPLY_TICKS) {
+            sinceSend++;
         }
         if (pendingTicks < 0) {
             return;
@@ -142,5 +186,6 @@ public final class DungeonQueueFeature {
         }
         LOGGER.info("[AutoRequeue] Sending /instancerequeue");
         client.player.connection.sendCommand("instancerequeue");
+        sinceSend = 0;
     }
 }

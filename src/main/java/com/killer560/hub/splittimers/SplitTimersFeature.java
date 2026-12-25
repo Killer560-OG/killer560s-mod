@@ -74,9 +74,9 @@ public final class SplitTimersFeature {
     /** The run's end line. Ends the last boss segment, the Boss row and the Total. */
     private static final SplitDef TOTAL = def(
             "^\\s*☠ Defeated (.+) in 0?([\\dhms ]+?)\\s*(\\(NEW RECORD!\\))?$", "§eTotal");
-    /** The line the blood mobs start on; only Watcher Move's clock reads it. */
-    static final Pattern WATCHER_FIGHT = Pattern.compile(
-            "^\\[BOSS\\] The Watcher: Let's see how you can handle this\\.$");
+    /** The line the blood mobs start on ("Let's see how you handle this!" on F2, ~19 s before the usual one): readers take the first. */
+    public static final Pattern WATCHER_FIGHT = Pattern.compile(
+            "^\\[BOSS\\] The Watcher: Let's see how you (?:can )?handle this[.!]$");
 
     /** How many clear boundaries every floor's list starts with (Blood Open, Watcher, Portal Entry). */
     static final int CLEAR_COUNT = 3;

@@ -63,7 +63,8 @@ public final class PartyTracker {
     // Names anchored like everywhere else: an unanchored ".+ has disbanded the party!" let ANY player wipe the member list
     // by typing it in chat.
     private static final String ANY_NAME = "(?:\\[[^]]+] )?[A-Za-z0-9_]{1,16}";
-    private static final Pattern CLEARED = Pattern.compile("^(?:You left the party\\.|You are not currently in a party\\.|You have been kicked from the party by " + ANY_NAME + "|"
+    /** Every line that ends his party (left, kicked, disbanded, none). */
+    public static final Pattern CLEARED = Pattern.compile("^(?:You left the party\\.|You are not currently in a party\\.|You have been kicked from the party by " + ANY_NAME + "|"
             + ANY_NAME + " has disbanded the party!|The party was disbanded because .+|You are not in a party.*|You must be in a party to join the party channel!)$");
     // Hypixel's own lines naming YOUR class: the class menu, the dungeon's pre-start broadcast (checked against your own
     // name), a Party Finder group, and the run's first line when your class is unique. Anchored on the whole line with a
@@ -83,7 +84,7 @@ public final class PartyTracker {
             Pattern.compile("^The party leader, " + NAME + " has disconnected, they have \\d+ minutes? to rejoin before the party is disbanded\\.$"),
             Pattern.compile("^The party leader " + NAME + " has rejoined\\.$"),
             Pattern.compile("^Party Leader, " + NAME + ", summoned you to their server\\.$")};
-    private static final Pattern NOT_LEADER = Pattern.compile("^You are not this party's leader[.!]$");
+    public static final Pattern NOT_LEADER = Pattern.compile("^You are not this party's leader[.!]$");
     private static final Pattern DUNGEON_ENTER = Pattern.compile(
             "(?m)^\\s*" + NAME + " entered (?:MM )?(?:The )?Catacombs, (?:Floor [IVX]+|Entrance)!\\s*$");
     /** The SkyBlock tab's Party widget: "Party: (4/5)" or "Party: No party", then " Name: Cata 46" rows. */

@@ -399,6 +399,9 @@ public final class PartyCommandsFeature {
             ModChat.send("Party Commands", ModChat.value(sender), ModChat.text(" has no reminder set!"));
         } else {
             ModChat.send("Party Commands", ModChat.good("Reminder removed! "), ModChat.dim("(" + sender + ")"));
+            if (DOWNTIME.isEmpty() && com.killer560.hub.modules.Modules.installed("dungeonqueue")) {
+                DungeonQueueFeature.downtimeCleared();
+            }
         }
     }
 
