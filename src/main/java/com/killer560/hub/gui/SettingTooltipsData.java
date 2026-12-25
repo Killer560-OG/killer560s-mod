@@ -1012,7 +1012,7 @@ final class SettingTooltipsData {
         d.put("crypts", "Shows crypts (out of 5) on the score HUD.");
         d.put("deaths", "Shows team deaths on the score HUD.");
         d.put("score text shadow", "Draws the score HUD text with a shadow.");
-        d.put("paul (ezpz)", "Sets whether Paul's EZPZ +10 bonus score counts: Auto, Force On or Force Off.");
+        d.put("paul (ezpz)", "Sets whether Paul's EZPZ +10 bonus score counts: Auto, Force On or Force Off. On the alpha server Auto uses the mayor seen in its tab list or hub.");
         d.put("count blaze and tic tac toe from chat", "Counts Tic Tac Toe or Higher Or Lower (Blaze) as done for the score before the tab list shows it: Tic Tac Toe when Hypixel sends its solved line or its solver sees the game end in a win or a draw, Blaze when the Blaze Solver sees the last blaze of the room die with no fail line; either one also when a party member says in party chat that it is solved or done (a party message can be wrong). The tab list takes over once it shows the puzzle, and a fail line, a failed tab entry or an Architect's First Draft reset takes it back.");
         d.put("assume spirit pet", "Counts the first team death as -1 score, as if a player had a Spirit pet.");
         d.put("270 title", "Shows a title when your estimated score first reaches 270.");

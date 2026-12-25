@@ -2670,6 +2670,11 @@ public final class RouteExecutor {
         return actionsBegun;
     }
 
+    /** Nodes fired or carried as done in this run. */
+    public static int firedCount() {
+        return firedInRun.size();
+    }
+
     private static void beginAction(RouteNode node) {
         actionsBegun++;
         endSecretGap("node #" + (route == null ? "?" : String.valueOf(route.indexOf(node) + 1)) + " " + node.type + " fired");
@@ -3039,9 +3044,6 @@ public final class RouteExecutor {
         if (player == null || route == null || !running) {
             return;
         }
-        if (finished != null && (finished.type == RouteNode.Type.WALK || finished.type == RouteNode.Type.UNSNEAK)) {
-            return; // they let go themselves, and a walk's held sprint must not be turned into a sneak
-        }
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         boolean pathless = route.path().isEmpty();
         java.util.Collection<RouteNode> ahead = stackQueue;
@@ -3070,6 +3072,11 @@ public final class RouteExecutor {
         RouteNode then = it.hasNext() ? it.next() : null;
         plannedNext = up;
         plannedInPlace = inPlace;
+        if (finished != null && (finished.type == RouteNode.Type.WALK || finished.type == RouteNode.Type.UNSNEAK)) {
+            // They let go themselves, and a walk's held sprint must not be turned into a sneak. What comes next is still
+            // planned above: without it a path-less run never said it waits for a walk and stood until Route Stall.
+            return;
+        }
         boolean was = forceSneak;
         if (up == null) {
             forceSneak = false;

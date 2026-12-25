@@ -406,6 +406,7 @@ final class AutoBlaze {
                 cyclePosition(client, player, blazes, cr, higher, true);
             } else {
                 say("waiting: below Higher Blaze's top level and Etherwarp Reposition is off");
+                AutoPuzzleActivity.waitsForHim();
             }
             return;
         }

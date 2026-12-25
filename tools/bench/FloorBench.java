@@ -1239,6 +1239,17 @@ public final class FloorBench {
         List<EtherSearch.Hop> p = fg.plan(grid, () -> grid, WORKERS, THREADS, startHop(c.start), goal(f, c), exact, t0,
                 670_000_000L, 64);
         lastFellBack = false;
+        if (fg.cutShort) {
+            long spent = System.nanoTime() - t0;
+            p = oldPlan(f, new EtherSearch(grid), c.start, c.exact);
+            lastFellBack = p != null;
+            if (p == null) {
+                fg.firstLook = false;
+                p = fg.plan(grid, () -> grid, WORKERS, THREADS, startHop(c.start), goal(f, c), exact,
+                        System.nanoTime() - spent, 670_000_000L, 64);
+            }
+            return p;
+        }
         if (p == null && !fg.provedNoWay) {
             p = oldPlan(f, new EtherSearch(grid), c.start, c.exact);
             lastFellBack = p != null;
@@ -1414,6 +1425,58 @@ public final class FloorBench {
         }
     }
 
+    /**
+     * -Dwarming=N: N clicks a floor on a graph that has been warm (-Dwarming' twin: the same click on the warm graph) and on
+     * one re-warming from nothing with no distance fields, without and with the game's short first look.
+     */
+    static void warmingClicks(Floor f, EtherSearch.Grid grid, EtherSearch probe, int bucket, Random rng, Stats[] st,
+                              int[] paired) {
+        List<Click> cs = clicks(f, rng, Integer.getInteger("warming"));
+        FloorGraphs fg = new FloorGraphs(graph(f, bucket), quickGraph(f));
+        Click first = cs.get(0);
+        while (warmFg(fg, grid, () -> grid, WORKERS, THREADS, first.start[0] + 0.5, first.start[1] + 1.0,
+                first.start[2] + 0.5, 50_000_000L)) {
+            // all
+        }
+        List<List<EtherSearch.Hop>> paths = new ArrayList<>();
+        for (int mode = 0; mode < 4; mode++) {   // warm before, warm after, warming before, warming after
+            paths.clear();
+            for (Click c : cs) {
+                if (mode >= 2) {
+                    fg.full.follower = null;
+                    fg.full.clear();
+                    fg.full.applyChanges();
+                    fg.full.follower = fg.quick;
+                }
+                fg.firstLook = mode % 2 == 1;
+                long t0 = System.nanoTime();
+                List<EtherSearch.Hop> p = gamePlan(fg, grid, f, c, t0);
+                long t = System.nanoTime() - t0;
+                st[mode].add(t, p == null ? 0 : replay(f, probe, c.start, c, p), p);
+                paths.add(p);
+                if (mode >= 2) {
+                    paired[5 + mode] += lastFellBack ? 1 : 0;
+                }
+            }
+            if (mode == 2) {
+                warmingBefore = new ArrayList<>(paths);
+            }
+            // The warm passes run before any clear, so the graph stays warm for them.
+        }
+        for (int i = 0; i < cs.size(); i++) {
+            List<EtherSearch.Hop> a = warmingBefore.get(i);
+            List<EtherSearch.Hop> b = paths.get(i);
+            if (a == null || b == null) {
+                paired[a == null && b == null ? 0 : a == null ? 1 : 2]++;
+            } else {
+                paired[b.size() > a.size() ? 3 : b.size() < a.size() ? 4 : 5]++;
+                paired[9] += b.size() - a.size();
+            }
+        }
+    }
+
+    static List<List<EtherSearch.Hop>> warmingBefore;
+
     // ------------------------------------------------------------------------------------------- main
 
     public static void main(String[] args) throws Exception {
@@ -1471,6 +1534,9 @@ public final class FloorBench {
 
         ChangeStats changeStats = new ChangeStats();
         List<EarlyStats> earlyStats = new ArrayList<>();
+        Stats[] warming = {new Stats("warm graph, before"), new Stats("warm graph, after"),
+                new Stats("warming graph, before"), new Stats("warming graph, after")};
+        int[] warmingPaired = new int[10];
         Stats old = new Stats("old (room by room)");
         Stats cold = new Stats("new, cold graph");
         Stats lazy = new Stats("new, lazily warm");
@@ -1762,12 +1828,24 @@ public final class FloorBench {
             if (System.getProperty("early") != null) {
                 earlyClicks(f, grid, probe, warmG, bucket, new Random(seed * 17 + fi), earlyStats);
             }
+            if (Integer.getInteger("warming", 0) > 0) {
+                warmingClicks(f, grid, probe, bucket, new Random(seed * 13 + fi), warming, warmingPaired);
+            }
             if (Integer.getInteger("changes", 0) > 0) {
                 changeRounds(f, grid, probe, warmG, cs, new Random(seed * 31 + fi), bucket, changeStats);
             }
         }
         System.out.println();
         System.out.println("RESULTS");
+        if (warming[0].n > 0) {
+            for (Stats s : warming) {
+                s.print();
+            }
+            System.out.printf("    warming, after vs before: %d fewer warps, %d same, %d more (%+d warps in all), %d only after"
+                    + " found, %d only before; fell back to room by room %d before, %d after%n", warmingPaired[4],
+                    warmingPaired[5], warmingPaired[3], warmingPaired[9], warmingPaired[1], warmingPaired[2],
+                    warmingPaired[7], warmingPaired[8]);
+        }
         if (changeStats.game.n > 0) {
             changeStats.print();
         }

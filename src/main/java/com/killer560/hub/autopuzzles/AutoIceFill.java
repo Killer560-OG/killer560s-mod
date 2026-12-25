@@ -304,6 +304,7 @@ final class AutoIceFill {
                         String.format(java.util.Locale.ROOT, "%.3f", player.getZ()),
                         lastIndex, expected, nearest,
                         String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(best)));
+                AutoPuzzleActivity.waitsForHim();
             } else {
                 note("end", "at the last path point ({}) - nothing left to hop", index);
             }
@@ -747,6 +748,7 @@ final class AutoIceFill {
         if (!cfg.isEtherwarpReposition()) {
             note("retnorepos" + s, "recovery: section {} is back - Etherwarp Reposition is off, so stand on its "
                     + "start {} to carry on", s + 1, tile);
+            AutoPuzzleActivity.waitsForHim();
             return;
         }
         if (AutoPuzzleUtil.isMoving(player)) {

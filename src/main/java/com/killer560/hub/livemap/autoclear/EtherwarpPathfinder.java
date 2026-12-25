@@ -630,11 +630,29 @@ public final class EtherwarpPathfinder {
         // FloorGraphs.plan: the full graph once warm (finishing a re-warm first); before that, the quick graph.
         graphs.noColdTry = precomputing();
         graphs.giveWay = precomputing() ? com.killer560.hub.pathfinding.MoveHooks.tripSearchWaiting : null;
+        // A plain map trip has a second planner to ask while a re-warming graph has no distance fields.
+        graphs.firstLook = !precomputing() && !onBlock && !airy && exactNanos == 0;
+        boolean roomsFailed = false;
         List<EtherSearch.Hop> path;
         try {
             path = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, start,
                     goal, exactFallback, t0, cfg.timeout() * 1_000_000L, MAX_WARPS);
+            if (graphs.cutShort) {
+                long spent = System.nanoTime() - t0;
+                LOGGER.info("[Path] the floor graph has no distance fields yet and found nothing for {} in {} ms - room"
+                        + " by room first", to, ms(spent));
+                List<Node> rooms = legacyDungeonPath(from, to, cfg, dist, layout);
+                if (rooms != null) {
+                    return rooms;
+                }
+                // Nothing room by room: the graph gets the rest of its time.
+                roomsFailed = true;
+                graphs.firstLook = false;
+                path = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, start,
+                        goal, exactFallback, System.nanoTime() - spent, cfg.timeout() * 1_000_000L, MAX_WARPS);
+            }
         } finally {
+            graphs.firstLook = false;
             graphs.noColdTry = false;
             graphs.giveWay = null;
         }
@@ -719,7 +737,7 @@ public final class EtherwarpPathfinder {
                     graphs.timedOut ? "out of time" : "no way", graphs.usedName, graph.expandedCold, graph.nodeCount(),
                     graph.warmDone() ? "done" : "still running");
             LOGGER.info("[Path] not a proof of no way because: {}", graph.noWayWhy);
-            if (airy) {
+            if (airy || roomsFailed) {
                 // The room-by-room planner reads the world with the picks in it; the exact search above searched the one without.
                 return null;
             }

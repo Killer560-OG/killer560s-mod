@@ -293,6 +293,7 @@ final class AutoIcePath {
         say("waiting: cannot get onto the silverfish's cell " + AutoPuzzleUtil.fmt(currSpot) + " - "
                 + (reposition ? "no etherwarp line onto it or onto a cell that sees it" : "Etherwarp Reposition is off")
                 + ", and pathing / the Interactive Map is off");
+        AutoPuzzleActivity.waitsForHim();
     }
 
     /**

@@ -1214,7 +1214,9 @@ public final class AutoSecretFeature {
             return false;
         }
         if (!Activities.isRunning("autopuzzles")
-                || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
+                || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR
+                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.stuckWithoutReposition(target)
+                && (phase == Phase.PUZZLE_WAIT || phase == Phase.ICE_FILL)) {
             if (puzzleHoldSaid != null && !Activities.isRunning("autopuzzles")) {
                 LOGGER.info("[AutoSecret] {} is done - carrying on ({})", puzzleHoldSaid, phase);
                 // A DECIDE held through the puzzle's run decides from where its end left him, in the air too, as
@@ -5765,8 +5767,9 @@ public final class AutoSecretFeature {
     /** Still ticks on the ground before a route that only his walk can go on is warped on (10 until arstall-1202). */
     private static final int WALK_WAIT_TICKS = 2;
 
-    /** Walk gaps of one room's route that are warped across ({@link #tickRoute}); past them the route is left as before. */
+    /** Walk warps in a row that fired no further node; past them the route is left ({@link #tickRoute}). */
     private static final int MAX_WALK_WARPS = 4;
+    private static int firedAtWalkWarp;
     private static int walkWarps;
 
     /** A path-less route waits for a walk to its next node and he stands still on the ground (knockback drift is not a walk). */
@@ -5798,6 +5801,13 @@ public final class AutoSecretFeature {
                 // (acwaits-1121: Pipes stood 112 t on "next #13 ETHERWARP (walk to it)" until he pressed S).
                 boolean walk = walkWaitTicks >= WALK_WAIT_TICKS;
                 walkWaitTicks = 0;
+                if (walk) {
+                    int fired = RouteExecutor.firedCount();
+                    if (fired > firedAtWalkWarp) {
+                        walkWarps = 0;
+                    }
+                    firedAtWalkWarp = fired;
+                }
                 boolean trap = walk && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom());
                 if (trap && walkWarps++ < MAX_WALK_WARPS && RouteExecutor.walkGapInTrapRoom()) {
                     // No ability works in a trap room: the route walks him onto the node itself, never a warp
@@ -5921,6 +5931,9 @@ public final class AutoSecretFeature {
     private static int iceFillAskTicks;
 
     private static void tickIceFill() {
+        if (leftForLackOfReposition("Ice Fill")) {
+            return;
+        }
         String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther("Ice Fill");
         if (holder != null && !Activities.isRunning("autopuzzles")) {
             LOGGER.info("[AutoSecret] Ice Fill: {} was in it first - leaving it to them", holder);
@@ -5958,8 +5971,28 @@ public final class AutoSecretFeature {
     /** {@link com.killer560.hub.autopuzzles.AutoPuzzleActivity#clock} when the puzzle {@link #target} was chosen. */
     private static int puzzleSince;
 
+    /** Its auto waits for him to move and Etherwarp Reposition is off, which is his choice: other rooms meanwhile. */
+    private static boolean leftForLackOfReposition(String puzzle) {
+        if (!com.killer560.hub.autopuzzles.AutoPuzzleActivity.stuckWithoutReposition(puzzle)) {
+            return false;
+        }
+        LOGGER.info("[AutoSecret] puzzle {}: its auto cannot go on without Etherwarp Reposition - left for him after {} "
+                + "tick(s)", puzzle, phaseTicks);
+        say(ModChat.value(puzzle), ModChat.dim(" needs Etherwarp Reposition - left for you"));
+        if (pilot) {
+            Autopilot.noteFailed();
+        }
+        puzzlesDone.add(puzzle);
+        permitLeaveHere();
+        setPhase(Phase.DECIDE);
+        return true;
+    }
+
     private static void tickPuzzleWait() {
         status = "At the puzzle " + target;
+        if (leftForLackOfReposition(target)) {
+            return;
+        }
         // A teammate was in it first and it is theirs (PartyOccupancy, built in): its auto never starts, so leave it to them.
         String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(target);
         if (holder != null && !Activities.isRunning("autopuzzles")) {

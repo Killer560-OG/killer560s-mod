@@ -542,6 +542,11 @@ public enum ScoreboardEntry {
     MAYOR("Mayor", true) {
         @Override
         List<ScoreboardLine> lines(CustomScoreboardConfig cfg) {
+            // Alpha has its own mayor and calendar: only the name it shows, never main's perks or timer.
+            if (com.killer560.hub.util.AlphaServer.isHere()) {
+                String alpha = com.killer560.hub.util.AlphaServer.mayor();
+                return alpha == null ? List.of() : List.of(ScoreboardLine.of(candidateName(alpha)));
+            }
             ScoreboardExtraData.Candidate mayor = ScoreboardExtraData.mayor();
             if (mayor == null) return List.of();
             List<ScoreboardLine> out = new ArrayList<>();

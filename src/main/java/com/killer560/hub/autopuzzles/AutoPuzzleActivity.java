@@ -240,6 +240,30 @@ public final class AutoPuzzleActivity {
         client.execute(() -> puzzleFailed(client, room));
     }
 
+    /** The room whose auto waits for him to move, which only Etherwarp Reposition (off) could do for him. */
+    private static String stuckRoom;
+    private static int stuckFrom;
+    private static int stuckLast;
+    private static final int STUCK_TICKS = 10;
+
+    /** An auto says so on every tick of such a wait; with the setting on it is no such wait. */
+    static void waitsForHim() {
+        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+        if (room == null || AutoPuzzlesConfig.getInstance().isEtherwarpReposition()) {
+            return;
+        }
+        if (!room.name.equals(stuckRoom) || ticks - stuckLast > 2) {
+            stuckRoom = room.name;
+            stuckFrom = ticks;
+        }
+        stuckLast = ticks;
+    }
+
+    /** Whether the auto of {@code room} has stood waiting for him, for lack of Etherwarp Reposition. */
+    public static boolean stuckWithoutReposition(String room) {
+        return room != null && room.equals(stuckRoom) && ticks - stuckLast <= 2 && stuckLast - stuckFrom >= STUCK_TICKS;
+    }
+
     /** Rooms whose auto gave up on the puzzle this world, with how many times. */
     private static final java.util.Map<String, Integer> gaveUpRooms = new java.util.HashMap<>();
 

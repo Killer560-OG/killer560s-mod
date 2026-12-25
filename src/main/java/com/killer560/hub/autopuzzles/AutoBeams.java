@@ -264,6 +264,7 @@ public final class AutoBeams {
                 }
             } else {
                 say("waiting: stand on the center platform (Etherwarp Reposition is off)");
+                AutoPuzzleActivity.waitsForHim();
             }
             return;
         }
@@ -715,6 +716,7 @@ public final class AutoBeams {
         }
         if (!reposition && way != Way.SHOOT) {
             say("melee: " + AutoPuzzleUtil.fmt(lantern) + " is out of reach and Etherwarp Reposition is off");
+            AutoPuzzleActivity.waitsForHim();
             return;
         }
         switch (way) {
@@ -952,6 +954,7 @@ public final class AutoBeams {
         if (dir == null) {
             if (!reposition) {
                 say("melee: no clear shot at " + AutoPuzzleUtil.fmt(lantern) + " from here and Etherwarp Reposition is off");
+                AutoPuzzleActivity.waitsForHim();
                 return;
             }
             List<BlockPos> spots = new java.util.ArrayList<>(shootSpots(client, player, lantern, creeper));

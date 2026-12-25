@@ -293,6 +293,7 @@ public final class AutoWater {
         if (distSq > REACH_SQ) {
             waitFor(String.format(java.util.Locale.US, "not clicking %s - out of reach (%.2f blocks)",
                     AutoPuzzleUtil.fmt(next.pos()), Math.sqrt(distSq)));
+            AutoPuzzleActivity.waitsForHim();
             return;
         }
         if (!aimedAt(player, next.pos())

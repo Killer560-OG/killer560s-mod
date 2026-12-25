@@ -1,5 +1,6 @@
 package com.killer560.hub.puzzlesolvers;
 
+import com.killer560.hub.util.AlphaServer;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.dungeon.DungeonModel;
@@ -145,14 +146,6 @@ public final class QuizSolverFeature {
         return answers != null && !answers.equals(UNKNOWN);
     }
 
-    /** True on alpha.hypixel.net, the server whose Quiz answers differ from main's. */
-    private static boolean onAlpha() {
-        Boolean named = DungeonState.alphaBySidebar();
-        if (named != null) return named;
-        net.minecraft.client.multiplayer.ServerData server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
-        return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("alpha.hypixel.net");
-    }
-
     /** The answers for a question line on the given server: (alpha only) the alpha table, then the main table; that
      *  server's learned answer beats the jar's but not a website correction of it. Null when none knows it. Public for
      *  the testkit. */
@@ -288,12 +281,12 @@ public final class QuizSolverFeature {
 
     private static void onMessage(Component message) {
         String line = ChatObserver.strip(message);
-        if (line.startsWith(UPDATE) && !onAlpha()) {
+        if (line.startsWith(UPDATE) && !AlphaServer.isHere()) {
             String name = line.substring(UPDATE.length()).replace("CLICK", "").trim();
             if (!name.isEmpty() && name.length() <= 60 && QuizFacts.MAIN.update(name)) save();
         }
         if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
-        boolean alpha = onAlpha();
+        boolean alpha = AlphaServer.isHere();
         handle(line, alpha, DungeonState.simActive() ? null : QuizFacts.of(alpha));
     }
 

@@ -1,5 +1,6 @@
 package com.killer560.hub.scorecalc;
 
+import com.killer560.hub.util.AlphaServer;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonArray;
@@ -158,6 +159,7 @@ public final class ScoreCalculatorFeature {
 
     public static void register() {
         ChatObserver.subscribe(ScoreCalculatorFeature::onChat);
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AlphaServer.tick", AlphaServer::tick));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ScoreCalculatorFeature.tick", ScoreCalculatorFeature::tick));
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             try {
@@ -676,6 +678,10 @@ public final class ScoreCalculatorFeature {
             case FORCE_ON -> true;
             case FORCE_OFF -> false;
             case AUTO -> {
+                // The API and the Custom Scoreboard cache are the main server's mayor.
+                if (AlphaServer.isHere()) {
+                    yield "Paul".equals(AlphaServer.mayor());
+                }
                 Boolean fetched = fetchedPaul;
                 if (fetched != null) {
                     yield fetched;

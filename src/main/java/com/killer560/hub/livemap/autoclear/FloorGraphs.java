@@ -36,6 +36,12 @@ public final class FloorGraphs {
     /** How long a click may spend finishing the quick graph's warm-up (it is about half a second from nothing). */
     public static final long QUICK_FINISH_NANOS = 600_000_000L;
 
+    /** A click's first look at a full graph still without its fields: nearly every find comes well inside it, a miss used to cost the whole 670 ms. */
+    public static final long NO_FIELDS_LOOK_NANOS = 150_000_000L;
+    /** Set by the caller for one {@link #plan} it can answer another way: a full graph without its fields gets only that first look. */
+    public boolean firstLook;
+    /** The last {@link #plan} stopped at the first look: its null is no answer. */
+    public boolean cutShort;
     /** See {@link #plan}: a once-warm full graph with fewer nodes than this times the quick graph's is re-warming most of the floor, not finishing after a change. */
     public static final double KNOWN_RATIO = 1.3;
     /** Set by the caller for one {@link #plan}: no cold try on the full graph after the quick graph found nothing (the press plans it itself). */
@@ -135,6 +141,7 @@ public final class FloorGraphs {
         provedNoWay = false;
         timedOut = false;
         floorKnown = false;
+        cutShort = false;
         nanosQuickFinish = 0;
         nanosFullFinish = 0;
         long c0 = System.nanoTime();
@@ -189,8 +196,12 @@ public final class FloorGraphs {
             }
             boolean warm = full.warmDone() || full.warmedOnce();
             usedName = warm ? "full" : "full, not warm";
-            return onFull(grid, start, goal, exactFallback, t0 + (warm ? timeout : Math.min(timeout,
-                    COLD_BUDGET_NANOS)), maxWarps);
+            long deadline = t0 + (warm ? timeout : Math.min(timeout, COLD_BUDGET_NANOS));
+            long look = System.nanoTime() + NO_FIELDS_LOOK_NANOS;
+            boolean shortLook = firstLook && !full.warmDone() && look < deadline;
+            List<EtherSearch.Hop> p = onFull(grid, start, goal, exactFallback, shortLook ? look : deadline, maxWarps);
+            cutShort = shortLook && p == null && full.timedOut;
+            return p;
         }
         // The floor's first warm-up (or a re-warm of most of it): the quick graph.
         used = quick;
