@@ -19,8 +19,12 @@ public abstract class MoveHoldMixin extends ClientInput {
     @Inject(method = "tick", at = @At("TAIL"), require = 0)
     private void killer560smod$moveHold(CallbackInfo ci) {
         LocalPlayer player = Minecraft.getInstance().player;
+        boolean keysUp = MoveHold.takeKeysUp();
         if (player != null && MoveHold.tick(player.position())) {
             this.keyPresses = Input.EMPTY;
+            this.moveVector = Vec2.ZERO;
+        } else if (keysUp) {
+            this.keyPresses = new Input(false, false, false, false, false, this.keyPresses.shift(), false);
             this.moveVector = Vec2.ZERO;
         }
     }

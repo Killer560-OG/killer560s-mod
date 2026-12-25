@@ -340,6 +340,11 @@ public final class SimCreeperPuzzle {
         if (idx < 0 || idx >= c.length || c[idx]) {
             return;   // already joined - its beam is already drawn
         }
+        if (testDropNext > 0 && --testDropAfter < 0) {
+            testDropNext--;
+            LOGGER.info("Sim creeper beams: the hit on {} dropped (test knob, {} left)", pos, testDropNext);
+            return;
+        }
         BlockPos held = pendingPos;
         if (held == null) {
             pendingIndex = idx;
@@ -571,6 +576,15 @@ public final class SimCreeperPuzzle {
 
     public static void setTestDropLast(int n) {
         testDropLast = n;
+    }
+
+    /** Test knob (testkit 1223-beams-melee-miss): after {@code after} more lantern hits the next {@code n} get no answer. */
+    private static int testDropAfter;
+    private static int testDropNext;
+
+    public static void setTestDropNext(int after, int n) {
+        testDropAfter = after;
+        testDropNext = n;
     }
 
     public static int joinedCount() {

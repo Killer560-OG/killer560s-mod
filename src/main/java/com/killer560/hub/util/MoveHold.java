@@ -22,6 +22,18 @@ public final class MoveHold {
         lease = LEASE;
     }
 
+    private static int keysUp;
+
+    /** His walking keys count as up for the next {@code ticks} movement ticks, his sneak stays: an earlier call's rest is dropped. */
+    public static void keysUp(int ticks) {
+        keysUp = ticks;
+    }
+
+    /** Once per movement tick, from the input mixin. @return true while only the sneak of this tick's input counts */
+    public static boolean takeKeysUp() {
+        return keysUp > 0 && keysUp-- > 0;
+    }
+
     /** Once per movement tick, from the input mixin. @return true while this tick's input is to be blank */
     public static boolean tick(Vec3 pos) {
         if (lease <= 0) {

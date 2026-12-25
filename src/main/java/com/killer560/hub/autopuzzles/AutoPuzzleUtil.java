@@ -573,6 +573,8 @@ public final class AutoPuzzleUtil {
 
     /** True from a puzzle auto's own Interactive Map trip ({@link #pathIfMapOn}) until it is over. */
     private static boolean mapTripOurs = false;
+    /** An Interactive Map trip (anyone's) was running at the last {@link #turnTick}. */
+    private static boolean mapFlying = false;
 
     // ---- chest secrets
 
@@ -846,6 +848,11 @@ public final class AutoPuzzleUtil {
     /** Every puzzle tick, FIRST, whatever the gates: holds a turned body for its click and gives it back after. */
     static void turnTick(Minecraft client) {
         TURN.tick(client.player);
+        boolean flying = Activities.isRunning("mapwarps");
+        if (mapFlying && !flying) {
+            ActionGate.mapTripEnded(); // Auto Secret's and his own trips too: the settle held the first click 6 ticks
+        }
+        mapFlying = flying;
         if (mapTripOurs) {
             // A trip asked of the Interactive Map lands him where the auto wanted him, so the gate's 6-tick teleport settle must not
             // hold the auto's next shot or warp. Renewed every tick of the trip and once on its last.

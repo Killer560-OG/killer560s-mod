@@ -399,6 +399,8 @@ public final class ActionGate {
     private static long positionQuietUntilTick = Long.MIN_VALUE;
     /** The screen-transition settle, kept apart from {@link #settleUntilTick} so a fresh-each-tick world actor can waive it. */
     private static long screenSettleUntilTick = Long.MIN_VALUE;
+    /** The last tick the puzzle autos are not held by the teleport settle after a map trip ({@link #mapTripEnded}). */
+    private static long mapLandingUntilTick = Long.MIN_VALUE;
     private static Actor selfTeleportActor = null;
     private static long selfTeleportUntilTick = Long.MIN_VALUE;
 
@@ -600,6 +602,13 @@ public final class ActionGate {
     }
 
 
+    /**
+     * An Interactive Map trip is over, so the jump it ended with is one the puzzle autos expected, whoever asked for the
+     * trip. Only the teleport settle is waived: the quiet tick after a server position packet still holds, so no click
+     * goes out beside a teleport accept.
+     */
+    public static void mapTripEnded() { mapLandingUntilTick = tick + TELEPORT_SETTLE_TICKS; }
+
     /** For {@link Kind#WORLD}, {@link Kind#COMMAND} and {@link Kind#HOTBAR} actors. */
     public static boolean tryAct(Actor actor) { return tryAct(actor, null); }
 
@@ -765,6 +774,7 @@ public final class ActionGate {
         // The settle held every route await's chest, lever and essence 3-4 ticks after the landing (379 ticks in 9 runs).
         if (armed && tick < teleportSettleUntilTick && actor.kind != Kind.HOTBAR && !actor.freshEachTick
                 && actor != Actor.SECRET_AURA && actor != Actor.QUIZ_PRESS
+                && !(actor == Actor.PUZZLE_WORLD && tick <= mapLandingUntilTick)
                 && !(actor == selfTeleportActor && tick <= selfTeleportUntilTick)) {
             return deny(actor, "settling after a teleport");
         }

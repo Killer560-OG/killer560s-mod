@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -145,6 +146,7 @@ public final class AutoBeams {
                             + " shot interval {} t (tick {})", cfg.isAutoBeamsMelee() ? "melee" : "shoot", pairs.size(),
                     cfg.isEtherwarpReposition(), AttackCooldown.shotTicks(client), visitStartTick);
         }
+        openWarp(client, cfg);
         wasInRoom = true;
         if (finalHitTick >= 0 && !AutoPuzzleActivity.endPending() && !finalAnswered()) {
             // No answer: the hit's own timeout below retries it as before (Auto Secret has come back).
@@ -219,8 +221,21 @@ public final class AutoBeams {
         }
         if (REPOSITION.isActive()) {
             REPOSITION.tick(client);
-            LOGGER.debug("[AutoPuzzles] Beams: reposition under way");
-            return;
+            long flown = melee && !meleeFallback ? REPOSITION.flownSince(com.killer560.hub.util.ActionGate.currentTick()) : -1L;
+            if (flown >= 0) {
+                if (!REPOSITION.keepSneak) {
+                    AutoReposition.releaseSneak(client); // the use is out: heard before the landing, so the hit can go on it
+                    // GrimAC holds the sneak's pace against his next step until a move of his has gone out since, and a teleport
+                    // is none: his walking keys stay up through the tick after the landing.
+                    com.killer560.hub.util.MoveHold.keysUp(3);
+                }
+                turnAhead(client, player, Vec3.atBottomCenterOf(REPOSITION.spot()).add(0.0, 1.0 + LANDING_HOVER, 0.0),
+                        flightLantern, flown);
+            }
+            if (REPOSITION.isActive() || !melee || meleeFallback) {
+                LOGGER.debug("[AutoPuzzles] Beams: reposition under way");
+                return;
+            }
         }
         boolean reposition = cfg.isEtherwarpReposition();
         if (melee && !meleeFallback) {
@@ -418,6 +433,22 @@ public final class AutoBeams {
     private static boolean meleeWasShot = false;
     private static AotvPlan meleeFromPlan = null;
     private static int meleeTries = 0;
+    /** util/ServerLag at that hit, whether it went on its landing tick, and whether he has left its spot since. */
+    private static long meleeLag;
+    private static boolean meleeOnLanding = false;
+    private static boolean meleeMovedOn = false;
+    /** The pair after the one whose joining hit is on its way: picked with that hit, so the way there does not wait for the
+     *  answer. Only the next HIT does: on Hypixel a second lantern hit before the first is registered burns both. */
+    private static LanternPair aheadPair = null;
+    /** The lantern the etherwarp in flight is for (null: a hop, or a spot to teleport on from), and the use already turned for. */
+    private static BlockPos flightLantern = null;
+    private static long flightTurned = -1L;
+    /** Whether a hit on its landing tick was ever answered this session, and whether the first one was not: hits then wait for
+     *  the tick after a landing. */
+    private static boolean landingHitWorks = false;
+    private static boolean landingHitMissed = false;
+    /** How far over its block an etherwarp sets him down. */
+    private static final double LANDING_HOVER = 0.05;
     /** Per lantern, the spots a hit from went unanswered - the retry goes from somewhere else. */
     private static final java.util.Map<BlockPos, java.util.Set<BlockPos>> MELEE_FAILED =
             new java.util.HashMap<>();
@@ -437,6 +468,8 @@ public final class AutoBeams {
     private static Vec3 dashFeet = null;
     private static AotvPlan dashPlan = null;
     private static BlockPos dashLantern = null;
+    /** The tick the last teleport landed. */
+    private static long dashLanded = -1L;
     /** The plan of the teleport that last landed, until the hit it was for goes (or he moves on). */
     private static AotvPlan airPlan = null;
     private static int meleeHits = 0;
@@ -565,6 +598,11 @@ public final class AutoBeams {
      */
     private static void meleeTick(Minecraft client, LocalPlayer player, List<BlockPos[]> pairs, boolean reposition, int[] cr) {
         long now = com.killer560.hub.util.ActionGate.currentTick();
+        if (AutoReposition.landedThisTick() && player.getPose() == Pose.CROUCHING && !player.isShiftKeyDown()) {
+            // The server's echo of his sneak comes in with the landing. Until vanilla stands him up again, later in this tick, his
+            // eye reads crouched and the look turned ahead for the standing one misses. Two free blocks over a landing: he fits.
+            player.setPose(Pose.STANDING);
+        }
         if (dashTick >= 0) {
             AotvPlan plan = dashPlan;
             if (AutoPuzzleUtil.serverPositions() != dashPositions || player.position().distanceToSqr(plan.land()) < 1.0) {
@@ -590,14 +628,18 @@ public final class AutoBeams {
                     return;
                 }
                 airPlan = plan;
-                // The landing tick turns the body onto the lantern; the hit goes the tick after, before he has fallen.
-                aimAtVisible(client, player, dashLantern, eye);
-                return;
+                dashLanded = now; // turned onto it in flight: the hit goes below, in this tick, before he falls
             }
+        }
+        if (dashTick >= 0) {
+            AotvPlan plan = dashPlan;
             // Refused: Hypixel's "There are blocks in the way!" came (onChat) with no position by the tick after it (a
             // shortened teleport sends the line AND a position, the line first), or nothing came in twice a landing's time.
             boolean refused = dashRefused && dashRefusedTick < now;
             if (!refused && now - dashTick <= dashTimeout()) {
+                if (now > dashTick) {
+                    turnAhead(client, player, plan.land(), dashLantern, dashTick);
+                }
                 return; // in flight
             }
             if (dashFeet != null) {
@@ -618,6 +660,7 @@ public final class AutoBeams {
             dashTick = -1L;
             return;
         }
+        boolean waiting = false;
         if (meleeClickTick >= 0) {
             LanternPair pair = activePair;
             boolean answered = pair == null || pair != meleePair || pair.stage != meleeStage
@@ -625,23 +668,34 @@ public final class AutoBeams {
             if (answered) {
                 LOGGER.info("[AutoPuzzles] Beams (melee): {} on {} answered {} tick(s) after it", meleeWasShot ? "shot" : "hit",
                         AutoPuzzleUtil.fmt(meleeTarget()), now - meleeClickTick);
+                landingHitWorks |= meleeOnLanding;
                 meleeClickTick = -1L;
                 meleeTries = 0;
-            } else if (now - meleeClickTick < (meleeWasShot ? SHOT_CONFIRM_TICKS : MELEE_CONFIRM_TICKS)) {
+            } else if (now - meleeClickTick < (meleeWasShot ? SHOT_CONFIRM_TICKS : MELEE_CONFIRM_TICKS)
+                    + com.killer560.hub.util.ServerLag.ticksSince(meleeLag)) {
                 LOGGER.debug("[AutoPuzzles] Beams (melee): waiting for the answer to the {} on {}, {} of {} tick(s)",
                         meleeWasShot ? "shot" : "hit", meleeTarget(), now - meleeClickTick,
                         meleeWasShot ? SHOT_CONFIRM_TICKS : MELEE_CONFIRM_TICKS);
-                return; // the server's answer is on its way
+                if (meleeWasShot) {
+                    return; // the arrow and the server's answer are on their way
+                }
+                waiting = true;
             } else {
                 BlockPos lantern = meleeTarget();
+                aheadPair = null;
+                if (meleeOnLanding && !landingHitWorks) {
+                    landingHitMissed = true;
+                    LOGGER.info("[AutoPuzzles] Beams (melee): a hit on its landing tick went unanswered - hits wait for the tick"
+                            + " after a landing from now on");
+                }
                 if (meleeFromPlan != null) {
                     dropPlan(lantern, meleeFromPlan);
                 } else if (meleeFrom != null) {
                     MELEE_FAILED.computeIfAbsent(lantern, k -> new java.util.HashSet<>()).add(meleeFrom);
                 }
                 meleeClickTick = -1L;
-                if (!meleeWasShot && meleeTries + 1 < MELEE_MAX_TRIES) {
-                    requestBack(lantern);
+                if (!meleeWasShot && !meleeMovedOn && meleeTries + 1 < MELEE_MAX_TRIES) {
+                    requestBack(lantern); // already on his way to the next one: the usual ways bring him back
                 }
                 if (++meleeTries >= MELEE_MAX_TRIES) {
                     LOGGER.info("[AutoPuzzles] Beams (melee): {} never answered {} tries - leaving its pair for another",
@@ -663,6 +717,18 @@ public final class AutoBeams {
             return;
         }
         BlockPos creeper = PuzzleCoords.real(15, 74, 15, cr);
+        if (waiting && meleeStage == 1 && aheadPair == null) {
+            aheadPair = MELEE_DONE.size() >= 6 ? null : pickMeleePair(client, player, pairs, creeper);
+            if (aheadPair == null) {
+                return; // nothing to go to before the answer
+            }
+            sayPair(client, player, aheadPair, creeper);
+        }
+        if (activePair == null && aheadPair != null) {
+            activePair = aheadPair; // the joined sound came: the pair he is already on his way to
+            aheadPair = null;
+            meleeTries = 0;
+        }
         if (activePair == null) {
             activePair = pickMeleePair(client, player, pairs, creeper);
             if (activePair == null) {
@@ -678,29 +744,33 @@ public final class AutoBeams {
                 return;
             }
             meleeTries = 0;
-            LOGGER.info("[AutoPuzzles] Beams (melee): next pair {} ({}) - {} ({})", AutoPuzzleUtil.fmt(activePair.first),
-                    wayFor(client, player, activePair.first, creeper), AutoPuzzleUtil.fmt(activePair.second),
-                    wayFor(client, player, activePair.second, creeper));
+            sayPair(client, player, activePair, creeper);
         }
-        LanternPair pair = activePair;
-        BlockPos lantern = pair.stage == 0 ? pair.first : pair.second;
-        if (AutoReposition.landedThisTick()) {
-            // The landing tick only gets ready: the body onto a point of the lantern he sees from where he will stand, so the
-            // hit next tick needs no turn of its own.
-            boolean turned = aimAtVisible(client, player, lantern, AutoPuzzleUtil.settledEye(player));
-            LOGGER.info("[AutoPuzzles] Beams (melee): warp landed at {} - {} for {} (tick {})", fmt(player.position()),
-                    turned ? "body turned onto it" : "no turn needed (or no visible point)", AutoPuzzleUtil.fmt(lantern),
-                    com.killer560.hub.util.SessionRecorderSink.tick());
-            return;
-        }
+        LanternPair pair = waiting && meleeStage == 1 ? aheadPair : activePair;
+        // While a first end's answer is on its way (the stage still 0) the next lantern is already the other end.
+        BlockPos lantern = pair.stage == 0 && !(waiting && meleeStage == 0) ? pair.first : pair.second;
         BlockPos standing = standingOn(client, player);
         java.util.Set<BlockPos> failed = MELEE_FAILED.getOrDefault(lantern, java.util.Set.of());
         Vec3 eye = player.getEyePosition();
         boolean inGeom = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, lantern) <= AutoPuzzleUtil.BLOCK_REACH_SQ
                 && visiblePoint(client, eye, lantern) != null;
-        boolean inReach = !player.isShiftKeyDown() && inGeom && (standing == null || !failed.contains(standing));
-        if (inReach) {
+        if (inGeom && (standing == null || !failed.contains(standing))) {
+            boolean landed = AutoReposition.landedThisTick() || dashLanded == now;
+            boolean sneaking = player.isShiftKeyDown();
+            if (sneaking || waiting || landed && landingHitMissed) {
+                // Ready for the hit, which goes standing (a sneak left held is let go of, only ever ours), after the last
+                // hit's answer: the body onto a point of it he sees from where he will stand.
+                AutoReposition.releaseSneak(client);
+                aimAtVisible(client, player, lantern, landed ? AutoPuzzleUtil.settledEye(player) : eye);
+                say("melee: in reach of " + AutoPuzzleUtil.fmt(lantern) + " - the hit waits for "
+                        + (waiting ? "the last one's answer" : sneaking ? "the sneak to be let go" : "the tick after the landing"));
+                return;
+            }
             hitNow(client, player, pair, lantern, standing, eye, now);
+            if (meleeClickTick == now && finalHitTick < 0) {
+                // On to the next lantern in the hit's own tick: the sneak and the look go out with it, the warp the tick after.
+                meleeTick(client, player, pairs, reposition, cr);
+            }
             return;
         }
         // A hit with no answer, after which he is in the air or out of reach, teleports him back in from where he is now:
@@ -708,12 +778,6 @@ public final class AutoBeams {
         // the spot logic below moves him instead, as before.
         boolean backFromHere = lantern.equals(meleeBack) && (!player.onGround() || !inGeom);
         Way way = backFromHere ? Way.AOTV : wayFor(client, player, lantern, creeper);
-        if (way != Way.SHOOT && player.isShiftKeyDown()) {
-            // A hit or a teleport goes standing: let go of a sneak an earlier warp or shot left held (only ever ours).
-            AutoReposition.releaseSneak(client);
-            say("melee: waiting one tick for the sneak to be let go");
-            return;
-        }
         if (!reposition && way != Way.SHOOT) {
             say("melee: " + AutoPuzzleUtil.fmt(lantern) + " is out of reach and Etherwarp Reposition is off");
             AutoPuzzleActivity.waitsForHim();
@@ -728,7 +792,8 @@ public final class AutoBeams {
                     return;
                 }
                 say("melee: warping to " + AutoPuzzleUtil.fmt(spot) + " for " + AutoPuzzleUtil.fmt(lantern));
-                if (REPOSITION.start(client, spot, false, false, false)) {
+                boolean hop = !meleeSpots(client, lantern).contains(spot);
+                if (warp(client, spot, hop, hop ? null : lantern)) {
                     meleeWarps++;
                     lastSaid = null;
                     LOGGER.info("[AutoPuzzles] Beams (melee): etherwarp {} onto {} for {} (stage {}, tick {})", meleeWarps,
@@ -741,14 +806,79 @@ public final class AutoBeams {
                 }
             }
             case AOTV -> aotvStep(client, player, lantern, now, backFromHere);
-            case SHOOT -> shootStep(client, player, pair, lantern, creeper, standing, reposition, now);
+            case SHOOT -> shootStep(client, player, pair, lantern, creeper, standing, reposition, now, waiting);
             case NONE -> {
+                if (waiting) {
+                    return; // judged again once the last hit is answered
+                }
                 LOGGER.info("[AutoPuzzles] Beams (melee): nothing reaches {} any more (stage {}) - leaving its pair",
                         AutoPuzzleUtil.fmt(lantern), pair.stage);
                 MELEE_SKIP.add(lantern);
                 activePair = null;
             }
         }
+    }
+
+    /** The visit's first warp follows the trip that brought him as one more hop of it: the sneak stays down and the landing's
+     *  settle does not hold its use. Never while a trip still runs (it may only be passing through). */
+    private static void openWarp(Minecraft client, AutoPuzzlesConfig cfg) {
+        long in = sinceVisit();
+        if (in > OPEN_WARP_TICKS) {
+            return;
+        }
+        REPOSITION.followsTrip = in < OPEN_WARP_TICKS && cfg.isEtherwarpReposition() && !BeamsSolverFeature.roomSolved()
+                && !com.killer560.hub.livemap.autoclear.ClearExecutor.isActive()
+                && !com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy();
+        if (in == 0) {
+            openSneak = REPOSITION.followsTrip;
+            if (openSneak) {
+                AutoReposition.holdSneak(client);
+            }
+        } else if (REPOSITION.isActive()) {
+            openSneak = false; // the warp's own from here on
+        } else if (openSneak && in == OPEN_WARP_TICKS) {
+            openSneak = false;
+            AutoReposition.releaseSneak(client); // nothing to warp to after all
+        }
+    }
+
+    private static final int OPEN_WARP_TICKS = 5;
+    /** The sneak was put down on entry and no warp has used it yet. */
+    private static boolean openSneak = false;
+
+    /** An etherwarp of melee's: with {@code hop} another warp follows it from the landing tick, the sneak kept; else the sneak is
+     *  let go of in flight and the body turned onto {@code hit} (null: a teleport goes from there, with its own look). */
+    private static boolean warp(Minecraft client, BlockPos spot, boolean hop, BlockPos hit) {
+        if (REPOSITION.isActive()) {
+            return false;
+        }
+        REPOSITION.keepSneak = hop;
+        REPOSITION.chain = true;
+        flightLantern = hit;
+        meleeMovedOn = true;
+        return REPOSITION.start(client, spot, false, false, false);
+    }
+
+    /** Once per use, from the tick after it: the body onto {@code lantern} as seen from the landing {@code feet}, so the hit can
+     *  go on the landing tick with a look the server has heard (a teleport keeps the client's look). */
+    private static void turnAhead(Minecraft client, LocalPlayer player, Vec3 feet, BlockPos lantern, long use) {
+        if (lantern == null || flightTurned == use) {
+            return;
+        }
+        flightTurned = use;
+        Vec3 eye = feet.add(0.0, AutoPuzzleUtil.EYE_STANDING, 0.0);
+        Vec3 point = visiblePoint(client, eye, lantern);
+        if (point != null) {
+            CAMERA.engage(player);
+            float[] dir = AutoPuzzleUtil.direction(eye, point);
+            AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
+        }
+    }
+
+    private static void sayPair(Minecraft client, LocalPlayer player, LanternPair pair, BlockPos creeper) {
+        LOGGER.info("[AutoPuzzles] Beams (melee): next pair {} ({}) - {} ({})", AutoPuzzleUtil.fmt(pair.first),
+                wayFor(client, player, pair.first, creeper), AutoPuzzleUtil.fmt(pair.second),
+                wayFor(client, player, pair.second, creeper));
     }
 
     /**
@@ -790,7 +920,8 @@ public final class AutoBeams {
             return;
         }
         CAMERA.engage(player); // before any turn, so the held view is where he was looking
-        if (aimAtVisible(client, player, lantern, eye)) {
+        // A turn now means the hit goes next tick, from where he will have settled by then.
+        if (aimAtVisible(client, player, lantern, AutoReposition.landedThisTick() ? AutoPuzzleUtil.settledEye(player) : eye)) {
             say("melee: turning onto " + AutoPuzzleUtil.fmt(lantern) + " - the hit goes next tick");
             return; // the body turned onto a point of it he sees; the hit goes next tick, on that reported look
         }
@@ -804,15 +935,18 @@ public final class AutoBeams {
         meleeStage = pair.stage;
         meleeFrom = standing;
         meleeWasShot = false;
+        meleeLag = com.killer560.hub.util.ServerLag.mark();
+        meleeOnLanding = AutoReposition.landedThisTick() || dashLanded == now;
+        meleeMovedOn = false;
         meleeFromPlan = standing == null ? airPlan : null;
         meleeBack = null;
         meleeHits++;
         lastSaid = null;
-        LOGGER.info("[AutoPuzzles] Beams (melee): hit {} (pair stage {}) from {}, eye to box {}{}, holding {}, hit {}, try {}"
+        LOGGER.info("[AutoPuzzles] Beams (melee): hit {} (pair stage {}) from {}, eye to box {}{}{}, holding {}, hit {}, try {}"
                         + " (tick {})", AutoPuzzleUtil.fmt(lantern),
                 pair.stage, standing == null ? "the air at " + fmt(player.position()) : AutoPuzzleUtil.fmt(standing),
                 String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(eye,
-                        lantern))), meleeFromPlan != null ? " via aotv" : "",
+                        lantern))), meleeFromPlan != null ? " via aotv" : "", meleeOnLanding ? " on its landing tick" : "",
                 player.getMainHandItem().getHoverName().getString(), meleeHits, meleeTries + 1,
                 com.killer560.hub.util.SessionRecorderSink.tick());
         airPlan = null;
@@ -893,7 +1027,8 @@ public final class AutoBeams {
                 return;
             }
             say("melee: warping to " + AutoPuzzleUtil.fmt(spot) + " to AOTV up to " + AutoPuzzleUtil.fmt(lantern));
-            if (REPOSITION.start(client, spot, false, false, false)) {
+            BlockPos to = spot;
+            if (warp(client, spot, plans.stream().noneMatch(p -> to.equals(p.from())), null)) {
                 meleeWarps++;
                 lastSaid = null;
                 LOGGER.info("[AutoPuzzles] Beams (melee): etherwarp {} onto {} to AOTV from ({} plan(s), tick {})", meleeWarps,
@@ -902,6 +1037,14 @@ public final class AutoBeams {
                 held("aotvwarp" + spot, "etherwarp onto AOTV spot " + AutoPuzzleUtil.fmt(spot) + " refused to start");
             }
             return;
+        }
+        if (player.isShiftKeyDown()) {
+            AutoReposition.releaseSneak(client); // the teleport goes standing; the sneak is only ever ours
+            say("melee: waiting one tick for the sneak to be let go");
+            return;
+        }
+        if (meleeClickTick == now) {
+            return; // the last hit's own tick: a use after a dig in one tick is GrimAC PacketOrderI
         }
         if (!AutoPuzzleUtil.isAotv(player.getMainHandItem())) {
             AutoPuzzleUtil.swapTo(client, player, AutoPuzzleUtil::isAotv);
@@ -931,6 +1074,7 @@ public final class AutoBeams {
         dashFeet = player.position();
         dashPlan = new AotvPlan(plan.from(), plan.yaw(), plan.pitch(), land);
         dashLantern = lantern;
+        meleeMovedOn = true;
         meleeDashes++;
         lastSaid = null;
         LOGGER.info("[AutoPuzzles] Beams (melee): AOTV teleport toward {} from {} (yaw {} pitch {}), landing planned at {},"
@@ -948,7 +1092,7 @@ public final class AutoBeams {
      * a line ({@link #shootSpots}), warped to with the sneak kept and the bow back in hand, as Shoot mode's reposition does.
      */
     private static void shootStep(Minecraft client, LocalPlayer player, LanternPair pair, BlockPos lantern, BlockPos creeper,
-                                  BlockPos standing, boolean reposition, long now) {
+                                  BlockPos standing, boolean reposition, long now, boolean waiting) {
         Vec3 eye = player.getEyePosition();
         float[] dir = clearShot(client, player, eye, lantern, creeper);
         if (dir == null) {
@@ -976,7 +1120,10 @@ public final class AutoBeams {
                 return;
             }
             say("melee: warping to " + AutoPuzzleUtil.fmt(spot) + " to shoot " + AutoPuzzleUtil.fmt(lantern));
+            flightLantern = null;
+            REPOSITION.keepSneak = true; // a shot goes sneaking
             if (REPOSITION.start(client, spot, true, false, false)) {
+                meleeMovedOn = true;
                 meleeWarps++;
                 lastSaid = null;
                 LOGGER.info("[AutoPuzzles] Beams (melee): etherwarp {} onto {} to shoot {} (tick {})", meleeWarps,
@@ -987,6 +1134,9 @@ public final class AutoBeams {
                 MELEE_FAILED.computeIfAbsent(lantern, k -> new java.util.HashSet<>()).add(spot);
             }
             return;
+        }
+        if (waiting) {
+            return; // the shot itself waits for the last hit's answer
         }
         AutoPuzzleUtil.BowState bow = AutoPuzzleUtil.holdShortbow(client, player);
         if (bow == AutoPuzzleUtil.BowState.NONE) {
@@ -1010,6 +1160,9 @@ public final class AutoBeams {
         meleeStage = pair.stage;
         meleeFrom = standing;
         meleeWasShot = true;
+        meleeLag = com.killer560.hub.util.ServerLag.mark();
+        meleeOnLanding = false;
+        meleeMovedOn = false;
         meleeFromPlan = null;
         meleeShots++;
         lastSaid = null;
@@ -1299,6 +1452,9 @@ public final class AutoBeams {
             for (BlockPos[] p : pairs) {
                 // Both still SEA LANTERNS: a pair just joined turns to prismarine a tick or more before the solver's list
                 // drops it, and picking it again in between hit a finished lantern and read the prismarine as an answer.
+                if (activePair != null && (p[0].equals(activePair.first) || p[0].equals(activePair.second))) {
+                    continue; // its joining hit is on its way
+                }
                 if (MELEE_SKIP.contains(p[0]) || MELEE_SKIP.contains(p[1]) || MELEE_DONE.contains(p[0])
                         || MELEE_DONE.contains(p[1])
                         || !client.level.getBlockState(p[0]).is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
@@ -1663,6 +1819,13 @@ public final class AutoBeams {
         finalHitTick = -1L;
         meleeClickTick = -1L;
         meleePair = null;
+        aheadPair = null;
+        flightLantern = null;
+        flightTurned = -1L;
+        dashLanded = -1L;
+        openSneak = false;
+        meleeOnLanding = false;
+        meleeMovedOn = false;
         meleeStage = -1;
         meleeFrom = null;
         meleeTries = 0;

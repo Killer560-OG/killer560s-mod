@@ -28,6 +28,10 @@ final class AutoReposition {
     private Stage stage = Stage.IDLE;
     /** What follows the landing is done sneaking (another warp, a shot): the sneak stays down through it. */
     boolean keepSneak;
+    /** The caller's next warp may go in the landing tick itself, as Auto Clear's hops do (Beams' melee). */
+    boolean chain;
+    /** The next use follows the landing of the trip that brought him, as one more hop: no teleport settle for it. */
+    boolean followsTrip;
     private BlockPos spot;
     private boolean bow;
     private boolean awaitStand;
@@ -112,6 +116,16 @@ final class AutoReposition {
         return stage == Stage.AWAIT_ARRIVE;
     }
 
+    /** The use of the warp in flight went out before {@code now}: from then on the body may turn to what the landing needs
+     *  (in the use's own tick the movement packet must still report the use's look). -1: nothing in flight, or only just. */
+    long flownSince(long now) {
+        return stage == Stage.AWAIT_ARRIVE && useTick < now ? useTick : -1L;
+    }
+
+    BlockPos spot() {
+        return spot;
+    }
+
     boolean isActive() {
         return stage != Stage.IDLE;
     }
@@ -169,7 +183,7 @@ final class AutoReposition {
         startAim = null;
         if (nextTick) {
             boolean sneaking = client.options.keyShift.isDown() && player.isShiftKeyDown();
-            if (sneaking && !landedThisTick() && !(awaitStand && AutoPuzzleUtil.isMoving(player))) {
+            if (sneaking && (chain || !landedThisTick()) && !(awaitStand && AutoPuzzleUtil.isMoving(player))) {
                 // The sneak is down and the server has heard it (a bow puzzle keeps it held from warp to warp): nothing
                 // to wait for, so the use goes now, its look in the use packet as every puzzle shot's is
                 // (AutoPuzzleUtil.useItemRotated, which also turns first on its own when a block click is unpaired).
@@ -280,6 +294,9 @@ final class AutoReposition {
                     }
                 }
                 camera.engage(player); // before the aim turns him, so the held view is where he was looking
+                if (followsTrip) {
+                    com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 0);
+                }
                 if (!AutoPuzzleUtil.useItemRotated(client, player, dir[0], dir[1])) {
                     return; // gate held this tick back - stay in USE and warp on a later tick
                 }
