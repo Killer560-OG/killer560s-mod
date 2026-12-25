@@ -999,7 +999,7 @@ final class Autopilot {
     private static int pickupsAtClear;
 
     private static boolean keyStandShows(Minecraft client) {
-        for (DungeonKeys.Dropped k : DungeonKeys.dropped(client)) {
+        for (DungeonKeys.Dropped k : DungeonKeys.known(client)) {
             if (!keyGivenUp(k.id())) {
                 return true;
             }
@@ -1235,7 +1235,7 @@ final class Autopilot {
         DungeonKeys.Dropped best = null;
         double bestD = Double.MAX_VALUE;
         Minecraft client = Minecraft.getInstance();
-        for (DungeonKeys.Dropped k : DungeonKeys.dropped(client)) {
+        for (DungeonKeys.Dropped k : DungeonKeys.known(client)) {
             if (k.blood() != blood || keysGivenUp.contains(k.id())) {
                 continue;
             }
@@ -1757,7 +1757,7 @@ final class Autopilot {
         // Keys on the ground (killer560, 2026-10-06: "add in key logic"). Keys are the team's, so any key picked up opens
         // the next door of its kind for everyone. Worth two rooms while the team has none of that kind (it is what stands
         // between it and the rooms behind a door), half a room as a spare; the trip is a warp onto the nearest block.
-        lyingKeys = DungeonKeys.dropped(Minecraft.getInstance());
+        lyingKeys = DungeonKeys.known(Minecraft.getInstance());
         Minecraft client = Minecraft.getInstance();
         boolean bloodCounts = bloodInPlan(AutoSecretConfig.getInstance().getMode(), AutoSecretConfig.getInstance().isBloodRushOn());
         for (DungeonKeys.Dropped k : lyingKeys) {

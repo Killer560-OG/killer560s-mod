@@ -27,7 +27,8 @@
      "Dungeons Autopilot is ready to warp the moment a puzzle, the Quiz or a walk between two warps is done: the sneak its next trip needs goes down with the last click instead of after it.",
      "Custom Commands: /f7, /m7 and the other floor and Kuudra commands work right after you switch profiles, instead of only after the next server change.",
      "Automatic etherwarps are no longer ignored by Hypixel when you were last looking at an NPC, such as after the Three Weirdos chest or next to Mort.",
-     "Auto Quiz: when it does not know the answer it now guesses one, never guesses again one Oruo called wrong, and remembers a guess he calls right."
+     "Auto Quiz: when it does not know the answer it now guesses one, never guesses again one Oruo called wrong, and remembers a guess he calls right.",
+     "Auto Clear and the Autopilot no longer stop a Blood Rush while a key is there: a key trip that ends short stands somewhere else on the next try, and a key seen lying is still fetched after it has left view."
     ]
    }
   ]

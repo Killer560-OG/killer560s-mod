@@ -360,6 +360,13 @@ public final class DungeonLayout {
         }
     }
 
+    /** The cell of the room tile a world position is in, clamped to the grid. */
+    public static int tileCell(double x, double z) {
+        int ix = Math.max(0, Math.min(5, (int) Math.round((x - 0.5 - LiveMapFeature.START_X) / 32.0)));
+        int iz = Math.max(0, Math.min(5, (int) Math.round((z - 0.5 - LiveMapFeature.START_Z) / 32.0)));
+        return iz * 2 * GRID + ix * 2;
+    }
+
     /** The reference {@code ScanUtils.getRoomFromPos}: clamped grid tile under a world position, or -1. */
     public int roomAtWorld(double x, double z) {
         // Math.floor, not a cast: (int) truncates toward zero, and the grid is anchored at -185, so the last block of each
@@ -368,9 +375,10 @@ public final class DungeonLayout {
         // tile that IS a room answers.
         double fx = (x - 0.5 - LiveMapFeature.START_X) / 32.0;
         double fz = (z - 0.5 - LiveMapFeature.START_Z) / 32.0;
-        int ix = Math.max(0, Math.min(5, (int) Math.round(fx)));
-        int iz = Math.max(0, Math.min(5, (int) Math.round(fz)));
-        int room = roomOf[iz * 2 * GRID + ix * 2];
+        int cell = tileCell(x, z);
+        int ix = cell % GRID / 2;
+        int iz = cell / GRID / 2;
+        int room = roomOf[cell];
         if (room >= 0) {
             return room;
         }

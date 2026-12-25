@@ -2,6 +2,7 @@ package com.killer560.hub.doorkeys;
 
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -9,7 +10,9 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -61,6 +64,27 @@ public final class DungeonKeys {
 
     public static void register() {
         ChatObserver.subscribe(m -> onChat(ChatObserver.strip(m)));
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+            var player = Minecraft.getInstance().player;
+            Dropped key = player == null ? null : keyOf(entity);
+            if (key != null && flatDistance(player, key) > SURELY_IN_VIEW) {
+                LEFT_VIEW.put(key.id(), key);
+            }
+        });
+    }
+
+    /** Keys whose stand left the client's view far off: still lying there. Forgotten on a pickup line of their kind, a new
+     *  run, or once he is back near the spot. */
+    private static final Map<Integer, Dropped> LEFT_VIEW = new HashMap<>();
+    /** Flat blocks within which a stand that is there is always shown (vanilla's least view distance is 32). */
+    private static final double SURELY_IN_VIEW = 24.0;
+
+    private static double flatDistance(Entity from, Dropped key) {
+        return Math.hypot(from.getX() - key.x(), from.getZ() - key.z());
+    }
+
+    private static void forget(boolean blood) {
+        LEFT_VIEW.values().removeIf(k -> k.blood() == blood);
     }
 
     static void onChat(String raw) {
@@ -79,11 +103,13 @@ public final class DungeonKeys {
             countOwn(msg);
             lastPickupLine = msg;
             witherAhead(1);
+            forget(false);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
             // May come beside the "has obtained" line: never more than one key from it.
             chatWither = Math.max(chatWither, 1);
             pickups++;
             lastPickupLine = msg;
+            forget(false);
         } else if (WITHER_DOOR_OPENED.matcher(msg).matches()) {
             chatWither = Math.max(0, chatWither - 1);
             witherAhead(-1);
@@ -95,6 +121,7 @@ public final class DungeonKeys {
             }
             lastPickupLine = msg;
             bloodAhead(1);
+            forget(true);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
             chatBlood = false;
             bloodDoorOpened = true;
@@ -162,6 +189,7 @@ public final class DungeonKeys {
             witherDelta = 0;
             bloodNow = -1;
             bloodDoorOpened = false;
+            LEFT_VIEW.clear();
         }
     }
 
@@ -230,15 +258,40 @@ public final class DungeonKeys {
             return out;
         }
         for (Entity entity : client.level.entitiesForRendering()) {
-            // A key stand's name is a custom name; an unnamed stand is turned away before its name String is built.
-            if (!(entity instanceof ArmorStand) || entity.isRemoved() || !entity.hasCustomName()) {
-                continue;
-            }
-            String name = ChatFormatting.stripFormatting(entity.getName().getString());
-            if ("Wither Key".equals(name) || "Blood Key".equals(name)) {
-                out.add(new Dropped(entity.getId(), entity.getX(), entity.getY(), entity.getZ(), "Blood Key".equals(name)));
+            Dropped key = entity.isRemoved() ? null : keyOf(entity);
+            if (key != null) {
+                out.add(key);
             }
         }
         return out;
+    }
+
+    /**
+     * {@link #dropped} plus the keys seen lying that have since left the client's view: what a trip can be planned to (a
+     * Blood Rush said "none left to get" about a key 110 blocks behind him). Those have no entity to read. Client thread.
+     */
+    public static List<Dropped> known(Minecraft client) {
+        List<Dropped> out = dropped(client);
+        sync();
+        if (client == null || client.player == null || LEFT_VIEW.isEmpty()) {
+            return out;
+        }
+        for (Dropped seen : out) {
+            LEFT_VIEW.remove(seen.id());
+        }
+        LEFT_VIEW.values().removeIf(k -> flatDistance(client.player, k) <= SURELY_IN_VIEW);
+        out.addAll(LEFT_VIEW.values());
+        return out;
+    }
+
+    private static Dropped keyOf(Entity entity) {
+        // A key stand's name is a custom name; an unnamed stand is turned away before its name String is built.
+        if (!(entity instanceof ArmorStand) || !entity.hasCustomName()) {
+            return null;
+        }
+        String name = ChatFormatting.stripFormatting(entity.getName().getString());
+        boolean blood = "Blood Key".equals(name);
+        return blood || "Wither Key".equals(name)
+                ? new Dropped(entity.getId(), entity.getX(), entity.getY(), entity.getZ(), blood) : null;
     }
 }

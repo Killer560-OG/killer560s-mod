@@ -409,6 +409,7 @@ public final class AutoSecretFeature {
         lastDoorSaid = null;
         witherKeyGone = null;
         keyGoneSaid = false;
+        keyStandsFailed.clear();
         blockedSecrets = null;
         level = client.level;
         seenPositionPackets = ClearExecutor.positionPackets();
@@ -3973,6 +3974,21 @@ public final class AutoSecretFeature {
         note(ModChat.text("Picking up the "), ModChat.value(k.blood() ? "Blood Key" : "Wither Key"), ModChat.dim(" - " + why));
         BlockPos at = BlockPos.containing(k.x(), k.y(), k.z());
         net.minecraft.world.phys.Vec3 keyPos = new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z());
+        if (client.level != null && !client.level.isLoaded(at)) {
+            // A key remembered from far off: nothing of its room is there to stand on. Into the room, then planned again.
+            DungeonLayout layout = DungeonLayout.capture();
+            keyTarget = null;
+            trip = Trip.EXPLORE;
+            AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+            ClearExecutor.setExternalOwner(true);
+            if (!AutoClearUtils.pathToRoom(layout, layout.roomAtWorld(k.x(), k.z()), DungeonLayout.tileCell(k.x(), k.z()), 0)) {
+                ClearExecutor.setExternalOwner(false);
+                tripFailed("the map would not path to the key's room");
+                return;
+            }
+            beginTravel(Trip.EXPLORE);
+            return;
+        }
         double d = client.player == null ? 99 : client.player.position().distanceTo(keyPos);
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         double range = cfg.keyPickupRange();
@@ -3985,7 +4001,8 @@ public final class AutoSecretFeature {
             beginKeyWait();
             return;
         }
-        keyGoal = standWithin(keyPos, reach, client.player.position());
+        keyGoal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, client.player.position(),
+                keyStandsFailed);
         if (keyGoal == null) {
             keyGoal = com.killer560.hub.livemap.autoclear.TeleportUtils.nearestEtherwarpable(at);
         }
@@ -4010,8 +4027,24 @@ public final class AutoSecretFeature {
     /** Stay this far inside the pickup range: the landing is a block, the range a measurement of feet. */
     private static final double KEY_RANGE_MARGIN = com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN;
 
-    private static BlockPos standWithin(net.minecraft.world.phys.Vec3 key, double reach, net.minecraft.world.phys.Vec3 from) {
-        return com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(key, reach, from);
+    /** Stands a key was not reached or taken from: the next try goes to another one (Auto Clear's keyStandsFailed). */
+    private static final Set<BlockPos> keyStandsFailed = new HashSet<>();
+
+    private static void keyMissed() {
+        if (keyGoal != null) {
+            keyStandsFailed.add(keyGoal.immutable());
+        }
+        // The planner calls him "already there" for a stand it cannot land on within five blocks each way of him. Still
+        // out of reach of the key after a try, so none of those is asked for again.
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.position().distanceTo(new net.minecraft.world.phys.Vec3(keyTarget.x(), keyTarget.y(),
+                keyTarget.z())) > AutoSecretConfig.getInstance().keyPickupRange()) {
+            BlockPos under = player.blockPosition().below();
+            BlockPos.betweenClosed(under.offset(-5, -5, -5), under.offset(5, 5, 5))
+                    .forEach(near -> keyStandsFailed.add(near.immutable()));
+        }
+        Autopilot.keyNotTaken(keyTarget.id());
+        keyTarget = null;
     }
 
     private static void beginKeyWait() {
@@ -4024,8 +4057,7 @@ public final class AutoSecretFeature {
                     + " away - not picked up from here", KEY_WAIT_TICKS, keyLastDist));
             say(ModChat.bad("The key was not picked up"), ModChat.dim(String.format(java.util.Locale.US,
                     " from %.1f blocks - trying something else", keyLastDist)));
-            Autopilot.keyNotTaken(keyTarget.id());
-            keyTarget = null;
+            keyMissed();
             stepOver();
         }
     }
@@ -4808,7 +4840,7 @@ public final class AutoSecretFeature {
                 || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0) {
             return null;
         }
-        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
             if (!k.blood() && !Autopilot.keyGivenUp(k.id())) {
                 return null;
             }
@@ -4846,7 +4878,7 @@ public final class AutoSecretFeature {
                                                                                 Map<Integer, Integer> dist) {
         com.killer560.hub.doorkeys.DungeonKeys.Dropped best = null;
         double bestD = Double.MAX_VALUE;
-        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
             if (k.blood() || Autopilot.keyGivenUp(k.id())) {
                 continue;
             }
@@ -5556,8 +5588,7 @@ public final class AutoSecretFeature {
             Autopilot.noteFailed();
         }
         if (trip == Trip.KEY && keyTarget != null) {
-            Autopilot.keyNotTaken(keyTarget.id());
-            keyTarget = null;
+            keyMissed();
         }
         if (trip == Trip.WALK_NODE) {
             secreted.add(target);   // the route is left where its walk began, as before the warp was tried
