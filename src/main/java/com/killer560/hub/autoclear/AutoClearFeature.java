@@ -123,6 +123,7 @@ public final class AutoClearFeature {
     private static int mobTicks = 0;
     private static int noMobTicks = 0;
     private static int pathFailures = 0;
+    private static String noChainTrip = null;
     /** Failed trips not counted because the floor graph was still warming, since the run started or a give-up. */
     private static int coldFails = 0;
     private static long coldWaitUntil = Long.MIN_VALUE;
@@ -956,6 +957,7 @@ public final class AutoClearFeature {
         mobTicks = 0;
         noMobTicks = 0;
         pathFailures = 0;
+        noChainTrip = null;
         coldFails = 0;
         coldWaitUntil = Long.MIN_VALUE;
         blockedDoor = -1;
@@ -1560,7 +1562,14 @@ public final class AutoClearFeature {
         if (travelStarted && failed) {
             pathFailures++;
             LOGGER.info("[AutoClear] trip {} failed ({} of {})", action, pathFailures, MAX_PATH_FAILURES);
-            if (pathFailures >= MAX_PATH_FAILURES) {
+            // The same room trip from the same block, twice with nothing found: nothing changes between two ticks.
+            String refusal = ClearExecutor.lastFailReason();
+            String asked = doorTarget < 0 && roomName != null && action.startsWith("etherwarp to ")
+                    && (refusal == null || EtherwarpPathfinder.NO_CHAIN.equals(refusal))
+                    ? action + player.blockPosition() : null;
+            boolean again = asked != null && asked.equals(noChainTrip);
+            noChainTrip = asked;
+            if (again || pathFailures >= MAX_PATH_FAILURES) {
                 giveUpTrip("no etherwarp path (" + pathFailures + " tries)");
                 travelStarted = false;
                 return false;

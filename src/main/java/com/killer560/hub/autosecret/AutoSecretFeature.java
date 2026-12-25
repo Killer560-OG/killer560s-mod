@@ -374,6 +374,8 @@ public final class AutoSecretFeature {
         keysSeenAtDoor.clear();
         puzzlesDone.clear();
         clearsDone.clear();
+        clearsGivenUp.clear();
+        clearsToReopen.clear();
         tripFailures.clear();
         doorSealed.clear();
         PocketBreakOut.reset();
@@ -1395,6 +1397,14 @@ public final class AutoSecretFeature {
             // really stands; the room graph only needs the room he was in a moment ago.
             here = roomIdOf(layout, lastRoomName);
         }
+        // A clear given up on is open again once he stands somewhere else.
+        clearsToReopen.entrySet().removeIf(e -> {
+            if (e.getValue().equals(lastRoomName) || e.getKey().equals(lastRoomName) || !clearsDone.remove(e.getKey())) {
+                return false;
+            }
+            LOGGER.info("[AutoSecret] {}: open again after Auto Clear gave it up", e.getKey());
+            return true;
+        });
         if (here >= 0 && layout.entry(here) != null && "TRAP".equalsIgnoreCase(layout.entry(here).type)) {
             // killer560 (docs/SIM.md "Trap rooms take your abilities"): no etherwarp, teleport or ability works in a trap
             // room, so no trip can start here - waiting would be forever. His trap routes are meant to end outside it.
@@ -3991,6 +4001,10 @@ public final class AutoSecretFeature {
         goClear(layout, r, dist, pilot ? "autopilot: " : "Blood First: ");
     }
 
+    /** Rooms Auto Clear gave up on this run (one more try each), and those still waiting for it: room to where he stood. */
+    private static final Set<String> clearsGivenUp = new HashSet<>();
+    private static final Map<String, String> clearsToReopen = new HashMap<>();
+
     /** The room Auto Clear was handed from afar, the trip there its own (null none): no way there is a failed trip. */
     private static String clearFromAfar;
 
@@ -5931,11 +5945,17 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] Auto Clear gave up on {}: {}", room, why);
                 boolean afar = room.equals(clearFromAfar);
                 clearFromAfar = null;
-                if (afar && why != null && why.startsWith(NO_PATH) && DungeonLayout.capture().currentRoom() != targetRoomId) {
+                // Never got into the room: a failed trip (tried again from elsewhere), not a room that is done with.
+                if ((afar || room.equals(target)) && why != null && why.startsWith(NO_PATH)
+                        && DungeonLayout.capture().currentRoom() != targetRoomId) {
+                    trip = Trip.CLEAR;
                     tripFailed(NO_PATH);   // as the map trip it stands for: the way out of here, then the room again
                     return;
                 }
                 say(ModChat.bad("Auto Clear gave up on "), ModChat.value(room), ModChat.dim(": " + why));
+                if (clearsGivenUp.add(room)) {
+                    clearsToReopen.put(room, String.valueOf(lastRoomName));
+                }
                 setPhase(Phase.SETTLE);
             }
         }));

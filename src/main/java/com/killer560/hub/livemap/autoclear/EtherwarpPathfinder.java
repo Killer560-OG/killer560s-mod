@@ -532,6 +532,8 @@ public final class EtherwarpPathfinder {
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
     /** {@link #lastRefusal} for a plan that could only end near the goal, on a block nothing warps out of. */
+    /** {@link #lastRefusal} when the search itself says nothing leads there from where he stands. */
+    public static final String NO_CHAIN = "no chain of warps from where you stand reaches it";
     public static final String NEAR_SEALED = "the nearest landing has no way out";
 
     /** Goals whose own route digs, booms or uses its way out of a pocket (a route's start node): not refused for having no way out. */
@@ -708,7 +710,7 @@ public final class EtherwarpPathfinder {
             // room search above already asked every landing of his and the goal's rooms.
             LOGGER.info("[Path] no way to {} {} from here on the floor graph ({} ms) - not trying room by room", kind,
                     to, ms(end - t0));
-            lastRefusal = "no chain of warps from where you stand reaches it";
+            lastRefusal = NO_CHAIN;
             return null;
         }
         if (path == null) {
@@ -1515,7 +1517,7 @@ public final class EtherwarpPathfinder {
                 LOGGER.info("[Path] No single-room path from {} to {} (startRoom {}, goalRoom {}) - the"
                         + " warp search found nothing within {} blocks a hop.", BlockPos.containing(from), to,
                         startRoom, goalRoom, dist);
-                lastRefusal = "no chain of warps from where you stand reaches it";
+                lastRefusal = NO_CHAIN;
             }
             return direct;
         }

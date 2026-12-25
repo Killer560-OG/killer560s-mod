@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Dungeons Autopilot no longer goes back to a Quiz whose question it has no answer for; the Quiz counts again once you answer it"
+     "Dungeons Autopilot no longer goes back to a Quiz whose question it has no answer for; the Quiz counts again once you answer it",
+     "Dungeons Autopilot: a room whose clear gave up is no longer written off for the run, it is tried again from elsewhere, and Auto Clear does not send the same refused trip four times in a second"
     ]
    }
   ]
