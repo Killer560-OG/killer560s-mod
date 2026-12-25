@@ -547,6 +547,32 @@ public final class AutoClearFeature {
     }
 
     /**
+     * The block way-out checks search back to: the one under him, or, when that is no landing (a skull, flower pot or ladder
+     * in his feet block), the nearest one he can warp onto. No search can end on a block that is no landing, and every
+     * stand then counted as having a way out.
+     */
+    private static BlockPos anchorAt(LocalPlayer player) {
+        BlockPos below = BlockPos.containing(player.position()).below();
+        if (TeleportUtils.etherwarpable(below)) {
+            return below;
+        }
+        Vec3 eye = player.position().add(0, TeleportUtils.eyeHeight(true), 0);
+        java.util.List<BlockPos> near = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(below.offset(-3, -2, -3), below.offset(3, 1, 3))) {
+            if (TeleportUtils.etherwarpable(p)) {
+                near.add(p.immutable());
+            }
+        }
+        near.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(below)));
+        for (BlockPos p : near) {
+            if (TeleportUtils.getEtherwarpDirection(eye, p, ClearExecutor.hopRange() + 1.0) != null) {
+                return p;
+            }
+        }
+        return below;
+    }
+
+    /**
      * Whether a trip onto {@code stand} would leave him where nothing leads back to the block he stands on now: no direct
      * etherwarp back, no walk back, and the one-room warp search runs out of landings before it finds a chain back
      * (acquizlate3-1123: the Dragon room's pocket at -63,-22,-175, closed by barrier blocks and walls with a one-block slit
@@ -563,7 +589,7 @@ public final class AutoClearFeature {
         // Back to the block this room's clear first judged from, not to where he stands now: a block already inside a
         // pocket has a walk back to the pocket itself (11-23: a near landing on -53,-23,-176, then -63,-23,-174 passed).
         if (exitAnchor == null) {
-            exitAnchor = BlockPos.containing(player.position()).below();
+            exitAnchor = anchorAt(player);
         }
         BlockPos from = exitAnchor;
         if (from.distManhattan(stand) <= 2) {

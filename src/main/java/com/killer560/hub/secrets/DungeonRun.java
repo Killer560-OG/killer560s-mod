@@ -91,6 +91,11 @@ public final class DungeonRun {
         return resumed && liveLevel != null && Minecraft.getInstance().level == liveLevel;
     }
 
+    /** This world's run has begun by its sidebar clock (it may be over), or this world may be the rejoin of one that had ({@link #holding}). */
+    public static boolean underway() {
+        return elapsedS > 0 && (holding() || liveLevel != null && Minecraft.getInstance().level == liveLevel);
+    }
+
     /** Bumped when a held run is dropped (another run, or it never came back): per-run state kept for it goes then. */
     public static int generation() {
         return generation;

@@ -60,7 +60,7 @@ import com.killer560.hub.compat.McCompat;
  * "You have proven yourself" for blood-done, other mods' party announcements), a baby {@link Zombie} dying on F6/F7 outside the boss (mimic, polled from the tick loop like
  * {@code DungeonInfoFeature}), the boss room (per-floor coordinates or {@link LiveMapFeature#isInBoss}, latched) and Paul (EZPZ +10) from Hypixel's keyless election endpoint,
  * falling back to {@link ScoreboardExtraData}'s cache. The math lives in {@link ScoreCalculator}.
- * Everything here only runs while the master toggle is on and {@link DungeonState#isInDungeon()}; state resets on a new dungeon world.
+ * Everything here only runs while the master toggle is on and {@link DungeonState#isInDungeon()}; state resets on a new run, tracked or not.
  */
 public final class ScoreCalculatorFeature {
 
@@ -118,11 +118,6 @@ public final class ScoreCalculatorFeature {
     private static int puzzlesCompleted = 0;
     private static int puzzlesFailed = 0;
     private static int secondsElapsed = -1;
-
-    /** The sidebar's Time Elapsed in seconds (-1 before a run shows one). */
-    public static int secondsElapsed() {
-        return secondsElapsed;
-    }
     private static boolean tabDataSeen = false;
     private static boolean expectingBloodUpdate = false;
     private static boolean bloodDone = false;
@@ -194,12 +189,16 @@ public final class ScoreCalculatorFeature {
     }
 
     private static void tick(Minecraft client) {
-        ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
-        if (!estimateWanted() || client.level == null || client.player == null || !DungeonState.isInDungeon()) return;
+        // Before the gate: with the estimate switched off other features still read these values, and would read the last run's.
         if (RUN.newRun(client.level)) {
             resetRun();
         }
-        runTicks++;
+        ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
+        if (!estimateWanted() || client.level == null || client.player == null || !DungeonState.isInDungeon()) return;
+        if (runTicks++ == 0) {
+            runStartMs = System.currentTimeMillis();
+            LOGGER.info("[ScoreCalc] New dungeon run tracked (floor={})", DungeonState.getFloor());
+        }
         try {
             if (!inBoss) {
                 updateBoss(client);
@@ -223,7 +222,6 @@ public final class ScoreCalculatorFeature {
     }
 
     private static void resetRun() {
-        runStartMs = System.currentTimeMillis();
         runTicks = 0;
         pollCounter = 0;
         secretsPercent = 0;
@@ -253,7 +251,6 @@ public final class ScoreCalculatorFeature {
         puzzleStates = Map.of();
         chatDone.clear();
         blazeFailed = false;
-        LOGGER.info("[ScoreCalc] New dungeon run tracked (floor={})", DungeonState.getFloor());
     }
 
     /** Per-floor "past the room grid" boss coordinates, latched for the run. */

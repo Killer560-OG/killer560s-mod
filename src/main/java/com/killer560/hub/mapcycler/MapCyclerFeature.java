@@ -12,6 +12,7 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.macrostop.MacroStop;
 import com.killer560.hub.modules.Modules;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
+import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ChatObserver;
@@ -164,8 +165,7 @@ public final class MapCyclerFeature {
         if (running || !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
-        stale = DungeonState.isInDungeon() && (runBegun || DungeonState.isBossPhaseActive()
-                || ScoreCalculatorFeature.secondsElapsed() > 0);
+        stale = DungeonState.isInDungeon() && (runBegun || DungeonState.isBossPhaseActive() || DungeonRun.underway());
         running = true;
         phase = Phase.WAITING;
         rerolls = 0;
@@ -328,7 +328,7 @@ public final class MapCyclerFeature {
     private static void autoEnable(Minecraft client, MapCyclerConfig cfg) {
         if (running || !cfg.isAutoEnable() || client.level == null || client.level == handledLevel
                 || !DungeonState.isInDungeon() || DungeonState.isRoomSim() || DungeonState.isBossPhaseActive()
-                || runBegun || ScoreCalculatorFeature.secondsElapsed() > 0 || MacroStop.emergencyHeld() || !entrance()) {
+                || runBegun || DungeonRun.underway() || MacroStop.emergencyHeld() || !entrance()) {
             return;
         }
         LOGGER.info("[MapCycler] Auto Enable On Entering A Run: switching on");

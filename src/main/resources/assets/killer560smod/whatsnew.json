@@ -60,7 +60,9 @@
      "Custom builds now stay up to date the way the website describes.",
      "Auto Boulder works with the Autostep Talisman on: it stops right in front of the block at the chest instead of being lifted onto it and giving the room up, and steps back down if it is lifted anyway; the chest is taken sooner; at high speed the button mode no longer slides off the stairs or stops at a button just out of reach",
      "Secret Aura clicks sooner while Auto Routes or Dungeons Autopilot waits for it: a tick sooner after a warp onto a secret's node, and right away on a room's last secret when the route ends beside it.",
-     "Rune Disabler has its one-line text in the module list."
+     "Rune Disabler has its one-line text in the module list.",
+     "Map Cycler: a fresh dungeon no longer counts as a run in progress because of the run before it, so Auto Enable On Entering A Run comes on again and a good map is kept; a run already going is now noticed with Score Calculator off too. With Score Calculator off, Auto Clear, Autopilot, Auto Secret, Secret Aura and Run Summary no longer read the last run's score, prince, mimic and puzzles.",
+     "Auto Clear no longer warps into a dead end it cannot get out of when you start the room standing in a skull, flower pot or ladder block."
     ]
    }
   ]
