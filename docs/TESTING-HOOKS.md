@@ -275,3 +275,7 @@ trips are all one straight warp, so without it no search ran and the late start 
 ## Hidden rotation (`livemap/DungeonLayout.rotationHiddenForTest`)
 
 Set the public static `rotationHiddenForTest` to a room name and `DungeonLayout.clayRotation(room)` returns null for that room, as when one of its tiles is not loaded yet; set it back to null to reveal it. Used by testkit `1203-sim-ap-unknown-rotation`. Nothing in the mod sets it.
+
+## Boulder on a dedicated server (`autopuzzles/AutoBoulder.testRoom`)
+
+Set the public static `testRoom` to `{clay x, clay z, degrees}` and Auto Boulder plays that spot as Boulder with no dungeon map around it; null gives the live map's room back. Used by testkit `1223-grim-boulder-step`, which builds only the roof, the log, the bars and the chest. Nothing in the mod sets it.

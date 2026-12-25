@@ -23,6 +23,7 @@
       "livemap/autoclear/AirOverride",
       "pathfinding/MoveHooks",
       "pathfinding/ShortWalk",
+      "pathfinding/StopShort",
       "pathfinding/WalkPhysics",
       "pathfinding/WalkTerrain",
       "zpew/ZeroPingEtherwarp",

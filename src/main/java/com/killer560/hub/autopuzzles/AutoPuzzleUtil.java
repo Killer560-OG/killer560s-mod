@@ -100,26 +100,28 @@ public final class AutoPuzzleUtil {
 
     /** Whether he holds a movement key himself (the real keyboard, not what an auto set), for the walks that must hand over to him. */
     public static boolean userMoving(Minecraft client) {
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-            return false; // the keys go to the screen: typing in chat is not him moving
-        }
-        java.util.Set<String> forced = heldForTest;
         for (net.minecraft.client.KeyMapping m : new net.minecraft.client.KeyMapping[]{client.options.keyUp,
                 client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump}) {
-            if (forced != null) {
-                if (forced.contains(m.getName())) {
-                    return true;
-                }
-                continue;
-            }
-            com.mojang.blaze3d.platform.InputConstants.Key key = com.mojang.blaze3d.platform.InputConstants.getKey(m.saveString());
-            if (key != null && key != com.mojang.blaze3d.platform.InputConstants.UNKNOWN
-                    && key.getType() != com.mojang.blaze3d.platform.InputConstants.Type.MOUSE
-                    && com.killer560.hub.compat.McInput.isNativeKeyDown(client.getWindow(), key.getValue())) {
+            if (held(client, m)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether he holds this movement key himself, whatever an auto set the mapping to. */
+    static boolean held(Minecraft client, net.minecraft.client.KeyMapping m) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return false; // the keys go to the screen: typing in chat is not him moving
+        }
+        java.util.Set<String> forced = heldForTest;
+        if (forced != null) {
+            return forced.contains(m.getName());
+        }
+        com.mojang.blaze3d.platform.InputConstants.Key key = com.mojang.blaze3d.platform.InputConstants.getKey(m.saveString());
+        return key != null && key != com.mojang.blaze3d.platform.InputConstants.UNKNOWN
+                && key.getType() != com.mojang.blaze3d.platform.InputConstants.Type.MOUSE
+                && com.killer560.hub.compat.McInput.isNativeKeyDown(client.getWindow(), key.getValue());
     }
 
     private AutoPuzzleUtil() {

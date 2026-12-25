@@ -12,11 +12,11 @@ final class FeatureMovementHooks {
         MoveHooks.ownsMovement = () -> MoveHooks.ap3.owns()
                 || com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.RouteExecutor.isSessionActive()
                 || com.killer560.hub.modules.Modules.installed("pathfinding") && com.killer560.hub.pathfinding.AutoWalker.isSessionActive()
-                || com.killer560.hub.pathfinding.ShortWalk.isActive();
+                || com.killer560.hub.pathfinding.ShortWalk.isActive() || com.killer560.hub.pathfinding.StopShort.drives();
         MoveHooks.driving = () -> MoveHooks.ap3.driving()
                 || com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.RouteExecutor.isDriving()
                 || (com.killer560.hub.modules.Modules.installed("pathfinding") && com.killer560.hub.pathfinding.AutoWalker.isSessionActive() && com.killer560.hub.pathfinding.AutoWalker.isDriving())
-                || com.killer560.hub.pathfinding.ShortWalk.isDriving();
+                || com.killer560.hub.pathfinding.ShortWalk.isDriving() || com.killer560.hub.pathfinding.StopShort.drives();
         MoveHooks.startUseItem = client ->
                 ((com.killer560.hub.leftclickew.mixin.LeftClickUseInvoker) client).killer560smod$startUseItem();
         if (com.killer560.hub.modules.Modules.installed("secretaura")) {

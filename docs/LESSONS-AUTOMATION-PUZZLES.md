@@ -182,6 +182,23 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   carries ~1.7 blocks), so a fast path walk is a sneaking walk (~0.4 a tick), corners are turned mostly standing, a stair
   point is only passed by standing on it, and the cell path is pulled tight first. A sprint-the-straights variant failed 2
   of 4 (a 2.5-block fall, a re-plan).
+- **Boulder: the Autostep Talisman turns the log under the bars into a step up** (killer560, 2026-12-23: "the step up
+  talisman stepping up by the chest"). The Secret Aura run held forward into the log at relative z 27. At step height 1.0
+  that is a full-block climb in one tick: the chest went from 4.29 to 4.98 away and the auto gave the room up. Now
+  `pathfinding/StopShort` stops him between the first spot in reach (relative z 26.36) and the log (26.70) with whole
+  presses of W, sprint and S, and from on top of the log he backs off it. Crouching at the log works too (0 climbs in his
+  session's sneaked contacts, 16 unsneaked), but the step height follows the key 2-3 ticks later at his 40 ms and Secret
+  Aura pauses while sneaking: 3 to 5 ticks behind, the planned stop 0 to 2. Any walk that pushes into a wall on purpose has
+  to ask `player.maxUpStep()` first.
+- **Boulder looks at the chest before it is in reach**: Secret Aura's click goes at once along a look the server has heard,
+  and waited up to 10 ticks for the turn when the look came down only at the bars.
+- **Boulder's fast walk (Buttons mode, over speed 200) keeps the sneak down while his slide would take him off a stair, and
+  all the way with the talisman**: the first tick of W after a new sneak press is not slowed (0.76 of a block at 600, 1.65
+  with the slide), which is quick on the flat but carried him off the stair's side once the sneak was let go for the turn.
+  With the talisman the server uses step height 0.6 from the press on and he uses 1.0 for 2-3 ticks more, so a one-block
+  drop walked in between was a server correction.
+- **A button is in reach when the crosshair ray reaches its outline, not its block**: 4.0 from the block's box can be 4.9
+  from a button on its far face. The auto turned on such a spot for 60 ticks and gave the room up.
 - **Three Weirdos: the auto never moved, and the reach is why it never had to** (killer560, 2026-10-15: "it cannot reach
   the right person"). The reference clicked every CLICK stand within 5.48 feet to feet, which from the room's middle covers all
   three; ours is the measured 3.0 eye to box (an entity interaction), and from the Interactive Map's spot (relative 15, 68,

@@ -25,6 +25,8 @@ import java.util.function.Predicate;
  */
 final class BoulderPath {
 
+    /** The plain step height. With the Autostep Talisman he climbs a full block: these plans still hold, they only leave out
+     *  ways he could take. */
     static final double STEP_UP = 0.6;
     static final double STEP_DOWN = 1.25;
     /** Extra cost for stepping down a ledge that is not a stair - stairs are preferred over drops. */

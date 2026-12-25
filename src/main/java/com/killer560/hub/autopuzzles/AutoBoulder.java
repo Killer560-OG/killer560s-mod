@@ -6,6 +6,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.pathfinding.StopShort;
 import com.killer560.hub.puzzlesolvers.BoulderSolverConfig;
 import com.killer560.hub.puzzlesolvers.BoulderSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -24,6 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,10 +41,11 @@ import java.util.Locale;
  * <p>Starts when he walks into the room, when an Interactive Map path ends at the doorway spot (relative 15,68,-2), or
  * after any server teleport that leaves him there. Never while the map is still moving him.
  * <p>Secret Aura on: holds forward and sprint along the barrier roof until the chest is in Secret Aura's range, which
- * does the click. Off: presses the buttons {@link BoulderSolverFeature} names, one at a time, along {@link BoulderPath},
- * then opens the chest; turns go through {@link HumanLook} and presses need the crosshair on the target.
+ * does the click ({@link #stopShort} with the Autostep Talisman on). Off: presses the buttons
+ * {@link BoulderSolverFeature} names, one at a time, along {@link BoulderPath}, then opens the chest; turns go through
+ * {@link HumanLook} and presses need the crosshair on the target.
  * <p>Then it walks out until the live map no longer files him under Boulder.
- * <p>Safety: forward and sprint keys and rotation only, the camera held by {@link ViewFreeze}; S/A/D/jump or a screen
+ * <p>Safety: whole key presses and rotation only, the camera held by {@link ViewFreeze}; S/A/D/jump or a screen
  * stops it. A server correction never does: it is reported and the walk is planned again.
  */
 public final class AutoBoulder {
@@ -59,6 +62,8 @@ public final class AutoBoulder {
     /** Press / open from a standing eye within this of the box when there is such a spot; else {@link #REACH_LOOSE}. */
     private static final double REACH_SNUG = 3.3;
     private static final double REACH_LOOSE = 4.0;
+    /** The crosshair's own reach, a little short of it. A button's outline can be a block farther off than its block. */
+    private static final double REACH_RAY = CheatUtilsConfig.MEASURED_MAX_REACH - 0.05;
     /** Boulder's reward chest, room-relative: the back alcove (SimBoulderPuzzle.CHEST_SPOT). */
     private static final int[] KNOWN_CHEST_REL = {15, 66, 29};
     private static final long BUTTON_WAIT_MS = 3000L;
@@ -190,6 +195,10 @@ public final class AutoBoulder {
         testTarget = target;
     }
 
+    /** For the testkit's GrimAC case: Boulder's clay and rotation on a dedicated server that has only its roof, log, bars and
+     *  chest, so the whole room plays there. Null: the live map's room. */
+    public static volatile int[] testRoom = null;
+
     /** From the position-packet hook: a server correction while he is being walked (reported and re-planned on the
      *  next tick - never a stop). */
     public static void onServerPosition() {
@@ -232,7 +241,7 @@ public final class AutoBoulder {
         }
         boolean acting = false;
         try {
-            acting = run(client, player, roomName);
+            acting = run(client, player, testRoom != null ? ROOM : roomName);
             if (acting) {
                 AutoPuzzleActivity.note("Boulder");
             }
@@ -261,7 +270,7 @@ public final class AutoBoulder {
         boolean inRoom = ROOM.equals(roomName);
         if (!engaged) {
             if (inRoom) {
-                int[] c = DungeonModel.currentRoomClayAndRotation();
+                int[] c = testRoom != null ? testRoom : DungeonModel.currentRoomClayAndRotation();
                 if (c == null) {
                     waitFor("the live map has no rotation for the room yet");
                     return false;
@@ -310,14 +319,15 @@ public final class AutoBoulder {
             return true;
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-            if (stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST) {
-                sawContainer = true;
-            }
             releaseKeys(client);
             if (sawContainer && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
                 return true; // the chest window Secret Aura opened for this step: closed, not waited on (rewardchest-screen-stall-1126)
             }
-            waitFor("a screen is open (stage " + stage + (sawContainer ? ", counted as the chest's window" : "") + ")");
+            if (stage != Stage.EXIT) { // his own screen says nothing about the chest, and the stage's clock waits with it
+                stageStartMs = System.currentTimeMillis();
+                stageLag = com.killer560.hub.util.ServerLag.mark();
+            }
+            waitFor("a screen is open (stage " + stage + ")");
             return true;
         }
         if (Activities.isRunning("mapwarps")) {
@@ -585,18 +595,62 @@ public final class AutoBoulder {
     /** The solver's next button as last logged. */
     private static BlockPos loggedNextButton = null;
 
+    /** The farthest eye-to-box distance Secret Aura clicks the chest from, a hundredth inside. */
+    private static double auraReach() {
+        return CheatUtilsConfig.clickRange(CheatUtilsConfig.getInstance().getAuraRange()) - 0.01;
+    }
+
+    private static double chestDist(LocalPlayer player) {
+        return Math.sqrt(BlockHits.boxDistanceSq(player.getEyePosition(), chestReal));
+    }
+
+    /** The pitch onto the chest's near top edge from here, or from where it will come into reach: Secret Aura's click then
+     *  finds its look already sent and waits for no turn. */
+    private static float chestPitch(double dist, double reach) {
+        double down = PuzzleCoords.real(15, ROOF_FEET_REL, 0, cr).getY() + AutoPuzzleUtil.EYE_STANDING - chestReal.getY() - 1;
+        return (float) Math.toDegrees(Math.asin(Math.min(1.0, down / Math.min(dist, reach))));
+    }
+
+    /** From {@code player} to the near face of {@code pos}, along {@code dir}. */
+    private static double ahead(LocalPlayer player, BlockPos pos, BlockPos dir) {
+        return (pos.getX() + 0.5 - player.getX()) * dir.getX() + (pos.getZ() + 0.5 - player.getZ()) * dir.getZ() - 0.5;
+    }
+
+    /** The log under the bars is a step up for him, not a wall (Autostep Talisman), or he stands on it: from up there the
+     *  chest is out of reach. */
+    private static boolean logClimbs(LocalPlayer player) {
+        return player.maxUpStep() >= 1f
+                || player.onGround() && player.getY() > PuzzleCoords.real(15, ROOF_FEET_REL, 0, cr).getY() + 0.5;
+    }
+
+    /** The bars run's keys while {@link #logClimbs}: stops between the first spot in reach and the log, and backs off the log
+     *  from on top of it. */
+    private static void stopShort(Minecraft client, LocalPlayer player, double dist, double reach) {
+        BlockPos log = PuzzleCoords.real(15, ROOF_FEET_REL, BARS_Z_REL, cr);
+        BlockPos dir = log.subtract(PuzzleCoords.real(15, ROOF_FEET_REL, BARS_Z_REL - 1, cr));
+        double toLog = ahead(player, log, dir) - player.getBbWidth() / 2;
+        double toChest = ahead(player, chestReal, dir);
+        double toReach = toChest - Math.sqrt(Math.max(0, reach * reach - dist * dist + toChest * toChest));
+        int hold = Math.min(5, 1 + (CheatUtilsConfig.getInstance().getAuraCooldownMs() + 49) / 50); // the aura's click delay
+        StopShort.Key key = !player.onGround() && toLog < 6 ? StopShort.Key.NONE : toLog < -0.01 ? StopShort.Key.BACK
+                : StopShort.key(player, dir.getX(), dir.getZ(), toReach, Math.max(0, toLog - 0.01), hold);
+        LOGGER.debug("[AutoPuzzles] Boulder: stop short - log {} ahead, in reach in {}, {}", toLog, toReach, key);
+        client.options.keyUp.setDown(key == StopShort.Key.SPRINT || key == StopShort.Key.WALK);
+        client.options.keySprint.setDown(key == StopShort.Key.SPRINT);
+        brake(client, key == StopShort.Key.BACK);
+    }
+
     private static void runToBars(Minecraft client, LocalPlayer player) {
-        double reach = Math.min(CheatUtilsConfig.getInstance().getAuraRange(), CheatUtilsConfig.MEASURED_MAX_REACH)
-                - 0.08;
-        double dist = Math.sqrt(BlockHits.boxDistanceSq(player.getEyePosition(), chestReal));
+        double reach = auraReach();
+        double dist = chestDist(player);
         if (chestTaken(client)) {
             releaseKeys(client);
             chestDone("Secret Aura took the chest on the way");
             return;
         }
         if (dist <= reach) {
-            releaseKeys(client);
             advance(Stage.AWAIT_AURA, "the chest is " + fmt(dist) + " from his eye, inside Secret Aura's " + fmt(reach));
+            awaitAura(client, player);
             return;
         }
         double roofY = PuzzleCoords.real(15, ROOF_FEET_REL, 0, cr).getY();
@@ -618,7 +672,7 @@ public final class AutoBoulder {
         }
         float yaw = AutoPuzzleUtil.direction(player.getEyePosition(), aim)[0];
         LOOK.begin("bars");
-        float planned = turnStraight(client, player, yaw, 10f);
+        float planned = turnStraight(client, player, yaw, chestPitch(dist, reach));
         // Forward and sprint from the first tick, but only once he faces roughly down the room (forward through a turn from
         // a doorway facing along the corridor runs him into a wall). From the tick the turn ends on the line the run is one
         // straight line; once running, a push off the line may grow to FACING_TOLERANCE before it lets go.
@@ -631,22 +685,20 @@ public final class AutoBoulder {
                     fmt(Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot()))), fmt(dist),
                     fmt(player.position()), tick());
         }
-        client.options.keyUp.setDown(forward);
-        client.options.keySprint.setDown(forward);
+        if (forward && logClimbs(player)) {
+            stopShort(client, player, dist, reach);
+        } else {
+            brake(client, false);
+            client.options.keyUp.setDown(forward);
+            client.options.keySprint.setDown(forward);
+        }
         double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
         LOGGER.debug("[AutoPuzzles] Boulder: bars run tick - chest {} away (reach {}), speed {}, stalled {}", dist, reach,
                 speed, stalledTicks);
         if (forward && player.onGround() && speed < 0.02 && System.currentTimeMillis() - stageStartMs > 600L) {
             if (++stalledTicks >= 10) {
-                releaseKeys(client);
-                double auraReach = Math.min(CheatUtilsConfig.getInstance().getAuraRange(),
-                        CheatUtilsConfig.MEASURED_MAX_REACH);
-                if (dist <= auraReach) {
-                    advance(Stage.AWAIT_AURA, "against the bars, the chest " + fmt(dist) + " from his eye");
-                } else {
-                    giveUp(client, "ran into something at " + AutoPuzzleUtil.fmt(player.blockPosition())
-                            + " with the chest " + fmt(dist) + " away - past Secret Aura's " + fmt(auraReach));
-                }
+                giveUp(client, "ran into something at " + AutoPuzzleUtil.fmt(player.blockPosition())
+                        + " with the chest " + fmt(dist) + " away - past Secret Aura's " + fmt(reach));
             }
         } else {
             stalledTicks = 0;
@@ -654,25 +706,27 @@ public final class AutoBoulder {
     }
 
     private static void awaitAura(Minecraft client, LocalPlayer player) {
-        releaseKeys(client);
         if (chestTaken(client)) {
+            releaseKeys(client);
             chestDone("Secret Aura took the chest");
             return;
         }
-        // Look at it while Secret Aura takes it, at the same human pace as every other turn here: Secret Aura clicks only
-        // along a look the server was told about, and would otherwise snap his body round to it (util/TurnFirst).
-        net.minecraft.world.phys.BlockHitResult face = chestReal == null ? null
-                : com.killer560.hub.util.BlockHits.surface(client.level, chestReal, player.getEyePosition());
-        if (face != null) {
-            float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), face.getLocation());
-            turnToward(client, player, dir[0], dir[1]);
+        double reach = auraReach();
+        double dist = chestDist(player);
+        // Look at it while Secret Aura takes it: it clicks only along a look the server was told about, and would otherwise
+        // snap his body round to it (util/TurnFirst).
+        turnStraight(client, player, AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(chestReal))[0],
+                chestPitch(dist, reach));
+        if (logClimbs(player)) {
+            stopShort(client, player, dist, reach);
+        } else {
+            releaseKeys(client);
         }
         long wait = AURA_WAIT_BASE_MS + AutoPuzzlesConfig.getInstance().getBoulderDelayMs();
         waitFor("Secret Aura to take the chest at " + AutoPuzzleUtil.fmt(chestReal) + " (up to " + wait + " ms)");
         if (com.killer560.hub.util.ServerLag.serverMsSince(stageStartMs, stageLag) > wait) {
             LOGGER.info("[AutoPuzzles] Boulder: Secret Aura has not taken the chest in {} ms - opening it by looking at it"
-                            + " (eye to box {}, Secret Aura says {}, tick {})", wait,
-                    fmt(Math.sqrt(BlockHits.boxDistanceSq(player.getEyePosition(), chestReal))),
+                            + " (eye to box {}, Secret Aura says {}, tick {})", wait, fmt(dist),
                     SecretAuraFeature.chestRefusal(client, AURA_CHEST_REACH) == null ? "it would take it"
                             : SecretAuraFeature.chestRefusal(client, AURA_CHEST_REACH), tick());
             advance(Stage.TO_CHEST, "opening it himself");
@@ -949,10 +1003,7 @@ public final class AutoBoulder {
             double fz = 0.2 + 0.6 * r.nextDouble();
             Vec3 p = new Vec3(target.getX() + b.minX + (b.maxX - b.minX) * fx,
                     target.getY() + b.minY + (b.maxY - b.minY) * fy, target.getZ() + b.minZ + (b.maxZ - b.minZ) * fz);
-            HitResult hr = client.level.clip(new ClipContext(eye, p.add(p.subtract(eye).normalize().scale(0.3)),
-                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player));
-            if (hr instanceof BlockHitResult hit && hr.getType() == HitResult.Type.BLOCK
-                    && hit.getBlockPos().equals(target)) {
+            if (sees(client, eye, p, target)) {
                 return p;
             }
         }
@@ -990,13 +1041,16 @@ public final class AutoBoulder {
         return shape.bounds().getCenter().add(target.getX(), target.getY(), target.getZ());
     }
 
-    /** Whether a ray from {@code eye} to the middle of {@code target}'s outline hits {@code target} first. */
+    /** Whether a crosshair turned from {@code eye} onto the middle of {@code target}'s outline is on {@code target}. */
     private static boolean sees(Minecraft client, Vec3 eye, BlockPos target) {
-        Vec3 point = aimPoint(client, target);
+        return sees(client, eye, aimPoint(client, target), target);
+    }
+
+    private static boolean sees(Minecraft client, Vec3 eye, Vec3 point, BlockPos target) {
         HitResult hr = client.level.clip(new ClipContext(eye, point.add(point.subtract(eye).normalize().scale(0.3)),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player));
         return hr instanceof BlockHitResult hit && hr.getType() == HitResult.Type.BLOCK
-                && hit.getBlockPos().equals(target);
+                && hit.getBlockPos().equals(target) && hit.getLocation().distanceToSqr(eye) <= REACH_RAY * REACH_RAY;
     }
 
     private static void exit(Minecraft client, LocalPlayer player) {
@@ -1349,7 +1403,13 @@ public final class AutoBoulder {
         }
         LOGGER.debug("[AutoPuzzles] Boulder: walk tick - point {} of {}, {} left, speed {}, yaw error {}, forward {},"
                 + " coast {}, creep {}", ptIdx, pts.size(), remaining, speed, err, forward, coast, creeping);
-        creep(client, creeping || fast && sneakByUs && !player.onGround());
+        // The sneak is let go in a turn, for the next tick of W is then an unslowed one, but not while the slide of the last
+        // one would take him off a stair. With the Autostep Talisman it is never let go: the server lowers his step height at
+        // the press, he hears of it 2-3 ticks later, and a one-block drop walked in between is a correction.
+        if (!sneakByUs) {
+            fullStep = player.maxUpStep() >= 1f;
+        }
+        creep(client, creeping || fast && (fullStep || sneakByUs && (!player.onGround() || slidesOff(player))));
         client.options.keyUp.setDown(forward);
         // Sprinting whenever he walks, so the stair walk and every short leg in button mode are not at walking pace.
         client.options.keySprint.setDown(forward);
@@ -1672,10 +1732,31 @@ public final class AutoBoulder {
         client.options.keyUp.setDown(false);
         client.options.keySprint.setDown(false);
         creep(client, false);
+        brake(client, false);
+    }
+
+    /** Back held by this auto (see {@link #stopShort}); let go, the key is his own again. */
+    private static boolean backByUs = false;
+
+    private static void brake(Minecraft client, boolean on) {
+        if (on || backByUs) {
+            client.options.keyDown.setDown(on || AutoPuzzleUtil.held(client, client.options.keyDown));
+        }
+        backByUs = on;
     }
 
     /** Sneak held by this auto for a slow stretch (see tickWalk); a sneak he holds himself is never touched. */
     private static boolean sneakByUs = false;
+    /** Whether an unsneaked step of his climbs a full block (the Autostep Talisman); sneaking hides it, so read before. */
+    private static boolean fullStep = false;
+
+    /** Whether his slide on the ground, let run out (2.2 ticks of it), ends over a drop deeper than a step. */
+    private static boolean slidesOff(LocalPlayer player) {
+        Vec3 v = player.getDeltaMovement();
+        AABB b = player.getBoundingBox();
+        return player.level().noCollision(player, new AABB(b.minX + 0.01, b.minY - 0.6, b.minZ + 0.01, b.maxX - 0.01,
+                b.minY - 0.01, b.maxZ - 0.01).move(v.x * 2.2, 0, v.z * 2.2));
+    }
 
     private static void creep(Minecraft client, boolean on) {
         if (on && !sneakByUs && !client.options.keyShift.isDown()) {
@@ -1697,7 +1778,7 @@ public final class AutoBoulder {
         KeyMapping[] keys = ownKeys(client);
         String[] names = {"back", "left", "right", "jump"};
         for (int i = 0; i < keys.length; i++) {
-            boolean down = keys[i].isDown();
+            boolean down = keys[i].isDown() && !(i == 0 && backByUs);
             if (!down) {
                 keyArmed[i] = true;
             } else if (keyArmed[i]) {
