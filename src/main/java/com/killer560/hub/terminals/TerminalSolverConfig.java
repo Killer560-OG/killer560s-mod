@@ -2,8 +2,6 @@ package com.killer560.hub.terminals;
 
 import com.killer560.hub.util.BoolFields;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -117,7 +115,6 @@ public final class TerminalSolverConfig {
 
 
     private static final Random RANDOM = new Random();
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-terminalsolver.json");
 
@@ -279,8 +276,7 @@ public final class TerminalSolverConfig {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             TerminalSolverConfig cfg = new TerminalSolverConfig();
             BOOLS.load(cfg, obj);
-            cfg.melodyProgressMessage = obj.has("melodyProgressMessage") && obj.get("melodyProgressMessage").isJsonPrimitive()
-                    ? obj.get("melodyProgressMessage").getAsString() : DEFAULT_PROGRESS_MESSAGE;
+            cfg.melodyProgressMessage = ConfigJson.getString(obj, "melodyProgressMessage", DEFAULT_PROGRESS_MESSAGE);
             cfg.scale = clampScale(ConfigJson.getFloat(obj, "scale", 1.0f));
             cfg.autoClickMinDelayMs = clampAutoClickDelay(ConfigJson.getInt(obj, "autoClickMinDelayMs", 120));
             cfg.autoClickMaxDelayMs = clampAutoClickDelay(ConfigJson.getInt(obj, "autoClickMaxDelayMs", 160));
@@ -324,38 +320,34 @@ public final class TerminalSolverConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            BOOLS.save(this, obj);
-            obj.addProperty("melodyProgressMessage", melodyProgressMessage);
-            obj.addProperty("scale", scale);
-            obj.addProperty("autoClickMinDelayMs", autoClickMinDelayMs);
-            obj.addProperty("autoClickMaxDelayMs", autoClickMaxDelayMs);
-            obj.addProperty("firstClickDelayMs", firstClickDelayMs);
-            obj.addProperty("burstSize", burstSize);
-            obj.addProperty("burstClicks", burstClicks);
-            obj.addProperty("burstDelayMs", burstDelayMs);
-            obj.addProperty("cursorReactionMs", cursorReactionMs);
-            obj.addProperty("cursorMissChance", cursorMissChance);
-            obj.addProperty("cursorOvershootChance", cursorOvershootChance);
-            obj.addProperty("melodyLookaheadClicks", melodyLookaheadClicks);
-            obj.addProperty("melodyLookaheadVersion", MELODY_LOOKAHEAD_FORMAT);
-            obj.addProperty("melodySkipMode", melodySkipMode.name());
-            obj.addProperty("autoClickOrder", autoClickOrder.name());
-            obj.addProperty("hoverDelayMs", hoverDelayMs);
-            obj.addProperty("hoverJitterMs", hoverJitterMs);
-            obj.addProperty("hoverMelodyEnabled", hoverMelodyEnabled);
-            obj.addProperty("hoverMelodyVersion", HOVER_MELODY_FORMAT);
-            obj.addProperty("holdToClickFirstDelayMs", holdToClickFirstDelayMs);
-            obj.addProperty("holdToClickRepeatMs", holdToClickRepeatMs);
-            obj.addProperty("fakeCursorSpeed", fakeCursorSpeed);
-            for (OverlayColor c : OverlayColor.values()) {
-                obj.addProperty(c.key(), getOverlayColor(c));
-            }
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        BOOLS.save(this, obj);
+        obj.addProperty("melodyProgressMessage", melodyProgressMessage);
+        obj.addProperty("scale", scale);
+        obj.addProperty("autoClickMinDelayMs", autoClickMinDelayMs);
+        obj.addProperty("autoClickMaxDelayMs", autoClickMaxDelayMs);
+        obj.addProperty("firstClickDelayMs", firstClickDelayMs);
+        obj.addProperty("burstSize", burstSize);
+        obj.addProperty("burstClicks", burstClicks);
+        obj.addProperty("burstDelayMs", burstDelayMs);
+        obj.addProperty("cursorReactionMs", cursorReactionMs);
+        obj.addProperty("cursorMissChance", cursorMissChance);
+        obj.addProperty("cursorOvershootChance", cursorOvershootChance);
+        obj.addProperty("melodyLookaheadClicks", melodyLookaheadClicks);
+        obj.addProperty("melodyLookaheadVersion", MELODY_LOOKAHEAD_FORMAT);
+        obj.addProperty("melodySkipMode", melodySkipMode.name());
+        obj.addProperty("autoClickOrder", autoClickOrder.name());
+        obj.addProperty("hoverDelayMs", hoverDelayMs);
+        obj.addProperty("hoverJitterMs", hoverJitterMs);
+        obj.addProperty("hoverMelodyEnabled", hoverMelodyEnabled);
+        obj.addProperty("hoverMelodyVersion", HOVER_MELODY_FORMAT);
+        obj.addProperty("holdToClickFirstDelayMs", holdToClickFirstDelayMs);
+        obj.addProperty("holdToClickRepeatMs", holdToClickRepeatMs);
+        obj.addProperty("fakeCursorSpeed", fakeCursorSpeed);
+        for (OverlayColor c : OverlayColor.values()) {
+            obj.addProperty(c.key(), getOverlayColor(c));
         }
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static float clampScale(float value) { return Math.max(MIN_SCALE, Math.min(MAX_SCALE, value)); }

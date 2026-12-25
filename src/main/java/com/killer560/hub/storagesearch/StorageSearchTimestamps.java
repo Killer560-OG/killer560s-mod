@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -35,7 +36,7 @@ public final class StorageSearchTimestamps {
         try {
             JsonObject obj = JsonParser.parseString(Files.readString(PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             for (String key : obj.keySet()) {
-                TIMES.put(key, obj.get(key).getAsLong());
+                TIMES.put(key, ConfigJson.getLong(obj, key, -1L));
             }
         } catch (Exception ignored) {
         }

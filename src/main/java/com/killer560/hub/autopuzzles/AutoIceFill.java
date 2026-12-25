@@ -831,6 +831,7 @@ final class AutoIceFill {
         LOGGER.info("[AutoIceFill] recovery: gave up - {}", why);
         ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.bad("Auto Ice Fill stopped: "), ModChat.text(why
                 + ". Leave and re-enter the room to try again."));
+        AutoPuzzleActivity.gaveUp(ROOM);
     }
 
     /** The reference fillGaps: insert 1-block interpolated points between consecutive path points. */

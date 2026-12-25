@@ -1,8 +1,6 @@
 package com.killer560.hub.namechanger;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -21,7 +19,6 @@ import java.util.List;
  */
 public final class NameChangerConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-namechanger.json");
     /**
@@ -251,31 +248,26 @@ public final class NameChangerConfig {
 
     public void save() {
         version++;
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            // The profile's file: the toggles, and the names too only when they are per-profile.
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("ownNameEnabled", ownNameEnabled);
-            obj.addProperty("mappingsEnabled", mappingsEnabled);
-            obj.addProperty("randomizeOthers", randomizeOthers);
-            obj.addProperty("randomizedName", randomizedName);
-            obj.addProperty("randomBaseName", randomBaseName);
-            if (perProfileNames) {
-                writeNames(obj);
-            }
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-            // The shared file: the per-profile switch, and the names themselves while they are shared.
-            JsonObject shared = new JsonObject();
-            shared.addProperty("perProfileNames", perProfileNames);
-            if (!perProfileNames) {
-                shared.addProperty("namesStored", true);
-                writeNames(shared);
-            }
-            Files.createDirectories(NAMES_PATH.getParent());
-            Files.writeString(NAMES_PATH, GSON.toJson(shared), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        // The profile's file: the toggles, and the names too only when they are per-profile.
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("ownNameEnabled", ownNameEnabled);
+        obj.addProperty("mappingsEnabled", mappingsEnabled);
+        obj.addProperty("randomizeOthers", randomizeOthers);
+        obj.addProperty("randomizedName", randomizedName);
+        obj.addProperty("randomBaseName", randomBaseName);
+        if (perProfileNames) {
+            writeNames(obj);
         }
+        ConfigJson.write(CONFIG_PATH, obj);
+        // The shared file: the per-profile switch, and the names themselves while they are shared.
+        JsonObject shared = new JsonObject();
+        shared.addProperty("perProfileNames", perProfileNames);
+        if (!perProfileNames) {
+            shared.addProperty("namesStored", true);
+            writeNames(shared);
+        }
+        ConfigJson.write(NAMES_PATH, shared);
     }
 
     /** The Name Changer toggle itself (own name + custom renames). */

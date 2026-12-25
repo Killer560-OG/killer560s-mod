@@ -16,6 +16,7 @@ public final class TermismModule implements ModModule {
         ctx.menuFile();
         ctx.card("Dungeons", TermismTab::new);
         ctx.config(TermismConfig::load);
+        com.killer560.hub.profiles.BlankProfile.extraSwitch("killer560smod-termism.json", "enabled");
         command();
     }
 

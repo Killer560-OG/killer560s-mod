@@ -1,7 +1,5 @@
 package com.killer560.hub.lfg;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -21,7 +19,6 @@ import java.util.Map;
  */
 public final class LfgConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-partyfinder-custom.json");
 
     private static LfgConfig instance;
@@ -122,35 +119,31 @@ public final class LfgConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("dualList", dualList);
-            obj.addProperty("autoAcceptInvite", autoAcceptInvite);
-            obj.addProperty("checkRequirements", checkRequirements);
-            obj.addProperty("autoAcceptRequests", autoAcceptRequests);
-            obj.addProperty("sort", sort.id);
-            obj.addProperty("meetsOnly", meetsOnly);
-            JsonObject af = new JsonObject();
-            activityFilter.forEach((c, a) -> af.addProperty(c.id, a));
-            obj.add("activityFilter", af);
-            obj.addProperty("lastTab", lastTab.id);
-            JsonObject all = new JsonObject();
-            for (Map.Entry<LfgCategory, Draft> e : drafts.entrySet()) {
-                JsonObject d = new JsonObject();
-                d.addProperty("activity", e.getValue().activity);
-                d.addProperty("max", e.getValue().max);
-                d.addProperty("note", e.getValue().note);
-                JsonObject reqs = new JsonObject();
-                e.getValue().reqs.forEach(reqs::addProperty);
-                d.add("reqs", reqs);
-                all.add(e.getKey().id, d);
-            }
-            obj.add("drafts", all);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("dualList", dualList);
+        obj.addProperty("autoAcceptInvite", autoAcceptInvite);
+        obj.addProperty("checkRequirements", checkRequirements);
+        obj.addProperty("autoAcceptRequests", autoAcceptRequests);
+        obj.addProperty("sort", sort.id);
+        obj.addProperty("meetsOnly", meetsOnly);
+        JsonObject af = new JsonObject();
+        activityFilter.forEach((c, a) -> af.addProperty(c.id, a));
+        obj.add("activityFilter", af);
+        obj.addProperty("lastTab", lastTab.id);
+        JsonObject all = new JsonObject();
+        for (Map.Entry<LfgCategory, Draft> e : drafts.entrySet()) {
+            JsonObject d = new JsonObject();
+            d.addProperty("activity", e.getValue().activity);
+            d.addProperty("max", e.getValue().max);
+            d.addProperty("note", e.getValue().note);
+            JsonObject reqs = new JsonObject();
+            e.getValue().reqs.forEach(reqs::addProperty);
+            d.add("reqs", reqs);
+            all.add(e.getKey().id, d);
         }
+        obj.add("drafts", all);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     static String clampNote(String note) {

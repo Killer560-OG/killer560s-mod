@@ -188,17 +188,14 @@ public final class ChocolateFactoryConfig {
                 for (Opt opt : Opt.values()) {
                     cfg.set(opt, ConfigJson.getBool(o, opt.key, opt.def));
                 }
-                cfg.statsOrder = o.has("statsOrder") ? o.get("statsOrder").getAsString() : "";
-                cfg.statsShown = o.has("statsShown") ? o.get("statsShown").getAsString() : "";
-                cfg.setBarnThreshold(o.has("barnThreshold") ? o.get("barnThreshold").getAsInt() : 6);
-                cfg.setWarnMinutes(o.has("warnMinutes") ? o.get("warnMinutes").getAsInt() : 1);
-                cfg.setStrayDing(o.has("strayDing") ? o.get("strayDing").getAsInt() : 5);
+                cfg.statsOrder = ConfigJson.getString(o, "statsOrder", "");
+                cfg.statsShown = ConfigJson.getString(o, "statsShown", "");
+                cfg.setBarnThreshold(ConfigJson.getInt(o, "barnThreshold", 6));
+                cfg.setWarnMinutes(ConfigJson.getInt(o, "warnMinutes", 1));
+                cfg.setStrayDing(ConfigJson.getInt(o, "strayDing", 5));
                 cfg.eggDupeValues = ConfigJson.getBool(o, "eggDupeValues", true);
                 // No fallback to eggDupeValues (on in every saved file): the default is the six timers alone.
-                if (o.has("lastCps") && o.get("lastCps").isJsonPrimitive()) {
-                    double v = o.get("lastCps").getAsDouble();
-                    cfg.lastCps = Double.isFinite(v) && v > 0 ? v : 0;
-                }
+                cfg.lastCps = Math.max(0, ConfigJson.getDouble(o, "lastCps", 0));
             } catch (Exception e) {
                 cfg = new ChocolateFactoryConfig();
             }

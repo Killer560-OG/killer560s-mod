@@ -1,7 +1,5 @@
 package com.killer560.hub.gui.profit;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -28,7 +26,6 @@ import java.nio.file.Path;
 public final class ProfitConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-profit-trackers");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = ModPaths.config("killer560smod-profit-trackers.json");
 
     public enum Show {
@@ -89,16 +86,11 @@ public final class ProfitConfig {
     }
 
     public synchronized void save() {
-        try {
-            JsonObject o = new JsonObject();
-            o.addProperty("show", show.name());
-            o.addProperty("pickedAccount", pickedAccount == null ? "" : pickedAccount);
-            o.addProperty("dataMode", dataMode.name());
-            Files.createDirectories(PATH.getParent());
-            Files.writeString(PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("Couldn't save {}", PATH.getFileName(), e);
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("show", show.name());
+        o.addProperty("pickedAccount", pickedAccount == null ? "" : pickedAccount);
+        o.addProperty("dataMode", dataMode.name());
+        ConfigJson.write(PATH, o);
     }
 
     public Show getShow() {

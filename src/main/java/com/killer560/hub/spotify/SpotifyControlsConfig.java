@@ -1,7 +1,5 @@
 package com.killer560.hub.spotify;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -18,7 +16,6 @@ import java.nio.file.Path;
  */
 public final class SpotifyControlsConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-spotify-controls.json");
 
     /** The seek steps Rewind and Skip Ahead cycle through, seconds. */
@@ -73,19 +70,14 @@ public final class SpotifyControlsConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            for (SpotifyControls.Action a : SpotifyControls.Action.values()) {
-                obj.addProperty(a.key, keys[a.ordinal()]);
-            }
-            obj.addProperty("seekSeconds", seekSeconds);
-            obj.addProperty("volumeStep", volumeStep);
-            obj.addProperty("volume", volume);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            SpotifyLyricsFeature.LOGGER.warn("Could not save Spotify Controls config: {}", e.getMessage());
+        JsonObject obj = new JsonObject();
+        for (SpotifyControls.Action a : SpotifyControls.Action.values()) {
+            obj.addProperty(a.key, keys[a.ordinal()]);
         }
+        obj.addProperty("seekSeconds", seekSeconds);
+        obj.addProperty("volumeStep", volumeStep);
+        obj.addProperty("volume", volume);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public int getKey(SpotifyControls.Action action) { return keys[action.ordinal()]; }

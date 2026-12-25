@@ -310,6 +310,7 @@ public final class AutoWater {
         if (!AutoPuzzleUtil.interactBlock(client, next.pos())) {
             LOGGER.warn("[AutoPuzzles] Water: no clickable shape at {} - stopping for this room", next.pos());
             stoppedThisRoom = true;
+            AutoPuzzleActivity.gaveUp(ROOM);
             return;
         }
         loggedWait = null;
@@ -326,6 +327,7 @@ public final class AutoWater {
             LOGGER.warn("[AutoPuzzles] Water: click at {} was not counted by the solver - stopping for this room", next.pos());
             ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Water Board: a lever click "), ModChat.bad("didn't register"),
                     ModChat.text(" - auto stopped for this room."));
+            AutoPuzzleActivity.gaveUp(ROOM);
             return;
         }
         // No gap: this same tick the body turns to what comes next (next lever or the warp toward it), so the use

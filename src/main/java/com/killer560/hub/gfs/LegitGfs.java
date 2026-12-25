@@ -2,7 +2,6 @@ package com.killer560.hub.gfs;
 
 import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
@@ -13,8 +12,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -173,22 +170,10 @@ public final class LegitGfs {
             return;
         }
         loaded = true;
-        if (!Files.exists(CONFIG_PATH)) {
-            return;
-        }
-        try {
-            JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-            if (obj.has("enabled")) {
-                enabled = obj.get("enabled").getAsBoolean();
-            }
-            for (Item item : Item.values()) {
-                String key = item.name().toLowerCase(Locale.ROOT);
-                if (obj.has(key)) {
-                    KEYS.put(item, KeyUtil.sanitizeBind(obj.get(key).getAsInt()));
-                }
-            }
-        } catch (Exception ignored) {
-            KEYS.clear();
+        JsonObject obj = ConfigJson.read(CONFIG_PATH);
+        enabled = ConfigJson.getBool(obj, "enabled", enabled);
+        for (Item item : Item.values()) {
+            KEYS.put(item, KeyUtil.sanitizeBind(ConfigJson.getInt(obj, item.name().toLowerCase(Locale.ROOT), KeyUtil.NONE)));
         }
     }
 

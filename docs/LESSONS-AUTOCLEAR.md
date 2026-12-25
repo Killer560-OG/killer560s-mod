@@ -1221,6 +1221,20 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - An Auto Clear hop that lands in a route node's ring would start that route mid-clear: `AutoRoutesFeature` latches the node while `AutoClearFeature.isBusy()`; a start-node trip clears the latch.
 - A handed-over key room whose own key was picked up must hand back at once: the key drops at its last starred death, so a remembered mob or spawn spot of it is stale (flake1020-1208; 6eaa588389 exempted only the spawn-spot hold and 1020-sim-ac-keyroom handover-far still waited 8-36 ticks on "a mob of the room is still known").
 - `KeyRooms` counts a room entered only while he STANDS in it: a map trip that hops through an unentered key room in the air is not an entry (the sim, like Hypixel, insta clears it on the next teleport in), and counting it let Auto Clear etherwarp in and lose the key (1020-sim-ac-keyroom "nothing ran").
+
+## A Wither Impact in place waits for the answer to the one before (mana-nohit-1223, his 12-23 F7 runs)
+
+- 13 runs, 880 casts, 371 hit nothing. 323 were repeats on one spot; 227 of those left before the server had answered the
+  last cast and 183 of them hit nothing, 120 mana each. A repeat every `FAST_REPEAT_TICKS` is right only for a mob one cast
+  does not end. `ImpactAnswer` holds a repeat while every mob it would reach should be dead from the cast on its way:
+  tag health at most half the damage per mob of the last "Your Implosion hit N enemies for D damage." line. Minibosses
+  (their tag health is not what a cast takes) and a mob hurt but alive are cast at as before.
+- The answer to look for is the use's own block-changed ack (`ChestWindows.acked(RightClick.lastUseSequence())`): in 47 of
+  47 lone casts the hit line came before it, and about 85% of the deaths show by the first START after it, the rest one
+  tick later. An ack with no hit line means the cast hit nothing: the next goes at once.
+- A look already turned for the cast after this one (`preTurnNextCast`, `preTurnForHop`) stays through the wait. Given
+  back and turned again it cost a tick each time (17 in the 13 runs).
+- The sim says Hypixel's hit line for a Wither Impact since then; before, only its log did.
 - The tomb step (tombstep-1223, his 19 runs of 12-23): a tomb's mob comes 0 to 3 ticks after the blast (82 of 84 in four days) and
   stands at the tomb, so the step takes the mobs it let out by their place and age (`CryptMobs.outOfTomb`; one blast can open two
   crypts) and is over when THOSE are dead. The tag cannot be relied on: a prince reads `Prince Alexander 60,000❤`, the Admin room's crypts carry a staff member's name,

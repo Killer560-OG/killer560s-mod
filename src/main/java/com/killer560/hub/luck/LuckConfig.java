@@ -64,14 +64,18 @@ public final class LuckConfig {
                 cfg.enabled = ConfigJson.getBool(o, "enabled", true);
                 // Version 2: the drop line's old default was on, so a file from before it starts off.
                 cfg.announce = ConfigJson.getInt(o, "version", 1) >= 2 && ConfigJson.getBool(o, "announce", false);
-                cfg.assumeAllBonuses = "MAX".equals(o.has("chestOdds") ? o.get("chestOdds").getAsString() : null)
+                cfg.assumeAllBonuses = "MAX".equals(ConfigJson.getString(o, "chestOdds", null))
                         || ConfigJson.getBool(o, "assumeAllBonuses", false);
                 JsonObject b = ConfigJson.getObject(o, "chestBonuses");
                 if (b != null) {
                     for (String profile : b.keySet()) {
-                        var two = b.getAsJsonArray(profile);
-                        cfg.bonuses.put(profile, new int[]{Math.max(0, Math.min(3, two.get(0).getAsInt())),
-                                Math.max(0, Math.min(4, two.get(1).getAsInt()))});
+                        try {
+                            var two = b.getAsJsonArray(profile);
+                            cfg.bonuses.put(profile, new int[]{Math.max(0, Math.min(3, two.get(0).getAsInt())),
+                                    Math.max(0, Math.min(4, two.get(1).getAsInt()))});
+                        } catch (RuntimeException ignored) {
+                            // One bad entry costs only that profile's bonuses.
+                        }
                     }
                 }
                 cfg.magicFindMode = ConfigJson.getEnum(o, "magicFindMode", MagicFindMode.class, MagicFindMode.AUTO);

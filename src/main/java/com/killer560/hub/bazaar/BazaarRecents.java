@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.pathfinding.ProfileTracker;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
@@ -98,17 +99,12 @@ public final class BazaarRecents {
     }
 
     private static void save() {
-        try {
-            JsonObject root = new JsonObject();
-            for (Map.Entry<String, List<String>> e : BY_PROFILE.entrySet()) {
-                JsonArray a = new JsonArray();
-                e.getValue().forEach(a::add);
-                root.add(e.getKey(), a);
-            }
-            Files.createDirectories(PATH.getParent());
-            Files.writeString(PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (Exception ex) {
-            LOGGER.warn("[Bazaar] could not save recent products", ex);
+        JsonObject root = new JsonObject();
+        for (Map.Entry<String, List<String>> e : BY_PROFILE.entrySet()) {
+            JsonArray a = new JsonArray();
+            e.getValue().forEach(a::add);
+            root.add(e.getKey(), a);
         }
+        ConfigJson.write(PATH, GSON.toJson(root));
     }
 }

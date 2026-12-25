@@ -5730,6 +5730,7 @@ public final class AutoSecretFeature {
 
     private static void beginIceFill() {
         target = "Ice Fill";
+        puzzleSince = com.killer560.hub.autopuzzles.AutoPuzzleActivity.clock();
         status = "Ice Fill (Auto Ice Fill)";
         setPhase(Phase.ICE_FILL);
     }
@@ -5790,6 +5791,15 @@ public final class AutoSecretFeature {
             setPhase(Phase.DECIDE);
             return;
         }
+        if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedSince(target, puzzleSince)
+                && com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedUndone(target)) {
+            LOGGER.info("[AutoSecret] Ice Fill: its auto gave up - leaving, not done, after {} tick(s)", phaseTicks);
+            Autopilot.noteFailed();
+            puzzlesDone.add(target);
+            permitLeaveHere();
+            setPhase(Phase.DECIDE);
+            return;
+        }
         if (phaseTicks > ICE_FILL_TIMEOUT_TICKS) {
             LOGGER.info("[AutoSecret] Ice Fill not done in {} s - moving on", ICE_FILL_TIMEOUT_TICKS / 20);
             say(ModChat.bad("Ice Fill not done in " + ICE_FILL_TIMEOUT_TICKS / 20 + " s"), ModChat.dim(" - moving on"));
@@ -5818,10 +5828,12 @@ public final class AutoSecretFeature {
         boolean autoDone = !"Quiz".equalsIgnoreCase(target)
                 && com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedSince(target, puzzleSince);
         if (autoDone) {
-            if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.failedByHim(target)) {
+            boolean failed = com.killer560.hub.autopuzzles.AutoPuzzleActivity.failedByHim(target);
+            if (failed || com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedUndone(target)) {
                 // The puzzle failed and its auto handed back: not a done action (2026-11-27: "done PUZZLE Lower Blaze
                 // in 2.4 s" for a failed room).
-                LOGGER.info("[AutoSecret] puzzle {}: failed - leaving, not done, after {} tick(s)", target, phaseTicks);
+                LOGGER.info("[AutoSecret] puzzle {}: {} - leaving, not done, after {} tick(s)", target,
+                        failed ? "failed" : "its auto gave up", phaseTicks);
                 Autopilot.noteFailed();
                 permitLeaveHere();
                 setPhase(Phase.DECIDE);

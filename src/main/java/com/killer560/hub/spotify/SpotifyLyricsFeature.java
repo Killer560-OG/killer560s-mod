@@ -1,7 +1,6 @@
 package com.killer560.hub.spotify;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -104,17 +103,12 @@ public final class SpotifyLyricsFeature {
     }
 
     public static void saveConfig() {
-        try {
-            Files.createDirectories(CONFIG_FILE.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("chatDestination", chatDestination.name());
-            obj.addProperty("fullLyrics", fullLyrics);
-            obj.addProperty("profanityLevel", profanityLevel.name());
-            Files.writeString(CONFIG_FILE, new Gson().toJson(obj));
-        } catch (Exception e) {
-            LOGGER.warn("Could not save Spotify Lyrics config: {}", e.getMessage());
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("chatDestination", chatDestination.name());
+        obj.addProperty("fullLyrics", fullLyrics);
+        obj.addProperty("profanityLevel", profanityLevel.name());
+        ConfigJson.write(CONFIG_FILE, obj);
     }
 
     /** Send Lyrics To Chat: whether lyric lines (or the song title) are posted to the chosen chat. */

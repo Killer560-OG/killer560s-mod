@@ -165,18 +165,16 @@ public final class ProxyConfig {
         }
     }
 
-    /** Writes the current config to disk. Failures are swallowed (logged to stderr). */
+    /** Writes the current config to disk. */
     public void save() {
-        try {
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(this), StandardCharsets.UTF_8);
-            if (isUniversal()) {
-                synchronized (ProxyConfig.class) {
-                    universalMtime = Files.getLastModifiedTime(path).toMillis();
-                }
+        ConfigJson.write(path, GSON.toJson(this)); // as text: the password stays out of the bug report's event list
+        if (!isUniversal()) return;
+        synchronized (ProxyConfig.class) {
+            try {
+                universalMtime = Files.getLastModifiedTime(path).toMillis();
+            } catch (IOException ignored) {
+                // not written yet: the next look at the file reads it again
             }
-        } catch (IOException e) {
-            System.err.println("[proxyclient] Failed to save config: " + e.getMessage());
         }
     }
 

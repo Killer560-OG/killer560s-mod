@@ -39,9 +39,7 @@ public final class MissingEnchantsConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             BOOLS.load(cfg, obj);
-            if (obj.has("keyCode")) {
-                cfg.setKeyCode(obj.get("keyCode").getAsInt());
-            }
+            cfg.setKeyCode(ConfigJson.getInt(obj, "keyCode", cfg.keyCode));
         }
         instance = cfg;
         MissingEnchantsFeature.clearCache();

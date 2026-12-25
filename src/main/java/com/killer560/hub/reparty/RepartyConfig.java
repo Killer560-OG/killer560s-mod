@@ -43,7 +43,7 @@ public final class RepartyConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             BOOLS.load(cfg, obj);
-            cfg.setInviteDelay(obj.has("inviteDelay") ? obj.get("inviteDelay").getAsDouble() : DEFAULT_DELAY);
+            cfg.setInviteDelay(ConfigJson.getDouble(obj, "inviteDelay", DEFAULT_DELAY));
             cfg.setRejoinWindow(ConfigJson.getInt(obj, "rejoinWindow", DEFAULT_WINDOW));
         }
         instance = cfg;

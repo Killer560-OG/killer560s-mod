@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import com.killer560.hub.chocolatefactory.ChocolateFactoryConfig;
 import com.killer560.hub.chocolatefactory.egg.HoppityCalendar.Meal;
 import com.killer560.hub.pathfinding.IslandDetector;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.SkyblockGate;
@@ -239,28 +240,23 @@ public final class EggPositions {
     }
 
     private static synchronized void save() {
-        try {
-            Files.createDirectories(PATH.getParent());
-            JsonObject islands = new JsonObject();
-            for (Map.Entry<String, List<Spot>> entry : ISLANDS.entrySet()) {
-                JsonArray arr = new JsonArray();
-                for (Spot s : entry.getValue()) {
-                    JsonObject o = new JsonObject();
-                    o.addProperty("x", s.x());
-                    o.addProperty("y", s.y());
-                    o.addProperty("z", s.z());
-                    if (s.meal() != null) {
-                        o.addProperty("meal", s.meal().name());
-                    }
-                    arr.add(o);
+        JsonObject islands = new JsonObject();
+        for (Map.Entry<String, List<Spot>> entry : ISLANDS.entrySet()) {
+            JsonArray arr = new JsonArray();
+            for (Spot s : entry.getValue()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("x", s.x());
+                o.addProperty("y", s.y());
+                o.addProperty("z", s.z());
+                if (s.meal() != null) {
+                    o.addProperty("meal", s.meal().name());
                 }
-                islands.add(entry.getKey(), arr);
+                arr.add(o);
             }
-            JsonObject root = new JsonObject();
-            root.add("islands", islands);
-            Files.writeString(PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.error("[EggPositions] could not write " + PATH, e);
+            islands.add(entry.getKey(), arr);
         }
+        JsonObject root = new JsonObject();
+        root.add("islands", islands);
+        ConfigJson.write(PATH, GSON.toJson(root));
     }
 }

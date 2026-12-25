@@ -204,19 +204,22 @@ public final class EventLog {
         if (EventRing.on) EventRing.rec(EventRing.K_SRVPOS, (int) Math.round(dx * 100), (int) Math.round(dy * 100), (int) Math.round(dz * 100), 0, 0);
     }
 
-    /** A setting file is about to be written ({@code ConfigJson.write}): every changed value is an event; secrets and text show no value. */
-    public static synchronized void configSaved(Path file, JsonObject now) {
+    /** A setting file is about to be written ({@code ConfigJson.write}, on its writer thread): every changed value is an event; secrets and text show no value. */
+    public static synchronized void configSaved(Path file, String json) {
         if (!EventRing.on) return;
+        JsonObject now = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
         String name = file.getFileName().toString().replaceFirst("^killer560smod-", "").replaceFirst("\\.json$", "");
         Map<String, Integer> next = new HashMap<>();
         Map<String, String> shown = new HashMap<>();
         flatten("", now, next, shown, 0);
         Map<String, Integer> old = CONFIG_BASE.get(name);
         if (old == null) {
-            JsonObject disk = com.killer560.hub.util.ConfigJson.read(file);
-            if (disk != null) {
-                old = new HashMap<>();
-                flatten("", disk, old, new HashMap<>(), 0);
+            try { // not ConfigJson.read: that knows the new text already, and a file held right now would not be saved any more
+                JsonObject disk = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+                Map<String, Integer> before = new HashMap<>();
+                flatten("", disk, before, new HashMap<>(), 0);
+                old = before;
+            } catch (Exception missingOrHeld) { // nothing to compare with
             }
         }
         if (old != null) {

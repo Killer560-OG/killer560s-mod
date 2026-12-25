@@ -28,8 +28,10 @@ public final class LoadoutKeybindsConfig extends KeyMenuConfig {
         }
     }
 
+    private static final java.nio.file.Path FILE = ModPaths.config("killer560smod-loadoutkeybinds.json");
+
     private LoadoutKeybindsConfig() {
-        super(ModPaths.config("killer560smod-loadoutkeybinds.json"), 12);
+        super(FILE, 12);
     }
 
     public static LoadoutKeybindsConfig getInstance() {

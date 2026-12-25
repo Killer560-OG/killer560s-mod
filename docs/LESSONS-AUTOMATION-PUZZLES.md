@@ -69,6 +69,13 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   line, anchored with a real name group, counts the tick it arrives (`AutoPuzzleActivity.solvedByHim`), and the sim sends it
   (`roomsim/SimPuzzleSolvedLine`; only Tic Tac Toe's wording, "tied Tic Tac Toe", is from a real log, Three Weirdos' is "wasn't fooled by <NPC>"; Blaze has NO line on Hypixel, so the sim sends none) and Oruo's
   final-answer line.
+- **An auto that stops for good says so too: `AutoPuzzleActivity.gaveUp(ROOM)`** (puzzle-ended-room-1223, his 12-23 run: Boulder
+  gave up, walked out, and Autopilot stood outside until he pressed a key; its timeout was 75 s). Boulder's end was filed
+  under the room he stood in by then, and the give-ups of Teleport Maze, Ice Fill, Three Weirdos and Water Board told nobody. An
+  auto whose last step is the walk out of its room names the room itself (`ended(ROOM)`). Autopilot leaves in that tick and
+  does not count the puzzle as done. Testkit `1223-sim-puzzle-ended`. Tell it only where he can leave from: no ability works
+  in the Teleport Maze, so a run that was told in there stood on, every warp refused (sim, 12-24). Its auto walks him to the
+  door first (`AutoTeleportMaze.giveUp`), from the center cell over the end pad; from any other cell only a pad leads on.
 - **Leave a puzzle on its auto's `AutoPuzzleActivity.ended()`, not the map's check.** Hypixel's check for Higher Blaze came
   7 s after the auto ended. (Until 2026-11-26 the sim sent a Blaze "PUZZLE SOLVED!" line a tick before the auto ended, so
   93-solve-higherblaze-leave left at 0 ticks on main too; Hypixel sends none, so the sim no longer does.) Holding the sim's check back from the test thread races the packet.

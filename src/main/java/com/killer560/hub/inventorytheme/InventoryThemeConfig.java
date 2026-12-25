@@ -1,8 +1,6 @@
 package com.killer560.hub.inventorytheme;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.gui.PanelTheme;
@@ -18,7 +16,6 @@ import java.nio.file.Path;
  *  malformed key never resets the file. OFF by default. */
 public final class InventoryThemeConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-inventorytheme.json");
 
@@ -115,8 +112,9 @@ public final class InventoryThemeConfig {
                 cfg.theme = PanelTheme.parse(ConfigJson.getString(obj, "theme", null), cfg.theme);
                 cfg.themeHotbar = ConfigJson.getBool(obj, "themeHotbar", cfg.themeHotbar);
                 cfg.hotbarScale = clampHotbarScale(ConfigJson.getFloat(obj, "hotbarScale", cfg.hotbarScale));
-                if (obj.has("lineWidthPx")) {
-                    cfg.lineWidth = clampLineWidth(ConfigJson.getInt(obj, "lineWidthPx", cfg.lineWidth));
+                int px = ConfigJson.getInt(obj, "lineWidthPx", -1);
+                if (px >= 0) {
+                    cfg.lineWidth = clampLineWidth(px);
                 } else if (obj.has("lineWidth")) {
                     // Saved in GUI units by a jar from before pixels: converted on first use (getLineWidth), at the
                     // GUI scale it is drawn at, so 1 unit at GUI 3 stays 3 pixels.
@@ -153,33 +151,29 @@ public final class InventoryThemeConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("hypixelOnly", hypixelOnly);
-            obj.addProperty("backgroundOpacity", backgroundOpacity);
-            obj.addProperty("useCustomAccent", useCustomAccent);
-            obj.addProperty("customAccentColor", customAccentColor);
-            obj.addProperty("theme", theme.name());
-            obj.addProperty("themeHotbar", themeHotbar);
-            obj.addProperty("hotbarScale", hotbarScale);
-            int gs = currentGuiScale();
-            if (legacyLineUnits >= 0 && gs <= 0) {
-                // Still unconverted and no GUI scale to convert at: keep the old units as they were.
-                obj.addProperty("lineWidth", legacyLineUnits);
-            } else {
-                int px = getLineWidth();
-                obj.addProperty("lineWidthPx", px);
-                // The old key, in GUI units at the current scale, for an older jar reading this file (it clamps to 0-4).
-                obj.addProperty("lineWidth", px == 0 ? 0 : Math.max(1, Math.round(px / (float) Math.max(1, gs))));
-            }
-            obj.addProperty("useCustomSlotColor", useCustomSlotColor);
-            obj.addProperty("customSlotColor", customSlotColor);
-            obj.addProperty("themeChoiceMigrated", true);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("hypixelOnly", hypixelOnly);
+        obj.addProperty("backgroundOpacity", backgroundOpacity);
+        obj.addProperty("useCustomAccent", useCustomAccent);
+        obj.addProperty("customAccentColor", customAccentColor);
+        obj.addProperty("theme", theme.name());
+        obj.addProperty("themeHotbar", themeHotbar);
+        obj.addProperty("hotbarScale", hotbarScale);
+        int gs = currentGuiScale();
+        if (legacyLineUnits >= 0 && gs <= 0) {
+            // Still unconverted and no GUI scale to convert at: keep the old units as they were.
+            obj.addProperty("lineWidth", legacyLineUnits);
+        } else {
+            int px = getLineWidth();
+            obj.addProperty("lineWidthPx", px);
+            // The old key, in GUI units at the current scale, for an older jar reading this file (it clamps to 0-4).
+            obj.addProperty("lineWidth", px == 0 ? 0 : Math.max(1, Math.round(px / (float) Math.max(1, gs))));
         }
+        obj.addProperty("useCustomSlotColor", useCustomSlotColor);
+        obj.addProperty("customSlotColor", customSlotColor);
+        obj.addProperty("themeChoiceMigrated", true);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** Same mod-wide "Skyblock Only" gate every other feature's {@code isEnabled()} respects. */

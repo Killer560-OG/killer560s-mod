@@ -148,7 +148,7 @@ public final class CommandKeybindsConfig {
         boolean migrating = oldShortcuts != null || (kb != null && !merged);
         instance = cfg;
         if (migrating) {
-            if (cfg.write() && oldShortcuts != null) {
+            if (cfg.saveNow() && oldShortcuts != null) {
                 try {
                     Files.move(OLD_SHORTCUTS_PATH, OLD_SHORTCUTS_PATH.resolveSibling(
                             OLD_SHORTCUTS_PATH.getFileName() + ".migrated"), StandardCopyOption.REPLACE_EXISTING);
@@ -195,31 +195,35 @@ public final class CommandKeybindsConfig {
     }
 
     public void save() {
-        write();
+        ConfigJson.write(CONFIG_PATH, toJson());
     }
 
-    private boolean write() {
+    /** Written at once, for the migration: the old file is only moved away when this one is on the disk. */
+    private boolean saveNow() {
         try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            JsonArray arr = new JsonArray();
-            for (Bind bind : binds) {
-                JsonObject o = new JsonObject();
-                o.addProperty("key", bind.key);
-                o.addProperty("text", bind.text);
-                o.addProperty("enabled", bind.enabled);
-                arr.add(o);
-            }
-            obj.add("binds", arr);
-            JsonObject sc = new JsonObject();
-            shortcuts.writeTo(sc);
-            obj.add("shortcuts", sc);
-            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
+            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(toJson()));
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private JsonObject toJson() {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        JsonArray arr = new JsonArray();
+        for (Bind bind : binds) {
+            JsonObject o = new JsonObject();
+            o.addProperty("key", bind.key);
+            o.addProperty("text", bind.text);
+            o.addProperty("enabled", bind.enabled);
+            arr.add(o);
+        }
+        obj.add("binds", arr);
+        JsonObject sc = new JsonObject();
+        shortcuts.writeTo(sc);
+        obj.add("shortcuts", sc);
+        return obj;
     }
 
     /** The Chat Keybinds switch, gated by {@code SkyblockGate}. */

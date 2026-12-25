@@ -1,8 +1,6 @@
 package com.killer560.hub.armourdye;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -33,7 +31,6 @@ import java.util.Map;
  */
 public final class ArmourDyeConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-armourdye.json");
 
@@ -100,35 +97,30 @@ public final class ArmourDyeConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            JsonArray arr = new JsonArray();
-            for (ArmourDyeEntry entry : entries.values()) {
-                JsonObject e = new JsonObject();
-                e.addProperty("itemId", entry.itemId);
-                e.addProperty("label", entry.label);
-                e.addProperty("enabled", entry.enabled);
-                e.addProperty("colorEnabled", entry.colorEnabled);
-                e.addProperty("color", entry.color);
-                e.addProperty("skin", entry.skin.name());
-                e.addProperty("skinAsset", entry.skinAsset);
-                e.addProperty("iconModel", entry.iconModel);
-                e.addProperty("headTexture", entry.headTexture);
-                e.addProperty("trimMaterial", entry.trimMaterial);
-                e.addProperty("trimPattern", entry.trimPattern);
-                e.addProperty("customItem", entry.customItem);
-                e.addProperty("skinName", entry.skinName);
-                arr.add(e);
-            }
-            obj.add("entries", arr);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        } finally {
-            // The render path reads a snapshot, so it has to be told even when the write itself failed.
-            ArmourDye.invalidate();
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        JsonArray arr = new JsonArray();
+        for (ArmourDyeEntry entry : entries.values()) {
+            JsonObject e = new JsonObject();
+            e.addProperty("itemId", entry.itemId);
+            e.addProperty("label", entry.label);
+            e.addProperty("enabled", entry.enabled);
+            e.addProperty("colorEnabled", entry.colorEnabled);
+            e.addProperty("color", entry.color);
+            e.addProperty("skin", entry.skin.name());
+            e.addProperty("skinAsset", entry.skinAsset);
+            e.addProperty("iconModel", entry.iconModel);
+            e.addProperty("headTexture", entry.headTexture);
+            e.addProperty("trimMaterial", entry.trimMaterial);
+            e.addProperty("trimPattern", entry.trimPattern);
+            e.addProperty("customItem", entry.customItem);
+            e.addProperty("skinName", entry.skinName);
+            arr.add(e);
         }
+        obj.add("entries", arr);
+        ConfigJson.write(CONFIG_PATH, obj);
+        // The render path reads a snapshot, so it has to be told even when the write itself failed.
+        ArmourDye.invalidate();
     }
 
     static String normaliseId(String id) {

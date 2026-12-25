@@ -98,18 +98,18 @@ public final class CardReset {
             return false;
         }
         Map<String, Boolean> switches = switches(tab);
-        synchronized (ProfileManager.class) {
-            for (Cfg c : cfgs) {
-                try {
-                    call(c.type, "save");
-                    SharedWriter.drain(3000); // a queued write would land after the reload and bring the old values back
+        for (Cfg c : cfgs) {
+            try {
+                call(c.type, "save");
+                SharedWriter.drainSettings(3000); // a queued write would land after the reload and bring the old values back
+                synchronized (ProfileManager.LIVE_FILES) {
                     startOver(c);
-                    if (com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
-                        LeapMenuConfig.getInstance().resetSettings();
-                    }
-                } catch (Throwable t) {
-                    LOGGER.warn("[CardReset] {} could not be reset", c.type.getSimpleName(), t);
                 }
+                if (com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
+                    LeapMenuConfig.getInstance().resetSettings();
+                }
+            } catch (Throwable t) {
+                LOGGER.warn("[CardReset] {} could not be reset", c.type.getSimpleName(), t);
             }
         }
         restore(tab, switches);
@@ -120,7 +120,6 @@ public final class CardReset {
                 HudConfig.getInstance().save();
             }
         }
-        ProfileManager.syncActiveProfile();
         return true;
     }
 

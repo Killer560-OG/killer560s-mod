@@ -1,7 +1,5 @@
 package com.killer560.hub.partyinvites;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -15,7 +13,6 @@ import java.nio.file.Path;
 /** Auto Accept Invites' two settings: the switch (off by default) and its mode (All Invites by default). */
 public final class AutoAcceptInvitesConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-partyinvites.json");
 
     private static AutoAcceptInvitesConfig instance;
@@ -55,17 +52,13 @@ public final class AutoAcceptInvitesConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("fromFriends", fromFriends);
-            obj.addProperty("fromGuild", fromGuild);
-            obj.addProperty("fromBestFriends", fromBestFriends);
-            obj.addProperty("mode", mode.name());
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("fromFriends", fromFriends);
+        obj.addProperty("fromGuild", fromGuild);
+        obj.addProperty("fromBestFriends", fromBestFriends);
+        obj.addProperty("mode", mode.name());
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** Gated like every other feature getter - off outside Skyblock while "Skyblock Only" is on. */

@@ -1,20 +1,16 @@
 package com.killer560.hub.dungeonextras;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** Persisted settings for Custom Mage Beam (both builds), Auto Dialogue and Breaker Aura (cheat build only).
  *  Everything ships OFF. Cheat getters are gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. */
 public final class DungeonExtrasConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-dungeonextras.json");
 
@@ -171,135 +167,111 @@ public final class DungeonExtrasConfig {
 
     private static void load0() {
         DungeonExtrasConfig cfg = new DungeonExtrasConfig();
-        if (Files.exists(CONFIG_PATH)) {
-            try {
-                JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                cfg.mageBeamEnabled = bool(o, "mageBeamEnabled", cfg.mageBeamEnabled);
-                cfg.mageBeamFade = bool(o, "mageBeamFade", cfg.mageBeamFade);
-                cfg.mageBeamHide = bool(o, "mageBeamHide", false);
-                cfg.mageBeamColor = o.has("mageBeamColor") ? o.get("mageBeamColor").getAsInt() : cfg.mageBeamColor;
-                cfg.mageBeamWidth = clamp(o.has("mageBeamWidth") ? o.get("mageBeamWidth").getAsFloat() : cfg.mageBeamWidth, MIN_BEAM_WIDTH, MAX_BEAM_WIDTH);
-                cfg.setMageBeamShape(o.has("mageBeamShape") ? o.get("mageBeamShape").getAsInt() : BEAM_SHAPE_SQUARE);
-                cfg.setMageBeamColorMode(o.has("mageBeamColorMode") ? o.get("mageBeamColorMode").getAsInt() : BEAM_COLOR_SOLID);
-                cfg.mageBeamColor2 = o.has("mageBeamColor2") ? o.get("mageBeamColor2").getAsInt() : cfg.mageBeamColor2;
-                cfg.mageBeamDurationTicks = clampInt(o.has("mageBeamDurationTicks") ? o.get("mageBeamDurationTicks").getAsInt() : cfg.mageBeamDurationTicks, 5, 100);
-                cfg.autoDialogueEnabled = bool(o, "autoDialogueEnabled", cfg.autoDialogueEnabled);
-                cfg.autoDialogueDelayTicks = clampInt(o.has("autoDialogueDelayTicks") ? o.get("autoDialogueDelayTicks").getAsInt() : cfg.autoDialogueDelayTicks, 0, 40);
-                cfg.breakerAuraEnabled = bool(o, "breakerAuraEnabled", cfg.breakerAuraEnabled);
-                // 4.5, not 5.5: past the measured limit the server refuses the break outright. Clamped on LOAD as
-                // well as in the setter, or an old config saved at 5.5 would load unchanged.
-                cfg.breakerAuraReach = clamp((float) (o.has("breakerAuraReach") ? o.get("breakerAuraReach").getAsDouble() : cfg.breakerAuraReach), 1f, (float) com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH);
-                // The removed breakerAuraSideReach and breakerAuraSelectedOnly keys are not read; an old file carrying
-                // them loads fine and the next save drops them.
-                cfg.breakerAuraSelectKey = o.has("breakerAuraSelectKey")
-                        ? o.get("breakerAuraSelectKey").getAsInt() : cfg.breakerAuraSelectKey;
-                cfg.breakerAuraSelected.clear();
-                if (o.has("breakerAuraSelected") && o.get("breakerAuraSelected").isJsonArray()) {
-                    for (com.google.gson.JsonElement e : o.get("breakerAuraSelected").getAsJsonArray()) {
-                        if (e != null && e.isJsonPrimitive()) {
-                            cfg.breakerAuraSelected.add(e.getAsString());
-                        }
+        JsonObject o = ConfigJson.read(CONFIG_PATH);
+        if (o != null) {
+            cfg.mageBeamEnabled = ConfigJson.getBool(o, "mageBeamEnabled", cfg.mageBeamEnabled);
+            cfg.mageBeamFade = ConfigJson.getBool(o, "mageBeamFade", cfg.mageBeamFade);
+            cfg.mageBeamHide = ConfigJson.getBool(o, "mageBeamHide", false);
+            cfg.mageBeamColor = ConfigJson.getInt(o, "mageBeamColor", cfg.mageBeamColor);
+            cfg.mageBeamWidth = clamp(ConfigJson.getFloat(o, "mageBeamWidth", cfg.mageBeamWidth), MIN_BEAM_WIDTH, MAX_BEAM_WIDTH);
+            cfg.setMageBeamShape(ConfigJson.getInt(o, "mageBeamShape", BEAM_SHAPE_SQUARE));
+            cfg.setMageBeamColorMode(ConfigJson.getInt(o, "mageBeamColorMode", BEAM_COLOR_SOLID));
+            cfg.mageBeamColor2 = ConfigJson.getInt(o, "mageBeamColor2", cfg.mageBeamColor2);
+            cfg.mageBeamDurationTicks = clampInt(ConfigJson.getInt(o, "mageBeamDurationTicks", cfg.mageBeamDurationTicks), 5, 100);
+            cfg.autoDialogueEnabled = ConfigJson.getBool(o, "autoDialogueEnabled", cfg.autoDialogueEnabled);
+            cfg.autoDialogueDelayTicks = clampInt(ConfigJson.getInt(o, "autoDialogueDelayTicks", cfg.autoDialogueDelayTicks), 0, 40);
+            cfg.breakerAuraEnabled = ConfigJson.getBool(o, "breakerAuraEnabled", cfg.breakerAuraEnabled);
+            // 4.5, not 5.5: past the measured limit the server refuses the break outright. Clamped on LOAD as
+            // well as in the setter, or an old config saved at 5.5 would load unchanged.
+            cfg.breakerAuraReach = clamp((float) ConfigJson.getDouble(o, "breakerAuraReach", cfg.breakerAuraReach), 1f, (float) com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH);
+            // The removed breakerAuraSideReach and breakerAuraSelectedOnly keys are not read; an old file carrying
+            // them loads fine and the next save drops them.
+            cfg.breakerAuraSelectKey = ConfigJson.getInt(o, "breakerAuraSelectKey", cfg.breakerAuraSelectKey);
+            cfg.breakerAuraSelected.clear();
+            JsonArray selected = ConfigJson.getArray(o, "breakerAuraSelected");
+            if (selected != null) {
+                for (com.google.gson.JsonElement e : selected) {
+                    if (e.isJsonPrimitive()) {
+                        cfg.breakerAuraSelected.add(e.getAsString());
                     }
                 }
-                cfg.breakerAuraBlocksPerCycle = clampInt(o.has("breakerAuraBlocksPerCycle") ? o.get("breakerAuraBlocksPerCycle").getAsInt() : cfg.breakerAuraBlocksPerCycle, 1, 20);
-                // Migration: a config written before Multi Break existed carries only the old slider. Above 1 meant
-                // "send more than one", so that is what it becomes. A config that knows about Multi Break is
-                // authoritative and the old number is ignored.
-                cfg.breakerAuraMultiBreak = o.has("breakerAuraMultiBreak")
-                        ? o.get("breakerAuraMultiBreak").getAsBoolean()
-                        : cfg.breakerAuraBlocksPerCycle > 1;
-                // The Multi Break default, applied ONCE: an old config carries "false" and would otherwise never see
-                // the change; after this it is the player's setting and is never touched again.
-                cfg.breakerAuraMultiBreakDefaulted = bool(o, "breakerAuraMultiBreakDefaulted", false);
-                if (!cfg.breakerAuraMultiBreakDefaulted) {
-                    cfg.breakerAuraMultiBreakDefaulted = true;
-                    cfg.breakerAuraMultiBreak = true;
-                    com.killer560.hub.util.ModLog.get("killer560smod-dungeonextras").info(
-                            "[DungeonExtras] Multi Break switched on once (new default). Turn it off in the Breaker Aura"
-                                    + " tab for one block per break cycle.");
-                }
-                cfg.breakerAuraBurstMultiBreak = bool(o, "breakerAuraBurstMultiBreak", false);
-                cfg.breakerAuraTriggerbot = bool(o, "breakerAuraTriggerbot", false);
-                if (cfg.breakerAuraBurstMultiBreak) {
-                    cfg.breakerAuraMultiBreak = false; // breaker3-1110: Burst and Legit Multi Break are one or the other
-                }
-                cfg.breakerAuraCooldownTicks = clampInt(o.has("breakerAuraCooldownTicks") ? o.get("breakerAuraCooldownTicks").getAsInt() : cfg.breakerAuraCooldownTicks, 0, 20);
-                cfg.breakerAuraZeroPing = bool(o, "breakerAuraZeroPing", cfg.breakerAuraZeroPing);
-                cfg.breakerAuraRespectEditMode = bool(o, "breakerAuraRespectEditMode", cfg.breakerAuraRespectEditMode);
-                cfg.breakerAuraEditMode = false; // never survives a restart (killer560, 2026-11-11: "Yes, auto off")
-                cfg.breakerAuraAutoSwap = bool(o, "breakerAuraAutoSwap", cfg.breakerAuraAutoSwap);
-                cfg.breakerAuraSwapDelayTicks = clampInt(o.has("breakerAuraSwapDelayTicks") ? o.get("breakerAuraSwapDelayTicks").getAsInt() : cfg.breakerAuraSwapDelayTicks, 1, 20);
-                cfg.breakerAuraSwapBack = bool(o, "breakerAuraSwapBack", cfg.breakerAuraSwapBack);
-                cfg.breakerAuraSwapBackIdleTicks = clampInt(o.has("breakerAuraSwapBackIdleTicks") ? o.get("breakerAuraSwapBackIdleTicks").getAsInt() : cfg.breakerAuraSwapBackIdleTicks, 5, 100);
-                cfg.breakerAuraDisplay = enumOr(o, "breakerAuraDisplay", BreakerDisplay.class, cfg.breakerAuraDisplay);
-                cfg.breakerAuraStyle = enumOr(o, "breakerAuraStyle", BreakerStyle.class, cfg.breakerAuraStyle);
-                cfg.breakerAuraPrecise = bool(o, "breakerAuraPrecise", cfg.breakerAuraPrecise);
-                cfg.setBreakerAuraConfigFile(o.has("breakerAuraConfigFile") && o.get("breakerAuraConfigFile").isJsonPrimitive()
-                        ? o.get("breakerAuraConfigFile").getAsString() : cfg.breakerAuraConfigFile);
-            } catch (Exception e) {
-                cfg = new DungeonExtrasConfig();
             }
+            cfg.breakerAuraBlocksPerCycle = clampInt(ConfigJson.getInt(o, "breakerAuraBlocksPerCycle", cfg.breakerAuraBlocksPerCycle), 1, 20);
+            // Migration: a config written before Multi Break existed carries only the old slider. Above 1 meant
+            // "send more than one", so that is what it becomes. A config that knows about Multi Break is
+            // authoritative and the old number is ignored.
+            cfg.breakerAuraMultiBreak = ConfigJson.getBool(o, "breakerAuraMultiBreak",
+                    cfg.breakerAuraBlocksPerCycle > 1);
+            // The Multi Break default, applied ONCE: an old config carries "false" and would otherwise never see
+            // the change; after this it is the player's setting and is never touched again.
+            cfg.breakerAuraMultiBreakDefaulted = ConfigJson.getBool(o, "breakerAuraMultiBreakDefaulted", false);
+            if (!cfg.breakerAuraMultiBreakDefaulted) {
+                cfg.breakerAuraMultiBreakDefaulted = true;
+                cfg.breakerAuraMultiBreak = true;
+                com.killer560.hub.util.ModLog.get("killer560smod-dungeonextras").info(
+                        "[DungeonExtras] Multi Break switched on once (new default). Turn it off in the Breaker Aura"
+                                + " tab for one block per break cycle.");
+            }
+            cfg.breakerAuraBurstMultiBreak = ConfigJson.getBool(o, "breakerAuraBurstMultiBreak", false);
+            cfg.breakerAuraTriggerbot = ConfigJson.getBool(o, "breakerAuraTriggerbot", false);
+            if (cfg.breakerAuraBurstMultiBreak) {
+                cfg.breakerAuraMultiBreak = false; // Burst and Legit Multi Break are one or the other
+            }
+            cfg.breakerAuraCooldownTicks = clampInt(ConfigJson.getInt(o, "breakerAuraCooldownTicks", cfg.breakerAuraCooldownTicks), 0, 20);
+            cfg.breakerAuraZeroPing = ConfigJson.getBool(o, "breakerAuraZeroPing", cfg.breakerAuraZeroPing);
+            cfg.breakerAuraRespectEditMode = ConfigJson.getBool(o, "breakerAuraRespectEditMode", cfg.breakerAuraRespectEditMode);
+            cfg.breakerAuraEditMode = false; // never survives a restart
+            cfg.breakerAuraAutoSwap = ConfigJson.getBool(o, "breakerAuraAutoSwap", cfg.breakerAuraAutoSwap);
+            cfg.breakerAuraSwapDelayTicks = clampInt(ConfigJson.getInt(o, "breakerAuraSwapDelayTicks", cfg.breakerAuraSwapDelayTicks), 1, 20);
+            cfg.breakerAuraSwapBack = ConfigJson.getBool(o, "breakerAuraSwapBack", cfg.breakerAuraSwapBack);
+            cfg.breakerAuraSwapBackIdleTicks = clampInt(ConfigJson.getInt(o, "breakerAuraSwapBackIdleTicks", cfg.breakerAuraSwapBackIdleTicks), 5, 100);
+            cfg.breakerAuraDisplay = ConfigJson.getEnum(o, "breakerAuraDisplay", BreakerDisplay.class, cfg.breakerAuraDisplay);
+            cfg.breakerAuraStyle = ConfigJson.getEnum(o, "breakerAuraStyle", BreakerStyle.class, cfg.breakerAuraStyle);
+            cfg.breakerAuraPrecise = ConfigJson.getBool(o, "breakerAuraPrecise", cfg.breakerAuraPrecise);
+            cfg.setBreakerAuraConfigFile(ConfigJson.getString(o, "breakerAuraConfigFile", cfg.breakerAuraConfigFile));
         }
         instance = cfg;
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("mageBeamEnabled", mageBeamEnabled);
-            o.addProperty("mageBeamFade", mageBeamFade);
-            o.addProperty("mageBeamHide", mageBeamHide);
-            o.addProperty("mageBeamColor", mageBeamColor);
-            o.addProperty("mageBeamWidth", mageBeamWidth);
-            o.addProperty("mageBeamDurationTicks", mageBeamDurationTicks);
-            o.addProperty("mageBeamShape", mageBeamShape);
-            o.addProperty("mageBeamColorMode", mageBeamColorMode);
-            o.addProperty("mageBeamColor2", mageBeamColor2);
-            o.addProperty("autoDialogueEnabled", autoDialogueEnabled);
-            o.addProperty("autoDialogueDelayTicks", autoDialogueDelayTicks);
-            o.addProperty("breakerAuraEnabled", breakerAuraEnabled);
-            o.addProperty("breakerAuraReach", breakerAuraReach);
-            o.addProperty("breakerAuraMultiBreak", breakerAuraMultiBreak);
-            o.addProperty("breakerAuraMultiBreakDefaulted", breakerAuraMultiBreakDefaulted);
-            o.addProperty("breakerAuraBurstMultiBreak", breakerAuraBurstMultiBreak);
-            o.addProperty("breakerAuraTriggerbot", breakerAuraTriggerbot);
-            o.addProperty("breakerAuraBlocksPerCycle", breakerAuraBlocksPerCycle);
-            o.addProperty("breakerAuraSelectKey", breakerAuraSelectKey);
-            com.google.gson.JsonArray sel = new com.google.gson.JsonArray();
-            for (String k : breakerAuraSelected) {
-                sel.add(k);
-            }
-            o.add("breakerAuraSelected", sel);
-            o.addProperty("breakerAuraCooldownTicks", breakerAuraCooldownTicks);
-            o.addProperty("breakerAuraZeroPing", breakerAuraZeroPing);
-            o.addProperty("breakerAuraRespectEditMode", breakerAuraRespectEditMode);
-            o.addProperty("breakerAuraEditMode", breakerAuraEditMode);
-            o.addProperty("breakerAuraAutoSwap", breakerAuraAutoSwap);
-            o.addProperty("breakerAuraSwapDelayTicks", breakerAuraSwapDelayTicks);
-            o.addProperty("breakerAuraSwapBack", breakerAuraSwapBack);
-            o.addProperty("breakerAuraSwapBackIdleTicks", breakerAuraSwapBackIdleTicks);
-            o.addProperty("breakerAuraConfigFile", breakerAuraConfigFile);
-            o.addProperty("breakerAuraDisplay", breakerAuraDisplay.name());
-            o.addProperty("breakerAuraStyle", breakerAuraStyle.name());
-            o.addProperty("breakerAuraPrecise", breakerAuraPrecise);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject o = new JsonObject();
+        o.addProperty("mageBeamEnabled", mageBeamEnabled);
+        o.addProperty("mageBeamFade", mageBeamFade);
+        o.addProperty("mageBeamHide", mageBeamHide);
+        o.addProperty("mageBeamColor", mageBeamColor);
+        o.addProperty("mageBeamWidth", mageBeamWidth);
+        o.addProperty("mageBeamDurationTicks", mageBeamDurationTicks);
+        o.addProperty("mageBeamShape", mageBeamShape);
+        o.addProperty("mageBeamColorMode", mageBeamColorMode);
+        o.addProperty("mageBeamColor2", mageBeamColor2);
+        o.addProperty("autoDialogueEnabled", autoDialogueEnabled);
+        o.addProperty("autoDialogueDelayTicks", autoDialogueDelayTicks);
+        o.addProperty("breakerAuraEnabled", breakerAuraEnabled);
+        o.addProperty("breakerAuraReach", breakerAuraReach);
+        o.addProperty("breakerAuraMultiBreak", breakerAuraMultiBreak);
+        o.addProperty("breakerAuraMultiBreakDefaulted", breakerAuraMultiBreakDefaulted);
+        o.addProperty("breakerAuraBurstMultiBreak", breakerAuraBurstMultiBreak);
+        o.addProperty("breakerAuraTriggerbot", breakerAuraTriggerbot);
+        o.addProperty("breakerAuraBlocksPerCycle", breakerAuraBlocksPerCycle);
+        o.addProperty("breakerAuraSelectKey", breakerAuraSelectKey);
+        JsonArray sel = new JsonArray();
+        for (String k : breakerAuraSelected) {
+            sel.add(k);
         }
-    }
-
-    private static boolean bool(JsonObject o, String key, boolean def) {
-        return o.has(key) ? o.get(key).getAsBoolean() : def;
-    }
-
-    /** A missing, misspelled or non-string value keeps the default instead of throwing - a throw here would reset
-     *  the WHOLE config (load's catch). */
-    private static <E extends Enum<E>> E enumOr(JsonObject o, String key, Class<E> type, E def) {
-        try {
-            return o.has(key) && o.get(key).isJsonPrimitive() ? Enum.valueOf(type, o.get(key).getAsString()) : def;
-        } catch (IllegalArgumentException e) {
-            return def;
-        }
+        o.add("breakerAuraSelected", sel);
+        o.addProperty("breakerAuraCooldownTicks", breakerAuraCooldownTicks);
+        o.addProperty("breakerAuraZeroPing", breakerAuraZeroPing);
+        o.addProperty("breakerAuraRespectEditMode", breakerAuraRespectEditMode);
+        o.addProperty("breakerAuraEditMode", breakerAuraEditMode);
+        o.addProperty("breakerAuraAutoSwap", breakerAuraAutoSwap);
+        o.addProperty("breakerAuraSwapDelayTicks", breakerAuraSwapDelayTicks);
+        o.addProperty("breakerAuraSwapBack", breakerAuraSwapBack);
+        o.addProperty("breakerAuraSwapBackIdleTicks", breakerAuraSwapBackIdleTicks);
+        o.addProperty("breakerAuraConfigFile", breakerAuraConfigFile);
+        o.addProperty("breakerAuraDisplay", breakerAuraDisplay.name());
+        o.addProperty("breakerAuraStyle", breakerAuraStyle.name());
+        o.addProperty("breakerAuraPrecise", breakerAuraPrecise);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     private static float clamp(float v, float min, float max) {

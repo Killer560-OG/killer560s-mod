@@ -1,8 +1,6 @@
 package com.killer560.hub.invsort;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -21,7 +19,6 @@ import java.util.Map;
  *  file's {@code minDelayMs}/{@code maxDelayMs} are converted once at 50 ms a tick. Per-layout keybinds live here too. */
 public final class InventorySorterConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-invsort.json");
 
@@ -118,33 +115,29 @@ public final class InventorySorterConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("ticksBetweenMoves", ticksBetweenMoves);
-            obj.addProperty("randomExtraTicks", randomExtraTicks);
-            JsonObject keys = new JsonObject();
-            for (Map.Entry<String, Integer> e : layoutKeys.entrySet()) {
-                keys.addProperty(e.getKey(), e.getValue());
-            }
-            obj.add("layoutKeys", keys);
-            obj.addProperty("openMenuKey", openMenuKey);
-            obj.addProperty("instant", instant);
-            obj.addProperty("dumpButton", dumpButton);
-            obj.addProperty("dumpHotbar", dumpHotbar);
-            obj.addProperty("dumpHotbarV2", true);
-            obj.addProperty("fetchSacks", fetchSacks);
-            obj.addProperty("sellDropFirst", sellDropFirst);
-            obj.addProperty("dumpKey", dumpKey);
-            com.google.gson.JsonArray order = new com.google.gson.JsonArray();
-            for (String name : layoutOrder) {
-                order.add(name);
-            }
-            obj.add("layoutOrder", order);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("ticksBetweenMoves", ticksBetweenMoves);
+        obj.addProperty("randomExtraTicks", randomExtraTicks);
+        JsonObject keys = new JsonObject();
+        for (Map.Entry<String, Integer> e : layoutKeys.entrySet()) {
+            keys.addProperty(e.getKey(), e.getValue());
         }
+        obj.add("layoutKeys", keys);
+        obj.addProperty("openMenuKey", openMenuKey);
+        obj.addProperty("instant", instant);
+        obj.addProperty("dumpButton", dumpButton);
+        obj.addProperty("dumpHotbar", dumpHotbar);
+        obj.addProperty("dumpHotbarV2", true);
+        obj.addProperty("fetchSacks", fetchSacks);
+        obj.addProperty("sellDropFirst", sellDropFirst);
+        obj.addProperty("dumpKey", dumpKey);
+        com.google.gson.JsonArray order = new com.google.gson.JsonArray();
+        for (String name : layoutOrder) {
+            order.add(name);
+        }
+        obj.add("layoutOrder", order);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: it clicks container slots. */

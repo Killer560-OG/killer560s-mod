@@ -1,8 +1,6 @@
 package com.killer560.hub.leapmenu;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
@@ -30,7 +28,6 @@ import java.util.UUID;
  * internally. A spot that cannot resolve yet keeps working under its typed name, never dropped. */
 public final class LeapMenuConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-leapmenu.json");
 
@@ -114,8 +111,7 @@ public final class LeapMenuConfig {
         if (Files.exists(CONFIG_PATH)) {
             try {
                 JsonObject root = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                boolean current = root.has("format") && root.get("format").isJsonPrimitive()
-                        && root.get("format").getAsInt() >= FORMAT;
+                boolean current = root.has("format") && ConfigJson.getInt(root, "format", FORMAT) >= FORMAT;
                 if (root.has("legacyClassOrders") && root.get("legacyClassOrders").isJsonObject()) {
                     cfg.legacyClassOrders = root.getAsJsonObject("legacyClassOrders");
                 }
@@ -173,7 +169,7 @@ public final class LeapMenuConfig {
                 }
                 if (root.has("swapPicks") && root.get("swapPicks").isJsonArray()) {
                     root.getAsJsonArray("swapPicks").forEach(e -> {
-                        String n = cleanIgn(e.getAsString());
+                        String n = e.isJsonPrimitive() ? cleanIgn(e.getAsString()) : null;
                         if (n != null && cfg.swapPicks.size() < MAX_PICKS) {
                             cfg.swapPicks.add(n.toLowerCase(Locale.ROOT));
                         }
@@ -351,74 +347,70 @@ public final class LeapMenuConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject root = new JsonObject();
-            root.addProperty("format", FORMAT);
-            root.addProperty("defaultOrder", defaultOrder.name());
-            root.addProperty("showResetNotice", showResetNotice);
-            JsonObject orders = new JsonObject();
-            classOrders.forEach((key, slots) -> {
-                JsonArray a = new JsonArray();
-                for (SlotRef slot : slots) {
-                    if (slot == null) {
-                        a.add(JsonNull.INSTANCE);
-                        continue;
-                    }
-                    JsonObject o = new JsonObject();
-                    o.addProperty("ign", slot.ign());
-                    if (slot.uuid() != null) {
-                        o.addProperty("uuid", slot.uuid().toString());
-                    }
-                    a.add(o);
+        JsonObject root = new JsonObject();
+        root.addProperty("format", FORMAT);
+        root.addProperty("defaultOrder", defaultOrder.name());
+        root.addProperty("showResetNotice", showResetNotice);
+        JsonObject orders = new JsonObject();
+        classOrders.forEach((key, slots) -> {
+            JsonArray a = new JsonArray();
+            for (SlotRef slot : slots) {
+                if (slot == null) {
+                    a.add(JsonNull.INSTANCE);
+                    continue;
                 }
-                orders.add(key, a);
-            });
-            root.add("classOrders", orders);
-            if (legacyClassOrders != null) {
-                root.add("legacyClassOrders", legacyClassOrders);
-            }
-            JsonArray leapOrder = new JsonArray();
-            lastLeapOrder.forEach(leapOrder::add);
-            root.add("lastLeapOrder", leapOrder);
-            JsonArray runParty = new JsonArray();
-            lastRunParty.forEach(runParty::add);
-            root.add("lastRunParty", runParty);
-            JsonObject runClasses = new JsonObject();
-            lastRunClasses.forEach((n, cls) -> runClasses.addProperty(n, cls.name()));
-            root.add("lastRunClasses", runClasses);
-            JsonObject runTabClasses = new JsonObject();
-            lastRunTabClasses.forEach((n, cls) -> runTabClasses.addProperty(n, cls.name()));
-            root.add("lastRunTabClasses", runTabClasses);
-            JsonArray swaps = new JsonArray();
-            swapPicks.forEach(swaps::add);
-            root.add("swapPicks", swaps);
-            if (lastRunPlaying != null) {
-                root.addProperty("lastRunPlaying", lastRunPlaying);
-            }
-            if (lastSelectedClass != null) {
-                root.addProperty("lastSelectedClass", lastSelectedClass);
-            }
-            JsonArray beforeRun = new JsonArray();
-            setBeforeRun.forEach(beforeRun::add);
-            root.add("setBeforeRun", beforeRun);
-            if (lastEditedClass != null) {
-                root.addProperty("lastEditedClass", lastEditedClass);
-            }
-            JsonArray picks = new JsonArray();
-            for (Pick p : classPicks.values()) {
                 JsonObject o = new JsonObject();
-                o.addProperty("ign", p.ign());
-                if (p.uuid() != null) {
-                    o.addProperty("uuid", p.uuid().toString());
+                o.addProperty("ign", slot.ign());
+                if (slot.uuid() != null) {
+                    o.addProperty("uuid", slot.uuid().toString());
                 }
-                o.addProperty("class", p.clazz().name());
-                picks.add(o);
+                a.add(o);
             }
-            root.add("classPicks", picks);
-            Files.writeString(CONFIG_PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+            orders.add(key, a);
+        });
+        root.add("classOrders", orders);
+        if (legacyClassOrders != null) {
+            root.add("legacyClassOrders", legacyClassOrders);
         }
+        JsonArray leapOrder = new JsonArray();
+        lastLeapOrder.forEach(leapOrder::add);
+        root.add("lastLeapOrder", leapOrder);
+        JsonArray runParty = new JsonArray();
+        lastRunParty.forEach(runParty::add);
+        root.add("lastRunParty", runParty);
+        JsonObject runClasses = new JsonObject();
+        lastRunClasses.forEach((n, cls) -> runClasses.addProperty(n, cls.name()));
+        root.add("lastRunClasses", runClasses);
+        JsonObject runTabClasses = new JsonObject();
+        lastRunTabClasses.forEach((n, cls) -> runTabClasses.addProperty(n, cls.name()));
+        root.add("lastRunTabClasses", runTabClasses);
+        JsonArray swaps = new JsonArray();
+        swapPicks.forEach(swaps::add);
+        root.add("swapPicks", swaps);
+        if (lastRunPlaying != null) {
+            root.addProperty("lastRunPlaying", lastRunPlaying);
+        }
+        if (lastSelectedClass != null) {
+            root.addProperty("lastSelectedClass", lastSelectedClass);
+        }
+        JsonArray beforeRun = new JsonArray();
+        setBeforeRun.forEach(beforeRun::add);
+        root.add("setBeforeRun", beforeRun);
+        if (lastEditedClass != null) {
+            root.addProperty("lastEditedClass", lastEditedClass);
+        }
+        JsonArray picks = new JsonArray();
+        for (Pick p : classPicks.values()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("ign", p.ign());
+            if (p.uuid() != null) {
+                o.addProperty("uuid", p.uuid().toString());
+            }
+            o.addProperty("class", p.clazz().name());
+            picks.add(o);
+        }
+        root.add("classPicks", picks);
+        ConfigJson.write(CONFIG_PATH, root);
     }
 
     private static List<SlotRef> normalizeSlots(List<SlotRef> slots) {

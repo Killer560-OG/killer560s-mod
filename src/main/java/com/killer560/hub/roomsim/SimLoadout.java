@@ -5,7 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModChat;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -287,42 +286,28 @@ public final class SimLoadout {
     private static synchronized void load() {
         if (loaded) return;
         loaded = true;
-        if (!Files.exists(FILE)) return;
-        try {
-            JsonObject o = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8))
-                    .getAsJsonObject();
-            applyOnLoad = !o.has("applyOnLoad") || o.get("applyOnLoad").getAsBoolean();
-            autostep = o.has("autostepTalisman") && o.get("autostepTalisman").getAsBoolean();
-            gravity = o.has("gravityTalisman") && o.get("gravityTalisman").getAsBoolean();
-            if (o.has("armor")) {
-                try {
-                    armor = SimArmor.valueOf(o.get("armor").getAsString());
-                } catch (IllegalArgumentException ignored) {
-                    armor = SimArmor.NONE;
-                }
-            }
-            if (o.has("spots")) {
-                JsonObject sp = o.getAsJsonObject("spots");
-                for (SimArmor a : SimArmor.values()) {
-                    if (a != SimArmor.NONE && sp.has(a.name())) spots[a.ordinal()] = Math.max(1, Math.min(12, sp.get(a.name()).getAsInt()));
-                }
-                if (spots[1] == spots[2]) System.arraycopy(DEFAULT_SPOTS, 0, spots, 0, spots.length);
-            }
-            JsonObject k = o.has("kept") ? o.getAsJsonObject("kept") : null;
-            for (SimArmor a : SimArmor.values()) {
-                if (k == null || a == SimArmor.NONE || !k.has(a.name())) continue;
-                JsonArray ka = k.getAsJsonArray(a.name());
-                if (ka.size() != 4) continue;
-                String[] ids = new String[4];
-                for (int i = 0; i < 4; i++) ids[i] = ka.get(i).isJsonNull() ? null : ka.get(i).getAsString();
-                kept[a.ordinal()] = ids;
-            }
-            JsonArray arr = o.getAsJsonArray("slots");
-            for (int i = 0; arr != null && i < arr.size() && i < SLOTS; i++) {
-                slots[i] = arr.get(i).isJsonNull() ? null : arr.get(i).getAsString();
-            }
-        } catch (Exception e) {
-            LOGGER.warn("Could not read the sim loadout", e);
+        JsonObject o = ConfigJson.read(FILE);
+        applyOnLoad = ConfigJson.getBool(o, "applyOnLoad", true);
+        autostep = ConfigJson.getBool(o, "autostepTalisman", false);
+        gravity = ConfigJson.getBool(o, "gravityTalisman", false);
+        armor = ConfigJson.getEnum(o, "armor", SimArmor.class, SimArmor.NONE);
+        JsonObject sp = ConfigJson.getObject(o, "spots");
+        JsonObject k = ConfigJson.getObject(o, "kept");
+        for (SimArmor a : SimArmor.values()) {
+            if (a == SimArmor.NONE) continue;
+            int n = a.ordinal();
+            spots[n] = Math.max(1, Math.min(12, ConfigJson.getInt(sp, a.name(), spots[n])));
+            JsonArray ka = ConfigJson.getArray(k, a.name());
+            if (ka != null && ka.size() == 4) readIds(ka, kept[n] = new String[4]);
+        }
+        if (spots[1] == spots[2]) System.arraycopy(DEFAULT_SPOTS, 0, spots, 0, spots.length);
+        JsonArray arr = ConfigJson.getArray(o, "slots");
+        if (arr != null) readIds(arr, slots);
+    }
+
+    private static void readIds(JsonArray from, String[] into) {
+        for (int i = 0; i < from.size() && i < into.length; i++) {
+            into[i] = from.get(i).isJsonPrimitive() ? from.get(i).getAsString() : null;
         }
     }
 

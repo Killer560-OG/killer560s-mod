@@ -2,13 +2,9 @@ package com.killer560.hub.livemap;
 
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.BoolFields;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.killer560.hub.util.ConfigJson;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** Persisted Dungeon Map + Interactive Map settings, see {@link LiveMapFeature} and {@link InteractiveMapFeature}.
@@ -21,7 +17,6 @@ import java.nio.file.Path;
  *  Teleport Pathing has no on/off of its own: {@link #isInteractiveMapEnabled()} is the only gate its settings need. */
 public final class LiveMapConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-livemap.json");
 
@@ -282,64 +277,60 @@ public final class LiveMapConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            BOOLS.save(this, obj);
-            obj.addProperty("playerHeadMarkers", playerHeads);
-            obj.addProperty("onlyMyHead", onlyMyHead);
-            obj.addProperty("roomPx", roomPx);
-            obj.addProperty("roomLabels", roomLabels);
-            obj.addProperty("roomLabelsOn", roomLabelsOn);
+        JsonObject obj = new JsonObject();
+        BOOLS.save(this, obj);
+        obj.addProperty("playerHeadMarkers", playerHeads);
+        obj.addProperty("onlyMyHead", onlyMyHead);
+        obj.addProperty("roomPx", roomPx);
+        obj.addProperty("roomLabels", roomLabels);
+        obj.addProperty("roomLabelsOn", roomLabelsOn);
 
-            obj.addProperty("darkenUnopened", darkenUnopened);
-            obj.addProperty("darkenUnopenedDefault1019", true);
-            obj.addProperty("darkenUnopenedNoamm1019", true);
-            obj.addProperty("mapBackground", mapBackground);
-            obj.addProperty("mapBorderColor", mapBorderColor);
-            obj.addProperty("checkmarkSource", checkmarkSource);
-            obj.addProperty("mimicColor", mimicColor);
+        obj.addProperty("darkenUnopened", darkenUnopened);
+        obj.addProperty("darkenUnopenedDefault1019", true);
+        obj.addProperty("darkenUnopenedNoamm1019", true);
+        obj.addProperty("mapBackground", mapBackground);
+        obj.addProperty("mapBorderColor", mapBorderColor);
+        obj.addProperty("checkmarkSource", checkmarkSource);
+        obj.addProperty("mimicColor", mimicColor);
 
-            obj.addProperty("mapThemeName", mapTheme.name());
-            com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
-            for (MapThemes.Scheme s : schemes) {
-                JsonObject o = new JsonObject();
-                o.addProperty("name", s.name);
-                com.google.gson.JsonArray cols = new com.google.gson.JsonArray();
-                for (int c : s.colors) {
-                    cols.add(c);
-                }
-                o.add("colors", cols);
-                arr.add(o);
+        obj.addProperty("mapThemeName", mapTheme.name());
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        for (MapThemes.Scheme s : schemes) {
+            JsonObject o = new JsonObject();
+            o.addProperty("name", s.name);
+            com.google.gson.JsonArray cols = new com.google.gson.JsonArray();
+            for (int c : s.colors) {
+                cols.add(c);
             }
-            obj.add("mapSchemes", arr);
-            obj.addProperty("activeScheme", activeScheme);
-
-            obj.addProperty("openKeyCode", openKeyCode);
-            obj.addProperty("mapScale", mapScale);
-            obj.addProperty("fontScale", fontScale);
-            obj.addProperty("witherDoorOutlineColor", witherDoorOutlineColor);
-            obj.addProperty("witherDoorOutlineThickness", witherDoorOutlineThickness);
-            obj.addProperty("noammLook1019", true);
-            obj.addProperty("playerNames", playerNames);
-            obj.addProperty("iconScale", iconScale);
-
-            obj.addProperty("startKeyCode", startKeyCode);
-            obj.addProperty("lockedDoorKeyCode", lockedDoorKeyCode);
-            obj.addProperty("goSecretKeyCode", goSecretKeyCode);
-            obj.addProperty("keepChunksLoaded", keepChunksLoaded);
-            obj.addProperty("yawStep", yawStep);
-            obj.addProperty("pitchStep", pitchStep);
-            obj.addProperty("hWeight", hWeight);
-            obj.addProperty("timeoutMs", timeoutMs);
-            obj.addProperty("etherwarpTickGap", etherwarpTickGap);
-            obj.addProperty("mapDoublePressMs", mapDoublePressMs);
-
-            obj.addProperty("bloodRushKeyCode", bloodRushKeyCode);
-            obj.addProperty("bloodRushDoorTimeoutSec", bloodRushDoorTimeoutSec);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+            o.add("colors", cols);
+            arr.add(o);
         }
+        obj.add("mapSchemes", arr);
+        obj.addProperty("activeScheme", activeScheme);
+
+        obj.addProperty("openKeyCode", openKeyCode);
+        obj.addProperty("mapScale", mapScale);
+        obj.addProperty("fontScale", fontScale);
+        obj.addProperty("witherDoorOutlineColor", witherDoorOutlineColor);
+        obj.addProperty("witherDoorOutlineThickness", witherDoorOutlineThickness);
+        obj.addProperty("noammLook1019", true);
+        obj.addProperty("playerNames", playerNames);
+        obj.addProperty("iconScale", iconScale);
+
+        obj.addProperty("startKeyCode", startKeyCode);
+        obj.addProperty("lockedDoorKeyCode", lockedDoorKeyCode);
+        obj.addProperty("goSecretKeyCode", goSecretKeyCode);
+        obj.addProperty("keepChunksLoaded", keepChunksLoaded);
+        obj.addProperty("yawStep", yawStep);
+        obj.addProperty("pitchStep", pitchStep);
+        obj.addProperty("hWeight", hWeight);
+        obj.addProperty("timeoutMs", timeoutMs);
+        obj.addProperty("etherwarpTickGap", etherwarpTickGap);
+        obj.addProperty("mapDoublePressMs", mapDoublePressMs);
+
+        obj.addProperty("bloodRushKeyCode", bloodRushKeyCode);
+        obj.addProperty("bloodRushDoorTimeoutSec", bloodRushDoorTimeoutSec);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static float clamp(float v, float min, float max) {
@@ -767,7 +758,7 @@ public final class LiveMapConfig {
                         }
                     }
                 }
-                String name = o.has("name") && o.get("name").isJsonPrimitive() ? o.get("name").getAsString() : "";
+                String name = ConfigJson.getString(o, "name", "");
                 name = MapThemes.cleanName(name);
                 cfg.schemes.add(new MapThemes.Scheme(name.isEmpty() ? "Scheme " + (cfg.schemes.size() + 1) : name, cols));
             }

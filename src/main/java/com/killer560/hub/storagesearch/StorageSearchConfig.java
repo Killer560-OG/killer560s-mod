@@ -4,9 +4,7 @@ import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -114,82 +112,45 @@ public final class StorageSearchConfig {
 
     private static void load0() {
         StorageSearchConfig cfg = new StorageSearchConfig();
-        if (Files.exists(CONFIG_PATH)) {
-            try {
-                JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                if (obj.has("enabled")) {
-                    cfg.enabled = obj.get("enabled").getAsBoolean();
-                }
-                if (obj.has("binds")) {
-                    cfg.binds.clear();
-                    JsonArray array = obj.getAsJsonArray("binds");
-                    for (int i = 0; i < array.size() && cfg.binds.size() < MAX_BINDS; i++) {
-                        StorageSearchBind bind = StorageSearchBind.parse(array.get(i).getAsString());
-                        if (bind != null) {
-                            cfg.binds.add(bind);
-                        }
-                    }
-                } else if (obj.has("keyCode")) {
-                    // Older configs stored one bare key; carry it over instead of replacing it with Ctrl+F.
-                    int code = com.killer560.hub.util.KeyUtil.sanitizeBind(obj.get("keyCode").getAsInt());
-                    cfg.binds.clear();
-                    if (code != com.killer560.hub.util.KeyUtil.NONE) {
-                        cfg.binds.add(new StorageSearchBind(0, code));
+        JsonObject obj = ConfigJson.read(CONFIG_PATH);
+        if (obj != null) {
+            cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
+            JsonArray array = ConfigJson.getArray(obj, "binds");
+            if (array != null) {
+                cfg.binds.clear();
+                for (int i = 0; i < array.size() && cfg.binds.size() < MAX_BINDS; i++) {
+                    StorageSearchBind bind = array.get(i).isJsonPrimitive() ? StorageSearchBind.parse(array.get(i).getAsString()) : null;
+                    if (bind != null) {
+                        cfg.binds.add(bind);
                     }
                 }
-                if (obj.has("searchLore")) {
-                    cfg.searchLore = obj.get("searchLore").getAsBoolean();
+            } else if (obj.has("keyCode")) {
+                // Older configs stored one bare key; carry it over instead of replacing it with Ctrl+F.
+                int code = com.killer560.hub.util.KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "keyCode", com.killer560.hub.util.KeyUtil.NONE));
+                cfg.binds.clear();
+                if (code != com.killer560.hub.util.KeyUtil.NONE) {
+                    cfg.binds.add(new StorageSearchBind(0, code));
                 }
-                if (obj.has("includeInventory")) {
-                    cfg.includeInventory = obj.get("includeInventory").getAsBoolean();
-                }
-                if (obj.has("openOnClick")) {
-                    cfg.openOnClick = obj.get("openOnClick").getAsBoolean();
-                }
-                if (obj.has("searchChests")) {
-                    cfg.searchChests = obj.get("searchChests").getAsBoolean();
-                }
-                if (obj.has("chestRadius")) {
-                    cfg.setChestRadius(obj.get("chestRadius").getAsInt());
-                }
-                if (obj.has("chestEsp")) {
-                    cfg.chestEsp = obj.get("chestEsp").getAsBoolean();
-                }
-                cfg.chestEspColor = obj.has("chestEspColor") ? obj.get("chestEspColor").getAsInt() : 0;
-                if (obj.has("espThroughWalls")) {
-                    cfg.espThroughWalls = obj.get("espThroughWalls").getAsBoolean();
-                }
-                if (obj.has("espSeconds")) {
-                    cfg.setEspSeconds(obj.get("espSeconds").getAsInt());
-                }
-                // Files saved before extrasOnV1 had this source off by default; they switch it on once.
-                if (obj.has("searchExtras") && obj.has("extrasOnV1")) {
-                    cfg.searchExtras = obj.get("searchExtras").getAsBoolean();
-                }
-                if (obj.has("focusSingleStorage")) {
-                    cfg.focusSingleStorage = obj.get("focusSingleStorage").getAsBoolean();
-                }
-                if (obj.has("sortMode")) {
-                    cfg.sortMode = parseEnum(obj.get("sortMode").getAsString(), SortMode.values(), SortMode.DEFAULT);
-                }
-                if (obj.has("searchBoxOpacity")) {
-                    cfg.setSearchBoxOpacity(obj.get("searchBoxOpacity").getAsInt());
-                }
-                if (obj.has("sourceFilter")) {
-                    cfg.sourceFilter = parseEnum(obj.get("sourceFilter").getAsString(), SourceFilter.values(), SourceFilter.ALL);
-                }
-            } catch (Exception ignored) {
-                cfg = new StorageSearchConfig();
             }
+            cfg.searchLore = ConfigJson.getBool(obj, "searchLore", cfg.searchLore);
+            cfg.includeInventory = ConfigJson.getBool(obj, "includeInventory", cfg.includeInventory);
+            cfg.openOnClick = ConfigJson.getBool(obj, "openOnClick", cfg.openOnClick);
+            cfg.searchChests = ConfigJson.getBool(obj, "searchChests", cfg.searchChests);
+            cfg.setChestRadius(ConfigJson.getInt(obj, "chestRadius", cfg.chestRadius));
+            cfg.chestEsp = ConfigJson.getBool(obj, "chestEsp", cfg.chestEsp);
+            cfg.chestEspColor = ConfigJson.getInt(obj, "chestEspColor", 0);
+            cfg.espThroughWalls = ConfigJson.getBool(obj, "espThroughWalls", cfg.espThroughWalls);
+            cfg.setEspSeconds(ConfigJson.getInt(obj, "espSeconds", cfg.espSeconds));
+            // Files saved before extrasOnV1 had this source off by default; they switch it on once.
+            if (obj.has("extrasOnV1")) {
+                cfg.searchExtras = ConfigJson.getBool(obj, "searchExtras", cfg.searchExtras);
+            }
+            cfg.focusSingleStorage = ConfigJson.getBool(obj, "focusSingleStorage", cfg.focusSingleStorage);
+            cfg.sortMode = ConfigJson.getEnum(obj, "sortMode", SortMode.class, cfg.sortMode);
+            cfg.setSearchBoxOpacity(ConfigJson.getInt(obj, "searchBoxOpacity", cfg.searchBoxOpacity));
+            cfg.sourceFilter = ConfigJson.getEnum(obj, "sourceFilter", SourceFilter.class, cfg.sourceFilter);
         }
         instance = cfg;
-    }
-
-    private static <T extends Enum<T>> T parseEnum(String name, T[] values, T fallback) {
-        for (T value : values) {
-            if (value.name().equals(name)) return value;
-        }
-        return fallback;
     }
 
     public void save() {

@@ -37,12 +37,7 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
 
     public static void setSpawnWithers(boolean on) {
         withers = on;
-        try {
-            java.nio.file.Files.createDirectories(WITHERS_FILE.getParent());
-            java.nio.file.Files.writeString(WITHERS_FILE, on ? "on" : "off");
-        } catch (java.io.IOException ignored) {
-            // the choice still holds for this session
-        }
+        com.killer560.hub.util.ConfigJson.write(WITHERS_FILE, on ? "on" : "off");
     }
 
     /** A profile load replaced the files: Spawn Withers and the mode go back to their defaults, then read the files again. */
@@ -63,12 +58,7 @@ public final class BossStartScreen extends Screen implements MenuThemedScreen {
     }
 
     private static void saveMode() {
-        try {
-            java.nio.file.Files.createDirectories(MODE_FILE.getParent());
-            java.nio.file.Files.writeString(MODE_FILE, master ? "master" : "floor7");
-        } catch (java.io.IOException ignored) {
-            // the choice still holds for this session
-        }
+        com.killer560.hub.util.ConfigJson.write(MODE_FILE, master ? "master" : "floor7");
     }
 
     private static final int SECTION_H = 40;

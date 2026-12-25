@@ -1,5 +1,8 @@
 package com.killer560.hub.petwheel;
 
+import static com.killer560.hub.util.ConfigJson.getBool;
+import static com.killer560.hub.util.ConfigJson.getInt;
+import static com.killer560.hub.util.ConfigJson.getString;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonArray;
@@ -85,24 +88,6 @@ public final class PetWheelConfig {
             load();
         }
         return instance;
-    }
-
-    /** A boolean that tolerates a key of the wrong type, like {@code getInt} beside it. */
-    private static boolean getBool(JsonObject o, String key, boolean fallback) {
-        try {
-            return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsBoolean() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    /** A string that tolerates a key of the wrong type. */
-    private static String getString(JsonObject o, String key, String fallback) {
-        try {
-            return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
     }
 
     /** Loads, then tells FeatureBits a gated setting may have changed (profile apply reloads every config). */
@@ -370,25 +355,17 @@ public final class PetWheelConfig {
         }
     }
 
-    private static int getInt(JsonObject obj, String key, int fallback) {
-        try {
-            return obj.has(key) ? obj.get(key).getAsInt() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
     private static void readPetList(JsonObject root, String key, List<PetEntry> out) {
         if (!root.has(key) || !root.get(key).isJsonArray()) return;
         for (var el : root.getAsJsonArray(key)) {
             try {
                 JsonObject o = el.getAsJsonObject();
-                String uuid = o.has("uuid") ? o.get("uuid").getAsString() : null;
+                String uuid = ConfigJson.getString(o, "uuid", null);
                 if (uuid == null || uuid.isBlank()) continue;
-                String name = o.has("name") ? o.get("name").getAsString() : null;
-                String tier = o.has("tier") && !o.get("tier").isJsonNull() ? o.get("tier").getAsString() : null;
+                String name = ConfigJson.getString(o, "name", null);
+                String tier = ConfigJson.getString(o, "tier", null);
                 int level = getInt(o, "level", -1);
-                String skin = o.has("skinValue") && !o.get("skinValue").isJsonNull() ? o.get("skinValue").getAsString() : null;
+                String skin = ConfigJson.getString(o, "skinValue", null);
                 out.add(new PetEntry(uuid, name, tier, level, skin));
             } catch (RuntimeException ignored) {
                 // One bad entry (hand-edited file) never blocks the rest of the list.

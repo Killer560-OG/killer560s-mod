@@ -246,12 +246,12 @@ public final class MiningQolConfig {
                 cfg.commissionMobs = ConfigJson.getBool(o, "commissionMobs", cfg.commissionMobs);
                 cfg.hideCommissionsPowder = ConfigJson.getBool(o, "hideCommissionsPowder", cfg.hideCommissionsPowder);
                 cfg.commissionMobsEsp = ConfigJson.getBool(o, "commissionMobsEsp", cfg.commissionMobsEsp);
-                cfg.commissionMobColor = intOr(o, "commissionMobColor", cfg.commissionMobColor);
+                cfg.commissionMobColor = ConfigJson.getInt(o, "commissionMobColor", cfg.commissionMobColor);
                 cfg.commissionMobStyle = ConfigJson.getEnum(o, "commissionMobStyle", CommissionMobStyle.class,
                         CommissionMobStyle.OUTLINE);
                 cfg.commissionMenuHighlight = ConfigJson.getBool(o, "commissionMenuHighlight", cfg.commissionMenuHighlight);
                 cfg.commissionRoute = ConfigJson.getBool(o, "commissionRoute", cfg.commissionRoute);
-                cfg.commissionRouteColor = intOr(o, "commissionRouteColor", cfg.commissionRouteColor);
+                cfg.commissionRouteColor = ConfigJson.getInt(o, "commissionRouteColor", cfg.commissionRouteColor);
                 cfg.commissionRouteEmissary = ConfigJson.getBool(o, "commissionRouteEmissary", cfg.commissionRouteEmissary);
                 cfg.commissionPigeon = ConfigJson.getBool(o, "commissionPigeon", cfg.commissionPigeon);
                 cfg.commissionAutoRoute = ConfigJson.getBool(o, "commissionAutoRoute", cfg.commissionAutoRoute);
@@ -262,13 +262,13 @@ public final class MiningQolConfig {
                 cfg.pigeonDrillRank = ConfigJson.getEnum(o, "pigeonDrillRank", PigeonDrillRank.class, PigeonDrillRank.POWDER);
                 cfg.pigeonDrillName = ConfigJson.getString(o, "pigeonDrillName", cfg.pigeonDrillName);
                 cfg.pickobulus = ConfigJson.getBool(o, "pickobulus", cfg.pickobulus);
-                cfg.pickobulusColor = intOr(o, "pickobulusColor", cfg.pickobulusColor);
+                cfg.pickobulusColor = ConfigJson.getInt(o, "pickobulusColor", cfg.pickobulusColor);
                 cfg.abilityAlert = ConfigJson.getBool(o, "abilityAlert", cfg.abilityAlert);
                 cfg.abilityTimer = ConfigJson.getBool(o, "abilityTimer", cfg.abilityTimer);
                 cfg.abilitySound = ConfigJson.getBool(o, "abilitySound", cfg.abilitySound);
                 cfg.drillFuel = ConfigJson.getBool(o, "drillFuel", cfg.drillFuel);
                 cfg.drillFuelHideText = ConfigJson.getBool(o, "drillFuelHideText", cfg.drillFuelHideText);
-                cfg.drillFuelColor = intOr(o, "drillFuelColor", cfg.drillFuelColor);
+                cfg.drillFuelColor = ConfigJson.getInt(o, "drillFuelColor", cfg.drillFuelColor);
                 cfg.wrongArmor = ConfigJson.getBool(o, "wrongArmor", cfg.wrongArmor);
                 cfg.wrongArmorSound = ConfigJson.getBool(o, "wrongArmorSound", cfg.wrongArmorSound);
                 cfg.junglePick = ConfigJson.getBool(o, "junglePick", cfg.junglePick);
@@ -277,7 +277,7 @@ public final class MiningQolConfig {
                 cfg.chWallsHideInStructures = ConfigJson.getBool(o, "chWallsHideInStructures", cfg.chWallsHideInStructures);
                 for (CrystalHollowsWalls.Zone z : CrystalHollowsWalls.Zone.values()) {
                     int i = z.ordinal();
-                    cfg.chWallColor[i] = intOr(o, "chWall" + z.key + "Color", cfg.chWallColor[i]) & 0xFFFFFF;
+                    cfg.chWallColor[i] = ConfigJson.getInt(o, "chWall" + z.key + "Color", cfg.chWallColor[i]) & 0xFFFFFF;
                     if (z == CrystalHollowsWalls.Zone.NUCLEUS && cfg.chWallColor[i] == 0xFF55FF) {
                         cfg.chWallColor[i] = z.defaultColor; // old pink default moves to white
                     }
@@ -285,14 +285,14 @@ public final class MiningQolConfig {
                         cfg.chWallColor[i] = z.defaultColor; // old defaults move to the map's zone colors
                     }
                     cfg.chWallOpacity[i] = Math.max(CrystalHollowsWalls.MIN_OPACITY, Math.min(100,
-                            intOr(o, "chWall" + z.key + "Opacity", cfg.chWallOpacity[i])));
-                    cfg.chWallNear[i] = Math.max(0, Math.min(1024, intOr(o, "chWall" + z.key + "Near", cfg.chWallNear[i])));
+                            ConfigJson.getInt(o, "chWall" + z.key + "Opacity", cfg.chWallOpacity[i])));
+                    cfg.chWallNear[i] = Math.max(0, Math.min(1024, ConfigJson.getInt(o, "chWall" + z.key + "Near", cfg.chWallNear[i])));
                 }
                 cfg.carpet = ConfigJson.getBool(o, "carpet", cfg.carpet);
-                cfg.carpetColor = intOr(o, "carpetColor", cfg.carpetColor);
+                cfg.carpetColor = ConfigJson.getInt(o, "carpetColor", cfg.carpetColor);
                 cfg.mithrilStone = ConfigJson.getBool(o, "mithrilStone", cfg.mithrilStone);
                 cfg.darkStone = ConfigJson.getBool(o, "darkStone", cfg.darkStone);
-                cfg.darkStoneLevel = Math.max(10, Math.min(90, intOr(o, "darkStoneLevel", cfg.darkStoneLevel)));
+                cfg.darkStoneLevel = Math.max(10, Math.min(90, ConfigJson.getInt(o, "darkStoneLevel", cfg.darkStoneLevel)));
                 cfg.darkStoneMithril = ConfigJson.getBool(o, "darkStoneMithril", cfg.darkStoneMithril);
                 cfg.titanium = ConfigJson.getBool(o, "titanium", cfg.titanium);
                 try {
@@ -302,11 +302,11 @@ public final class MiningQolConfig {
                 } catch (RuntimeException ignored) {
                     // unknown name: keep the default
                 }
-                cfg.titaniumColor = intOr(o, "titaniumColor", cfg.titaniumColor);
+                cfg.titaniumColor = ConfigJson.getInt(o, "titaniumColor", cfg.titaniumColor);
                 cfg.titaniumEsp = ConfigJson.getBool(o, "titaniumEsp", cfg.titaniumEsp);
                 cfg.titaniumExposedOnly = ConfigJson.getBool(o, "titaniumExposedOnly", cfg.titaniumExposedOnly);
                 cfg.raffle = ConfigJson.getBool(o, "raffle", cfg.raffle);
-                cfg.raffleColor = intOr(o, "raffleColor", cfg.raffleColor);
+                cfg.raffleColor = ConfigJson.getInt(o, "raffleColor", cfg.raffleColor);
                 cfg.raffleEsp = ConfigJson.getBool(o, "raffleEsp", cfg.raffleEsp);
                 cfg.resumeHeldBreak = ConfigJson.getBool(o, "resumeHeldBreak", cfg.resumeHeldBreak);
                 cfg.powderGhast = ConfigJson.getBool(o, "powderGhast", cfg.powderGhast);
@@ -314,33 +314,25 @@ public final class MiningQolConfig {
                 cfg.powderGhastSound = ConfigJson.getBool(o, "powderGhastSound", cfg.powderGhastSound);
                 cfg.powderGhastParty = ConfigJson.getBool(o, "powderGhastParty", cfg.powderGhastParty);
                 cfg.powderGhastBox = ConfigJson.getBool(o, "powderGhastBox", cfg.powderGhastBox);
-                cfg.powderGhastBoxColor = intOr(o, "powderGhastBoxColor", cfg.powderGhastBoxColor);
+                cfg.powderGhastBoxColor = ConfigJson.getInt(o, "powderGhastBoxColor", cfg.powderGhastBoxColor);
                 cfg.powderGhastTracer = ConfigJson.getBool(o, "powderGhastTracer", cfg.powderGhastTracer);
                 cfg.powderGhastTimer = ConfigJson.getBool(o, "powderGhastTimer", cfg.powderGhastTimer);
                 cfg.powderGhastEsp = ConfigJson.getBool(o, "powderGhastEsp", cfg.powderGhastEsp);
                 cfg.goldenGoblin = ConfigJson.getBool(o, "goldenGoblin", cfg.goldenGoblin);
                 cfg.goldenGoblinBox = ConfigJson.getBool(o, "goldenGoblinBox", cfg.goldenGoblinBox);
-                cfg.goldenGoblinColor = intOr(o, "goldenGoblinColor", cfg.goldenGoblinColor);
-                cfg.diamondGoblinColor = intOr(o, "diamondGoblinColor", cfg.diamondGoblinColor);
+                cfg.goldenGoblinColor = ConfigJson.getInt(o, "goldenGoblinColor", cfg.goldenGoblinColor);
+                cfg.diamondGoblinColor = ConfigJson.getInt(o, "diamondGoblinColor", cfg.diamondGoblinColor);
                 cfg.goldenGoblinTracer = ConfigJson.getBool(o, "goldenGoblinTracer", cfg.goldenGoblinTracer);
                 cfg.goldenGoblinEsp = ConfigJson.getBool(o, "goldenGoblinEsp", cfg.goldenGoblinEsp);
                 cfg.fiestaFlask = ConfigJson.getBool(o, "fiestaFlask", cfg.fiestaFlask);
                 cfg.fiestaFlaskAlert = ConfigJson.getBool(o, "fiestaFlaskAlert", cfg.fiestaFlaskAlert);
-                cfg.fiestaFlaskWarn = Math.max(0, Math.min(600, intOr(o, "fiestaFlaskWarn", cfg.fiestaFlaskWarn)));
+                cfg.fiestaFlaskWarn = Math.max(0, Math.min(600, ConfigJson.getInt(o, "fiestaFlaskWarn", cfg.fiestaFlaskWarn)));
             } catch (Exception e) {
                 cfg = new MiningQolConfig();
             }
         }
         instance = cfg;
         MithrilStone.settingsChanged();
-    }
-
-    private static int intOr(JsonObject o, String key, int def) {
-        try {
-            return o.has(key) ? o.get(key).getAsInt() : def;
-        } catch (RuntimeException e) {
-            return def;
-        }
     }
 
     public void save() {
@@ -691,7 +683,7 @@ public final class MiningQolConfig {
         if (obj.has("readouts") && obj.get("readouts").isJsonObject()
                 && obj.getAsJsonObject("readouts").get("drill_fuel_bar") instanceof JsonObject r) {
             cfg.drillFuel = ConfigJson.getBool(r, "on", false);
-            cfg.drillFuelColor = intOr(r, "color", DEFAULT_DRILL_FUEL_COLOR);
+            cfg.drillFuelColor = ConfigJson.getInt(r, "color", DEFAULT_DRILL_FUEL_COLOR);
         }
         cfg.save();
     }

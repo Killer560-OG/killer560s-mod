@@ -128,7 +128,7 @@ public class CommitEditBox extends EditBox {
         while (focused instanceof ContainerEventHandler container) {
             focused = container.getFocused();
         }
-        if (!(focused instanceof EditBox) || focused == committing) {
+        if (!(focused instanceof EditBox box && box.isFocused()) || focused == committing) {
             rebuild.run();
         }
     }

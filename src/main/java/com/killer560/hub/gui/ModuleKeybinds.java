@@ -1,7 +1,5 @@
 package com.killer560.hub.gui;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.compat.McCompat;
@@ -36,7 +34,6 @@ import java.util.Map;
 public final class ModuleKeybinds {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-menu");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-menu-keybinds.json");
 
     /** The row's label (the testkit and the tooltip key read it). */
@@ -130,20 +127,13 @@ public final class ModuleKeybinds {
     }
 
     public static void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject b = new JsonObject();
-            for (Map.Entry<String, Integer> e : binds().entrySet()) {
-                b.addProperty(e.getKey(), e.getValue());
-            }
-            JsonObject obj = new JsonObject();
-            obj.add("binds", b);
-            if (ConfigJson.writable(CONFIG_PATH)) {
-                com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
-            }
-        } catch (Exception e) {
-            LOGGER.warn("[Menu] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
+        JsonObject b = new JsonObject();
+        for (Map.Entry<String, Integer> e : binds().entrySet()) {
+            b.addProperty(e.getKey(), e.getValue());
         }
+        JsonObject obj = new JsonObject();
+        obj.add("binds", b);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static Map<String, Integer> binds() {

@@ -256,6 +256,14 @@ reads its file once behind a `loaded` flag needs a public `reload()` that puts t
 profile without the file deletes it). Streamer Mode, Legit GFS, the sim loadout, Cape and the sim filters were missing until
 2026-11-02; 320's name audit now reads every class in the jar and fails on any that names a profile setting file without
 ProfileManager naming the class (`ProfileReloadCases.NAME_ALLOWED` holds the few reasoned exceptions).
+Every key is read with a `ConfigJson` getter (check an array entry with `isJsonPrimitive` first) and every save goes
+through `ConfigJson.write`, so a damaged value costs only itself and a crash cannot leave half a file; testkit
+1222-ui-config-badvalue and 1222-ui-config-atomic-save sweep every config. A setting that moves to another file, or a
+default that would switch off what a player already had on, gets a row in `configversion/ConfigMigrations` (run for every
+version older than the row's); testkit 1222-ui-release110 starts on release 1.1.0's own files. Release "26.1.2 (final)" has
+1.1.0's number too: its row runs for a stamp without `minecraft` where the tour was never shown; testkit 1223-ui-release2612
+starts on its files, and a setting removed or renamed on purpose goes on the "gone" list of `release2612.json`. An entry of a
+cache or a player's list is read the same way, one by one (1223-ui-cache-badentry).
 
 Any other file or folder a feature keeps under `config/killer560/` (named `killer560smod-*`) stays out of profiles unless
 `profiles/ProfileData` names it (since 2026-12-23; before, it rode along by default): one that belongs in a profile needs a row in

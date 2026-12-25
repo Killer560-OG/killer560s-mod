@@ -2,8 +2,6 @@ package com.killer560.hub.routes;
 
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -27,7 +25,6 @@ public final class WaypointRoutesConfig {
 
     public static final int DEFAULT_TARGET_COLOR = 0xFF55FF55;
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-waypointroutes.json");
 
@@ -66,7 +63,6 @@ public final class WaypointRoutesConfig {
     }
 
     private static void load0() {
-        com.killer560.hub.shared.SharedWriter.drain(3000); // a save queued just before (profile apply) must reach the disk first
         WaypointRoutesConfig cfg = new WaypointRoutesConfig();
         instance = cfg;
         if (!Files.exists(CONFIG_PATH)) return;
@@ -106,30 +102,27 @@ public final class WaypointRoutesConfig {
     }
 
     public void save() {
-        try {
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            for (int i = 0; i < KEY_JSON.length; i++) {
-                obj.addProperty(KEY_JSON[i], keyCodes[i]);
-            }
-            obj.addProperty("lineToNext", lineToNext);
-            obj.addProperty("routeLines", routeLines);
-            obj.addProperty("preciseOutline", preciseOutline);
-            obj.addProperty("showNumbers", showNumbers);
-            obj.addProperty("showDistance", showDistance);
-            obj.addProperty("startAtNearest", startAtNearest);
-            obj.addProperty("textScale", textScale);
-            obj.addProperty("lineThickness", lineThickness);
-            obj.addProperty("targetColor", targetColor);
-            if (selectedRouteId != null) {
-                obj.addProperty("selectedRouteId", selectedRouteId);
-            }
-            JsonObject active = new JsonObject();
-            activeByArea.forEach(active::addProperty);
-            obj.add("activeByArea", active);
-            com.killer560.hub.shared.SharedWriter.writeFile(CONFIG_PATH, GSON.toJson(obj)); // serialized here (a snapshot), written off the render thread
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        for (int i = 0; i < KEY_JSON.length; i++) {
+            obj.addProperty(KEY_JSON[i], keyCodes[i]);
         }
+        obj.addProperty("lineToNext", lineToNext);
+        obj.addProperty("routeLines", routeLines);
+        obj.addProperty("preciseOutline", preciseOutline);
+        obj.addProperty("showNumbers", showNumbers);
+        obj.addProperty("showDistance", showDistance);
+        obj.addProperty("startAtNearest", startAtNearest);
+        obj.addProperty("textScale", textScale);
+        obj.addProperty("lineThickness", lineThickness);
+        obj.addProperty("targetColor", targetColor);
+        if (selectedRouteId != null) {
+            obj.addProperty("selectedRouteId", selectedRouteId);
+        }
+        JsonObject active = new JsonObject();
+        activeByArea.forEach(active::addProperty);
+        obj.add("activeByArea", active);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static boolean getBool(JsonObject obj, String key, boolean def) { return ConfigJson.getBool(obj, key, def); }

@@ -1,8 +1,7 @@
 package com.killer560.hub.fastleap;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -25,7 +24,6 @@ public final class FastLeapConfig {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-fastleap");
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-fastleap.json");
 
@@ -202,21 +200,21 @@ public final class FastLeapConfig {
         if (Files.exists(CONFIG_PATH)) {
             try {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                cfg.enabled = bool(obj, "enabled", false);
-                String oldMode = str(obj, "targetMode", "NAME");
+                cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
+                String oldMode = ConfigJson.getString(obj, "targetMode", "NAME");
                 // The one card-wide Target Mode of older files is every leap's own mode now, until a leap saves its own.
                 for (TargetSettings ts : cfg.targets.values()) {
                     ts.mode = parseMode(oldMode);
                 }
-                cfg.clickDelayMs = clampDelay(intOr(obj, "clickDelayMs", 250));
-                cfg.timeoutMs = clampTimeout(intOr(obj, "timeoutMs", DEFAULT_TIMEOUT_MS));
-                cfg.blockInputs = bool(obj, "blockInputs", false);
-                cfg.fastMode = bool(obj, "fastMode", false);
+                cfg.clickDelayMs = clampDelay(ConfigJson.getInt(obj, "clickDelayMs", 250));
+                cfg.timeoutMs = clampTimeout(ConfigJson.getInt(obj, "timeoutMs", DEFAULT_TIMEOUT_MS));
+                cfg.blockInputs = ConfigJson.getBool(obj, "blockInputs", false);
+                cfg.fastMode = ConfigJson.getBool(obj, "fastMode", false);
                 // "swapBack" (before 2026-10-13) is not carried over: an Auto leap always returns now (killer560:
                 // "swap to your leap, open it, then leap to the person, then swap back to the item you want").
-                cfg.returnToSlot = clampReturn(intOr(obj, "returnToSlot", RETURN_PREVIOUS));
-                cfg.disableAfterBloodOpen = bool(obj, "disableAfterBloodOpen", false);
-                cfg.onlyWhenGateBlown = bool(obj, "onlyWhenGateBlown", false);
+                cfg.returnToSlot = clampReturn(ConfigJson.getInt(obj, "returnToSlot", RETURN_PREVIOUS));
+                cfg.disableAfterBloodOpen = ConfigJson.getBool(obj, "disableAfterBloodOpen", false);
+                cfg.onlyWhenGateBlown = ConfigJson.getBool(obj, "onlyWhenGateBlown", false);
                 if (obj.has("groups") && obj.get("groups").isJsonObject()) {
                     JsonObject g = obj.getAsJsonObject("groups");
                     for (LeapGroup group : LeapGroup.values()) {
@@ -228,13 +226,13 @@ public final class FastLeapConfig {
                             if (o.has("fast")) {
                                 // 2026-10-13 on: the fast and auto keys (two switches until 11-02; one mode since,
                                 // saved the same way)
-                                fast = bool(o, "fast", false);
-                                auto = bool(o, "auto", false);
+                                fast = ConfigJson.getBool(o, "fast", false);
+                                auto = ConfigJson.getBool(o, "auto", false);
                             } else {
                                 // Before 2026-10-13: one switch plus a Mode, Fast or Auto.
-                                boolean on = bool(o, "enabled", false);
-                                fast = on && !bool(o, "auto", false);
-                                auto = on && bool(o, "auto", false);
+                                boolean on = ConfigJson.getBool(o, "enabled", false);
+                                fast = on && !ConfigJson.getBool(o, "auto", false);
+                                auto = on && ConfigJson.getBool(o, "auto", false);
                             }
                             // Auto (with or without Fast) -> Auto, Fast only -> Fast, both off -> Off
                             s.mode = auto ? LeapMode.AUTO : fast ? LeapMode.FAST : LeapMode.OFF;
@@ -256,22 +254,22 @@ public final class FastLeapConfig {
                         if (t.has(target.name()) && t.get(target.name()).isJsonObject()) {
                             JsonObject o = t.getAsJsonObject(target.name());
                             TargetSettings s = cfg.targets.get(target);
-                            s.name = str(o, "name", "");
+                            s.name = ConfigJson.getString(o, "name", "");
                             if (o.has("mode")) {
-                                s.mode = parseMode(str(o, "mode", ""));
+                                s.mode = parseMode(ConfigJson.getString(o, "mode", ""));
                             }
                             if (o.has("class")) {
-                                JsonElement c = o.get("class");
-                                s.clazz = c.isJsonNull() || c.getAsString().isEmpty() ? null : DungeonClass.byName(c.getAsString());
+                                String c = ConfigJson.getString(o, "class", "");
+                                s.clazz = c.isEmpty() ? null : DungeonClass.byName(c);
                             }
-                            s.keywords = str(o, "keywords", target.defaultKeywords);
+                            s.keywords = ConfigJson.getString(o, "keywords", target.defaultKeywords);
                             if (target.group == LeapGroup.P3 && o.has("leapOn")) {
-                                s.leapOn = bool(o, "leapOn", false);
-                                s.leapMode = "AUTO".equals(str(o, "leapMode", "")) ? LeapMode.AUTO : LeapMode.FAST;
+                                s.leapOn = ConfigJson.getBool(o, "leapOn", false);
+                                s.leapMode = "AUTO".equals(ConfigJson.getString(o, "leapMode", "")) ? LeapMode.AUTO : LeapMode.FAST;
                             }
                             // Before 2026-10-13 one global mode said whether every leap went by name or by class
                             // (Posmsg's backup tried the name first). Decided from the OLD key, never from fields.
-                            s.byClass = o.has("byClass") ? bool(o, "byClass", true)
+                            s.byClass = o.has("byClass") ? ConfigJson.getBool(o, "byClass", true)
                                     : "CLASS".equalsIgnoreCase(oldMode)
                                     || ("POSMSG".equalsIgnoreCase(oldMode) && s.name.isBlank());
                             if (o.has("classTargets") && o.get("classTargets").isJsonObject()) {
@@ -281,8 +279,8 @@ public final class FastLeapConfig {
                                         continue;
                                     }
                                     JsonObject p = ct.getAsJsonObject(mine.name());
-                                    DungeonClass pc = DungeonClass.byName(str(p, "class", ""));
-                                    String pn = str(p, "name", "").trim();
+                                    DungeonClass pc = DungeonClass.byName(ConfigJson.getString(p, "class", ""));
+                                    String pn = ConfigJson.getString(p, "name", "").trim();
                                     if (pc != null) {
                                         s.byPlayerClass.put(mine, new ClassPick(pc, null));
                                     } else if (!pn.isEmpty()) {
@@ -312,7 +310,7 @@ public final class FastLeapConfig {
                 // Before 2026-11-02 a per-class target applied whenever one was set; a file without the key keeps that
                 // (Set Class when any is set - with none set the two read the same).
                 cfg.dropNames();
-                cfg.useClassTargets = obj.has("useClassTargets") ? bool(obj, "useClassTargets", false)
+                cfg.useClassTargets = obj.has("useClassTargets") ? ConfigJson.getBool(obj, "useClassTargets", false)
                         : cfg.classTargetCount() > 0;
             } catch (Exception e) {
                 LOGGER.warn("[FastLeap] Failed to read {} - using defaults", CONFIG_PATH, e);
@@ -323,92 +321,62 @@ public final class FastLeapConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("clickDelayMs", clickDelayMs);
-            obj.addProperty("timeoutMs", timeoutMs);
-            obj.addProperty("blockInputs", blockInputs);
-            obj.addProperty("fastMode", fastMode);
-            obj.addProperty("returnToSlot", returnToSlot);
-            obj.addProperty("disableAfterBloodOpen", disableAfterBloodOpen);
-            obj.addProperty("onlyWhenGateBlown", onlyWhenGateBlown);
-            obj.addProperty("useClassTargets", useClassTargets);
-            JsonObject g = new JsonObject();
-            for (LeapGroup group : LeapGroup.values()) {
-                GroupSettings s = groups.get(group);
-                JsonObject o = new JsonObject();
-                // both keys kept so an older jar reading this file sees the same mode (P3: Auto if any row is Auto, else Fast if any is on)
-                LeapMode saved = group == LeapGroup.P3 ? p3Strongest() : s.mode;
-                o.addProperty("fast", saved == LeapMode.FAST);
-                o.addProperty("auto", saved == LeapMode.AUTO);
-                g.add(group.name(), o);
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("clickDelayMs", clickDelayMs);
+        obj.addProperty("timeoutMs", timeoutMs);
+        obj.addProperty("blockInputs", blockInputs);
+        obj.addProperty("fastMode", fastMode);
+        obj.addProperty("returnToSlot", returnToSlot);
+        obj.addProperty("disableAfterBloodOpen", disableAfterBloodOpen);
+        obj.addProperty("onlyWhenGateBlown", onlyWhenGateBlown);
+        obj.addProperty("useClassTargets", useClassTargets);
+        JsonObject g = new JsonObject();
+        for (LeapGroup group : LeapGroup.values()) {
+            GroupSettings s = groups.get(group);
+            JsonObject o = new JsonObject();
+            // both keys kept so an older jar reading this file sees the same mode (P3: Auto if any row is Auto, else Fast if any is on)
+            LeapMode saved = group == LeapGroup.P3 ? p3Strongest() : s.mode;
+            o.addProperty("fast", saved == LeapMode.FAST);
+            o.addProperty("auto", saved == LeapMode.AUTO);
+            g.add(group.name(), o);
+        }
+        obj.add("groups", g);
+        JsonObject t = new JsonObject();
+        for (LeapTarget target : LeapTarget.values()) {
+            TargetSettings s = targets.get(target);
+            JsonObject o = new JsonObject();
+            o.addProperty("name", s.name);
+            o.addProperty("mode", s.mode.name());
+            o.addProperty("class", s.clazz == null ? "" : s.clazz.name());
+            o.addProperty("keywords", s.keywords);
+            o.addProperty("byClass", s.byClass);
+            if (target.group == LeapGroup.P3) {
+                o.addProperty("leapOn", s.leapOn);
+                o.addProperty("leapMode", s.leapMode.name());
             }
-            obj.add("groups", g);
-            JsonObject t = new JsonObject();
-            for (LeapTarget target : LeapTarget.values()) {
-                TargetSettings s = targets.get(target);
-                JsonObject o = new JsonObject();
-                o.addProperty("name", s.name);
-                o.addProperty("mode", s.mode.name());
-                o.addProperty("class", s.clazz == null ? "" : s.clazz.name());
-                o.addProperty("keywords", s.keywords);
-                o.addProperty("byClass", s.byClass);
-                if (target.group == LeapGroup.P3) {
-                    o.addProperty("leapOn", s.leapOn);
-                    o.addProperty("leapMode", s.leapMode.name());
+            JsonObject ct = new JsonObject();
+            for (Map.Entry<DungeonClass, ClassPick> e : s.byPlayerClass.entrySet()) {
+                JsonObject p = new JsonObject();
+                if (e.getValue().byClass()) {
+                    p.addProperty("class", e.getValue().clazz().name());
+                } else {
+                    p.addProperty("name", e.getValue().name());
                 }
-                JsonObject ct = new JsonObject();
-                for (Map.Entry<DungeonClass, ClassPick> e : s.byPlayerClass.entrySet()) {
-                    JsonObject p = new JsonObject();
-                    if (e.getValue().byClass()) {
-                        p.addProperty("class", e.getValue().clazz().name());
-                    } else {
-                        p.addProperty("name", e.getValue().name());
-                    }
-                    ct.add(e.getKey().name(), p);
-                }
-                o.add("classTargets", ct);
-                t.add(target.name(), o);
+                ct.add(e.getKey().name(), p);
             }
-            obj.add("targets", t);
-            JsonObject cm = new JsonObject();
-            classModes.forEach((mine, modes) -> {
-                JsonObject o = new JsonObject();
-                modes.forEach((k, v) -> o.addProperty(k, v.name()));
-                cm.add(mine.name(), o);
-            });
-            obj.add("classModes", cm);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[FastLeap] Failed to save {}", CONFIG_PATH, e);
+            o.add("classTargets", ct);
+            t.add(target.name(), o);
         }
-    }
-
-    private static boolean bool(JsonObject o, String key, boolean fallback) {
-        try {
-            return o.has(key) ? o.get(key).getAsBoolean() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    /** A number that is not one (hand-edited file) falls back alone instead of discarding every other setting. */
-    private static int intOr(JsonObject o, String key, int fallback) {
-        try {
-            return o.has(key) ? o.get(key).getAsInt() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    private static String str(JsonObject o, String key, String fallback) {
-        try {
-            return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
+        obj.add("targets", t);
+        JsonObject cm = new JsonObject();
+        classModes.forEach((mine, modes) -> {
+            JsonObject o = new JsonObject();
+            modes.forEach((k, v) -> o.addProperty(k, v.name()));
+            cm.add(mine.name(), o);
+        });
+        obj.add("classModes", cm);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static TargetMode parseMode(String s) {

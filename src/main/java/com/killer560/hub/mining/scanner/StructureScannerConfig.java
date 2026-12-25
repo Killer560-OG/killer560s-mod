@@ -1,7 +1,5 @@
 package com.killer560.hub.mining.scanner;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -17,7 +15,6 @@ import java.nio.file.Path;
 public final class StructureScannerConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-mining-scanner");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-scanner.json");
 
     private static StructureScannerConfig instance;
@@ -60,18 +57,13 @@ public final class StructureScannerConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("waypoints", waypoints);
-            o.addProperty("chatOnFind", chatOnFind);
-            o.addProperty("showOnMap", showOnMap);
-            o.addProperty("grottos", grottos);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[StructureScanner] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("waypoints", waypoints);
+        o.addProperty("chatOnFind", chatOnFind);
+        o.addProperty("showOnMap", showOnMap);
+        o.addProperty("grottos", grottos);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     /** False in a legit jar whatever the file says (javac folds the constant). */

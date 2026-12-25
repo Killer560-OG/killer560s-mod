@@ -1,10 +1,9 @@
 package com.killer560.hub.clicksound;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
@@ -20,7 +19,6 @@ import java.nio.file.Path;
 public final class SoundEffectConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-soundeffects");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-sound-effects.json");
 
     private static SoundEffectConfig instance;
@@ -57,13 +55,13 @@ public final class SoundEffectConfig {
                 for (SoundEffect e : SoundEffect.values()) {
                     if (obj.has(e.key) && obj.get(e.key).isJsonObject()) {
                         JsonObject row = obj.getAsJsonObject(e.key);
-                        boolean rowOn = row.has("on") && row.get("on").getAsBoolean();
+                        boolean rowOn = ConfigJson.getBool(row, "on", false);
                         legacyOn |= rowOn;
-                        cfg.setChoice(e, rowOn && row.has("choice") ? row.get("choice").getAsString() : null);
-                        cfg.setVolume(e, com.killer560.hub.util.ConfigJson.getFloat(row, "volume", 1.0f));
+                        cfg.setChoice(e, rowOn ? ConfigJson.getString(row, "choice", null) : null);
+                        cfg.setVolume(e, ConfigJson.getFloat(row, "volume", 1.0f));
                     }
                 }
-                cfg.setEnabled(obj.has("enabled") ? obj.get("enabled").getAsBoolean() : legacyOn);
+                cfg.setEnabled(ConfigJson.getBool(obj, "enabled", legacyOn));
             } catch (Exception e) {
                 LOGGER.warn("[SoundEffects] could not read {}, using the defaults", CONFIG_PATH, e);
                 cfg = new SoundEffectConfig();
@@ -73,21 +71,16 @@ public final class SoundEffectConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            for (SoundEffect e : SoundEffect.values()) {
-                JsonObject row = new JsonObject();
-                row.addProperty("on", !ClickSounds.DEFAULT_ID.equals(choice[e.ordinal()]));
-                row.addProperty("choice", choice[e.ordinal()]);
-                row.addProperty("volume", volume[e.ordinal()]);
-                obj.add(e.key, row);
-            }
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[SoundEffects] could not save {}", CONFIG_PATH, e);
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        for (SoundEffect e : SoundEffect.values()) {
+            JsonObject row = new JsonObject();
+            row.addProperty("on", !ClickSounds.DEFAULT_ID.equals(choice[e.ordinal()]));
+            row.addProperty("choice", choice[e.ordinal()]);
+            row.addProperty("volume", volume[e.ordinal()]);
+            obj.add(e.key, row);
         }
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     private static String clean(String id) {

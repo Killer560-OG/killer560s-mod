@@ -83,7 +83,7 @@ public final class TickTimersConfig {
                 parsed.goldorShowTotal = getBool(obj, "goldorShowTotal", false);
                 parsed.maxorStartTimer = getBool(obj, "maxorStartTimer", false);
                 parsed.goldorFrenzyMigrated = getBool(obj, "goldorFrenzyMigrated", false);
-                parsed.hudCenterX = obj.has("hudCenterX") ? obj.get("hudCenterX").getAsInt() : -1;
+                parsed.hudCenterX = ConfigJson.getInt(obj, "hudCenterX", -1);
                 parsed.crushPadHighlight = getBool(obj, "crushPadHighlight", false);
                 parsed.crushAllPads = getBool(obj, "crushAllPads", false);
                 parsed.crushPadColor = ConfigJson.getInt(obj, "crushPadColor", DEFAULT_PAD_COLOR);

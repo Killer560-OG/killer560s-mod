@@ -1,5 +1,6 @@
 package com.killer560.hub.accounts.core;
 
+import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -34,14 +35,16 @@ public final class SharedBanStatusStore {
             String json = Files.readString(file);
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
             for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-                JsonObject obj = entry.getValue().getAsJsonObject();
-                HypixelBanStatus.Status status = HypixelBanStatus.Status.valueOf(obj.get("status").getAsString());
-                String rawMessage = obj.has("rawMessage") && !obj.get("rawMessage").isJsonNull()
-                        ? obj.get("rawMessage").getAsString() : null;
-                Long expiry = obj.has("estimatedExpiryEpochMillis") && !obj.get("estimatedExpiryEpochMillis").isJsonNull()
-                        ? obj.get("estimatedExpiryEpochMillis").getAsLong() : null;
-                long recordedAt = obj.get("recordedAtEpochMillis").getAsLong();
-                result.put(com.killer560.hub.accounts.AccountActivity.key(entry.getKey()), new StoredBanStatus(status, rawMessage, expiry, recordedAt));
+                try {
+                    JsonObject obj = entry.getValue().getAsJsonObject();
+                    HypixelBanStatus.Status status = HypixelBanStatus.Status.valueOf(obj.get("status").getAsString());
+                    long expiry = ConfigJson.getLong(obj, "estimatedExpiryEpochMillis", 0);
+                    long recordedAt = obj.get("recordedAtEpochMillis").getAsLong();
+                    result.put(com.killer560.hub.accounts.AccountActivity.key(entry.getKey()), new StoredBanStatus(status,
+                            ConfigJson.getString(obj, "rawMessage", null), expiry == 0 ? null : expiry, recordedAt));
+                } catch (RuntimeException ignored) {
+                    // One bad entry costs only that account: the next save would drop the others with it.
+                }
             }
         } catch (Exception ignored) {
             // Corrupt or unreadable file - treat as empty rather than failing the whole screen.
@@ -72,9 +75,7 @@ public final class SharedBanStatusStore {
             root.add(entry.getKey(), obj);
         }
         try {
-            Path file = storeFile();
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, root.toString());
+            com.killer560.hub.shared.SharedFile.writeAtomically(storeFile(), root.toString());
         } catch (IOException ignored) {
             // Best-effort persistence; losing one ban-status update isn't worth crashing over.
         }

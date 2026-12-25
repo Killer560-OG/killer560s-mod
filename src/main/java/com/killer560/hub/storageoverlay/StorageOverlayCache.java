@@ -69,15 +69,15 @@ public final class StorageOverlayCache {
                 // Only storage pages are kept: a page of another kind an older version saved is dropped from the file.
                 boolean dropped = false;
                 for (String key : obj.keySet()) {
-                    if (key.equals(KNOWN_ONLY_KEY)) {
+                    if (key.equals(KNOWN_ONLY_KEY) && obj.get(key).isJsonArray()) {
                         for (var el : obj.getAsJsonArray(key)) {
-                            if (StoragePages.isStoragePage(el.getAsString())) {
+                            if (el.isJsonPrimitive() && StoragePages.isStoragePage(el.getAsString())) {
                                 cache.knownOnly.add(el.getAsString());
                             } else {
                                 dropped = true;
                             }
                         }
-                    } else if (StoragePages.isStoragePage(key)) {
+                    } else if (StoragePages.isStoragePage(key) && obj.get(key).isJsonPrimitive()) {
                         cache.encoded.put(key, obj.get(key).getAsString());
                     } else {
                         dropped = true;

@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -30,6 +31,7 @@ public final class IslandChestCache {
 
     /** Hard cap so a long session of opening chests can never grow the file without bound. Oldest goes first. */
     private static final int MAX_CHESTS = 400;
+    private static final int NO_COORD = Integer.MIN_VALUE;
 
     /** One remembered chest: where it is, what was in it, and when that snapshot was taken. */
     public record ChestEntry(String key, String world, BlockPos pos, String label, long updatedMs, String blob) {
@@ -56,17 +58,17 @@ public final class IslandChestCache {
             try {
                 JsonObject root = JsonParser.parseString(Files.readString(CACHE_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 for (String key : root.keySet()) {
-                    JsonObject obj = root.getAsJsonObject(key);
-                    if (obj == null || !obj.has("b")) continue;
-                    cache.chests.put(key, new ChestEntry(key,
-                            obj.has("w") ? obj.get("w").getAsString() : "",
-                            new BlockPos(obj.get("x").getAsInt(), obj.get("y").getAsInt(), obj.get("z").getAsInt()),
-                            obj.has("l") ? obj.get("l").getAsString() : "Chest",
-                            obj.has("t") ? obj.get("t").getAsLong() : -1L,
-                            obj.get("b").getAsString()));
+                    JsonObject obj = ConfigJson.getObject(root, key);
+                    String blob = ConfigJson.getString(obj, "b", null);
+                    int x = ConfigJson.getInt(obj, "x", NO_COORD);
+                    int y = ConfigJson.getInt(obj, "y", NO_COORD);
+                    int z = ConfigJson.getInt(obj, "z", NO_COORD);
+                    if (blob == null || x == NO_COORD || y == NO_COORD || z == NO_COORD) continue;
+                    cache.chests.put(key, new ChestEntry(key, ConfigJson.getString(obj, "w", ""), new BlockPos(x, y, z),
+                            ConfigJson.getString(obj, "l", "Chest"), ConfigJson.getLong(obj, "t", -1L), blob));
                 }
             } catch (Exception ignored) {
-                cache.chests.clear();
+                // not JSON: start empty
             }
         }
         instance = cache;

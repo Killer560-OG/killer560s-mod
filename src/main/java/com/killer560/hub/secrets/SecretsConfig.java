@@ -70,10 +70,10 @@ public final class SecretsConfig {
             // Older files had buttonsFullBox (+ briefly buttonsCustomSize) instead of one shape value.
             Shape legacyButton = ConfigJson.getBool(obj, "buttonsCustomSize", false) ? Shape.CUSTOM
                     : cfg.buttonsFullBox ? Shape.FULL : Shape.FLAT;
-            cfg.buttonShape = shape(obj, "buttonShape", legacyButton);
-            cfg.leverShape = shape(obj, "leverShape", Shape.FULL);
-            cfg.chestShape = shape(obj, "chestShape", Shape.FULL);
-            cfg.essenceShape = shape(obj, "essenceShape", Shape.FULL);
+            cfg.buttonShape = ConfigJson.getEnum(obj, "buttonShape", Shape.class, legacyButton);
+            cfg.leverShape = ConfigJson.getEnum(obj, "leverShape", Shape.class, Shape.FULL);
+            cfg.chestShape = ConfigJson.getEnum(obj, "chestShape", Shape.class, Shape.FULL);
+            cfg.essenceShape = ConfigJson.getEnum(obj, "essenceShape", Shape.class, Shape.FULL);
             cfg.buttonWidthPct = clampPct(ConfigJson.getInt(obj, "buttonWidthPct", 0));
             cfg.buttonHeightPct = clampPct(ConfigJson.getInt(obj, "buttonHeightPct", 0));
             cfg.buttonLengthPct = clampPct(ConfigJson.getInt(obj, "buttonLengthPct", 0));
@@ -146,14 +146,6 @@ public final class SecretsConfig {
     public void setButtonsEnabled(boolean buttonsEnabled) { this.buttonsEnabled = buttonsEnabled; }
 
     private static int clampPct(int v) { return Math.max(0, Math.min(100, v)); }
-
-    private static Shape shape(JsonObject obj, String key, Shape def) {
-        try {
-            return obj.has(key) ? Shape.valueOf(obj.get(key).getAsString()) : def;
-        } catch (RuntimeException e) {
-            return def;
-        }
-    }
 
     public Shape getButtonShape() { return buttonShape; }
     public void setButtonShape(Shape v) { buttonShape = v == Shape.V1_8_9 ? Shape.FULL : v; buttonsFullBox = v == Shape.FULL; }

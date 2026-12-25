@@ -56,13 +56,7 @@ public final class ArmorHudConfig {
                 cfg.showEquipment = ConfigJson.getBool(o, "showEquipment", cfg.showEquipment);
                 cfg.showDurability = ConfigJson.getBool(o, "showDurability", cfg.showDurability);
                 cfg.background = ConfigJson.getBool(o, "background", cfg.background);
-                if (o.has("layout")) {
-                    try {
-                        cfg.layout = Layout.valueOf(o.get("layout").getAsString());
-                    } catch (RuntimeException ignored) {
-                        // unknown value: keep the default
-                    }
-                }
+                cfg.layout = ConfigJson.getEnum(o, "layout", Layout.class, cfg.layout);
             } catch (Exception e) {
                 ConfigJson.backupBroken(CONFIG_PATH);
                 cfg = new ArmorHudConfig();

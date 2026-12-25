@@ -1,7 +1,5 @@
 package com.killer560.hub.mining.metaldetector;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -17,7 +15,6 @@ import java.nio.file.Path;
 public final class MetalDetectorConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-mining-metaldetector");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-metaldetector.json");
 
     public static final int DEFAULT_COLOR = 0xFF55FF55;
@@ -65,19 +62,14 @@ public final class MetalDetectorConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("showLine", showLine);
-            o.addProperty("showCandidates", showCandidates);
-            o.addProperty("chatUpdates", chatUpdates);
-            o.addProperty("color", color);
-            o.addProperty("candidateColor", candidateColor);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[MetalDetector] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("showLine", showLine);
+        o.addProperty("showCandidates", showCandidates);
+        o.addProperty("chatUpdates", chatUpdates);
+        o.addProperty("color", color);
+        o.addProperty("candidateColor", candidateColor);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     public boolean isEnabled() {

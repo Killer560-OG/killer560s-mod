@@ -11,7 +11,9 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -657,6 +659,7 @@ public final class ModPaths {
      * even for features never touched this session. Called first thing in the client entrypoint. Never throws.
      */
     public static void migrateAll() {
+        com.killer560.hub.configversion.ConfigMigrations.stampOldInstall(configDir());
         int retired = retireRemovedFeatures();
         if (retired > 0) {
             Log.LOGGER.info("[ModPaths] moved {} removed feature file(s)/folder(s) into {}", retired,
@@ -901,15 +904,11 @@ public final class ModPaths {
         Map<String, Path> byName = new LinkedHashMap<>();
         Path r = root();
         if (Files.isDirectory(r)) {
-            try (var walk = Files.walk(r, 3)) {
-                walk.filter(p -> isFeatureFolderDepth(r.relativize(p)))
-                        .filter(Files::isRegularFile)
-                        .filter(p -> isSettingName(p.getFileName().toString()))
-                        .sorted()
-                        .forEach(p -> byName.merge(p.getFileName().toString(), p, (first, twin) -> {
-                            Path used = config(p.getFileName().toString()); // not an old copy left in another folder
-                            return Files.isRegularFile(used) ? used : first;
-                        }));
+            try (var walk = findSettings(r, null)) {
+                walk.sorted().forEach(p -> byName.merge(p.getFileName().toString(), p, (first, twin) -> {
+                    Path used = config(p.getFileName().toString()); // not an old copy left in another folder
+                    return Files.isRegularFile(used) ? used : first;
+                }));
             } catch (Exception e) {
                 Log.LOGGER.warn("[ModPaths] could not list {}", r, e);
             }
@@ -924,6 +923,27 @@ public final class ModPaths {
             // No config folder yet - nothing left over to include.
         }
         return new ArrayList<>(byName.values());
+    }
+
+    /** When each setting file was last written, by name, from the folder listings alone (one call per folder, none per file). */
+    public static Map<String, FileTime> settingTimes() {
+        Map<String, FileTime> times = new HashMap<>();
+        try (var walk = findSettings(root(), times)) {
+            walk.forEach(p -> { });
+        } catch (Exception e) {
+            Log.LOGGER.warn("[ModPaths] could not list {}", root(), e);
+        }
+        return times;
+    }
+
+    private static java.util.stream.Stream<Path> findSettings(Path r, Map<String, FileTime> times) throws IOException {
+        return Files.find(r, 3, (p, a) -> {
+            String name = p.getFileName().toString();
+            if (!isSettingName(name) || !isFeatureFolderDepth(r.relativize(p))
+                    || !(a.isRegularFile() || a.isSymbolicLink() && Files.isRegularFile(p))) return false;
+            if (times != null) times.merge(name, a.lastModifiedTime(), (first, twin) -> p.equals(config(name)) ? twin : first);
+            return true;
+        });
     }
 
     /** A file directly in a feature folder ({@code <category>/<feature>/file}), or directly in {@link #OTHER}, where a

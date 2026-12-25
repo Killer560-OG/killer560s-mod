@@ -1,6 +1,7 @@
 package com.killer560.hub.routes;
 
 import com.killer560.hub.shared.SharedWriter;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -84,14 +85,18 @@ public final class RouteStore {
                 try {
                     JsonObject obj = el.getAsJsonObject();
                     Route route = new Route(str(obj, "id", null), str(obj, "name", "Route"));
-                    route.color = obj.has("color") ? obj.get("color").getAsInt() : Route.DEFAULT_COLOR;
-                    route.setRadius(obj.has("radius") ? obj.get("radius").getAsDouble() : Route.DEFAULT_RADIUS);
-                    route.loop = !obj.has("loop") || obj.get("loop").getAsBoolean();
+                    route.color = ConfigJson.getInt(obj, "color", Route.DEFAULT_COLOR);
+                    route.setRadius(ConfigJson.getDouble(obj, "radius", Route.DEFAULT_RADIUS));
+                    route.loop = ConfigJson.getBool(obj, "loop", true);
                     if (obj.has("points")) {
                         for (JsonElement pe : obj.getAsJsonArray("points")) {
-                            JsonObject p = pe.getAsJsonObject();
-                            route.points.add(new Route.Point(p.get("x").getAsInt(), p.get("y").getAsInt(),
-                                    p.get("z").getAsInt(), str(p, "label", "")));
+                            try {
+                                JsonObject p = pe.getAsJsonObject();
+                                route.points.add(new Route.Point(p.get("x").getAsInt(), p.get("y").getAsInt(),
+                                        p.get("z").getAsInt(), str(p, "label", "")));
+                            } catch (RuntimeException pointError) {
+                                damaged = true; // the route keeps its other points
+                            }
                         }
                     }
                     routes.add(route);
@@ -105,7 +110,7 @@ public final class RouteStore {
             LOGGER.warn("[WaypointRoutes] Failed to load routes file ({} route(s) recovered)", routes.size(), e);
         }
         if (damaged) {
-            com.killer560.hub.util.ConfigJson.backupBroken(PATH); // a later save() writes only what parsed
+            ConfigJson.backupBroken(PATH); // a later save() writes only what parsed
         }
     }
 

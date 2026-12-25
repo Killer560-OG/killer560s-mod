@@ -42,15 +42,17 @@ public final class HudTextStyle {
         Map<String, Boolean> sh0 = new HashMap<>();
         Set<String> bg0 = new HashSet<>();
         JsonObject o = ConfigJson.read(PATH);
-        if (o != null) {
-            JsonObject sh = o.has("shadow") && o.get("shadow").isJsonObject() ? o.getAsJsonObject("shadow") : new JsonObject();
-            sh.entrySet().forEach(e -> sh0.put(e.getKey(), e.getValue().getAsBoolean()));
-            JsonObject bg = o.has("background") && o.get("background").isJsonObject() ? o.getAsJsonObject("background") : new JsonObject();
-            bg.entrySet().forEach(e -> {
-                if (e.getValue().getAsBoolean()) {
-                    bg0.add(e.getKey());
-                }
-            });
+        JsonObject sh = ConfigJson.getObject(o, "shadow");
+        if (sh != null) {
+            for (String id : sh.keySet()) {
+                if (sh.get(id).isJsonPrimitive()) sh0.put(id, ConfigJson.getBool(sh, id, false));
+            }
+        }
+        JsonObject bg = ConfigJson.getObject(o, "background");
+        if (bg != null) {
+            for (String id : bg.keySet()) {
+                if (ConfigJson.getBool(bg, id, false)) bg0.add(id);
+            }
         }
         shadows = sh0;
         backgrounds = bg0;

@@ -270,8 +270,13 @@ project CLAUDE.md. Compiling lessons
 - **A one-time migration marker is a setting's opposite.** The blank profile (2026-10-08) set every boolean false, and
   `breakerAuraMultiBreakDefaulted` false made the next load switch Multi Break back on (testkit 617). `BlankProfile` sets
   `*Migrated`/`*Defaulted`/`*Seeded` fields TRUE. The same walk found `AutoTrap` (own file, own switch, no `*Config`
-  class) missing from `ProfileManager.reloadAllConfigs`. And reloading configs from disk drops anything changed in memory
-  and not saved (nine network configs after testkit's Quiet profile), so the blank profile saves every config first.
+  class) missing from `ProfileManager.reloadAllConfigs`.
+- **A profile that is only being made never goes through the live files.** The blank profile used to empty the live files, reload
+  every config and put the files back; eight files' switches (Leap Menu, Map Cycler, Name Changer, Intro...) stayed off for good and it
+  held the game for 1 to 3 s. `BlankProfile.build` makes a NEW object of each config class and takes what its `save()` would write
+  through `SharedWriter.capture`, so a config must save through `ConfigJson.write` or `SharedWriter`, never `Files.write`.
+- **File work of a button on the Profiles page runs on the auto-save thread** (`ProfileManager.inBackground`), in the order clicked.
+  It must never wait for the game's thread while it holds the class lock: the save on exit takes that lock on the game's thread.
 - **A setting file in `other/` was never in a profile.** `ModPaths.settingFiles` took only `<category>/<feature>/file`, and a
   name with no table row lives at `other/file`, one level up, so Zoom, Cape, Legit GFS, Streamer and Mod Users never rode in
   profiles (testkit 320 caught it as an import holding one file more than its source, 2026-10-25). It now takes `other/file` too.

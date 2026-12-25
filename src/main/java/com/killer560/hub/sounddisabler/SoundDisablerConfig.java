@@ -1,19 +1,13 @@
 package com.killer560.hub.sounddisabler;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import org.slf4j.Logger;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
@@ -29,8 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SoundDisablerConfig {
 
-    private static final Logger LOGGER = ModLog.get("killer560smod-sounddisabler");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-sound-disabler.json");
     /** The volume range of every slider, in percent, and its step. */
     public static final int MAX_PERCENT = 200;
@@ -68,40 +60,29 @@ public final class SoundDisablerConfig {
 
     public static void load() {
         SoundDisablerConfig cfg = new SoundDisablerConfig();
-        if (Files.exists(CONFIG_PATH)) {
-            try {
-                JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
-                        .getAsJsonObject();
-                cfg.enabled = obj.has("enabled") && obj.get("enabled").getAsBoolean();
-                JsonObject rows = obj.has("sounds") && obj.get("sounds").isJsonObject() ? obj.getAsJsonObject("sounds") : null;
-                JsonObject vols = obj.has("presetVolumes") && obj.get("presetVolumes").isJsonObject()
-                        ? obj.getAsJsonObject("presetVolumes") : null;
-                for (MutedSound s : MutedSound.ALL) {
-                    if (rows != null && rows.has(s.key)) {
-                        cfg.on[s.ordinal()] = rows.get(s.key).getAsBoolean();
-                    }
-                    if (vols != null && vols.has(s.key)) {
-                        cfg.presetPercent[s.ordinal()] = clampPercent(vols.get(s.key).getAsInt());
+        JsonObject obj = ConfigJson.read(CONFIG_PATH);
+        if (obj != null) {
+            cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
+            JsonObject rows = ConfigJson.getObject(obj, "sounds");
+            JsonObject vols = ConfigJson.getObject(obj, "presetVolumes");
+            for (MutedSound s : MutedSound.ALL) {
+                int i = s.ordinal();
+                cfg.on[i] = ConfigJson.getBool(rows, s.key, cfg.on[i]);
+                cfg.presetPercent[i] = clampPercent(ConfigJson.getInt(vols, s.key, cfg.presetPercent[i]));
+            }
+            cfg.showIds = ConfigJson.getBool(obj, "showIds", false);
+            cfg.volumeSliders = ConfigJson.getBool(obj, "volumeSliders", false);
+            JsonArray custom = ConfigJson.getArray(obj, "custom");
+            if (custom != null) {
+                for (JsonElement e : custom) {
+                    JsonObject o = e.isJsonObject() ? e.getAsJsonObject() : null;
+                    Identifier id = Identifier.tryParse(ConfigJson.getString(o, "id", ""));
+                    if (id != null && !id.getPath().isEmpty()) {
+                        cfg.put(id, new Setting(ConfigJson.getBool(o, "muted", false), clampPercent(ConfigJson.getInt(o, "volume", 100))));
                     }
                 }
-                cfg.showIds = obj.has("showIds") && obj.get("showIds").getAsBoolean();
-                cfg.volumeSliders = obj.has("volumeSliders") && obj.get("volumeSliders").getAsBoolean();
-                JsonElement custom = obj.get("custom");
-                if (custom != null && custom.isJsonArray()) {
-                    for (JsonElement e : (JsonArray) custom) {
-                        JsonObject o = e.getAsJsonObject();
-                        Identifier id = Identifier.tryParse(o.get("id").getAsString());
-                        if (id != null) {
-                            cfg.put(id, new Setting(o.has("muted") && o.get("muted").getAsBoolean(),
-                                    o.has("volume") ? clampPercent(o.get("volume").getAsInt()) : 100));
-                        }
-                    }
-                } else if (custom != null && custom.isJsonPrimitive()) {
-                    cfg.migrateCustomList(custom.getAsString());
-                }
-            } catch (Exception e) {
-                LOGGER.warn("[SoundDisabler] could not read {}, using the defaults", CONFIG_PATH, e);
-                cfg = new SoundDisablerConfig();
+            } else {
+                cfg.migrateCustomList(ConfigJson.getString(obj, "custom", ""));
             }
         }
         instance = cfg;
@@ -138,35 +119,30 @@ public final class SoundDisablerConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            JsonObject rows = new JsonObject();
-            JsonObject vols = new JsonObject();
-            for (MutedSound s : MutedSound.ALL) {
-                rows.addProperty(s.key, on[s.ordinal()]);
-                if (presetPercent[s.ordinal()] != 100) {
-                    vols.addProperty(s.key, presetPercent[s.ordinal()]);
-                }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        JsonObject rows = new JsonObject();
+        JsonObject vols = new JsonObject();
+        for (MutedSound s : MutedSound.ALL) {
+            rows.addProperty(s.key, on[s.ordinal()]);
+            if (presetPercent[s.ordinal()] != 100) {
+                vols.addProperty(s.key, presetPercent[s.ordinal()]);
             }
-            obj.add("sounds", rows);
-            obj.addProperty("showIds", showIds);
-            obj.addProperty("volumeSliders", volumeSliders);
-            obj.add("presetVolumes", vols);
-            JsonArray custom = new JsonArray();
-            sounds.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(en -> {
-                JsonObject o = new JsonObject();
-                o.addProperty("id", en.getKey().toString());
-                o.addProperty("muted", en.getValue().muted());
-                o.addProperty("volume", en.getValue().percent());
-                custom.add(o);
-            });
-            obj.add("custom", custom);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[SoundDisabler] could not save {}", CONFIG_PATH, e);
         }
+        obj.add("sounds", rows);
+        obj.addProperty("showIds", showIds);
+        obj.addProperty("volumeSliders", volumeSliders);
+        obj.add("presetVolumes", vols);
+        JsonArray custom = new JsonArray();
+        sounds.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(en -> {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", en.getKey().toString());
+            o.addProperty("muted", en.getValue().muted());
+            o.addProperty("volume", en.getValue().percent());
+            custom.add(o);
+        });
+        obj.add("custom", custom);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public static int clampPercent(int p) {

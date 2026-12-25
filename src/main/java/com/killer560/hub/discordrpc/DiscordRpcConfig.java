@@ -1,8 +1,6 @@
 package com.killer560.hub.discordrpc;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -21,7 +19,6 @@ public final class DiscordRpcConfig {
     public static final String DEFAULT_LARGE_IMAGE_KEY = "killer560s-mod-discord-512";
     public static final String DEFAULT_LARGE_IMAGE_TEXT = "Killer560's Mod";
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-discordrpc.json");
 
@@ -85,23 +82,19 @@ public final class DiscordRpcConfig {
     }
 
     public void save() {
-        try {
-            normalize();
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("applicationId", applicationId);
-            obj.addProperty("showArea", showArea);
-            obj.addProperty("showDungeonInfo", showDungeonInfo);
-            obj.addProperty("showElapsed", showElapsed);
-            obj.addProperty("hideDetails", hideDetails);
-            obj.addProperty("largeImageKey", largeImageKey);
-            obj.addProperty("largeImageText", largeImageText);
-            obj.addProperty("smallImageKey", smallImageKey);
-            obj.addProperty("smallImageText", smallImageText);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        normalize();
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("applicationId", applicationId);
+        obj.addProperty("showArea", showArea);
+        obj.addProperty("showDungeonInfo", showDungeonInfo);
+        obj.addProperty("showElapsed", showElapsed);
+        obj.addProperty("hideDetails", hideDetails);
+        obj.addProperty("largeImageKey", largeImageKey);
+        obj.addProperty("largeImageText", largeImageText);
+        obj.addProperty("smallImageKey", smallImageKey);
+        obj.addProperty("smallImageText", smallImageText);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** No {@code SkyblockGate} here on purpose: this is infrastructure (a Discord connection), not a

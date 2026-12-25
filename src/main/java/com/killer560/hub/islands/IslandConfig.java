@@ -1,10 +1,9 @@
 package com.killer560.hub.islands;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.charset.StandardCharsets;
@@ -23,7 +22,6 @@ import java.util.Map;
  */
 public final class IslandConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Map<String, IslandConfig> ALL = new LinkedHashMap<>();
 
     private final String name;
@@ -184,21 +182,17 @@ public final class IslandConfig {
 
     public synchronized void save() {
         ensureLoaded();
-        try {
-            Files.createDirectories(path.getParent());
-            JsonObject obj = new JsonObject();
-            for (String key : defaults.keySet()) {
-                Object v = get(key);
-                if (v instanceof Boolean b) {
-                    obj.addProperty(key, b);
-                } else if (v instanceof Integer i) {
-                    obj.addProperty(key, i);
-                } else if (v instanceof String s) {
-                    obj.addProperty(key, s);
-                }
+        JsonObject obj = new JsonObject();
+        for (String key : defaults.keySet()) {
+            Object v = get(key);
+            if (v instanceof Boolean b) {
+                obj.addProperty(key, b);
+            } else if (v instanceof Integer i) {
+                obj.addProperty(key, i);
+            } else if (v instanceof String s) {
+                obj.addProperty(key, s);
             }
-            Files.writeString(path, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
         }
+        ConfigJson.write(path, obj);
     }
 }

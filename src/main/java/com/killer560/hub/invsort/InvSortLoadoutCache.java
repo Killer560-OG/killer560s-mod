@@ -128,8 +128,7 @@ public final class InvSortLoadoutCache {
             for (int p = of + 1; p <= InventoryLayout.MAX_LOADOUT / 12; p++) {
                 root.remove(key(account, p));
             }
-            Files.createDirectories(FILE.getParent());
-            Files.writeString(FILE, root.toString(), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(FILE, root.toString());
         } catch (Exception e) {
             LOGGER.warn("[InvSort] Could not save the loadout cache", e);
         }

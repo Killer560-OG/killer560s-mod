@@ -2,7 +2,6 @@ package com.killer560.hub.roomsim;
 
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.ConfigJson;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -31,8 +30,8 @@ public final class SimRecencyStore {
         try {
             JsonObject o = JsonParser.parseString(Files.readString(PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             Map<String, Double> saved = new HashMap<>();
-            for (Map.Entry<String, JsonElement> e : o.entrySet()) {
-                saved.put(e.getKey(), e.getValue().getAsDouble());
+            for (String room : o.keySet()) {
+                saved.put(room, ConfigJson.getDouble(o, room, 0)); // 0 is not restored
             }
             SimFloorLayout.restoreRecency(saved);
         } catch (Exception ignored) {

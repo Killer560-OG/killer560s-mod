@@ -1,5 +1,8 @@
 package com.killer560.hub.simonsays;
 
+import static com.killer560.hub.util.ConfigJson.getBool;
+import static com.killer560.hub.util.ConfigJson.getEnum;
+import static com.killer560.hub.util.ConfigJson.getInt;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonObject;
@@ -134,7 +137,7 @@ public final class SimonSaysConfig {
             cfg.solverEnabled = getBool(obj, "solverEnabled", true);
             cfg.style = getEnum(obj, "style", Style.class, Style.FILLED_OUTLINE);
             cfg.numberOverlay = getBool(obj, "numberOverlay", true);
-            cfg.numberScale = obj.has("numberScale") ? obj.get("numberScale").getAsFloat() : 1.0f;
+            cfg.numberScale = ConfigJson.getFloat(obj, "numberScale", 1.0f);
             cfg.firstColor = getInt(obj, "firstColor", 0xFF55FF55);
             cfg.secondColor = getInt(obj, "secondColor", 0xFFFFAA00);
             cfg.thirdColor = getInt(obj, "thirdColor", 0xFFFF5555);
@@ -165,7 +168,7 @@ public final class SimonSaysConfig {
             cfg.autoRestartEnabled = getBool(obj, "autoRestartEnabled", false);
             cfg.restartKeyCode = com.killer560.hub.util.KeyUtil.sanitize(getInt(obj, "restartKeyCode", -1));
             cfg.autoSendResetMessage = getBool(obj, "autoSendResetMessage", false);
-            cfg.resetMessageText = obj.has("resetMessageText") ? obj.get("resetMessageText").getAsString() : "Resetting Simon Says";
+            cfg.resetMessageText = ConfigJson.getString(obj, "resetMessageText", "Resetting Simon Says");
             cfg.diagnosticLoggingEnabled = getBool(obj, "diagnosticLoggingEnabled", false);
             instance = cfg;
         } catch (Exception e) {
@@ -208,21 +211,6 @@ public final class SimonSaysConfig {
         obj.addProperty("resetMessageText", resetMessageText);
         obj.addProperty("diagnosticLoggingEnabled", diagnosticLoggingEnabled);
         ConfigJson.write(CONFIG_PATH, obj);
-    }
-
-    private static boolean getBool(JsonObject obj, String key, boolean def) {
-        return obj.has(key) ? obj.get(key).getAsBoolean() : def;
-    }
-
-    private static int getInt(JsonObject obj, String key, int def) { return obj.has(key) ? obj.get(key).getAsInt() : def; }
-
-    private static <E extends Enum<E>> E getEnum(JsonObject obj, String key, Class<E> type, E def) {
-        if (!obj.has(key)) return def;
-        try {
-            return Enum.valueOf(type, obj.get(key).getAsString());
-        } catch (Exception e) {
-            return def;
-        }
     }
 
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }

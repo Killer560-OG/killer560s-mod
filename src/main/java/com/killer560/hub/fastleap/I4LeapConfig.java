@@ -1,8 +1,7 @@
 package com.killer560.hub.fastleap;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.BuildVariant;
@@ -16,7 +15,6 @@ import java.nio.file.Path;
  *  {@code config/killer560/dungeons/terminals/killer560smod-i4leap.json}. */
 public final class I4LeapConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-i4leap.json");
 
@@ -69,16 +67,16 @@ public final class I4LeapConfig {
         if (Files.exists(CONFIG_PATH)) {
             try {
                 JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                cfg.enabled = bool(o, "enabled");
-                cfg.auto = bool(o, "auto");
-                cfg.fastLeap = bool(o, "fastLeap");
-                cfg.preventInputs = bool(o, "preventInputs");
-                cfg.targetType = enumOr(TargetType.class, str(o, "targetType"), TargetType.CLASS);
-                cfg.targetClass = DungeonClass.byName(str(o, "targetClass"));
-                cfg.targetName = str(o, "targetName");
-                cfg.backupType = enumOr(BackupType.class, str(o, "backupType"), BackupType.CLASS);
-                cfg.backupClass = DungeonClass.byName(str(o, "backupClass"));
-                cfg.backupName = str(o, "backupName");
+                cfg.enabled = ConfigJson.getBool(o, "enabled", false);
+                cfg.auto = ConfigJson.getBool(o, "auto", false);
+                cfg.fastLeap = ConfigJson.getBool(o, "fastLeap", false);
+                cfg.preventInputs = ConfigJson.getBool(o, "preventInputs", false);
+                cfg.targetType = ConfigJson.getEnum(o, "targetType", TargetType.class, TargetType.CLASS);
+                cfg.targetClass = DungeonClass.byName(ConfigJson.getString(o, "targetClass", ""));
+                cfg.targetName = ConfigJson.getString(o, "targetName", "");
+                cfg.backupType = ConfigJson.getEnum(o, "backupType", BackupType.class, BackupType.CLASS);
+                cfg.backupClass = DungeonClass.byName(ConfigJson.getString(o, "backupClass", ""));
+                cfg.backupName = ConfigJson.getString(o, "backupName", "");
             } catch (Exception e) {
                 FastLeapFeature.LOGGER.warn("[I4Leap] Failed to read {} - using defaults", CONFIG_PATH, e);
                 cfg = new I4LeapConfig();
@@ -88,48 +86,18 @@ public final class I4LeapConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("auto", auto);
-            o.addProperty("fastLeap", fastLeap);
-            o.addProperty("preventInputs", preventInputs);
-            o.addProperty("targetType", targetType.name());
-            o.addProperty("targetClass", targetClass == null ? "" : targetClass.name());
-            o.addProperty("targetName", targetName);
-            o.addProperty("backupType", backupType.name());
-            o.addProperty("backupClass", backupClass == null ? "" : backupClass.name());
-            o.addProperty("backupName", backupName);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            FastLeapFeature.LOGGER.warn("[I4Leap] Failed to save {}", CONFIG_PATH, e);
-        }
-    }
-
-    private static boolean bool(JsonObject o, String key) {
-        try {
-            return o.has(key) && o.get(key).getAsBoolean();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static String str(JsonObject o, String key) {
-        try {
-            return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private static <E extends Enum<E>> E enumOr(Class<E> type, String name, E fallback) {
-        for (E e : type.getEnumConstants()) {
-            if (e.name().equalsIgnoreCase(name)) {
-                return e;
-            }
-        }
-        return fallback;
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("auto", auto);
+        o.addProperty("fastLeap", fastLeap);
+        o.addProperty("preventInputs", preventInputs);
+        o.addProperty("targetType", targetType.name());
+        o.addProperty("targetClass", targetClass == null ? "" : targetClass.name());
+        o.addProperty("targetName", targetName);
+        o.addProperty("backupType", backupType.name());
+        o.addProperty("backupClass", backupClass == null ? "" : backupClass.name());
+        o.addProperty("backupName", backupName);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     public boolean isEnabled() {

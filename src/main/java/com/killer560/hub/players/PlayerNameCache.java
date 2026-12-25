@@ -88,7 +88,6 @@ final class PlayerNameCache {
     synchronized void save() {
         try {
             trim();
-            Files.createDirectories(CONFIG_PATH.getParent());
             JsonObject root = new JsonObject();
             root.addProperty("note", "UUID -> last-known name cache shared by every feature that stores a "
                     + "player by UUID instead of IGN (Class Overrides, Leap Order, friends/bestfriends). Not a "
@@ -101,7 +100,7 @@ final class PlayerNameCache {
                 names.add(e.getKey().toString(), entry);
             }
             root.add("names", names);
-            Files.writeString(CONFIG_PATH, GSON.toJson(root), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(root));
             dirty = false;
         } catch (Exception e) {
             LOGGER.warn("[PlayerNames] Failed to save {}", CONFIG_PATH.getFileName(), e);

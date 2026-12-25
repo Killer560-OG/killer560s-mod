@@ -101,9 +101,10 @@ public final class GoldorTriggerbotConfig {
                 for (int i = 0; i < BOSSES.length; i++) {
                     cfg.aimBoss[i] = ConfigJson.getBool(obj, "aim" + BOSSES[i], true);
                 }
-                if (obj.has("classes")) {
+                String classes = ConfigJson.getString(obj, "classes", null);
+                if (classes != null) {
                     cfg.classes.clear();
-                    for (String n : obj.get("classes").getAsString().split(",")) {
+                    for (String n : classes.split(",")) {
                         cfg.setClassEnabled(com.killer560.hub.dungeonclass.DungeonClass.byName(n.trim()), true);
                     }
                 }

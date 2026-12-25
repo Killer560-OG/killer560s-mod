@@ -203,6 +203,7 @@ final class AutoWeirdos {
                     LOGGER.info("[AutoPuzzles] Weirdos: refused {} times - giving up on this room (chest {} stays marked"
                                     + " acted) elapsedTicks={}", retries, AutoPuzzleUtil.fmt(actedPos),
                             nowTick() - roomStartTick);
+                    AutoPuzzleActivity.gaveUp(AutoPuzzlesFeature.WEIRDOS_ROOM);
                 }
             } else {
                 LOGGER.info("[AutoPuzzles] Weirdos: a 'talk to all of us first' refusal came with no click of ours"
@@ -526,6 +527,9 @@ final class AutoWeirdos {
         }
         if (moves >= MAX_MOVES) {
             waitFor(what + " - gave up after " + MAX_MOVES + " moves");
+            if (moves++ == MAX_MOVES) { // told once
+                AutoPuzzleActivity.gaveUp(AutoPuzzlesFeature.WEIRDOS_ROOM);
+            }
             return;
         }
         if (!player.onGround()) {
@@ -754,6 +758,7 @@ final class AutoWeirdos {
         if (!AutoPuzzleUtil.interactBlock(client, chest)) {
             LOGGER.warn("[AutoPuzzles] Weirdos: no clickable shape at {} (state={}) - not opening this room", chest, state);
             CAMERA.release(player);
+            AutoPuzzleActivity.gaveUp(AutoPuzzlesFeature.WEIRDOS_ROOM);
             return;
         }
         LOGGER.info("[AutoPuzzles] Weirdos: click sent - opened the correct chest {} (chosen by the solver; {} wrong"

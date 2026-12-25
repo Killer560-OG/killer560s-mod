@@ -1,8 +1,6 @@
 package com.killer560.hub.lagdisplay;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -23,7 +21,6 @@ import java.nio.file.Path;
 public final class LagDisplayConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-lagdisplay");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-lagdisplay.json");
 
@@ -98,28 +95,23 @@ public final class LagDisplayConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject root = new JsonObject();
-            root.addProperty("enabled", enabled);
-            root.addProperty("showTps", showTps);
-            root.addProperty("showPing", showPing);
-            root.addProperty("showFps", showFps);
-            root.addProperty("showCps", showCps);
-            root.addProperty("colorByValue", colorByValue);
-            root.addProperty("showFrame", showFrame);
-            root.addProperty("showLowFps", showLowFps);
-            root.addProperty("logStutters", logStutters);
-            root.addProperty("stutterThresholdMs", stutterThresholdMs);
-            root.addProperty("colorGood", colorGood);
-            root.addProperty("colorOk", colorOk);
-            root.addProperty("colorBad", colorBad);
-            root.addProperty("colorAwful", colorAwful);
-            root.addProperty("colorText", colorText);
-            Files.writeString(CONFIG_PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[LagDisplay] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
-        }
+        JsonObject root = new JsonObject();
+        root.addProperty("enabled", enabled);
+        root.addProperty("showTps", showTps);
+        root.addProperty("showPing", showPing);
+        root.addProperty("showFps", showFps);
+        root.addProperty("showCps", showCps);
+        root.addProperty("colorByValue", colorByValue);
+        root.addProperty("showFrame", showFrame);
+        root.addProperty("showLowFps", showLowFps);
+        root.addProperty("logStutters", logStutters);
+        root.addProperty("stutterThresholdMs", stutterThresholdMs);
+        root.addProperty("colorGood", colorGood);
+        root.addProperty("colorOk", colorOk);
+        root.addProperty("colorBad", colorBad);
+        root.addProperty("colorAwful", colorAwful);
+        root.addProperty("colorText", colorText);
+        ConfigJson.write(CONFIG_PATH, root);
     }
 
     public boolean isEnabled() {

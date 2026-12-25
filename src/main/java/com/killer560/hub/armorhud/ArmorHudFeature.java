@@ -1,7 +1,6 @@
 package com.killer560.hub.armorhud;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -11,6 +10,7 @@ import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.storagesearch.StorageSearchNbtCodec;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
@@ -200,27 +200,32 @@ public final class ArmorHudFeature {
         }
         try {
             JsonObject o = JsonParser.parseString(Files.readString(CACHE_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-            JsonArray arr = o.getAsJsonArray("equipment");
-            String[] blobs = new String[4];
-            for (int i = 0; i < 4 && arr != null && i < arr.size(); i++) {
-                JsonElement e = arr.get(i);
-                blobs[i] = e == null || e.isJsonNull() ? null : e.getAsString();
-            }
-            pendingBlobs = blobs;
-            JsonObject per = o.getAsJsonObject("loadouts");
+            pendingBlobs = savedBlobs(o, "equipment");
+            JsonObject per = ConfigJson.getObject(o, "loadouts");
             if (per != null) {
                 for (String k : per.keySet()) {
-                    JsonArray a = per.getAsJsonArray(k);
-                    String[] b = new String[4];
-                    for (int i = 0; i < 4 && i < a.size(); i++) {
-                        b[i] = a.get(i).isJsonNull() ? null : a.get(i).getAsString();
+                    String[] blobs = savedBlobs(per, k);
+                    if (blobs != null && k.matches("\\d{1,4}")) {
+                        BY_LOADOUT.put(Integer.parseInt(k), blobs);
                     }
-                    BY_LOADOUT.put(Integer.parseInt(k), b);
                 }
             }
         } catch (Exception e) {
             LOGGER.warn("[ArmorHud] equipment cache unreadable: {}", e.toString());
         }
+    }
+
+    /** The four pieces saved under {@code key}, null for one never seen or damaged; null when there is no list. */
+    private static String[] savedBlobs(JsonObject from, String key) {
+        JsonArray saved = ConfigJson.getArray(from, key);
+        if (saved == null) {
+            return null;
+        }
+        String[] blobs = new String[4];
+        for (int i = 0; i < 4 && i < saved.size(); i++) {
+            blobs[i] = saved.get(i).isJsonPrimitive() ? saved.get(i).getAsString() : null;
+        }
+        return blobs;
     }
 
     /** Decodes the saved blobs once a registry exists (a world or a connection). */
@@ -270,16 +275,12 @@ public final class ArmorHudFeature {
         seenKey = key;
         int n = com.killer560.hub.loadoutkeybinds.LoadoutHighlight.lastEquippedLoadout();
         loadoutSeen = n;
+        // A loadout (or a renamed one) or a piece no menu has shown yet: the old one's equipment is wrong, so show none until
+        // the next /equipment or /stats read.
+        java.util.Arrays.fill(equipment, null);
         String[] b = n > 0 ? BY_LOADOUT.get(n) : null;
-        if (b != null) {
-            pendingBlobs = b.clone();
-            decodePending();
-        } else {
-            // A loadout (or a renamed one) no menu has shown yet: the old one's equipment is wrong, so show none until
-            // the next /equipment or /stats read.
-            pendingBlobs = null;
-            java.util.Arrays.fill(equipment, null);
-        }
+        pendingBlobs = b == null ? null : b.clone();
+        decodePending();
         loadoutSwaps++;
     }
 

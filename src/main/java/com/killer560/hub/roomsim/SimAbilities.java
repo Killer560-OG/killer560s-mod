@@ -271,7 +271,7 @@ public final class SimAbilities {
             return sendHeldSlotFirst(client);
         }
         // An item the server will refuse in a trap room (an ender pearl): no predicted throw.
-        if (trapLocked(id, SimState.currentRoomName())) return sendHeldSlotFirst(client);
+        if (trapLocked(id, SimState.currentRoomName(), player)) return sendHeldSlotFirst(client);
         return InteractionResult.PASS;
     }
 
@@ -320,7 +320,7 @@ public final class SimAbilities {
         boolean ours = isAbilityItem(id);
         if (onBlock != null && (!ours || blockWins(sp, sp.level(), onBlock))) return InteractionResult.PASS;
         String room = SimState.roomNameAt(sp.getBlockX(), sp.getBlockZ());
-        if (trapLocked(id, room)) {
+        if (trapLocked(id, room, sp)) {
             // The line only for an item with an ability (not a plain item or a pearl).
             if (ours) {
                 sayTrapLocked(sp, room);
@@ -514,6 +514,7 @@ public final class SimAbilities {
         }
         com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] Wither Impact at {} (pitch {}): {} mob(s) hit", sp.blockPosition().toShortString(),
                 Float.toString(sp.getXRot()), hit);
+        SimClassAbilities.hitLine(sp, "Implosion", new double[]{hit, hit * WITHER_BLAST_DAMAGE});
         if (hit > 0) {
             level.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
                     net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
@@ -558,10 +559,13 @@ public final class SimAbilities {
      * Abilities are off while the SERVER has him standing in a trap room (a warp that starts outside and lands inside
      * is allowed). The room's database type decides; the name is only a fallback for an unknown room.
      */
-    private static boolean trapLocked(String skyblockId, String room) {
+    private static boolean trapLocked(String skyblockId, String room, Player player) {
         if (skyblockId == null || room == null) return false;
         // Teleport Maze too, without the allow list: its chambers are sealed by bars and any teleport or pearl skips the puzzle.
-        if (isTeleportMaze(room)) return !"SUPERBOOM_TNT".equals(skyblockId);
+        // Not in its doorway: Hypixel takes a warp from there.
+        if (isTeleportMaze(room)) {
+            return !"SUPERBOOM_TNT".equals(skyblockId) && !SimState.betweenTiles(player.getBlockX(), player.getBlockZ());
+        }
         if (TRAP_ALLOWED.contains(skyblockId)) return false;
         var entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(room);
         String type = entry == null ? null : entry.type;

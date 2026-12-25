@@ -125,26 +125,18 @@ public final class RibbonTrailConfig {
 
     private static float clampF(float v, float min, float max) { return Float.isNaN(v) ? min : Math.max(min, Math.min(max, v)); }
 
-    private static <E extends Enum<E>> E enumOr(JsonObject obj, String key, Class<E> type, E fallback) {
-        try {
-            return obj.has(key) ? Enum.valueOf(type, obj.get(key).getAsString()) : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
     /** Reads the ribbon's own keys; {@code heightKey} is "ribbonHeight" here and "ribbonWidth" in an old Trail file. */
     private void read(JsonObject obj, String heightKey) {
         setShowInFirstPerson(ConfigJson.getBool(obj, "showInFirstPerson", showInFirstPerson));
         setRibbonHeight(ConfigJson.getFloat(obj, heightKey, ribbonHeight));
         setRibbonSeconds(ConfigJson.getFloat(obj, "ribbonSeconds", ribbonSeconds));
         setOpacityPercent(ConfigJson.getInt(obj, "opacityPercent", opacityPercent));
-        colorMode = enumOr(obj, "colorMode", ColorMode.class, colorMode);
+        colorMode = ConfigJson.getEnum(obj, "colorMode", ColorMode.class, colorMode);
         setColorCount(ConfigJson.getInt(obj, "colorCount", colorCount));
         headColor = ConfigJson.getInt(obj, "headColor", headColor);
         midColor = ConfigJson.getInt(obj, "midColor", midColor);
         tailColor = ConfigJson.getInt(obj, "tailColor", tailColor);
-        teleportMode = enumOr(obj, "teleportMode", TeleportMode.class, teleportMode);
+        teleportMode = ConfigJson.getEnum(obj, "teleportMode", TeleportMode.class, teleportMode);
     }
 
     /** Loads, then tells FeatureBits a gated setting may have changed (profile apply reloads every config). */

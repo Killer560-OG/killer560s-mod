@@ -1,7 +1,9 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.MenuStyle;
+import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.PaintedPanel;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.hud.GuiRects;
@@ -9,6 +11,7 @@ import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.profiles.ProfileManager;
 import com.killer560.hub.util.ExternalOpen;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -16,12 +19,16 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-/** Custom settings profiles, see {@link ProfileManager} for why switching needs a restart and which files every profile excludes.
- *  Import opens a drop folder whose zips are imported automatically; while a profile is active, setting changes are saved into it
- *  ({@link ProfileManager#syncActiveProfile}). The page: an Active Profile card, a New Profile card, then a card per saved profile,
- *  {@link PaintedPanel}s under the real buttons (Delete asks for a second click). */
+/** Custom settings profiles, see {@link ProfileManager} for which files every profile excludes. Import opens a drop folder whose zips
+ *  are imported automatically; while a profile is active, setting changes are saved into it ({@link ProfileManager#syncActiveProfile}).
+ *  The page: an Active Profile card, a New Profile card, then a card per saved profile, {@link PaintedPanel}s under the real buttons
+ *  (Delete asks for a second click). What a button does to files runs in the background, in the order clicked; it says so meanwhile. */
 public class ProfilesTab extends BaseTab {
 
     private static String newProfileName = "";
@@ -31,6 +38,8 @@ public class ProfilesTab extends BaseTab {
     /** The profile whose Rename was pressed and is being edited in place on its card, and the text typed so far. */
     private static String renaming;
     private static String renameText = "";
+    /** The actions that are not done yet, with the profile each one is about: "save/<name>", "load/<name>"... */
+    private static final Set<String> RUNNING = new HashSet<>();
     /** The profile whose held command binds were listed; a second click within ARM_MS takes them. */
     private static String armedBinds;
     /** How long a "Confirm" stays armed: past it (or on coming back to the page later) Delete asks again. */
@@ -45,6 +54,41 @@ public class ProfilesTab extends BaseTab {
 
     public ProfilesTab() {
         super("Profiles");
+    }
+
+    /** Starts a page action, unless it is running already; its message shows for {@code ms}, a success only when {@code sayDone}. */
+    private void start(String key, Supplier<ProfileManager.Result> work, boolean sayDone, int ms, Consumer<ProfileManager.Result> done) {
+        armedDelete = null;
+        if (!RUNNING.add(key)) return;
+        ProfileManager.inBackground(work, result -> {
+            RUNNING.remove(key);
+            if (sayDone || !result.success()) {
+                ModOverlayMessage.show(result.message(), ms);
+            }
+            done.accept(result);
+            if (McCompat.screen(Minecraft.getInstance()) instanceof ModScreen screen) {
+                if (key.startsWith("load/")) {
+                    screen.refresh(); // every card's switch may have changed
+                } else {
+                    screen.rebuildIfShown(this);
+                }
+            }
+        });
+    }
+
+    /** {@code running} while the action {@code key} is ("save/": for any name), else {@code label}. */
+    private static Component label(String key, String running, String label) {
+        boolean busy = key.endsWith("/") ? RUNNING.stream().anyMatch(k -> k.startsWith(key)) : RUNNING.contains(key);
+        return Component.literal(busy ? running : label);
+    }
+
+    /** Empties the name box once {@code name} is a profile, unless something else was typed since. */
+    private static Consumer<ProfileManager.Result> clearName(String name) {
+        return result -> {
+            if (result.success() && newProfileName.equals(name)) {
+                newProfileName = "";
+            }
+        };
     }
 
     @Override
@@ -105,30 +149,25 @@ public class ProfilesTab extends BaseTab {
         widgets.add(nameField);
         int bx = oneLine ? x + 10 + boxW + 8 : x + 10;
         int by = oneLine ? boxY : boxY + 22;
-        SettingsButtonWidget nameFieldSet = SettingsButtonWidget.builder(Component.literal(saveLabel), btn -> {
-                    armedDelete = null;
-                    if (newProfileName.isBlank()) {
+        SettingsButtonWidget nameFieldSet = SettingsButtonWidget.builder(label("save/", "Saving...", saveLabel), btn -> {
+                    String name = newProfileName;
+                    if (name.isBlank()) {
+                        armedDelete = null;
                         ModOverlayMessage.show("§cType a profile name first.", 2500);
                         return;
                     }
-                    ProfileManager.Result result = ProfileManager.saveCurrentAsProfile(newProfileName);
-                    ModOverlayMessage.show(result.message(), 4000);
-                    if (result.success()) {
-                        newProfileName = "";
-                        requestRebuild.run();
-                    }
+                    start("save/" + name, () -> ProfileManager.saveCurrentAsProfile(name), true, 4000, clearName(name));
+                    requestRebuild.run();
                 }).bounds(bx, by, saveW, 20).primary().build();
         widgets.add(nameFieldSet);
         nameField.pressOnEnter(nameFieldSet);
         // Named from the box when something is typed there, "Blank" otherwise; made beside the others, not switched to.
-        widgets.add(SettingsButtonWidget.builder(Component.literal(blankLabel), btn -> {
-                    armedDelete = null;
-                    ProfileManager.Result result = ProfileManager.createBlankProfile(newProfileName);
-                    ModOverlayMessage.show(result.message(), 5000);
-                    if (result.success()) {
-                        newProfileName = "";
-                        requestRebuild.run();
+        widgets.add(SettingsButtonWidget.builder(label("blank/", "Creating...", blankLabel), btn -> {
+                    String name = newProfileName;
+                    if (!RUNNING.contains("blank/" + name)) {
+                        start("blank/" + name, () -> ProfileManager.blankProfile(name), true, 5000, clearName(name));
                     }
+                    requestRebuild.run();
                 }).bounds(bx + saveW + 6, by, blankW, 20).build());
         y += newH + 12;
 
@@ -167,14 +206,13 @@ public class ProfilesTab extends BaseTab {
                 box.setValue(renameText);
                 box.setResponder(text -> renameText = text);
                 widgets.add(box);
-                                box.appliesOnFinish(() -> {
-                    ProfileManager.Result result = ProfileManager.renameProfile(profile, renameText);
-                    if (!result.success()) {
-                        ModOverlayMessage.show(result.message(), 4000);
-                        return;
-                    }
-                    renaming = null;
-                    requestRebuild.run();
+                box.appliesOnFinish(() -> {
+                    String name = renameText;
+                    start("rename/" + profile, () -> ProfileManager.renameProfile(profile, name), false, 4000, result -> {
+                        if (result.success() && profile.equals(renaming)) {
+                            renaming = null;
+                        }
+                    });
                 });
                 widgets.add(SettingsButtonWidget.builder(Component.literal("Cancel"), btn -> {
                             CommitEditBox.discardPending();
@@ -184,32 +222,25 @@ public class ProfilesTab extends BaseTab {
                 continue;
             }
             if (!isActive) {
-                widgets.add(SettingsButtonWidget.builder(Component.literal("Load"), btn -> {
-                            armedDelete = null;
-                            // The success line is only logged; a failure still shows.
-                            ProfileManager.Result result = ProfileManager.applyProfile(profile);
-                            if (!result.success()) {
-                                ModOverlayMessage.show(result.message(), 5000);
-                            }
+                widgets.add(SettingsButtonWidget.builder(label("load/" + profile, "Loading...", "Load"), btn -> {
+                            // The success line is only logged.
+                            start("load/" + profile, () -> ProfileManager.applyProfile(profile), false, 5000, result -> { });
                             requestRebuild.run();
                         }).bounds(b0, rowY, bw, BTN_H).build());
             }
-            widgets.add(SettingsButtonWidget.builder(Component.literal("Export"), btn -> {
-                        armedDelete = null;
-                        ProfileManager.Result result = ProfileManager.shareProfile(profile);
-                        ModOverlayMessage.show(result.message(), 6000);
+            widgets.add(SettingsButtonWidget.builder(label("export/" + profile, "Exporting...", "Export"), btn -> {
+                        start("export/" + profile, () -> ProfileManager.shareProfile(profile), true, 6000, result -> { });
+                        requestRebuild.run();
                     }).bounds(b0 + bw + 5, rowY, bw, BTN_H).build());
             boolean armed = profile.equals(armedDelete);
-            widgets.add(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm" : "Delete"), btn -> {
+            widgets.add(SettingsButtonWidget.builder(label("delete/" + profile, "Deleting...", armed ? "Confirm" : "Delete"), btn -> {
                         if (!profile.equals(armedDelete) || System.currentTimeMillis() - armedAt > ARM_MS) {
                             armedDelete = profile;
                             armedAt = System.currentTimeMillis();
                             requestRebuild.run();
                             return;
                         }
-                        armedDelete = null;
-                        ProfileManager.Result result = ProfileManager.deleteProfile(profile);
-                        ModOverlayMessage.show(result.message(), 3000);
+                        start("delete/" + profile, () -> ProfileManager.deleteProfile(profile), true, 3000, result -> { });
                         requestRebuild.run();
                     }).bounds(b0 + 2 * (bw + 5), rowY, bw, BTN_H).danger(armed).build());
             // After Delete so the card's widgets stay panel, Load, Export, Delete in that order (testkit 618 reads them so).
@@ -233,7 +264,7 @@ public class ProfilesTab extends BaseTab {
                                 return;
                             }
                             armedBinds = null;
-                            ModOverlayMessage.show(ProfileManager.takeHeldBinds(profile).message(), 4000);
+                            start("binds/" + profile, () -> ProfileManager.takeHeldBinds(profile), true, 4000, result -> { });
                             requestRebuild.run();
                         }).bounds(cx + cw - 8 - 96, cy + 20, 96, 12).danger(bindsArmed).build());
             }

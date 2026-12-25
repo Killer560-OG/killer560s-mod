@@ -74,15 +74,13 @@ public final class AutoUpdateConfig {
             try {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
                         .getAsJsonObject();
-                if (obj.has("channel")) {
-                    Channel c = Channel.parse(obj.get("channel").getAsString());
-                    if (c != null) {
-                        cfg.channel = c;
-                    }
+                Channel c = Channel.parse(ConfigJson.getString(obj, "channel", null));
+                if (c != null) {
+                    cfg.channel = c;
                 }
-                cfg.channelChosen = com.killer560.hub.util.ConfigJson.getBool(obj, "channelChosen", false);
-                cfg.enabled = com.killer560.hub.util.ConfigJson.getBool(obj, "enabled", cfg.channel != Channel.OFF);
-                cfg.newFeatures = com.killer560.hub.util.ConfigJson.getBool(obj, "newFeatures", true);
+                cfg.channelChosen = ConfigJson.getBool(obj, "channelChosen", false);
+                cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.channel != Channel.OFF);
+                cfg.newFeatures = ConfigJson.getBool(obj, "newFeatures", true);
                 if (cfg.channel == Channel.OFF) {
                     cfg.channel = Channel.FULL_RELEASE;
                 }

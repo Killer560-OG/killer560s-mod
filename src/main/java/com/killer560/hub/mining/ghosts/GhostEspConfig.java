@@ -1,7 +1,5 @@
 package com.killer560.hub.mining.ghosts;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -17,7 +15,6 @@ import java.nio.file.Path;
 public final class GhostEspConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-mining-ghosts");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-ghosts.json");
 
     public static final int DEFAULT_COLOR = 0xFF55FFFF;
@@ -58,16 +55,11 @@ public final class GhostEspConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("color", color);
-            o.addProperty("throughWalls", throughWalls);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[GhostEsp] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("color", color);
+        o.addProperty("throughWalls", throughWalls);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     /** False in a legit jar whatever the file says. */

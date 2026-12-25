@@ -546,11 +546,7 @@ public final class CustomCrosshairConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(toJson(true)), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        ConfigJson.write(CONFIG_PATH, toJson(true));
     }
 
 
@@ -656,8 +652,7 @@ public final class CustomCrosshairConfig {
             return null;
         }
         try {
-            Files.createDirectories(PRESETS_DIR);
-            Files.writeString(PRESETS_DIR.resolve(name + ".json"), GSON.toJson(toJson(false)), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(PRESETS_DIR.resolve(name + ".json"), GSON.toJson(toJson(false)));
             return name;
         } catch (Exception e) {
             return null;

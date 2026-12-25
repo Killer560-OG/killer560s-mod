@@ -2,6 +2,7 @@ package com.killer560.hub.rngmeter;
 
 import com.killer560.hub.shared.RecordCatalog;
 import com.killer560.hub.shared.SharedRecords;
+import com.killer560.hub.util.ConfigJson;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -30,10 +31,12 @@ public final class RngItemLog {
         try {
             JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.RNG_ITEM_LOG));
             for (String group : root.keySet()) {
-                JsonObject items = root.getAsJsonObject(group);
+                JsonObject items = ConfigJson.getObject(root, group);
+                if (items == null) continue;
                 Map<String, Long> groupMap = new ConcurrentHashMap<>();
                 for (String name : items.keySet()) {
-                    groupMap.put(name, items.get(name).getAsLong());
+                    long value = ConfigJson.getLong(items, name, Long.MIN_VALUE);
+                    if (value != Long.MIN_VALUE) groupMap.put(name, value);
                 }
                 LOG.put(group, groupMap);
             }

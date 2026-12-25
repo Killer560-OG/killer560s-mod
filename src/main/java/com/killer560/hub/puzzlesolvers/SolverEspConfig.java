@@ -1,8 +1,6 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -65,7 +63,6 @@ public final class SolverEspConfig {
 
     public static final int COLOR_SLOTS = 4;
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-solveresp.json");
 
@@ -110,9 +107,9 @@ public final class SolverEspConfig {
                     e.throughWalls = ConfigJson.getBool(o, "throughWalls", sharedThroughWalls);
                     e.waypointStyle = ConfigJson.getEnum(o, "waypointStyle", WaypointStyle.class, sharedStyle);
                     for (int i = 0; i < COLOR_SLOTS; i++) {
-                        e.colors[i] = o.has("color" + i) ? o.get("color" + i).getAsInt() : 0;
+                        e.colors[i] = ConfigJson.getInt(o, "color" + i, 0);
                     }
-                    e.lineWidth = o.has("lineWidth") ? o.get("lineWidth").getAsFloat() : 0f;
+                    e.lineWidth = ConfigJson.getFloat(o, "lineWidth", 0f);
                     e.precise = ConfigJson.getBool(o, "precise", false);
                 } else {
                     e.enabled = sharedEnabled;
@@ -127,27 +124,23 @@ public final class SolverEspConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            JsonObject solvers = new JsonObject();
-            for (Solver s : Solver.values()) {
-                Entry e = entries.get(s);
-                JsonObject o = new JsonObject();
-                o.addProperty("enabled", e.enabled);
-                o.addProperty("throughWalls", e.throughWalls);
-                o.addProperty("waypointStyle", e.waypointStyle.name());
-                for (int i = 0; i < COLOR_SLOTS; i++) {
-                    o.addProperty("color" + i, e.colors[i]);
-                }
-                o.addProperty("lineWidth", e.lineWidth);
-                o.addProperty("precise", e.precise);
-                solvers.add(s.name(), o);
+        JsonObject obj = new JsonObject();
+        JsonObject solvers = new JsonObject();
+        for (Solver s : Solver.values()) {
+            Entry e = entries.get(s);
+            JsonObject o = new JsonObject();
+            o.addProperty("enabled", e.enabled);
+            o.addProperty("throughWalls", e.throughWalls);
+            o.addProperty("waypointStyle", e.waypointStyle.name());
+            for (int i = 0; i < COLOR_SLOTS; i++) {
+                o.addProperty("color" + i, e.colors[i]);
             }
-            obj.add("solvers", solvers);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+            o.addProperty("lineWidth", e.lineWidth);
+            o.addProperty("precise", e.precise);
+            solvers.add(s.name(), o);
         }
+        obj.add("solvers", solvers);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabled(Solver solver) { return entries.get(solver).enabled; }

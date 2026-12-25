@@ -68,13 +68,16 @@ public final class CringeLines {
      * changes by itself with the list) and "#k560 offered <h> ..." (hash of every built-in line ever given to the
      * file). When the stamp differs, load() appends each built-in line neither in the file nor offered before, keeps
      * everything else as it was, and rewrites the bookkeeping, so a line the player deleted never comes back. A file
-     * from before the bookkeeping gets every missing built-in line once. Hashes are String.hashCode() in hex (stable). */
+     * from before the bookkeeping was given the release's lines, so only the later ones are new to it. Hashes are
+     * String.hashCode() in hex (stable). */
     private static final String BOOK_PREFIX = "#k560 ";
     private static final String STAMP_KEY = BOOK_PREFIX + "built-in ";
     private static final String OFFERED_KEY = BOOK_PREFIX + "offered ";
     private static final String BOOK_NOTE = BOOK_PREFIX
             + "These #k560 lines let the mod add new built-in lines when it updates without bringing back ones you deleted. Leave them be.";
     private static final int HASHES_PER_LINE = 16;
+    /** How many of {@link #DEFAULTS} releases 1.0.0 and 1.1.0 already had: the first ones, in the same order. */
+    private static final int RELEASE_110_LINES = 129;
 
     private static String lineHash(String line) {
         return Integer.toHexString(line.strip().hashCode());
@@ -120,6 +123,9 @@ public final class CringeLines {
                 }
             }
 
+            if (fileStamp == null && !spoken(body).isEmpty()) {
+                DEFAULTS.stream().limit(RELEASE_110_LINES).map(CringeLines::lineHash).forEach(offered::add);
+            }
             if (!stamp.equals(fileStamp)) {
                 Set<String> present = new HashSet<>();
                 for (String line : body) {
@@ -136,19 +142,25 @@ public final class CringeLines {
                 writeFile(body, stamp, offered);
             }
 
-            List<String> lines = new ArrayList<>();
-            for (String line : body) {
-                String trimmed = line.strip();
-                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
-                    lines.add(trimmed);
-                }
-            }
+            List<String> lines = spoken(body);
             current = lines.isEmpty() ? DEFAULTS : lines;
         } catch (IOException | RuntimeException e) {
             // RuntimeException too: this runs from the static initializer, where a throw would break /cringe for the
             // session. A file that could not be read is never rewritten.
             current = DEFAULTS;
         }
+    }
+
+    /** The lines that can be said: neither blank nor a comment. */
+    private static List<String> spoken(List<String> body) {
+        List<String> lines = new ArrayList<>();
+        for (String line : body) {
+            String trimmed = line.strip();
+            if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                lines.add(trimmed);
+            }
+        }
+        return lines;
     }
 
     /** Writes the bookkeeping lines, then the body, through a temporary file so a failed write never leaves a half-written file. */

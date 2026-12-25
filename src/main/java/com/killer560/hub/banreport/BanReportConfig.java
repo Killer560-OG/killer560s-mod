@@ -1,7 +1,5 @@
 package com.killer560.hub.banreport;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,7 +17,6 @@ import java.util.List;
 /** Auto Report Bans' settings: the switch (OFF by default, import-locked so only the player turns it on) and the bookkeeping that makes a ban reported once (hashed keys of bans sent, send times). */
 public final class BanReportConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-banreport.json");
     /** At most this many reported ban keys and send times are kept. */
     static final int KEEP = 50;
@@ -78,19 +75,15 @@ public final class BanReportConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            JsonArray keys = new JsonArray();
-            reported.forEach(keys::add);
-            obj.add("reported", keys);
-            JsonArray times = new JsonArray();
-            sentAt.forEach(times::add);
-            obj.add("sentAt", times);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        JsonArray keys = new JsonArray();
+        reported.forEach(keys::add);
+        obj.add("reported", keys);
+        JsonArray times = new JsonArray();
+        sentAt.forEach(times::add);
+        obj.add("sentAt", times);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabled() {

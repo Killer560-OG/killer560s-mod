@@ -79,7 +79,7 @@ public final class VoiceToTextConfig {
             cfg.chatDestination = ConfigJson.getEnum(obj, "chatDestination", ChatDestination.class, legacy);
             cfg.openMicSilenceMs = clampSilence(ConfigJson.getInt(obj, "openMicSilenceMs", 1000));
             cfg.showStatusHud = ConfigJson.getBool(obj, "showStatusHud", true);
-            cfg.microphone = obj.has("microphone") && obj.get("microphone").isJsonPrimitive() ? obj.get("microphone").getAsString() : "";
+            cfg.microphone = ConfigJson.getString(obj, "microphone", "");
             instance = cfg;
         } catch (Exception e) {
             instance = new VoiceToTextConfig();

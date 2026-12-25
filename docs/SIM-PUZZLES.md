@@ -240,7 +240,8 @@ Part of the sim docs: [SIM.md](SIM.md).
 - **Paired like the real room**: each of the 28 pads links both ways to a pad in another chamber, the start pad to one,
   one pad to the end; a landing puts you ON the destination pad, inert until you step off. `routeToCentre` walks each draw
   pad by pad and keeps it only if it reaches the end pad (shortest route logged at bind); a fixed chamber chain is the
-  fallback, never an empty table. Abilities and the Dungeon Breaker are refused in the maze by room name.
+  fallback, never an empty table. Abilities and the Dungeon Breaker are refused in the maze by room name;
+  abilities not from the doorway's own block, whichever side it is on (his warps from there land on Hypixel: 11-25, 11-28).
 - **The center has a chest and a way out.** The capture has no chest and the database no secret, so the sim places one at
   relative `(15,69,17)` (center interior x 12..18, z 14..20, walls at 11/19 and 13/21); a click from outside that box is
   refused with FAIL (registered before `SimMimic`). Stepping off the end pad `(15,69,14)` and back on sends him to the

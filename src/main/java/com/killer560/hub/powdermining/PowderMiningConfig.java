@@ -110,15 +110,14 @@ public final class PowderMiningConfig {
                 JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
                         .getAsJsonObject();
                 cfg.treasureChest = ConfigJson.getBool(o, "treasureChest", cfg.treasureChest);
-                cfg.treasureChestColor = intOr(o, "treasureChestColor", cfg.treasureChestColor);
+                cfg.treasureChestColor = ConfigJson.getInt(o, "treasureChestColor", cfg.treasureChestColor);
                 cfg.treasureChestTimer = ConfigJson.getBool(o, "treasureChestTimer", cfg.treasureChestTimer);
                 cfg.treasureChestFade = ConfigJson.getBool(o, "treasureChestFade", cfg.treasureChestFade);
                 cfg.treasureChestEsp = ConfigJson.getBool(o, "treasureChestEsp", cfg.treasureChestEsp);
                 cfg.treasureChestHideOpened = ConfigJson.getBool(o, "treasureChestHideOpened", cfg.treasureChestHideOpened);
                 cfg.treasureChestTracer = ConfigJson.getBool(o, "treasureChestTracer", cfg.treasureChestTracer);
                 // The old treasureChestTracerColor is ignored: each line takes its chest's box color.
-                cfg.treasureChestTracerMode = TracerMode.byName(o.has("treasureChestTracerMode")
-                        && o.get("treasureChestTracerMode").isJsonPrimitive() ? o.get("treasureChestTracerMode").getAsString() : null);
+                cfg.treasureChestTracerMode = TracerMode.byName(ConfigJson.getString(o, "treasureChestTracerMode", null));
                 cfg.treasureChestCountdown = ConfigJson.getBool(o, "treasureChestCountdown", cfg.treasureChestCountdown);
                 cfg.chestAlert = ConfigJson.getBool(o, "chestAlert", cfg.chestAlert);
                 cfg.chestAlertSound = ConfigJson.getBool(o, "chestAlertSound", cfg.chestAlertSound);
@@ -142,7 +141,7 @@ public final class PowderMiningConfig {
                 cfg.chestTriggerbotMaxDelayMs = RateMs.clamp(Math.max(lo, hi));
                 cfg.chestTriggerbotSwapBack = ConfigJson.getBool(o, "chestTriggerbotSwapBack", cfg.chestTriggerbotSwapBack);
                 cfg.chestTriggerbotNoSwapMining = ConfigJson.getBool(o, "chestTriggerbotNoSwapMining", cfg.chestTriggerbotNoSwapMining);
-                cfg.lockpickColor = intOr(o, "lockpickColor", cfg.lockpickColor);
+                cfg.lockpickColor = ConfigJson.getInt(o, "lockpickColor", cfg.lockpickColor);
                 cfg.powderTracker = ConfigJson.getBool(o, "powderTracker", cfg.powderTracker);
                 cfg.powderTrackerMithril = ConfigJson.getBool(o, "powderTrackerMithril", cfg.powderTrackerMithril);
                 cfg.powderTrackerItems = ConfigJson.getBool(o, "powderTrackerItems", cfg.powderTrackerItems);
@@ -151,21 +150,12 @@ public final class PowderMiningConfig {
                 cfg.lootCompact = ConfigJson.getBool(o, "lootCompact", cfg.lootCompact);
                 cfg.hideTreasureUncovered = ConfigJson.getBool(o, "hideTreasureUncovered", cfg.hideTreasureUncovered);
                 cfg.keepRareRewards = ConfigJson.getBool(o, "keepRareRewards", cfg.keepRareRewards);
-                cfg.lootShow = LootShow.byName(o.has("lootShow") && o.get("lootShow").isJsonPrimitive()
-                        ? o.get("lootShow").getAsString() : null);
+                cfg.lootShow = LootShow.byName(ConfigJson.getString(o, "lootShow", null));
             } catch (Exception ignored) {
                 // a broken file keeps the defaults
             }
         }
         instance = cfg;
-    }
-
-    private static int intOr(JsonObject o, String key, int def) {
-        try {
-            return o.has(key) ? o.get(key).getAsInt() : def;
-        } catch (RuntimeException e) {
-            return def;
-        }
     }
 
     public void save() {

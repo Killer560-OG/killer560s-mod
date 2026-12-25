@@ -1,7 +1,5 @@
 package com.killer560.hub.cape;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -35,7 +33,6 @@ public final class CapeConfig {
     /** Built-in designs: one per menu theme, in the order the cape button cycles through them. */
     public static final List<String> DESIGNS = List.of("amber", "dark", "light", "ocean", "green");
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-cape.json");
 
     private static CapeConfig instance;
@@ -139,57 +136,57 @@ public final class CapeConfig {
             }
             if (obj.has("saved") && obj.get("saved").isJsonArray()) {
                 for (var el : obj.getAsJsonArray("saved")) {
-                    var o = el.getAsJsonObject();
-                    int[] p = new int[PANEL_W * PANEL_H];
-                    java.util.Arrays.fill(p, UNSET);
-                    var arr = o.getAsJsonArray("panel");
-                    for (int i = 0; i < Math.min(arr.size(), p.length); i++) {
-                        p[i] = arr.get(i).getAsInt();
+                    if (el.isJsonObject()) {
+                        int[] p = new int[PANEL_W * PANEL_H];
+                        java.util.Arrays.fill(p, UNSET);
+                        readPanel(el.getAsJsonObject(), p);
+                        cfg.saved.add(new SavedDesign(ConfigJson.getString(el.getAsJsonObject(), "name", "Design"), p));
                     }
-                    cfg.saved.add(new SavedDesign(o.get("name").getAsString(), p));
                 }
             }
-            if (obj.has("panel") && obj.get("panel").isJsonArray()) {
-                var arr = obj.getAsJsonArray("panel");
-                for (int i = 0; i < Math.min(arr.size(), cfg.pixels.length); i++) {
-                    cfg.pixels[i] = arr.get(i).getAsInt();
-                }
-            }
+            readPanel(obj, cfg.pixels);
             instance = cfg;
         } catch (Exception e) {
             instance = new CapeConfig();
         }
     }
 
-    public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("design", selected);
-            obj.addProperty("customColourA", customColourA);
-            obj.addProperty("customColourB", customColourB);
-            obj.addProperty("customPattern", customPattern.name());
-            com.google.gson.JsonArray panel = new com.google.gson.JsonArray();
-            for (int p : pixels) {
-                panel.add(p);
+    /** Fills {@code into} from {@code o}'s "panel" list; a pixel that is not a number stays as it is. */
+    private static void readPanel(JsonObject o, int[] into) {
+        var arr = ConfigJson.getArray(o, "panel");
+        for (int i = 0; arr != null && i < Math.min(arr.size(), into.length); i++) {
+            try {
+                into[i] = arr.get(i).getAsInt();
+            } catch (RuntimeException ignored) {
             }
-            obj.add("panel", panel);
-            com.google.gson.JsonArray savedArr = new com.google.gson.JsonArray();
-            for (SavedDesign s : saved) {
-                JsonObject o = new JsonObject();
-                o.addProperty("name", s.name());
-                com.google.gson.JsonArray sp = new com.google.gson.JsonArray();
-                for (int p : s.pixels()) {
-                    sp.add(p);
-                }
-                o.add("panel", sp);
-                savedArr.add(o);
-            }
-            obj.add("saved", savedArr);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
         }
+    }
+
+    public void save() {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("design", selected);
+        obj.addProperty("customColourA", customColourA);
+        obj.addProperty("customColourB", customColourB);
+        obj.addProperty("customPattern", customPattern.name());
+        com.google.gson.JsonArray panel = new com.google.gson.JsonArray();
+        for (int p : pixels) {
+            panel.add(p);
+        }
+        obj.add("panel", panel);
+        com.google.gson.JsonArray savedArr = new com.google.gson.JsonArray();
+        for (SavedDesign s : saved) {
+            JsonObject o = new JsonObject();
+            o.addProperty("name", s.name());
+            com.google.gson.JsonArray sp = new com.google.gson.JsonArray();
+            for (int p : s.pixels()) {
+                sp.add(p);
+            }
+            o.add("panel", sp);
+            savedArr.add(o);
+        }
+        obj.add("saved", savedArr);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** The cape worn: {@link #NONE} while the switch is off, else the design. */

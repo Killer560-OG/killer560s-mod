@@ -123,6 +123,14 @@ public final class SimState {
         return decoded.nameTable()[id];
     }
 
+    /** Whether this column lies in the one block between two tiles: a doorway, which {@link #roomNameAt} gives to one of the rooms. */
+    static boolean betweenTiles(int blockX, int blockZ) {
+        var first = com.killer560.hub.livemap.DungeonLayout.cellCenter(0);
+        int tile = 2 * (com.killer560.hub.livemap.DungeonLayout.cellCenter(1).getX() - first.getX());
+        return tile > 0 && (Math.floorMod(blockX - first.getX(), tile) == tile / 2
+                || Math.floorMod(blockZ - first.getZ(), tile) == tile / 2);
+    }
+
     public static String mapCode() { return mapCode; }
 
     /** One map code and what it decodes to (null for a code that does not decode). Immutable, swapped whole. */

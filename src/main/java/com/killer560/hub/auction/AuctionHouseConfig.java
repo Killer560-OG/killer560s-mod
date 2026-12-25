@@ -1,7 +1,5 @@
 package com.killer560.hub.auction;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -50,7 +48,6 @@ public final class AuctionHouseConfig {
 
     public static final int MAX_RECENT = 8;
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-auction-house.json");
 
     private static AuctionHouseConfig instance;
@@ -119,31 +116,27 @@ public final class AuctionHouseConfig {
     }
 
     public synchronized void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("vanillaKeyCode", vanillaKeyCode);
-            obj.addProperty("typeFilter", typeFilter.name());
-            obj.addProperty("minPrice", minPrice);
-            obj.addProperty("maxPrice", maxPrice);
-            obj.addProperty("trackRecents", trackRecents);
-            JsonArray searches = new JsonArray();
-            recentSearches.forEach(searches::add);
-            obj.add("recentSearches", searches);
-            JsonArray viewed = new JsonArray();
-            for (Viewed v : recentViewed) {
-                JsonObject o = new JsonObject();
-                o.addProperty("id", v.skyblockId());
-                o.addProperty("name", v.name());
-                o.addProperty("tier", v.tier());
-                o.addProperty("uuid", v.uuid());
-                o.addProperty("at", v.atMs());
-                viewed.add(o);
-            }
-            obj.add("recentViewed", viewed);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("vanillaKeyCode", vanillaKeyCode);
+        obj.addProperty("typeFilter", typeFilter.name());
+        obj.addProperty("minPrice", minPrice);
+        obj.addProperty("maxPrice", maxPrice);
+        obj.addProperty("trackRecents", trackRecents);
+        JsonArray searches = new JsonArray();
+        recentSearches.forEach(searches::add);
+        obj.add("recentSearches", searches);
+        JsonArray viewed = new JsonArray();
+        for (Viewed v : recentViewed) {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", v.skyblockId());
+            o.addProperty("name", v.name());
+            o.addProperty("tier", v.tier());
+            o.addProperty("uuid", v.uuid());
+            o.addProperty("at", v.atMs());
+            viewed.add(o);
         }
+        obj.add("recentViewed", viewed);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public synchronized int getVanillaKeyCode() {

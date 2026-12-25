@@ -64,17 +64,11 @@ public final class QuiverDisplayConfig {
             QuiverDisplayConfig cfg = new QuiverDisplayConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.showName = ConfigJson.getBool(obj, "showName", true);
-            if (obj.has("textColor")) {
-                cfg.textColor = obj.get("textColor").getAsInt();
-            }
+            cfg.textColor = ConfigJson.getInt(obj, "textColor", cfg.textColor);
             cfg.alertEnabled = ConfigJson.getBool(obj, "alertEnabled", false);
             cfg.alertSound = ConfigJson.getBool(obj, "alertSound", true);
-            if (obj.has("alertThreshold")) {
-                cfg.setAlertThreshold(obj.get("alertThreshold").getAsInt());
-            }
-            if (obj.has("alertText")) {
-                cfg.alertText = obj.get("alertText").getAsString();
-            }
+            cfg.setAlertThreshold(ConfigJson.getInt(obj, "alertThreshold", cfg.alertThreshold));
+            cfg.alertText = ConfigJson.getString(obj, "alertText", cfg.alertText);
             instance = cfg;
         } catch (Exception e) {
             instance = new QuiverDisplayConfig();

@@ -1,8 +1,6 @@
 package com.killer560.hub.autosell;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -28,7 +26,6 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class AutoSellConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-autosell.json");
 
@@ -127,27 +124,23 @@ public final class AutoSellConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("minTicks", minTicks);
-            obj.addProperty("maxTicks", maxTicks);
-            obj.addProperty("screenTitlePattern", screenTitlePattern);
-            JsonArray sell = new JsonArray();
-            sellIdentities.forEach(sell::add);
-            obj.add("sellIdentities", sell);
-            JsonArray never = new JsonArray();
-            neverSellIdentities.forEach(never::add);
-            obj.add("neverSellIdentities", never);
-            obj.addProperty("toggleKeyCode", toggleKeyCode);
-            obj.addProperty("anyNpcMenu", anyNpcMenu);
-            obj.addProperty("keepMaxSkeletonMaster", keepMaxSkeletonMaster);
-            obj.addProperty("quickDropEnabled", quickDropEnabled);
-            obj.addProperty("quickDropDelayTenths", quickDropDelayTenths);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("minTicks", minTicks);
+        obj.addProperty("maxTicks", maxTicks);
+        obj.addProperty("screenTitlePattern", screenTitlePattern);
+        JsonArray sell = new JsonArray();
+        sellIdentities.forEach(sell::add);
+        obj.add("sellIdentities", sell);
+        JsonArray never = new JsonArray();
+        neverSellIdentities.forEach(never::add);
+        obj.add("neverSellIdentities", never);
+        obj.addProperty("toggleKeyCode", toggleKeyCode);
+        obj.addProperty("anyNpcMenu", anyNpcMenu);
+        obj.addProperty("keepMaxSkeletonMaster", keepMaxSkeletonMaster);
+        obj.addProperty("quickDropEnabled", quickDropEnabled);
+        obj.addProperty("quickDropDelayTenths", quickDropDelayTenths);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: it clicks items away for you,

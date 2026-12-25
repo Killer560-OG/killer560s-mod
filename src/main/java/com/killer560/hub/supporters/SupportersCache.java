@@ -65,7 +65,6 @@ final class SupportersCache {
 
     static void save(int version, List<SupporterEntry> entries) {
         try {
-            Files.createDirectories(CONFIG_PATH.getParent());
             JsonObject obj = new JsonObject();
             obj.addProperty("note", "Cached GET /supporters response - a network cache, not a setting. "
                     + "Safe to delete; it refetches from the relay.");
@@ -91,7 +90,7 @@ final class SupportersCache {
                 arr.add(o);
             }
             obj.add("supporters", arr);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
         } catch (Exception e) {
             LOGGER.warn("[Supporters] Failed to save {}", CONFIG_PATH.getFileName(), e);
         }

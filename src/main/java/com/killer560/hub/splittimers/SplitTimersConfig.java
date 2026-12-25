@@ -1,9 +1,8 @@
 package com.killer560.hub.splittimers;
 
 import com.killer560.hub.util.BoolFields;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -14,7 +13,6 @@ import java.nio.file.Path;
 /** Persisted Split Timers settings - see {@link SplitTimersFeature}. Ships disabled by default. */
 public final class SplitTimersConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-splittimers.json");
 
@@ -95,13 +93,9 @@ public final class SplitTimersConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            BOOLS.save(this, obj);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        JsonObject obj = new JsonObject();
+        BOOLS.save(this, obj);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }

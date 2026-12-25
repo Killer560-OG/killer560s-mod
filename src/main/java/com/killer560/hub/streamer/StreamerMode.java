@@ -87,9 +87,8 @@ public final class StreamerMode {
             streamSafeAll = ConfigJson.getBool(obj, "streamSafe", false);
             if (obj.has("streamSafeOnly")) streamSafeOnly = ConfigJson.getBool(obj, "streamSafeOnly", false);
             for (int i = 0; i < GROUP_KEYS.length; i++) oldGroups[i] = ConfigJson.getBool(obj, GROUP_KEYS[i], false);
-            if (obj.has("streamSafeFeatures")) {
-                obj.getAsJsonArray("streamSafeFeatures").forEach(e -> streamSafeNames.add(e.getAsString()));
-            }
+            com.google.gson.JsonArray names = ConfigJson.getArray(obj, "streamSafeFeatures");
+            if (names != null) names.forEach(e -> { if (e.isJsonPrimitive()) streamSafeNames.add(e.getAsString()); });
         } catch (Exception e) {
             active = false;
         }

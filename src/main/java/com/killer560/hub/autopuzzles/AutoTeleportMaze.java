@@ -70,7 +70,10 @@ final class AutoTeleportMaze {
     private static int startSeq = -1;
     private static boolean wasInRoom = false;
 
-    private enum FinishStage { NONE, CHEST, STEP_ON_END_PAD, WALK_OUT, DONE }
+    /** GAVE_UP: nothing more this visit, and the maze is not done. */
+    private enum FinishStage { NONE, CHEST, STEP_ON_END_PAD, WALK_OUT, DONE, GAVE_UP }
+    /** The way out running now follows a {@link #giveUp}: the maze is not done at its end. */
+    private static boolean leavingUndone = false;
 
     /** Further than this from the end pad in one tick and the pad has sent him out. */
     private static final double SENT_OUT_SQ = 36.0;
@@ -242,11 +245,14 @@ final class AutoTeleportMaze {
                 // the 40-tick grace.
                 boolean finished = finishStage == FinishStage.STEP_ON_END_PAD || finishStage == FinishStage.WALK_OUT
                         || finishStage == FinishStage.DONE;
+                boolean undone = leavingUndone;
                 reset(client);
-                if (finished) {
+                if (finished && undone) {
+                    tellGaveUp();
+                } else if (finished) {
                     mazeFinished = true;
                     LOGGER.info("[AutoPuzzles] TeleportMaze: out after the last cell - done tick={}", nowTick());
-                    AutoPuzzleActivity.ended();
+                    AutoPuzzleActivity.ended(ROOM);
                 }
                 GUARD.leftRoom();
             }
@@ -267,7 +273,7 @@ final class AutoTeleportMaze {
 
         if (finishStage != FinishStage.NONE) {
             tickFinish(client);
-            if (finishStage == FinishStage.DONE) {
+            if (finishStage == FinishStage.DONE || finishStage == FinishStage.GAVE_UP) {
                 disengage();
             }
             rememberView(client);
@@ -315,9 +321,8 @@ final class AutoTeleportMaze {
                 LOGGER.info("[AutoPuzzles] TeleportMaze: {} teleports without reaching the end - stopped: visited={}"
                                 + " knownPads={} tick={}", MAX_HOPS, TeleportMazeSolverFeature.getVisited().size(),
                         TeleportMazeSolverFeature.getTpPads().size(), nowTick());
-                stop(client);
-                disengage();
-                finishStage = FinishStage.DONE;
+                finishStage = FinishStage.GAVE_UP;
+                giveUp(client, client.player);
                 return;
             }
             LOGGER.info("[AutoPuzzles] TeleportMaze: next pad picked in 1 tick (hop {}) tick={}", hops, nowTick());
@@ -357,7 +362,7 @@ final class AutoTeleportMaze {
                             TeleportMazeSolverFeature.getCorrectPortals().size(),
                             TeleportMazeSolverFeature.getBest() == null ? "none"
                                     : AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.getBest()), padReason, nowTick());
-                    disengage();
+                    giveUp(client, player);
                 }
             }
         } else if (walking) {
@@ -400,8 +405,12 @@ final class AutoTeleportMaze {
             ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Teleport Maze: "),
                     ModChat.bad("could not reach the pad"), ModChat.text(" - stopped."));
             startSeq = -1;
-            stop(client);
-            disengage();
+            if (startWalking && !entranceTried && inMaze()) {
+                stop(client);   // the walk from the map's spot: tickEntrance tries once more
+                disengage();
+            } else {
+                giveUp(client, player);
+            }
             return;
         }
         if (!walkStraight && WALK.tick(client)) {
@@ -455,9 +464,7 @@ final class AutoTeleportMaze {
             BlockPos door = roomBlock(AutoClearUtils.roomOverride(ROOM), cr).above();
             BlockPos feet = player.blockPosition();
             boolean atDoor = Math.abs(feet.getX() - door.getX()) <= 3 && Math.abs(feet.getZ() - door.getZ()) <= 3;
-            boolean inMaze = ROOM.equals(DungeonModel.currentRoomEntry() == null ? null
-                    : DungeonModel.currentRoomEntry().name);
-            if (!atDoor && !inMaze) {
+            if (!atDoor && !inMaze()) {
                 LOGGER.debug("[AutoPuzzles] TeleportMaze: map arrival {} elsewhere - feet {} door {}", arrival,
                         AutoPuzzleUtil.fmt(feet), AutoPuzzleUtil.fmt(door));
                 return; // the map took him somewhere else
@@ -508,8 +515,7 @@ final class AutoTeleportMaze {
                 || client.options.keyLeft.isDown() || client.options.keyRight.isDown()
                 || client.options.keyJump.isDown() || AutoPuzzleUtil.userMoving(client);
         idleTicks = ownKeys ? 0 : idleTicks + 1;
-        com.killer560.hub.roomdatabase.RoomEntry here = DungeonModel.currentRoomEntry();
-        if (here == null || !ROOM.equals(here.name)) {
+        if (!inMaze()) {
             entranceTried = false;
             entranceWait = null;
             return;
@@ -552,13 +558,56 @@ final class AutoTeleportMaze {
         if (!probe.plan(client.level, player.position(), startPad)
                 || probe.length(player.position()) > ENTRANCE_MAX_WALK) {
             LOGGER.info("[AutoPuzzles] TeleportMaze: in the maze but no walk of {} blocks or less onto the start pad {}"
-                    + " - not in the entrance, so not walking", ENTRANCE_MAX_WALK, AutoPuzzleUtil.fmt(startPad));
+                    + " - not walking onto it", ENTRANCE_MAX_WALK, AutoPuzzleUtil.fmt(startPad));
+            giveUp(client, player);
             return;
         }
         startWalking = true;
         startSeq = TeleportMazeSolverFeature.getTeleportSeq();
         engage(client);
         startWalk(client, player, startPad, "the start pad (standing in the entrance)");
+    }
+
+    /**
+     * The auto does nothing more at this maze. No ability works in here, so a run that goes on (Auto Secret, Autopilot)
+     * could not leave from where this stopped: it is told once he is out, over the end pad from the center cell or on foot
+     * where a walk leads to the door. With no run, or no such way, it is told at once.
+     */
+    private static void giveUp(Minecraft client, LocalPlayer player) {
+        stop(client);
+        int[] cr = Activities.isRunning("autosecret") && inMaze() ? DungeonModel.currentRoomClayAndRotation() : null;
+        BlockPos door = outside(cr);
+        boolean overEndPad = cr != null && inCentreCell(player, cr);
+        if (!overEndPad && (door == null || !WALK.plan(client.level, player.position(), door.above()))) {
+            disengage();
+            tellGaveUp();
+            return;
+        }
+        leavingUndone = true;
+        finishStage = overEndPad ? FinishStage.STEP_ON_END_PAD : FinishStage.WALK_OUT;
+        finishLastPos = null;
+        finishStageStartTick = nowTick();
+        finishStageStartMs = System.currentTimeMillis();
+        finishStageLag = com.killer560.hub.util.ServerLag.mark();
+        LOGGER.info("[AutoPuzzles] TeleportMaze: not done, leaving {} from {} tick={}", overEndPad ? "over the end pad"
+                : "through the door", AutoPuzzleUtil.fmt(player.blockPosition()), finishStageStartTick);
+        engage(client);
+    }
+
+    private static void tellGaveUp() {
+        LOGGER.info("[AutoPuzzles] TeleportMaze: gave up on this maze tick={}", nowTick());
+        AutoPuzzleActivity.gaveUp(ROOM);
+    }
+
+    /** The floor block outside the door where an etherwarp works again; null while the room's rotation is not known. */
+    private static BlockPos outside(int[] cr) {
+        int[] rel = AutoClearUtils.roomOverride(ROOM);
+        return cr == null || rel == null ? null : PuzzleCoords.real(rel[0], rel[1], rel[2], cr);
+    }
+
+    private static boolean inMaze() {
+        com.killer560.hub.roomdatabase.RoomEntry here = DungeonModel.currentRoomEntry();
+        return here != null && ROOM.equals(here.name);
     }
 
     /** Takes the free camera from the view he had on the tick before this teleport - see {@link #CAMERA}. */
@@ -649,16 +698,16 @@ final class AutoTeleportMaze {
             case CHEST -> tickChest(client, player);
             case STEP_ON_END_PAD -> stepOnEndPad(client, player);
             case WALK_OUT -> {
-                int[] cr = DungeonModel.currentRoomClayAndRotation();
-                int[] outsideRel = AutoClearUtils.roomOverride(ROOM);
-                BlockPos outside = cr == null || outsideRel == null ? null
-                        : PuzzleCoords.real(outsideRel[0], outsideRel[1], outsideRel[2], cr);
-                boolean done = walkFinishLeg(client, player, outside, FinishStage.DONE, "the door");
-                if (done && finishStage == FinishStage.DONE) {
+                boolean done = walkFinishLeg(client, player, outside(DungeonModel.currentRoomClayAndRotation()),
+                        FinishStage.DONE, "the door");
+                if (done && leavingUndone) {
+                    finishStage = FinishStage.GAVE_UP;
+                    tellGaveUp();
+                } else if (done) {
                     ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Teleport Maze: "), ModChat.good("done"),
                             ModChat.text("."));
                     mazeFinished = true;
-                    AutoPuzzleActivity.ended(); // walked out: the last step is over
+                    AutoPuzzleActivity.ended(ROOM); // walked out: the last step is over
                 }
             }
             default -> {
@@ -730,9 +779,8 @@ final class AutoTeleportMaze {
                     AutoPuzzleUtil.fmt(player.blockPosition()), nowTick() - finishStageStartTick);
             ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Teleport Maze: "),
                     ModChat.bad("the chest click was never confirmed"), ModChat.text(" - stopped."));
-            forward(client, false);
-            walking = false;
-            finishStage = FinishStage.DONE;
+            finishStage = FinishStage.GAVE_UP;
+            giveUp(client, player);
             return;
         }
         int[] cr = DungeonModel.currentRoomClayAndRotation();
@@ -902,10 +950,13 @@ final class AutoTeleportMaze {
             finishStageLag = com.killer560.hub.util.ServerLag.mark();
             return true;
         }
+        walking = true;
+        if (WALK.leadsTo(target.above()) && WALK.tick(client)) {
+            return false;   // planned by giveUp: from anywhere in the entrance, not only straight ahead of the door
+        }
         float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(target));
         AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
         forward(client, true);
-        walking = true;
         return false;
     }
 
@@ -1018,6 +1069,7 @@ final class AutoTeleportMaze {
         lastSeq = -1;
         hops = 0;
         finishStage = FinishStage.NONE;
+        leavingUndone = false;
         finishStageStartMs = 0L;
         finishChest = null;
         chestClicks = 0;

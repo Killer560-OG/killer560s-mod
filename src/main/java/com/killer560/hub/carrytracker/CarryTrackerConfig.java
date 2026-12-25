@@ -54,13 +54,14 @@ public final class CarryTrackerConfig {
             // Before these had switches they came with the tracker.
             cfg.hud |= cfg.enabled && !obj.has("hud");
             cfg.finishedAlert |= cfg.enabled && !obj.has("finishedAlert");
-            int runs = obj.get("defaultRuns") != null && obj.get("defaultRuns").isJsonPrimitive()
-                    ? obj.get("defaultRuns").getAsInt() : 5;
+            int runs = ConfigJson.getInt(obj, "defaultRuns", 5);
             if (obj.get("tracked") instanceof JsonArray arr) {
                 for (JsonElement e : arr) {
                     JsonObject o = e.isJsonObject() ? e.getAsJsonObject() : null;
-                    String name = o == null ? e.getAsString() : o.get("name").getAsString();
-                    cfg.oldClients.add(new OldClient(name, Math.max(1, o != null && o.has("runs") ? o.get("runs").getAsInt() : runs)));
+                    String name = e.isJsonPrimitive() ? e.getAsString() : ConfigJson.getString(o, "name", "");
+                    if (!name.isBlank()) {
+                        cfg.oldClients.add(new OldClient(name, Math.max(1, ConfigJson.getInt(o, "runs", runs))));
+                    }
                 }
             }
         }

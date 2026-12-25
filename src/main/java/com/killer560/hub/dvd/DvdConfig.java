@@ -34,7 +34,7 @@ public final class DvdConfig {
     private static DvdConfig instance;
 
     private final List<DvdEntry> entries = new ArrayList<>();
-    /** DVD as a whole: off, no box is drawn, bounces or plays a sound, whatever each box's own switch says. On by default. */
+    /** DVD as a whole: off, no box is drawn, bounces or plays a sound, whatever each box's own switch says. */
     private boolean dvdEnabled = false;
 
     private DvdConfig() {
@@ -124,36 +124,32 @@ public final class DvdConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonArray array = new JsonArray();
-            for (DvdEntry e : entries) {
-                JsonObject obj = new JsonObject();
-                obj.addProperty("id", e.id);
-                obj.addProperty("name", e.name);
-                obj.addProperty("enabled", e.enabled);
-                obj.addProperty("contentType", e.contentType.name());
-                obj.addProperty("text", e.text);
-                obj.addProperty("gifFileName", e.gifFileName);
-                obj.addProperty("textColorHex", e.textColorHex);
-                obj.addProperty("backgroundEnabled", e.backgroundEnabled);
-                obj.addProperty("speedMultiplier", e.speedMultiplier);
-                obj.addProperty("boxWidth", e.boxWidth);
-                obj.addProperty("boxHeight", e.boxHeight);
-                obj.addProperty("scale", e.scale);
-                obj.addProperty("cornerHitSoundFile", e.cornerHitSoundFile);
-                obj.addProperty("cornerHitVolume", e.cornerHitVolume);
-                obj.addProperty("cornerHitText", e.cornerHitText);
-                obj.addProperty("changeColorOnCornerHit", e.changeColorOnCornerHit);
-                obj.addProperty("changeColorOnWallHit", e.changeColorOnWallHit);
-                array.add(obj);
-            }
-            Files.writeString(CONFIG_PATH, GSON.toJson(array), StandardCharsets.UTF_8);
-            JsonObject master = new JsonObject();
-            master.addProperty("dvdEnabled", dvdEnabled);
-            Files.writeString(MASTER_PATH, GSON.toJson(master), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        JsonArray array = new JsonArray();
+        for (DvdEntry e : entries) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("id", e.id);
+            obj.addProperty("name", e.name);
+            obj.addProperty("enabled", e.enabled);
+            obj.addProperty("contentType", e.contentType.name());
+            obj.addProperty("text", e.text);
+            obj.addProperty("gifFileName", e.gifFileName);
+            obj.addProperty("textColorHex", e.textColorHex);
+            obj.addProperty("backgroundEnabled", e.backgroundEnabled);
+            obj.addProperty("speedMultiplier", e.speedMultiplier);
+            obj.addProperty("boxWidth", e.boxWidth);
+            obj.addProperty("boxHeight", e.boxHeight);
+            obj.addProperty("scale", e.scale);
+            obj.addProperty("cornerHitSoundFile", e.cornerHitSoundFile);
+            obj.addProperty("cornerHitVolume", e.cornerHitVolume);
+            obj.addProperty("cornerHitText", e.cornerHitText);
+            obj.addProperty("changeColorOnCornerHit", e.changeColorOnCornerHit);
+            obj.addProperty("changeColorOnWallHit", e.changeColorOnWallHit);
+            array.add(obj);
         }
+        ConfigJson.write(CONFIG_PATH, GSON.toJson(array));
+        JsonObject master = new JsonObject();
+        master.addProperty("dvdEnabled", dvdEnabled);
+        ConfigJson.write(MASTER_PATH, master);
     }
 
     public List<DvdEntry> entries() {

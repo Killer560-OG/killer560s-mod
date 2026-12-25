@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -78,21 +77,17 @@ public final class AccountProxyStore {
     }
 
     private static void save() {
-        try {
-            Files.createDirectories(STORE_PATH.getParent());
-            JsonObject root = new JsonObject();
-            for (Map.Entry<String, AccountProxyProfile> entry : cache.entrySet()) {
-                AccountProxyProfile p = entry.getValue();
-                JsonObject obj = new JsonObject();
-                obj.addProperty("type", p.getType().name());
-                obj.addProperty("host", p.getHost());
-                obj.addProperty("port", p.getPort());
-                obj.addProperty("username", p.getUsername());
-                obj.addProperty("password", p.getPassword());
-                root.add(entry.getKey(), obj);
-            }
-            Files.writeString(STORE_PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
+        JsonObject root = new JsonObject();
+        for (Map.Entry<String, AccountProxyProfile> entry : cache.entrySet()) {
+            AccountProxyProfile p = entry.getValue();
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", p.getType().name());
+            obj.addProperty("host", p.getHost());
+            obj.addProperty("port", p.getPort());
+            obj.addProperty("username", p.getUsername());
+            obj.addProperty("password", p.getPassword());
+            root.add(entry.getKey(), obj);
         }
+        ConfigJson.write(STORE_PATH, GSON.toJson(root));
     }
 }

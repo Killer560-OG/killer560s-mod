@@ -7,8 +7,10 @@ public final class WardrobeKeybindsConfig extends KeyMenuConfig {
 
     private static WardrobeKeybindsConfig instance;
 
+    private static final java.nio.file.Path FILE = ModPaths.config("killer560smod-wardrobekeybinds.json");
+
     private WardrobeKeybindsConfig() {
-        super(ModPaths.config("killer560smod-wardrobekeybinds.json"), 9);
+        super(FILE, 9);
     }
 
     public static WardrobeKeybindsConfig getInstance() {

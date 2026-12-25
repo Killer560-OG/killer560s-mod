@@ -1,6 +1,5 @@
 package com.killer560.hub.crashreport;
 
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -52,7 +51,7 @@ public final class CrashReportConfig {
                 cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
                 cfg.shareName = ConfigJson.getBool(obj, "shareName", true);
                 cfg.shareDiscord = ConfigJson.getBool(obj, "shareDiscord", true);
-                cfg.enabledAt = obj.has("enabledAt") && obj.get("enabledAt").isJsonPrimitive() ? obj.get("enabledAt").getAsLong() : 0;
+                cfg.enabledAt = ConfigJson.getLong(obj, "enabledAt", 0);
                 JsonArray keys = ConfigJson.getArray(obj, "reported");
                 if (keys != null) {
                     for (JsonElement e : keys) {
@@ -86,22 +85,18 @@ public final class CrashReportConfig {
 
     /** Synchronized: a live crash saves from the crashing thread while the client thread may save too. */
     public synchronized void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("shareName", shareName);
-            obj.addProperty("shareDiscord", shareDiscord);
-            obj.addProperty("enabledAt", enabledAt);
-            JsonArray keys = new JsonArray();
-            reported.forEach(keys::add);
-            obj.add("reported", keys);
-            JsonArray times = new JsonArray();
-            sentAt.forEach(times::add);
-            obj.add("sentAt", times);
-            Files.writeString(CONFIG_PATH, new GsonBuilder().setPrettyPrinting().create().toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("shareName", shareName);
+        obj.addProperty("shareDiscord", shareDiscord);
+        obj.addProperty("enabledAt", enabledAt);
+        JsonArray keys = new JsonArray();
+        reported.forEach(keys::add);
+        obj.add("reported", keys);
+        JsonArray times = new JsonArray();
+        sentAt.forEach(times::add);
+        obj.add("sentAt", times);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabled() {

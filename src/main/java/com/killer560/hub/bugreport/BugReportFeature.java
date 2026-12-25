@@ -399,7 +399,9 @@ public final class BugReportFeature {
                 .orElse("unknown");
     }
 
+    /** Worker thread. */
     public static List<Path> listConfigFiles() {
+        com.killer560.hub.shared.SharedWriter.drain(5000); // a setting changed while the disk hangs is in the report too
         List<Path> files = new ArrayList<>();
         try {
             for (Path entry : ModPaths.settingFiles()) {

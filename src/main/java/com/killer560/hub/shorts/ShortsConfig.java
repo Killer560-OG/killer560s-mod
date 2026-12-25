@@ -200,7 +200,7 @@ public final class ShortsConfig {
                 cfg.playPauseKey = com.killer560.hub.util.KeyUtil.sanitize(intOr(o, "playPauseKey", -1));
                 cfg.muteKey = com.killer560.hub.util.KeyUtil.sanitize(intOr(o, "muteKey", -1));
                 cfg.site = ConfigJson.getEnum(o, "site", Site.class, Site.YOUTUBE_SHORTS);
-                cfg.customUrl = o.has("customUrl") && o.get("customUrl").isJsonPrimitive() ? o.get("customUrl").getAsString() : "";
+                cfg.customUrl = ConfigJson.getString(o, "customUrl", "");
                 cfg.placementMode = ConfigJson.getEnum(o, "placementMode", PlacementMode.class, PlacementMode.ANCHORED);
                 cfg.customX = intOr(o, "customX", 0);
                 cfg.customY = intOr(o, "customY", 0);

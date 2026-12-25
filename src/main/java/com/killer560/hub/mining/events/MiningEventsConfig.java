@@ -1,7 +1,5 @@
 package com.killer560.hub.mining.events;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -21,7 +19,6 @@ import java.util.Set;
 public final class MiningEventsConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-mining-events");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-events.json");
 
     private static MiningEventsConfig instance;
@@ -60,7 +57,7 @@ public final class MiningEventsConfig {
                 JsonArray arr = ConfigJson.getArray(o, "muted");
                 if (arr != null) {
                     for (JsonElement e : arr) {
-                        cfg.muted.add(e.getAsString());
+                        if (e.isJsonPrimitive()) cfg.muted.add(e.getAsString());
                     }
                 }
             } catch (Exception e) {
@@ -74,24 +71,19 @@ public final class MiningEventsConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("startTitle", startTitle);
-            o.addProperty("startSound", startSound);
-            o.addProperty("sound", sound.name());
-            o.addProperty("timerHud", timerHud);
-            o.addProperty("endingSoon", endingSoon);
-            JsonArray arr = new JsonArray();
-            for (String m : muted) {
-                arr.add(m);
-            }
-            o.add("muted", arr);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[MiningEvents] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("startTitle", startTitle);
+        o.addProperty("startSound", startSound);
+        o.addProperty("sound", sound.name());
+        o.addProperty("timerHud", timerHud);
+        o.addProperty("endingSoon", endingSoon);
+        JsonArray arr = new JsonArray();
+        for (String m : muted) {
+            arr.add(m);
         }
+        o.add("muted", arr);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     public boolean isEnabled() {

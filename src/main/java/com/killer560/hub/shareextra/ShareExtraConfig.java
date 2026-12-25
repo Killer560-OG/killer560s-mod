@@ -1,6 +1,5 @@
 package com.killer560.hub.shareextra;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
@@ -59,9 +58,10 @@ public final class ShareExtraConfig {
         cfg.lastUploadWish = ConfigJson.getString(o, "lastUploadWish", "");
         JsonObject days = ConfigJson.getObject(o, "uploadDay");
         if (days != null) {
-            for (Map.Entry<String, JsonElement> e : days.entrySet()) {
-                if (cfg.uploadDay.size() < KEEP_DAYS && e.getValue().isJsonPrimitive()) {
-                    cfg.uploadDay.put(e.getKey(), e.getValue().getAsLong());
+            for (String wish : days.keySet()) {
+                long day = ConfigJson.getLong(days, wish, -1);
+                if (cfg.uploadDay.size() < KEEP_DAYS && day >= 0) {
+                    cfg.uploadDay.put(wish, day);
                 }
             }
         }

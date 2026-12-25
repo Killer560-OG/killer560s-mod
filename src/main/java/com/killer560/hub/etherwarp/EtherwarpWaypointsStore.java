@@ -1,5 +1,6 @@
 package com.killer560.hub.etherwarp;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -209,18 +210,24 @@ public final class EtherwarpWaypointsStore {
             if (!root.has("waypoints")) {
                 return;
             }
+            RuntimeException damaged = null;
             for (JsonElement el : root.getAsJsonArray("waypoints")) {
-                JsonObject obj = el.getAsJsonObject();
-                waypoints.add(new EtherwarpWaypoint(
-                        str(obj, "id", null),
-                        str(obj, "name", "Waypoint"),
-                        str(obj, "roomName", null),
-                        obj.get("relX").getAsInt(),
-                        obj.get("relY").getAsInt(),
-                        obj.get("relZ").getAsInt(),
-                        obj.has("order") ? obj.get("order").getAsInt() : 1,
-                        look(obj)));
+                try {
+                    JsonObject obj = el.getAsJsonObject();
+                    waypoints.add(new EtherwarpWaypoint(
+                            str(obj, "id", null),
+                            str(obj, "name", "Waypoint"),
+                            str(obj, "roomName", null),
+                            obj.get("relX").getAsInt(),
+                            obj.get("relY").getAsInt(),
+                            obj.get("relZ").getAsInt(),
+                            obj.has("order") ? obj.get("order").getAsInt() : 1,
+                            look(obj)));
+                } catch (RuntimeException e) {
+                    damaged = e;
+                }
             }
+            if (damaged != null) throw damaged;
         } catch (Exception e) {
             // Every later mutation calls save(), which would overwrite an unreadable file with only what parsed: back it up first.
             LOGGER.warn("[Etherwarp] Failed to load waypoints file ({} waypoint(s) recovered), backing it up",
@@ -230,34 +237,29 @@ public final class EtherwarpWaypointsStore {
     }
 
     public static void save() {
-        try {
-            Files.createDirectories(PATH.getParent());
-            JsonArray arr = new JsonArray();
-            for (EtherwarpWaypoint w : all()) {
-                JsonObject obj = new JsonObject();
-                obj.addProperty("id", w.id);
-                obj.addProperty("name", w.name);
-                obj.addProperty("roomName", w.roomName);
-                obj.addProperty("relX", w.relX);
-                obj.addProperty("relY", w.relY);
-                obj.addProperty("relZ", w.relZ);
-                obj.addProperty("order", w.order);
-                if (w.look != null) {
-                    obj.addProperty("color", w.look.argb());
-                    obj.addProperty("filled", w.look.filled());
-                    obj.addProperty("depth", w.look.depth());
-                    if (w.look.box() != null) {
-                        obj.add("box", GSON.toJsonTree(w.look.box()));
-                    }
+        JsonArray arr = new JsonArray();
+        for (EtherwarpWaypoint w : all()) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("id", w.id);
+            obj.addProperty("name", w.name);
+            obj.addProperty("roomName", w.roomName);
+            obj.addProperty("relX", w.relX);
+            obj.addProperty("relY", w.relY);
+            obj.addProperty("relZ", w.relZ);
+            obj.addProperty("order", w.order);
+            if (w.look != null) {
+                obj.addProperty("color", w.look.argb());
+                obj.addProperty("filled", w.look.filled());
+                obj.addProperty("depth", w.look.depth());
+                if (w.look.box() != null) {
+                    obj.add("box", GSON.toJsonTree(w.look.box()));
                 }
-                arr.add(obj);
             }
-            JsonObject root = new JsonObject();
-            root.add("waypoints", arr);
-            com.killer560.hub.shared.SharedFile.writeAtomically(PATH, GSON.toJson(root));
-        } catch (Exception e) {
-            LOGGER.warn("[Etherwarp] Failed to save waypoints file", e);
+            arr.add(obj);
         }
+        JsonObject root = new JsonObject();
+        root.add("waypoints", arr);
+        ConfigJson.write(PATH, root);
     }
 
     private static EtherwarpWaypoint.Look look(JsonObject obj) {

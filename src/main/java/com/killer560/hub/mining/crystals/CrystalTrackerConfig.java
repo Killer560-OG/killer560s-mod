@@ -1,7 +1,5 @@
 package com.killer560.hub.mining.crystals;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -17,7 +15,6 @@ import java.nio.file.Path;
 public final class CrystalTrackerConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-mining-crystals");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-crystals.json");
 
     private static CrystalTrackerConfig instance;
@@ -53,15 +50,10 @@ public final class CrystalTrackerConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("allFoundAlert", allFoundAlert);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[CrystalTracker] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("allFoundAlert", allFoundAlert);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     public boolean isEnabled() {

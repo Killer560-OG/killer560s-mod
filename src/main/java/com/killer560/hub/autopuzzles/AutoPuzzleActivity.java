@@ -218,9 +218,16 @@ public final class AutoPuzzleActivity {
     /** Rooms whose auto gave up on the puzzle this world, with how many times. */
     private static final java.util.Map<String, Integer> gaveUpRooms = new java.util.HashMap<>();
 
-    /** The auto of {@code room} gave up on it this visit (Auto Water Board after its resets). */
+    /** The auto of {@code room} does nothing more there this visit and the puzzle is not done: an end like any other. */
     static void gaveUp(String room) {
         gaveUpRooms.merge(room, 1, Integer::sum);
+        ended(room, true);
+    }
+
+    /** Whether the last end of {@code room}'s auto was a {@link #gaveUp}. */
+    public static boolean endedUndone(String room) {
+        End end = endedRooms.get(room);
+        return end != null && end.undone();
     }
 
     /** Whether the auto of {@code room} gave up on it twice this world: Autopilot comes back once, then leaves it to him. */
@@ -273,12 +280,6 @@ public final class AutoPuzzleActivity {
     }
 
     /**
-     * The auto's last step is over (its reward chest claimed): the working spell ends now, not {@link #GRACE_TICKS}
-     * later - the grace is for gaps INSIDE a run, and after the last step it only held Autopilot, Auto Secret and Auto
-     * Routes for two seconds of nothing (killer560's rule: no fixed waits). Anything that marks again afterward starts
-     * a new spell.
-     */
-    /**
      * The working spell ends now because the player is leaving the puzzle mid-run on purpose ({@code why}, logged), not
      * because its last step is done: the puzzle is not marked ended. A Tic Tac Toe gap's room clear stood 16-53 ticks
      * behind the grace of the board's last click (acwait-1203).
@@ -290,21 +291,39 @@ public final class AutoPuzzleActivity {
         lastMark = Integer.MIN_VALUE / 2;
     }
 
+    /**
+     * The auto's last step is over (its reward chest claimed): the working spell ends now, not {@link #GRACE_TICKS}
+     * later - the grace is for gaps INSIDE a run, and after the last step it only held Autopilot, Auto Secret and Auto
+     * Routes for two seconds of nothing (killer560's rule: no fixed waits). Anything that marks again afterward starts
+     * a new spell.
+     */
     static void ended() {
+        com.killer560.hub.roomdatabase.RoomEntry here = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+        ended(here == null ? null : here.name, false);
+    }
+
+    /** {@link #ended()} by an auto whose last step is the walk out of its {@code room}: he stands in the next one already. */
+    static void ended(String room) {
+        ended(room, false);
+    }
+
+    private static void ended(String room, boolean undone) {
         if (isWorking()) {
             LOGGER.info("[AutoPuzzles] Activity: {} ended its last step - other automation may carry on now"
                     + " (spell of {} tick(s))", what(), ticks - spellStart);
         }
         release(null);
-        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
-        if (room != null && room.name != null) {
-            endedRooms.put(room.name, ticks);
+        if (room != null) {
+            endedRooms.put(room, new End(ticks, undone));
         }
         endListener.run();
     }
 
-    /** Rooms where an auto ended its last step this world ({@link #ended}), with the tick it did. */
-    private static final java.util.Map<String, Integer> endedRooms = new java.util.HashMap<>();
+    private record End(int tick, boolean undone) {
+    }
+
+    /** Rooms whose auto ended this world ({@link #ended}, {@link #gaveUp}), with the last time it did. */
+    private static final java.util.Map<String, End> endedRooms = new java.util.HashMap<>();
 
     /** This class's tick clock, for {@link #endedSince}. */
     public static int clock() {
@@ -319,8 +338,8 @@ public final class AutoPuzzleActivity {
      * handles: its auto ends after every answer, not only the last.
      */
     public static boolean endedSince(String room, int since) {
-        Integer at = room == null ? null : endedRooms.get(room);
-        return at != null && at >= since;
+        End end = room == null ? null : endedRooms.get(room);
+        return end != null && end.tick() >= since;
     }
 
     /** True while an auto puzzle marked itself within the last {@link #GRACE_TICKS} ticks. */

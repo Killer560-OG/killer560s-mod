@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -47,14 +48,14 @@ public final class StorageSearchExtraCache {
             try {
                 JsonObject root = JsonParser.parseString(Files.readString(CACHE_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 for (String key : root.keySet()) {
-                    JsonObject obj = root.getAsJsonObject(key);
-                    if (obj != null && obj.has("b")) {
-                        cache.pages.put(key, new Page(obj.get("b").getAsString(),
-                                obj.has("t") ? obj.get("t").getAsLong() : -1L));
+                    JsonObject obj = ConfigJson.getObject(root, key);
+                    String blob = ConfigJson.getString(obj, "b", null);
+                    if (blob != null) {
+                        cache.pages.put(key, new Page(blob, ConfigJson.getLong(obj, "t", -1L)));
                     }
                 }
             } catch (Exception ignored) {
-                cache.pages.clear();
+                // not JSON: start empty
             }
         }
         instance = cache;

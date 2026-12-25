@@ -46,8 +46,8 @@ public final class SessionLoginStore {
             String json = Files.readString(STORE_PATH, StandardCharsets.UTF_8);
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             SessionLoginStore store = new SessionLoginStore();
-            store.token = obj.has("token") ? obj.get("token").getAsString() : "";
-            store.lastKnownName = obj.has("lastKnownName") ? obj.get("lastKnownName").getAsString() : "";
+            store.token = ConfigJson.getString(obj, "token", "");
+            store.lastKnownName = ConfigJson.getString(obj, "lastKnownName", "");
             instance = store;
         } catch (Exception e) {
             instance = new SessionLoginStore();

@@ -1,8 +1,6 @@
 package com.killer560.hub.playerstats;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -14,7 +12,6 @@ import java.nio.file.Path;
 /** Persisted Stat Bars settings (see {@link PlayerStatsFeature}), off by default. The file name {@code killer560smod-playerstats.json} and every key below must never change. */
 public final class PlayerStatsConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-playerstats.json");
 
@@ -132,10 +129,11 @@ public final class PlayerStatsConfig {
                     if (!e.getValue().isJsonObject() || !isReadoutKey(e.getKey())) continue;
                     JsonObject r = e.getValue().getAsJsonObject();
                     if (r.has("on")) {
-                        cfg.readoutOn.put(e.getKey(), r.get("on").getAsBoolean());
+                        cfg.readoutOn.put(e.getKey(), ConfigJson.getBool(r, "on", false));
                     }
-                    if (r.has("color")) {
-                        cfg.readoutColor.put(e.getKey(), r.get("color").getAsInt());
+                    long color = ConfigJson.getLong(r, "color", Long.MIN_VALUE);
+                    if (color != Long.MIN_VALUE) {
+                        cfg.readoutColor.put(e.getKey(), (int) color);
                     }
                     int w = ConfigJson.getInt(r, "width", -1);
                     if (w > 0) {
@@ -166,13 +164,13 @@ public final class PlayerStatsConfig {
             cfg.predefinedLayout = obj.has("layout")
                     ? !"custom".equals(ConfigJson.getString(obj, "layout", "predefined"))
                     : !oldFileDrawsReadouts;
-            cfg.barWidth = clamp(obj.has("barWidth") ? obj.get("barWidth").getAsInt() : cfg.barWidth,
+            cfg.barWidth = clamp(ConfigJson.getInt(obj, "barWidth", cfg.barWidth),
                     MIN_BAR_WIDTH, MAX_BAR_WIDTH);
-            cfg.barHeight = clamp(obj.has("barHeight") ? obj.get("barHeight").getAsInt() : cfg.barHeight,
+            cfg.barHeight = clamp(ConfigJson.getInt(obj, "barHeight", cfg.barHeight),
                     MIN_BAR_HEIGHT, MAX_BAR_HEIGHT);
             cfg.barShowValue = ConfigJson.getBool(obj, "barShowValue", cfg.barShowValue);
-            cfg.absorptionColor = obj.has("absorptionColor") ? obj.get("absorptionColor").getAsInt() : cfg.absorptionColor;
-            cfg.barBackground = obj.has("barBackground") ? obj.get("barBackground").getAsInt() : cfg.barBackground;
+            cfg.absorptionColor = ConfigJson.getInt(obj, "absorptionColor", cfg.absorptionColor);
+            cfg.barBackground = ConfigJson.getInt(obj, "barBackground", cfg.barBackground);
             cfg.textShadow = ConfigJson.getBool(obj, "textShadow", cfg.textShadow);
             cfg.barStyle = BarStyle.byKey(ConfigJson.getString(obj, "barStyle", null), cfg.barStyle);
             cfg.barRounded = ConfigJson.getBool(obj, "barRounded", cfg.barRounded);
@@ -182,16 +180,14 @@ public final class PlayerStatsConfig {
                     cfg.barValuePosition);
             cfg.barSmooth = ConfigJson.getBool(obj, "barSmooth", cfg.barSmooth);
             cfg.barDamageGhost = ConfigJson.getBool(obj, "barDamageGhost", cfg.barDamageGhost);
-            cfg.overflowManaColor = obj.has("overflowManaColor") ? obj.get("overflowManaColor").getAsInt()
-                    : cfg.overflowManaColor;
+            cfg.overflowManaColor = ConfigJson.getInt(obj, "overflowManaColor", cfg.overflowManaColor);
             if (cfg.overflowManaColor == OLD_DEFAULT_OVERFLOW_MANA_COLOR) {
                 cfg.overflowManaColor = DEFAULT_OVERFLOW_MANA_COLOR;
             }
             cfg.menuAdvancedOpen = ConfigJson.getBool(obj, "menuAdvancedOpen", cfg.menuAdvancedOpen);
             cfg.editorPanel = Math.floorMod(ConfigJson.getInt(obj, "editorPanel", cfg.editorPanel), 3);
             cfg.barTextSize = TextSize.byKey(ConfigJson.getString(obj, "barTextSize", null), cfg.barTextSize);
-            cfg.predefinedScale = clampScale(obj.has("predefinedScale") && obj.get("predefinedScale").isJsonPrimitive()
-                    ? obj.get("predefinedScale").getAsFloat() : cfg.predefinedScale);
+            cfg.predefinedScale = clampScale(ConfigJson.getFloat(obj, "predefinedScale", cfg.predefinedScale));
             instance = cfg;
             // The Drill Fuel Bar moved to Mining; its saved values go there once and this file stops carrying them.
             boolean movedFuel = com.killer560.hub.modules.Modules.installed("mining") && obj.has("hideDrillFuelText");
@@ -207,65 +203,61 @@ public final class PlayerStatsConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("hideVanillaHearts", hideVanillaHearts);
-            obj.addProperty("hideVanillaHunger", hideVanillaHunger);
-            obj.addProperty("hideVanillaArmour", hideVanillaArmour);
-            obj.addProperty("hideVanillaAir", hideVanillaAir);
-            obj.addProperty("showHeartsInRift", showHeartsInRift);
-            obj.addProperty("hideHypixelStatText", hideHypixelStatText);
-            obj.addProperty("hideSkillXpText", hideSkillXpText);
-            obj.addProperty("hideXpBar", hideXpBar);
-            obj.addProperty("heldItemName", heldItemName.key);
-            JsonObject readouts = new JsonObject();
-            for (StatElements.Readout r : StatElements.Readout.values()) {
-                JsonObject o = new JsonObject();
-                o.addProperty("on", isReadoutOn(r));
-                o.addProperty("color", getReadoutColor(r));
-                Integer w = readoutWidth.get(r.key);
-                if (w != null) {
-                    o.addProperty("width", w);
-                }
-                Integer h = readoutHeight.get(r.key);
-                if (h != null) {
-                    o.addProperty("height", h);
-                }
-                String area = readoutArea.get(r.key);
-                if (area != null) {
-                    o.addProperty("area", area);
-                }
-                Integer order = readoutOrder.get(r.key);
-                if (order != null) {
-                    o.addProperty("order", order);
-                }
-                readouts.add(r.key, o);
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("hideVanillaHearts", hideVanillaHearts);
+        obj.addProperty("hideVanillaHunger", hideVanillaHunger);
+        obj.addProperty("hideVanillaArmour", hideVanillaArmour);
+        obj.addProperty("hideVanillaAir", hideVanillaAir);
+        obj.addProperty("showHeartsInRift", showHeartsInRift);
+        obj.addProperty("hideHypixelStatText", hideHypixelStatText);
+        obj.addProperty("hideSkillXpText", hideSkillXpText);
+        obj.addProperty("hideXpBar", hideXpBar);
+        obj.addProperty("heldItemName", heldItemName.key);
+        JsonObject readouts = new JsonObject();
+        for (StatElements.Readout r : StatElements.Readout.values()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("on", isReadoutOn(r));
+            o.addProperty("color", getReadoutColor(r));
+            Integer w = readoutWidth.get(r.key);
+            if (w != null) {
+                o.addProperty("width", w);
             }
-            obj.add("readouts", readouts);
-            obj.addProperty("layout", predefinedLayout ? "predefined" : "custom");
-            obj.addProperty("barWidth", barWidth);
-            obj.addProperty("barHeight", barHeight);
-            obj.addProperty("barShowValue", barShowValue);
-            obj.addProperty("absorptionColor", absorptionColor);
-            obj.addProperty("barBackground", barBackground);
-            obj.addProperty("textShadow", textShadow);
-            obj.addProperty("barStyle", barStyle.key);
-            obj.addProperty("barTextSize", barTextSize.key);
-            obj.addProperty("menuAdvancedOpen", menuAdvancedOpen);
-            obj.addProperty("editorPanel", editorPanel);
-            obj.addProperty("barRounded", barRounded);
-            obj.addProperty("barIcons", barIcons);
-            obj.addProperty("barSymbols", barSymbols);
-            obj.addProperty("barValuePosition", barValuePosition.key);
-            obj.addProperty("barSmooth", barSmooth);
-            obj.addProperty("barDamageGhost", barDamageGhost);
-            obj.addProperty("overflowManaColor", overflowManaColor);
-            obj.addProperty("predefinedScale", predefinedScale);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+            Integer h = readoutHeight.get(r.key);
+            if (h != null) {
+                o.addProperty("height", h);
+            }
+            String area = readoutArea.get(r.key);
+            if (area != null) {
+                o.addProperty("area", area);
+            }
+            Integer order = readoutOrder.get(r.key);
+            if (order != null) {
+                o.addProperty("order", order);
+            }
+            readouts.add(r.key, o);
         }
+        obj.add("readouts", readouts);
+        obj.addProperty("layout", predefinedLayout ? "predefined" : "custom");
+        obj.addProperty("barWidth", barWidth);
+        obj.addProperty("barHeight", barHeight);
+        obj.addProperty("barShowValue", barShowValue);
+        obj.addProperty("absorptionColor", absorptionColor);
+        obj.addProperty("barBackground", barBackground);
+        obj.addProperty("textShadow", textShadow);
+        obj.addProperty("barStyle", barStyle.key);
+        obj.addProperty("barTextSize", barTextSize.key);
+        obj.addProperty("menuAdvancedOpen", menuAdvancedOpen);
+        obj.addProperty("editorPanel", editorPanel);
+        obj.addProperty("barRounded", barRounded);
+        obj.addProperty("barIcons", barIcons);
+        obj.addProperty("barSymbols", barSymbols);
+        obj.addProperty("barValuePosition", barValuePosition.key);
+        obj.addProperty("barSmooth", barSmooth);
+        obj.addProperty("barDamageGhost", barDamageGhost);
+        obj.addProperty("overflowManaColor", overflowManaColor);
+        obj.addProperty("predefinedScale", predefinedScale);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }

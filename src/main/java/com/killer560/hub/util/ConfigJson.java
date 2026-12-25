@@ -3,6 +3,7 @@ package com.killer560.hub.util;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.killer560.hub.shared.SharedWriter;
 
 import java.util.Locale;
 
@@ -165,11 +166,11 @@ public final class ConfigJson {
     /** The file's JSON object, or null when it is missing or cannot be read (the caller then keeps its defaults). */
     public static JsonObject read(java.nio.file.Path file) {
         java.nio.file.Path key = file.toAbsolutePath().normalize();
-        if (!java.nio.file.Files.exists(file)) {
+        String text = SharedWriter.unwritten(file);
+        if (text == null && !java.nio.file.Files.exists(file)) {
             UNREAD.remove(key);
             return null;
         }
-        String text = null;
         for (int attempt = 0; text == null; attempt++) {
             try {
                 text = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
@@ -244,14 +245,15 @@ public final class ConfigJson {
         return key;
     }
 
-    /** Writes the object pretty-printed, creating the folder first; a failure is ignored. */
+    /** Writes the object pretty-printed, creating the folder first; never waits for a disk that hangs ({@link SharedWriter#writeSettings}). */
     public static void write(java.nio.file.Path file, JsonObject obj) {
         if (!writable(file)) return;
-        com.killer560.hub.bugreport.EventLog.configSaved(file, obj);
-        try {
-            java.nio.file.Files.createDirectories(file.getParent());
-            com.killer560.hub.shared.SharedFile.writeAtomically(file, PRETTY.toJson(obj));
-        } catch (Exception ignored) {
-        }
+        String text = PRETTY.toJson(obj);
+        SharedWriter.writeSettings(file, text, () -> com.killer560.hub.bugreport.EventLog.configSaved(file, text));
+    }
+
+    /** The same for text the caller made. None of it goes into the bug report's event list: for passwords and other players' data. */
+    public static void write(java.nio.file.Path file, String text) {
+        if (writable(file)) SharedWriter.writeSettings(file, text, null);
     }
 }

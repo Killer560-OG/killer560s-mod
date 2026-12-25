@@ -3211,6 +3211,13 @@ public class ModScreen extends Screen {
         rebuild();
     }
 
+    /** Lays the menu out again when it shows {@code tab} and no text box in it is being typed in. */
+    public void rebuildIfShown(BaseTab tab) {
+        if ((pageMode() ? selected() : openFeature) == tab) {
+            CommitEditBox.rebuildWhenIdle(this::rebuild);
+        }
+    }
+
     /**
      * What hovering a card, or a group's title in the grid, shows: the description the tab's NAME had as an accordion
      * header row before the Option A menu (looked up under its old category), or null when it had none - the card's

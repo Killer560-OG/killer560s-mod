@@ -703,10 +703,15 @@ public final class AutoClearFeature {
      * before it, so the answer to the cast before (a tick or two late) does not end a fresh hop.
      */
     private static void onChat(net.minecraft.network.chat.Component message) {
-        if (!running || phase != Phase.HOP || hopTicks < hopRefusalFrom || hopRefused) {
+        if (!running) {
             return;
         }
-        if (com.killer560.hub.autopuzzles.AutoBeams.isBlocksInTheWay(com.killer560.hub.util.ChatObserver.strip(message).trim())) {
+        String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
+        ImpactAnswer.onChat(line);
+        if (phase != Phase.HOP || hopTicks < hopRefusalFrom || hopRefused) {
+            return;
+        }
+        if (com.killer560.hub.autopuzzles.AutoBeams.isBlocksInTheWay(line)) {
             hopRefused = true;
         }
     }
@@ -1472,6 +1477,7 @@ public final class AutoClearFeature {
         lastPressTick = now;
         castFrom = land;
         castLook = DOWN;
+        ImpactAnswer.sent(land, roomMobs, AutoClearFeature::castHealth);
         castsAhead++;
         tickKind = "firing";
         LOGGER.info("[AutoClear] Wither Impact in place sent ahead of the landing {} ({} in its blast from there)",
@@ -5114,6 +5120,16 @@ public final class AutoClearFeature {
                         && preTurnForHop(client, player, feet)) {
                     return;
                 }
+                if (weapon == AutoClearConfig.Weapon.HYPERION && ImpactAnswer.pending(feet, roomMobs)) {
+                    bodyWanted = true;
+                    tickKind = "firing";
+                    if (player.getXRot() > 89f) {   // not a look turned for the cast after this one: that stays, and goes standing
+                        phase = Phase.ATTACK;
+                        useHeld = true;
+                        primeWarpAfterCast(feet);
+                    }
+                    return;
+                }
                 if (aimAndHold(client, player, weapon.itemId(), weapon.label(), aim, Phase.ATTACK)
                         && weapon == AutoClearConfig.Weapon.HYPERION) {
                     primeWarpAfterCast(feet);
@@ -7458,7 +7474,21 @@ public final class AutoClearFeature {
         if (p != null) {
             castFrom = p.position();
             castLook = TeleportUtils.getLook(p.getYRot(), p.getXRot());
+            if (!sceptre && p.getXRot() > 89f) {
+                ImpactAnswer.sent(castFrom, roomMobs, AutoClearFeature::castHealth);
+            }
         }
+    }
+
+    /** A mob's health off its tag for {@link ImpactAnswer}: negative when unread, or a miniboss's (a cast takes little of it). */
+    private static double castHealth(Entity mob) {
+        Seen s = seenMobs.get(mob.getId());
+        return s == null || MobEspFeature.isMinibossName(s.name()) ? -1 : s.health();
+    }
+
+    /** For the testkit: ticks a Wither Impact in place waited for the answer to the one before, ever (only goes up). */
+    public static int repeatsHeld() {
+        return ImpactAnswer.heldTicks;
     }
 
     /** Where Auto Clear's last use press went from, and its look: a Wither Impact moves him along it (to the floor when

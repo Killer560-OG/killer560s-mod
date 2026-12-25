@@ -1801,7 +1801,11 @@ public final class AutoBoulder {
                 fmt((System.currentTimeMillis() - engagedMs) / 1000.0), presses, mode, tick());
         stage = Stage.DONE;
         // Its last step is over: Auto Secret, Autopilot and Auto Routes carry on now, not after AutoPuzzleActivity's 40-tick grace.
-        AutoPuzzleActivity.ended();
+        if (exitTried) {
+            AutoPuzzleActivity.gaveUp(ROOM); // the walk out after a give-up (giveUp)
+        } else {
+            AutoPuzzleActivity.ended(ROOM);
+        }
     }
 
     /** testkit (a Grim session, no room): our chest click on {@code pos} as the puzzle sends it, arming the window close. */
@@ -1860,9 +1864,9 @@ public final class AutoBoulder {
         LOGGER.info("[AutoPuzzles] Boulder: stopped for this room - {} (stage {}, mode {}, {} s after the start, {} press(es),"
                         + " at {}, tick {})", why, stage, mode, fmt((System.currentTimeMillis() - engagedMs) / 1000.0), presses,
                 Minecraft.getInstance().player == null ? "-" : fmt(Minecraft.getInstance().player.position()), tick());
-        AutoPuzzleActivity.ended();
         ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Boulder: "), ModChat.bad(why), ModChat.text("."));
         stage = Stage.DONE;
+        AutoPuzzleActivity.gaveUp(ROOM);
     }
 
     private static void waitFor(String why) {

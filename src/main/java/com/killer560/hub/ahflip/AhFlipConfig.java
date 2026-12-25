@@ -101,7 +101,7 @@ public final class AhFlipConfig {
     /** The one-card file: the flipper's switch ran the scan, its Run Mode said whether it bought, and Auto Relist sat
      *  under it. Nothing that buys or lists comes on that was not already running. */
     private void migrate(JsonObject o) {
-        boolean macro = "MAIN".equals(o.has("runMode") ? o.get("runMode").getAsString() : "");
+        boolean macro = "MAIN".equals(ConfigJson.getString(o, "runMode", ""));
         advisorEnabled = flipperEnabled;
         autoRelist &= flipperEnabled;
         flipperEnabled &= macro;

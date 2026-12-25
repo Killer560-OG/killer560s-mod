@@ -42,7 +42,7 @@ public final class AutoCloseChestConfig {
             AutoCloseChestConfig cfg = new AutoCloseChestConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             // Old files carry "mode": AUTO or CLICK; both keep Close On Any Key, AUTO is the cheat Auto.
-            boolean oldAuto = obj.has("mode") && "AUTO".equals(obj.get("mode").getAsString());
+            boolean oldAuto = "AUTO".equals(ConfigJson.getString(obj, "mode", null));
             cfg.anyKey = ConfigJson.getBool(obj, "anyKey", true);
             cfg.auto = ConfigJson.getBool(obj, "auto", oldAuto && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
             instance = cfg;

@@ -1,8 +1,6 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -69,7 +67,6 @@ public final class AuctionConfig {
         }
     }
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-auction.json");
 
     private static AuctionConfig instance;
@@ -165,7 +162,7 @@ public final class AuctionConfig {
             }
             cfg.ahEnabled |= ConfigJson.getBool(ah, "reskinRealAh", false);
             ah.remove("reskinRealAh");
-            Files.writeString(ahPath, GSON.toJson(ah), StandardCharsets.UTF_8);
+            ConfigJson.write(ahPath, ah);
             return true;
         } catch (Exception ignored) {
             return false; // never throw out of a config load

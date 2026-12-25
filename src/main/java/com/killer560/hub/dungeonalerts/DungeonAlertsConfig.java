@@ -1,8 +1,6 @@
 package com.killer560.hub.dungeonalerts;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.BoolFields;
@@ -20,7 +18,6 @@ import java.nio.file.Path;
 public final class DungeonAlertsConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeonalerts");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-dungeonalerts.json");
 
@@ -194,48 +191,43 @@ public final class DungeonAlertsConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("shadowAssassinEnabled", shadowAssassinEnabled);
-            o.addProperty("secretSoundEnabled", secretSoundEnabled);
-            o.addProperty("secretSoundId", secretSoundId);
-            o.addProperty("secretSoundVolume", secretSoundVolume);
-            o.addProperty("secretSoundPitch", secretSoundPitch);
-            o.addProperty("terracottaEnabled", terracottaEnabled);
-            o.addProperty("springBootsEnabled", springBootsEnabled);
-            o.addProperty("springBootsBox", springBootsBox);
-            o.addProperty("springBootsColor", springBootsColor);
-            o.addProperty("springBootsBoxStyle", springBootsBoxStyle.name());
-            o.addProperty("classColorsEnabled", classColorsEnabled);
-            o.addProperty("classColorsTab", classColorsTab);
-            o.addProperty("classColorsNametags", classColorsNametags);
-            o.addProperty("roomAlertsEnabled", roomAlertsEnabled);
-            o.addProperty("roomAlertsRoomCleared", roomAlertsRoomCleared);
-            o.addProperty("roomAlertsSecretsDone", roomAlertsSecretsDone);
-            o.addProperty("roomAlertsClearedColor", roomAlertsClearedColor);
-            o.addProperty("roomAlertsSecretsColor", roomAlertsSecretsColor);
-            o.addProperty("shadowAssassinColor", shadowAssassinColor);
-            o.addProperty("roomAlertsDisplaySeconds", roomAlertsDisplaySeconds);
-            o.addProperty("terracottaScale", terracottaScale);
-            o.addProperty("lowHealthEnabled", lowHealthEnabled);
-            o.addProperty("lowHealthOnlyHealer", lowHealthOnlyHealer);
-            o.addProperty("lowHealthSound", lowHealthSound);
-            o.addProperty("lowHealthYellow", lowHealthYellow);
-            o.addProperty("lowHealthSelf", lowHealthSelf);
-            o.addProperty("secretClickedEnabled", secretClickedEnabled);
-            o.addProperty("secretClickedLockedSound", secretClickedLockedSound);
-            o.addProperty("secretClickedTakenBox", secretClickedTakenBox);
-            o.addProperty("secretClickedPrecise", secretClickedPrecise);
-            o.addProperty("muteChestSounds", muteChestSounds);
-            o.addProperty("muteLeverSounds", muteLeverSounds);
-            o.addProperty("keySpawnAlert", keySpawnAlert);
-            o.addProperty("breakerChargesHud", breakerChargesHud);
-            BOOLS.save(this, o);
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[DungeonAlerts] Failed to save config", e);
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("shadowAssassinEnabled", shadowAssassinEnabled);
+        o.addProperty("secretSoundEnabled", secretSoundEnabled);
+        o.addProperty("secretSoundId", secretSoundId);
+        o.addProperty("secretSoundVolume", secretSoundVolume);
+        o.addProperty("secretSoundPitch", secretSoundPitch);
+        o.addProperty("terracottaEnabled", terracottaEnabled);
+        o.addProperty("springBootsEnabled", springBootsEnabled);
+        o.addProperty("springBootsBox", springBootsBox);
+        o.addProperty("springBootsColor", springBootsColor);
+        o.addProperty("springBootsBoxStyle", springBootsBoxStyle.name());
+        o.addProperty("classColorsEnabled", classColorsEnabled);
+        o.addProperty("classColorsTab", classColorsTab);
+        o.addProperty("classColorsNametags", classColorsNametags);
+        o.addProperty("roomAlertsEnabled", roomAlertsEnabled);
+        o.addProperty("roomAlertsRoomCleared", roomAlertsRoomCleared);
+        o.addProperty("roomAlertsSecretsDone", roomAlertsSecretsDone);
+        o.addProperty("roomAlertsClearedColor", roomAlertsClearedColor);
+        o.addProperty("roomAlertsSecretsColor", roomAlertsSecretsColor);
+        o.addProperty("shadowAssassinColor", shadowAssassinColor);
+        o.addProperty("roomAlertsDisplaySeconds", roomAlertsDisplaySeconds);
+        o.addProperty("terracottaScale", terracottaScale);
+        o.addProperty("lowHealthEnabled", lowHealthEnabled);
+        o.addProperty("lowHealthOnlyHealer", lowHealthOnlyHealer);
+        o.addProperty("lowHealthSound", lowHealthSound);
+        o.addProperty("lowHealthYellow", lowHealthYellow);
+        o.addProperty("lowHealthSelf", lowHealthSelf);
+        o.addProperty("secretClickedEnabled", secretClickedEnabled);
+        o.addProperty("secretClickedLockedSound", secretClickedLockedSound);
+        o.addProperty("secretClickedTakenBox", secretClickedTakenBox);
+        o.addProperty("secretClickedPrecise", secretClickedPrecise);
+        o.addProperty("muteChestSounds", muteChestSounds);
+        o.addProperty("muteLeverSounds", muteLeverSounds);
+        o.addProperty("keySpawnAlert", keySpawnAlert);
+        o.addProperty("breakerChargesHud", breakerChargesHud);
+        BOOLS.save(this, o);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     /** Shadow Assassin Alert's switch. */

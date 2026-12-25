@@ -380,20 +380,6 @@ public final class ProfileData {
         pruneEmptyDirs(dir);
     }
 
-    /** Keeps only the named entries in a profile's data (New Blank). */
-    static void keepOnly(Path profileDir, Set<String> names) throws IOException {
-        Path data = profileDir.resolve(DATA_DIR);
-        if (!Files.isDirectory(data)) return;
-        try (var stream = Files.list(data)) {
-            for (Path p : stream.toList()) {
-                if (!names.contains(p.getFileName().toString())) {
-                    deleteRecursive(p);
-                }
-            }
-        }
-    }
-
-
     /** The stamp: format, mod version, Minecraft version, variant, testing, commit, when. */
     static void writeMeta(Path profileDir) throws IOException {
         JsonObject o = new JsonObject();

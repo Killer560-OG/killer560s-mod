@@ -41,7 +41,7 @@ public final class ClickSoundConfig {
             try {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
                         .getAsJsonObject();
-                cfg.setChoice(obj.has("choice") ? obj.get("choice").getAsString() : ClickSounds.DEFAULT_ID);
+                cfg.setChoice(ConfigJson.getString(obj, "choice", ClickSounds.DEFAULT_ID));
                 cfg.setVolume(ConfigJson.getFloat(obj, "volume", 1.0f));
                 // A file from before the switch: on when it changed the click at all.
                 cfg.enabled = ConfigJson.getBool(obj, "enabled",

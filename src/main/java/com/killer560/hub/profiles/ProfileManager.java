@@ -11,11 +11,16 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -242,13 +247,19 @@ public final class ProfileManager {
         return null;
     }
 
+    /** Held by a card's Reset while it has setting files out of sight, and here for each look at the live files. The game's thread waits
+     *  for it, so never for longer than one file: that is why it is not this class's own lock, which a page action holds for seconds. */
+    public static final Object LIVE_FILES = new Object();
+
     private static List<Path> liveConfigFiles() {
         // Every killer560smod-*.json across the config/killer560 tree, at feature-folder depth only - so the copies
         // inside this class's own profiles folder are never read back as live settings.
         List<Path> files = new ArrayList<>();
-        for (Path entry : ModPaths.settingFiles()) {
-            if (isProfileSettingFile(entry.getFileName().toString())) {
-                files.add(entry);
+        synchronized (LIVE_FILES) {
+            for (Path entry : ModPaths.settingFiles()) {
+                if (isProfileSettingFile(entry.getFileName().toString())) {
+                    files.add(entry);
+                }
             }
         }
         return files;
@@ -259,9 +270,7 @@ public final class ProfileManager {
         String name = sanitize(rawName);
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
         try {
-            // A queued Waypoint Routes save must reach the disk first.
-            com.killer560.hub.shared.SharedWriter.drain(3000);
-            com.killer560.hub.shared.SharedWriter.drain(2000);
+            com.killer560.hub.shared.SharedWriter.drainSettings(5000);
             Path dir = PROFILES_DIR.resolve(name);
             Files.createDirectories(dir);
             int count = 0;
@@ -274,11 +283,19 @@ public final class ProfileManager {
                 }
             }
             for (Path file : liveConfigFiles()) {
-                stale.remove(file.getFileName().toString());
                 Path target = dir.resolve(file.getFileName());
-                if (!copyWithSecretsStripped(file, target)) {
-                    Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    retry(() -> {
+                        synchronized (LIVE_FILES) {
+                            if (!copyWithSecretsStripped(file, target)) {
+                                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+                            }
+                        }
+                    });
+                } catch (NoSuchFileException e) {
+                    continue; // back at its defaults since the list was made
                 }
+                stale.remove(file.getFileName().toString());
                 count++;
             }
             for (String fileName : stale) {
@@ -303,17 +320,16 @@ public final class ProfileManager {
         syncActiveProfile();
         try {
             int count = 0;
-            java.util.Set<String> inProfile = new java.util.HashSet<>();
+            // Every file the profile has, and when its live copy was written (putBackLateSaves).
+            java.util.Map<String, FileTime> inProfile = new java.util.HashMap<>();
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
                 for (Path file : stream) {
                     if (!Files.isRegularFile(file) || !isProfileSettingFile(file.getFileName().toString())) continue;
-                    inProfile.add(file.getFileName().toString());
                     // The name decides the folder, as for the feature that reads the file; it may not exist yet (made by a feature's first save).
                     Path live = ModPaths.forWrite(ModPaths.config(file.getFileName().toString()));
-                    if (!copyPreservingSecrets(file, live)) {
-                        Files.copy(file, live, StandardCopyOption.REPLACE_EXISTING);
-                    }
+                    putLive(file, live);
                     ModPaths.retireOtherCopy(file.getFileName().toString());
+                    inProfile.put(file.getFileName().toString(), Files.getLastModifiedTime(live));
                     count++;
                 }
             }
@@ -323,7 +339,7 @@ public final class ProfileManager {
             int reset = 0;
             for (Path live : liveConfigFiles()) {
                 String fileName = live.getFileName().toString();
-                if (inProfile.contains(fileName) || SECRET_FIELDS.containsKey(fileName)) continue;
+                if (inProfile.containsKey(fileName) || SECRET_FIELDS.containsKey(fileName)) continue;
                 if (Files.deleteIfExists(live)) {
                     reset++;
                 }
@@ -332,7 +348,8 @@ public final class ProfileManager {
             // A profile written by another mod version: run the config migrations the version change calls for on the
             // files just copied in, exactly as a startup on a new version does (format 1 has no version: run all).
             ProfileData.Meta meta = ProfileData.readMeta(dir);
-            com.killer560.hub.configversion.ConfigMigrations.runForProfile(meta.modVersion());
+            // What a migration wrote is the switch's own.
+            if (com.killer560.hub.configversion.ConfigMigrations.runForProfile(meta.modVersion(), meta.minecraft())) inProfile.putAll(ModPaths.settingTimes());
             // Everything else it carries (GIFs, presets, routes...): replaced as a set. A profile from before the
             // data folder existed leaves the live data alone (null).
             int[] data = ProfileData.apply(dir);
@@ -341,7 +358,13 @@ public final class ProfileManager {
             lastLiveNames = null;
             lastLiveData = null;
             lastSyncedProfile = name;
-            runOnClientThread(ProfileManager::reloadAllConfigs);
+            // Here and not in the reload: the first open of each file just written is most of what a switch costs.
+            com.killer560.hub.util.ConfigJson.backupUnreadableSettings();
+            com.killer560.hub.shared.SharedWriter.drainSettings(60_000); // putBackLateSaves only sees what is on the disk
+            runOnClientThread(() -> {
+                putBackLateSaves(dir, inProfile);
+                reloadConfigsAndFeatures();
+            });
             StringBuilder msg = new StringBuilder("§a[Profiles] Applied " + count + " setting file(s)");
             if (data != null && data[0] > 0) {
                 msg.append(" and ").append(data[0]).append(" other file(s)");
@@ -358,8 +381,96 @@ public final class ProfileManager {
             // Shown nowhere on screen: the line is logged, and the Result still carries it (the tests).
             LOGGER.info("[Profiles] {}", msg.toString().replaceAll("§.", ""));
             return new Result(true, msg.toString());
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Profiles] could not apply \"{}\"", name, e);
             return new Result(false, "§cFailed to apply profile: " + e.getMessage());
+        }
+    }
+
+    /** Page actions whose {@code done} has not run yet; the game's thread only. */
+    private static int pageBusy;
+    /** The file work of the page action that is running or ran last. */
+    private static volatile CompletableFuture<Void> pageWork = CompletableFuture.completedFuture(null);
+
+    /**
+     * An action of the Profiles page: its file work (one to two seconds for 290 files on a scanned disk) runs on the auto-save thread,
+     * then {@code done} on the game's. The thread waits for {@code done} and for what the work itself gave the game's thread, so neither
+     * an auto-save poll nor the next action runs in between. Never call it holding this class's lock.
+     */
+    public static void inBackground(Supplier<Result> work, Consumer<Result> done) {
+        pageBusy++;
+        autoSaveExecutor.execute(() -> {
+            CompletableFuture<Void> files = new CompletableFuture<>();
+            pageWork = files;
+            Result[] result = new Result[1];
+            try {
+                com.killer560.hub.shared.SharedWriter.drainSettings(60_000); // what the disk still owes belongs to the settings as they were clicked
+                result[0] = work.get();
+            } catch (Throwable t) {
+                LOGGER.warn("[Profiles] a Profiles page action failed", t);
+                result[0] = new Result(false, "§c[Profiles] That did not work: " + t);
+            } finally {
+                files.complete(null);
+            }
+            Minecraft.getInstance().submit(() -> {
+                pageBusy--;
+                done.accept(result[0]);
+            }).join();
+        });
+    }
+
+    /** Waits for the page's actions, running what they give the game's thread meanwhile; game's thread. */
+    private static void finishPageWork(Minecraft client) {
+        long end = System.nanoTime() + EXIT_WAIT_NS;
+        client.managedBlock(() -> pageBusy == 0 || System.nanoTime() > end);
+    }
+
+    private interface FileStep {
+        void run() throws IOException;
+    }
+
+    /** A file operation on a live setting file: the feature saving it right now holds it for a moment only. */
+    private static void retry(FileStep step) throws IOException {
+        for (int tries = 5; ; tries--) {
+            try {
+                step.run();
+                return;
+            } catch (IOException e) {
+                if (tries == 0) throw e;
+                java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
+            }
+        }
+    }
+
+    /** A profile's setting file over the live one. */
+    private static void putLive(Path stored, Path live) throws IOException {
+        retry(() -> {
+            if (!copyPreservingSecrets(stored, live)) {
+                Files.copy(stored, live, StandardCopyOption.REPLACE_EXISTING);
+            }
+        });
+    }
+
+    /** Client thread, just before the reload: a config that saved itself while the files were switched wrote the old profile's values
+     *  over the new ones, so its file is put back. */
+    private static void putBackLateSaves(Path dir, java.util.Map<String, FileTime> switched) {
+        com.killer560.hub.shared.SharedWriter.drainSettings(250);
+        java.util.Map<String, FileTime> now = ModPaths.settingTimes();
+        Set<String> names = new java.util.HashSet<>(now.keySet());
+        names.addAll(switched.keySet());
+        for (String name : names) {
+            if (java.util.Objects.equals(now.get(name), switched.get(name)) || !isProfileSettingFile(name)) continue;
+            Path live = ModPaths.config(name);
+            try {
+                if (switched.containsKey(name)) {
+                    putLive(dir.resolve(name), live);
+                } else if (!SECRET_FIELDS.containsKey(name)) {
+                    Files.deleteIfExists(live);
+                }
+                LOGGER.info("[Profiles] {} was saved during the switch; the profile's copy is back", name);
+            } catch (IOException e) {
+                LOGGER.warn("[Profiles] could not put {} back", live, e);
+            }
         }
     }
 
@@ -380,6 +491,10 @@ public final class ProfileManager {
      */
     static void reloadAllConfigs() {
         com.killer560.hub.util.ConfigJson.backupUnreadableSettings();
+        reloadConfigsAndFeatures();
+    }
+
+    private static void reloadConfigsAndFeatures() {
         int failed = reloadConfigsOnly();
         failed += refreshDerivedState();
         LOGGER.info("[Profiles] Reloaded every config after applying a profile ({} failure(s))", failed);
@@ -509,18 +624,16 @@ public final class ProfileManager {
     }
 
 
-    /** Files a blank profile carries over instead of resetting: class overrides (data, not settings), and Auto Trap's file, whose switch is turned off. */
-    private static final Set<String> BLANK_KEEPS_LIVE = Set.of(
-            "killer560smod-classoverrides.json",
-            "killer560smod-autotrap.json",
-            // Where his HUD elements sit and how big they are: a layout, not a switch (HudConfig is left as it is).
-            "killer560smod-hud.json");
+    /** Where his HUD elements sit and how big they are: a layout, not a switch, so a blank profile carries it over. */
+    private static final String HUD_FILE = "killer560smod-hud.json";
 
-    /**
-     * "New Blank Profile": creates (without switching to) a profile in which every setting switch is OFF, see BlankProfile. The live
-     * configs in memory are not touched; their files are replaced, snapshotted as Save does, and put back. Client thread.
-     */
-    public static synchronized Result createBlankProfile(String rawName) {
+    /** "New Blank Profile": makes, without switching to it, a profile in which every setting switch is OFF. No live setting changes. Never
+     *  call it holding this class's lock: what goes into it is made on the game's thread, a piece per frame. */
+    public static Result blankProfile(String rawName) {
+        return writeBlankProfile(rawName, BlankProfile.build(piece -> Minecraft.getInstance().submit(piece).join()));
+    }
+
+    private static synchronized Result writeBlankProfile(String rawName, BlankProfile.Blank blank) {
         String base = rawName == null ? "" : sanitize(rawName);
         if (base.isEmpty()) {
             base = "Blank";
@@ -529,99 +642,38 @@ public final class ProfileManager {
         for (int n = 2; Files.exists(PROFILES_DIR.resolve(name)); n++) {
             name = base + " " + n;
         }
-        Minecraft client = Minecraft.getInstance();
-        if (client != null && !client.isSameThread()) {
-            return new Result(false, "§c[Profiles] A blank profile can only be made from the game thread.");
-        }
-        // Changes since the last poll go to the active profile, before anything here is touched.
-        syncActiveProfile();
-        Path backup;
-        java.util.Map<Path, Path> saved = new java.util.LinkedHashMap<>();
+        Path dir = PROFILES_DIR.resolve(name);
+        int off = blank.off();
         try {
-            backup = Files.createTempDirectory("killer560smod-blank-");
-            // Every setting file, not only a profile's own: the shared ones are saved over below too.
-            for (Path live : ModPaths.settingFiles()) {
-                Path copy = backup.resolve(live.getFileName().toString());
-                Files.copy(live, copy, StandardCopyOption.COPY_ATTRIBUTES);
-                saved.put(live, copy);
+            Files.createDirectories(dir);
+            for (java.util.Map.Entry<Path, String> e : blank.files().entrySet()) {
+                String fileName = e.getKey().getFileName().toString();
+                if (isProfileSettingFile(fileName)) {
+                    Files.writeString(dir.resolve(fileName), e.getValue(), StandardCharsets.UTF_8);
+                }
             }
+            Path hud = ModPaths.config(HUD_FILE);
+            if (Files.isRegularFile(hud)) {
+                retry(() -> Files.copy(hud, dir.resolve(HUD_FILE), StandardCopyOption.REPLACE_EXISTING));
+            }
+            for (java.util.Map.Entry<String, String> e : BlankProfile.EXTRA_SWITCHES.entrySet()) {
+                com.google.gson.JsonObject file = readJsonQuietly(ModPaths.config(e.getKey()));
+                if (file == null) file = new com.google.gson.JsonObject();
+                file.addProperty(e.getValue(), false);
+                Files.writeString(dir.resolve(e.getKey()),
+                        new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(file), StandardCharsets.UTF_8);
+                off++;
+            }
+            // The stamp without a data folder: it carries no presets, cringe lines or other data.
+            ProfileData.writeMeta(dir);
         } catch (IOException e) {
+            LOGGER.warn("[Profiles] blank profile failed", e);
+            deleteFolderQuietly(dir);
             return new Result(false, "§cFailed to make a blank profile: " + e.getMessage());
         }
-        Result result;
-        int off = 0;
-        try {
-            for (Path live : liveConfigFiles()) {
-                String fileName = live.getFileName().toString();
-                if (!SECRET_FIELDS.containsKey(fileName) && !BLANK_KEEPS_LIVE.contains(fileName)) {
-                    Files.deleteIfExists(live);
-                }
-            }
-            off = BlankProfile.switchEverythingOff();
-            result = saveCurrentAsProfile(name);
-            if (result.success()) {
-                Path dir = PROFILES_DIR.resolve(name);
-                for (java.util.Map.Entry<String, String> e : BlankProfile.EXTRA_SWITCHES.entrySet()) {
-                    com.google.gson.JsonObject file = readJsonQuietly(dir.resolve(e.getKey()));
-                    if (file == null) file = new com.google.gson.JsonObject();
-                    file.addProperty(e.getValue(), false);
-                    Files.writeString(dir.resolve(e.getKey()),
-                            new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(file), StandardCharsets.UTF_8);
-                    off++;
-                }
-                // Starts empty for the data too (no presets, no scoreboard image); shared content is not in it.
-                ProfileData.keepOnly(dir, Set.of());
-            }
-        } catch (Throwable t) {
-            LOGGER.warn("[Profiles] blank profile failed", t);
-            result = new Result(false, "§cFailed to make a blank profile: " + t.getMessage());
-        } finally {
-            for (Path live : ModPaths.settingFiles()) saved.putIfAbsent(live, null); // made by the blank values: goes again
-            boolean all = true;
-            for (java.util.Map.Entry<Path, Path> e : saved.entrySet()) all &= putBack(e.getKey(), e.getValue());
-            if (all) {
-                deleteFolderQuietly(backup);
-            } else {
-                LOGGER.error("[Profiles] not every setting is back after a blank profile; the backup is in {}", backup);
-                result = new Result(false, "§cAnother program had some of your settings open, so they were not put back. Backup: " + backup);
-            }
-        }
-        if (!result.success()) return result;
         LOGGER.info("[Profiles] Blank profile \"{}\": {} switch(es) off", name, off);
         return new Result(true, "§a[Profiles] Created blank profile \"" + name
                 + "\" (every setting off). Load it to use it.");
-    }
-
-    /** Makes a live setting file its backed-up copy again, or removes it when it has none. False when it could not. */
-    private static boolean putBack(Path live, Path copy) {
-        for (int tries = 9; ; tries--) {
-            try {
-                if (copy == null) {
-                    Files.deleteIfExists(live);
-                } else if (!Files.isRegularFile(live) || Files.mismatch(copy, live) != -1) {
-                    try {
-                        Files.copy(copy, live, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-                    } catch (IOException refused) {
-                        // Another program has it open: writing in place is not blocked, and that is how the blank values got there.
-                        Files.write(live, Files.readAllBytes(copy));
-                        Files.setLastModifiedTime(live, Files.getLastModifiedTime(copy));
-                    }
-                } else {
-                    try {
-                        // Same bytes: the old time too, or the auto-save takes the file for a change.
-                        Files.setLastModifiedTime(live, Files.getLastModifiedTime(copy));
-                    } catch (IOException ignored) {
-                    }
-                }
-                return true;
-            } catch (IOException e) {
-                if (tries == 0) {
-                    LOGGER.error("[Profiles] could not put {} back", live, e);
-                    return false;
-                }
-                java.util.concurrent.locks.LockSupport.parkNanos(50_000_000L); // another program holds a file for a moment only
-            }
-        }
     }
 
     /** Renames a saved profile: the folder is moved, the active marker and the auto-save follow, and a name another profile has is refused (capitals-only changes are allowed). */
@@ -654,7 +706,7 @@ public final class ProfileManager {
             }
             LOGGER.info("[Profiles] Renamed \"{}\" to \"{}\"{}", oldName, newName, wasActive ? " (active)" : "");
             // Profit recorded under the old name is this profile's: the trackers follow the rename (Per Mod Profile).
-            com.killer560.hub.gui.profit.ProfitScope.renameModProfile(oldName, newName);
+            runOnClientThread(() -> com.killer560.hub.gui.profit.ProfitScope.renameModProfile(oldName, newName));
             return new Result(true, "§a[Profiles] Renamed \"" + oldName + "\" to \"" + newName + "\".");
         } catch (IOException e) {
             return new Result(false, "§cFailed to rename profile: " + e.getMessage());
@@ -1107,7 +1159,9 @@ public final class ProfileManager {
         } catch (IOException e) {
             return new Result(false, "§cCould not take the binds: " + e.getMessage());
         }
-        if (active) runOnClientThread(ProfileManager::reloadAllConfigs);
+        if (active && com.killer560.hub.modules.Modules.installed("chatkeybinds")) {
+            runOnClientThread(() -> com.killer560.hub.commandkeybinds.CommandKeybindsConfig.load());
+        }
         return new Result(true, "§a[Profiles] Took " + count(held) + " command bind(s) into \"" + profile + "\".");
     }
 
@@ -1218,6 +1272,8 @@ public final class ProfileManager {
      * first poll. Secret fields are stripped as Save does. Runs under the class lock, so it never interleaves with applyProfile.
      */
     private static final long AUTO_SAVE_PERIOD_MS = 2000L;
+    /** How long closing the game waits for a Profiles page action that is still running. */
+    private static final long EXIT_WAIT_NS = 20_000_000_000L;
     /** Live setting-file names seen by the previous poll for the active profile; null right after a switch. */
     private static Set<String> lastLiveNames;
     /** The same for the active profile's data files (ProfileData); null right after a switch. */
@@ -1265,13 +1321,19 @@ public final class ProfileManager {
         });
         autoSaveExecutor.scheduleWithFixedDelay(ProfileManager::pollOnce,
                 AUTO_SAVE_PERIOD_MS, AUTO_SAVE_PERIOD_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-        // A change made in the last two seconds before quitting must still land.
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
-                .register(client -> syncActiveProfile());
+        // The Profiles page's last clicks finish, and a change made in the last two seconds before quitting must still land.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            finishPageWork(client);
+            syncActiveProfile();
+        });
+        // A crash skips that; the file work already running still ends, so no profile is left half written.
+        Runtime.getRuntime().addShutdownHook(new Thread(() ->
+                pageWork.completeOnTimeout(null, EXIT_WAIT_NS, java.util.concurrent.TimeUnit.NANOSECONDS).join(), "killer560smod-profiles-exit"));
     }
 
     private static void pollOnce() {
         try {
+            com.killer560.hub.shared.SharedWriter.drainSettings(60_000); // a copy made before the disk has a change keeps the old value
             syncActiveProfile();
             List<String> imported = importDroppedFiles();
             if (!imported.isEmpty()) {
@@ -1295,9 +1357,7 @@ public final class ProfileManager {
 
     /** Copies every live setting file newer than the active profile's copy into it. Safe to call from any thread. */
     public static synchronized void syncActiveProfile() {
-        // Waypoint Routes writes its files off the render thread: let a queued save reach the disk before copying.
-        com.killer560.hub.shared.SharedWriter.drain(3000);
-        com.killer560.hub.shared.SharedWriter.drain(2000);
+        com.killer560.hub.shared.SharedWriter.drainSettings(5000);
         String active = getActiveProfile();
         Path dir = active == null ? null : PROFILES_DIR.resolve(sanitize(active));
         if (dir == null || !Files.isDirectory(dir)) {

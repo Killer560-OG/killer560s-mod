@@ -65,7 +65,8 @@ public final class StorageOverlayConfig {
             if (dark != (cfg.theme != PanelTheme.LIGHT)) {
                 cfg.theme = migrated;
             }
-            cfg.followMenu = ConfigJson.getBool(obj, "followMenu", !obj.has("theme"));
+            // An old file that chose Light keeps it; its other value was only the default look.
+            cfg.followMenu = ConfigJson.getBool(obj, "followMenu", !obj.has("theme") && dark);
             cfg.scale = clampScale(ConfigJson.getFloat(obj, "scale", 1.0f));
             cfg.columns = clampColumns(ConfigJson.getInt(obj, "columns", 3));
             JsonObject names = ConfigJson.getObject(obj, "customNames");

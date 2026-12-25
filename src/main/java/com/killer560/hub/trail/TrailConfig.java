@@ -104,7 +104,7 @@ public final class TrailConfig {
             cfg.fadeOut = ConfigJson.getBool(obj, "fadeOut", cfg.fadeOut);
             cfg.showInFirstPerson = ConfigJson.getBool(obj, "showInFirstPerson", cfg.showInFirstPerson);
             try {
-                cfg.teleportMode = TeleportMode.parse(obj.has("teleportMode") ? obj.get("teleportMode").getAsString() : null,
+                cfg.teleportMode = TeleportMode.parse(ConfigJson.getString(obj, "teleportMode", null),
                         cfg.teleportMode);
             } catch (Exception ignored) {
             }
@@ -112,7 +112,7 @@ public final class TrailConfig {
             if (obj.has("style")) {
                 // Old file where the ribbon was this tab's Style: its ribbon settings move to the Ribbon Trail
                 // (Style Ribbon takes over the on/off). Saved without the style key, so this runs once.
-                boolean wasRibbon = "RIBBON".equals(obj.get("style").getAsString());
+                boolean wasRibbon = "RIBBON".equals(ConfigJson.getString(obj, "style", null));
                 RibbonTrailConfig.migrateFrom(obj, wasRibbon, cfg.enabled);
                 if (wasRibbon) {
                     cfg.enabled = false;

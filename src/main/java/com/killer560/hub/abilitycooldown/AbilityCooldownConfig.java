@@ -1,8 +1,6 @@
 package com.killer560.hub.abilitycooldown;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -29,7 +27,6 @@ import java.util.Map;
 public final class AbilityCooldownConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-abilitycooldown");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-abilitycooldown.json");
 
@@ -112,28 +109,23 @@ public final class AbilityCooldownConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject root = new JsonObject();
-            root.addProperty("enabled", enabled);
-            root.addProperty("dungeonOnly", dungeonOnly);
-            root.addProperty("textOnly", textOnly);
-            root.addProperty("showWhenReady", showWhenReady);
-            root.addProperty("colorByRemaining", colorByRemaining);
-            root.addProperty("maxLines", maxLines);
-            root.addProperty("dropGuard", dropGuard);
-            root.addProperty("soundDetection", soundDetection);
-            root.addProperty("actionBarDetection", actionBarDetection);
-            root.addProperty("clickWindowMs", clickWindowMs);
-            JsonObject abilities = new JsonObject();
-            for (ItemAbility a : ItemAbility.values()) {
-                abilities.addProperty(a.configKey(), isAbilityEnabled(a));
-            }
-            root.add("abilities", abilities);
-            Files.writeString(CONFIG_PATH, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[AbilityCooldown] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
+        JsonObject root = new JsonObject();
+        root.addProperty("enabled", enabled);
+        root.addProperty("dungeonOnly", dungeonOnly);
+        root.addProperty("textOnly", textOnly);
+        root.addProperty("showWhenReady", showWhenReady);
+        root.addProperty("colorByRemaining", colorByRemaining);
+        root.addProperty("maxLines", maxLines);
+        root.addProperty("dropGuard", dropGuard);
+        root.addProperty("soundDetection", soundDetection);
+        root.addProperty("actionBarDetection", actionBarDetection);
+        root.addProperty("clickWindowMs", clickWindowMs);
+        JsonObject abilities = new JsonObject();
+        for (ItemAbility a : ItemAbility.values()) {
+            abilities.addProperty(a.configKey(), isAbilityEnabled(a));
         }
+        root.add("abilities", abilities);
+        ConfigJson.write(CONFIG_PATH, root);
     }
 
     /** Skyblock-gated: an item-ability cooldown table is Skyblock-specific, so "Skyblock Only" turns it off

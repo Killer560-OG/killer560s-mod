@@ -332,7 +332,7 @@ public final class SimClassAbilities {
     }
 
     /** "Your Guided Sheep hit 2 enemies for 4 damage." - said when it hit anything, as Hypixel does. */
-    private static void hitLine(ServerPlayer sp, String what, double[] hit) {
+    static void hitLine(ServerPlayer sp, String what, double[] hit) {
         if (hit[0] < 1) return;
         int n = (int) hit[0];
         sp.sendSystemMessage(Component.literal("Your " + what + " hit " + n + (n == 1 ? " enemy" : " enemies") + " for "

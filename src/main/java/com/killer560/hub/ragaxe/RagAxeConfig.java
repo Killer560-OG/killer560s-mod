@@ -1,8 +1,6 @@
 package com.killer560.hub.ragaxe;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -22,7 +20,6 @@ import java.nio.file.Path;
 public final class RagAxeConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ragaxe");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-ragaxe.json");
     private static final Path OLD_PATH =
@@ -131,32 +128,27 @@ public final class RagAxeConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("castAlert", castAlert);
-            o.addProperty("cancelAlert", cancelAlert);
-            o.addProperty("strengthMessage", strengthMessage);
-            o.addProperty("announceStrength", announceStrength);
-            o.addProperty("channelTimer", channelTimer);
-            o.addProperty("buffTimer", buffTimer);
-            o.addProperty("cooldownTimer", cooldownTimer);
-            o.addProperty("endAlert", endAlert);
-            o.addProperty("readyAlert", readyAlert);
-            o.addProperty("promptText", promptText);
-            o.addProperty("promptTitle", promptTitle);
-            o.addProperty("skipTankHealer", skipTankHealer);
-            for (RagAxePrompt p : RagAxePrompt.values()) {
-                int i = p.ordinal();
-                o.addProperty("prompt_" + p.key + "_enabled", promptEnabled[i]);
-                o.addProperty("prompt_" + p.key + "_leadMs", promptLeadMs[i]);
-                o.addProperty("prompt_" + p.key + "_sound", promptSound[i]);
-            }
-            Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[RagAxe] Failed to save config", e);
+        JsonObject o = new JsonObject();
+        o.addProperty("enabled", enabled);
+        o.addProperty("castAlert", castAlert);
+        o.addProperty("cancelAlert", cancelAlert);
+        o.addProperty("strengthMessage", strengthMessage);
+        o.addProperty("announceStrength", announceStrength);
+        o.addProperty("channelTimer", channelTimer);
+        o.addProperty("buffTimer", buffTimer);
+        o.addProperty("cooldownTimer", cooldownTimer);
+        o.addProperty("endAlert", endAlert);
+        o.addProperty("readyAlert", readyAlert);
+        o.addProperty("promptText", promptText);
+        o.addProperty("promptTitle", promptTitle);
+        o.addProperty("skipTankHealer", skipTankHealer);
+        for (RagAxePrompt p : RagAxePrompt.values()) {
+            int i = p.ordinal();
+            o.addProperty("prompt_" + p.key + "_enabled", promptEnabled[i]);
+            o.addProperty("prompt_" + p.key + "_leadMs", promptLeadMs[i]);
+            o.addProperty("prompt_" + p.key + "_sound", promptSound[i]);
         }
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
 

@@ -1,5 +1,7 @@
 package com.killer560.hub.windowlayout;
 
+import static com.killer560.hub.util.ConfigJson.getBool;
+import static com.killer560.hub.util.ConfigJson.getInt;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.ConfigJson;
 import com.google.gson.JsonObject;
@@ -91,12 +93,8 @@ public final class WindowLayoutConfig {
         ConfigJson.write(CONFIG_PATH, o);
     }
 
-    private static int getInt(JsonObject o, String key, int def) { return o.has(key) ? o.get(key).getAsInt() : def; }
-
-    private static boolean getBool(JsonObject o, String key, boolean def) { return o.has(key) ? o.get(key).getAsBoolean() : def; }
-
     private static String getString(JsonObject o, String key) {
-        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
+        return ConfigJson.getString(o, key, "");
     }
 
     private static int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }

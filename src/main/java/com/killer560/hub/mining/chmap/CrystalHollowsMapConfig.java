@@ -1,8 +1,6 @@
 package com.killer560.hub.mining.chmap;
 
 import com.killer560.hub.util.ModPaths;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,7 +23,6 @@ import java.util.List;
 public final class CrystalHollowsMapConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-chmap");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-chmap.json");
 
@@ -103,32 +100,27 @@ public final class CrystalHollowsMapConfig {
 
     public void save() {
         version++;
-        try {
-            JsonObject obj = new JsonObject();
-            obj.addProperty("enabled", enabled);
-            obj.addProperty("shareWaypoints", shareWaypoints);
-            obj.addProperty("receiveWaypoints", receiveWaypoints);
-            obj.addProperty("showBorders", showBorders);
-            obj.addProperty("showStructureWaypoints", showStructureWaypoints);
-            obj.addProperty("hudNameSize", hudNameSize);
-            obj.addProperty("showZones", showZones);
-            obj.addProperty("hudNames", hudNames);
-            JsonArray arr = new JsonArray();
-            for (CrystalHollowsWaypoint w : waypoints) {
-                JsonObject o = new JsonObject();
-                o.addProperty("name", w.name);
-                o.addProperty("x", w.x);
-                o.addProperty("y", w.y);
-                o.addProperty("z", w.z);
-                o.addProperty("color", w.color);
-                arr.add(o);
-            }
-            obj.add("waypoints", arr);
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("Couldn't save {}", CONFIG_PATH, e);
+        JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
+        obj.addProperty("shareWaypoints", shareWaypoints);
+        obj.addProperty("receiveWaypoints", receiveWaypoints);
+        obj.addProperty("showBorders", showBorders);
+        obj.addProperty("showStructureWaypoints", showStructureWaypoints);
+        obj.addProperty("hudNameSize", hudNameSize);
+        obj.addProperty("showZones", showZones);
+        obj.addProperty("hudNames", hudNames);
+        JsonArray arr = new JsonArray();
+        for (CrystalHollowsWaypoint w : waypoints) {
+            JsonObject o = new JsonObject();
+            o.addProperty("name", w.name);
+            o.addProperty("x", w.x);
+            o.addProperty("y", w.y);
+            o.addProperty("z", w.z);
+            o.addProperty("color", w.color);
+            arr.add(o);
         }
+        obj.add("waypoints", arr);
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isEnabledRaw() {

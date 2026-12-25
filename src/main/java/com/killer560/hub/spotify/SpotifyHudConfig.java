@@ -1,7 +1,5 @@
 package com.killer560.hub.spotify;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -16,7 +14,6 @@ import java.nio.file.Path;
  */
 public final class SpotifyHudConfig {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-spotifyhud.json");
 
     private static volatile SpotifyHudConfig instance;
@@ -97,24 +94,19 @@ public final class SpotifyHudConfig {
     }
 
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            JsonObject obj = new JsonObject();
-            obj.addProperty("hudEnabled", hudEnabled);
-            obj.addProperty("showLyrics", showLyrics);
-            obj.addProperty("wordHighlight", wordHighlight);
-            obj.addProperty("hideWhenPaused", hideWhenPaused);
-            obj.addProperty("smoothScroll", smoothScroll);
-            obj.addProperty("hideLyricsInDungeons", hideLyricsInDungeons);
-            obj.addProperty("wordTimedLyrics", wordTimedLyrics);
-            obj.addProperty("videoCaptions", videoCaptions);
-            obj.addProperty("alwaysShowControls", alwaysShowControls);
-            obj.addProperty("displayCensor", displayCensor.name());
-            obj.addProperty("musicSource", musicSource.name());
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            SpotifyLyricsFeature.LOGGER.warn("Could not save Spotify HUD config: {}", e.getMessage());
-        }
+        JsonObject obj = new JsonObject();
+        obj.addProperty("hudEnabled", hudEnabled);
+        obj.addProperty("showLyrics", showLyrics);
+        obj.addProperty("wordHighlight", wordHighlight);
+        obj.addProperty("hideWhenPaused", hideWhenPaused);
+        obj.addProperty("smoothScroll", smoothScroll);
+        obj.addProperty("hideLyricsInDungeons", hideLyricsInDungeons);
+        obj.addProperty("wordTimedLyrics", wordTimedLyrics);
+        obj.addProperty("videoCaptions", videoCaptions);
+        obj.addProperty("alwaysShowControls", alwaysShowControls);
+        obj.addProperty("displayCensor", displayCensor.name());
+        obj.addProperty("musicSource", musicSource.name());
+        ConfigJson.write(CONFIG_PATH, obj);
     }
 
     public boolean isHudEnabled() { return hudEnabled; }

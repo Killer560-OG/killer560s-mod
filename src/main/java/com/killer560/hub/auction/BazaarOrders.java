@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.pathfinding.ProfileTracker;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.client.Minecraft;
@@ -191,7 +192,7 @@ public final class BazaarOrders {
                         orders.add(o);
                     }
                 }
-                BY_PROFILE.put(e.getKey(), new Snapshot(e.getKey(), p.get("seenAtMs").getAsLong(), List.copyOf(orders)));
+                BY_PROFILE.put(e.getKey(), new Snapshot(e.getKey(), com.killer560.hub.util.ConfigJson.getLong(p, "seenAtMs", 0L), List.copyOf(orders)));
             } catch (Exception ex) {
                 // Kept exactly as stored and written back by every save, until the menu is read on that profile.
                 UNREADABLE.put(e.getKey(), e.getValue());
@@ -208,28 +209,23 @@ public final class BazaarOrders {
     }
 
     private static void save() {
-        try {
-            JsonObject root = new JsonObject();
-            JsonObject profiles = new JsonObject();
-            for (Map.Entry<String, JsonElement> e : UNREADABLE.entrySet()) {
-                if (!BY_PROFILE.containsKey(e.getKey())) {
-                    profiles.add(e.getKey(), e.getValue());
-                }
+        JsonObject root = new JsonObject();
+        JsonObject profiles = new JsonObject();
+        for (Map.Entry<String, JsonElement> e : UNREADABLE.entrySet()) {
+            if (!BY_PROFILE.containsKey(e.getKey())) {
+                profiles.add(e.getKey(), e.getValue());
             }
-            for (Snapshot s : BY_PROFILE.values()) {
-                JsonObject p = new JsonObject();
-                p.addProperty("seenAtMs", s.seenAtMs());
-                JsonArray arr = new JsonArray();
-                s.orders().forEach(o -> arr.add(toJson(o)));
-                p.add("orders", arr);
-                profiles.add(s.profile(), p);
-            }
-            root.add("profiles", profiles);
-            Files.createDirectories(PATH.getParent());
-            Files.writeString(PATH, root.toString(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[Bazaar] could not save orders", e);
         }
+        for (Snapshot s : BY_PROFILE.values()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("seenAtMs", s.seenAtMs());
+            JsonArray arr = new JsonArray();
+            s.orders().forEach(o -> arr.add(toJson(o)));
+            p.add("orders", arr);
+            profiles.add(s.profile(), p);
+        }
+        root.add("profiles", profiles);
+        ConfigJson.write(PATH, root.toString());
     }
 
     private static JsonObject toJson(BazaarOrderParser.Order o) {

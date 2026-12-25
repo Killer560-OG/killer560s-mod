@@ -50,7 +50,7 @@ public final class AutoPuzzlesFeature {
     static final String CHAT = "AutoPuzzles";
 
     private static final String QUIZ_ROOM = "Quiz";
-    private static final String WEIRDOS_ROOM = "Three Weirdos";
+    static final String WEIRDOS_ROOM = "Three Weirdos";
 
     // The reference Quiz: player.eyePosition.distanceToSqr(answerPos.vec3) > 36 -> skip.
     /** Measured block reach, squared - was 36.0 (6.0 blocks) to the center. */
