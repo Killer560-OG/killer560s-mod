@@ -384,12 +384,9 @@ public final class AutoSecretFeature {
         doorRevives = 0;
         predictedTried.clear();
         predictedGap = -1;
-        noPathFrom = null;
         noWayOver();
         lastArrival = null;
-        recoverFrom = null;
         AutoClearFeature.clearStands();
-        noPathTargets.clear();
         iceFillTried = false;
         iceFillYielded = false;
         QuizPlan.reset();
@@ -838,7 +835,7 @@ public final class AutoSecretFeature {
                     shutInOver();
                 }
                 // What still finds no way from here goes straight to the next block to open, not back to the warp first.
-                recoverFrom = client.player.blockPosition();
+                deadBlocks.add(client.player.blockPosition());
                 setPhase(w == PocketBreakOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
                 // Nothing here to open: still the settle of the trip that found no way, which a block change ends early.
                 settleNoWay = w == PocketBreakOut.DONE_FAILED && noWayAt != null;
@@ -1918,7 +1915,7 @@ public final class AutoSecretFeature {
         target = r.name();
         targetRoomId = r.room();
         status = "Clearing " + r.name() + " (Quiz gap)";
-        arrived(Trip.CLEAR);
+        clearFromHere();
         return true;
     }
 
@@ -2848,7 +2845,7 @@ public final class AutoSecretFeature {
         targetRoomId = r.room();
         status = "Clearing " + r.name();
         note(ModChat.text("Clearing "), ModChat.value(r.name()));
-        arrived(Trip.CLEAR);
+        clearFromHere();
         return true;
     }
 
@@ -3947,7 +3944,7 @@ public final class AutoSecretFeature {
                 doorRevives, MAX_DOOR_REVIVES);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && WalkOut.begin(mc)) {
-            recoverFrom = mc.player.blockPosition();
+            deadBlocks.add(mc.player.blockPosition());
             beginTravel(Trip.RECOVER);
         } else {
             setPhase(Phase.SETTLE);
@@ -4129,20 +4126,30 @@ public final class AutoSecretFeature {
         // (mobspots-1202). One with no open way stays a map trip, which fails and picks on; Auto Clear would wait at the door.
         Integer away = dist.get(r.room());
         clearFromAfar = null;
-        if (layout.currentRoom() == r.room() || !AutoClearFeature.princeGoing(r.name())
-                && (keyRoomOnTheWay(layout, r.room()) || away != null && away <= 1)) {
-            arrived(Trip.CLEAR);
-            return;
-        }
         // A tomb step goes by the map trip: from afar Auto Clear only answers that a cleared room is cleared.
-        if (away != null && !AutoClearFeature.princeGoing(r.name()) && AutoClearFeature.hasSpawnSpots(layout, r.room())) {
-            // Not arrived(): he is nowhere yet, so this room's failed trips and the last arrival stand.
-            clearFromAfar = r.name();
-            trip = Trip.CLEAR;
-            handToAutoClear();
+        if (layout.currentRoom() == r.room() || !AutoClearFeature.princeGoing(r.name())
+                && (keyRoomOnTheWay(layout, r.room()) || away != null && away <= 1)
+                || away != null && !AutoClearFeature.princeGoing(r.name())
+                && AutoClearFeature.hasSpawnSpots(layout, r.room())) {
+            clearFromHere();
             return;
         }
         pathToRoom(layout, r, Trip.CLEAR);
+    }
+
+    /**
+     * Hands {@link #target} to Auto Clear with nothing travelled yet. Not {@link #arrived}: he is nowhere new, so what
+     * failed from this block stands until the clear gets done.
+     */
+    private static void clearFromHere() {
+        Minecraft mc = Minecraft.getInstance();
+        noWayOver();
+        if (mc.player != null) {
+            lastArrival = mc.player.blockPosition();
+        }
+        clearFromAfar = target;
+        trip = Trip.CLEAR;
+        handToAutoClear();
     }
 
     /**
@@ -4309,7 +4316,11 @@ public final class AutoSecretFeature {
                     ModChat.dim(handOff ? " - Auto Clear clears it" : ""));
             Trip t = handOff ? Trip.CLEAR : Trip.FINAL;
             if (layout.currentRoom() == r.room() || handOff && keyRoomOnTheWay(layout, r.room())) {
-                arrived(t);
+                if (handOff) {
+                    clearFromHere();
+                } else {
+                    arrived(t);
+                }
                 return;
             }
             if (pathToRoom(layout, r, t)) {
@@ -5378,14 +5389,14 @@ public final class AutoSecretFeature {
     }
 
     private static final String NO_PATH = "no etherwarp path";
-    /** The block he stood on when trips failed for want of a warp chain, and the targets that failed from it. */
+    /** The last block a trip found no warp chain out of, and the targets that failed that way since he got anywhere. */
     private static BlockPos noPathFrom;
     private static final Set<String> noPathTargets = new HashSet<>();
-    /** Targets kept for later (not left out) after failing from {@link #noPathFrom}; a stand that exhausts it leaves them out. */
+    /** Targets kept for later (not left out) after failing with no path; a pocket that exhausts it leaves them out. */
     private static int noPathDefers;
     private static final int MAX_NO_PATH_DEFERS = 8;
 
-    /** A trip to {@code key} already found no warp chain from the block he still stands on (see {@link #tripFailed}). */
+    /** He stands where the last no-path trip began, and {@code key} failed that way too (see {@link #tripFailed}). */
     static boolean noPathFromHere(String key) {
         Minecraft mc = Minecraft.getInstance();
         return noPathFrom != null && mc.player != null && noPathFrom.equals(mc.player.blockPosition())
@@ -5394,8 +5405,8 @@ public final class AutoSecretFeature {
 
     /** Where the last trip that got somewhere ended: the way back out of a spot with no warp chain (acquizlate2-1123). */
     private static BlockPos lastArrival;
-    /** The no-chain block a recovery trip was already sent from (one try per block). */
-    private static BlockPos recoverFrom;
+    /** Blocks no warp chain led out of since he last got anywhere: never backed onto, each recovered from once. */
+    private static final Set<BlockPos> deadBlocks = new HashSet<>();
 
     /**
      * A trip that did not get there. When it found no warp chain out of the block he stands on (a clear's last hop can
@@ -5442,25 +5453,30 @@ public final class AutoSecretFeature {
         }
         // The walk and the warp back did not lead out: a sealed pocket is opened with the breaker or a Superboom. So it is
         // when the warp onto the stand to open it from failed, or was answered too late: never back away from there.
-        boolean again = mc.player.blockPosition().equals(recoverFrom);
+        BlockPos at = mc.player.blockPosition();
+        boolean again = !deadBlocks.add(at);
         if ((again || PocketBreakOut.moveTo() != null) && breakOut(mc) || again) {
             return;
         }
         // Back one warp to where Auto Clear's last trip left from (it got in that way), else to where the last trip ended.
-        BlockPos at = mc.player.blockPosition();
         BlockPos back = AutoClearFeature.standAwayFrom(at);
-        if (back == null && lastArrival != null && lastArrival.distSqr(at) > 4) {
+        if (back != null && deadBlocks.contains(back)) {
+            // Both blocks lead nowhere (a pocket warps lead into): going back only swaps between them, so dig out now.
+            if (breakOut(mc)) {
+                return;
+            }
+            back = null;
+        }
+        if (back == null && lastArrival != null && lastArrival.distSqr(at) > 4 && !deadBlocks.contains(lastArrival)) {
             back = lastArrival;
         }
         if (WalkOut.begin(mc)) {
-            recoverFrom = at;
             beginTravel(Trip.RECOVER);
         } else if (back != null) {
-            recoverFrom = at;
             LOGGER.info("[AutoSecret] no warp chain out of {} - going back to {} first", at, back);
             recoverTo(back, false);
-        } else if (breakOut(mc)) {
-            recoverFrom = at;
+        } else {
+            breakOut(mc);
         }
     }
 
@@ -5519,7 +5535,6 @@ public final class AutoSecretFeature {
         noWayHits = hits;
         noWayLeaveWait = false;
         forgetNoWay();
-        recoverFrom = null;
         LOGGER.info("[AutoSecret] no way out of {} a moment ago, and {} - planning again now ({} tick(s) into the settle,"
                 + " early retry {}/{})", noWayAt.toShortString(), changed ? "a block near him changed"
                 : "the last-node wait is over", phaseTicks, noWayRetries, MAX_NO_WAY_RETRIES);
@@ -5533,14 +5548,21 @@ public final class AutoSecretFeature {
     private static void shutInOver() {
         shutIn.clear();
         shutInLeft.clear();
+        forgetDeadBlocks();
+        noPathDefers = 0;
+    }
+
+    private static void forgetDeadBlocks() {
+        deadBlocks.clear();
+        noPathFrom = null;
+        noPathTargets.clear();
     }
 
     /** The world around him changed: what found no way out of it before says nothing any more. */
     private static void forgetNoWay() {
         noWayTargets.forEach(tripFailures::remove);
         noWayTargets.clear();
-        noPathFrom = null;
-        noPathTargets.clear();
+        forgetDeadBlocks();
     }
 
     /**
@@ -5590,7 +5612,10 @@ public final class AutoSecretFeature {
         if (trip == Trip.KEY && keyTarget != null) {
             keyMissed();
         }
-        if (trip == Trip.WALK_NODE) {
+        // A go-back that found no way from here keeps its room: the block may be at fault, not the room.
+        boolean goingBack = (trip == Trip.WALK_NODE || trip == Trip.START_NODE || trip == Trip.FETCH)
+                && revisited.contains(target) && NO_PATH.equals(why) && !goalSealed(why);
+        if (trip == Trip.WALK_NODE && !goingBack) {
             secreted.add(target);   // the route is left where its walk began, as before the warp was tried
             LOGGER.info("[AutoSecret] route {}: the warp onto its next node failed ({}) - moving on", target, why);
             setPhase(Phase.SETTLE);
@@ -5603,17 +5628,14 @@ public final class AutoSecretFeature {
             // The planner found no warp chain out of the spot he stands on: from here every retry of it fails the same way
             // (his 11-22 F7, 20:09:25-33: Hall three times in 2 s, then New Trap, Three Weirdos - all from one block in
             // Dome). The Autopilot plans around it until he stands somewhere else (Autopilot.candidates).
-            BlockPos at = mc.player.blockPosition();
-            if (!at.equals(noPathFrom)) {
-                noPathFrom = at;
-                noPathTargets.clear();
-                noPathDefers = 0;
-            }
+            noPathFrom = mc.player.blockPosition();
             repeat = !noPathTargets.add(target);
         }
         // Standing in a pocket nothing warps out of (banners-pocket-1202) is not the target's fault: the recovery below digs
         // or walks him out first, and only a pocket it can no longer open counts against the room.
-        boolean pocket = counted && NO_PATH.equals(why) && !goalSealed(why) && mc.player != null && mc.player.onGround()
+        // The same target failing from a second block counts: otherwise two dead blocks never add up to a failure.
+        boolean elsewhere = repeat && deadBlocks.stream().anyMatch(b -> !b.equals(mc.player.blockPosition()));
+        boolean pocket = !elsewhere && counted && NO_PATH.equals(why) && !goalSealed(why) && mc.player != null && mc.player.onGround()
                 && !standEscapable(mc) && PocketBreakOut.canTry(mc.player);
         boolean noChain = counted && target != null && NO_PATH.equals(why) && !goalSealed(why);
         if (noChain) {
@@ -5655,6 +5677,10 @@ public final class AutoSecretFeature {
             if (noChain && left) {
                 shutInLeft.add(target);
             }
+        } else if (goingBack) {
+            revisited.remove(target);   // as before it was sent: offered again once he is out
+            sweptAgain.remove(target);
+            secreted.add(target);
         } else if (trip == Trip.ICE_FILL) {
             iceFillTried = false;
         } else if (trip == Trip.PUZZLE && target != null) {
@@ -6069,6 +6095,10 @@ public final class AutoSecretFeature {
                 if (room.equals(clearFromAfar)) {   // what arrived() does for a map trip that got there
                     clearFromAfar = null;
                     noWayOver();
+                    net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+                    if (p == null || !deadBlocks.contains(p.blockPosition())) {   // a room already clear moves nobody
+                        shutInOver();
+                    }
                     tripFailures.remove(room);
                 }
                 // Auto Clear ended on the map's own clear: nothing to settle (the 10-tick SETTLE before 2026-10-20 was

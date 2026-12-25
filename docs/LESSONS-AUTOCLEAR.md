@@ -366,6 +366,10 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   2 s from one Dome block and skipped for the run, while Museum's trip from there worked. The Autopilot now leaves such
   targets out while he stands on that block (`AutoSecretFeature.noPathFromHere`, kept when nothing else is left). A failed
   trip logs `[Autopilot] trip failed: ...`, never `done`. Testkit 1123-sim-ap-nopath-hold.
+- (ac-pocketloop-1224) A pocket warps lead into and none out of has more than one block, so a "no way" memory of the last
+  block only ping-ponged between two (949 times each way). Every dead block since the last real arrival is kept
+  (`deadBlocks`), never backed onto (dig out instead), failed targets add up across them, and a go-back room is not dropped
+  for it. A recovery landing is not a real arrival. Testkit 1224-sim-pocket-two, -notool.
 - A finished pilot puzzle went through a 10-tick SETTLE; it goes to DECIDE now.
 - Kept, with cause: DOOR to open 20 t (blood 42 t) is the server's open delay (sim `SimDoors.OPEN_DELAY_TICKS`); QUIZ 100 t
   is Oruo's cooldowns; SETTLE after a failed START_NODE or CLEAR is the backoff; long ROUTE stands were his own keys or a

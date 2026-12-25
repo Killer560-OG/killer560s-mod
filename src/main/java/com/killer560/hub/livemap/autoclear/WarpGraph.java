@@ -2123,7 +2123,7 @@ public final class WarpGraph {
             return -1;
         }
         int u = find(EtherSearch.pack(bx, by, bz));
-        return u >= 0 && eTo[u] != null ? u : -1;
+        return u >= 0 && eTo[u] != null && eTo[u].length > 0 ? u : -1;   // no edges: aim from where he stands
     }
 
     private List<EtherSearch.Hop> planOnce(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal,
@@ -2185,7 +2185,7 @@ public final class WarpGraph {
 
     /** Whether every landing the click's first warp reaches was visited by the finished warm-up pass, so every node reachable from them has its edges and the fields are exact for them. */
     private boolean startCovered() {
-        if (!fieldsReady() || startN < 0) {
+        if (!fieldsReady() || startN <= 0) {
             return false;
         }
         for (int k = 0; k < startN; k++) {

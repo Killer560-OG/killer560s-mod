@@ -4429,6 +4429,9 @@ public final class AutoClearFeature {
     private static int midasBooms = 0;
     /** Etherwarp trips and ticks spent on the tomb or altar in hand: both capped, so no step can repeat with no progress. */
     private static int tombTicks = 0;
+    /** {@link ClearExecutor#failSeq} at the last tomb trip, and the locked doors while the tomb is left as shut off (null: not). */
+    private static int tombFailSeq;
+    private static java.util.BitSet tombShut;
     /** The blocks those trips went to: one that failed, or gave no face to tap, is not gone to again. */
     private static final Set<BlockPos> tombTrips = new HashSet<>();
     private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600;
@@ -4647,6 +4650,7 @@ public final class AutoClearFeature {
                 return true;
             }
             tombTrips.add(spot);
+            tombFailSeq = ClearExecutor.failSeq();
             action = "etherwarp to " + what;
             startTrip(client, player, () -> {
                 ClearExecutor.etherPath(spot, null);
@@ -4875,6 +4879,7 @@ public final class AutoClearFeature {
         princeSeen = false;
         midasBooms = 0;
         tombTrips.clear();
+        tombShut = null;
         tombTicks = 0;
         midasWait = -1;
         if (!princeNeeded()) {
@@ -4937,6 +4942,14 @@ public final class AutoClearFeature {
         return n;
     }
 
+    private static java.util.BitSet lockedDoors(DungeonLayout layout) {
+        java.util.BitSet locked = new java.util.BitSet();
+        for (int i = 0; i < DungeonLayout.GRID * DungeonLayout.GRID; i++) {
+            locked.set(i, layout.isLocked(i));
+        }
+        return locked;
+    }
+
     /**
      * With no starred mob left in the room: Superboom the prince's tomb, then wait for its prince to appear; once it does
      * ({@link #starredAndPrince}) the ordinary clear kills it.
@@ -4987,6 +5000,20 @@ public final class AutoClearFeature {
                             + " tick(s) after Superboom " + midasBooms : ", not by Auto Clear");
             midasWait = -1;
             return true;
+        }
+        // A tomb behind a locked door is searched for once per state of the doors, then left until one changes.
+        if (!tombTrips.isEmpty() && ClearExecutor.failSeq() != tombFailSeq
+                && "every door on the way reads as locked".equals(ClearExecutor.lastFailReason())) {
+            tombShut = lockedDoors(layout);
+            tombTrips.clear();
+            tombTicks = 0;
+            LOGGER.info("[AutoClear] Prince: its tomb is behind a locked door - not searched again until a door changes");
+        }
+        if (tombShut != null) {
+            if (tombShut.equals(lockedDoors(layout))) {
+                return false;
+            }
+            tombShut = null;
         }
         return tombBoom(client, player, "the prince's tomb", "the tomb", "Prince", why -> {
             LOGGER.info("[AutoClear] Prince: {} - leaving it", why);

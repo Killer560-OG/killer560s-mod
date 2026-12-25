@@ -28,7 +28,9 @@
      "Custom Commands: /f7, /m7 and the other floor and Kuudra commands work right after you switch profiles, instead of only after the next server change.",
      "Automatic etherwarps are no longer ignored by Hypixel when you were last looking at an NPC, such as after the Three Weirdos chest or next to Mort.",
      "Auto Quiz: when it does not know the answer it now guesses one, never guesses again one Oruo called wrong, and remembers a guess he calls right.",
-     "Auto Clear and the Autopilot no longer stop a Blood Rush while a key is there: a key trip that ends short stands somewhere else on the next try, and a key seen lying is still fetched after it has left view."
+     "Auto Clear and the Autopilot no longer stop a Blood Rush while a key is there: a key trip that ends short stands somewhere else on the next try, and a key seen lying is still fetched after it has left view.",
+     "Dungeon Autopilot no longer warps back and forth for ever between two blocks of a pocket it cannot warp out of: it digs its way out.",
+     "Auto Clear leaves a prince tomb behind a locked door until a door opens instead of searching for it again, and a warp search that saw no first landing is no longer taken to mean there is no way."
     ]
    }
   ]
