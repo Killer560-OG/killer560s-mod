@@ -67,6 +67,9 @@ public final class QuizSolverFeature {
 
     private static String letterOf(int index) { return index == 0 ? "a" : index == 1 ? "b" : index == 2 ? "c" : "?"; }
 
+    /** Auto Quiz is on; set by the Auto Puzzles module, which a picked jar may leave out. */
+    public static volatile java.util.function.BooleanSupplier autoQuiz = () -> false;
+
     private QuizSolverFeature() {
     }
 
@@ -229,7 +232,7 @@ public final class QuizSolverFeature {
         });
     }
 
-    /** True when all three options are shown and none matches a known answer: the player answers this one. */
+    /** True when all three options are shown, none matches a known answer and Auto Quiz is off: the player answers this one. */
     public static boolean noKnownAnswer() { return noAnswer; }
 
     private static void onTick() {
@@ -371,10 +374,11 @@ public final class QuizSolverFeature {
                 && !java.util.Arrays.asList(optionText).contains(LEARNED_ALPHA.get(question)));
     }
 
-    /** The options are in: leaves the one right option marked, or says that none is known. */
+    /** The options are in: leaves the one right option marked, or guesses one for Auto Quiz, or says that none is known. */
     private static void settle(boolean alpha, QuizFacts facts) {
+        List<String> can = java.util.Arrays.stream(optionText).filter(java.util.Objects::nonNull).toList();
         if (facts != null && question != null && !question.equals(YEAR) && optionText[0] != null && optionText[1] != null) {
-            List<String> can = facts.narrow(question, List.of(optionText));
+            can = facts.narrow(question, List.of(optionText));
             if (can.size() == 1) triviaAnswers = can;
             for (int i = 0; i < options.length; i++) {
                 options[i].correct = triviaAnswers != null && triviaAnswers.contains(optionText[i]) && can.contains(optionText[i]);
@@ -390,11 +394,30 @@ public final class QuizSolverFeature {
             marked++;
             index = i;
         }
+        boolean guessed = false;
+        if (autoQuiz.getAsBoolean()) {
+            // Auto Quiz presses something: a marked option before an unmarked one, never one Oruo called wrong while another is left.
+            List<String> ours = new java.util.ArrayList<>();
+            for (int i = 0; i < options.length; i++) if (options[i].correct) ours.add(optionText[i]);
+            List<String> open = facts == null || question == null ? can : facts.unmissed(question, can);
+            if (marked != 1 || !open.contains(optionText[index])) {
+                List<String> pool = ours.stream().filter(open::contains).toList();
+                String pick = (pool.isEmpty() ? open : pool).getFirst();
+                for (int i = 0; i < options.length; i++) options[i].correct = false;
+                index = java.util.Arrays.asList(optionText).indexOf(pick);
+                options[index].correct = true;
+                if (triviaAnswers == null || !triviaAnswers.contains(pick)) triviaAnswers = List.of(pick);
+                marked = 1;
+                unproved = guessed = true;
+                com.killer560.hub.util.ModChat.log("Quiz Solver", com.killer560.hub.util.ModChat.text("Guessing "),
+                        com.killer560.hub.util.ModChat.value(letterOf(index)), com.killer560.hub.util.ModChat.dim(" for \"" + question + "\"."));
+            }
+        }
         if (marked == 1) {
             BlockPos pillar = options[index].blockPos;
-            LOGGER.info("[QuizSolver] solution: option {} \"{}\" is {} - pillar {}", letterOf(index), optionText[index], unproved ? "likely" : "correct",
+            LOGGER.info("[QuizSolver] solution: option {} \"{}\" is {} - pillar {}", letterOf(index), optionText[index], guessed ? "a guess" : unproved ? "likely" : "correct",
                     pillar == null ? "not placed yet (not in the Quiz room / clay unknown)" : pillar.toShortString());
-            if (unproved) {
+            if (unproved && !guessed) {
                 com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.value(letterOf(index)),
                         com.killer560.hub.util.ModChat.text(" is likely, but not proved "),
                         com.killer560.hub.util.ModChat.dim(alpha ? "on alpha yet." : "since the last SkyBlock update."));

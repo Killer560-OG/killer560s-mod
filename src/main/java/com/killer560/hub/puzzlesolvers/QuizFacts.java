@@ -28,6 +28,8 @@ final class QuizFacts {
     private final Map<String, Set<String>> left = new LinkedHashMap<>();
     /** Question to the options called wrong, for a question with several right answers (Which of these ...). */
     private final Map<String, Set<String>> wrong = new LinkedHashMap<>();
+    /** Question to every option he called wrong, kept past an update and alpha's day: a guess takes another one. */
+    private final Map<String, Set<String>> missed = new LinkedHashMap<>();
 
     private QuizFacts(String server) {
         this.server = server;
@@ -66,13 +68,24 @@ final class QuizFacts {
         return can;
     }
 
+    /** The options a guess picks from: those never called wrong, or all of them when each was (so those calls are out of date). */
+    List<String> unmissed(String question, List<String> options) {
+        Set<String> called = missed.getOrDefault(question, Set.of());
+        List<String> open = options.stream().filter(o -> !called.contains(o)).toList();
+        return open.isEmpty() ? options : open;
+    }
+
     void right(String question, String answer) {
+        if (missed.containsKey(question)) missed.get(question).remove(answer);
         if (oneAnswer(question)) keep(left, question, List.of(answer));
         else if (wrong.containsKey(question)) wrong.get(question).remove(answer);
     }
 
     /** @param offered the three options it was one of */
     void wrong(String question, String answer, List<String> offered) {
+        Set<String> called = new LinkedHashSet<>(missed.getOrDefault(question, Set.of()));
+        called.add(answer);
+        keep(missed, question, called);
         Set<String> texts = (oneAnswer(question) ? left : wrong).computeIfAbsent(question, k -> new LinkedHashSet<>());
         if (!oneAnswer(question)) {
             texts.add(answer);
@@ -95,6 +108,7 @@ final class QuizFacts {
         out.append("#since\t").append(server).append('\t').append(since).append('\n');
         left.forEach((q, a) -> line(out, "#left\t", q, a));
         wrong.forEach((q, a) -> line(out, "#wrong\t", q, a));
+        missed.forEach((q, a) -> line(out, "#missed\t", q, a));
     }
 
     private void line(StringBuilder out, String tag, String question, Set<String> texts) {
@@ -104,10 +118,11 @@ final class QuizFacts {
     /** Takes one line of {@link #write}; false for any other line. */
     static boolean read(String line) {
         String[] f = line.split("\t");
-        if (f.length < 3 || !f[0].equals("#since") && !f[0].equals("#left") && !f[0].equals("#wrong")) return false;
+        if (f.length < 3 || !f[0].equals("#since") && !f[0].equals("#left") && !f[0].equals("#wrong")
+                && !f[0].equals("#missed")) return false;
         QuizFacts facts = of("alpha".equals(f[1]));
         if (f[0].equals("#since")) facts.since = f[2];
-        else keep(f[0].equals("#left") ? facts.left : facts.wrong, f[2], Arrays.asList(f).subList(3, f.length));
+        else keep(f[0].equals("#left") ? facts.left : f[0].equals("#wrong") ? facts.wrong : facts.missed, f[2], Arrays.asList(f).subList(3, f.length));
         return true;
     }
 }

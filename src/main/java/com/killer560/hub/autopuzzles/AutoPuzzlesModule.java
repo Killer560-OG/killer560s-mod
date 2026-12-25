@@ -26,6 +26,7 @@ public final class AutoPuzzlesModule implements ModModule {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoPuzzlesTab::new);
         }
+        com.killer560.hub.puzzlesolvers.QuizSolverFeature.autoQuiz = () -> AutoPuzzlesConfig.getInstance().isAutoQuizEnabled();
         AutoPuzzlesFeature.register();
     }
 }

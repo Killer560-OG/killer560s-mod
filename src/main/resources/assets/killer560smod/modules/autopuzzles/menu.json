@@ -10,7 +10,7 @@
   "auto ice fill": "Cheat build: walks the Ice Fill path for you.",
   "auto ice path": "Cheat build: shoots the silverfish along the solved ice path with your shortbow.",
   "auto puzzle pathing": "Cheat build: lets Auto Blaze etherwarp straight to a spot it can see by the chest before falling back to the Interactive Map's planned path.",
-  "auto quiz": "Talks to Oruo, then clicks the correct answer in the Quiz room the moment its cooldown ends (cheat build only).",
+  "auto quiz": "Talks to Oruo, then clicks the correct answer in the Quiz room the moment its cooldown ends. With no known answer it guesses one, never one Oruo has called wrong (cheat build only).",
   "auto teleport maze": "Cheat build: walks the Teleport Maze pads to the exit, then auras the nearest chest on the final pad.",
   "auto three weirdos": "Opens the correct Three Weirdos chest for you (cheat build only).",
   "auto tic tac toe": "Cheat build: walks to the play spot, then plays the best Tic Tac Toe square on your turn.",

@@ -2,6 +2,7 @@ package com.killer560.hub.util;
 
 import com.killer560.hub.compat.McPackets;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -9,6 +10,8 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -289,7 +293,16 @@ public final class RightClick {
      */
     public static boolean mustTurnFirst(LocalPlayer player, Vec3 serverFeet, float yaw, float pitch, String who,
             boolean early) {
-        if (!unpaired || player == null) return false;
+        if (player == null) return false;
+        if (npcEats(player, serverFeet, yaw, pitch)) {
+            npcTurns++;
+            if (who != null) {
+                LOGGER.info("{}: turning to the use's look first - the server's last look {} is on an NPC, and Hypixel drops a "
+                        + "warp sent from there", who, sentLook());
+            }
+            return true;
+        }
+        if (!unpaired) return false;
         if (early && sentKnown && !sameLook(player, yaw, pitch)
                 && (Math.abs(Mth.wrapDegrees(player.getYRot() - sentYaw)) > SAME_LOOK_DEGREES
                 || Math.abs(player.getXRot() - sentPitch) > SAME_LOOK_DEGREES)) {
@@ -334,6 +347,39 @@ public final class RightClick {
         }
         return true;
     }
+
+    /**
+     * Hypixel ignores a use while the look it LAST HEARD points at an NPC within about 4.5 blocks, whatever look the use
+     * carries. True when it does and has not yet heard the use's look ({@code serverFeet} null: the last reported spot).
+     * A use aimed through the NPC itself is not helped.
+     */
+    public static boolean npcEats(LocalPlayer player, Vec3 serverFeet, float yaw, float pitch) {
+        checkLevel(player);
+        if (!sentKnown || sameLook(player, yaw, pitch) || !(player.level() instanceof ClientLevel world)) return false;
+        Vec3 feet = serverFeet != null ? serverFeet : sentFeet(player);
+        Vec3 eye = feet.add(0, player.getLastSentInput().shift() ? 1.27 : 1.62, 0);
+        Vec3 heard = look(sentYaw, sentPitch);
+        Vec3 end = eye.add(heard.scale(NPC_REACH));
+        for (Entity e : world.entitiesForRendering()) {
+            // Every clickable NPC carries a "CLICK" stand; its name line and hitbox both count, with a block of margin.
+            if (!(e instanceof ArmorStand) || e.distanceToSqr(feet) > 36 || !e.hasCustomName()
+                    || !"CLICK".equals(ChatObserver.strip(e.getCustomName().getString()))) {
+                continue;
+            }
+            AABB box = new AABB(e.getX() - 1, e.getY() - 0.75, e.getZ() - 1, e.getX() + 1, e.getY() + 2.75, e.getZ() + 1);
+            if (box.contains(eye) ? heard.x * (e.getX() - eye.x) + heard.z * (e.getZ() - eye.z) > 0
+                    : box.clip(eye, end).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final double NPC_REACH = 5.0;
+    private static int npcTurns;
+
+    /** Times {@link #mustTurnFirst} held a use for an NPC (ever; only goes up) - read by the testkit. */
+    public static int npcTurns() { return npcTurns; }
 
     /**
      * Right before a use: when a block click may be unpaired and the server's ray along the reported look meets a block,

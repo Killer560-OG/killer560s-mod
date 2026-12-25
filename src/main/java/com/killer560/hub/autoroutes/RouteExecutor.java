@@ -5021,7 +5021,8 @@ public final class RouteExecutor {
             // use carries its own look (Hypixel honors it), so it waits only when that look meets a block within reach of
             // where the server has him.
             boolean noBlinkUse = com.killer560.hub.blink.BlinkCharge.inNoBlink() && !AutoRoutesConfig.getInstance().isLegitMode();
-            if ((!noBlinkUse || com.killer560.hub.util.RightClick.mayPairFrom(player, zpFeet != null ? zpFeet
+            if ((!noBlinkUse || com.killer560.hub.util.RightClick.npcEats(player, zpFeet, warpYaw, warpPitch)
+                    || com.killer560.hub.util.RightClick.mayPairFrom(player, zpFeet != null ? zpFeet
                     : com.killer560.hub.util.RightClick.heardFeet(player),
                     warpYaw, warpPitch)) && turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;
