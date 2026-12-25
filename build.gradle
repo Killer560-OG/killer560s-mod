@@ -452,6 +452,18 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = "UTF-8"
 }
 
+// Gradle recompiles only the files a change touches, but for that it reads every class on the compile classpath, and LWJGL
+// 3.4.3 (Minecraft 26.3) holds classes for Java 27 that Gradle 9.5 cannot read: every compile was a full one. javac never
+// looks at them (release 25), so it gets that jar without them.
+def lwjgl = compileJava.classpath.filter { it.name ==~ /lwjgl-\d.*\.jar/ }
+def lwjglForCompile = tasks.register('lwjglForCompile', Zip) {
+	from { lwjgl.collect { zipTree(it) } }
+	exclude { it.path ==~ /META-INF\/versions\/(2[6-9]|[3-9]\d)(\/.*)?/ }
+	archiveFileName = 'lwjgl-for-compile.jar'
+	destinationDirectory = layout.buildDirectory.dir('compile-classpath')
+}
+compileJava.classpath = compileJava.classpath - lwjgl + files(lwjglForCompile)
+
 java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
