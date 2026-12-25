@@ -1651,13 +1651,15 @@ public final class AutoClearFeature {
         AutoClearConfig cfg = AutoClearConfig.getInstance();
 
         // A key HE picked up while standing in a room that can drop one (his chat line) is that room's key, seen or not as
-        // it lay there. A teammate's pickup anywhere on the map says nothing about this room.
+        // it lay there. Where he stood at the line, not now: nothing is decided on a trip, and the last room's key can come
+        // with the trip here already under way. A teammate's pickup anywhere on the map says nothing about this room.
         int pickups = com.killer560.hub.doorkeys.DungeonKeys.ownPickups();
         if (pickups != seenPickups) {
             seenPickups = pickups;
-            int here = layout.currentRoom();
-            if (here >= 0 && KeyRooms.mayHoldKey(layout, here)) {
-                keyTakenRoom = layout.name(here);
+            Vec3 at = com.killer560.hub.doorkeys.DungeonKeys.ownPickupAt();
+            int there = layout.roomAtWorld(at.x, at.z);
+            if (there >= 0 && KeyRooms.mayHoldKey(layout, there)) {
+                keyTakenRoom = layout.name(there);
                 LOGGER.info("[AutoClear] key: a key was picked up in {} (its chat line)", keyTakenRoom);
             }
         }

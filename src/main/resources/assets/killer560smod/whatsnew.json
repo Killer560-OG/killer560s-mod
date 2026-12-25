@@ -20,7 +20,11 @@
      "Dungeons Autopilot: stopping it partway through a room no longer counts the room as done or learns that short time as the room's real one, so later room orders stay accurate.",
      "Dungeon automation: if the server puts you back inside Boulder, where etherwarp does not work, Auto Secret, Autopilot and Auto Clear now walk out before warping instead of sending refused warps",
      "Auto Routes: a crypt node stops casting as soon as a prince dies, instead of waiting for the tab list to count it.",
-     "Dungeons Autopilot sets off for the next room to clear sooner: Auto Clear starts in the same tick it gets the room, with the sneak its warps need already down. Auto Water Board no longer walks to its start spot when a warp has already put it on the lever floor: the first lever goes about 8 ticks sooner, and one that is due right after clearing a room in between is no longer late"
+     "Dungeons Autopilot sets off for the next room to clear sooner: Auto Clear starts in the same tick it gets the room, with the sneak its warps need already down. Auto Water Board no longer walks to its start spot when a warp has already put it on the lever floor: the first lever goes about 8 ticks sooner, and one that is due right after clearing a room in between is no longer late",
+     "Auto Secret: a plain run after a Dungeons Autopilot run no longer keeps its sweep, so Skip Unneeded Secrets skips again.",
+     "Dungeons Autopilot: after clearing a room it now waits up to half a second for the key that room may drop before giving up on a wither door, so Clear Then Secret no longer starts secrets while rooms are left to clear. It goes to the blood door early only when it knows you hold the Blood Key, in every mode. Auto Clear and Mob ESP no longer miss a starred mob standing right beside another one when its name tag came into view before the mob, and Auto Clear no longer leaves a room with its mobs alive because the last room's key was picked up just as the trip there began.",
+     "Dungeon sim: loading a new floor while a Water Board's water is running no longer crashes the game.",
+     "Dungeons Autopilot is ready to warp the moment a puzzle, the Quiz or a walk between two warps is done: the sneak its next trip needs goes down with the last click instead of after it."
     ]
    }
   ]

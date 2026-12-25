@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ public final class DungeonKeys {
     private static volatile int pickups;
     /** The same, only his own ("<his name> has obtained ... Key!"). */
     private static volatile int ownPickups;
+    private static volatile Vec3 ownPickupAt;
 
     private DungeonKeys() {
     }
@@ -74,7 +76,7 @@ public final class DungeonKeys {
         if (WITHER_OBTAINED.matcher(msg).matches()) {
             chatWither++;
             pickups++;
-            ownPickups += mine(msg) ? 1 : 0;
+            countOwn(msg);
             lastPickupLine = msg;
             witherAhead(1);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
@@ -88,7 +90,9 @@ public final class DungeonKeys {
         } else if (BLOOD_OBTAINED.matcher(msg).matches() || BLOOD_PICKED_UP.matcher(msg).matches()) {
             chatBlood = true;
             pickups++;
-            ownPickups += BLOOD_OBTAINED.matcher(msg).matches() && mine(msg) ? 1 : 0;
+            if (BLOOD_OBTAINED.matcher(msg).matches()) {
+                countOwn(msg);
+            }
             lastPickupLine = msg;
             bloodAhead(1);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
@@ -199,11 +203,19 @@ public final class DungeonKeys {
         return ownPickups;
     }
 
-    /** Whether a "has obtained" line names the local player (a rank in front is skipped). */
-    private static boolean mine(String msg) {
+    /** Where he stood when the last of {@link #ownPickups} came: a reader that looks later may find him in another room. */
+    public static Vec3 ownPickupAt() {
+        return ownPickupAt;
+    }
+
+    /** Counts a "has obtained" line that names the local player (a rank in front is skipped). */
+    private static void countOwn(String msg) {
         var p = Minecraft.getInstance().player;
         String name = msg.substring(msg.startsWith("[") ? msg.indexOf("] ") + 2 : 0, msg.indexOf(" has obtained "));
-        return p != null && name.equals(p.getGameProfile().name());
+        if (p != null && name.equals(p.getGameProfile().name())) {
+            ownPickupAt = p.position();
+            ownPickups++;
+        }
     }
 
     /** The last pickup line seen ("Bob has obtained Wither Key!"), for logs and tests. */

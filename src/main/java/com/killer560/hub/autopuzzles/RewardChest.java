@@ -368,6 +368,11 @@ final class RewardChest {
                 String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)), clicks,
                 unlocked == null ? "" : unlockSeen ? ", unlocked - again only if it answers locked or not at all"
                         : ", probe - nothing says whether it is locked", clickSeq, elapsed());
+        if (opened.size() + 1 >= maxChests && (unlocked == null || unlockSeen)) {
+            // A second click is due answerTicks() + 1 ticks from now and must go unsneaked, so the sneak is up a tick before
+            // it (Auto Secret reads the window before this tick count moves on).
+            AutoPuzzleActivity.lastClickSent(answerTicks() - 2);
+        }
     }
 
     /**
@@ -414,6 +419,7 @@ final class RewardChest {
         if (!refused && !unanswered()) {
             return false;
         }
+        AutoPuzzleActivity.lastClickSent(-1);
         if (unlockedClicks >= MAX_UNLOCKED_CLICKS) {
             LOGGER.info("[AutoPuzzles] {}: the reward chest at {} did not open after {} click(s) since it read unlocked -"
                     + " giving up on it elapsedTicks={}", tag, AutoPuzzleUtil.fmt(target), unlockedClicks, elapsed());

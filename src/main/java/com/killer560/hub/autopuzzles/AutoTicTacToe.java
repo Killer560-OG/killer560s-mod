@@ -35,6 +35,8 @@ public final class AutoTicTacToe {
     /** Measured block reach, squared - was 30.0 (5.48 blocks) to the center. */
     private static final double REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
     private static final long CLICK_GAP_MS = 500L;
+    /** Ticks his last square's answer (the board read as over) may take, under {@link #CLICK_GAP_MS}: a retry goes unsneaked. */
+    private static final int LAST_MOVE_ANSWER_TICKS = 8;
     private static final int MAX_ATTEMPTS = 3;
     /** The measured block reach, squared - was 36.0 (6.0 blocks) measured to the center. */
     private static final double AURA_REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
@@ -292,6 +294,9 @@ public final class AutoTicTacToe {
                 totalPlaced, String.format(java.util.Locale.ROOT, "%.2f",
                         Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), best))),
                 AutoPuzzleUtil.fmt(player.blockPosition()), com.killer560.hub.util.SessionRecorderSink.tick(), sinceVisit());
+        if (TicTacToeSolverFeature.isLastMove()) {
+            AutoPuzzleActivity.lastClickSent(LAST_MOVE_ANSWER_TICKS);
+        }
         if (totalPlaced == 1 && cfg.isTicTacToeAuraChestEnabled() && !chestDoneThisFloor) {
             advanceChest(ChestStage.WALK_TO_CHEST, "first move placed");
             chestAuraAttempts = 0;

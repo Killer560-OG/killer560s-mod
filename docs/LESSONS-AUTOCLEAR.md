@@ -509,6 +509,10 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   "nothing left" (FINISH) decision in that tick went to the blood door and left the key (Autopilot.holdFinishForKey now holds it
   at most 500 ms, ended early by `finishHoldOver` when a stand shows). A blood door wait also decides again when a BLOOD key
   appears (the at-door check compares the stand's kind with the door's kind). Testkit cases 1122-sim-ap-keyrace and 1122-sim-ap-bloodkey-late.
+- The wither door decision waits on the same hold (sim-autopilot-red-1223): `witherKeyGone` alone said "none left to get"
+  in the tick the key room's last mob died, so Clear Then Secret began secrets with clears left behind the door (Party
+  Secrets and Auto Secret alone take the same path). And `Autopilot.bloodNow` wants `bloodKey() == 1` in every mode, never
+  "not 0": -1 is a count nobody has read (the sim until its first key line), and it stood clicking the shut blood door.
 
 
 ## Standing at an opening wither door (acrev-door-1122)
@@ -642,6 +646,11 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   tags) put every starred tag at its mob's id + 1 (Withermancer + 3), so that stand is the mob's own unstarred Hypixel tag. Testkit
   1125-esp-starred-death-neighbor and -plain-tag-neighbor fail on origin. Whether a real Hypixel tag outlives its mob is not yet
   seen: the logger's `hl orphantag` line records it.
+- A tag can be on the client BEFORE its own mob, beside another starred one (the sim tracks stands 160 blocks and mobs 128; on
+  Hypixel 13 tags in 27 logged runs, after a warp). The position search gave it that neighbor for good, so its own mob never had a
+  star: not a target, not highlighted, the room given up with "no starred mob is visible" (3 wrong pairs in those runs, 2 for good).
+  Now the mob one id below (three for a Withermancer) replaces a match by position as soon as it is there, and the search skips
+  every mob with a tag of its own, starred too. Testkit 1225-esp-starred-tag-first fails on origin.
 - Tombstone 13:02 (give-up with m=0 and the room not green) is NOT this: its starred mobs were dead and three unstarred "[Lv173] Undead
   Skeleton 360k" stands were in the room; whether those keep the room open is unproven (needs the TG/GS logger lines of a real visit).
 - A "wrong Quiz answer" at 13:00:06 was his own click: Hypixel changed "How many Fairy Souls are there in Hub?" (options 83/81/85, ours
@@ -1112,11 +1121,11 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   `pathToRoom`) ended 2.5 blocks inside the room's edge and Oruo began only 218 ticks later after he moved; the retry
   ("0 room(s) away") waited again in place. `tickQuiz` now warps onto `AutoPuzzlesFeature.quizAnswerSpot()` after 20
   ticks off it with Oruo not begun (twice at most). Testkit 1129-sim-acquiz-offspot (the sim's walk-in area shrunk).
-- Solo's 300 check ran only at decisions, so a route or clear that crossed 300 ran to its end (17:09 Cathedral route
-  283 -> 303, up to ~6.6 s). `AutoSecretFeature.finishAt300` checks every tick during ROUTE, AWAIT_ROUTE, AUTO_CLEAR and
-  a trip to a room step, stops it (RouteExecutor.stop / AutoClearFeature.cancel / ClearExecutor.cancel) and decides the
-  finish the same tick. Testkit 1129-sim-autopilot-300-midstep.
-- That 300 check could not catch the usual overshoot: mid-run the calculator reads under 300 (blood, a puzzle, clears
+- 300 ends nothing (killer560 12-02: "once it has 300 score, it should continue working"): the route or clear that
+  crosses it runs to its end, then `AutopilotScore.sweeping()` counts every secret and room left and the run ends at
+  "nothing left it can reach". The `finishAt300` of 11-29, which cut the step short, is gone since b70249973a. Testkit
+  1129-sim-autopilot-300-midstep.
+- The usual overshoot comes before 300 shows: mid-run the calculator reads under 300 (blood, a puzzle, clears
   still to come) while the secrets are already enough, so the last secret route ran on and took 3-6 spare secrets (his
   11-26..29 Solo runs: every 303-306 finish, e.g. Spider 9 taken for 6 useful -> 303). `AutoSecretFeature.stopAtSecretNeed`
   stops a running secret route the tick `AutopilotScore.routeDoneAtNeed` holds (useful secrets 0, no crypt node left the
@@ -1156,23 +1165,7 @@ Water Board for a gap and coming back started the solver from zero clicks with t
 lost, which is why the 11-29 TTT gap job left it out. Leave Puzzle Waits calls `WaterSolverFeature.keepBoardWhileAway()`
 before it leaves; the board then survives the change away and the one back (its clock runs on in the dungeon). The wait
 is exact (`AutoWater.leverDueIn()`: opened + time*20 - now), so the gap is strict: visit + trip back + 20 ticks must fit,
-and `gapRecall` cuts a visit that runs long (stopStep, shared with Solo's 300 stop) so the lever is never late.
-## Insta clears need the map read first; the Quiz answer spot; 300 mid-step (ac-instaclear-quiz-1129, his 11-29 F7 runs)
-
-- An insta clear is credited only to a room the dungeon map still shows as undiscovered (`Autopilot.unshown`, from
-  `LiveMapFeature.mapStateAt`, -1 before the map is calibrated). In three of his six 11-29 Autopilot starts the first
-  decision ran before "Dungeon map calibrated", so no room read as unshown and the 17:05 Quiz First trip went through Pit
-  (26 stars, PASS_THROUGH) without insta clearing it; the 17:08 start, map read first, picked "insta clear Default first".
-  `Autopilot.waitForMap` now holds the first decision until `LiveMapFeature.hasRoomStates()` (at most 60 decide calls,
-  ~3 s; only with Allow Insta Clearing on). Sim: `SimKeyRoom.holdMapForTest`. Testkit 1129-sim-instacost-quiz-mapwait.
-- Walking into the Quiz does not always start Oruo on Hypixel: at 17:05 the trip (answer spot unknown at the decision, so
-  `pathToRoom`) ended 2.5 blocks inside the room's edge and Oruo began only 218 ticks later after he moved; the retry
-  ("0 room(s) away") waited again in place. `tickQuiz` now warps onto `AutoPuzzlesFeature.quizAnswerSpot()` after 20
-  ticks off it with Oruo not begun (twice at most). Testkit 1129-sim-acquiz-offspot (the sim's walk-in area shrunk).
-- Solo's 300 check ran only at decisions, so a route or clear that crossed 300 ran to its end (17:09 Cathedral route
-  283 -> 303, up to ~6.6 s). `AutoSecretFeature.finishAt300` checks every tick during ROUTE, AWAIT_ROUTE, AUTO_CLEAR and
-  a trip to a room step, stops it (RouteExecutor.stop / AutoClearFeature.cancel / ClearExecutor.cancel) and decides the
-  finish the same tick. Testkit 1129-sim-autopilot-300-midstep.
+and `gapRecall` cuts a visit that runs long (`stopStep`) so the lever is never late.
 ## Melee when right clicks are refused or a puzzle waits (ac-defend-1129, his 11-29 F7 runs)
 - A Shadow Assassin's leap moves the CLIENT's world border off him, and vanilla `useItemOn` then returns FAIL for every
   block outside it, so Auto Clear's Hyperion casts did nothing for ~2 s (11-29 Flags 17:13:05, 51 ticks; Pit 17:00:56,
@@ -1220,6 +1213,7 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - A Wither Impact cast in place looks straight down: on a block that takes the click (Crafting Table, anvil) nothing is cast, so `castDownClicksBlock` makes that cast a move instead (`RightClick.takesClick`).
 - An Auto Clear hop that lands in a route node's ring would start that route mid-clear: `AutoRoutesFeature` latches the node while `AutoClearFeature.isBusy()`; a start-node trip clears the latch.
 - A handed-over key room whose own key was picked up must hand back at once: the key drops at its last starred death, so a remembered mob or spawn spot of it is stale (flake1020-1208; 6eaa588389 exempted only the spawn-spot hold and 1020-sim-ac-keyroom handover-far still waited 8-36 ticks on "a mob of the room is still known").
+- A key pickup belongs to the room he stood in when its chat line came (`DungeonKeys.ownPickupAt`), not to the room he is in when `decide()` next runs: nothing is decided on a trip, so the last room's key, coming with the trip to the next room under way, was taken for that room's own and the room left with all its mobs. Not judged by deaths: on Hypixel a room is rightly left with 0 counted deaths, its last mob dying in the tick the key is picked up (8 of his 167 pickups).
 - `KeyRooms` counts a room entered only while he STANDS in it: a map trip that hops through an unentered key room in the air is not an entry (the sim, like Hypixel, insta clears it on the next teleport in), and counting it let Auto Clear etherwarp in and lose the key (1020-sim-ac-keyroom "nothing ran").
 
 ## A Wither Impact in place waits for the answer to the one before (mana-nohit-1223, his 12-23 F7 runs)

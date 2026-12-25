@@ -38,6 +38,7 @@ public final class AutoPuzzleActivity {
         if (client.level != level) {
             level = client.level;
             lastMark = Integer.MIN_VALUE / 2;
+            answerDueUntil = lastMark;
             solvedRooms.clear();
             endedRooms.clear();
             failedRooms.clear();
@@ -60,6 +61,30 @@ public final class AutoPuzzleActivity {
             revokedRoom = pendingRoom;
             pendingConfirm = null;
         }
+    }
+
+    /** Through this tick only the answer to an auto's last click is due ({@link #lastClickSent}). */
+    private static int answerDueUntil = Integer.MIN_VALUE / 2;
+
+    /**
+     * The click a puzzle ends on (or an answer at the Quiz) went out this tick: nothing of the auto's own goes for
+     * {@code window} ticks, only the server's answer comes, so Auto Secret may press the next trip's sneak meanwhile (told
+     * at once: its own START ran before this click).
+     */
+    static void lastClickSent(int window) {
+        answerDueUntil = ticks + window;
+        lastClickListener.run();
+    }
+
+    private static Runnable lastClickListener = () -> { };
+
+    public static void onLastClick(Runnable listener) {
+        lastClickListener = listener;
+    }
+
+    /** Only the server's answer to the auto's last click is still out ({@link #lastClickSent}). */
+    public static boolean onlyAnswerLeft() {
+        return ticks <= answerDueUntil;
     }
 
     /** The listener {@link #ended} tells, in the same tick (Auto Secret: leave the puzzle in this tick's input). */

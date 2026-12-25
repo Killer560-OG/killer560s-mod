@@ -765,24 +765,26 @@ public final class MobEspFeature {
     /** Maps a starred name-tag stand to its real mob (see this class's doc), caching a successful match. */
     static Entity resolveMob(Minecraft client, ArmorStand stand, String name) {
         Integer cached = standToMob.get(stand.getId());
+        if (cached == null || cached != stand.getId() - 1) {
+            int offset = name.toUpperCase(Locale.ROOT).contains("WITHERMANCER") ? 3 : 1;
+            Entity byId = client.level.getEntity(stand.getId() - offset);
+            if (byId != null && !(byId instanceof ArmorStand) && isValidMob(client, byId)) {
+                // Also over a match by position: a tag can be here before its own mob, which then never got one.
+                standToMob.put(stand.getId(), byId.getId());
+                return byId;
+            }
+        }
         if (cached != null) {
-        // A tag stays its first mob's for good: one left behind by a dead or out-of-range mob is not rematched to a nearby plain mob.
+            // A tag stays its first mob's for good: one left behind by a dead or out-of-range mob is not rematched to a nearby plain mob.
             Entity mob = client.level.getEntity(cached);
             return mob != null && !mob.isRemoved() ? mob : null;
         }
 
-        int offset = name.toUpperCase(Locale.ROOT).contains("WITHERMANCER") ? 3 : 1;
-        Entity byId = client.level.getEntity(stand.getId() - offset);
-        Entity mob = null;
-        if (byId != null && !(byId instanceof ArmorStand) && isValidMob(client, byId)) {
-            mob = byId;
-        } else {
         // A fast mob outruns its tag by a block or more, so after the box under the tag comes a wider one around it.
-            AABB box = stand.getBoundingBox();
-            mob = nearestFreeMob(client, stand, box.move(0.0, -1.0, 0.0));
-            if (mob == null) {
-                mob = nearestFreeMob(client, stand, box.inflate(TAG_LAG, 0.0, TAG_LAG).expandTowards(0.0, -3.0, 0.0));
-            }
+        AABB box = stand.getBoundingBox();
+        Entity mob = nearestFreeMob(client, stand, box.move(0.0, -1.0, 0.0));
+        if (mob == null) {
+            mob = nearestFreeMob(client, stand, box.inflate(TAG_LAG, 0.0, TAG_LAG).expandTowards(0.0, -3.0, 0.0));
         }
         if (mob != null) {
             standToMob.put(stand.getId(), mob.getId());
@@ -793,15 +795,14 @@ public final class MobEspFeature {
     /** How far a name tag may trail its mob sideways and still be matched to it. */
     private static final double TAG_LAG = 2.0;
 
-    /** The closest living real mob inside {@code box} that no other tag has claimed and that has no plain tag of its own,
-     *  or null. */
+    /** The closest living real mob inside {@code box} that no other tag has claimed and that has no tag of its own, or null. */
     private static Entity nearestFreeMob(Minecraft client, ArmorStand stand, AABB box) {
         Entity best = null;
         double bestDist = Double.MAX_VALUE;
         for (Entity e : client.level.getEntities(stand, box, x -> !(x instanceof ArmorStand) && !(x instanceof ExperienceOrb))) {
             double d = e.distanceToSqr(stand);
             if (d < bestDist && e.isAlive() && isValidMob(client, e) && !standToMob.containsValue(e.getId())
-                    && !hasPlainTag(client, e)) {
+                    && tagAfter(client, e) == null) {
                 best = e;
                 bestDist = d;
             }

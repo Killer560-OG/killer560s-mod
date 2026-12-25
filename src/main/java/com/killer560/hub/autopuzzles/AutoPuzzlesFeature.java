@@ -462,6 +462,7 @@ public final class AutoPuzzlesFeature {
                     click, client.level.getBlockState(click));
             return;
         }
+        AutoPuzzleActivity.lastClickSent(QUIZ_ANSWER_TICKS);
         LOGGER.info("[AutoPuzzles] Quiz: answered question {} at server tick {} (answerable from {}) - button {}"
                         + " for answer {}, boxDist={} waitedMs={} tick={}",
                 com.killer560.hub.puzzlesolvers.QuizState.question(),
@@ -472,6 +473,9 @@ public final class AutoPuzzlesFeature {
         ModChat.log(CHAT, ModChat.text("Quiz: clicked the "), ModChat.good("correct answer"), ModChat.text("."));
         releaseQuizCamera();
     }
+
+    /** Ticks after an answer's click in which Oruo says whether it counted (2 to 5 on Hypixel). */
+    private static final int QUIZ_ANSWER_TICKS = 6;
 
     /** testkit (a Grim session, no Quiz room): one press of {@code button} through Auto Quiz's own gate and click; true when it went. */
     public static boolean quizPressForTest(BlockPos button) {

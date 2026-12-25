@@ -141,8 +141,6 @@ final class Autopilot {
         AutoClearFeature.princeReset();
         AutoCrypt.reset();
         cryptSaid = null;
-        AutopilotScore.setSweep(false);
-        AutopilotScore.setUndone(0);
         explored.clear();
         keysGivenUp.clear();
         keyTries.clear();
@@ -874,8 +872,8 @@ final class Autopilot {
     private static Order bloodNow(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c, int blood,
                                   boolean bloodLocked, Set<String> secreted, boolean solo300) {
         int here = layout.currentRoom();
-        // Solo 300 goes early only with the key KNOWN to be held (an unread Keys line sent it to the door for 12 clicks and 5 s).
-        if (bloodOpened || !solo300 && !laterRooms.isEmpty() || blood < 0 || !bloodLocked || here < 0 || (solo300 ? DungeonKeys.bloodKey() != 1 : DungeonKeys.bloodKey() == 0)
+        // Only with the key KNOWN to be held: an unread Keys line sent it to the door for 12 clicks, again every 5 s.
+        if (bloodOpened || !solo300 && !laterRooms.isEmpty() || blood < 0 || !bloodLocked || here < 0 || DungeonKeys.bloodKey() != 1
                 || secreted.contains(AutoSecretFeature.doorName(blood))
                 || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
             return null;
@@ -1007,6 +1005,13 @@ final class Autopilot {
             }
         }
         return false;
+    }
+
+    /** A clear is over ({@code pickups}: the count when it began): a "nothing left" or a shut wither door waits for its key. */
+    static void holdForKey(boolean mayDropKey, int pickups) {
+        pickupsAtClear = pickups;
+        finishHoldUntilMs = keyHoldAfterClear(mayDropKey, pickups, DungeonKeys.pickups())
+                ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
     }
 
     /** True while a "nothing left" decision, right after a key room's clear, waits for its key's stand (bounded). */
@@ -1477,8 +1482,7 @@ final class Autopilot {
                 clearSeconds = learnClear(clearSeconds, clearsLearned++, work);
             }
             clearEndedMs = clearHoldsKey ? System.currentTimeMillis() : 0;
-            finishHoldUntilMs = keyHoldAfterClear(clearMayDropKey, pickupsAtClear, DungeonKeys.pickups())
-                    ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
+            holdForKey(clearMayDropKey, pickupsAtClear);
         }
         if (!flippedAlone) {
             AutopilotEstimates.learn(AutopilotEstimates.key(current), took, current.seconds(), currentTravel);

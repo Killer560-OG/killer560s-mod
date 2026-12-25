@@ -39,6 +39,8 @@ public final class TicTacToeSolverFeature {
 
     private static RoomEntry lastRoomEntry = null;
     private static int lastBoardHash = 0;
+    /** Marks on the board {@link #bestMove} was worked out from. */
+    private static int marks = 0;
     private static BlockPos bestMove = null;
     private static BlockPos predictedMove = null;
     /**
@@ -78,6 +80,9 @@ public final class TicTacToeSolverFeature {
 
     /** True once the game in this room has ended (win, loss or a full board), until he leaves the room. */
     public static boolean isGameOver() { return gameOver; }
+
+    /** The move shown is his last: one square is left empty after it, which ends the game ({@link #isGameOver}). */
+    public static boolean isLastMove() { return bestMove != null && marks >= 7; }
 
     /** The world position of board square {@code i} (0..8, row by row from the top) for a room's clay/rotation. */
     public static BlockPos cellPos(int i, int[] clayAndRotation) { return indexToPos(i, clayAndRotation); }
@@ -175,6 +180,7 @@ public final class TicTacToeSolverFeature {
         int hash = Arrays.hashCode(board) * 2 + (TicTacToeSolverConfig.getInstance().isShowPrediction() ? 1 : 0);
         if (hash == lastBoardHash) return;
         lastBoardHash = hash;
+        marks = validFrames;
 
         if (validFrames % 2 != 0) {
             predictedMove = null;

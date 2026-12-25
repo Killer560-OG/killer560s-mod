@@ -320,7 +320,7 @@ public final class SimWaterPuzzle {
      * The server's own tick, not the client's count of them: the blocks then go out ahead of that tick's ping, and the water a player sees stays in
      * step with the ticks he counts however late or bunched they reach him.
      */
-    private static void runWater(MinecraftServer server) {
+    private static synchronized void runWater(MinecraftServer server) {   // forget() comes from the client thread too
         WaterFlowModel water = SimWaterPuzzle.water;
         WaterBoardLive plane = SimWaterPuzzle.plane;
         if (water == null || plane == null || !SimState.canAct(Minecraft.getInstance())) return;
@@ -748,7 +748,7 @@ public final class SimWaterPuzzle {
     public static boolean isRewardChestOpened() { return rewardOpened; }
 
     /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
-    public static void forget() {
+    public static synchronized void forget() {
         anchor = null;
         standaloneOrigin = null;
         practice.clear();

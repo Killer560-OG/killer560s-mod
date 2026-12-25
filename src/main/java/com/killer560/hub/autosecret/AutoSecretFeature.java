@@ -215,6 +215,7 @@ public final class AutoSecretFeature {
                 AutoSecretFeature::tickStart));
         com.killer560.hub.autopuzzles.AutoPuzzleActivity.onEnded(AutoSecretFeature::onPuzzleEnded);
         com.killer560.hub.util.AfterStartup.run(FinishPlan::warmUpAsync);
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.onLastClick(AutoSecretFeature::sneakForNextTrip);
         WitherDoorOpener.register();
         AutoStatusHud.register();
     }
@@ -417,6 +418,8 @@ public final class AutoSecretFeature {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         heldPreBlood = null;
         preBloodSaid = null;
+        AutopilotScore.setSweep(false);   // or a plain run keeps a pilot run's and skips no secret
+        AutopilotScore.setUndone(0);
         if (withPilot) {
             Autopilot.reset();   // its key memory (keys given up on) is the Blood Rush backstop's too
         }
@@ -543,8 +546,12 @@ public final class AutoSecretFeature {
                 || playerTookOver(client) || holdForMimic()) {
             return;
         }
-        if (!iceFillYieldsToQuiz(true) && phase == Phase.PUZZLE_WAIT) {
-            tickPuzzleWait();
+        if (!iceFillYieldsToQuiz(true)) {
+            if (phase == Phase.ICE_FILL) {
+                tickIceFill();
+            } else {
+                tickPuzzleWait();
+            }
         }
         if (phase == Phase.DECIDE) {
             airStart = true;
@@ -849,6 +856,17 @@ public final class AutoSecretFeature {
                 tickTravel(client);
             }
         }
+        if ((phase == Phase.QUIZ && quizMovedOn() || phase == Phase.ROUTE && walkWaitTicks == WALK_WAIT_TICKS - 1 && walkWaiting())
+                && !stopChecks(client) && !playerTookOver(client) && !holdForPuzzle() && !holdForMimic()) {
+            // Oruo's line came in, or he still stands before a walk gap after Auto Routes' own tick: known now, so the trip
+            // starts in this tick instead of at its END.
+            if (phase == Phase.QUIZ) {
+                tickQuiz();
+            } else {
+                tickRoute();
+            }
+        }
+        sneakForNextTrip();
         if (phase == Phase.DECIDE && decideEnd != endTicks && !stopChecks(client) && !holdForPuzzle() && !holdForMimic()) {
             // DECIDE set after the last END (Auto Clear's hand-back runs after this handler's END): decided now, so the
             // trip's sneak goes in this tick's input instead of a tick after the next END (tl1127-sneak-after-impact).
@@ -869,6 +887,30 @@ public final class AutoSecretFeature {
         if (!clickComing(client) && !Activities.isRunning("autopuzzles") && !Activities.isRunning("autoroutes.mimic")) {
             ClearExecutor.primeSneak();
         }
+    }
+
+    /** The next trip's sneak goes down in this tick's input, once nothing but that trip is next ({@link #leavesNext}). */
+    private static void sneakForNextTrip() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && !HideWhenLow.holding() && leavesNext(client)) {
+            ClearExecutor.primeSneak();
+        }
+    }
+
+    /**
+     * The next thing is a trip and nothing of the mod's clicks here before it: a puzzle's last click waits for its answer,
+     * Oruo has yet to begin, or a route waits for a walk. Its sneak goes down now, since a burst of warps leaves only
+     * once the server has heard the sneak for {@code ClearExecutor.SNEAK_HEARD_TICKS}.
+     */
+    private static boolean leavesNext(Minecraft client) {
+        boolean next = switch (phase) {
+            case PUZZLE_WAIT, ICE_FILL -> com.killer560.hub.autopuzzles.AutoPuzzleActivity.onlyAnswerLeft();
+            case QUIZ -> !quizWaitStarted || com.killer560.hub.autopuzzles.AutoPuzzleActivity.onlyAnswerLeft();
+            case ROUTE -> RouteExecutor.awaitingWalk() && client.player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4
+                    && !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom());
+            default -> false;
+        };
+        return next && !clickComing(client);
     }
 
     /** True while Dungeon Autopilot's trip onto a route's start node is under way (landcast-1201). */
@@ -2264,6 +2306,13 @@ public final class AutoSecretFeature {
         status = "At the Quiz: " + com.killer560.hub.puzzlesolvers.QuizState.describe();
         LOGGER.info("[AutoSecret] at the Quiz ({})", com.killer560.hub.puzzlesolvers.QuizState.describe());
         setPhase(Phase.QUIZ);
+    }
+
+    /** Oruo began, or an answer counted, since this wait at the Quiz began: there is a next thing to go to. */
+    private static boolean quizMovedOn() {
+        return !quizWaitStarted && com.killer560.hub.puzzlesolvers.QuizState.started()
+                || com.killer560.hub.puzzlesolvers.QuizState.done()
+                || com.killer560.hub.puzzlesolvers.QuizState.answeredCount() > quizWaitAnswered;
     }
 
     /**
@@ -4696,6 +4745,10 @@ public final class AutoSecretFeature {
                 goKey(lying, "the wither door on the way wants a key");
                 return true;
             }
+            if (Autopilot.holdFinishForKey(client)) {
+                setPhase(Phase.SETTLE);   // the room just cleared shows the key its last mob dropped 2-5 ticks later
+                return true;
+            }
             // No key lying anywhere: a room on this side counted as cleared only for its chest may still hold a key (it
             // drops at the room's last starred death, and a Wither Key opens any wither door) - clear it now instead of
             // waiting at the door. Not only KeyRooms' guard of THIS door: the sim keys the room before Fairy or a puzzle
@@ -5976,6 +6029,7 @@ public final class AutoSecretFeature {
 
     private static void startClear(String room, boolean air) {
         int id = runId;
+        int pickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
         LOGGER.info("[AutoSecret] handing {} to Auto Clear{}", room, air ? " (its trip may start in the air)" : "");
         AutoClearFeature.clearRoom(room, air, () -> Minecraft.getInstance().execute(() -> {
             if (id == runId && phase == Phase.AUTO_CLEAR) {
@@ -5989,6 +6043,7 @@ public final class AutoSecretFeature {
                 // Auto Clear ended on the map's own clear: nothing to settle (the 10-tick SETTLE before 2026-10-20 was
                 // half a second of standing still after every room). The room is done with, so the map may path out.
                 permitLeaveHere();
+                Autopilot.holdForKey(KeyRooms.mayHoldKey(DungeonLayout.capture(), targetRoomId), pickups);
                 setPhase(Phase.DECIDE);
             }
         }), why -> Minecraft.getInstance().execute(() -> {
