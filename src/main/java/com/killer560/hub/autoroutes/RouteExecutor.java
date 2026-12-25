@@ -732,6 +732,8 @@ public final class RouteExecutor {
      *  went off as part of an earlier node's stack is not fired a second time when the order reaches its own number.
      *  A landing re-fire ignores this - a ping-pong is meant to fire the same nodes again and again. */
     private static final Set<RouteNode> firedInRun = new HashSet<>();
+    /** The nodes a go-back counts as done: unlike {@link #firedInRun}, not even a landing fires them again. */
+    private static final Set<RouteNode> goBackDone = new HashSet<>();
     /** The node that fired last this run: standing in its ring is not a new step onto it ({@link #steppedOntoOther}). */
     private static RouteNode lastFired;
     /** Place in {@link #ordered} of the node this run started from: {@link #stackFor} never pulls in one before it. */
@@ -740,6 +742,7 @@ public final class RouteExecutor {
     private static Route carryRoute;
     private static long carryUntil;
     private static final Set<RouteNode> carryFired = new HashSet<>();
+    private static final Set<RouteNode> carryDone = new HashSet<>();
     /** How long a carry waits for its warp to land and the next run to start (a walk-gap warp takes a few ticks). */
     private static final int CARRY_TICKS = 100;
     /** The same for a go-back's trip, which may cross rooms ({@link #carryAllBut}). */
@@ -758,6 +761,8 @@ public final class RouteExecutor {
                 carryFired.add(n);
             }
         }
+        carryDone.clear();
+        carryDone.addAll(carryFired);
     }
 
     /**
@@ -773,6 +778,8 @@ public final class RouteExecutor {
         carryUntil = com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() + CARRY_TICKS;
         carryFired.clear();
         carryFired.addAll(firedInRun);
+        carryDone.clear();
+        carryDone.addAll(goBackDone);
     }
 
     private RouteExecutor() {
@@ -1113,13 +1120,16 @@ public final class RouteExecutor {
         stackQueue.clear();
         stackTrigger = null;
         firedInRun.clear();
+        goBackDone.clear();
         breakerRerunWarp = null;
         if (carry) {
             firedInRun.addAll(carryFired);
+            goBackDone.addAll(carryDone);
             LOGGER.info("[AutoRoutes] \"{}\" carries on the run before it: {} node(s) already fired are not run again",
                     r.roomName(), carryFired.size());
         }
         carryFired.clear();
+        carryDone.clear();
         lastFired = null;
         endWalkHold();
         RouteRotation.clear();
@@ -2347,18 +2357,18 @@ public final class RouteExecutor {
 
     /** The node a route-made teleport landed the player in: the next node in order if it is that one, else the first
      *  in path order he is inside - never {@code from}, the node that warped him, nor anything stacked on its tile
-     *  (a warp onto its own tile would otherwise fire that stack in place forever). */
+     *  (a warp onto its own tile would otherwise fire that stack in place forever), nor one a go-back counts as done. */
     private static RouteNode nodeLandedIn(LocalPlayer player, AutoRoutesConfig cfg, RouteNode from) {
         net.minecraft.world.phys.AABB box = player.getBoundingBox();
         if (nextNode < ordered.size()) {
             RouteNode next = ordered.get(nextNode);
-            if (next != from && !next.sameTile(from) && !givenUpNode(next) && landedIn(next, box)) {
+            if (next != from && !next.sameTile(from) && !givenUpNode(next) && !goBackDone.contains(next) && landedIn(next, box)) {
                 return next;
             }
         }
         for (RouteNode node : ordered) {
             if (node != from && !node.sameTile(from) && !givenUpNode(node)
-                    && node.contains(frame, RouteCoords.toReal(frame, node.relativePos()), cfg.getHeight(), box)) {
+                    && !goBackDone.contains(node) && node.contains(frame, RouteCoords.toReal(frame, node.relativePos()), cfg.getHeight(), box)) {
                 return node;
             }
         }

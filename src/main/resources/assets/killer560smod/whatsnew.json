@@ -34,7 +34,8 @@
      "Auto Clear and map trips no longer stand still for most of a second when the planner is still catching up after a door opens.",
      "On the alpha server the score estimate now takes Paul's +10 from alpha's own mayor (seen in its tab list or hub) instead of the main server's, so the 300 alert and Autopilot's 300 stop are no longer 10 early there.",
      "Dungeons Autopilot: a room route that needs a walk after letting go of sneak now warps there right away instead of standing for 20 seconds, and long routes are no longer left early",
-     "Auto Requeue: a !dt that comes after Hypixel refused the requeue to a dead player now cancels that requeue, not the next run's"
+     "Auto Requeue: a !dt that comes after Hypixel refused the requeue to a dead player now cancels that requeue, not the next run's",
+     "Dungeons Autopilot: going back to a room for a missed secret no longer re-runs the rest of that room's route"
     ]
    }
   ]
