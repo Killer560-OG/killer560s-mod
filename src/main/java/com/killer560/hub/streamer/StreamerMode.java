@@ -141,7 +141,7 @@ public final class StreamerMode {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         ensureLoaded();
         Boolean only = streamSafeOnly;
-        return only != null ? only : decideOnly();
+        return (only != null ? only : decideOnly()) && !streamSafeAll;
     }
 
     /** A file from before Only Certain Features: its groups become ticks, and any tick without All Features turns it on. */
@@ -158,11 +158,10 @@ public final class StreamerMode {
         return streamSafeOnly;
     }
 
-    /** All Features and Only Certain Features turn each other off; the ticks are kept either way. */
+    /** All Features overrides Only Certain Features, which comes back when All Features goes off. */
     public static void setStreamSafeAll(boolean v) {
-        boolean only = streamSafeOnly();
+        streamSafeOnly(); // an older file decides from All Features as it was
         streamSafeAll = v;
-        streamSafeOnly = only && !v;
         save();
     }
 

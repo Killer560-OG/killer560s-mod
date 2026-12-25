@@ -53,7 +53,8 @@
      "Under the hood: sturdier Sim co-op hosting",
      "Under the hood: web requests and lyrics lookups are a little sturdier",
      "Auto Clear, Auto Secret and the Interactive Map find the way out of a shut chamber even when the first landing outside it is shut in too",
-     "none (docs, code comments and tests: a kept teleport under Blink Charge must draw no anticheat line)"
+     "none (docs, code comments and tests: a kept teleport under Blink Charge must draw no anticheat line)",
+     "Stream Safe: turning All Features on and off again no longer turns Only Certain Features off."
     ]
    }
   ]
