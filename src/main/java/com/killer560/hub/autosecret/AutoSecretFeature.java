@@ -2476,7 +2476,6 @@ public final class AutoSecretFeature {
         double eta = 0.0;
         Minecraft client = Minecraft.getInstance();
         net.minecraft.world.phys.Vec3 at = client.player == null ? null : client.player.position();
-        double hop = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange();
         List<Integer> behind = new ArrayList<>();
         List<RoomStatus.Room> all = new ArrayList<>(open);
         all.addAll(after);
@@ -2493,7 +2492,7 @@ public final class AutoSecretFeature {
                     double dx = at.x - centre.x;
                     double dz = at.z - centre.z;
                     int steps = names.size() == 1 ? dist.getOrDefault(r.room(), 1) : 1;
-                    eta += com.killer560.hub.autoroutes.RunPlan.tripSeconds(Math.sqrt(dx * dx + dz * dz), hop, steps);
+                    eta += com.killer560.hub.autoroutes.RunPlan.tripSeconds(Math.sqrt(dx * dx + dz * dz), steps);
                 }
                 eta += com.killer560.hub.autoroutes.RouteTimes.seconds(route);
                 at = centre;

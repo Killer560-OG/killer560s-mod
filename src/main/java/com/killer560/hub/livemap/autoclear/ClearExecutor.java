@@ -300,6 +300,13 @@ public final class ClearExecutor {
         return queueWarps;
     }
 
+    /** Only goes up while a hop waits for something other than the last landing (mana, a click, his menu, a check). */
+    private static int hopsHeld = 0;
+
+    public static int hopsHeld() {
+        return hopsHeld;
+    }
+
     /** Searches that handed back no plan, ever: a caller that started a trip sees its plan fail the tick it does,
      *  busy or not in between (Auto Secret, rlfc-noway: a search answered inside one tick never showed as busy). */
     private static int failSeq;
@@ -3303,6 +3310,7 @@ public final class ClearExecutor {
         if (pendingBlock != null && !player.getLastSentInput().shift()) {
             // No stop and no skip, but a hold past 5 s says what holds it (blazechest-1202: an open chest window held one 828 s).
             long heldNow = System.currentTimeMillis();
+            hopsHeld++;
             if (sneakHeldSince == 0) {
                 sneakHeldSince = heldNow;
             } else if (heldNow - sneakHeldSince > 5_000L && !sneakHeldWarned) {
@@ -3507,6 +3515,7 @@ public final class ClearExecutor {
         }
         if (pendingHeldTicks > 0) {
             ticksSinceProgress = 0; // a held hop leaves only now: its landing wait starts here, not at the first hold
+            hopsHeld++;
         }
         pendingHeldTicks = 0;
         // Never a hop from inside a trap room (killer560, 2026-10-06: "it shouldn't be able to etherwarp in trap - just
@@ -3650,6 +3659,7 @@ public final class ClearExecutor {
         }
         if (h.test(BlockPos.containing(n.points.size() > 1 ? n.points.get(1) : n.pos))) {
             waitReason = "the landing's way-out check";
+            hopsHeld++;
             return true;
         }
         return false;
@@ -3662,6 +3672,7 @@ public final class ClearExecutor {
             // His own inventory is open: a click in it on a tick that carries a hop (the mod's sneak, his click) is GrimAC
             // MultiActionsC (testkit 62-argrim-1110-mapchain-same-click); the path waits for him to close it.
             waitReason = "his inventory is open";
+            hopsHeld++;
             return false;
         }
         if (syncDelay != 0 || globalDelay > 0 || nodes == null || nodes.isEmpty()) {

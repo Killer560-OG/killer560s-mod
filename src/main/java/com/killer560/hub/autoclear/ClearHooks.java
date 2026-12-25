@@ -19,7 +19,8 @@ import java.util.function.ToIntFunction;
  */
 public final class ClearHooks {
 
-    /** Auto Clear's fixed etherwarp ticks and walk margin; AutoClearFeature's constants are these. */
+    /** Ticks in hand on top of a trip's price where coming late costs a whole wait (and Auto Blaze's bound on a walk), and
+     *  Auto Clear's walk margin; AutoClearFeature's constants are these. */
     public static final int ETHER_FIXED_TICKS = 5;
     public static final int WALK_MARGIN_TICKS = 1;
 

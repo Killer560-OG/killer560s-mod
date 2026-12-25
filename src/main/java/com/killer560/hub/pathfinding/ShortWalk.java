@@ -34,8 +34,9 @@ public final class ShortWalk {
     static final int CARROT_LOOKAHEAD = 6;
     /** Ticks the ground push takes to reach most of its top speed from a standstill (estimate only). */
     static final int START_TICKS = 2;
-    /** Extra ticks a jump up a step costs over flat ground (estimate only). */
+    /** Extra ticks a jump up a step, or a drop of more than a step, costs over flat ground (estimate only). */
     static final int JUMP_TICKS = 3;
+    static final int DROP_TICKS = 3;
 
     /** A planned walk. {@code doneAt} is the caller's "far enough" test (null: the whole way); {@code doneAtEnd}: the last point passes it, so ARRIVED waits for his feet to pass it too. */
     public record Plan(List<Vec3> points, BlockPos goal, double length, double lengthToDone, int jumps,
@@ -51,6 +52,8 @@ public final class ShortWalk {
     private static Plan active;
     private static String owner = "";
     private static int next;
+    /** The point last tick's keys went for. */
+    private static int carrotAt;
     private static int lastCombo;
     private static double best;
     private static int sinceProgress;
@@ -123,14 +126,18 @@ public final class ShortWalk {
         double length = 0;
         double toDone = -1;
         int jumps = 0;
+        int drops = 0;
+        double step = player.maxUpStep() + 0.01;
         Vec3 at = player.position();
         if (doneAt != null && doneAt.test(at)) {
             toDone = 0;
         }
         for (Vec3 p : points) {
             length += Math.hypot(p.x - at.x, p.z - at.z);
-            if (toDone < 0 && p.y - at.y > player.maxUpStep() + 0.01) {
+            if (toDone < 0 && p.y - at.y > step) {
                 jumps++;
+            } else if (toDone < 0 && at.y - p.y > step) {
+                drops++;
             }
             at = p;
             if (toDone < 0 && doneAt != null && doneAt.test(p)) {
@@ -140,7 +147,7 @@ public final class ShortWalk {
         if (toDone < 0) {
             toDone = length;
         }
-        int ticks = START_TICKS + (int) Math.ceil(toDone / Math.max(0.05, top)) + JUMP_TICKS * jumps;
+        int ticks = START_TICKS + (int) Math.ceil(toDone / Math.max(0.05, top)) + JUMP_TICKS * jumps + DROP_TICKS * drops;
         boolean doneAtEnd = doneAt != null && doneAt.test(points.get(points.size() - 1));
         return new Plan(List.copyOf(points), goalFeet, length, toDone, jumps, top, ticks, doneAt, doneAtEnd);
     }
@@ -162,6 +169,7 @@ public final class ShortWalk {
         active = plan;
         owner = who;
         next = 0;
+        carrotAt = 0;
         lastCombo = 0;
         best = Double.MAX_VALUE;
         sinceProgress = 0;
@@ -237,6 +245,17 @@ public final class ShortWalk {
         }
         Vec3 pos = player.position();
         List<Vec3> pts = plan.points();
+        // Straight at a carrot some points ahead he goes past the ones between, maybe wide of them: he is on the nearest
+        // stretch up to that carrot. Measured from one he left behind, a walk going well ended OFF_ROUTE or STUCK.
+        double off = next > 0 ? offLine(pos, pts.get(next - 1), pts.get(next))
+                : Math.hypot(pts.get(0).x - pos.x, pts.get(0).z - pos.z);
+        for (int i = next + 1; i <= carrotAt; i++) {
+            double d = offLine(pos, pts.get(i - 1), pts.get(i));
+            if (d < off - 1.0e-6) {
+                off = d;
+                next = i;
+            }
+        }
         while (next < pts.size() - 1 && Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z) < PASSED) {
             next++;
         }
@@ -246,9 +265,9 @@ public final class ShortWalk {
             remaining += Math.hypot(pts.get(i + 1).x - pts.get(i).x, pts.get(i + 1).z - pts.get(i).z);
         }
         WalkPhysics.Model model = WalkPhysics.read(player);
-        if (next == pts.size() - 1 && Math.hypot(last.x - pos.x, last.z - pos.z) < ARRIVED
-                && Math.abs(last.y - pos.y) < 1.5 && player.onGround() && model.speed() < 0.12
-                && (!plan.doneAtEnd() || plan.doneAt().test(pos))) {
+        boolean atEnd = next == pts.size() - 1 && Math.hypot(last.x - pos.x, last.z - pos.z) < ARRIVED
+                && Math.abs(last.y - pos.y) < 1.5 && player.onGround();
+        if (atEnd && model.speed() < 0.12 && (!plan.doneAtEnd() || plan.doneAt().test(pos))) {
             return Status.ARRIVED;
         }
         // Up a ladder (or jumping into one over his head) toward a higher point: height is the progress.
@@ -278,6 +297,7 @@ public final class ShortWalk {
                 break;
             }
         }
+        carrotAt = ci;
         Vec3 carrot = pts.get(ci);
         double dx = carrot.x - pos.x;
         double dz = carrot.z - pos.z;
@@ -305,6 +325,10 @@ public final class ShortWalk {
             model.inputScale = model.sneakScale;
             chooseKeys(model, player.getYRot(), wantX, wantZ, false);
             wantSneak = wantForward || wantBack || wantLeft || wantRight;
+        }
+        // At rest (his slide over), no key brings him nearer and the caller's test fails here: waiting changes nothing.
+        if (atEnd && model.speed() < 0.005 && !(wantForward || wantBack || wantLeft || wantRight)) {
+            return Status.STUCK;
         }
         double heading = Math.toRadians(player.getYRot());
         double hx = -Math.sin(heading);

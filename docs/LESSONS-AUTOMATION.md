@@ -850,7 +850,7 @@ Measured with testkit 1020-sim-ac-speed (whole sim floors, the sim's live mobs, 
 and AOTV) and the `[AutoClear] room time:` / `trip time:` lines (`autoclear/RoomClock`), which every real run logs too.
 - **A trip's price must come from trips.** The straight distance over the 56-block hop range is one warp for any in-room
   trip, so every trip was "~7 ticks (1 warp)"; Hypixel's took 12.7 at 2.1 warps (his study). `warpsTo` (one only when a
-  sneaking look lands on the block) and `tripTicks` (this run's mean per warp count) price them now. Counting a trusted bat
+  sneaking look lands on the block) and `livemap/autoclear/TripPrice` price them now. Counting a trusted bat
   as its launch alone was wrong: the room's last bats are waited for whole (bat waits 404 vs 206).
 - **Plan on the reach that is worth having, not the full reach.** Stand blocks a straight bat reaches from 24 blocks gave
   fewer trips but 20-block flights at 1.02 b/t, slower than a 6-tick trip and the shot down (firing 928, bat waits 532).

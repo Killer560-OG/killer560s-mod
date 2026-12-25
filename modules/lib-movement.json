@@ -20,6 +20,7 @@
       "livemap/autoclear/LevelEtherGrid",
       "livemap/autoclear/WarpGraph",
       "livemap/autoclear/WarpPace",
+      "livemap/autoclear/TripPrice",
       "livemap/autoclear/AirOverride",
       "pathfinding/MoveHooks",
       "pathfinding/ShortWalk",

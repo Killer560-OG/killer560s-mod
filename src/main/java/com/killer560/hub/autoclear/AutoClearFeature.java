@@ -7,7 +7,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
-import com.killer560.hub.livemap.autoclear.WarpPace;
+import com.killer560.hub.livemap.autoclear.TripPrice;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.LevelEtherGrid;
@@ -50,11 +50,10 @@ import java.util.function.Consumer;
  * Per hop it compares two estimates and takes the faster:
  * <ul>
  *   <li><b>Hyperion hops</b> - Wither Impact aimed toward the mob, each landing predicted by the sim's measured dash
- *       model ({@link WeaponReach#hyperionHop}); a hop that lands within reach both moves and kills. Cost: about one
- *       held-use cycle per hop (vanilla repeats a held use every 4 ticks).</li>
+ *       model ({@link WeaponReach#hyperionHop}); a hop that lands within reach both moves and kills. Cost: a turn and a
+ *       cast to its landing, as measured, per hop.</li>
  *   <li><b>An etherwarp chain</b> - the Interactive Map's planner and runner ({@link ClearExecutor#etherPath}) onto a
- *       block from which the weapon reaches the mob ({@link WeaponReach#standSpot}). Cost: the runner's fixed
- *       overhead (search, sneak, the last landing's answer - {@link #ETHER_FIXED_TICKS}) plus about two ticks a warp.</li>
+ *       block from which the weapon reaches the mob ({@link WeaponReach#standSpot}). Cost: {@link TripPrice}.</li>
  *   <li><b>A Spirit Sceptre bat from where he stands</b> (since 2026-10-19) - no move at all, but the bat has to fly:
  *       launch plus flight at {@link WeaponReach#BAT_BLOCKS_PER_TICK}. With the Hyperion as the weapon it is taken when a
  *       sceptre is in the hotbar and it beats both of the above; with the sceptre as the weapon a far bat is weighed
@@ -85,15 +84,8 @@ public final class AutoClearFeature {
     static final String CHAT = "Auto Clear";
     private static final Logger LOGGER = ModLog.get("killer560smod-autoclear");
 
-    /**
-     * The Interactive Map runner's fixed cost of a trip, in ticks: the background search hands back a tick or two later,
-     * the first warp waits for the sneak to reach the server, and the trip ends on the server's answer to the last
-     * landing ({@code ClearExecutor.etherPathFast}). It was 14 while every trip also waited the ~9-tick arrival settle;
-     * the 2026-10-19 log had one-to-three-warp trips at 14-16 ticks with it, so about 5 without.
-     */
+    /** Ticks kept in hand on top of a trip's price ({@link TripPrice}) where coming late costs a whole wait (a Quiz). */
     public static final int ETHER_FIXED_TICKS = ClearHooks.ETHER_FIXED_TICKS;
-    /** Ticks per warp of a chain once it is going (ClearExecutor issues one hop a tick and waits on the server). */
-    static final int ETHER_TICKS_PER_WARP = 2;
     /** A held use repeats every 4 ticks (vanilla {@code rightClickDelay}, javap 26.1.2 and 26.2 - LESSONS). */
     static final int USE_REPEAT_TICKS = 4;
     /** Hops the planner will chain before an etherwarp is the better bet anyway. */
@@ -1216,43 +1208,30 @@ public final class AutoClearFeature {
 
     /** What this tick did, when the phase alone does not say (a swap, a turn); null otherwise. Reset every tick. */
     private static String tickKind = null;
-    /** The estimate (ticks) the trip or walk about to start was chosen on, -1 when it was not priced. */
+    /** The estimate (ticks) the trip or walk this tick starts was chosen on, -1 when it was not priced. */
     private static int tripPrice = -1;
-    /** The tripCell that price came from (-1 none: a walk, an unpriced trip), and the open trip's. */
-    private static int tripPriceCell = -1;
-    private static int tripOpenCell = -1;
-    /**
-     * A trip onto a stand in another room: warpsTo's straight line knows nothing of walls and doors (Carpets priced 2 warps
-     * from Hallway, its route 11). Its price is set again from the first warp queue started after it was priced
-     * ({@link ClearExecutor#queueSeq}, -1 = not such a trip), and it stays out of the straight-line cells it would skew.
-     */
-    private static int crossSeq = -1;
-    private static int crossWarps = 0;
-    private static double crossBlocks = 0;
-    private static int crossOpenSeq = -1;
+    /** As the last trip began: {@link ClearExecutor#queueSeq} and {@link ClearExecutor#hopsHeld}, and whether it was one
+     *  look from where he stood. Its route is the next queue. */
+    private static int tripQueue = 0;
+    private static int tripHeld = 0;
+    private static boolean tripDirect = false;
+    /** The open trip was chosen on a price; {@link #openRouted}: priced again by the warps its route really has. */
+    private static boolean openPriced = false;
+    private static boolean openRouted = false;
 
     private static void clockTick() {
         boolean moving = phase == Phase.TRAVEL || phase == Phase.WALK;
         if (RoomClock.running()) {
             if (moving && !RoomClock.tripOpen()) {
                 RoomClock.tripStarted(action, tripPrice, phase == Phase.WALK);
-                tripOpenCell = phase == Phase.WALK || crossSeq >= 0 ? -1 : tripPriceCell;
-                crossOpenSeq = phase == Phase.WALK ? -1 : crossSeq;
-                tripPrice = -1;
-                tripPriceCell = -1;
-                crossSeq = -1;
-            } else if (!moving && phase != Phase.RELEASE && RoomClock.tripOpen()) {
-                RoomClock.tripEnded(ClearExecutor.lastPathFailed());
+                openPriced = phase == Phase.TRAVEL && tripPrice >= 0;
+                openRouted = false;
+            } else if (!moving && phase != Phase.RELEASE) {
+                closeMove();
             }
-            if (crossOpenSeq >= 0 && RoomClock.tripOpen() && ClearExecutor.queueSeq() != crossOpenSeq) {
-                crossOpenSeq = -1;
-                int real = ClearExecutor.queueWarps();
-                if (real != crossWarps) {
-                    int price = tripTicks(real);
-                    RoomClock.reprice(price);
-                    LOGGER.info(String.format(Locale.US, "[AutoClear] trip into another room priced again by its route:"
-                            + " %d warp(s), not %d (%.1f blocks straight) - ~%d ticks", real, crossWarps, crossBlocks, price));
-                }
+            if (openPriced && !openRouted && ClearExecutor.queueSeq() != tripQueue) {
+                openRouted = true;
+                RoomClock.reprice(TripPrice.route(ClearExecutor.queueWarps(), tripDirect));
             }
         }
         String bucket = clockBucket();
@@ -1266,6 +1245,27 @@ public final class AutoClearFeature {
             idleBucket = phase == Phase.IDLE ? bucket : null;
             idleTicks = phase == Phase.IDLE ? 1 : 0;
         }
+    }
+
+    /**
+     * Ends the open trip or walk on the clock, also where the next one starts in the same tick: each is its own move. A trip
+     * says what trips cost only when it was one to a mob (a priced one: never a tomb's, a door's or a puzzle's) that flew the
+     * one route planned for it with no hop held.
+     */
+    private static void closeMove() {
+        if (!RoomClock.tripOpen()) {
+            return;
+        }
+        boolean failed = ClearExecutor.lastPathFailed();
+        int ticks = RoomClock.tripEnded(failed);
+        if (openPriced && !failed && ticks > 0 && ClearExecutor.queueSeq() == tripQueue + 1
+                && ClearExecutor.hopsHeld() == tripHeld) {
+            TripPrice.learn(ClearExecutor.queueWarps(), tripDirect, ticks);
+            if (TripPrice.seen() % 10 == 1) {
+                LOGGER.info("[AutoClear] trip price: {}", TripPrice.describe());
+            }
+        }
+        openPriced = false;
     }
 
     private static String idleBucket = null;
@@ -1306,6 +1306,7 @@ public final class AutoClearFeature {
     }
 
     private static void step(Minecraft client, LocalPlayer player) {
+        tripPrice = -1;
         if (linkTicks >= 0 && ++linkTicks > 0 && phase != Phase.HOP && player.onGround()) {
             // A cast's cost from its use to standing again, less the fall it was predicted (the chain's price learns it).
             linkMean = linkMean * 0.7 + Math.max(1, linkTicks - linkFall) * 0.3;
@@ -2398,7 +2399,6 @@ public final class AutoClearFeature {
         if (client.player == null) {
             return Double.NaN;
         }
-        double hop = ClearExecutor.hopRange();
         double x = client.player.getX();
         double z = client.player.getZ();
         double total = witherDoorSeconds(client, layout, all);
@@ -2410,7 +2410,7 @@ public final class AutoClearFeature {
             BlockPos c = DungeonLayout.cellCenter(tiles[0]);
             double dx = c.getX() + 0.5 - x;
             double dz = c.getZ() + 0.5 - z;
-            total += com.killer560.hub.autoroutes.RunPlan.tripSeconds(Math.sqrt(dx * dx + dz * dz), hop, 1)
+            total += com.killer560.hub.autoroutes.RunPlan.tripSeconds(Math.sqrt(dx * dx + dz * dz), 1)
                     + RoomCosts.seconds(layout.name(r), CLEAR_SECONDS_GUESS);
             x = c.getX() + 0.5;
             z = c.getZ() + 0.5;
@@ -2461,7 +2461,7 @@ public final class AutoClearFeature {
 
     /**
      * The shut wither doors between him and {@code rooms} (each counted once), priced as {@link #openDoor} works one: a
-     * stop of its own at the door (a hop-long trip, {@link com.killer560.hub.autoroutes.RunPlan#tripSeconds}: 18 ticks),
+     * stop of its own at the door (a hop-long trip, {@link com.killer560.hub.autoroutes.RunPlan#tripSeconds}),
      * the turn and the click on the next tick, and {@link #DOOR_RETRY_TICKS} for the server's answer; for each door beyond the
      * team's keys a pickup - a lying key at the trip to it, a key not dropped yet at {@link #UNSEEN_KEY_BLOCKS}.
      */
@@ -2497,13 +2497,13 @@ public final class AutoClearFeature {
         for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
             if (!k.blood() && !keysTried.contains(k.id())) {
                 lying.add(com.killer560.hub.autoroutes.RunPlan.tripSeconds(
-                        client.player.position().distanceTo(new Vec3(k.x(), k.y(), k.z())), hop, 0));
+                        client.player.position().distanceTo(new Vec3(k.x(), k.y(), k.z())), 0));
             }
         }
-        double perDoor = com.killer560.hub.autoroutes.RunPlan.tripSeconds(hop, hop, 0) + (2 + DOOR_RETRY_TICKS) / 20.0;
+        double perDoor = com.killer560.hub.autoroutes.RunPlan.tripSeconds(hop, 0) + (2 + DOOR_RETRY_TICKS) / 20.0;
         return com.killer560.hub.autoroutes.RunPlan.witherDoorSeconds(doors.size(), witherKeyCount(client.player),
                 lying.stream().mapToDouble(Double::doubleValue).toArray(), perDoor,
-                com.killer560.hub.autoroutes.RunPlan.tripSeconds(UNSEEN_KEY_BLOCKS, hop, 0));
+                com.killer560.hub.autoroutes.RunPlan.tripSeconds(UNSEEN_KEY_BLOCKS, 0));
     }
 
     /** The rooms Auto Clear plans to do, the one under way first (empty when it is not running). For the testkit. */
@@ -4997,7 +4997,7 @@ public final class AutoClearFeature {
         if (key != planKey) {
             planKey = key;
             cachedAttack = weapon == AutoClearConfig.Weapon.HYPERION
-                    ? (WeaponReach.hyperionHits(feet, box) && !castDownClicksBlock(client, player)
+                    ? (WeaponReach.hyperionHits(standing(feet), box) && !castDownClicksBlock(client, player)
                     ? WeaponReach.hyperionInPlace(player, feet) : null)
                     : leadAim(client, player, target, box);
             cachedHops = -2;   // computed only if a move is needed
@@ -5136,18 +5136,20 @@ public final class AutoClearFeature {
                 settledHopCounts++;   // the count from the air would have been another
             }
         }
-        // The trip's real price: its warps from here (one only when a line from here lands on the block), each warp count
-        // priced by what this run's trips of that many warps really took (tripTicks).
+        // The trip's price by its warps from here: one only when a line from here lands on the block.
         BlockPos priceSpot = tripSpot(client, player, target, box, cfg);
         int warps = priceSpot == null ? Math.max(1, (int) Math.ceil(Math.sqrt(box.distanceToSqr(feet)) / ClearExecutor.hopRange()))
                 : warpsTo(feet, priceSpot);
         double priceBlocks = priceSpot == null ? Math.sqrt(box.distanceToSqr(feet))
                 : feet.distanceTo(new Vec3(priceSpot.getX() + 0.5, priceSpot.getY() + 1.0, priceSpot.getZ() + 0.5));
-        int etherTicks = tripTicks(warps, priceBlocks);
-        int hypeTicks = cachedHops > 0 ? 2 + USE_REPEAT_TICKS * (cachedHops - 1) + cachedHopFall : Integer.MAX_VALUE;
+        int etherTicks = TripPrice.guess(warps, priceBlocks);
+        // A cast that moves him: a turn tick and the learned use-to-standing. The tick a hop takes beyond that is worth the
+        // etherwarp's mana the first one saves.
+        int castTicks = (int) Math.round(1 + linkMean);
+        int hypeTicks = cachedHops > 0 ? cachedHops * (castTicks + 1) - 1 + cachedHopFall : Integer.MAX_VALUE;
         // Clear Weapon Both also weighs the bat against a room plan's trip that is for this one mob alone.
         boolean planForOne = choosing && killStand != null && Long.bitCount(killTargets) == 1;
-        int batEther = planForOne ? tripTicks(warpsTo(feet, killStand), feet.distanceTo(new Vec3(killStand.getX() + 0.5,
+        int batEther = planForOne ? TripPrice.guess(warpsTo(feet, killStand), feet.distanceTo(new Vec3(killStand.getX() + 0.5,
                 killStand.getY() + 1.0, killStand.getZ() + 0.5))) : etherTicks;
         if (weapon == AutoClearConfig.Weapon.HYPERION && (killStand == null || planForOne)
                 && hyperionBatWins(client, player, target, box, batEther, canHop && killStand == null ? hypeTicks : Integer.MAX_VALUE,
@@ -5238,7 +5240,7 @@ public final class AutoClearFeature {
         WeaponReach.Cast one = killStand == null && canHop && weapon == AutoClearConfig.Weapon.HYPERION
                 ? bestCast(client, player, feet, target) : null;
         if (one != null && landingKeepsPlan(client, one.aim().expectFeet(), target) && !castTraps(client, player, one.aim())) {
-            int link = (int) Math.round(1 + linkMean) + one.fall();
+            int link = castTicks + one.fall();
             // A tie goes to the chain: the trip's price leaves out its own swap ticks, and in the same layout a tied trip
             // (1 warp ~3 + 2 vs link 5) cleared 2 ticks later (last death 9 vs 7, 26.2 Quad Lava / 26.3 Museum).
             if (link <= etherKill && settling) {
@@ -5292,9 +5294,10 @@ public final class AutoClearFeature {
             // Of the blocks that reach what the plan's block reaches, one that a single warp from here lands on.
             spot = preferOneWarp(client, feet, planned, false);
         }
+        // Against where the mob is then, not where it was when the walk began.
         java.util.function.Predicate<Vec3> inReach = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE
-                ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, box, usefulBatRange())
-                : feetAt -> reaches(weaponNow, feetAt, box);
+                ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, target.getBoundingBox(), usefulBatRange())
+                : feetAt -> reaches(weaponNow, standing(feetAt), target.getBoundingBox());
         boolean noLand = noLandHere(spot);
         if (walkInsteadOfTrip(client, player, spot, inReach, targetName + " at " + target.blockPosition().toShortString(),
                 false, noLand)) {
@@ -5364,12 +5367,6 @@ public final class AutoClearFeature {
         }
         final BlockPos goal = spot;
         tripPrice = etherTicks;
-        tripPriceCell = tripCell(warps, priceBlocks);
-        DungeonLayout here = DungeonLayout.capture();
-        crossSeq = here.roomAtWorld(feet.x, feet.z) == here.roomAtWorld(goal.getX() + 0.5, goal.getZ() + 0.5) ? -1
-                : ClearExecutor.queueSeq();
-        crossWarps = warps;
-        crossBlocks = priceBlocks;
         action = "etherwarp toward " + targetName + " (~" + etherTicks + " ticks vs hops "
                 + (cachedHops < 0 ? "none" : "~" + hypeTicks) + ")";
         startTrip(client, player, () -> {
@@ -5418,7 +5415,7 @@ public final class AutoClearFeature {
             com.killer560.hub.autoclear.BatLog.LOGGER.info(String.format(Locale.US, "[Bat] decision for %s id %d at %s: etherwarp%s onto %s (%.1f blocks,"
                             + " %d warp(s), ~%d ticks; weapon %s, %.1f blocks from it) - not a bat: %s", targetName, targetId,
                     target.blockPosition().toShortString(), goalWarps == 1 ? " (a one-tap warp)" : "", goal.toShortString(),
-                    toGoal, goalWarps, tripTicks(goalWarps), weapon,
+                    toGoal, goalWarps, TripPrice.guess(goalWarps, toGoal), weapon,
                     Math.sqrt(box.distanceToSqr(player.getEyePosition())), whyNoBat));
         }
     }
@@ -5912,87 +5909,26 @@ public final class AutoClearFeature {
      *  turn tick before the use - {@link #AFTER_TRIP_TICKS}, as every weapon after a trip. */
     static final int HYPERION_KILL_TICKS = 2;
 
-    // ---- what a trip really costs (autoclear-speed-1020; killer560's study of his 2026-10-20 run: in-room trips were
-    // priced "~7 ticks (1 warp)" because the straight distance over the 56-block hop range is always one warp inside a
-    // room, while they averaged 2.1 warps and 12.7 ticks, so a bat that was faster lost to a trip) ----
+    // ---- what a trip costs: TripPrice, by its warps ----
 
     /** After a trip lands: the weapon back in hand and the body turned onto the mob, a tick each (the sim's room-time
      *  buckets: one swap and one turn per trip), before the use goes. */
     static final int AFTER_TRIP_TICKS = 2;
-    /** Measured in-room etherwarp trips, by warps sent (1, 2, 3 or more): their mean ticks and how many. */
-    private static final double[] tripMean = new double[4];
-    private static final int[] tripSeen = new int[4];
-    /**
-     * The same trips by the warps they were PRICED at (warpsTo: 1, 2, 3+) and the straight distance (distBand). By the
-     * uses they sent, trips were priced 16-23% under what they took on the sim (1020-sim-ac-speed: a trip warpsTo calls
-     * two warps took 3.1 ticks at 12 blocks and 6.5 at 55, its path needing 2 or 4.5 uses) and 27% under on his 11-27
-     * Hypixel runs, and every hop-vs-trip, walk-vs-trip and room plan choice leaned on that price. Index tripCell;
-     * running means, the uses' mean until a cell has its first trip (hype-hops-1127 fix2: 1-2% under after).
-     */
-    private static final double[] tripMeanAt = new double[12];
-    private static final int[] tripSeenAt = new int[12];
     private static int paceRun = -1;
 
-    /** Warp speed is learned per dungeon run: a slow run (lag, another server) must not price the next one. */
+    /** Trips are learned per dungeon run: a slow run (lag, another server) must not price the next one. */
     private static void forgetPaceIfNewRun() {
         int run = DungeonModel.resetGeneration();
-        if (run == paceRun) {
-            return;
+        if (run != paceRun) {
+            paceRun = run;
+            princeTried.clear();
+            TripPrice.newRun();
         }
-        paceRun = run;
-        princeTried.clear();
-        java.util.Arrays.fill(tripMean, 0);
-        java.util.Arrays.fill(tripSeen, 0);
-        java.util.Arrays.fill(tripMeanAt, 0);
-        java.util.Arrays.fill(tripSeenAt, 0);
-        paceSeen = 0;
-        paceMean = 0;
-    }
-    /**
-     * The last {@link #TRIP_SAMPLES} trips of each cell and each warp count; the price is their mean with the slowest
-     * one capped at twice the mean of the rest (acplan-mw-1203, acperfect2-1204). The 0.7/0.3 running mean before it was
-     * blown up by one slow trip: in his 12-03 runs single 10-21 tick trips priced short one-warp trips at 11-21 ticks
-     * while the median trip took 3-4, so walks of 5-16 ticks won over them. A median instead priced the sim's trips 44%
-     * under what they took (most take 2 ticks, a tail 5-9). Dropping the slowest outright still priced 1127-sim-ac-hypehops'
-     * trips 8-11% under (a real tail of 4-12 use trips lost its top sample in every cell); capping it keeps the tail and
-     * still stops one stall from moving the price more than a mean's worth.
-     */
-    static final int TRIP_SAMPLES = 9;
-    private static final int[][] tripRingAt = new int[12][TRIP_SAMPLES];
-    private static final int[][] tripRing = new int[4][TRIP_SAMPLES];
-
-    /** Puts trip {@code seen} (0-based) of {@code ticks} into {@code ring} and returns the mean of what it holds, the
-     *  slowest counted at most twice the mean of the rest once there are three. */
-    static double learnTrip(int[] ring, int seen, int ticks) {
-        ring[seen % TRIP_SAMPLES] = ticks;
-        int n = Math.min(seen + 1, TRIP_SAMPLES);
-        long sum = 0;
-        int max = 0;
-        for (int i = 0; i < n; i++) {
-            sum += ring[i];
-            max = Math.max(max, ring[i]);
-        }
-        if (n < 3) {
-            return sum / (double) n;
-        }
-        double rest = (sum - max) / (double) (n - 1);
-        return (sum - max + Math.min(max, 2 * rest)) / n;
     }
 
-    /** Distance bands of a trip price: under 8, 16, 28 blocks, and more. */
+    /** Distance bands of the room planner's trip table: under 8, 16, 28 blocks, and more. */
     static int distBand(double blocks) {
         return blocks < 8 ? 0 : blocks < 16 ? 1 : blocks < 28 ? 2 : 3;
-    }
-
-    static int tripCell(int warps, double blocks) {
-        return (Math.max(1, Math.min(3, warps)) - 1) * 4 + distBand(blocks);
-    }
-
-    /** What a trip priced at {@code warps} warps over {@code blocks} straight takes: its cell's mean, else tripTicks. */
-    static int tripTicks(int warps, double blocks) {
-        int c = tripCell(warps, blocks);
-        return tripSeenAt[c] == 0 ? tripTicks(warps)
-                : (int) Math.round(tripMeanAt[c] + Math.max(0, warpTicksBeyond(warps, 3)));
     }
 
     /** The block a trip for {@code target} would go to (the room plan's block for it, else the nearest that reaches it),
@@ -6022,44 +5958,6 @@ public final class AutoClearFeature {
             return 1;
         }
         return Math.max(2, (int) Math.ceil(d / hop) + 1);
-    }
-
-    /** What a trip of {@code warps} warps takes: this run's own mean for that many once one has been seen, else the
-     *  nearest measured count's mean and {@link #ETHER_TICKS_PER_WARP} a warp between, else the fixed estimate. */
-    static int tripTicks(int warps) {
-        int w = Math.max(1, Math.min(3, warps));
-        if (tripSeen[w] > 0) {
-            return (int) Math.round(tripMean[w] + Math.max(0, warpTicksBeyond(warps, 3)));
-        }
-        for (int d = 1; d <= 2; d++) {
-            for (int k = w - d; k <= w + d; k += 2 * d) {
-                if (k >= 1 && k <= 3 && tripSeen[k] > 0) {
-                    return (int) Math.round(Math.max(1.0, tripMean[k] + warpTicksBeyond(warps, k)));
-                }
-            }
-        }
-        return (int) Math.round(ETHER_FIXED_TICKS + WarpPace.ticks(warps, ETHER_TICKS_PER_WARP));
-    }
-
-    /** What {@code warps} warps add over {@code known} (negative when fewer), by Multi Warp's bursts (WarpPace): a chain
-     *  past a measured count costs {@link #ETHER_TICKS_PER_WARP} a burst, so with Multi Warp it hardly grows with distance. */
-    static double warpTicksBeyond(int warps, int known) {
-        double per = paceSeen == 0 ? ETHER_TICKS_PER_WARP : paceMean / 100.0;
-        return warps == known ? 0 : WarpPace.ticks(warps, per) - WarpPace.ticks(known, per);
-    }
-
-    /**
-     * Ticks a warp of this run's 3+ warp trips took (x100, ring as {@link #learnTrip}), for the warps past a measured count:
-     * the fixed {@link #ETHER_TICKS_PER_WARP} priced the sim's 9-11 warp entry trips (~1.1 ticks a warp) 60% over.
-     */
-    private static final int[] paceRing = new int[TRIP_SAMPLES];
-    private static int paceSeen = 0;
-    private static double paceMean = 0;
-
-    private static String tripCostNote(int warps) {
-        int w = Math.max(1, Math.min(3, warps));
-        return tripSeen[w] > 0 ? String.format(Locale.US, "%d trip(s) of %s warp(s) seen", tripSeen[w], w == 3 ? "3+" : w)
-                : "none of " + (w == 3 ? "3+" : String.valueOf(w)) + " warp(s) seen yet";
     }
 
     // ---- bats that miss (autoclear-speed-1020: a far aim "into the block beside the mob" whose bats went off a block from
@@ -6110,14 +6008,13 @@ public final class AutoClearFeature {
 
     /**
      * How far a straight bat is worth planning on: the distance a bat flies in the time a one-warp trip, the swap and turn
-     * after it and a bat fired down take ({@link #tripTicks}, as measured this run), at least 6 and at most the plan range.
+     * after it and a bat fired down take, at least 6 and at most the plan range.
      * Past it a trip onto a nearer block kills sooner, so the room's plan of stand blocks and the "a bat from here
      * first" pick stop there (testkit 1020-sim-ac-speed: planning on the full 24 made 20-block bats the clear's bottleneck,
-     * bat waits 652 and firing 445 ticks over 44 rooms against 206 and 241; the sim's trips take ~6 ticks, its bat 1.02 a
-     * tick). His Hypixel trips (12.7 ticks in the study) make it about 17.
+     * bat waits 652 and firing 445 ticks over 44 rooms against 206 and 241).
      */
     static double usefulBatRange() {
-        int ticks = tripTicks(1) + AFTER_TRIP_TICKS + WeaponReach.BAT_LAUNCH_TICKS + 2;
+        int ticks = TripPrice.route(1, true) + AFTER_TRIP_TICKS + WeaponReach.BAT_LAUNCH_TICKS + 2;
         return Math.max(6.0, Math.min(WeaponReach.SCEPTRE_PLAN_RANGE, ticks * WeaponReach.BAT_BLOCKS_PER_TICK));
     }
 
@@ -6134,30 +6031,6 @@ public final class AutoClearFeature {
             }
         }
         return false;
-    }
-
-    /** RoomClock: an etherwarp trip of the clear ended after {@code ticks}, having sent {@code uses} warps. */
-    static void noteTripCost(int ticks, int uses, boolean failed) {
-        int cell = tripOpenCell;
-        tripOpenCell = -1;
-        if (failed || uses <= 0 || ticks <= 0) {
-            return;
-        }
-        if (cell >= 0) {
-            tripMeanAt[cell] = learnTrip(tripRingAt[cell], tripSeenAt[cell]++, ticks);
-        }
-        int w = Math.min(3, uses);
-        tripMean[w] = learnTrip(tripRing[w], tripSeen[w]++, ticks);
-        if (uses >= 3) {
-            int pace = (int) Math.round(100 * ticks / WarpPace.ticks(uses, 1.0));
-            paceMean = learnTrip(paceRing, paceSeen++, Math.max(50, Math.min(100 * 2 * ETHER_TICKS_PER_WARP, pace)));
-        }
-        if (tripSeen[w] == 1 || tripSeen[w] % 10 == 0) {
-            LOGGER.info(String.format(Locale.US, "[AutoClear] trip cost learned: 1 warp ~%s, 2 warps ~%s, 3+ warps ~%s ticks",
-                    tripSeen[1] > 0 ? String.format(Locale.US, "%.1f (%d)", tripMean[1], tripSeen[1]) : "?",
-                    tripSeen[2] > 0 ? String.format(Locale.US, "%.1f (%d)", tripMean[2], tripSeen[2]) : "?",
-                    tripSeen[3] > 0 ? String.format(Locale.US, "%.1f (%d)", tripMean[3], tripSeen[3]) : "?"));
-        }
     }
 
     /** The sceptre bat from where he stands for the current plan key: its aim, and its cost in ticks (-2 not worked
@@ -6207,7 +6080,7 @@ public final class AutoClearFeature {
                 boolean trusted = choosing && AutoClearConfig.getInstance().getOneTap() == AutoClearConfig.OneTap.AT_ONCE
                         && oneTapCall(target.getId(), seen == null ? -1 : seen.health()).sure();
                 cachedBatTicks = WeaponChoice.batCost(flight, WeaponReach.BAT_LAUNCH_TICKS, inHand, trusted,
-                        trusted && othersLeft(client, target), tripTicks(1) + AFTER_TRIP_TICKS);
+                        trusted && othersLeft(client, target), TripPrice.route(1, true) + AFTER_TRIP_TICKS);
                 cachedBatWins = WeaponChoice.batWins(choosing, cachedBatTicks, etherTicks + HYPERION_KILL_TICKS, hypeTicks,
                         group, hopsOffFor == target.getId());
                 if (choosing) {
@@ -6265,10 +6138,10 @@ public final class AutoClearFeature {
         Seen seen = seenMobs.get(target.getId());
         boolean trusted = AutoClearConfig.getInstance().getOneTap() == AutoClearConfig.OneTap.AT_ONCE
                 && oneTapCall(target.getId(), seen == null ? -1 : seen.health()).sure() && othersLeft(client, target);
-        int batCost = trusted ? Math.max(WeaponReach.BAT_LAUNCH_TICKS, batTicks - (tripTicks(1) + AFTER_TRIP_TICKS))
-                : batTicks;
+        int oneWarp = TripPrice.route(1, true) + AFTER_TRIP_TICKS;
+        int batCost = trusted ? Math.max(WeaponReach.BAT_LAUNCH_TICKS, batTicks - oneWarp) : batTicks;
         int down = WeaponReach.batDownTicks(player);
-        if (batCost <= tripTicks(1) + AFTER_TRIP_TICKS + down) {
+        if (batCost <= oneWarp + down) {
             return false;
         }
         BlockPos spot = tripSpot(client, player, target, box, cfg);
@@ -6277,7 +6150,8 @@ public final class AutoClearFeature {
         }
         double d = player.position().distanceTo(new Vec3(spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5));
         int warps = warpsTo(player.position(), spot);
-        int ether = tripTicks(warps) + AFTER_TRIP_TICKS + down;
+        int trip = TripPrice.guess(warps, d);
+        int ether = trip + AFTER_TRIP_TICKS + down;
         cachedPreferEther = ether < batCost;
         LOGGER.info("[AutoClear] cost for {} at {}: bat from here ~{} ticks ({} b/t), etherwarp onto {} and fire down ~{}"
                         + " ticks - {}", targetName, target.blockPosition().toShortString(), batCost,
@@ -6285,12 +6159,12 @@ public final class AutoClearFeature {
                 cachedPreferEther ? "etherwarp" : "the bat from here");
         com.killer560.hub.autoclear.BatLog.LOGGER.info(String.format(Locale.US, "[Bat] decision for %s id %d at %s (sceptre weapon): %s - bat from here"
                         + " ~%d ticks (%.1f blocks at %.2f b/t%s) vs etherwarp%s onto %s (%.1f blocks, %d warp(s)) and fire down"
-                        + " ~%d ticks (trip %d as measured, %s, + %d after the landing + down %d)", targetName,
+                        + " ~%d ticks (trip %d, %s, + %d after the landing + down %d)", targetName,
                 target.getId(), target.blockPosition().toShortString(), cachedPreferEther ? "etherwarp" : "bat", batCost,
                 Math.sqrt(box.distanceToSqr(eye)), WeaponReach.BAT_BLOCKS_PER_TICK,
                 trusted ? "; trusted to kill alone, the next mob's work covers part of its flight " + batTicks : "",
-                warps == 1 ? " (one-tap warp)" : "", spot.toShortString(), d, warps, ether, tripTicks(warps),
-                tripCostNote(warps), AFTER_TRIP_TICKS, down));
+                warps == 1 ? " (one-tap warp)" : "", spot.toShortString(), d, warps, ether, trip,
+                TripPrice.describe(), AFTER_TRIP_TICKS, down));
         return cachedPreferEther;
     }
 
@@ -6327,12 +6201,10 @@ public final class AutoClearFeature {
 
     /**
      * Whether walking to {@code spot} (the block to stand ON) beats the Interactive Map's etherwarp chain there, and if so
-     * starts the walk (Phase.WALK). Both estimates are in ticks in the style of the others: the chain is
-     * {@link #ETHER_FIXED_TICKS} + {@link #ETHER_TICKS_PER_WARP} a warp (straight distance over the hop range, at least
-     * one); the walk is {@link ShortWalk#plan}'s - {@link ShortWalk#START_TICKS}, the way's length up to the first
-     * point from which {@code doneAt} accepts his feet (the whole way when null) at his real sprinting top speed, and
-     * {@link ShortWalk#JUMP_TICKS} per step up. Faster by more than {@link #WALK_MARGIN_TICKS} only. Worked out and logged
-     * once per plan (his block, the goal and what it is for).
+     * starts the walk (Phase.WALK). Both estimates are in ticks: the chain is {@link TripPrice}'s, the walk
+     * {@link ShortWalk#plan}'s up to the first point from which {@code doneAt} accepts his feet (the whole way when null).
+     * Faster by more than {@link #WALK_MARGIN_TICKS} only. Worked out and logged once per plan (his block, the goal and
+     * what it is for).
      * @return true when a walk was started
      */
     private static boolean walkInsteadOfTrip(Minecraft client, LocalPlayer player, BlockPos spot,
@@ -6368,7 +6240,7 @@ public final class AutoClearFeature {
             walkWarps = warpsTo(feet, spot);
         }
         int warps = walkWarps;
-        int etherTicks = tripTicks(warps, straight);
+        int etherTicks = TripPrice.guess(warps, straight);
         if (!key.equals(walkDecisionKey)) {
             walkDecisionKey = key;
             walkDecisionPlan = null;
@@ -6393,6 +6265,7 @@ public final class AutoClearFeature {
         }
         walkDecisionKey = null;   // taken: the next decision is a fresh one
         walkDecisionPlan = null;
+        closeMove();
         tripPrice = plan.ticks();
         walkForMob = doneAt != null && !forDoor;
         walkForDoor = forDoor;
@@ -6545,6 +6418,7 @@ public final class AutoClearFeature {
         if (Activities.isRunning("shortwalk")) {
             Activities.stop("shortwalk", why);
         }
+        walkDoneAt = null;
     }
 
     /** Something else needs him (a screen, a route, a puzzle, a correction): the walk ends, the plan starts over. */
@@ -6613,6 +6487,7 @@ public final class AutoClearFeature {
             walkOutFailTick = player.tickCount;
             return false;
         }
+        closeMove();
         tripPrice = plan.ticks();
         walkForMob = false;
         walkForDoor = false;
@@ -6908,6 +6783,7 @@ public final class AutoClearFeature {
                         fmt(player.position()), name);
                 return keyRoomEntry(client, player, layout, target);
             }
+            closeMove();
             tripPrice = plan.ticks();
             walkForMob = false;
             walkForDoor = false;
@@ -7154,7 +7030,12 @@ public final class AutoClearFeature {
         }
         ClearExecutor.setExternalOwner(true);
         ClearExecutor.holdHops(null);   // a last trip's hold that never ended (its search failed) is not this trip's
+        closeMove();
+        tripQueue = ClearExecutor.queueSeq();
+        tripHeld = ClearExecutor.hopsHeld();
+        int direct = directTrips;
         boolean started = trip.getAsBoolean();
+        tripDirect = directTrips != direct;
         if (!started) {
             if (++pathFailures >= MAX_PATH_FAILURES) {
                 giveUpTrip("could not start a trip there");
@@ -8390,7 +8271,7 @@ public final class AutoClearFeature {
     /** Ticks a held use takes to kill once he stands where it reaches (the turn tick, then the use). */
     static final int ESTIMATE_USE_TICKS = 2;
 
-    /** estimateClear's stand paths by weapon, room, his block and the mobs' blocks (the newest few). */
+    /** estimateClear's stand paths (x, y, z and the warps there) by weapon, room, his block and the mobs' blocks (the newest few). */
     private static final java.util.Map<String, double[][]> ESTIMATE_PATHS = new java.util.LinkedHashMap<>(32, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, double[][]> eldest) {
@@ -8402,8 +8283,8 @@ public final class AutoClearFeature {
      * Auto Secret's Fastest Total plan (killer560, 2026-10-19: "It doesn't need to clear a room first or secret it first;
      * it can do either"): about how long a clear of {@code room}'s starred mobs IN SIGHT takes from {@code from} - the
      * fewest standing blocks that reach them all (the cover the clear itself plans), nearest first, each an etherwarp
-     * priced as this class prices one ({@link #ETHER_FIXED_TICKS} + {@link #ETHER_TICKS_PER_WARP} a warp) and a use; one
-     * use and no move when {@code from} already reaches every one. Mobs no block reaches are left out, as the clear's own
+     * ({@link TripPrice}) and a use; one use and no move when {@code from} already reaches every one. Mobs no block
+     * reaches are left out, as the clear's own
      * plan leaves them to the per-mob search.
      *
      * @return {ticks, end x, end y, end z, mobs}, or null when none of the room's starred mobs is in sight
@@ -8451,21 +8332,23 @@ public final class AutoClearFeature {
             RepositionPlanner.Plan plan = cover.reachable() == 0 ? null : RepositionPlanner.plan(cover.trimmed(),
                     cover.reachable(), cover.spots(), new double[]{from.x, from.y, from.z}, 3_000_000L);
             path = new double[plan == null ? 0 : plan.spots().length][];
+            Vec3 at = from;
             for (int k = 0; k < path.length; k++) {
-                path[k] = cover.spots()[plan.spots()[k]];
+                double[] s = cover.spots()[plan.spots()[k]];
+                path[k] = new double[]{s[0], s[1], s[2], warpsTo(at, BlockPos.containing(s[0], s[1] - 1, s[2]))};
+                at = new Vec3(s[0], s[1], s[2]);
             }
             ESTIMATE_PATHS.put(key.toString(), path);
         }
         if (path.length == 0) {
             return null;
         }
-        double hop = Math.max(1.0, ClearExecutor.hopRange());
         double ticks = 0;
         double[] at = {from.x, from.y, from.z};
         for (double[] s : path) {
             double d = Math.sqrt((s[0] - at[0]) * (s[0] - at[0]) + (s[1] - at[1]) * (s[1] - at[1])
                     + (s[2] - at[2]) * (s[2] - at[2]));
-            ticks += tripTicks(Math.max(1, (int) Math.ceil(d / hop))) + ESTIMATE_USE_TICKS;
+            ticks += TripPrice.guess((int) s[3], d) + ESTIMATE_USE_TICKS;
             at = s;
         }
         return new double[]{ticks, at[0], at[1], at[2], list.size()};
@@ -8489,13 +8372,10 @@ public final class AutoClearFeature {
         return new double[]{etherTicks(from, mid) + UNSEEN_CLEAR_TICKS, mid.x, mid.y, mid.z, 0};
     }
 
-    /** An etherwarp trip's ticks between two points as {@link #estimateClear} prices one (0 within a block and a half). */
+    /** An etherwarp trip's ticks between two points by their distance, as trips between rooms go (0 within a block and a half). */
     public static double etherTicks(Vec3 a, Vec3 b) {
         double d = a.distanceTo(b);
-        if (d < 1.5) {
-            return 0;
-        }
-        return ETHER_FIXED_TICKS + WarpPace.ticks((int) Math.ceil(d / Math.max(1.0, ClearExecutor.hopRange())), ETHER_TICKS_PER_WARP);
+        return d < 1.5 ? 0 : TripPrice.away(TripPrice.awayWarps(d), 0);
     }
 
     // ---- the room's kill plan (ackilllogic-1122, KillPlanner): in-place casts, casts across and etherwarps as one
@@ -8735,7 +8615,7 @@ public final class AutoClearFeature {
         int[] trip = new int[8 * 4];
         for (int w = 1; w < 8; w++) {
             for (int b = 0; b < 4; b++) {
-                trip[w * 4 + b] = tripTicks(w, BAND_BLOCKS[b]);
+                trip[w * 4 + b] = TripPrice.guess(w, BAND_BLOCKS[b]);
             }
         }
         boolean casts = cfg.isHyperionHops() && hopsOffFor < 0
@@ -8832,6 +8712,12 @@ public final class AutoClearFeature {
             parts.add(order.get(i).toShortString() + " x" + reach.get(i).size());
         }
         return parts.isEmpty() ? "none" : String.join(", ", parts);
+    }
+
+    /** The middle of the block, where every plan counts him standing, when he is within a quarter block of it (a walk ends a little off). */
+    private static Vec3 standing(Vec3 feet) {
+        Vec3 mid = new Vec3(Math.floor(feet.x) + 0.5, feet.y, Math.floor(feet.z) + 0.5);
+        return feet.distanceToSqr(mid) < 0.0625 ? mid : feet;
     }
 
     private static boolean reaches(AutoClearConfig.Weapon weapon, Vec3 feet, AABB mob) {

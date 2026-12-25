@@ -264,6 +264,11 @@ over from an earlier case is never counted in the next one.
 `ClearExecutor.testSearchEveryTrip(boolean)`: while on, no one-warp trip skips the planner (`etherDirectFast` declines),
 so every Auto Clear trip is searched. 62-argrim-1127-same-latesearch-* turn it on with testLateSearch: their arena's
 trips are all one straight warp, so without it no search ran and the late start was never reached (lane1127-1425).
+
+`livemap/autoclear/TripPrice.testTicks(int)`: every etherwarp trip inside a room is priced at that many ticks (0 = off), for a
+case that needs Auto Clear to walk, hop or fire a bat instead of warping (62-argrim-*-walk-*, -both-*, 1223-sim-ac-tripcost-walk).
+`TripPrice.guess(warps, blocks)` and `route(warps, direct)` are the prices, `learn(warps, direct, ticks)`, `newRun()` and
+`seen()` its run-learned part.
 `gardenplotmenu/GardenPlotMenu.gardenForTest` (Boolean, null in play) stands in for "the island is the Garden" (testkit 1126-ui-gardenplotmenu); `cellOrigin(screen, row, col)` gives a cell's top left corner.
 `runedisabler/RuneDisabler` (testkit 1222-hx-rune-*): `HIDDEN` counts the hidden effects of each rune, by `Rune` ordinal; `LAST` is his last rune of each `Rune.Place`, `need` the `Looks` that may be hidden this tick.
 `endernodes/EnderNodes` (testkit 1128-endernode-*): `nodePositions()` (confirmed nodes as BlockPos longs), `trackedCount()` (marked blocks, confirmed or not), `boxFrames()` / `tracerFrames()` (frames the boxes / tracer lines were submitted in), `lastBoxes()`, `lastTracers()`, `lastThroughWalls()` (what the last such frame drew; boxes are always drawn through blocks since endernode-wpstyle-1215) and `tracerPoints()`; styles and colors (testkit 1128-endernode-style): `fillFrames()` / `outlineFrames()`, `lastStyle()` (0 Outline, 1 Fill, 2 Fill + Outline), `lastFillAlpha()`, `lastBoxRgb()` / `lastTracerRgb()` / `lastPathRgb()` (what the last such frame drew with) and `color(key)` (what a color row resolves to); Path Line (testkit 1128-endernode-path): `pathPoints()` (corner points at feet height + 0.05, player end first, empty with no way), `pathFrames()` and `pathSearches()`. It reads The End from the tab list's area like every island feature; a case sends the node's particles with the server's `particle portal|witch x y z 0 0 0 0 1 force`.

@@ -970,17 +970,39 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
 
 - A trip was learned under the uses it SENT and priced under the warps `warpsTo` PLANNED (1 when one line lands, else 2+),
   so a planned-two trip whose path needed 4-5 uses (55 blocks) was priced 4.2 and took 6.5: 16-23% under on the sim, 27% on
-  Hypixel. Learning under the planned count alone (1127b) lumped 5-block and 55-block trips into one mean and made short
-  trips dear. `AutoClearFeature.tripCell(warps, distBand)` (bands under 8/16/28 blocks and more) learns each trip under the
-  cell it was priced in; the old choice, the walk-vs-trip choice and the planner's Job.trip (8 warps x 4 bands) read it.
-  Sim (second PC): trips 0-8% over (was 17-20% under), 1127-sim-ac-hypehops floor 635/585 against origin 644/641, 1020
-  six floors 3426/3539 against 3495/3581.
+  Hypixel. The per-cell means that fixed it are gone since ac-tripcost-1223 (next section).
 - A room plan step that one Wither Impact dash plus the cast from its landing does instead of a trip (KillPlanner hop
   swap after the search, mod 53309c366, not shipped) never fired on 7 sim floors: a dash and a cast cost a turn, a use and
   a fall each (4-5 ticks), a one-warp trip and its cast 3-5. Offered inside the search (1127b/c) it made plans worse even
   where none was taken. The dash that pays is the one whose own blast kills (KillPlanner.CAST, already there).
 - A give-up with a mob alive after "no trip lands" skips is not proof of a planner bug (acgiveup-supertall-1127, 2026-11-28): in Supertall the skips were TRUE, the sim had placed the mob in a walled-in shaft (docs/LESSONS-SIM.md, walk check). A second round and replans only stretched the give-up from ~355 to ~1,700 ticks. Before changing a verdict, flood-fill air from the room's doorway to the mob (1127-sim-ac-giveup-sealed does) and fix the placement if it is cut off. Spirit Sceptre's item id is `BAT_WAND`; Auto Clear does not know "SPIRIT_SCEPTRE". Auto Clear does not flip room levers to reach a mob behind a lever gate (not built; his decision).
 - A crypt node behind a boom that opened nothing has nothing to kill (reledger-1127pm item 8). His Pipes node #10 BOOM (click on the block under him, pitch 78) is decided by the room's rotation in 7 runs of 7 (11-15 to 11-27): look yaw -137.98 blew blocks and the crypt kill came in 11-22 ticks (4 of 4); look yaw 132.02 changed nothing and node #11 CRYPT held use 32-35 ticks for 0 kills (3 of 3). Booms #7 and #9 of the same route work in both rotations. Why the blast differs is not known, so the aim is unchanged; `RouteExecutor.tickCrypt` now ends at once when every boom fired from that block this visit changed nothing (`boomEmptyAt`; a stack's earlier boom that opened something, or one remembered as blown this run, keeps the old behavior) and `CryptMobs.near` is empty. Testkit 96-ar-1128-cryptnokill.
+
+## What a trip costs: one price, recorded, not learned from scratch (ac-tripcost-1223, 2026-12-23)
+
+- He asked why it ran in Waterfall: a 2 warp trip was priced 25 against a 17 tick walk (it takes about 6; the walk took 19).
+  The price was the run's first sample: 27 ticks for "etherwarp to the prince's tomb", really two trips (`RoomClock` never
+  closed a trip whose successor started in the same tick) with a 309 ms search between them. Every run began with no
+  prices, so its first trip, whatever it was, priced all others.
+- `livemap/autoclear/TripPrice` is the only price now, fitted to ~2,100 recorded trips inside rooms: 2.1 ticks + 1.05 a warp
+  when one look lands on the block, 3.0 + 1.05 a warp when the route is searched. A guess of 2+ warps takes w + 0.2 + 0.027 a
+  block. Between rooms: 4 + 1.6 a warp, 1.1 + 0.066 warps a block, at least 2 warps a room (it was 14 + 2 a warp + 4 a room).
+- A run only shifts it: the last 9 clean trips' ticks past the recorded price, each cut to 3, summed over n + 4, so one trip
+  moves the price at most 0.6. A median or mean per warp count started empty and was off by more than 3 ticks on 30% of a
+  run's first five trips (3.6% now; 18% and 5% over whole runs). Clean = a priced trip to a mob that flew the one route
+  planned for it, not failed, no hop held (`ClearExecutor.queueSeq`, `hopsHeld`). Price by `ClearExecutor.queueWarps()`, not
+  by the uses sent: those count the cast ahead and refused warps.
+- A Wither Impact hop is priced as measured too: a turn tick and `linkMean`, not 2 ticks and then 4 a hop, else every cheaper
+  trip price would lose to a hop that never took 2.
+- `ShortWalk` ended that walk OFF_ROUTE 4 blocks short although he was on his way: it runs straight at a carrot up to 6 points
+  ahead and passes the points between wide, but a point only counts as passed within 0.55, so "off the line" was measured
+  from a stretch he had left behind. `next` now moves on to the nearest stretch up to last tick's carrot. A drop of more than
+  a step costs 3 ticks in its estimate (he lands and speeds up again).
+- A walk to a mob could also stand on its last block for 16 ticks until STUCK (two of his runs in November, and the sim's
+  replay of this walk): its reach was tested against the mob's box of the decision, and to the hundredth of a block, so a mob
+  that had moved, or his stopping 0.03 off the block's middle, failed it. It now tests the box of that tick, counts him in the
+  middle within a quarter block (`standing`), and a walk on its end block whose keys do nothing more ends STUCK once he is at
+  rest. Not sooner: at 0.05 blocks a tick he still slides up to 0.1, and an Auto Blaze walk was given up while it slid into place.
 
 ## The cast after a trip goes ahead of the landing (ac-cast-ahead-1128, 2026-11-28)
 

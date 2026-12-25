@@ -705,8 +705,8 @@ final class KillPlanner {
         return f;
     }
 
-    /** The learned trip price for {@code warps} warps over the straight distance onto {@code stand} (Job.trip: 4 distance
-     *  bands per warp count, AutoClearFeature.tripCell). */
+    /** The trip price for {@code warps} warps over the straight distance onto {@code stand} (Job.trip: 4 distance bands
+     *  per warp count, AutoClearFeature.distBand). */
     private static int tripAt(Job j, int warps, Vec3 from, BlockPos stand) {
         double d = from.distanceTo(new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5));
         return j.trip[Math.min(warps, j.trip.length / 4 - 1) * 4 + AutoClearFeature.distBand(d)];

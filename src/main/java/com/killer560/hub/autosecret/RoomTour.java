@@ -3,6 +3,7 @@ package com.killer560.hub.autosecret;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
+import com.killer560.hub.livemap.autoclear.TripPrice;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -18,17 +19,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Travel between the rooms Auto Secret and Dungeon Autopilot can go to next, in ticks, from the Interactive Map's planner (the floor graph's warp count per trip, searched on its planner thread), and the order to take them in ({@link TourPlanner}).
- * A trip costs {@link #TRIP_FIXED_TICKS} plus {@link #TICKS_PER_WARP} a warp, kept for the run; an unsearched trip is estimated from the straight line.
+ * A trip costs {@link TripPrice#away} by its warps, kept for the run; an unsearched trip is estimated from the straight line.
  * With {@code planAhead} the search also picks the next room and searches its trip ({@link ClearExecutor#offerPreplan}), so the warp goes the tick the route is over.
  */
 final class RoomTour {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
 
-    /** The runner's fixed cost of a trip in ticks (Auto Clear's ETHER_FIXED_TICKS: search, sneak, arrival settle). */
-    static final double TRIP_FIXED_TICKS = 14;
-    /** Ticks per warp once a chain is going (Auto Clear's ETHER_TICKS_PER_WARP); per BURST under Multi Warp (WarpPace). */
-    static final double TICKS_PER_WARP = 2;
+    /** What every trip pays alike, and a warp's ticks (per BURST under Multi Warp, WarpPace). */
+    static final double TRIP_FIXED_TICKS = TripPrice.AWAY_START;
+    static final double TICKS_PER_WARP = TripPrice.AWAY_PER_WARP;
     /** A trip's from-row is looked up from a searched start within this many blocks of where he stands. */
     private static final double FROM_MATCH = 3.0;
     /** The planner-thread budget of all of one request's searches (in slices; the rest is estimated). */
@@ -143,11 +143,13 @@ final class RoomTour {
         return best;
     }
 
-    /** Warps an estimated trip takes for each room it crosses on the map: about what the searched trips took; walls send a trip round by the doors. */
-    static final double WARPS_PER_ROOM = 2.0;
+    /** A searched trip of {@code warps} warps; 0 where he is there already. */
+    private static double ticks(int warps) {
+        return warps == 0 ? 0 : TripPrice.away(warps, 0);
+    }
 
     /**
-     * A trip not searched yet: the more of the straight distance over the hop range (a quarter longer for walls) and {@link #WARPS_PER_ROOM} for every room of the map's path between the two rooms.
+     * A trip not searched yet, by the straight distance and the rooms of the map's path between the two rooms.
      * With no open way the path through the shut doors counts: the trip is made once they are open.
      */
     static double estimate(Vec3 from, BlockPos to, DungeonLayout layout) {
@@ -157,7 +159,7 @@ final class RoomTour {
         if (d < 2.0) {
             return 0;
         }
-        double warps = Math.max(1, Math.ceil(d * 1.25 / Math.max(1.0, ClearExecutor.hopRange())));
+        int rooms = 0;
         if (layout != null) {
             int a = layout.roomAtWorld(from.x, from.z);
             int b = layout.roomAtWorld(to.getX() + 0.5, to.getZ() + 0.5);
@@ -168,11 +170,11 @@ final class RoomTour {
                     path = com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.findPath(layout, a, b, true);
                 }
                 if (path != null) {
-                    warps = Math.max(warps, WARPS_PER_ROOM * (path.size() - 1));
+                    rooms = path.size() - 1;
                 }
             }
         }
-        return TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks((int) Math.ceil(warps), TICKS_PER_WARP);
+        return TripPrice.away(TripPrice.awayWarps(d), rooms);
     }
 
     /** A trip's ticks less the part every trip pays alike. */
@@ -183,7 +185,7 @@ final class RoomTour {
     /** A precomputed trip's ticks from {@code start} into {@code s} (the Interactive Map's TripCache), or null. */
     private static Double cached(Vec3 start, Site s) {
         int w = com.killer560.hub.livemap.autoclear.TripCache.warps(start, s.arrive(), s.tile());
-        return w < 0 ? null : TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks(w, TICKS_PER_WARP);
+        return w < 0 ? null : ticks(w);
     }
 
     /** The searched trip's ticks (this run's matrix), else the precomputed one's, else null. */
@@ -289,7 +291,7 @@ final class RoomTour {
             int w = s - 1 == column ? -1 : warps.applyAsInt(starts.get(s));
             if (w >= 0) {
                 COST.computeIfAbsent(leaveKey(starts.get(s)), x -> new ConcurrentHashMap<>())
-                        .put(to.arriveKey(), w == 0 ? 0.0 : TRIP_FIXED_TICKS + TICKS_PER_WARP * w);
+                        .put(to.arriveKey(), ticks(w));
                 n++;
             }
         }
@@ -444,7 +446,7 @@ final class RoomTour {
                         FAILS.merge(leaveKey(start) + "|" + to.arriveKey(), 1, Integer::sum);
                     }
                     row.put(to.arriveKey(), warps == EtherwarpPathfinder.TOUR_NO_WAY ? estimate(start, to.arrive(), layout)
-                            : warps == 0 ? 0 : TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, TICKS_PER_WARP));
+                            : ticks(warps));
                 }
             }
             return true;

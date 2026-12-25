@@ -1,5 +1,7 @@
 package com.killer560.hub.autoroutes;
 
+import com.killer560.hub.livemap.autoclear.TripPrice;
+
 import java.util.List;
 
 /**
@@ -95,16 +97,12 @@ public final class RunPlan {
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }
 
-    /**
-     * An etherwarp trip's seconds as Auto Clear and Autopilot estimate it: 14 fixed ticks, the warps (distance a
-     * quarter longer for the way round walls), and 4 ticks a room step. Zero for no distance.
-     */
-    public static double tripSeconds(double blocks, double hopRange, int roomSteps) {
+    /** An etherwarp trip's seconds over {@code blocks} straight and {@code roomSteps} rooms (TripPrice); zero for no distance. */
+    public static double tripSeconds(double blocks, int roomSteps) {
         if (blocks <= 0.0) {
             return 0.0;
         }
-        int warps = Math.max(1, (int) Math.ceil(blocks * 1.25 / Math.max(1.0, hopRange)));
-        return (14 + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, 2) + 4 * Math.max(0, roomSteps)) / 20.0;
+        return TripPrice.away(TripPrice.awayWarps(blocks), roomSteps) / 20.0;
     }
 
     /**

@@ -11,6 +11,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
+import com.killer560.hub.livemap.autoclear.TripPrice;
 import com.killer560.hub.scorecalc.ScoreCalculator;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import com.killer560.hub.secrets.DungeonState;
@@ -1756,8 +1757,7 @@ final class Autopilot {
             // Only as far as the pickup range from it (base + the 0.27.2 +5, no talisman, AutoSecretConfig.keyPickupRange).
             double d = client.player.position().distanceTo(new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z()))
                     - AutoSecretConfig.getInstance().keyPickupRange();
-            int warps = d <= 0 ? 0 : Math.max(1, (int) Math.ceil(d * 1.25 / Math.max(1.0, ClearExecutor.hopRange())));
-            double secs = (warps == 0 ? 0 : tripSeconds(warps, steps)) + 1.0;
+            double secs = (d <= 0 ? 0 : tripSeconds(d, steps)) + 1.0;
             String key = (k.blood() ? "Blood Key#" : "Wither Key#") + k.id();
             travelByKey.put(key, secs - 1.0);
             out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.KEY, key,
@@ -2474,12 +2474,7 @@ final class Autopilot {
         return teammateOverride.contains(r.name()) || RoomStatus.teammateInside(r.cells());
     }
 
-    /**
-     * The Interactive Map's trip, estimated the way Auto Clear does ({@code ETHER_FIXED_TICKS} 14 + 2 a warp, a burst under
-     * Multi Warp, WarpPace): straight
-     * distance to the room's nearest tile over the hop range, a quarter longer for the way round walls, plus a little a
-     * room for the search. Zero inside the room.
-     */
+    /** The Interactive Map's trip by the straight distance to the room's nearest tile and the rooms crossed. Zero inside the room. */
     static double travelSeconds(DungeonLayout layout, RoomStatus.Room r, int steps) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || layout.currentRoom() == r.room()) {
@@ -2492,23 +2487,17 @@ final class Autopilot {
             double dz = client.player.getZ() - (c.getZ() + 0.5);
             best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
         }
-        return tripSeconds(Math.max(1, (int) Math.ceil(best * 1.25 / Math.max(1.0, ClearExecutor.hopRange()))), steps);
+        return tripSeconds(best, steps);
     }
 
-    /**
-     * A map trip of {@code warps} warps across {@code steps} rooms: the fixed part, 2 ticks a warp and 4 a room (its
-     * search), the warps and the rooms both counted per Multi Warp burst (WarpPace, acplan-mw-1203: "no matter what distance
-     * is essentially no longer a factor").
-     */
-    static double tripSeconds(int warps, int steps) {
-        return (14 + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, 2)
-                + com.killer560.hub.livemap.autoclear.WarpPace.ticks(steps, 4)) / 20.0;
+    /** A map trip over {@code blocks} straight and {@code steps} rooms. */
+    static double tripSeconds(double blocks, int steps) {
+        return TripPrice.away(TripPrice.awayWarps(blocks), steps) / 20.0;
     }
 
     /** A trip of {@code steps} map rooms (32 blocks a room) by {@link #tripSeconds}; NaN for no way. */
     private static double stepsSeconds(int steps) {
-        return steps == Integer.MAX_VALUE ? Double.NaN : tripSeconds(Math.max(1,
-                (int) Math.ceil(steps * 32 * 1.25 / Math.max(1.0, ClearExecutor.hopRange()))), steps);
+        return steps == Integer.MAX_VALUE ? Double.NaN : tripSeconds(steps * 32, steps);
     }
 
     /**

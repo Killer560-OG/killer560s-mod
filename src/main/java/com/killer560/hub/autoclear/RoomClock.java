@@ -125,22 +125,21 @@ public final class RoomClock {
         }
     }
 
-    /** The trip ended (landed, failed or abandoned): one {@code trip time} line, and its ticks into the room's figure. */
-    static void tripEnded(boolean failed) {
+    /** The trip ended (landed, failed or abandoned): one {@code trip time} line, and its ticks into the room's figure.
+     *  Returns its ticks, 0 with none open. */
+    static int tripEnded(boolean failed) {
         if (room == null || tripStart < 0) {
-            return;
+            return 0;
         }
         int ticks = (int) (ClearExecutor.clientTick() - tripStart);
         trips++;
         tripTicks += ticks;
         tripWarps += tripUses;
-        if (!tripWalk) {
-            AutoClearFeature.noteTripCost(ticks, tripUses, failed);
-        }
         LOGGER.info(String.format(Locale.US, "[AutoClear] trip time: %s in %s - %d tick(s), %d use(s)"
                         + " sent%s%s", tripWhat, room, ticks, tripUses, tripPriced >= 0 ? ", priced ~" + tripPriced : "",
                 failed ? " (failed)" : ""));
         tripStart = -1;
+        return ticks;
     }
 
     private static String endedRoom;
