@@ -982,6 +982,10 @@ public final class RouteExecutor {
         arrivalChain = false;
         chainAfterLanding = false;
         landingConfirmed = false;
+        // What a boom opened or found blown is only about this run of the route.
+        boomOpenedAt = null;
+        boomEmptyAt = null;
+        boomSpentAt = null;
         // A crypt node stopped mid-hold must not leave right click held down.
         releaseUse(Minecraft.getInstance());
         forceSneak = false;
@@ -6071,6 +6075,16 @@ public final class RouteExecutor {
             finishAction();
             return;
         }
+        if (step == Step.PREP && !bat && boomSpentAt != null) {
+            boolean here = boomSpentAt.equals(player.blockPosition());
+            boomSpentAt = null;
+            if (here && CryptMobs.near(client, player, CRYPT_SEEK_RANGE).isEmpty()) {
+                LOGGER.info("[AutoRoutes] Node #{} CRYPT: already done - the boom before it blew earlier this run and no "
+                        + "crypt mob is left", route.indexOf(node) + 1);
+                finishAction();
+                return;
+            }
+        }
         if (step == Step.PREP && !bat && boomEmptyAt != null) {
             boolean here = boomEmptyAt.equals(player.blockPosition());
             boomEmptyAt = null;
@@ -6803,7 +6817,7 @@ public final class RouteExecutor {
             // round trip (and, on a landing tick, a second one) to read "nothing changed" (his Mod Only Test 2026-10-20
             // 09:56:46 and 09:56:51: Slime's stack run twice more, 14-15 ticks for #6 each time).
             logActed(node, " (it blew its wall earlier this run - nothing left to blow, moving on)");
-            boomOpenedAt = player.blockPosition();
+            boomSpentAt = player.blockPosition().equals(boomOpenedAt) ? null : player.blockPosition();
             boomEmptyAt = null;
             step = Step.CONFIRM;
             stepTicks = 0;
@@ -6974,6 +6988,7 @@ public final class RouteExecutor {
                 RouteRunMemory.boomed(RouteRunMemory.boomKey(route, node));
                 boomOpenedAt = player.blockPosition();
                 boomEmptyAt = null;
+                boomSpentAt = null;
                 finishAction();
             } else if (BoomTap.refused()) { // no limit needed: this is over a few ticks behind the last boom it took
                 boomRetries = Math.max(1, boomRetries);
@@ -7609,6 +7624,8 @@ public final class RouteExecutor {
      *  to kill. Pipes' crypt boom opens nothing in one room rotation, 3 runs of 3 (reledger-1127pm item 8). */
     private static BlockPos boomEmptyAt;
     private static BlockPos boomOpenedAt;
+    /** Where he stood when a boom was left out because it blew earlier this run; the crypt node after it may be done. */
+    private static BlockPos boomSpentAt;
     /** The last boom that changed nothing, the block it hit and his block then; {@link #rerunBoomFor}'s one resend. */
     private static RouteNode boomUnblown;
     private static BlockPos boomUnblownAt;

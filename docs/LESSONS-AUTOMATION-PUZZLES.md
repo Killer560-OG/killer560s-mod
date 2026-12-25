@@ -324,6 +324,18 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   at once instead of after the 40-tick arrival wait. A point counts as stood on up to 0.06 over it (an etherwarp landing
   is 0.05 over), or the recovery fired a second straight-down warp. A give-up releases the free camera. Testkit
   93-solve-icefill-1118-bunched/-recovery/-sweep, 1118-same-icefill-* (Grim).
+- **Auto Ice Fill speed (icefill-start-1225, 58 complete recorded fills; numbers and scripts in killer560s-mod-logs/icefill-start-1225-state.md).**
+  One tile a server tick is the ceiling: two landings in one tick break the section even in a straight line, and no tick ever
+  filled two tiles. First hop to last tile is then 3.25 s (66 tiles) to 3.85 s (78). The auto takes about 10.4 s because each
+  hop waits for the last one to land: the round trip, then the server's next tick, then up to 50 ms until the client's next
+  tick. The Delay setting adds nothing at 60 ms ping or more.
+  - Never pace hops by the clock. Two packets sent 50 ms apart were handled in the same server tick 16% of the time, 75 ms 9%,
+    100 ms 6.7%, 150 ms 2.6%, at every send phase. A break costs about 4.7 s, so sending ahead pays only under about 1% a hop.
+    The Zero Ping Etherwarp chaining (`AutoIceFill.chainsHops`) carries this risk.
+  - The stand at the start is Hypixel turning the room on, 0 to 15 server ticks after he arrives (about 6.6 on average). A hop
+    before that leaves the first tile unfilled. About 40 ms of the stand is ours.
+  - The first tiles of sections 2 and 3 DO turn to packed ice, in every complete fill; comments saying they never do are wrong.
+  - A broken section grows back after about 60 ticks. `SimIceFillPuzzle` uses 40 and turns the room on at once.
 - Tic Tac Toe walkout (killer560, 2026-11-20: "you dont need ttt walkout since you can etherwarp inside of the ttt room"): the Walk Out When Done setting is gone for good; never bring a walkout back. 93-solve-tictactoe-resume failed once at 18 ticks (bound 5) in a loaded run and passed alone on this branch jar (remerge3a-1120): a load flake, so the bound stays.
 
 - Puzzle autos under Auto Clear (acpuzzles-1121, measured 11-21 on 26.3 cheat). Ice Fill: a hop whose server position

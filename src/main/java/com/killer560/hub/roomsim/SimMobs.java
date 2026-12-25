@@ -574,6 +574,9 @@ public final class SimMobs {
 
     /** Where each crypt undead was spawned, so a null read-back counts as killed only where entities tick. */
     private static final java.util.Map<UUID, BlockPos> CRYPT_AT = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A crypt drop deeper than this is fallen, not snapped; then its floor and speed. */
+    private static final int CRYPT_SNAP_DROP = 4;
+    private static final java.util.Map<UUID, double[]> CRYPT_FALLS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A crypt's undead (or the prince's), spawned when the crypt is blown; the crypt point counts when it dies, as on Hypixel. */
     public static void spawnCrypt(Minecraft client, BlockPos pos, boolean scoringPrince) {
@@ -595,6 +598,7 @@ public final class SimMobs {
             for (int up = 0; up < 4 && !level.getBlockState(at).getCollisionShape(level, at).isEmpty(); up++) {
                 at = at.above();
             }
+            BlockPos top = at;
             double feetY = at.getY();
             for (int down = 0; down < 24; down++) {
                 BlockPos below = at.below();
@@ -605,6 +609,12 @@ public final class SimMobs {
                 }
                 at = below;
                 feetY = at.getY();
+            }
+            // Over a shaft (a lid on a ladder) it falls instead: Hypixel's is still up at the lid when he hits it.
+            if (top.getY() - feetY > CRYPT_SNAP_DROP) {
+                CRYPT_FALLS.put(undead.getUUID(), new double[]{feetY, 0});
+                at = top;
+                feetY = top.getY();
             }
             spawnDummy(level, undead, at, feetY, false, ONE_HP);
             CRYPT_AT.put(undead.getUUID(), at.immutable());
@@ -618,6 +628,12 @@ public final class SimMobs {
             var e = it.next();
             Entity mob = level.getEntity(e.getKey());
             if (mob != null && mob.isAlive()) {
+                double[] fall = CRYPT_FALLS.get(e.getKey());
+                if (fall != null) {
+                    fall[1] = (fall[1] + 0.08) * 0.98;   // vanilla gravity; a mob with no AI has none
+                    mob.setPos(mob.getX(), Math.max(fall[0], mob.getY() - fall[1]), mob.getZ());
+                    if (mob.getY() <= fall[0]) CRYPT_FALLS.remove(e.getKey());
+                }
                 CRYPT_AT.put(e.getKey(), mob.blockPosition());
                 continue;
             }
@@ -627,6 +643,7 @@ public final class SimMobs {
             }
             it.remove();
             CRYPT_AT.remove(e.getKey());
+            CRYPT_FALLS.remove(e.getKey());
             SimScore.cryptBlown();
             if (e.getValue()) {
                 for (ServerPlayer p : level.players()) {
@@ -875,6 +892,7 @@ public final class SimMobs {
         MISSING.clear();
         CRYPT_MOBS.clear();
         CRYPT_AT.clear();
+        CRYPT_FALLS.clear();
         SimMimic.forgetMob();
         STARRED.clear();
         STAR_TAGS.clear();
