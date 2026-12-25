@@ -269,7 +269,7 @@ public final class AutoClearUtils {
                     }
                     for (int dy = -8; dy <= 8; dy++) {
                         mut.set(bx + dx, floor + dy, bz + dz);
-                        if (!TeleportUtils.landable(mut) || !TeleportUtils.underCover(mut)) {
+                        if (!TeleportUtils.landable(mut)) {
                             continue;
                         }
                         double d = (bx + dx + 0.5 - x) * (bx + dx + 0.5 - x) + (bz + dz + 0.5 - z) * (bz + dz + 0.5 - z)
@@ -350,7 +350,7 @@ public final class AutoClearUtils {
                 return near;
             }
         }
-        if (!TeleportUtils.landable(goal) || !TeleportUtils.underCover(goal)) {
+        if (!TeleportUtils.landable(goal)) {
             // A full landing a step or two away keeps the trip where the spot means it to go. Water Board's
             // (15, 58, 9) is a bottom stone-brick stair (no full top, so not a landing): falling back to the
             // whole tile landed him up on the doorway at y 69, and Auto Water then needed two more warps down to

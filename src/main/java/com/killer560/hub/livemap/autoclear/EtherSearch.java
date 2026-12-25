@@ -106,6 +106,11 @@ public final class EtherSearch {
     public static final int BLOCKED = 1;
     public static final int LANDS = 2;
 
+    /** The world this search reads. */
+    public Grid grid() {
+        return grid;
+    }
+
     public EtherSearch(Grid grid) {
         this.grid = grid;
     }

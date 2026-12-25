@@ -774,7 +774,7 @@ public final class AutoPuzzleUtil {
                             continue;
                         }
                         double d = b.distSqr(goal);
-                        if (d >= bestD) {
+                        if (d >= bestD || !com.killer560.hub.livemap.autoclear.TeleportUtils.underCover(b)) {
                             continue;
                         }
                         Vec3 eyeThere = new Vec3(b.getX() + 0.5, b.getY() + 1 + EYE_SNEAKING, b.getZ() + 0.5);

@@ -213,7 +213,7 @@ public final class AutoClearFeature {
     /** Whether no trip from where he stands lands on {@code spot}: it is a no-land stand, or near one that failed from here. */
     private static boolean noLandHere(BlockPos spot) {
         var p = Minecraft.getInstance().player;
-        return noLandStands.contains(spot) || p != null && noLandAt(spot, BlockPos.containing(p.position()).below());
+        return noLandStands.contains(spot) || p != null && noLandAt(spot, TeleportUtils.standBlock(p.position()));
     }
 
     private static boolean noLandAt(BlockPos spot, BlockPos below) {
@@ -338,16 +338,17 @@ public final class AutoClearFeature {
         }
     }
 
-    /** Records {@code p}'s verdict; true once it has one (a search past its landings counts as a way out). */
+    /** Records {@code p}'s verdict; true once it has one (a search past its landings counts as a way out, a failed one as no answer). */
     private static boolean exitStep(ExitProbe p) {
         if (!p.verdict.isDone()) {
             return false;
         }
-        Boolean r;
+        Boolean r = null;
+        boolean answered = true;
         try {
             r = p.verdict.get();
         } catch (Exception e) {
-            r = null;
+            answered = false;
         }
         int waited = exitTick - p.askedTick;
         exitMaxWaitTicks = Math.max(exitMaxWaitTicks, waited);
@@ -361,8 +362,12 @@ public final class AutoClearFeature {
                     + " there{}", p.stand.toShortString(), p.from.toShortString(), ms,
                     more > 0 ? " (nor on the " + more + " block(s) its warps reach)" : "");
         } else {
+            if (answered) {
+                exitOut.add(p.stand);
+            }
             LOGGER.info("[AutoClear] way out of {} back to {}: {} ({})", p.stand.toShortString(), p.from.toShortString(),
-                    r == null ? "unknown (no pocket: " + EXIT_MIN_NODES + " landings searched)" : "a warp chain back", ms);
+                    !answered ? "no answer (the search failed)" : r == null ? "no pocket (" + EXIT_MIN_NODES
+                            + " landings searched)" : "a warp chain back", ms);
         }
         return true;
     }
@@ -383,15 +388,55 @@ public final class AutoClearFeature {
         return added;
     }
 
-    /** Where this room's first way-out check stood: every later check must lead back here (cleared in resetRoam). */
-    private static BlockPos exitAnchor = null;
+    /** Stand blocks of this room proved to have a way out, the one its first check stood on in front (cleared in resetRoam). */
+    private static final Set<BlockPos> exitOut = new java.util.LinkedHashSet<>();
+    /** The tick {@link #exitBack} last found no block, so a burst of checks looks for one once. */
+    private static int exitBackMiss = -1;
+
+    /**
+     * The block a way out has to lead back to: the one this room's clear was first judged from, not where he stands now (a
+     * block already inside a pocket has a walk back to the pocket itself), or the next one proved once an etherwarp no
+     * longer lands on that. For the first check the block he stands on, or the nearest one he can warp onto where that is
+     * none (the air, a block's edge). Null with neither: nothing can be judged from here.
+     */
+    private static BlockPos exitBack(LocalPlayer player) {
+        for (BlockPos b : exitOut) {
+            if (TeleportUtils.etherwarpable(b)) {
+                return b;
+            }
+        }
+        BlockPos on = TeleportUtils.standBlock(player.position());
+        if (!TeleportUtils.standable(on)) {
+            on = exitBackMiss == exitTick ? null : TeleportUtils.nearestEtherwarpable(on);
+            if (on == null || TeleportUtils.getEtherwarpDirection(player.position().add(0, TeleportUtils.eyeHeight(true), 0),
+                    on, ClearExecutor.hopRange() + 1.0) == null) {
+                exitBackMiss = exitTick;
+                return null;
+            }
+        }
+        exitOut.add(on.immutable());
+        return on;
+    }
+
+    /** Whether nothing says {@code b} has a way out or none, nor will (no check of it is running). It is not taken for a yes. */
+    private static boolean exitUnknown(Minecraft client, LocalPlayer player, BlockPos b) {
+        if (noExit(client, player, b) || exitOut.contains(b)) {
+            return false;
+        }
+        for (ExitProbe p : exitProbes) {
+            if (p.stand.equals(b)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /**
      * Whether a cast's landing is a block {@link #noExit} refuses (a landing in the air is not judged), or lies in a
      * room that refuses every ability (a trap room, the Teleport Maze): nothing would carry him on from there.
      */
     private static boolean castTraps(Minecraft client, LocalPlayer player, WeaponReach.Aim aim) {
-        BlockPos under = aim.expectFeet() == null ? null : BlockPos.containing(aim.expectFeet()).below();
+        BlockPos under = aim.expectFeet() == null ? null : TeleportUtils.standBlock(aim.expectFeet());
         if (under != null) {
             DungeonLayout layout = DungeonLayout.capture();
             if (AutoClearUtils.refusesAbilities(layout, layout.roomAtWorld(aim.expectFeet().x, aim.expectFeet().z))) {
@@ -399,7 +444,8 @@ public final class AutoClearFeature {
             }
         }
         // A block whose way-out search is still running is held (no hop onto it) until its verdict, a few ticks at most.
-        return under != null && TeleportUtils.etherwarpable(under) && (noExit(client, player, under) || exitPending(under));
+        return under != null && TeleportUtils.etherwarpable(under)
+                && (noExit(client, player, under) || exitPending(under) || !exitOut.contains(under));
     }
 
     /**
@@ -412,10 +458,10 @@ public final class AutoClearFeature {
             ExitProbe p = it.next();
             if (p.stand.equals(stand)) {
                 if (exitStep(p) || p.askedTick == exitTick && awaitVerdict(p) && exitStep(p)) {
-                    // Answered since the tick began: go now if it has a way out; a block with none is held this tick so
+                    // Answered since the tick began: go now if it has a way out; any other block is held this tick so
                     // the caller's next pass reads the verdict (returning false here sent a trip onto a proved trap).
                     it.remove();
-                    return noExitStands.contains(stand);
+                    return !exitOut.contains(stand);
                 }
                 return true;
             }
@@ -490,7 +536,7 @@ public final class AutoClearFeature {
      * waiting instead of standing a tick for it. Only once the room has its anchor and a live plan.
      */
     private static void exitAskAhead(Minecraft client, LocalPlayer player) {
-        if (exitAnchor == null || coverIds == null) {
+        if (exitOut.isEmpty() || coverIds == null) {
             return;
         }
         int asked = 0;
@@ -518,22 +564,6 @@ public final class AutoClearFeature {
         return noExitStands.size();
     }
 
-    /** The anchor, or a block this room's checks answered with a way out. */
-    private static boolean provedOut(BlockPos b) {
-        if (b.equals(exitAnchor)) {
-            return true;
-        }
-        if (!exitChecked.contains(b) || noExitStands.contains(b)) {
-            return false;
-        }
-        for (ExitProbe p : exitProbes) {
-            if (p.stand.equals(b)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private static int exitViaFeet = 0;
 
     /** For the testkit: way-out checks answered by a straight warp back to where he stands, this session. */
@@ -542,52 +572,26 @@ public final class AutoClearFeature {
     }
 
     /**
-     * The block way-out checks search back to: the one under him, or, when that is no landing (a skull, flower pot or ladder
-     * in his feet block), the nearest one he can warp onto. No search can end on a block that is no landing, and every
-     * stand then counted as having a way out.
-     */
-    private static BlockPos anchorAt(LocalPlayer player) {
-        BlockPos below = BlockPos.containing(player.position()).below();
-        if (TeleportUtils.etherwarpable(below)) {
-            return below;
-        }
-        Vec3 eye = player.position().add(0, TeleportUtils.eyeHeight(true), 0);
-        java.util.List<BlockPos> near = new java.util.ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(below.offset(-3, -2, -3), below.offset(3, 1, 3))) {
-            if (TeleportUtils.etherwarpable(p)) {
-                near.add(p.immutable());
-            }
-        }
-        near.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(below)));
-        for (BlockPos p : near) {
-            if (TeleportUtils.getEtherwarpDirection(eye, p, ClearExecutor.hopRange() + 1.0) != null) {
-                return p;
-            }
-        }
-        return below;
-    }
-
-    /**
      * Whether a trip onto {@code stand} would leave him where nothing leads back to the block he stands on now: no direct
      * etherwarp back, no walk back, and the one-room warp search runs out of landings before it finds a chain back
      * (acquizlate3-1123: the Dragon room's pocket at -63,-22,-175, closed by barrier blocks and walls with a one-block slit
      * the entry ray skims; no warp or walk leaves it and Autopilot stopped there). Worked out once per block per room, when
-     * the block is first chosen; after that a set lookup.
+     * the block is first chosen; after that a set lookup. False is no proof of a way out: {@link #exitOut} holds those.
      */
     private static boolean noExit(Minecraft client, LocalPlayer player, BlockPos stand) {
         if (noExitStands.contains(stand)) {
             return true;
         }
-        if (client.level == null || exitChecked.size() >= EXIT_CHECK_MAX || !exitChecked.add(stand.immutable())) {
+        if (client.level == null || exitChecked.size() >= EXIT_CHECK_MAX || exitChecked.contains(stand)) {
             return false;
         }
-        // Back to the block this room's clear first judged from, not to where he stands now: a block already inside a
-        // pocket has a walk back to the pocket itself (11-23: a near landing on -53,-23,-176, then -63,-23,-174 passed).
-        if (exitAnchor == null) {
-            exitAnchor = anchorAt(player);
+        BlockPos from = exitBack(player);
+        if (from == null) {
+            return false;   // asked again from where he stands next
         }
-        BlockPos from = exitAnchor;
+        exitChecked.add(stand.immutable());
         if (from.distManhattan(stand) <= 2) {
+            exitOut.add(stand.immutable());
             return false;
         }
         Vec3 land = new Vec3(stand.getX() + 0.5, stand.getY() + com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.STAND_OFFSET, stand.getZ() + 0.5);
@@ -600,14 +604,15 @@ public final class AutoClearFeature {
         } else {
             // Back to where he stands, a block already given a way out: no search (one back to an anchor in another room
             // takes ~10 ms and held the trip a tick).
-            BlockPos feet = BlockPos.containing(player.position()).below();
-            if (provedOut(feet) && TeleportUtils.getEtherwarpDirection(land.add(0, TeleportUtils.eyeHeight(true), 0), feet,
+            BlockPos feet = TeleportUtils.standBlock(player.position());
+            if (exitOut.contains(feet) && TeleportUtils.getEtherwarpDirection(land.add(0, TeleportUtils.eyeHeight(true), 0), feet,
                     ClearExecutor.hopRange() + 1.0) != null) {
                 way = "a warp straight back to " + feet.toShortString() + ", which has a way out";
                 exitViaFeet++;
             }
         }
         if (way != null) {
+            exitOut.add(stand.immutable());
             LOGGER.info("[AutoClear] way out of {} back to {}: {}", stand.toShortString(), from.toShortString(), way);
             return false;
         }
@@ -617,7 +622,7 @@ public final class AutoClearFeature {
         var chain = com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.ChainProbe.start(land, from, ClearExecutor.pathConfig(),
                 ClearExecutor.hopRange());
         if (chain == null) {
-            LOGGER.info("[AutoClear] way out of {} back to {}: unknown (not a landing)", stand.toShortString(), from.toShortString());
+            LOGGER.info("[AutoClear] way out of {} back to {}: no answer (not a landing)", stand.toShortString(), from.toShortString());
             return false;
         }
         ExitProbe probe = new ExitProbe(stand.immutable(), from, chain);
@@ -1353,14 +1358,23 @@ public final class AutoClearFeature {
             }
             phase = Phase.IDLE;
             planKey = Long.MIN_VALUE;
-            if (lastTripGoal != null && BlockPos.containing(player.position()).below().equals(lastTripGoal)) {
-                lastTripGoal = null;   // it landed on its goal: a later trip there is a new trip, not a repeat
+            BlockPos on = TeleportUtils.standBlock(player.position());
+            boolean failed = ClearExecutor.lastPathFailed();
+            if (failed && EtherwarpPathfinder.OUTSIDE.equals(ClearExecutor.lastFailReason())) {
+                holdOutside(on);
+            } else if (ClearExecutor.lastTripWayInOnly()) {
+                LOGGER.info("[AutoClear] back inside on {} - trip {} planned again from here", on.toShortString(), action);
+                dropTrip();   // only the way back in: no arrival, and nothing counted against the room
             } else {
-                noteTripEnd(BlockPos.containing(player.position()).below());   // ended where it began: nothing near that goal is a warp from here
-            }
-            // pulled back into a room that refuses etherwarp: not the target's failure (the next trip walks out first)
-            if (!tripEnded(player, ClearExecutor.lastPathFailed() && !AutoClearUtils.etherwarpRefusedHere())) {
-                return;
+                if (on.equals(lastTripGoal)) {
+                    lastTripGoal = null;   // it landed on its goal: a later trip there is a new trip, not a repeat
+                } else {
+                    noteTripEnd(on);   // ended where it began: nothing near that goal is a warp from here
+                }
+                // pulled back into a room that refuses etherwarp: not the target's failure (the next trip walks out first)
+                if (!tripEnded(player, failed && !AutoClearUtils.etherwarpRefusedHere())) {
+                    return;
+                }
             }
         }
         if (phase == Phase.RELEASE) {
@@ -1645,8 +1659,62 @@ public final class AutoClearFeature {
         }
     }
 
+    /** Outside the rooms (his own warp, a correction): the block the last trip found no warp back in from, null inside. */
+    private static BlockPos outsideFrom = null;
+    /** That block is tried again at this client tick; any other at once. */
+    private static long outsideUntil = 0;
+    private static final int OUTSIDE_RETRY_TICKS = 40;
+
+    /** A trip from {@code on} was refused because it is outside the rooms: where he stands is the trouble, not where the trip went, so nothing is counted for it. */
+    private static void holdOutside(BlockPos on) {
+        if (outsideFrom == null) {
+            LOGGER.info("[AutoClear] outside the rooms on {} and no warp leads back in - holding, nothing is skipped for it",
+                    on.toShortString());
+        }
+        outsideFrom = on;
+        outsideUntil = ClearExecutor.clientTick() + OUTSIDE_RETRY_TICKS;
+        dropTrip();
+    }
+
+    /** Forgets the trip that was on its way without counting it for or against anything. */
+    private static void dropTrip() {
+        lastTripGoal = null;
+        if (keyRoomTrip) {   // counted when it started
+            keyWalkFails.computeIfPresent(keyRoomTripName, (k, n) -> n > 1 ? n - 1 : null);
+        }
+        keyTripDone &= !keyTrip;
+        quizTrip = keyTrip = keyRoomTrip = roamTrip = travelStarted = false;
+        keyRoomTripName = null;
+    }
+
+    /**
+     * Whether to stand and wait because no warp leads back into the rooms from here. Every mob and room would only be
+     * skipped for it in turn. Back inside, what was skipped or looked for from out there is forgotten.
+     */
+    private static boolean heldOutside(LocalPlayer player) {
+        if (outsideFrom == null) {
+            return false;
+        }
+        BlockPos on = TeleportUtils.standBlock(player.position());
+        if (on.equals(outsideFrom) && ClearExecutor.clientTick() < outsideUntil) {
+            action = "outside the rooms: no warp from here leads back in";
+            return true;
+        }
+        if (!TeleportUtils.outside(player.position())) {
+            LOGGER.info("[AutoClear] back inside on {} - starting {} over", on.toShortString(), roomName);
+            resetRoam();
+            skippedMobs.clear();
+            pathFailures = 0;
+            noMobTicks = 0;
+        }
+        return false;
+    }
+
     private static void decide(Minecraft client, LocalPlayer player) {
         bodyWanted = false;
+        if (heldOutside(player)) {
+            return;
+        }
         DungeonLayout layout = DungeonLayout.capture();
         AutoClearConfig cfg = AutoClearConfig.getInstance();
 
@@ -3701,8 +3769,9 @@ public final class AutoClearFeature {
         noExitStands.clear();
         exitProbes.clear();
         exitHeld = null;
-        exitAnchor = null;
+        exitOut.clear();
         exitChecked.clear();
+        outsideFrom = null;
     }
 
     // ---- mobs that left the client's view alive (killer560, 2026-10-19: "the clear was still really unoptimal") ----
@@ -4563,7 +4632,8 @@ public final class AutoClearFeature {
                 }
                 for (int dy = -4; dy <= 1; dy++) {
                     BlockPos pos = new BlockPos(x, y + dy, z);
-                    if (!TeleportUtils.landable(pos) || pos.equals(player.blockPosition().below()) || tombTrips.contains(pos)) {
+                    if (!TeleportUtils.landable(pos) || pos.equals(TeleportUtils.standBlock(player.position()))
+                            || tombTrips.contains(pos)) {
                         continue;   // never the block he stands on: his real eye found no face from here
                     }
                     Vec3 eye = new Vec3(x + 0.5, pos.getY() + 1.0 + com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING,
@@ -5331,7 +5401,7 @@ public final class AutoClearFeature {
         }
         BlockPos planned = killStand != null ? killStand : coverSpotFor(target);
         BlockPos spot = planned != null ? planned : WeaponReach.standSpot(client.level, player, box, weaponNow);
-        if (killStand == null && planned != null && BlockPos.containing(feet).below().equals(planned)) {
+        if (killStand == null && planned != null && TeleportUtils.standBlock(feet).equals(planned)) {
             // The room's plan is rebuilt at most every COVER_REPLAN_TICKS while a mob walks, so on the tick he lands on
             // the planned block it can still name that block for a mob that has walked out of its reach. Skipping the mob
             // there cost Balcony 8 s on 2026-10-19 (22:14:39-46: skipped, 46 ticks idle, two roams, back to this block).
@@ -5352,7 +5422,7 @@ public final class AutoClearFeature {
             targetId = -1;
             return;
         }
-        if (BlockPos.containing(feet).below().equals(spot)) {
+        if (TeleportUtils.standBlock(feet).equals(spot)) {
             // Standing on the spot already and still out of reach (the mob moved): skip rather than loop.
             LOGGER.info("[AutoClear] skipped {} at {}: standing on {} and no aim from here reaches it", targetName,
                     target.blockPosition().toShortString(), spot.toShortString());
@@ -5363,6 +5433,11 @@ public final class AutoClearFeature {
         if (planned != null && killStand == null && spot.equals(planned)) {
             // Of the blocks that reach what the plan's block reaches, one that a single warp from here lands on.
             spot = preferOneWarp(client, feet, planned, false);
+            if (!spot.equals(planned) && exitUnknown(client, player, spot)) {
+                LOGGER.info("[AutoClear] trip: nothing says {} has a way out - going to the plan's {}", spot.toShortString(),
+                        planned.toShortString());
+                spot = planned;
+            }
         }
         // Against where the mob is then, not where it was when the walk began.
         java.util.function.Predicate<Vec3> inReach = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE
@@ -5380,7 +5455,7 @@ public final class AutoClearFeature {
             }
             return;
         }
-        if (lastTripGoal != null && BlockPos.containing(feet).below().equals(lastTripGoal)) {
+        if (lastTripGoal != null && TeleportUtils.standBlock(feet).equals(lastTripGoal)) {
             lastTripGoal = null;   // the last trip did land on its block: a new trip there is a new trip
         }
         if (noLand) {
@@ -6215,7 +6290,7 @@ public final class AutoClearFeature {
             return false;
         }
         BlockPos spot = tripSpot(client, player, target, box, cfg);
-        if (spot == null || BlockPos.containing(player.position()).below().equals(spot)) {
+        if (spot == null || TeleportUtils.standBlock(player.position()).equals(spot)) {
             return false;
         }
         double d = player.position().distanceTo(new Vec3(spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5));
@@ -7018,7 +7093,7 @@ public final class AutoClearFeature {
      * "already there (exact)" lines each). Asking again for the same block is the signal the near landing did not do.
      */
     private static void tripTo(BlockPos spot) {
-        tripFrom = BlockPos.containing(Minecraft.getInstance().player.position()).below();
+        tripFrom = TeleportUtils.standBlock(Minecraft.getInstance().player.position());
         if (spot.equals(lastTripGoal)) {
             sameGoalTrips++;
             LOGGER.info("[AutoClear] trip to {} again - the last one ended off it (a near landing): asking for the block "
@@ -7368,8 +7443,7 @@ public final class AutoClearFeature {
 
     /** A hop along a look the server already heard, while it still lands {@code box} in the blast from here; else null. */
     private static WeaponReach.Aim hopAlong(Minecraft client, LocalPlayer player, Vec3 feet, AABB box, float yaw, float pitch) {
-        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet,
-                TeleportUtils.getLook(yaw, pitch), WeaponReach.HYPERION_TELEPORT);
+        Vec3 land = WeaponReach.dash(client.level, player, feet, yaw, pitch);
         if (land == null || !WeaponReach.hyperionHits(land, box)) {
             return null;
         }
@@ -7971,7 +8045,7 @@ public final class AutoClearFeature {
                 break;
             }
             BlockPos b = BlockPos.of(coverAllKeys[i]);
-            if (BlockPos.containing(feet).below().equals(b)) {
+            if (TeleportUtils.standBlock(feet).equals(b)) {
                 continue;
             }
             if (oneWarpTo(feet, b)) {
@@ -8003,7 +8077,7 @@ public final class AutoClearFeature {
                         return planned;
                     }
                     BlockPos b = BlockPos.of(coverAllKeys[i]);
-                    if (!BlockPos.containing(feet).below().equals(b) && oneWarpTo(feet, b)) {
+                    if (!TeleportUtils.standBlock(feet).equals(b) && oneWarpTo(feet, b)) {
                         if (!quiet) {
                             LOGGER.info("[AutoClear] trip: {} reaches {} of the plan block {}'s {} mob(s) (the target among"
                                     + " them) and is one warp from here - going there", b.toShortString(), got,
@@ -8254,7 +8328,7 @@ public final class AutoClearFeature {
                         if (masks.containsKey(k) || !columns.add(k)) {
                             continue;
                         }
-                        if (!TeleportUtils.etherwarpable(pos) || noExit.contains(pos)) {
+                        if (!TeleportUtils.standable(pos) || noExit.contains(pos)) {
                             continue;
                         }
                         Vec3 feet = new Vec3(x + 0.5, y + 1.0, z + 0.5);
@@ -8297,7 +8371,7 @@ public final class AutoClearFeature {
                         if (!reaches(weapon, feet, box)) {
                             continue;
                         }
-                        if (!TeleportUtils.etherwarpable(pos) || noExit.contains(pos)) {
+                        if (!TeleportUtils.standable(pos) || noExit.contains(pos)) {
                             masks.put(k, 0L);
                             continue;
                         }

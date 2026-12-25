@@ -155,10 +155,15 @@ public final class TeleportUtils {
         return !((head & PASSABLE) == 0 || (head & BLOCKS_FEET) != 0);
     }
 
-    /** {@link #etherwarpable} and also a block he may land on on the way: not a block he would drop half a block or more from, nor on the landing blacklist ({@link LevelEtherGrid#fullLanding}). Only a block he chose himself may be less. */
+    /** {@link #etherwarpable} and inside the dungeon ({@link #underCover}): a block an automation may stand on. Only a block he chose or recorded himself may be less. */
+    public static boolean standable(BlockPos pos) {
+        return etherwarpable(pos) && underCover(pos);
+    }
+
+    /** {@link #standable} and also a block he may land on on the way: not a block he would drop half a block or more from, nor on the landing blacklist ({@link LevelEtherGrid#fullLanding}). */
     public static boolean landable(BlockPos pos) {
         Level level = level();
-        return level != null && etherwarpable(pos) && LevelEtherGrid.fullLanding(level, pos);
+        return level != null && standable(pos) && LevelEtherGrid.fullLanding(level, pos);
     }
 
     public static RaycastResult getEtherPos(Vec3 from, float yaw, float pitch) {
@@ -556,7 +561,7 @@ public final class TeleportUtils {
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         for (long packed : table) {
             mut.set(center.getX() + BlockPos.getX(packed), center.getY() + BlockPos.getY(packed), center.getZ() + BlockPos.getZ(packed));
-            if (sameSide(center, door, mut.getX(), mut.getZ()) && landable(mut) && underCover(mut)) {
+            if (sameSide(center, door, mut.getX(), mut.getZ()) && landable(mut)) {
                 return mut.immutable();
             }
         }
@@ -579,7 +584,7 @@ public final class TeleportUtils {
                 return null;   // the table runs nearest first
             }
             mut.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-            if ((dx | dy | dz) != 0 && sameSide(center, door, mut.getX(), mut.getZ()) && landable(mut) && underCover(mut)) {
+            if ((dx | dy | dz) != 0 && sameSide(center, door, mut.getX(), mut.getZ()) && landable(mut)) {
                 BlockPos at = mut.immutable();
                 if (hasWayOut(at)) {
                     return at;
@@ -615,6 +620,7 @@ public final class TeleportUtils {
 
     /** {@link #nearestEtherwarpable(BlockPos)} read through the planner's own view of the world instead of the client's chunks, for a spot in a chunk the client does not have (it reads as air). */
     public static BlockPos nearestEtherwarpable(BlockPos center, EtherSearch search, BlockPos door) {
+        EtherSearch.CellTest inside = insideTest(search.grid(), level());
         long[] table = sphere;
         if (table == null) {
             table = buildSphere();
@@ -624,46 +630,68 @@ public final class TeleportUtils {
             int x = center.getX() + BlockPos.getX(packed);
             int y = center.getY() + BlockPos.getY(packed);
             int z = center.getZ() + BlockPos.getZ(packed);
-            if (sameSide(center, door, x, z) && search.etherwarpable(x, y, z)) {
+            if (sameSide(center, door, x, z) && search.etherwarpable(x, y, z) && inside.test(x, y, z)) {
                 return new BlockPos(x, y, z);
             }
         }
         return null;
     }
 
-    /** How far above a landing to look for the dungeon's own rock. See {@link #underCover}. */
+    /** How far above a landing to look for the dungeon's own rock. See {@link #covered}. */
     private static final int COVER_SCAN = 64;
 
     /** Nothing to check at or near the dungeon's floor, which is where almost every landing is. */
     private static final int COVER_FLOOR_SLACK = 6;
 
     /**
-     * Whether a landing is somewhere INSIDE the dungeon rather than on top of it, in the sim and on Hypixel.
+     * Whether a landing is INSIDE the dungeon rather than on top of it or between its rooms, in the sim and on Hypixel: the
+     * one rule every landing chooser goes by, read through any grid.
      *
-     * <p>A landing inside has the dungeon's own rock above it; one on top has nothing above. In the sim the cells between
-     * rooms are empty air, so the map is rock towers with open sky, and a pathfinder that warps anywhere it can see
-     * would climb one. Skipped within {@link #COVER_FLOOR_SLACK} of floor height, where nearly every landing is, so the
-     * column read only runs for a suspicious candidate.
+     * <p>A landing inside has the dungeon's own rock above it; one on a roof has nothing. Skipped within
+     * {@link #COVER_FLOOR_SLACK} of floor height ({@code floor}), so the column read only runs for a suspicious candidate.
+     * On the line between two rooms ({@code tiles}: this is a dungeon floor) only the doorway's own floor is skipped: the
+     * top of a door frame is that low too, and the slit it stands in leads into no room.
      */
-    public static boolean underCover(BlockPos landing) {
-        int floor = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
-        if (landing.getY() <= floor + COVER_FLOOR_SLACK) {
-            return true;
-        }
-        Level level = level();
-        if (level == null) {
+    static boolean covered(EtherSearch.Grid grid, int x, int y, int z, int floor, int topY, boolean tiles) {
+        if (y <= floor || y <= floor + COVER_FLOOR_SLACK
+                && !(tiles && com.killer560.hub.livemap.DungeonLayout.betweenTiles(x, z))) {
             return true;
         }
         // From +3, not +1: the two blocks of standing room over the landing are air by definition.
-        int top = Math.min(level.getMaxY(), landing.getY() + COVER_SCAN);
-        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
-        for (int y = landing.getY() + 3; y <= top; y++) {
-            mut.set(landing.getX(), y, landing.getZ());
-            if (!level.getBlockState(mut).isAir()) {
+        for (int yy = y + 3, top = Math.min(topY, y + COVER_SCAN); yy <= top; yy++) {
+            if ((grid.flags(x, yy, z) & EtherSearch.AIR) == 0) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** {@link #covered} for {@code level} as it is now, for a burst of candidates read through {@code grid}. */
+    static EtherSearch.CellTest insideTest(EtherSearch.Grid grid, Level level) {
+        int floor = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
+        int topY = level.getMaxY();
+        boolean tiles = com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
+        return (x, y, z) -> covered(grid, x, y, z, floor, topY, tiles);
+    }
+
+    /** {@link #covered} for one landing, in the client's own chunks; any thread. */
+    public static boolean underCover(BlockPos landing) {
+        Level level = level();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        return level == null || insideTest((x, y, z) -> level.getBlockState(at.set(x, y, z)).isAir() ? EtherSearch.AIR : 0, level)
+                .test(landing.getX(), landing.getY(), landing.getZ());
+    }
+
+    /** The block he stands on with his feet at {@code feet}, as an etherwarp lands on it: the one they are in where that is a landing itself (a carpet, a slab), else the one below. */
+    public static BlockPos standBlock(Vec3 feet) {
+        BlockPos in = BlockPos.containing(feet);
+        return etherwarpable(in) ? in : in.below();
+    }
+
+    /** Whether feet at {@code feet} are outside the rooms of a dungeon floor: between two of them, or on a roof. */
+    public static boolean outside(Vec3 feet) {
+        return com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.dungeon.DungeonModel.isInBoss()
+                && !underCover(standBlock(feet));
     }
 
     /** The tile is 31 blocks across; 14 keeps a search inside its walls. */
@@ -690,7 +718,7 @@ public final class TeleportUtils {
                     for (int dx = -TILE_HALF; dx <= TILE_HALF; dx++) {
                         for (int dz = -TILE_HALF; dz <= TILE_HALF; dz++) {
                             mut.set(tileCentre.getX() + dx, tileCentre.getY() + dy, tileCentre.getZ() + dz);
-                            if (!landable(mut) || !underCover(mut) || sealed.contains(mut)) {
+                            if (!landable(mut) || sealed.contains(mut)) {
                                 continue;
                             }
                             double d = from.distanceToSqr(mut.getX() + 0.5, mut.getY() + 1.0, mut.getZ() + 0.5);
@@ -856,9 +884,7 @@ public final class TeleportUtils {
                         continue;
                     }
                     double toHim = feet.distanceToSqr(from);
-                    if (toHim >= bestD || exclude.contains(p)
-                            || !etherwarpable(p)
-                            || !underCover(p)) {
+                    if (toHim >= bestD || exclude.contains(p) || !standable(p)) {
                         continue;
                     }
                     bestD = toHim;

@@ -250,7 +250,9 @@ public final class InstaClearTracker {
         DungeonLayout layout = DungeonLayout.current();
         Vec3 pos = player.position();
         int roomId = layout.roomAtWorld(pos.x, pos.z);
-        String room = identified(layout, roomId) ? layout.name(roomId) : null;
+        // Between two rooms or on a roof he has entered neither: a landing there is never learned as an entry.
+        String room = identified(layout, roomId) && !com.killer560.hub.livemap.autoclear.TeleportUtils.outside(pos)
+                ? layout.name(roomId) : null;
 
         if (room != null && !room.equals(prevRoom)) {
             boolean teleported = teleportPending;

@@ -619,7 +619,7 @@ public final class AutoSecretFeature {
             case QUIZ -> tickQuiz();
             case SETTLE -> {
                 if (!gateHold(client)
-                        && (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
+                        && (phaseTicks >= settleTicks(client) || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
                         || predictedGapRead() || exploredRead())) {
                     predictedGap = -1;
                     setPhase(Phase.DECIDE);
@@ -5281,6 +5281,14 @@ public final class AutoSecretFeature {
             decide(client);
             return;
         }
+        if (ClearExecutor.lastTripWayInOnly()) {
+            // Only the way back into the rooms: not the goal, so no arrival and nothing counted against it.
+            LOGGER.info("[AutoSecret] back inside - the trip to {} is planned again from here", target);
+            ClearExecutor.setExternalOwner(false);
+            Autopilot.notePaused();   // not a done action either
+            setPhase(Phase.DECIDE);
+            return;
+        }
         boolean landed = ClearExecutor.arrivalSeq() != arrivalSeqAtStart;
         boolean arrived = landed;
         if (!arrived && (trip == Trip.START_NODE || trip == Trip.WALK_NODE) && ClearExecutor.lastPathFailed()) {
@@ -5431,7 +5439,9 @@ public final class AutoSecretFeature {
         // Nor one planned while a gate near him is in its barrier phase (his Dome door, 11-29: the oak door turns to
         // barrier 3 ticks after the lever and to air 25 later): that gate is the way out, and it is opening.
         boolean gate = noWay && com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateDropping(mc.player.blockPosition());
-        boolean counted = !(noWay && (leaveWaitRoom != null || gate) && trip != Trip.WALK_NODE);
+        // Outside the rooms with no warp back in, every trip fails the same way: no target is to blame.
+        boolean outside = noWay && outsideRooms();
+        boolean counted = !(outside || noWay && (leaveWaitRoom != null || gate) && trip != Trip.WALK_NODE);
         tripFailed0(why, counted);
         if (noWay && phase == Phase.SETTLE) {
             BlockPos at = mc.player.blockPosition();
@@ -5495,6 +5505,19 @@ public final class AutoSecretFeature {
             }
         }
         beginTravel(Trip.RECOVER);
+    }
+
+    /** The last failed trip was refused because he is outside the rooms. */
+    private static boolean outsideRooms() {
+        return com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.OUTSIDE.equals(ClearExecutor.lastFailReason());
+    }
+
+    private static final int OUTSIDE_SETTLE_TICKS = 40;
+
+    /** The settle is longer while he still stands where no warp leads back into the rooms: the next trip fails the same way. */
+    private static int settleTicks(Minecraft client) {
+        return settleNoWay && outsideRooms() && client.player != null && client.player.blockPosition().equals(noWayAt)
+                ? OUTSIDE_SETTLE_TICKS : SETTLE_TICKS;
     }
 
     /** Opens the closed pocket he stands in: the search, the warp onto the stand it opens from, the dig. */
@@ -5617,7 +5640,7 @@ public final class AutoSecretFeature {
         // A go-back that found no way from here keeps its room: the block may be at fault, not the room.
         boolean goingBack = (trip == Trip.WALK_NODE || trip == Trip.START_NODE || trip == Trip.FETCH)
                 && revisited.contains(target) && NO_PATH.equals(why) && !goalSealed(why);
-        if (trip == Trip.WALK_NODE && !goingBack) {
+        if (trip == Trip.WALK_NODE && counted && !goingBack) {
             secreted.add(target);   // the route is left where its walk began, as before the warp was tried
             LOGGER.info("[AutoSecret] route {}: the warp onto its next node failed ({}) - moving on", target, why);
             setPhase(Phase.SETTLE);
@@ -5659,7 +5682,8 @@ public final class AutoSecretFeature {
             LOGGER.info("[AutoSecret] trip to {} failed ({}) - kept for later, from another spot", target, why);
         } else
         LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
-                ? " - trying again" : " - not counted: a secret here is still being taken, or a gate is opening, and may open the way");
+                ? " - trying again" : " - not counted: a secret here is still being taken or a gate is opening, and may open the"
+                + " way, or he is outside the rooms");
         if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
             String because = NO_PATH.equals(why) && ClearExecutor.lastFailReason() != null
                     ? why + ": " + ClearExecutor.lastFailReason() : why;

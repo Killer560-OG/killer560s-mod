@@ -62,6 +62,13 @@ public final class WeaponReach {
         return new Aim(player.getYRot(), 90f, feet, "Wither Impact in place");
     }
 
+    /** Where a Wither Impact with this look puts his feet (the sim's dash model); null when it moves him under a block, or out of the rooms through a gap in an outer wall. */
+    static Vec3 dash(Level level, Player player, Vec3 feet, float yaw, float pitch) {
+        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet, TeleportUtils.getLook(yaw, pitch),
+                HYPERION_TELEPORT);
+        return land == null || land.distanceToSqr(feet) < 1.0 || TeleportUtils.outside(land) ? null : land;
+    }
+
     /**
      * One Hyperion hop toward the mob: candidate looks around the direction to it, each landing predicted by the sim's dash
      * model, the one landing closest kept. Null when none gets him at least 2 blocks closer or into the blast.
@@ -85,9 +92,8 @@ public final class WeaponReach {
                 float p = pi == 0 ? direct.pitch() : FLAT_PITCHES[pi - 1];
                 float yaw = direct.yaw() + dy;
                 float pitch = Mth.clamp(p, -89f, 89f);
-                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
-                        TeleportUtils.getLook(yaw, pitch), HYPERION_TELEPORT);
-                if (land == null || land.distanceToSqr(feet) < 1.0) {
+                Vec3 land = dash(level, player, feet, yaw, pitch);
+                if (land == null) {
                     continue;
                 }
                 double s = hyperionShortfall(land, mob);
@@ -111,9 +117,8 @@ public final class WeaponReach {
         for (float dy : HOP_YAWS) {
             for (float p : STEEP_PITCHES) {
                 float yaw = direct.yaw() + dy;
-                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
-                        TeleportUtils.getLook(yaw, p), HYPERION_TELEPORT);
-                if (land != null && land.distanceToSqr(feet) >= 1.0 && hyperionShortfall(land, mob) <= 0) {
+                Vec3 land = dash(level, player, feet, yaw, p);
+                if (land != null && hyperionShortfall(land, mob) <= 0) {
                     return new Aim(yaw, p, land, "Wither Impact hop onto the mob");
                 }
             }
@@ -203,9 +208,8 @@ public final class WeaponReach {
         for (int y = 0; y < FAN_YAWS; y++) {
             float yaw = base + y * (360f / FAN_YAWS);
             for (float pitch : FAN_PITCHES) {
-                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
-                        TeleportUtils.getLook(yaw, pitch), HYPERION_TELEPORT);
-                if (land == null || land.distanceToSqr(feet) < 1.0) {
+                Vec3 land = dash(level, player, feet, yaw, pitch);
+                if (land == null) {
                     continue;
                 }
                 Cast c = castFrom(new Aim(yaw, pitch, land, "Wither Impact across"), land, mobs, spots);
@@ -549,7 +553,7 @@ public final class WeaponReach {
                     Vec3 feet = new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
                     boolean hits = weapon == AutoClearConfig.Weapon.HYPERION ? hyperionHits(feet, mob)
                             : sceptreHits(feet, mob);
-                    if (!hits || !TeleportUtils.etherwarpable(pos)) {
+                    if (!hits || !TeleportUtils.standable(pos)) {
                         continue;
                     }
                     double score = mob.distanceToSqr(feet.add(0, 1.0, 0)) * 4.0 + feet.distanceToSqr(player.position()) * 0.01;

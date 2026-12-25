@@ -277,8 +277,10 @@ public final class ClearExecutor {
         return arrivalPos;
     }
 
-    /** Why the last failed plan found nothing (the planner's words), or null. */
+    /** Why this request's plan found nothing (the planner's words); null when it failed otherwise, or has not. */
     private static volatile String lastFailReason;
+    /** He was told that no warp leads back into the rooms ({@link EtherwarpPathfinder#OUTSIDE}). */
+    private static boolean outsideSaid;
 
     public static String lastFailReason() {
         return lastFailReason;
@@ -286,6 +288,14 @@ public final class ClearExecutor {
 
     public static boolean lastPathFailed() {
         return lastPathFailed;
+    }
+
+    /** The warps running only bring him back inside the rooms, not to their goal: their end is no arrival. */
+    private static boolean queueWayIn;
+
+    /** The last trip ended (or is ending) that way: nothing is counted against its goal, plan again from here. */
+    public static boolean lastTripWayInOnly() {
+        return queueWayIn && !lastPathFailed;
     }
 
     /** Warp queues started (a plan run, a replan), and the last one's warps: Auto Clear prices a trip by its real route. */
@@ -677,6 +687,7 @@ public final class ClearExecutor {
             pendingGen = generation;
             pathPendingTicks = 0;
             lastPathFailed = false;
+            lastFailReason = null;
             LOGGER.info("[Path] the path to {} is being planned ahead - this trip waits for it", to.toShortString());
             return;
         }
@@ -700,6 +711,7 @@ public final class ClearExecutor {
         pendingGen = gen;
         pathPendingTicks = 0;
         lastPathFailed = false;
+        lastFailReason = null;
         tripQueued.incrementAndGet();
         searchSneak = gate == null;
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
@@ -716,6 +728,7 @@ public final class ClearExecutor {
             }
             List<EtherwarpPathfinder.Node> path = null;
             EtherwarpPathfinder.lastRefusal = null;
+            EtherwarpPathfinder.lastWayInOnly = false;
             try {
                 // Landings are planned at block top + 1.05, the figure for Hypixel - and the sim's server now
                 // lands an etherwarp there too (SimAbilities.ETHERWARP_LANDING_OFFSET), so there is one value.
@@ -738,6 +751,7 @@ public final class ClearExecutor {
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
             List<EtherwarpPathfinder.Node> result = path;
             String refused = EtherwarpPathfinder.lastRefusal;
+            boolean wayIn = EtherwarpPathfinder.lastWayInOnly;
             if (testLateSearch) {
                 try {
                     Thread.sleep(60);   // testkit: the result misses the START's wait and comes between ticks
@@ -822,7 +836,10 @@ public final class ClearExecutor {
                     goalComplete = null;
                     net.minecraft.network.chat.Component[] line = {ModChat.bad("Failed"), ModChat.dim(" after "),
                             ModChat.value(took + "ms"), ModChat.dim(refused == null ? "" : ": " + refused)};
-                    if (Activities.isRunning("autosecret") || Activities.isRunning("autoclear")) {
+                    // Except that he is outside the rooms, which only he can end: said once until a path is found again.
+                    boolean stuckOutside = EtherwarpPathfinder.OUTSIDE.equals(refused) && !outsideSaid;
+                    outsideSaid |= stuckOutside;
+                    if (!stuckOutside && (Activities.isRunning("autosecret") || Activities.isRunning("autoclear"))) {
                         ModChat.log(CHAT, line);
                     } else {
                         ModChat.send(CHAT, line);
@@ -847,11 +864,11 @@ public final class ClearExecutor {
                     return;
                 }
                 BlockPos land = landing(list.get(list.size() - 1));
-                if (gate == null && endsOffGoal(land, to, tileIdx)) {
+                if (!wayIn && gate == null && endsOffGoal(land, to, tileIdx)) {
                     planGoalAgain();
                     return;
                 }
-                if (goalNearVeto != null && land != null && !land.equals(to) && goalNearVeto.test(land)) {
+                if (!wayIn && goalNearVeto != null && land != null && !land.equals(to) && goalNearVeto.test(land)) {
                     LOGGER.info("[Path] refused a plan of {} warp(s) to {}: it ends near it on {}, which the caller refuses",
                             list.size(), to.toShortString(), land.toShortString());
                     lastPathFailed = true;
@@ -860,6 +877,7 @@ public final class ClearExecutor {
                     goalComplete = null;
                     return;
                 }
+                outsideSaid = false;
                 ModChat.log(CHAT, ModChat.text("Found path in "), ModChat.value(took + "ms"), ModChat.dim(" ("
                         + result.size() + " warps)"));
                 LOGGER.info("[Path] running {} warp(s) from {} to {}{} - {} ms from the press to the first warp's turn"
@@ -867,14 +885,15 @@ public final class ClearExecutor {
                                 ? " (planned again, " + replans + "/" + MAX_REPLANS + ")" : "",
                         String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - pressNanos) / 1e6),
                         String.format(java.util.Locale.ROOT, "%.1f", queuedNanos / 1e6), took);
-                startQueue(list, complete);
+                startQueue(list, wayIn ? null : complete);
+                queueWayIn = wayIn;
                 if (gate != null) {
                     gateHold = gate;
                     gateHoldTicks = 0;
                     LOGGER.info("[Path] planned {} warp(s) through the shut entrance gate ({} block(s)) - the first waits"
                             + " for the run to start", list.size(), gate.size());
                     ModChat.log(CHAT, ModChat.text("Route planned - waiting for the door"));
-                } else {
+                } else if (!wayIn) {
                     improveInBackground(result, to, tileIdx, layout);
                 }
             });
@@ -1471,6 +1490,7 @@ public final class ClearExecutor {
         goalComplete = complete;
         pressNanos = System.nanoTime();
         lastPathFailed = false;
+        lastFailReason = null;
         String again = reaimed ? String.format(java.util.Locale.ROOT, " (first warp aimed again: he stands %.2f from its"
                 + " planned start)", at.distanceTo(from)) : "";
         if (source.startsWith("planned ahead")) {
@@ -1692,6 +1712,7 @@ public final class ClearExecutor {
      * floods the chat; the request is still answered every time.
      */
     private static void alreadyThere(BlockPos to) {
+        queueWayIn = false;
         long now = System.currentTimeMillis();
         if (to.equals(lastAlreadyThereGoal) && now - lastAlreadyThereMs < 2000L) {
             return;
@@ -1870,6 +1891,7 @@ public final class ClearExecutor {
         if (syncDelay != 0) {
             finishSettleNow();
         }
+        queueWayIn = false;
         nodes = new ArrayList<>(trimmedForGoal(path));
         queueWarps = nodes.size();
         queueSeq++;
@@ -1901,7 +1923,7 @@ public final class ClearExecutor {
         issued.clear();
         confirmed = 0;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (expected != null && player != null && landedOn(player.position(), expected, 1.5, 3.0)) {
+        if (!queueWayIn && expected != null && player != null && landedOn(player.position(), expected, 1.5, 3.0)) {
             arrivalSeq++;
             arrivalMs = System.currentTimeMillis();
             arrivalPos = player.position();
@@ -2623,7 +2645,7 @@ public final class ClearExecutor {
         goalTo = null;
         goalComplete = null;
         goalFastArrival = false;
-        if (expected != null) {
+        if (!queueWayIn && expected != null) {
             arrivalSeq++;
             arrivalMs = System.currentTimeMillis();
             arrivalPos = at;

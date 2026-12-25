@@ -20,6 +20,19 @@ there); Auto Routes is in [LESSONS-ROUTES.md](LESSONS-ROUTES.md); the sim's side
 - **Hypixel's dungeon HAS a roof you can land on.** `TeleportUtils.underCover` and the floor graph's landing rule refused
   open-sky landings only in the sim, on the belief that a real floor is solid rock; an F5 Interactive Map path stood him at
   y 100 on the corner of four rooms. The rule applies everywhere since 67ce488a (testkit 363-logic-roof-cover).
+- **A door's frame is a low roof** (ac-outside-map-1223, Dragon to Basement). Between two rooms only door frames stand (opening
+  y 69-72, top block y 73, open sky above), so the free band up to y 75 let every chooser land on a door's top, in the closed slit
+  between the rooms: a ray into the opening that hits the UNDERSIDE of the top block lands on top of it. On a line between tiles
+  (`DungeonLayout.betweenTiles`) only the doorway's floor is free now. One rule, `TeleportUtils.covered`, for every chooser: go
+  through `standable` / `landable`, `insideTest` for a burst, or the floor graph. Over all 134 captures it loses 0 of 306,257 inside
+  landings. A recorded route node is an exact goal and is never asked.
+- A way-out check with no answer is not a yes: `exitOut` holds the blocks proved to have one. The way has to lead back to a block an
+  etherwarp lands on (`TeleportUtils.standBlock`): on a carpet or slab his feet are in that block's own cell, and the block under it
+  is no landing, which switched every check of the run off.
+- Outside the rooms no failed trip is its target's fault: the planner refuses with `EtherwarpPathfinder.OUTSIDE`, the clear holds
+  and counts nothing, and its skips are forgotten once he is back inside.
+  A way in with no plan on to the goal is flown alone (`ClearExecutor.lastTripWayInOnly`): no arrival, nothing counted,
+  planned again from inside.
 - **The floor graph's warp count is an upper bound, not the fewest.** Its 2x2 buckets, 18 aim points and early-blocked
   refusals missed a route with fewer warps on 21 of 180 bench path pairs. Anything that must be minimal goes through
   `ExactWarpSearch` (via `EtherwarpPathfinder.findOptimalPath`), which proves it - see "Fewest warps, proved" in

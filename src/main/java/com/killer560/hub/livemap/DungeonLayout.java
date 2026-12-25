@@ -323,6 +323,13 @@ public final class DungeonLayout {
                 LiveMapFeature.START_Z + gz * LiveMapFeature.HALF_ROOM);
     }
 
+    /** Whether column x, z is on the one-block line around a map tile. Between two rooms only door frames stand on it, open to the sky above. */
+    public static boolean betweenTiles(int x, int z) {
+        int wx = x - LiveMapFeature.START_X + LiveMapFeature.HALF_ROOM;
+        int wz = z - LiveMapFeature.START_Z + LiveMapFeature.HALF_ROOM;
+        return wx >= 0 && wx <= 192 && wz >= 0 && wz <= 192 && (wx % 32 == 0 || wz % 32 == 0);
+    }
+
     public int roomCount() {
         return names.length;
     }

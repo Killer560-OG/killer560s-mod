@@ -299,7 +299,7 @@ public final class EtherwarpPathfinder {
         leg.goalZ = to.getZ();
         leg.directRadiusSq = 0;
         leg.isGoal = (x, y, z) -> x == to.getX() && y == to.getY() && z == to.getZ();
-        leg.landingOk = coverTest(grid, level);
+        leg.landingOk = TeleportUtils.insideTest(grid, level);
         List<EtherSearch.Hop> path = search.searchLeg(startHop(from), leg);
         return path == null ? null : toNodes(search.smooth(path, dist, withLast));
     }
@@ -340,7 +340,7 @@ public final class EtherwarpPathfinder {
             leg.goalZ = to.getZ();
             leg.directRadiusSq = 0;
             leg.isGoal = (x, y, z) -> x == to.getX() && y == to.getY() && z == to.getZ();
-            leg.landingOk = coverTest(grid, level);
+            leg.landingOk = TeleportUtils.insideTest(grid, level);
             return new ChainProbe(search, leg, from);
         }
 
@@ -370,7 +370,7 @@ public final class EtherwarpPathfinder {
         return planFloor(from, to, -1, cfg, dist, layout, false, MAP_EXACT_NANOS, false);
     }
 
-    /** Whether the planner would pick {@code pos} as a landing of its own: solid, with standing room, not on the landing blacklist. Client thread. */
+    /** Whether the planner would pick {@code pos} as a landing of its own: solid, with standing room, inside a room, not on the landing blacklist. Client thread. */
     public static boolean isEtherwarpable(BlockPos pos) {
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -378,7 +378,8 @@ public final class EtherwarpPathfinder {
         }
         LevelEtherGrid grid = new LevelEtherGrid(level);
         return new EtherSearch(grid).etherwarpable(pos.getX(), pos.getY(), pos.getZ())
-                && (grid.flags(pos.getX(), pos.getY(), pos.getZ()) & EtherSearch.BLACKLIST) == 0;
+                && (grid.flags(pos.getX(), pos.getY(), pos.getZ()) & EtherSearch.BLACKLIST) == 0
+                && TeleportUtils.insideTest(grid, level).test(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** An Auto Routes path pair: the fewest warps onto exactly {@code to}, proved by {@link ExactWarpSearch} within {@code exactNanos} (the floor graph's plan is its upper bound and fallback). {@code to} may be any etherwarpable block, but no landing on the way is blacklisted. {@link #lastExact} says what was proved. */
@@ -528,6 +529,8 @@ public final class EtherwarpPathfinder {
 
     /** Why the last search on the planner thread found no plan, in a few words for chat (null = no reason known). */
     public static volatile String lastRefusal;
+    /** The last search's plan only gets him back inside the rooms; it does not reach the goal. */
+    static volatile boolean lastWayInOnly;
 
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
@@ -535,6 +538,8 @@ public final class EtherwarpPathfinder {
     /** {@link #lastRefusal} when the search itself says nothing leads there from where he stands. */
     public static final String NO_CHAIN = "no chain of warps from where you stand reaches it";
     public static final String NEAR_SEALED = "the nearest landing has no way out";
+    /** {@link #lastRefusal} while he stands between two rooms or on a roof ({@link TeleportUtils#outside}): where he is is the trouble, no goal is. */
+    public static final String OUTSIDE = "you are outside the rooms and no warp from here leads back in";
 
     /** Goals whose own route digs, booms or uses its way out of a pocket (a route's start node): not refused for having no way out. */
     private static final java.util.Set<BlockPos> OPENS_ITSELF = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -692,10 +697,15 @@ public final class EtherwarpPathfinder {
             if (fine != null) {
                 return toNodes(fine);
             }
+            boolean outside = !airy && TeleportUtils.outside(from);
             List<EtherSearch.Hop> out = airy ? null : escapePlan(level, grid, layout, from, start, goal, exactFallback,
-                    graphs, t0, cfg.timeout() * 1_000_000L);
+                    graphs, t0, cfg.timeout() * 1_000_000L, outside);
             if (out != null) {
                 return toNodes(out);
+            }
+            if (outside) {
+                lastRefusal = OUTSIDE;
+                return null;
             }
         }
         long end = System.nanoTime();
@@ -1028,26 +1038,26 @@ public final class EtherwarpPathfinder {
         return path;
     }
 
-    /** Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing else of it (a nook its 2x2 buckets cut off): every landing of his room onto the nearest landing the graph knows outside that nook, then the graph from there; a landing the graph cannot go on from is passed over for the next. Null when the nook is not the reason or no landing leads on. */
+    /** Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing else of it (a nook its 2x2 buckets cut off): every landing of his room onto the nearest landing the graph knows outside that nook, then the graph from there; a landing the graph cannot go on from is passed over for the next. {@code outside}: he stands outside the rooms, and any landing inside in sight is that way back. Null when the nook is not the reason or no landing leads on. */
     private static List<EtherSearch.Hop> escapePlan(Level level, EtherSearch.Grid grid, DungeonLayout layout, Vec3 from,
                                                     EtherSearch.Hop start, WarpGraph.Goal goal,
                                                     WarpGraph.Goal exactFallback, FloorGraphs graphs, long t0,
-                                                    long timeout) {
+                                                    long timeout, boolean outside) {
         WarpGraph graph = graphs.used;
         WarpGraph.LandingRule base = graphRule;
         int room = layout == null ? -1 : layout.roomAtWorld(from.x, from.z);
-        if (base == null || room < 0 || graph != graphs.full || !graph.warmDone()) {
+        if (base == null || !outside && (room < 0 || graph != graphs.full || !graph.warmDone())) {
             return null;
         }
         long e0 = System.nanoTime();
-        java.util.BitSet reach = graph.lastStartReach();
+        java.util.BitSet reach = outside ? new java.util.BitSet() : graph.lastStartReach();
         EtherSearch.CellTest inRoom = (x, y, z) -> layout.roomAtWorld(x + 0.5, z + 0.5) == room
                 && (goal.deadEnd == null || !goal.deadEnd.test(x, y, z));
-        if (!graph.anyEdgedOutside(reach, inRoom)) {
+        if (!outside && !graph.anyEdgedOutside(reach, inRoom)) {
             return null;
         }
-        WarpGraph fine = new WarpGraph(graphRange, STAND_OFFSET, 1,
-                (g, x, y, z) -> layout.roomAtWorld(x + 0.5, z + 0.5) == room && base.ok(g, x, y, z), graphMinY, graphMaxY);
+        WarpGraph fine = new WarpGraph(graphRange, STAND_OFFSET, 1, outside ? base
+                : (g, x, y, z) -> layout.roomAtWorld(x + 0.5, z + 0.5) == room && base.ok(g, x, y, z), graphMinY, graphMaxY);
         fine.partialFrom = 0.0;
         fine.startPartialFrom = 0.0;
         fine.setExtraAimPoints(true);
@@ -1059,8 +1069,10 @@ public final class EtherwarpPathfinder {
         out.deadEnd = goal.deadEnd;
         out.refusedFirst = goal.refusedFirst;
         out.region = (x, y, z) -> {
-            int u = graph.edgedNode(x, y, z);
-            return u >= 0 && !reach.get(u) && inRoom.test(x, y, z);
+            int u = graph == null ? -1 : graph.edgedNode(x, y, z);
+            return u >= 0 && reach.get(u) ? false : outside
+                    ? base.ok(grid, x, y, z) && (goal.deadEnd == null || !goal.deadEnd.test(x, y, z))
+                    : u >= 0 && inRoom.test(x, y, z);
         };
         int nowhere = 0;
         while (true) {
@@ -1092,8 +1104,19 @@ public final class EtherwarpPathfinder {
                 trip.addAll(rest);
                 return trip;
             }
-            int u = graph.edgedNode(lx, ly, lz);
+            if (outside) {
+                // No plan on to the goal from there: the way in alone is worth taking, the next decision plans from inside.
+                LOGGER.info("[Path] back inside by {} warp(s) onto {},{},{}; no plan on to the goal from there (floor graph"
+                                + " node {}, {}) - taking the way in alone", first.size(), lx, ly, lz,
+                        graph == null ? -1 : graph.edgedNode(lx, ly, lz), graphs.timedOut ? "out of time" : "no way");
+                lastWayInOnly = true;
+                return first;
+            }
+            int u = graph == null ? -1 : graph.edgedNode(lx, ly, lz);
             if (u < 0 || graphs.used != graph || graphs.timedOut) {
+                LOGGER.info("[Path] the way out onto {},{},{} has no plan on to the goal and the search ends there (floor"
+                        + " graph node {}, {})", lx, ly, lz, u, graphs.timedOut ? "out of time"
+                        : graphs.used != graph ? "another graph answered" : "no way");
                 return null;
             }
             // That landing is shut in as well: what it reaches is no way out either, and the room search goes on past it.
@@ -1255,7 +1278,7 @@ public final class EtherwarpPathfinder {
             int floor = 69 + off;
             int topY = level.getMaxY();
             WarpGraph.LandingRule rule = (g, x, y, z) -> x >= minX && x <= maxX && z >= minZ && z <= maxZ
-                    && covered(g, x, y, z, floor, topY);
+                    && TeleportUtils.covered(g, x, y, z, floor, topY, true);
             graphRule = rule;
             graphFloor = floor;
             int minY = Math.max(level.getMinY(), floor - BAND_BELOW_FLOOR);
@@ -1332,20 +1355,6 @@ public final class EtherwarpPathfinder {
         int seamX = Math.floorMod(wx, 32) - 16;
         int seamZ = Math.floorMod(wz, 32) - 16;
         return (Math.abs(seamX) <= 3 && offZ == 0) || (Math.abs(seamZ) <= 3 && offX == 0);
-    }
-
-    /** {@link #coverTest} through any grid (warm-up workers read through their own). */
-    private static boolean covered(EtherSearch.Grid grid, int x, int y, int z, int floor, int topY) {
-        if (y <= floor + COVER_FLOOR_SLACK) {
-            return true;
-        }
-        int top = Math.min(topY, y + COVER_SCAN);
-        for (int yy = y + 3; yy <= top; yy++) {
-            if ((grid.flags(x, yy, z) & EtherSearch.AIR) == 0) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static volatile boolean warmInFlight;
@@ -1556,7 +1565,7 @@ public final class EtherwarpPathfinder {
             return null;
         }
         long deadline = searchStart + legacyBudgetNanos(cfg.timeout() * 1_000_000L, air != null && !air.isEmpty());
-        EtherSearch.CellTest cover = coverTest(view, level);
+        EtherSearch.CellTest cover = TeleportUtils.insideTest(view, level);
         EtherSearch.CellTest dead = deadEnds(layout);
         List<EtherSearch.Hop> path = new ArrayList<>();
         EtherSearch.Hop cur = startHop(from);
@@ -1698,7 +1707,7 @@ public final class EtherwarpPathfinder {
                                            BlockPos to, PathConfig cfg, double dist,
                                            DungeonLayout layout, int room, long searchStart, int passes) {
         long deadline = searchStart + cfg.timeout() * 1_000_000L;
-        EtherSearch.CellTest cover = coverTest(grid, level);
+        EtherSearch.CellTest cover = TeleportUtils.insideTest(grid, level);
         EtherSearch.CellTest inRoom = (x, y, z) -> layout.roomAtWorld(x, z) == room && cover.test(x, y, z);
         int tx = to.getX();
         int ty = to.getY();
@@ -1762,28 +1771,6 @@ public final class EtherwarpPathfinder {
             out.add(new Node(h.x, h.y, h.z, new BlockPos(h.bx, h.by, h.bz), h.yaw, h.pitch));
         }
         return out;
-    }
-
-    /** How far above a landing the sim's "is this under the dungeon's rock" test looks - see underCover. */
-    private static final int COVER_SCAN = 64;
-    private static final int COVER_FLOOR_SLACK = 6;
-
-    /** {@link TeleportUtils#underCover} read through the grid: a landing well above floor height must have something above it, or it is on the roof of the dungeon. */
-    private static EtherSearch.CellTest coverTest(EtherSearch.Grid grid, Level level) {
-        int floor = 69 + DungeonLayout.simYOffset();
-        int maxY = level.getMaxY();
-        return (x, y, z) -> {
-            if (y <= floor + COVER_FLOOR_SLACK) {
-                return true;
-            }
-            int top = Math.min(maxY, y + COVER_SCAN);
-            for (int yy = y + 3; yy <= top; yy++) {
-                if ((grid.flags(x, yy, z) & EtherSearch.AIR) == 0) {
-                    return true;
-                }
-            }
-            return false;
-        };
     }
 
     /** How many of the grid's doors currently read as locked: what makes a "no room route" line mean something. */
