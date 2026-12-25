@@ -51,7 +51,8 @@
      "Carry Tracker, Reminders, the Auto Sell list and the Stun Spots list now share one window look: Back is the left end of the header instead of a box at its right, and text boxes, buttons, switches, tabs and lists have the same size, spacing and place in each of them; long reminder notes show more of their text.",
      "Profile Viewer: skins and decor items lying in an inventory or storage no longer count in the Non-Cosmetic networth.",
      "Under the hood: sturdier Sim co-op hosting",
-     "Under the hood: web requests and lyrics lookups are a little sturdier"
+     "Under the hood: web requests and lyrics lookups are a little sturdier",
+     "Auto Clear, Auto Secret and the Interactive Map find the way out of a shut chamber even when the first landing outside it is shut in too"
     ]
    }
   ]

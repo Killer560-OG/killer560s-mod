@@ -976,7 +976,7 @@ public final class EtherwarpPathfinder {
         return path;
     }
 
-    /** Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing else of it (a nook its 2x2 buckets cut off): every landing of his room onto the nearest landing the graph knows outside that nook, then the graph from there. Null when the nook is not the reason or either leg finds nothing. */
+    /** Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing else of it (a nook its 2x2 buckets cut off): every landing of his room onto the nearest landing the graph knows outside that nook, then the graph from there; a landing the graph cannot go on from is passed over for the next. Null when the nook is not the reason or no landing leads on. */
     private static List<EtherSearch.Hop> escapePlan(Level level, EtherSearch.Grid grid, DungeonLayout layout, Vec3 from,
                                                     EtherSearch.Hop start, WarpGraph.Goal goal,
                                                     WarpGraph.Goal exactFallback, FloorGraphs graphs, long t0,
@@ -1010,36 +1010,45 @@ public final class EtherwarpPathfinder {
             int u = graph.edgedNode(x, y, z);
             return u >= 0 && !reach.get(u) && inRoom.test(x, y, z);
         };
-        // Twice the fine search's budget: a few hundred landings took 120-200 ms on a fully loaded PC.
-        List<EtherSearch.Hop> first = fine.plan(grid, start, out, e0 + 2 * FINE_NANOS, FINE_MAX_WARPS);
-        if (first == null || first.isEmpty() || fine.lastLandY == Integer.MIN_VALUE) {
-            LOGGER.info("[Path] no way out of the {} node(s) the floor graph reaches from here: the room search found"
-                    + " nothing ({} ms, {} landing(s) worked out{})", reach.cardinality(), ms(System.nanoTime() - e0),
-                    fine.nodeCount(), fine.timedOut ? ", out of time" : "");
-            return null;
+        int nowhere = 0;
+        while (true) {
+            // Twice the fine search's budget: a few hundred landings took 120-200 ms on a fully loaded PC.
+            List<EtherSearch.Hop> first = fine.plan(grid, start, out, e0 + 2 * FINE_NANOS, FINE_MAX_WARPS);
+            if (first == null || first.isEmpty() || fine.lastLandY == Integer.MIN_VALUE) {
+                LOGGER.info("[Path] no way out of the {} node(s) the floor graph reaches from here: the room search found"
+                        + " nothing past {} landing(s) that lead nowhere ({} ms, {} landing(s) worked out{})", reach.cardinality(),
+                        nowhere, ms(System.nanoTime() - e0), fine.nodeCount(), fine.timedOut ? ", out of time" : "");
+                return null;
+            }
+            long e1 = System.nanoTime();
+            int lx = fine.lastLandX;
+            int ly = fine.lastLandY;
+            int lz = fine.lastLandZ;
+            EtherSearch.Hop at = new EtherSearch.Hop(lx + 0.5, ly + STAND_OFFSET, lz + 0.5, lx, ly, lz, 0f, 0f);
+            goal.refusedFirst = null;
+            if (exactFallback != null) {
+                exactFallback.refusedFirst = null;
+            }
+            List<EtherSearch.Hop> rest = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, at, goal,
+                    exactFallback, e1, timeout, MAX_WARPS);
+            if (rest != null) {
+                LOGGER.info("[Path] the floor graph reaches only {} node(s) from here; the room search found {} warp(s) out onto"
+                                + " {},{},{} past {} landing(s) that lead nowhere in {} ms ({} landing(s) worked out), then the"
+                                + " graph {} warp(s) ({} ms), total {} ms", reach.cardinality(), first.size(), lx, ly, lz, nowhere,
+                        ms(e1 - e0), fine.nodeCount(), rest.size(), ms(System.nanoTime() - e1), ms(System.nanoTime() - t0));
+                List<EtherSearch.Hop> trip = new ArrayList<>(first);
+                trip.addAll(rest);
+                return trip;
+            }
+            int u = graph.edgedNode(lx, ly, lz);
+            if (u < 0 || graphs.used != graph || graphs.timedOut) {
+                return null;
+            }
+            // That landing is shut in as well: what it reaches is no way out either, and the room search goes on past it.
+            nowhere++;
+            reach.set(u);
+            reach.or(graph.lastStartReach());
         }
-        long e1 = System.nanoTime();
-        int lx = fine.lastLandX;
-        int ly = fine.lastLandY;
-        int lz = fine.lastLandZ;
-        EtherSearch.Hop at = new EtherSearch.Hop(lx + 0.5, ly + STAND_OFFSET, lz + 0.5, lx, ly, lz, 0f, 0f);
-        goal.refusedFirst = null;
-        if (exactFallback != null) {
-            exactFallback.refusedFirst = null;
-        }
-        List<EtherSearch.Hop> rest = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, at, goal,
-                exactFallback, e1, timeout, MAX_WARPS);
-        LOGGER.info("[Path] the floor graph reaches only {} node(s) from here; the room search found {} warp(s) out onto"
-                        + " {},{},{} in {} ms ({} landing(s) worked out), then the graph {} ({} ms), total {} ms",
-                reach.cardinality(), first.size(), lx, ly, lz, ms(e1 - e0), fine.nodeCount(),
-                rest == null ? "nothing" : rest.size() + " warp(s)", ms(System.nanoTime() - e1),
-                ms(System.nanoTime() - t0));
-        if (rest == null) {
-            return null;
-        }
-        List<EtherSearch.Hop> trip = new ArrayList<>(first);
-        trip.addAll(rest);
-        return trip;
     }
 
     /** Whether a tile of room {@code a} and a tile of room {@code b} meet across a door cell that is not locked. */
