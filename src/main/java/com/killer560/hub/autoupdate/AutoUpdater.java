@@ -250,7 +250,14 @@ public final class AutoUpdater {
             return Outcome.of(Status.BLOCKED, blocked);
         }
         try {
-            return checkUnguarded(r);
+            Outcome o = checkUnguarded(r);
+            // no numbered release has a jar for every Minecraft version: a feature change the player asked for then comes from Beta
+            if (r.channel() == Channel.FULL_RELEASE && r.picks() != null && r.picks().changed()
+                    && (o.status() == Status.NO_RELEASE || o.status() == Status.NO_ASSET)) {
+                o = checkUnguarded(new Request(Channel.BETA, r.testingBuild(), r.gameDir(), r.minecraft(),
+                        r.variant(), r.currentCommit(), r.stagingDir(), r.picks()));
+            }
+            return o;
         } catch (Exception e) {
             LOGGER.warn("[AutoUpdate] check failed: {}", e.toString());
             return Outcome.of(Status.ERROR, e.getClass().getSimpleName() + ": " + e.getMessage());
