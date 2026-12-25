@@ -40,10 +40,8 @@ import java.util.ArrayDeque;
  * those ticks is the game's own physics on real key presses.
  *
  * <p><b>Never runs out.</b> The bank is empty after a shot and fills again whenever he stands still. A full bank stays
- * full until he fires it. A server teleport that does not move him (Hypixel re-syncs a charging player about once a
- * second - his 2026-10-25 log, 89 of them - and each one emptied the bank) keeps the bank. One that moves him (an
- * etherwarp, a leap, a pearl) starts it again: GrimAC only takes the teleport once the ping sent with it is answered, and
- * answering it brings the lag clock to the present (see {@link #ANSWER_DELAY_MS}).
+ * full until he fires it, through server teleports too (Hypixel re-syncs a charging player about once a second): each one
+ * keeps what the oldest waiting ping answer covers, all of it after a second of charging ({@link #confirmTeleportLocked}).
  */
 public final class BlinkCharge {
 
@@ -195,11 +193,7 @@ public final class BlinkCharge {
         return Math.clamp(50L * need + 50L, 0L, ANSWER_DELAY_MS);
     }
 
-    /**
-     * Always false since 2026-10-27: every server teleport keeps the bank and nothing pauses banking after one (killer560, 2026-10-27: the blink should always be saved through leaps and teleports; it should never drop blink if possible except if i release it).
-     * From 2026-10-26 to then, banking paused for the answer delay + 150 ms after a moving teleport (GrimAC Simulation on a
-     * shot fired the instant the bank refilled); GrimAC flagging the next shot is accepted by his decision.
-     */
+    /** Always false: a server teleport keeps the bank, and only {@link #SETTLE_TICKS} after a moving one go out unbanked. */
     public static boolean settling() {
         return false;
     }

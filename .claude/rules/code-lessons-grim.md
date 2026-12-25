@@ -37,11 +37,10 @@ paths:
   after a hold, after a push) waits for cover on its own - the owner's choice, 2026-10-27. Wider (same day): "it should never drop blink if possible except if i release it" - Charge also survives
   respawns, dimension changes, a configuration phase, a hold starting, the Skyblock gate flipping, screens (keys keep their
   state under chat/pause/death/mod screens) and AP3 stopping (handed back to his Charge key with AP3's cap). Ends left: his
-  release, Hold Ticks, a disconnect, Blink switched off, a server refusal. blinkkept-1111 (killer560 2026-11-11) accepted
-  no flag for it; that line is superseded by CLAUDE.md's accepted-exceptions list, which keeps kept-teleport Blink flags
-  as an accepted exception (settled by the coordinator session, 2026-12-22). The testkit's kept-teleport cases are not
-  changed by that and fail on any GrimAC line, and the two settle ticks after a MOVING
-  teleport (not banked) must stay or a shot set back mid-run draws Simulation .10 on the next one. A shot that waits for cover is never fired by a second press (it joins the wait), and on hypixel.net a
+  release, Hold Ticks, a disconnect, Blink switched off, a server refusal. A kept teleport must not flag (killer560
+  2026-11-11: "if it is flagging i would rather you fix it"): it is no accepted exception, and every testkit case with one
+  fails on any GrimAC line. The two settle ticks after a MOVING teleport (not banked) must stay or a shot set back mid-run
+  draws Simulation .10 on the next one. A shot that waits for cover is never fired by a second press (it joins the wait), and on hypixel.net a
   shot also waits 750 ms after the last teleport or hold release (blinkhyp-1111, docs/LESSONS-AUTOMATION.md Blink section).
   On Hypixel his key release still fires within 50 ms (HYPIXEL_KEY_WAIT_MS) and no teleport is held; a route that runs calls
   `BlinkCharge.noteRoute` each tick so Charge holds nothing (`noteChain` for charged chains); the stall threshold adapts to

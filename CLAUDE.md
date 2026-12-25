@@ -164,7 +164,7 @@ python tools/verify-artifact.py JARS_OR_DIRS [--git REPO]   # secret scan; gates
   his call; keep them short, never a long repeated-trial run.
 - A setting value that flags is not shipped. Test every new cheat setting at its HIGHEST value on GrimAC default AND
   `experimental-checks: true`; cap or remove what flags.
-- Accepted exceptions, only these: kept-teleport Blink; TimerLimit from a ~130 ms hitch on a full 20-tick Blink bank or a 900 ms+ spike in
+- Accepted exceptions, only these: TimerLimit from a ~130 ms hitch on a full 20-tick Blink bank or a 900 ms+ spike in
   Hold; BadPacketsR on long Charge under a stalling server; Burst Multi Break (default OFF, labeled as flagging): MultiBreak* and
   experimental GroundSpoof only while it is on; Multi Warp's "No Blink" mode.
 - SAME-TICK GRIM CASES: a feature that turns, swaps the hotbar, clicks, uses, attacks or answers a teleport is tested on default AND

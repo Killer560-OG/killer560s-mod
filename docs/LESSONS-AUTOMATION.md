@@ -116,7 +116,6 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   a held scroll sent after the shot's (or aimed use's) own fresh slot is a duplicate slot packet (BadPacketsA), so
   `preHeld` flushes as soon as our own sends pass (before them); and at charge off the held answers go out BEFORE the held
   scroll, or a flying + slot + answer is Post again.
-  BadPacketsV (a position packet that did not move) in 63-ap3's Blink shot cases is Blink's, not fixed here.
 - **A bare use, then his block click (argrim-planuse-exp-1125).** GrimAC 2.3.74 PacketOrderN (experimental, read from
   the v2.3.74 source): inside one server tick a `use_item` that no block placement went before sets `usingWithoutPlacing`,
   and every `use_item_on` after it flags until the tick packet. Vanilla never sends it (two clicks in one tick read the same
@@ -1012,15 +1011,18 @@ The sim side (`SimKeyRoom`) is in [SIM-SECRETS.md](SIM-SECRETS.md).
 - Kept-teleport flags are bugs (blinkkept-1111, killer560 2026-11-11: "if it is flagging i would rather you fix it"). Every
   testkit case that once accepted them (Rows.addKept/KEPT, runExpectingFlags for 1025-blink-charge-warp/-inplace/-rapid,
   1026-blink-setback-shot/-dimension-charge, 1026-ap3-blink-leap, 62-argrim-1025-chargechain, 1027-blink-c-keep-delay rows)
-  now fails on any GrimAC line. The only flag left on blinktp's model was Simulation .10 decaying x8 in 1026-blink-setback-shot:
-  a shot set back while he still had speed, banked from the confirm on, so GrimAC's first move after the teleport was the
-  next shot's sprinting one. Two settle ticks after a MOVING teleport (they go out, not banked) had fixed exactly this on
-  2026-11-01 (55a52546d) and blinktp dropped them; they are back. Where the bank cannot be kept it is cut, never flagged:
-  warps a tick apart (1025-blink-charge-rapid), a second teleport ~150 ms after a leap (1027-ap3-blink-leap-route, the
-  lane's own tp). On 26.3 no landing move follows the confirm at once (WireCapture: the next move went 2-100 ms later,
-  when he next moved; in a Hold, none within the case's capture), so the 1111-blinktp wire checks judge only that each confirm
-  sits right behind an answer. The testkit's freeze watch killed whole runs under load (the lockstep parks the render thread
-  while a case's server starts): TESTKIT_HUNG_SECONDS=240 for long Blink runs.
+  now fails on any GrimAC line, and since blinkkept-1222 so do the last ones that recorded, hid or filtered one
+  (1026-blink-setback-variants, 1027-zpewlk-*, 1102-zpew-ecancel), default and experimental checks. They prove the kept
+  teleport on the wire: its confirm right behind a second of held answers, then the whole bank at once. The only flag left
+  on blinktp's model was Simulation .10 decaying x8 in 1026-blink-setback-shot: a shot set back while he still had speed,
+  banked from the confirm on, so GrimAC's first move after the teleport was the next shot's sprinting one. Two settle ticks
+  after a MOVING teleport (they go out, not banked) had fixed exactly this on 2026-11-01 (55a52546d) and blinktp dropped
+  them; they are back. Where the bank cannot be kept it is cut, never flagged: warps a tick apart (1025-blink-charge-rapid),
+  a second teleport ~150 ms after a leap (1027-ap3-blink-leap-route, the lane's own tp). On 26.3 no landing move follows the
+  confirm at once (WireCapture: the next move went 2-100 ms later, when he next moved; in a Hold, none within the case's
+  capture), so the 1111-blinktp wire checks judge only that each confirm sits right behind an answer. The testkit's freeze
+  watch killed whole runs under load (the lockstep parks the render thread while a case's server starts):
+  TESTKIT_HUNG_SECONDS=240 for long Blink runs.
 - The testkit's PacketTrace hooks `Connection.send` as Blink does, so with Blink holding it counts a held packet when
   made and again on release; judge blinked runs by the mod's log and the server's counters.
 - Grim's lag anchor (Timer/TimerLimit `lastMovementPlayerClock`, javap 2.3.74) is the send time of the last ping the
