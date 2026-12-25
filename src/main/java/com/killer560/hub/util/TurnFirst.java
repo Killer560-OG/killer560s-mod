@@ -277,7 +277,7 @@ public final class TurnFirst {
     public boolean readyBlock(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach) {
         if (com.killer560.hub.macrostop.MacroStop.movementHeld()) return false;
         VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
-        Vec3 eye = player.getEyePosition();
+        Vec3 eye = eye(player);
         Vec3 end = eye.add(look(player).scale(reach));
         AABB cube = new AABB(pos);
         double range = clickRange(player.blockInteractionRange());
@@ -289,17 +289,20 @@ public final class TurnFirst {
         return settle(player, ray.test(eye, end), aimPoint, ray, cubeRay(cube, range), cube, reach, pos.toShortString());
     }
 
-    /** The turn of {@link #readyBlock} alone, a tick before its click is asked for: nothing is claimed ready by it. */
-    public void turnAhead(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach) {
-        ahead = true;
+    /** The turn of {@link #readyBlock} alone, a tick before its click goes from {@code eye}: nothing is claimed ready by it. */
+    public void turnAhead(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach, Vec3 eye) {
+        aheadEye = eye;
         try {
             readyBlock(player, level, pos, aimPoint, reach);
         } finally {
-            ahead = false;
+            aheadEye = null;
         }
     }
 
-    private boolean ahead;
+    /** Set while {@link #turnAhead} asks. */
+    private Vec3 aheadEye;
+
+    private Vec3 eye(LocalPlayer player) { return aheadEye != null ? aheadEye : player.getEyePosition(); }
 
     private static java.util.function.BiPredicate<Vec3, Vec3> cubeRay(AABB cube, double range) {
         return (a, b) -> cube.contains(a) || cube.clip(a, a.add(b.subtract(a).normalize().scale(range))).isPresent();
@@ -337,7 +340,7 @@ public final class TurnFirst {
                            java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target,
                            double reach, String what) {
         heldNow = false;
-        if (hits && ahead) {
+        if (hits && aheadEye != null) {
             return true;
         }
         if (hits) {
@@ -358,7 +361,7 @@ public final class TurnFirst {
             return false;
         }
         foreignWait = 0;
-        Vec3 d = aimPoint.subtract(player.getEyePosition());
+        Vec3 d = aimPoint.subtract(eye(player));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
         boolean keys = aura && PacketLook.keysHeld(player);
@@ -408,11 +411,11 @@ public final class TurnFirst {
             return true;
         }
         if (hisUseThisTick()) {
-            if (!ahead && heardHits(player, ray, reach)) {
+            if (aheadEye == null && heardHits(player, ray, reach)) {
                 LOGGER.info("[TurnFirst] click on {} with the look last tick's packet told (body back for his right click)", what);
                 return true;
             }
-            gaveWay += ahead ? 0 : 1;
+            gaveWay += aheadEye != null ? 0 : 1;
             method = "deferred";
             return false;
         }
@@ -421,7 +424,7 @@ public final class TurnFirst {
             // A walk is steering him: only an allowed yaw, with a pitch whose ray meets the target from the eye after this
             // tick's move (falling counts: the eye drops a block a tick late).
             Vec3 v = player.getDeltaMovement();
-            Vec3 eyeNext = player.getEyePosition().add(v.x, player.onGround() ? 0.0 : v.y, v.z);
+            Vec3 eyeNext = eye(player).add(v.x, player.onGround() ? 0.0 : v.y, v.z);
             float[] found = walkKeyedLook(allowed, eyeNext, pitch, ray, reach, 720);
             if (found == null) {
                 method = "deferred";
@@ -432,7 +435,7 @@ public final class TurnFirst {
             method = String.format(java.util.Locale.US,
                     "a walk-keyed look (yaw %.1f, pitch %.1f: the walk's path unchanged)", yaw, pitch);
         } else {
-            Vec3 eye = player.getEyePosition();
+            Vec3 eye = eye(player);
             if (!ray.test(eye, eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach)))) {
                 // That look would fail this test too: no turn, or it would be renewed every tick with no click.
                 pending = false;

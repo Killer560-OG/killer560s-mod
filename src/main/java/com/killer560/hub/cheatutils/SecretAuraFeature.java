@@ -230,9 +230,9 @@ public final class SecretAuraFeature {
     private static boolean lookOnly;
 
     /**
-     * Auto Routes landed on a node that awaits a secret. This aura ticks before the route, so it would see the node a tick
-     * late: the body turns in the landing's own tick and the click goes the next. Not with keys held (those looks go by
-     * {@code PacketLook}). Client thread.
+     * Auto Routes landed on a node that awaits a secret, or its route ended beside one. This aura ticks before the route,
+     * so it would see either a tick late: the body turns in the landing's own tick and the click goes the next. Not with
+     * keys held (those looks go by {@code PacketLook}). Client thread.
      */
     public static void turnAhead(Minecraft client) {
         if (com.killer560.hub.util.TurnFirst.anyTurnOut() || com.killer560.hub.util.PacketLook.keysHeld(client.player)
@@ -245,6 +245,15 @@ public final class SecretAuraFeature {
         } finally {
             lookOnly = false;
         }
+    }
+
+    /**
+     * {@link #turnAhead} with the landing warp's sneak still the last input sent: this tick's input lets it up (nothing of
+     * ours holds it under a click that is due), so the next tick's click is an unsneaked one from the standing eye. False
+     * with his own sneak key down.
+     */
+    private static boolean sneakEnds(Minecraft client) {
+        return lookOnly && client.player.isShiftKeyDown() && !client.options.keyShift.isDown();
     }
 
     /** His right-click presses moved off the tick this aura clicked a block in ({@link #holdsHisUse}); queued again next tick. */
@@ -325,7 +334,8 @@ public final class SecretAuraFeature {
             gate = "not in dungeon";
         } else if (com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             gate = "a container screen is open";
-        } else if (cfg.isAuraPauseWhileSneaking() && client.player.isShiftKeyDown() && !crouchClicks(client)) {
+        } else if (cfg.isAuraPauseWhileSneaking() && client.player.isShiftKeyDown() && !sneakEnds(client)
+                && !crouchClicks(client)) {
             gate = "sneaking";
         } else if (heldItemPaused(cfg, client.player.getMainHandItem())) {
             gate = "holding paused item";
@@ -367,7 +377,8 @@ public final class SecretAuraFeature {
         boolean leversAllowed = cfg.isAuraLevers() && (roomName == null || !NO_LEVER_ROOMS.contains(roomName));
         // The blaze rooms' chest waits for the puzzle too.
         boolean chestsAllowed = cfg.isAuraChests() && !puzzleOpen;
-        Vec3 eye = client.player.getEyePosition();
+        Vec3 eye = sneakEnds(client) ? client.player.position().add(0,
+                client.player.getEyeHeight(net.minecraft.world.entity.Pose.STANDING), 0) : client.player.getEyePosition();
         double range = CheatUtilsConfig.clickRange(cfg.getAuraRange());
         double rangeSq = range * range;
         double skullRange = CheatUtilsConfig.clickRange(cfg.getAuraSkullRange());
@@ -388,7 +399,8 @@ public final class SecretAuraFeature {
         double bestDist = Double.MAX_VALUE;
         Set<Long> seenNow = SEEN_NOW;
         seenNow.clear();
-        // A route node standing on its await for this very click: no in-range wait before the first click.
+        // A route node standing on its await for this very click, or Auto Secret holding the next trip for it: no in-range
+        // wait before the first click.
         boolean routeWaits = com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
         // A boss lever while an AP3 route runs has no time for the click delay (it is in reach for about three ticks);
         // ActionGate's one interaction a tick and the attempt retry still pace it.
@@ -519,8 +531,8 @@ public final class SecretAuraFeature {
         // eye-to-center ray meets.
         boolean node = "redstoneNode".equals(bestKind);
         BlockHitResult hit = node
-                ? com.killer560.hub.util.BlockHits.exposedSurface(client.level, bestPos, client.player.getEyePosition())
-                : com.killer560.hub.util.BlockHits.surface(client.level, bestPos, client.player.getEyePosition());
+                ? com.killer560.hub.util.BlockHits.exposedSurface(client.level, bestPos, eye)
+                : com.killer560.hub.util.BlockHits.surface(client.level, bestPos, eye);
         if (node && hit == null) {
             logHeld("noFace", "Redstone block has no face open to air from here pos=" + xyz(bestPos));
             com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
@@ -530,9 +542,9 @@ public final class SecretAuraFeature {
         // aim at the middle can miss that while the box is in reach, so then the ray that enters soonest (BlockHits.best),
         // or nothing turned while even that is beyond.
         double reachCap = CheatUtilsConfig.clickRange(client.player.blockInteractionRange());
-        if (!node && hit != null && com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
-            hit = com.killer560.hub.util.BlockHits.best(client.level, bestPos, client.player.getEyePosition());
-            if (hit == null || com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
+        if (!node && hit != null && com.killer560.hub.util.BlockHits.entry(bestPos, eye, hit) > reachCap) {
+            hit = com.killer560.hub.util.BlockHits.best(client.level, bestPos, eye);
+            if (hit == null || com.killer560.hub.util.BlockHits.entry(bestPos, eye, hit) > reachCap) {
                 noteStuck(bestPos);
                 logHeld("entry", "no look enters the block within " + fmt(reachCap) + " target=" + bestKind + "@" + xyz(bestPos));
                 com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
@@ -545,7 +557,7 @@ public final class SecretAuraFeature {
         }
         if (lookOnly) {
             if (hit != null && !cfg.auraSkipsTurn()) {
-                TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0);
+                TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0, eye);
             }
             return;
         }

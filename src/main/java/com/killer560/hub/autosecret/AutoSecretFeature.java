@@ -915,7 +915,11 @@ public final class AutoSecretFeature {
             leaveWaitLag = com.killer560.hub.util.ServerLag.mark();
             leaveTakingSaid = taking;
             ClearExecutor.setHold(true);
-            ClearExecutor.setHoldSneak(!clickComing(client));
+            boolean click = clickComing(client);
+            ClearExecutor.setHoldSneak(!click);
+            if (click && !com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !Activities.isRunning("blinkcharge")) {
+                com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);   // clicked next tick
+            }
             status = "Waiting at the end of " + room + " for its last secrets";
         }
         permitLeaveHere();

@@ -5908,10 +5908,12 @@ public final class RouteExecutor {
      * ar-confirm-1129: a node of the running route (obvious mode) stands on a secret await Secret Aura may click for now.
      * The aura's first click on a block then skips its in-range Click Cooldown, a fixed wait nothing answers: in his 16
      * runs of 2026-11-29, 330 of 436 await clicks went 3-4 ticks after the landing, 2 of them that wait. The cooldown
-     * between two clicks, the body turn and the warp's click gap stay. Legit mode keeps the wait.
+     * between two clicks, the body turn and the warp's click gap stay. Legit mode keeps the wait. After the route, the same
+     * while Auto Secret holds the next trip for the room's last secrets.
      */
     public static boolean awaitsSecretClick() {
-        return running && !AutoRoutesConfig.getInstance().isLegitMode() && secretAuraMayClick();
+        return !AutoRoutesConfig.getInstance().isLegitMode() && (running ? secretAuraMayClick()
+                : com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart());
     }
 
     /** The etherwarp item's slot while a Dungeon Breaker use pairs the stored block click for one tick, else -1. */
@@ -8462,7 +8464,7 @@ public final class RouteExecutor {
     /** Secret Aura is about to turn for the click this node waits on: gives the body back now, as {@link #tickView} does later
      *  in the same tick. Never in a tick that carried a use or click (its look must be the one the next move reports). */
     public static void handBackForAwait(Minecraft client) {
-        if (awaitHeld && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+        if ((awaitHeld || !running) && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             tickView(client);
         }
     }

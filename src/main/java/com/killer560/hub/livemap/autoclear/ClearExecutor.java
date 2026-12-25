@@ -2323,9 +2323,11 @@ public final class ClearExecutor {
         } else if ((primedTick >= clientTicks - 1 || castPrimedTick == clientTicks) && screenTick < clientTicks - 1) {
             return true;
         }
-        if (pathPending && searchSneak && (screen == null || com.killer560.hub.util.ModScreens.walkInventory.test(screen))) {
+        if (pathPending && searchSneak && (!hold || holdSneak)
+                && (screen == null || com.killer560.hub.util.ModScreens.walkInventory.test(screen))) {
             // tl1127-trip-firstuse: an etherwarp trip is being searched; its first warp waits for the server to hear the
-            // sneak, so the sneak goes down while the planner works rather than on the tick the plan comes in.
+            // sneak, so the sneak goes down while the planner works rather than on the tick the plan comes in. Up while a
+            // hold waits for a click (holdSneak): it goes down behind that click.
             return true;
         }
         if (!active) {
