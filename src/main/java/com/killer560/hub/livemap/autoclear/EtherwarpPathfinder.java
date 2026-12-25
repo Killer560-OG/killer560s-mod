@@ -49,6 +49,7 @@ public final class EtherwarpPathfinder {
         flag[0] = true;
         lastPlanOnFull = false;
         lastPlanNear = false;
+        clearGaveWay();
         try {
             List<Node> path = planFloor(from, to, tileIdx, cfg, dist, layout, exact, MAP_EXACT_NANOS, false);
             if (path == null || path.isEmpty() || lastPlanNear && tileIdx < 0 && exact) {
@@ -74,6 +75,32 @@ public final class EtherwarpPathfinder {
         } finally {
             flag[0] = false;
         }
+    }
+
+    /** Planner thread, background work: applies the block changes waiting for the floor graph. False: a trip is waiting and some are left - give way and come back. */
+    public static boolean settled(double range) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return true;
+        }
+        FloorGraphs g = graphFor(level, range);
+        g.giveWay = com.killer560.hub.pathfinding.MoveHooks.tripSearchWaiting;
+        try {
+            return g.settle(new LevelEtherGrid(level));
+        } finally {
+            g.giveWay = null;
+        }
+    }
+
+    private static void clearGaveWay() {
+        if (graph != null) {
+            graph.gaveWay = false;
+        }
+    }
+
+    /** Planner thread: the last {@link #planForCache} or {@link #tourWarps} stopped because a trip is waiting. Its answer is none: ask again. */
+    public static boolean gaveWay() {
+        return graph != null && graph.gaveWay;
     }
 
     /** Client thread: whether a floor-graph search now takes milliseconds and needs nothing finished first (quick graph warm, full one not re-warming, no block change waiting). TripCache asks before queueing anything. */
@@ -122,6 +149,7 @@ public final class EtherwarpPathfinder {
         boolean[] flag = PRECOMPUTE.get();
         flag[0] = true;
         lastNoWay = false;
+        clearGaveWay();
         try {
             List<Node> path = planFloor(from, to, tileIdx, cfg, dist, layout, false, MAP_EXACT_NANOS, false);
             return path != null ? path.size() : lastNoWay ? TOUR_NO_WAY : TOUR_UNKNOWN;
@@ -599,12 +627,14 @@ public final class EtherwarpPathfinder {
         }
         // FloorGraphs.plan: the full graph once warm (finishing a re-warm first); before that, the quick graph.
         graphs.noColdTry = precomputing();
+        graphs.giveWay = precomputing() ? com.killer560.hub.pathfinding.MoveHooks.tripSearchWaiting : null;
         List<EtherSearch.Hop> path;
         try {
             path = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, start,
                     goal, exactFallback, t0, cfg.timeout() * 1_000_000L, MAX_WARPS);
         } finally {
             graphs.noColdTry = false;
+            graphs.giveWay = null;
         }
         if (graphs.usedExact) {
             kind = "tile, then its block";

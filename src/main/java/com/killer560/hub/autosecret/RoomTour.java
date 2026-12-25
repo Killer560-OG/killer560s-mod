@@ -380,6 +380,9 @@ final class RoomTour {
         private boolean step() {
             slices++;
             long sliceEnd = System.nanoTime() + SLICE_NANOS;
+            if (!EtherwarpPathfinder.settled(range)) {
+                return false;
+            }
             if (column < sites.size()) {
                 // Every trip off the floor graph first, a backward search a room, over whatever the rows held from a plan on
                 // another pass: the same floor gives the same prices however much was precomputed (tourtie-1202).
@@ -428,6 +431,9 @@ final class RoomTour {
                     }
                     // The floor graph's answer only, in a short budget: no answer leaves the estimate (not stored).
                     int warps = EtherwarpPathfinder.tourWarps(start, to.arrive(), to.tile(), cfg, range, layout);
+                    if (warps == EtherwarpPathfinder.TOUR_UNKNOWN && EtherwarpPathfinder.gaveWay()) {
+                        return false;
+                    }
                     searches++;
                     if (warps == EtherwarpPathfinder.TOUR_UNKNOWN) {
                         skipped++;

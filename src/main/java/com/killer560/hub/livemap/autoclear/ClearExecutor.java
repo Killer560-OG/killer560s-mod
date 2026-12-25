@@ -46,12 +46,23 @@ public final class ClearExecutor {
 
     static final String CHAT = "Interactive Map";
     private static final Logger LOGGER = ModLog.get("killer560smod-interactivemap");
-    private static final ExecutorService PLANNER = Executors.newSingleThreadExecutor(r -> {
+    /** Trip searches waiting for the planner thread: it takes them before anything else queued ({@link #plan}). */
+    private static final java.util.Queue<java.util.concurrent.FutureTask<?>> TRIPS =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final ExecutorService PLANNER = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0,
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "killer560smod-etherplanner");
         t.setDaemon(true);
         EtherwarpPathfinder.bindPlannerThread(t);
         return t;
-    });
+    }) {
+        @Override
+        protected void beforeExecute(Thread t, Runnable next) {
+            for (java.util.concurrent.FutureTask<?> trip = TRIPS.poll(); trip != null; trip = TRIPS.poll()) {
+                trip.run();
+            }
+        }
+    };
 
     /** Plans other features queued or running on {@link #PLANNER} - the warm-up gives way to them as to a click. */
     private static final java.util.concurrent.atomic.AtomicInteger externalPlans =
@@ -123,7 +134,7 @@ public final class ClearExecutor {
     private static int syncWaitTicks = 0;
     private static volatile boolean pathPending = false;
     private static volatile boolean lastPathFailed = false;
-    private static int generation = 0;
+    private static volatile int generation = 0;
     private static boolean hasSwappedThisTick = false;
     private static Object lastLevel = null;
     private static volatile boolean sneakMixinApplied = false;
@@ -675,11 +686,11 @@ public final class ClearExecutor {
         pendingGen = gen;
         pathPendingTicks = 0;
         lastPathFailed = false;
-        tripQueued = true;
+        tripQueued.incrementAndGet();
         searchSneak = gate == null;
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
         searchBack = back;
-        searchFuture = PLANNER.submit(() -> {
+        java.util.concurrent.FutureTask<?> search = new java.util.concurrent.FutureTask<>(() -> {
             long start = System.currentTimeMillis();
             long queuedNanos = System.nanoTime() - pressAt;
             if (queuedNanos > 5_000_000L) {
@@ -694,7 +705,9 @@ public final class ClearExecutor {
             try {
                 // Landings are planned at block top + 1.05, the figure for Hypixel - and the sim's server now
                 // lands an etherwarp there too (SimAbilities.ETHERWARP_LANDING_OFFSET), so there is one value.
-                if (gate != null) {
+                if (gen != generation) {
+                    LOGGER.info("[Path] the trip to {} was dropped before its search began", to.toShortString());
+                } else if (gate != null) {
                     path = EtherwarpPathfinder.findDungeonPathThrough(from, to, tileIdx, cfg, hopRange, layout, exact,
                             packed(gate), EtherwarpPathfinder.PATH_EXACT_NANOS);
                 } else {
@@ -708,7 +721,7 @@ public final class ClearExecutor {
                 LOGGER.warn("[InteractiveMap] Path search failed: {}", e.toString());
             }
             long took = System.currentTimeMillis() - start;
-            tripQueued = false;   // searched: work that gave way to it may go on while the client thread takes the plan
+            tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
             List<EtherwarpPathfinder.Node> result = path;
             String refused = EtherwarpPathfinder.lastRefusal;
             if (testLateSearch) {
@@ -857,7 +870,11 @@ public final class ClearExecutor {
                     handedBackLate = true;   // between ticks: the next START sends it (lateSearchStart)
                 }
             });
-        });
+        }, null);
+        searchFuture = search;
+        TRIPS.add(search);
+        PLANNER.execute(() -> {
+        });   // wakes the thread when it has nothing else
     }
 
     /** The block {@code hop} lands on, cast in the world as it is now, or null (a hop's own position is where it starts). */
@@ -1344,13 +1361,14 @@ public final class ClearExecutor {
     /** Whether a trip search of the map is queued or running ({@link #etherPath} and its kin): searches planning ahead
      *  for later give way to it. Any thread. */
     public static boolean tripSearchWaiting() {
-        return tripQueued;
+        return tripQueued.get() > 0;
     }
 
-    /** A {@link #plan} search is queued or running on the planner thread. Until its result was handed to the client
+    /** {@link #plan} searches queued or running on the planner thread. Until its result was handed to the client
      *  thread {@link #pathPending} stays set, and a room order giving way to it spun (17,216 slices in 953 ms, his 11-21
      *  log). */
-    private static volatile boolean tripQueued;
+    private static final java.util.concurrent.atomic.AtomicInteger tripQueued =
+            new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * Runs the path planned ahead for this goal, if there is one and it still starts where he stands: within a third of a
@@ -2371,7 +2389,7 @@ public final class ClearExecutor {
         if ((cfg.isInteractiveMapEnabled() || Activities.isRunning("autosecret")
                 || com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabled())
                 && client.level != null && DungeonLayout.current().roomCount() > 0) {
-            EtherwarpPathfinder.tickWarm(PLANNER, () -> pathPending || tripQueued || externalPlans.get() > 0, hopRange());
+            EtherwarpPathfinder.tickWarm(PLANNER, () -> pathPending || tripSearchWaiting() || externalPlans.get() > 0, hopRange());
         }
         // Before this tick's hop: the body is given back once the path has no hop left to send.
         BODY.tick(client.player, aiming());

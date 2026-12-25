@@ -998,6 +998,9 @@ public final class TripCache {
                         break;
                     }
                     long after = epoch.get();
+                    if (plan == null && EtherwarpPathfinder.gaveWay()) {
+                        break;   // no answer yet: it stays wanted
+                    }
                     if (plan == null) {
                         failures++;
                         FAILED.put(w.key(), before);

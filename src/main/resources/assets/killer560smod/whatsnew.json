@@ -62,7 +62,8 @@
      "Secret Aura clicks sooner while Auto Routes or Dungeons Autopilot waits for it: a tick sooner after a warp onto a secret's node, and right away on a room's last secret when the route ends beside it.",
      "Rune Disabler has its one-line text in the module list.",
      "Map Cycler: a fresh dungeon no longer counts as a run in progress because of the run before it, so Auto Enable On Entering A Run comes on again and a good map is kept; a run already going is now noticed with Score Calculator off too. With Score Calculator off, Auto Clear, Autopilot, Auto Secret, Secret Aura and Run Summary no longer read the last run's score, prince, mimic and puzzles.",
-     "Auto Clear no longer warps into a dead end it cannot get out of when you start the room standing in a skull, flower pot or ladder block."
+     "Auto Clear no longer warps into a dead end it cannot get out of when you start the room standing in a skull, flower pot or ladder block.",
+     "Auto Clear, Auto Secret and Autopilot no longer stand still while the floor map is worked out again: a trip right after a door opens is planned at once, and trips go before any planning done ahead."
     ]
    }
   ]

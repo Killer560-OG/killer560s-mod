@@ -29,6 +29,7 @@ final class FeatureMovementHooks {
         MoveHooks.clientTick = com.killer560.hub.livemap.autoclear.ClearExecutor::clientTick;
         MoveHooks.refusedLandings = com.killer560.hub.livemap.autoclear.TripCache::refusedLandings;
         MoveHooks.tripJobWaiting = com.killer560.hub.livemap.autoclear.TripCache::jobWaiting;
+        MoveHooks.tripSearchWaiting = com.killer560.hub.livemap.autoclear.ClearExecutor::tripSearchWaiting;
         MoveHooks.plannerRan = com.killer560.hub.livemap.autoclear.ClearExecutor::plannerRan;
         MoveHooks.blocksChanged = com.killer560.hub.livemap.autoclear.TripCache::blocksChanged;
         MoveHooks.lastLeapMs = com.killer560.hub.fastleap.LeapManager::lastLeapMs;

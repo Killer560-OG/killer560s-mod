@@ -1234,3 +1234,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - A held use key repeats only 4 ticks after the last use, so a Hyperion hop or cast across that was ready 1-3 ticks after a cast
   in place stood until then (his ten runs of 12-03 to 12-05: 34 of 47 such hops, 59 ticks). `hopUse` presses it afresh and keeps
   the key down for the dash (`1223-sim-ac-hoppress`, `62-argrim-1223-hoppress`).
+
+## Trips behind block-change work on the planner thread
+- A door re-checks 5,000 to 10,000 nodes and rebuilds the fields (100 to 700 ms). Trips go first (`ClearExecutor.TRIPS`), and
+  right after a change a trip searches at once with `WarpGraph.planNow`, which re-checks only the nodes it looks at (20 ms,
+  then the whole re-check). The rest is done in batches of 256 that stop for a waiting trip.
+- `WarpGraph.stale` means some edges are from before a change: `warmDone()` and the fields do not hold until it clears, and any
+  read of a node's edges goes through `edges(node)`. A background plan that gave way (`gaveWay`) has no answer: ask again,
+  never store its null as "no way".

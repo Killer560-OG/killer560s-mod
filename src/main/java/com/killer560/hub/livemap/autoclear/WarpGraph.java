@@ -478,7 +478,7 @@ public final class WarpGraph {
         blocksChanged(sx << 4, sy << 4, sz << 4, (sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15);
     }
 
-    /** These blocks (inclusive box) changed in a way the flags can see. Any thread. Unlike {@link #sectionChanged} (which throws away every node whose rays read the section), this re-checks only the aims whose line of sight passes within reach of the box; see {@link #revalidate}. */
+    /** These blocks (inclusive box) changed in a way the flags can see. Any thread. Unlike {@link #sectionChanged} (which throws away every node whose rays read the section), this re-checks only the aims whose line of sight passes within reach of the box; see {@link #applyBoxes}. */
     public void blocksChanged(int x0, int y0, int z0, int x1, int y1, int z1) {
         changes.add(new int[]{Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1),
                 Math.max(y0, y1), Math.max(z0, z1)});
@@ -532,12 +532,21 @@ public final class WarpGraph {
 
     /** {@link #applyChanges()} reading the world through {@code grid}. Owning thread. */
     public int applyChanges(EtherSearch.Grid grid) {
+        return applyChanges(grid, NEVER);
+    }
+
+    /** {@link #applyChanges(EtherSearch.Grid)} that leaves the re-checks still to do for later once {@code stop} says so ({@link #stale} until the last is done). */
+    public int applyChanges(EtherSearch.Grid grid, BooleanSupplier stop) {
         owner.inner = grid;
-        return applyChanges();
+        return applyChanges(stop);
+    }
+
+    public int applyChanges() {
+        return applyChanges(NEVER);
     }
 
     /** Applies queued changes. Owning thread. Returns how many nodes lost their edges. */
-    public int applyChanges() {
+    private int applyChanges(BooleanSupplier stop) {
         int dropped = 0;
         boolean any = false;
         if (clearAll) {
@@ -555,6 +564,7 @@ public final class WarpGraph {
             byColumn.clear();
             byRepColumn.clear();
             repsByColumn.clear();
+            rechecks.clear();
             bannedEdges.clear();   // a new floor
             SETTLED_MISSES.clear();
         }
@@ -585,7 +595,7 @@ public final class WarpGraph {
             }
         }
         if (boxes != null) {
-            dropped += applyBoxes(boxes);
+            applyBoxes(boxes);
         }
         if (any) {
             changeEpoch++;
@@ -597,6 +607,10 @@ public final class WarpGraph {
             fieldBuild = null;
             droppedSinceWarm += dropped;
         }
+        if (!recheckAll(stop)) {
+            return dropped;
+        }
+        stale = false;
         if (edgesChangedSinceWarm) {
             edgesChangedSinceWarm = false;
             if ((warmComplete || fieldBuild != null) && dropped == 0) {
@@ -620,13 +634,13 @@ public final class WarpGraph {
         return dropped;
     }
 
-    /** Edges added or removed by the last {@link #applyChanges}' re-checks, for the bench and the log. */
+    /** Edges added or removed by the re-checks for the last block changes, for the bench and the log. */
     public int edgesAdded;
     public int edgesRemoved;
-    /** Nodes whose aims were re-checked by the last applyChanges, and the aims it cast again. */
+    /** Nodes whose aims were re-checked for the last block changes, and the aims cast again. */
     public int revalidated;
     public long revalidateRays;
-    /** How long the last applyChanges' re-checks took, nanoseconds. */
+    /** How long the re-checks for the last block changes took, nanoseconds. */
     public long nanosRevalidate;
     /** Running totals of {@link #nanosRevalidate} and {@link #revalidated}, for a caller's before/after. */
     public long revalNanosTotal;
@@ -641,16 +655,16 @@ public final class WarpGraph {
     private int lastThreads;
 
     /**
-     * Block-level changes. Every node that could be affected is re-checked rather than thrown away:
+     * Block-level changes. Every node that could be affected is listed for a re-check ({@link #recheckAll}, or
+     * {@link #recheckNode} by the search that needs it) rather than thrown away:
      * <ul>
      *   <li>a node whose rays read a changed section has every aim whose cone from its eye into the target block passes
      *       within {@link #BOX_REACH} of a changed block cast again; every other aim keeps its answer;</li>
      *   <li>a node that chose candidates from a column whose landings changed aims at the new candidates and loses its
      *       edges to the ones that went.</li>
      * </ul>
-     * Returns how many nodes lost their edges outright (none, now; kept for the caller's bookkeeping).
      */
-    private int applyBoxes(List<int[]> boxes) {
+    private void applyBoxes(List<int[]> boxes) {
         long t0 = System.nanoTime();
         java.util.HashSet<Long> sections = new java.util.HashSet<>();
         java.util.HashSet<Long> columns = new java.util.HashSet<>();
@@ -723,113 +737,175 @@ public final class WarpGraph {
             }
         }
         // Who to re-check, and whether their rays read a changed section (only those need the cone test).
-        revalStamp++;
-        ensureReval();
-        List<Integer> work = new ArrayList<>();
+        Recheck c = new Recheck(bx, cc);
         for (long sk : sections) {
             IntList list = bySection.get(sk);
-            if (list == null) {
-                continue;
-            }
-            for (int k = 0; k < list.n; k++) {
-                int u = list.a[k];
-                if (revalSeen[u] != revalStamp && eTo[u] != null) {
-                    revalSeen[u] = revalStamp;
-                    revalReader[u] = true;
-                    work.add(u);
-                }
+            for (int k = 0; list != null && k < list.n; k++) {
+                c.open.set(list.a[k]);
             }
         }
+        c.readers.or(c.open);
         for (IntList list : repUsers) {
             for (int k = 0; k < list.n; k++) {
-                int u = list.a[k];
-                if (revalSeen[u] != revalStamp && eTo[u] != null) {
-                    revalSeen[u] = revalStamp;
-                    revalReader[u] = false;
-                    work.add(u);
-                }
+                c.open.set(list.a[k]);
+            }
+        }
+        for (int u = c.open.nextSetBit(0); u >= 0; u = c.open.nextSetBit(u + 1)) {
+            if (eTo[u] == null) {
+                c.open.clear(u);
             }
         }
         edgesAdded = 0;
         edgesRemoved = 0;
-        revalidated = work.size();
+        revalidated = 0;
         revalidateRays = 0;
-        List<Reval> results = new ArrayList<>(work.size());
-        ExecutorService workers = lastWorkers;
-        if (workers != null && lastThreads > 1 && lastGrids != null && work.size() >= 64) {
-            int threads = lastThreads;
-            int per = (work.size() + threads - 1) / threads;
-            List<Callable<List<Reval>>> jobs = new ArrayList<>();
-            for (int i = 0; i < work.size(); i += per) {
-                List<Integer> slice = work.subList(i, Math.min(work.size(), i + per));
-                Supplier<EtherSearch.Grid> grids = lastGrids;
-                jobs.add(() -> {
-                    Expander x = new Expander();
-                    x.inner = grids.get();
-                    List<Reval> out = new ArrayList<>(slice.size());
-                    for (int u : slice) {
-                        out.add(revalCompute(x, u, bx, revalReader[u], cc));
-                    }
-                    return out;
-                });
-            }
-            try {
-                for (Future<List<Reval>> f : workers.invokeAll(jobs)) {
-                    results.addAll(f.get());
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                results.clear();
-            } catch (java.util.concurrent.ExecutionException e) {
-                throw new IllegalStateException(e.getCause());
-            }
-            if (results.size() != work.size()) {
-                // Interrupted: do the rest here rather than leave a node with answers from before the change.
-                results.clear();
-                for (int u : work) {
-                    results.add(revalCompute(owner, u, bx, revalReader[u], cc));
-                }
-            }
-        } else {
-            for (int u : work) {
-                results.add(revalCompute(owner, u, bx, revalReader[u], cc));
-            }
-        }
-        int countBefore = count;
-        for (Reval r : results) {
-            revalidateRays += r.rays;
-            registerSections(r.u, r.sections);
-            if (r.added == 0 && r.removed == 0) {
-                continue;
-            }
-            edgesAdded += r.added;
-            edgesRemoved += r.removed;
-            int u = r.u;
-            int n = r.pos.length;
-            int[] to = new int[n];
-            for (int k = 0; k < n; k++) {
-                to[k] = node(r.pos[k]);
-                if (to[k] < countBefore && reach.took(u) && !reach.took(to[k])) {
-                    // A door opened onto what the ahead pass worked out: the reach pass walks on into it.
-                    newSinceWarm.add(to[k]);
-                }
-            }
-            eTo[u] = to;
-            eYaw[u] = r.yaw;
-            ePitch[u] = r.pitch;
-        }
-        totalRays += revalidateRays;
-        for (int v = countBefore; v < count; v++) {
-            newSinceWarm.add(v);
-        }
-        if (edgesAdded + edgesRemoved > 0) {
-            // The fields and reverse edges describe the old edges: the next warm pass rebuilds both and expands what is new.
-            edgesChangedSinceWarm = true;
-        }
         nanosRevalidate = System.nanoTime() - t0;
         revalNanosTotal += nanosRevalidate;
-        revalNodesTotal += revalidated;
-        return 0;
+        if (!c.open.isEmpty()) {
+            rechecks.add(c);
+            stale = true;
+        }
+    }
+
+    /** One batch of block changes and the nodes still to be re-checked for it. */
+    private static final class Recheck {
+        final double[] bx;
+        final ColumnChange cc;
+        final java.util.BitSet open = new java.util.BitSet();
+        final java.util.BitSet readers = new java.util.BitSet();
+
+        Recheck(double[] bx, ColumnChange cc) {
+            this.bx = bx;
+            this.cc = cc;
+        }
+    }
+
+    /** Batches not fully re-checked, oldest first: a node in several is re-checked for each in that order. */
+    private final java.util.ArrayDeque<Recheck> rechecks = new java.util.ArrayDeque<>();
+    /** Some node's edges are from before a block change, or the fields are: neither the fields nor "warm" hold. */
+    private volatile boolean stale;
+    /** Nodes re-checked between two looks at whether a search is waiting: a few milliseconds on the workers. */
+    private static final int RECHECK_BATCH = 256;
+
+    /** Re-checks every listed node, a batch at a time until {@code stop}. False: some are left. */
+    private boolean recheckAll(BooleanSupplier stop) {
+        while (!rechecks.isEmpty()) {
+            Recheck c = rechecks.peek();
+            int[] batch = c.open.stream().limit(RECHECK_BATCH).toArray();
+            if (batch.length == 0) {
+                rechecks.poll();
+                continue;
+            }
+            if (stop.getAsBoolean()) {
+                return false;
+            }
+            long t0 = System.nanoTime();
+            Reval[] done = recheckBatch(batch, c);
+            for (int i = 0; i < batch.length; i++) {
+                c.open.clear(batch[i]);
+                if (done[i] != null) {
+                    store(done[i]);
+                }
+            }
+            long took = System.nanoTime() - t0;
+            nanosRevalidate += took;
+            revalNanosTotal += took;
+        }
+        return true;
+    }
+
+    /** A batch's re-checks, on the warm-up workers and this thread, each taking the next node (their costs differ widely). */
+    private Reval[] recheckBatch(int[] batch, Recheck c) {
+        Reval[] out = new Reval[batch.length];
+        java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(batch.length);
+        java.util.concurrent.atomic.AtomicReference<RuntimeException> failed = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.function.Consumer<Expander> run = x -> {
+            for (int i = next.getAndIncrement(); i < batch.length; i = next.getAndIncrement()) {
+                try {
+                    out[i] = eTo[batch[i]] == null ? null : revalCompute(x, batch[i], c);
+                } catch (RuntimeException e) {
+                    failed.set(e);
+                } finally {
+                    left.countDown();
+                }
+            }
+        };
+        Supplier<EtherSearch.Grid> grids = lastGrids;
+        for (int w = 0; lastWorkers != null && grids != null && w < lastThreads && 8 * w < batch.length; w++) {
+            try {
+                lastWorkers.execute(() -> {
+                    if (next.get() < batch.length) {
+                        Expander x = new Expander();
+                        x.inner = grids.get();
+                        run.accept(x);
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                break;   // shut down: this thread does them all
+            }
+        }
+        run.accept(owner);
+        boolean interrupted = false;
+        while (left.getCount() > 0) {
+            try {
+                left.await();
+            } catch (InterruptedException e) {
+                interrupted = true;   // the nodes out with workers take microseconds: never leave one half done
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        if (failed.get() != null) {
+            throw failed.get();
+        }
+        return out;
+    }
+
+    /** Re-checks one node now for every batch it is still listed in: a search about to use its edges. */
+    private void recheckNode(int u) {
+        for (Recheck c : rechecks) {
+            if (c.open.get(u)) {
+                c.open.clear(u);
+                if (eTo[u] != null) {
+                    store(revalCompute(owner, u, c));
+                }
+            }
+        }
+    }
+
+    /** Stores a node's re-checked edges. */
+    private void store(Reval r) {
+        revalidated++;
+        revalNodesTotal++;
+        revalidateRays += r.rays;
+        totalRays += r.rays;
+        registerSections(r.u, r.sections);
+        if (r.added == 0 && r.removed == 0) {
+            return;
+        }
+        edgesAdded += r.added;
+        edgesRemoved += r.removed;
+        int before = count;
+        int u = r.u;
+        int n = r.pos.length;
+        int[] to = new int[n];
+        for (int k = 0; k < n; k++) {
+            to[k] = node(r.pos[k]);
+            if (to[k] < before && reach.took(u) && !reach.took(to[k])) {
+                // A door opened onto what the ahead pass worked out: the reach pass walks on into it.
+                newSinceWarm.add(to[k]);
+            }
+        }
+        for (int v = before; v < count; v++) {
+            newSinceWarm.add(v);
+        }
+        eTo[u] = to;
+        eYaw[u] = r.yaw;
+        ePitch[u] = r.pitch;
+        // The fields and reverse edges describe the old edges: the next warm pass rebuilds both and expands what is new.
+        edgesChangedSinceWarm = true;
     }
 
     /** One node's re-checked edges, as a worker hands them back. */
@@ -844,21 +920,10 @@ public final class WarpGraph {
         long rays;
     }
 
-    private int revalStamp;
-    private int[] revalSeen = new int[1024];
-    private boolean[] revalReader = new boolean[1024];
     /** Set when a re-check changed an edge: warming must run again (fields, reverse edges, new nodes). */
     private boolean edgesChangedSinceWarm;
     /** Nodes a re-check created (an added edge to a landing never seen): warming expands them. */
     private final IntList newSinceWarm = new IntList();
-
-    private void ensureReval() {
-        if (revalSeen.length < count + 1) {
-            int n = Math.max(count + 1, revalSeen.length * 2);
-            revalSeen = Arrays.copyOf(revalSeen, n);
-            revalReader = Arrays.copyOf(revalReader, n);
-        }
-    }
 
     /** Whether the segment from the eye to the target block's center passes through any of the widened boxes (grown by {@link #BOX_REACH}, which covers the block's half-diagonal, so every cast an aim makes stays inside that cone). */
     private static boolean nearAnyBox(double ex, double ey, double ez, double tx, double ty, double tz, double[] bx) {
@@ -984,20 +1049,17 @@ public final class WarpGraph {
     }
 
     /** Re-checks one node's aims (any thread with its own expander; reads only), over the same candidates in the same order as {@link Expander#expandFrom}. A new candidate is aimed at; a candidate whose cone passes near a changed block is aimed at again; every other keeps its answer. */
-    private Reval revalCompute(Expander x, int u, double[] bx, boolean reader, ColumnChange cc) {
+    private Reval revalCompute(Expander x, int u, Recheck c) {
+        double[] bx = c.bx;
+        boolean reader = c.readers.get(u);
+        ColumnChange cc = c.cc;
         int[] oldTo = eTo[u];
         float[] oldYaw = eYaw[u];
         float[] oldPitch = ePitch[u];
         int on = oldTo.length;
-        // The old targets as sorted packed positions, with where each came from.
-        long[] oldKeys = new long[on];
-        for (int k = 0; k < on; k++) {
-            int t = oldTo[k];
-            oldKeys[k] = EtherSearch.pack(nx[t], ny[t], nz[t]);
-        }
-        long[] sorted = oldKeys.clone();
-        int[] sortedIdx = new int[on];
-        sortIndex(sorted, sortedIdx);
+        // The old targets' packed positions, and those sorted: filled when a first aim is cast again (most nodes have none).
+        long[] oldKeys = null;
+        long[] sorted = null;
         boolean[] removed = new boolean[on];
         double ex = standX(u);
         double ey = standY(u) + EtherSearch.SNEAK_EYE;
@@ -1048,13 +1110,18 @@ public final class WarpGraph {
                             && nearAnyBox(ex, ey, ez, tx + 0.5, ty + 0.5, tz + 0.5, bx))) {
                         continue;   // keeps the answer it had
                     }
-                    int at = Arrays.binarySearch(sorted, rep);
-                    int oi = at >= 0 ? sortedIdx[at] : -1;
+                    if (sorted == null) {
+                        oldKeys = keysOf(oldTo);
+                        sorted = oldKeys.clone();
+                        Arrays.sort(sorted);
+                    }
                     boolean has = x.fastAim(ex, ey, ez, tx, ty, tz);
-                    if (oi >= 0) {
-                        if (!has && !removed[oi]) {
-                            removed[oi] = true;
-                            nRemoved++;
+                    if (Arrays.binarySearch(sorted, rep) >= 0) {
+                        for (int k = 0; !has && k < on; k++) {
+                            if (oldKeys[k] == rep && !removed[k]) {
+                                removed[k] = true;
+                                nRemoved++;
+                            }
                         }
                         continue;   // still an edge: the aim it had still lands, keep it
                     }
@@ -1075,19 +1142,12 @@ public final class WarpGraph {
             }
         }
         x.tracking = false;
-        // Targets that are no longer candidates at all (a representative that went). A bucket's list is kept under the
-        // column its FIRST block is in, so look in every changed list.
-        for (int k = 0; k < on; k++) {
-            if (removed[k]) {
-                continue;
-            }
-            long key = oldKeys[k];
-            for (int i = 0; i < cc.cols.length; i++) {
-                if (Arrays.binarySearch(cc.oldReps[i], key) >= 0 && Arrays.binarySearch(cc.nowReps[i], key) < 0) {
-                    removed[k] = true;
-                    nRemoved++;
-                    break;
-                }
+        // Targets that are no longer candidates at all (a representative that went, of any changed column).
+        for (int k = 0; cc.gone.length > 0 && k < on; k++) {
+            int t = oldTo[k];
+            if (!removed[k] && Arrays.binarySearch(cc.gone, EtherSearch.pack(nx[t], ny[t], nz[t])) >= 0) {
+                removed[k] = true;
+                nRemoved++;
             }
         }
         Reval r = new Reval();
@@ -1097,6 +1157,9 @@ public final class WarpGraph {
         r.sections = x.touched();
         r.rays = x.search.rays - raysBefore;
         if (added != 0 || nRemoved != 0) {
+            if (oldKeys == null) {
+                oldKeys = keysOf(oldTo);
+            }
             int n = on - nRemoved + added;
             r.pos = new long[n];
             r.yaw = new float[n];
@@ -1117,39 +1180,34 @@ public final class WarpGraph {
         return r;
     }
 
-    /** Sorts {@code keys} ascending in place and fills {@code idx} with each sorted key's original position. */
-    private static void sortIndex(long[] keys, int[] idx) {
-        int n = keys.length;
-        Integer[] o = new Integer[n];
-        for (int i = 0; i < n; i++) {
-            o[i] = i;
+    /** The packed positions of these nodes. */
+    private long[] keysOf(int[] ids) {
+        long[] keys = new long[ids.length];
+        for (int k = 0; k < keys.length; k++) {
+            keys[k] = EtherSearch.pack(nx[ids[k]], ny[ids[k]], nz[ids[k]]);
         }
-        long[] copy = keys.clone();
-        Arrays.sort(o, (a, b) -> Long.compare(copy[a], copy[b]));
-        for (int i = 0; i < n; i++) {
-            keys[i] = copy[o[i]];
-            idx[i] = o[i];
-        }
+        return keys;
     }
 
     /** The columns whose representatives changed, with their old and new representatives (sorted). */
     private static final class ColumnChange {
         long[] cols = new long[0];
         long[][] oldReps = new long[0][];
-        long[][] nowReps = new long[0][];
+        /** Every representative that went, sorted. */
+        long[] gone = new long[0];
 
         void add(long col, long[] old, long[] now) {
             int n = cols.length;
             cols = Arrays.copyOf(cols, n + 1);
             oldReps = Arrays.copyOf(oldReps, n + 1);
-            nowReps = Arrays.copyOf(nowReps, n + 1);
             cols[n] = col;
             long[] o = old.clone();
             long[] w = now.clone();
             Arrays.sort(o);
             Arrays.sort(w);
             oldReps[n] = o;
-            nowReps[n] = w;
+            gone = java.util.stream.LongStream.concat(Arrays.stream(gone),
+                    Arrays.stream(o).filter(k -> Arrays.binarySearch(w, k) < 0)).sorted().toArray();
         }
 
         int indexOf(long col) {
@@ -1273,6 +1331,7 @@ public final class WarpGraph {
 
     /** The node's out-edges, worked out now (on this thread) if they are not known. */
     private int[] edges(int node) {
+        recheckNode(node);
         int[] known = eTo[node];
         if (known != null) {
             expandedWarm++;
@@ -1345,8 +1404,14 @@ public final class WarpGraph {
 
     private static final class FieldBuild {
         final int n;
+        /** The edges as they were when the build began: a search may work out more nodes between two steps. */
+        final int[][] edges;
         final int[] starts;
-        final int[] r;
+        /** Reverse edges; null until {@link #reverse} has counted them. */
+        int[] r;
+        private int[] fill;
+        private int counted;
+        private int filled;
         final int[] tileOfNode;
         final int[] cellOfNode;
         final byte[][] out;
@@ -1354,15 +1419,47 @@ public final class WarpGraph {
         final int[][] queues;
         int next;
 
-        FieldBuild(int n, int[] starts, int[] r, int[] tileOfNode, int[] cellOfNode, int tc, int threads) {
-            this.n = n;
-            this.starts = starts;
-            this.r = r;
+        FieldBuild(int[][] edges, int[] tileOfNode, int[] cellOfNode, int tc, int threads) {
+            this.n = edges.length;
+            this.edges = edges;
+            this.starts = new int[n + 1];
             this.tileOfNode = tileOfNode;
             this.cellOfNode = cellOfNode;
             this.tc = tc;
             this.out = new byte[2 * tc][];
             this.queues = new int[threads][];
+        }
+
+        /** Turns the edges round (CSR), stopping between nodes once {@code stop} says so. True when done. */
+        boolean reverse(BooleanSupplier stop) {
+            int steps = 0;
+            while (counted < n) {
+                int[] to = edges[counted++];
+                for (int k = 0; to != null && k < to.length; k++) {
+                    starts[to[k] + 1]++;
+                }
+                if ((++steps & 255) == 0 && stop.getAsBoolean()) {
+                    return false;
+                }
+            }
+            if (r == null) {
+                for (int i = 0; i < n; i++) {
+                    starts[i + 1] += starts[i];
+                }
+                r = new int[starts[n]];
+                fill = Arrays.copyOf(starts, n);
+            }
+            while (filled < n) {
+                int u = filled++;
+                int[] to = edges[u];
+                for (int k = 0; to != null && k < to.length; k++) {
+                    r[fill[to[k]]++] = u;
+                }
+                if ((++steps & 255) == 0 && stop.getAsBoolean()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /** Field t: 0..tc-1 into each tile's click region (room clicks), tc..2tc-1 into each cell's whole column
@@ -1396,28 +1493,6 @@ public final class WarpGraph {
                 return true;
             }
             int n = count;
-            int[] starts = new int[n + 1];
-            for (int u = 0; u < n; u++) {
-                int[] to = eTo[u];
-                if (to != null) {
-                    for (int v : to) {
-                        starts[v + 1]++;
-                    }
-                }
-            }
-            for (int i = 0; i < n; i++) {
-                starts[i + 1] += starts[i];
-            }
-            int[] r = new int[starts[n]];
-            int[] fill = Arrays.copyOf(starts, n);
-            for (int u = 0; u < n; u++) {
-                int[] to = eTo[u];
-                if (to != null) {
-                    for (int v : to) {
-                        r[fill[v]++] = u;
-                    }
-                }
-            }
             int tc = tiles == null ? 0 : tiles.count();
             int[] tileOfNode = new int[n];
             int[] cellOfNode = new int[n];
@@ -1425,10 +1500,10 @@ public final class WarpGraph {
                 tileOfNode[u] = tiles == null ? -1 : tiles.tileOf(nx[u], ny[u], nz[u]);
                 cellOfNode[u] = tiles == null ? -1 : tiles.cellOf(nx[u], nz[u]);
             }
-            fieldBuild = new FieldBuild(n, starts, r, tileOfNode, cellOfNode, tc, Math.max(1, lastThreads));
-            if (past(end)) {
-                return false;
-            }
+            fieldBuild = new FieldBuild(Arrays.copyOf(eTo, n), tileOfNode, cellOfNode, tc, Math.max(1, lastThreads));
+        }
+        if (!fieldBuild.reverse(() -> past(end))) {
+            return false;
         }
         FieldBuild b = fieldBuild;
         int fc = 2 * b.tc;
@@ -1500,7 +1575,7 @@ public final class WarpGraph {
     public boolean priceReady(EtherSearch.Grid grid) {
         owner.inner = grid;
         applyChanges();
-        return warmComplete && fieldsValid && fields != null;
+        return fieldsReady() && fields != null;
     }
 
     /** The nodes {@code deadEnd} accepts (landed on, never warped from). */
@@ -1565,7 +1640,7 @@ public final class WarpGraph {
     public int[] landingsFrom(EtherSearch.Hop start) {
         int under = allowNodeStart ? nodeUnder(start.x, start.y, start.z) : -1;
         if (under >= 0) {
-            return eTo[under];
+            return edges(under);
         }
         owner.startExpansion = true;
         owner.expandFrom(start.x, start.y, start.z, EMPTY, false);
@@ -1849,6 +1924,24 @@ public final class WarpGraph {
     /** The shortcut's own budget: about a millisecond on a whole-floor trip. */
     private static final long SHORTCUT_NANOS = 6_000_000L;
 
+    /**
+     * {@link #plan} while the graph is being brought up to date after a block change: no waiting for that, only the nodes
+     * this search looks at are re-checked, so a trip through the door that just opened starts in milliseconds. The fewest
+     * warps like any plan; null once {@code nanos} are over (a long trip needs the fields) or with nothing found.
+     */
+    public List<EtherSearch.Hop> planNow(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long nanos,
+                                         int maxWarps) {
+        nowUntil = System.nanoTime() + nanos;
+        try {
+            return plan(grid, start, goal, nowUntil, maxWarps);
+        } finally {
+            nowUntil = 0;
+        }
+    }
+
+    /** When the {@link #planNow} in progress gives up; 0 with none. */
+    private long nowUntil;
+
     private List<EtherSearch.Hop> planFirm(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
                                            int maxWarps) {
         for (long[] m : SETTLED_MISSES) {
@@ -2050,7 +2143,7 @@ public final class WarpGraph {
         nanosStart = 0;
         nanosAimSet = 0;
         nanosLabels = 0;
-        applyChanges();
+        applyChanges(nowUntil == 0 ? NEVER : ALWAYS);
         startN = -1;
         noFields = !exactHeuristics;
         if (goal.region != null) {
@@ -2092,7 +2185,7 @@ public final class WarpGraph {
 
     /** Whether every landing the click's first warp reaches was visited by the finished warm-up pass, so every node reachable from them has its edges and the fields are exact for them. */
     private boolean startCovered() {
-        if (!warmComplete || !fieldsValid || startN < 0) {
+        if (!fieldsReady() || startN < 0) {
             return false;
         }
         for (int k = 0; k < startN; k++) {
@@ -2116,7 +2209,7 @@ public final class WarpGraph {
         provedNoWay = covered;
         if (out == null) {
             noWayWhy = "timedOut " + timedOut + ", aim set empty " + aimSetEmpty + ", exact heuristic " + usedFields
-                    + ", warm " + warmComplete + ", fields " + fieldsValid + ", start " + startCoverage();
+                    + ", warm " + warmDone() + ", fields " + fieldsValid + ", start " + startCoverage();
         }
         if (out == null && usedFields && !timedOut && !covered) {
             // The fields only know the edges of nodes reachable from where warming started, so a start outside that can be
@@ -2136,7 +2229,7 @@ public final class WarpGraph {
     private int collectAimSet(Goal goal) {
         goalN = 0;
         int g = find(EtherSearch.pack(goal.x, goal.y, goal.z));
-        if (g >= 0 && g < fieldNodes && fieldsValid && warmComplete) {
+        if (g >= 0 && g < fieldNodes && fieldsReady()) {
             // The goal is a node itself (a doorway, a spot on a tile's center line): its aim set IS its in-edges, so read them.
             int n = 0;
             for (int k = revStart[g]; k < revStart[g + 1]; k++) {
@@ -2290,7 +2383,7 @@ public final class WarpGraph {
     private void backwardLabels(int base, int maxWarps) {
         labels = false;
         labelField = null;
-        if (!fieldsValid || !warmComplete || noFields) {
+        if (!fieldsReady() || noFields) {
             return;
         }
         int n = Math.min(count, fieldNodes);
@@ -2424,7 +2517,7 @@ public final class WarpGraph {
                 aimSetEmpty = true;   // nothing he can stand on can aim at it, and he cannot from here
                 return null;
             }
-        } else if (fieldsValid && warmComplete && !noFields && !(region == goal.region && goal.tile >= 0)) {
+        } else if (fieldsReady() && !noFields && !(region == goal.region && goal.tile >= 0)) {
             int limit = Math.min(count, fieldNodes);
             for (int u = 0; u < limit; u++) {
                 if (region.test(nx[u], ny[u], nz[u])) {
@@ -2435,7 +2528,7 @@ public final class WarpGraph {
         // The start is not a node: he can be anywhere. Its expansion is shared by the searches of one plan.
         int under = startN < 0 && allowNodeStart ? nodeUnder(sx, sy, sz) : -1;
         if (under >= 0) {
-            int[] to = eTo[under];
+            int[] to = edges(under);
             int n = to.length;
             if (startPos.length < n) {
                 startPos = new long[n];
@@ -2477,7 +2570,7 @@ public final class WarpGraph {
             startMark[t] = startStamp;
         }
         altOn = false;
-        if (region != null && region == goal.region && goal.tile >= 0 && fieldsValid && warmComplete && !noFields
+        if (region != null && region == goal.region && goal.tile >= 0 && fieldsReady() && !noFields
                 && goal.tile < tileFieldCount) {
             labels = true;
             labelField = fields[goal.tile];
@@ -2485,7 +2578,7 @@ public final class WarpGraph {
             long t0 = System.nanoTime();
             int base = exact != null ? 1 : 0;
             altOn = false;
-            if (exact != null && altExact && fieldsValid && warmComplete && !noFields) {
+            if (exact != null && altExact && fieldsReady() && !noFields) {
                 labels = false;
                 labelField = null;
                 altSetup();
@@ -2539,6 +2632,10 @@ public final class WarpGraph {
                 break;
             }
             closed[u] = true;
+            if (nowUntil != 0 && bestU < 0 && System.nanoTime() > nowUntil) {
+                timedOut = true;
+                return null;
+            }
             int g = gWarps[u];
             if (region != null) {
                 if (region.test(nx[u], ny[u], nz[u])) {
@@ -2855,6 +2952,8 @@ public final class WarpGraph {
     }
 
     private static final BooleanSupplier NEVER = () -> false;
+    /** List the block changes' re-checks, do none of them. */
+    static final BooleanSupplier ALWAYS = () -> true;
     /** The background warm-up's "a search is waiting" ({@link #warm} with {@code yieldTo}); NEVER for a click's own. */
     private BooleanSupplier warmStop = NEVER;
 
@@ -2871,7 +2970,10 @@ public final class WarpGraph {
         lastWorkers = workers;
         lastGrids = grids;
         lastThreads = threads;
-        applyChanges();
+        applyChanges(yieldTo);
+        if (stale) {
+            return true;
+        }
         if (warmComplete) {
             return false;
         }
@@ -2889,7 +2991,7 @@ public final class WarpGraph {
                 reach.push(node(owner.outPos[k]));
             }
         }
-        if (drain(reach, grids, workers, threads, end)) {
+        if (drain(reach, grids, workers, threads, end) || stale) {
             return true;
         }
         warmSeeded = false;
@@ -2989,7 +3091,7 @@ public final class WarpGraph {
             } catch (java.util.concurrent.ExecutionException e) {
                 throw new IllegalStateException(e.getCause());
             }
-            applyChanges();
+            applyChanges(stop);
             if (changeEpoch != epoch) {
                 // Worked out against blocks that have since changed: do them again.
                 warmDiscarded += results.size();
@@ -3043,9 +3145,9 @@ public final class WarpGraph {
                              int threads, long budgetNanos, BooleanSupplier yieldTo) {
         warmStop = yieldTo;
         owner.inner = grid;
-        applyChanges();
-        if (aheadSeeds == null || !warmComplete) {
-            return false;
+        applyChanges(yieldTo);
+        if (aheadSeeds == null || !warmDone()) {
+            return stale;
         }
         if (aheadDirty) {
             aheadDirty = false;
@@ -3062,7 +3164,7 @@ public final class WarpGraph {
         long done = warmIntegrated;
         boolean more = drain(ahead, grids, workers, threads, System.nanoTime() + budgetNanos);
         aheadGrew |= expandedCold != cold || warmIntegrated != done;
-        if (!more && aheadGrew && warmComplete) {
+        if (!more && aheadGrew && warmDone()) {
             aheadGrew = false;
             aheadNodes = count;
             warmSeeded = true;   // nothing new from where he stands: only the fields
@@ -3088,18 +3190,18 @@ public final class WarpGraph {
     /** For a click on a graph that was warm and has had blocks change since: finish re-warming now, on the workers the last {@link #warm} call was given, for at most {@code budgetNanos} (the re-checked edges' new neighbors and the fields: tens of milliseconds), so the exact heuristic is back. Returns whether the graph is warm now. */
     public boolean finishWarm(EtherSearch.Grid grid, double sx, double sy, double sz, long budgetNanos) {
         return finishWarm(grid, lastGrids, lastGrids == null ? null : lastWorkers, lastGrids == null ? 1 : lastThreads,
-                sx, sy, sz, budgetNanos);
+                sx, sy, sz, budgetNanos, NEVER);
     }
 
     /** {@link #finishWarm} on the given workers (a graph no warm-up call has given any yet). */
     public boolean finishWarm(EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers,
-                              int threads, double sx, double sy, double sz, long budgetNanos) {
+                              int threads, double sx, double sy, double sz, long budgetNanos, BooleanSupplier stop) {
         long end = System.nanoTime() + budgetNanos;
         boolean more = true;
-        while (more && System.nanoTime() < end) {
-            more = warm(grid, grids, workers, threads, sx, sy, sz, Math.max(1, end - System.nanoTime()));
+        while (more && System.nanoTime() < end && !stop.getAsBoolean()) {
+            more = warm(grid, grids, workers, threads, sx, sy, sz, Math.max(1, end - System.nanoTime()), stop);
         }
-        return warmComplete;
+        return warmDone();
     }
 
     /** Starts the warm-up pass again from wherever the next {@link #warm} call stands, keeping every edge already known. For a graph whose finished pass began somewhere that saw nothing of what is now reachable (a sealed entrance). Owning thread. */
@@ -3119,7 +3221,12 @@ public final class WarpGraph {
 
     /** True when every node reachable from where warming started has its edges and nothing changed since. */
     public boolean warmDone() {
-        return warmComplete;
+        return warmComplete && !stale;
+    }
+
+    /** The tile fields and reverse edges describe every edge as it is now. */
+    private boolean fieldsReady() {
+        return fieldsValid && warmDone();
     }
 
     /** The owner's search over this graph's grid, for checking a path hop by hop. */

@@ -30,6 +30,8 @@ public final class MoveHooks {
     public static Function<Vec3, Set<Long>> refusedLandings = at -> null;
     /** A trip-cache job waits for the planner thread. */
     public static BooleanSupplier tripJobWaiting = () -> false;
+    /** A trip search is queued or running on the planner thread. */
+    public static BooleanSupplier tripSearchWaiting = () -> false;
     /** The planner thread ran {@code what} from {@code from} (nanos) to now. */
     public static PlannerRan plannerRan = (what, from, detail) -> {
     };
