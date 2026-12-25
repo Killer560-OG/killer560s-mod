@@ -124,6 +124,10 @@ public final class AutoTicTacToe {
         }
         int[] cr = DungeonModel.currentRoomClayAndRotation();
         CAMERA.keep(client.player);
+        // The grabbed secret's window, closed ahead of the warp back: it shows a tick after its packet was counted, and open it refuses every use.
+        if (chestStage == ChestStage.WALK_BACK && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
+            return;
+        }
         if (WARP.isActive()) {
             WARP.tick(client);
             if (WARP.isActive()) {
@@ -474,8 +478,6 @@ public final class AutoTicTacToe {
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (chestStage == ChestStage.AURA) {
                 advanceChest(ChestStage.WALK_BACK, "the chest's window opened");
-            } else if (chestStage == ChestStage.WALK_BACK && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
-                return; // the window of the chest it grabbed: closed, not waited on (rewardchest-screen-stall-1126)
             } else {
                 chestHold("a screen is open");
             }

@@ -11,7 +11,8 @@
      "Dungeons Autopilot: a room whose clear gave up is no longer written off for the run, it is tried again from elsewhere, and Auto Clear does not send the same refused trip four times in a second",
      "Warps on Auto Clear, Auto Secret, Autopilot and the Interactive Map draw fewer server corrections: a warp sent after you settle is aimed again, warps behind one refused for mana are planned again from where you stand, and a Wither Impact teleport is no longer counted as the path's warp.",
      "Auto Kick no longer kicks in a party you do not lead (it says who it would have kicked), stops after Hypixel says you are not the leader, drops queued kicks when the party ends, and judges joiners on fresh stats only. Auto Requeue retries once when Hypixel refuses a dead player's requeue, and a !dt typed before the dungeon loads now skips it. F2's earlier Watcher line now starts the Watcher timers.",
-     "Auto Clear: with Quiz First on, a Wither Key in hand and no room left on this side of the wither door, it now opens the door and clears the room behind it while the next Quiz question counts down, and it leaves the moment a question is answered instead of standing there. A crypt it opens no longer ends the run when the Crypt Weapon is not in the hotbar: the Clear Weapon kills it."
+     "Auto Clear: with Quiz First on, a Wither Key in hand and no room left on this side of the wither door, it now opens the door and clears the room behind it while the next Quiz question counts down, and it leaves the moment a question is answered instead of standing there. A crypt it opens no longer ends the run when the Crypt Weapon is not in the hotbar: the Clear Weapon kills it.",
+     "Auto Tic Tac Toe no longer stands beside the secret chest it just opened when Auto Close Chest is off: it closes the chest's window itself and warps back to the board"
     ]
    }
   ]
