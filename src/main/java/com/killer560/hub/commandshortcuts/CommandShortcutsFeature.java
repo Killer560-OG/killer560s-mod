@@ -180,10 +180,10 @@ public final class CommandShortcutsFeature {
 
     /** Each alias exists only while it is on. A literal another mod owns is left alone unless the alias is on. */
     private static void registerAliases(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
+        // Read live, never captured: a profile switch replaces the config object while the dispatcher stays.
         for (Shortcut s : Shortcut.values()) {
             alias(dispatcher, ClientCommands.literal(s.literal).executes(ctx -> exec(s)),
-                    () -> cfg.isEnabledRaw() && cfg.isOn(s));
+                    () -> isLive(s));
         }
         // "/kuudra <tier>": while the master switch and at least one Kuudra tier are on; exec() honors each tier's toggle.
         alias(dispatcher, ClientCommands.literal("kuudra")
@@ -203,7 +203,7 @@ public final class CommandShortcutsFeature {
                             }
                             return exec(s);
                         })),
-                () -> cfg.isEnabledRaw() && anyKuudraOn(cfg));
+                CommandShortcutsFeature::anyKuudraLive);
     }
 
     private static void alias(CommandDispatcher<FabricClientCommandSource> d,
@@ -215,9 +215,14 @@ public final class CommandShortcutsFeature {
         }
     }
 
-    private static boolean anyKuudraOn(CommandShortcutsConfig cfg) {
+    private static boolean isLive(Shortcut s) {
+        CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
+        return cfg.isEnabledRaw() && cfg.isOn(s);
+    }
+
+    private static boolean anyKuudraLive() {
         for (Shortcut s : Shortcut.values()) {
-            if (s.isKuudra() && cfg.isOn(s)) {
+            if (s.isKuudra() && isLive(s)) {
                 return true;
             }
         }

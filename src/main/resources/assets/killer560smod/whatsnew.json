@@ -24,7 +24,8 @@
      "Auto Secret: a plain run after a Dungeons Autopilot run no longer keeps its sweep, so Skip Unneeded Secrets skips again.",
      "Dungeons Autopilot: after clearing a room it now waits up to half a second for the key that room may drop before giving up on a wither door, so Clear Then Secret no longer starts secrets while rooms are left to clear. It goes to the blood door early only when it knows you hold the Blood Key, in every mode. Auto Clear and Mob ESP no longer miss a starred mob standing right beside another one when its name tag came into view before the mob, and Auto Clear no longer leaves a room with its mobs alive because the last room's key was picked up just as the trip there began.",
      "Dungeon sim: loading a new floor while a Water Board's water is running no longer crashes the game.",
-     "Dungeons Autopilot is ready to warp the moment a puzzle, the Quiz or a walk between two warps is done: the sneak its next trip needs goes down with the last click instead of after it."
+     "Dungeons Autopilot is ready to warp the moment a puzzle, the Quiz or a walk between two warps is done: the sneak its next trip needs goes down with the last click instead of after it.",
+     "Custom Commands: /f7, /m7 and the other floor and Kuudra commands work right after you switch profiles, instead of only after the next server change."
     ]
    }
   ]
