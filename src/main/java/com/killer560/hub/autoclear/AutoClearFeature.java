@@ -1550,9 +1550,12 @@ public final class AutoClearFeature {
         return true;
     }
 
-    /** Whether {@code e} is a live mob: one the server says nothing more about after its death ({@link GhostMobs#dead}) is not. */
+    /**
+     * Whether {@code e} is a live mob: one the server says nothing more about after its death ({@link GhostMobs#dead}) is not,
+     * nor a crypt's mob heard dying while its body still stands (it has left the mob list, so its kill counts now or never).
+     */
     private static boolean alive(Entity e) {
-        return e != null && e.isAlive() && !GhostMobs.dead(e);
+        return e != null && e.isAlive() && !GhostMobs.dead(e) && !com.killer560.hub.autoroutes.CryptMobs.heardDead(e.getId());
     }
 
     /** The target died: counted once, before anything else reads the room (the map's clear can come on that same tick). */
@@ -4282,7 +4285,7 @@ public final class AutoClearFeature {
         releaseUse(Minecraft.getInstance());
     }
 
-    /** Superbooms on the altar that changed nothing before the room is given up. */
+    /** Superbooms on the altar that changed nothing before the room is given up; one the server refused is not counted. */
     static final int MIDAS_MAX_BOOMS = 3;
     /** The room the altar state below belongs to (its name), or null. */
     private static String midasFor = null;
@@ -4471,15 +4474,19 @@ public final class AutoClearFeature {
             if (midasWait++ == 0) {
                 midasLag = com.killer560.hub.util.ServerLag.mark();
             }
-            if (!com.killer560.hub.util.BoomTap.taken() && !com.killer560.hub.util.BoomTap.refused()
+            boolean tooClose = com.killer560.hub.util.BoomTap.refused();
+            if (!com.killer560.hub.util.BoomTap.taken() && !tooClose
                     && midasWait <= com.killer560.hub.autoroutes.RouteExecutor.boomSettleTicks()
                     + com.killer560.hub.util.ServerLag.ticksSince(midasLag)) {
                 action = "waiting for " + what + " to break";
                 return true;
             }
-            LOGGER.info("[AutoClear] {}: Superboom {} changed nothing within {} tick(s)", tag, midasBooms, midasWait);
+            LOGGER.info("[AutoClear] {}: Superboom {} {} {} tick(s)", tag, midasBooms, tooClose
+                    ? "was refused as too close behind the last one, after" : "changed nothing within", midasWait);
             midasWait = -1;
-            if (midasBooms >= MIDAS_MAX_BOOMS) {
+            if (tooClose) {
+                midasBooms--;
+            } else if (midasBooms >= MIDAS_MAX_BOOMS) {
                 fail.accept(what + " did not break after " + midasBooms + " Superbooms");
                 return true;
             }

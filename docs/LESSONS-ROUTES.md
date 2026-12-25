@@ -176,9 +176,10 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   is acked: explosion and ack with nothing changed = nothing to blow, and the node ends at the ack. An ack with no
   explosion = refused, less than 400 ms after the last one TAKEN (at 1 to 5 ticks nearly all refused, 8 ticks 14 of 20
   taken, 11 and more all); a refused one does not restart that. So a second boom goes 8 ticks behind the last one taken and
-  a refused one goes again at its ack. `ChestWindows.acked` is set as the ack arrives, ahead of the block changes still
-  waiting for the client thread: "the change is in the world" asks `applied`. The settle and resend waits stay for a
-  server that plays no explosion.
+  a refused one goes again at its ack, however often: only a boom that was taken, or got no answer, counts against a limit
+  (Auto Routes' two resends, the tomb step's and the pocket's three taps). `ChestWindows.acked` is set as the ack arrives,
+  ahead of the block changes still waiting for the client thread: "the change is in the world" asks `applied`. The settle
+  and resend waits stay for a server that plays no explosion.
 - **A breaker node fired with the sneak still at the server measures from the 1.27 eye.** His Wizard #1 (start node, right
   after the map's sneaking warp) left its third block at 4.71; the stacked #2 etherwarp put the sneak back, the block never
   came in reach and #2's landing stayed shut. A non-sneaking breaker node waits (one tick in the sim) while a block is in

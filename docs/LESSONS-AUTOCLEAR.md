@@ -1203,6 +1203,9 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   and three opened tombs in three had their mob left standing (36 ticks each, no point). One tomb often stands beside up to four
   rooms, so it is finished with for the whole run, not per room. `Autopilot.holdTombs` runs at the head of every decision: set only in
   `Autopilot.decide`, a Quiz First run opened every tomb on its way (about 180 ticks).
+- A tomb's mob leaves the mob list at its death SOUND (`CryptMobs.heardDead`), one or more ticks before its body dies, so
+  `AutoClearFeature.alive` has to read the sound too: a target that left the list while it still read alive was dropped without
+  its kill, and with no dungeon map a room without a counted kill is given up instead of cleared.
 
 ## Room order for the whole floor, and Water Board's last wait (ap-order-1223, his 12-23 11:51 run)
 

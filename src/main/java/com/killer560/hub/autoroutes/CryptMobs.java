@@ -81,9 +81,9 @@ public final class CryptMobs {
         }
     }
 
-    /** The server said this mob died ({@link #onSound}), whatever the client still shows. */
-    static boolean heardDead(int id) {
-        return heardDead.contains(id);
+    /** The server said this mob of his world died ({@link #onSound}), whatever the client still shows. */
+    public static boolean heardDead(int id) {
+        return heardLevel == Minecraft.getInstance().level && heardDead.contains(id);
     }
 
     /** Whether a mob or name-tag name (formatting codes stripped) is a crypt undead's or a prince's tag. */
@@ -103,7 +103,7 @@ public final class CryptMobs {
     /** A living mob that can be a crypt's undead at all: not an armor stand, bat, him, or a real player. */
     private static boolean candidate(Minecraft client, Entity e) {
         if (!(e instanceof LivingEntity l) || e instanceof ArmorStand || e instanceof Bat || e == client.player || !l.isAlive() || l.isRemoved() || l.isDeadOrDying()
-                || heardDead.contains(e.getId()) || deadBody(e)) {
+                || heardDead(e.getId()) || deadBody(e)) {
             return false;
         }
         // Hypixel's NPC-style mobs are players too, but with no person's id.

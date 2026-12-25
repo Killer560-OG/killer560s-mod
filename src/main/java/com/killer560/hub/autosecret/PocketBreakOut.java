@@ -58,7 +58,7 @@ final class PocketBreakOut {
     /** Client thread time one tick of the search may take, and the looks (of nine a block) that make a hole good enough. */
     private static final long SEARCH_NANOS = 3_000_000L;
     private static final int GOOD_LOOKS = 4;
-    /** Digs or taps on the one block before it is given up. */
+    /** Digs or taps on the one block before it is given up; a Superboom the server refused is not counted. */
     private static final int MAX_SENDS = 3;
     /** Pocket exits tried in one run. */
     private static final int MAX_RUNS = 6;
@@ -522,14 +522,17 @@ final class PocketBreakOut {
             return DONE_NOT;   // just landed on his stand: a dig from the air is five times slower
         }
         if (waiting >= 0) {
-            if ((breaker || !BoomTap.taken() && !BoomTap.refused())
+            boolean tooClose = !breaker && BoomTap.refused();
+            if ((breaker || !BoomTap.taken() && !tooClose)
                     && waiting++ <= RouteExecutor.boomSettleTicks() + ServerLag.ticksSince(lag)) {
                 return DONE_NOT;
             }
             waiting = -1;
-            LOGGER.info("[AutoSecret] pocket: {} {} changed nothing at {}", breaker ? "dig" : "Superboom", sends,
-                    wall.toShortString());
-            if (sends >= MAX_SENDS) {
+            LOGGER.info("[AutoSecret] pocket: {} {} {} at {}", breaker ? "dig" : "Superboom", sends, tooClose
+                    ? "was refused as too close behind the last one" : "changed nothing", wall.toShortString());
+            if (tooClose) {
+                sends--;
+            } else if (sends >= MAX_SENDS) {
                 if (!breaker || ItemIdentity.superboomSlot(p) < 0) {
                     refused.add(wall);
                     end(p, "the block at " + wall.toShortString() + " did not break");

@@ -6955,10 +6955,10 @@ public final class RouteExecutor {
                 boomOpenedAt = player.blockPosition();
                 boomEmptyAt = null;
                 finishAction();
-            } else if (BoomTap.refused() && boomRetries < BOOM_MAX_RETRIES) {
-                boomRetries++;
+            } else if (BoomTap.refused()) { // no limit needed: this is over a few ticks behind the last boom it took
+                boomRetries = Math.max(1, boomRetries);
                 LOGGER.info("[AutoRoutes] Boom ({}): the server refused it as too close behind the last one, {} tick(s) after the "
-                        + "click - sending it again ({} of {})", nodeTag(node), stepTicks, boomRetries, BOOM_MAX_RETRIES);
+                        + "click - sending it again", nodeTag(node), stepTicks);
                 noteSecretGap("boom refused as too close behind the last one - sent again");
                 step = Step.PREP;
                 stepTicks = 0;
