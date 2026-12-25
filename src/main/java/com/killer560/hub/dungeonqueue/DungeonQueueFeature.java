@@ -137,9 +137,10 @@ public final class DungeonQueueFeature {
         }
     }
 
-    /** Called by Party Commands' "!dt": skips the pending requeue, else the next run's. Safe to call at any time. */
+    /** Called by Party Commands' "!dt": skips the pending requeue (or its retry on Hypixel's offer), else the next run's.
+     *  Safe to call at any time. */
     public static void skipRequeueForThisRun() {
-        if (pendingTicks >= 0) {
+        if (pendingTicks >= 0 || waitOffer) {
             pendingTicks = -1;
             waitOffer = false;
             ModChat.send(FEATURE, ModChat.text("Skipped - downtime was requested."));

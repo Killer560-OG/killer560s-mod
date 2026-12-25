@@ -33,7 +33,8 @@
      "Auto Clear leaves a prince tomb behind a locked door until a door opens instead of searching for it again, and a warp search that saw no first landing is no longer taken to mean there is no way.",
      "Auto Clear and map trips no longer stand still for most of a second when the planner is still catching up after a door opens.",
      "On the alpha server the score estimate now takes Paul's +10 from alpha's own mayor (seen in its tab list or hub) instead of the main server's, so the 300 alert and Autopilot's 300 stop are no longer 10 early there.",
-     "Dungeons Autopilot: a room route that needs a walk after letting go of sneak now warps there right away instead of standing for 20 seconds, and long routes are no longer left early"
+     "Dungeons Autopilot: a room route that needs a walk after letting go of sneak now warps there right away instead of standing for 20 seconds, and long routes are no longer left early",
+     "Auto Requeue: a !dt that comes after Hypixel refused the requeue to a dead player now cancels that requeue, not the next run's"
     ]
    }
   ]
