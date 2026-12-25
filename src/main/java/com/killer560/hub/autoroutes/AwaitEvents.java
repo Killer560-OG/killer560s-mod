@@ -97,6 +97,8 @@ public final class AwaitEvents {
     /** The tab list's crypt count once it shows every kill counted by its sound, and the tick of the last of those. */
     private static int tabOwed;
     private static int heardAt = Integer.MIN_VALUE / 2;
+    /** The tick a prince's death was last heard: his chat line, right behind it, is the same kill. */
+    private static int princeHeardAt = Integer.MIN_VALUE / 2;
 
     private static BlockPos mimicChest;
     private static int mimicArmedAt;
@@ -121,7 +123,7 @@ public final class AwaitEvents {
         com.killer560.hub.util.ReaderHooks.SOUND.add(com.killer560.hub.util.BoomTap::onSound);
         ChatObserver.subscribe(message -> {
             String plain = ChatObserver.strip(message).trim();
-            if (plain.startsWith("A Prince falls")
+            if (plain.startsWith("A Prince falls") && ticks - princeHeardAt > 5
                     && com.killer560.hub.scorecalc.ScoreCalculator.PRINCE_KILLED.matcher(plain).matches()) {
                 onCryptKill("prince killed");
             }
@@ -926,9 +928,12 @@ public final class AwaitEvents {
                 ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) : -1;
     }
 
-    /** A crypt undead's death was heard ({@link CryptMobs#onSound}): its kill counts now, and the tab list's rise for it,
+    /** A crypt undead's or prince's death was heard ({@link CryptMobs#onSound}): its kill counts now, and the tab list's rise for it,
      *  up to a second later, is not a second one. A kill with no route running owes its rise too. */
-    static void onCryptHeard() {
+    static void onCryptHeard(boolean prince) {
+        if (prince) {
+            princeHeardAt = ticks;
+        }
         int tab = tabCrypts(Minecraft.getInstance());
         tabOwed = (ticks - heardAt <= CRYPT_WINDOW ? Math.max(tabOwed, tab) : tab) + 1;
         heardAt = ticks;

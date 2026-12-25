@@ -122,7 +122,22 @@ public final class SimAbilities {
             }
             return InteractionResult.PASS;
         });
+        // A crouched click with an item skips a chest or lever in vanilla, not on Hypixel. Last: answering earlier
+        // hides the click from the secret count, the mimic and the room levers.
+        UseBlockCallback.EVENT.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, CROUCHED_PHASE);
+        UseBlockCallback.EVENT.register(CROUCHED_PHASE, (player, level, hand, hitResult) -> {
+            if (player instanceof ServerPlayer sp && simServer(sp) && sp.isSecondaryUseActive()
+                    && hand == InteractionHand.MAIN_HAND && !sp.getItemInHand(hand).isEmpty()
+                    && crouchable(level.getBlockState(hitResult.getBlockPos()).getBlock())) {
+                level.getBlockState(hitResult.getBlockPos()).useWithoutItem(level, sp, hitResult);
+                return InteractionResult.SUCCESS;
+            }
+            return InteractionResult.PASS;
+        });
     }
+
+    private static final net.minecraft.resources.Identifier CROUCHED_PHASE =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_crouched_secret");
 
     private static final net.minecraft.resources.Identifier CLICK_RECORD_PHASE =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_click_record");
@@ -308,11 +323,6 @@ public final class SimAbilities {
     private static InteractionResult onServerUse(ServerPlayer sp, InteractionHand hand, BlockHitResult onBlock) {
         if (!simServer(sp)) return InteractionResult.PASS;
         ItemStack held = sp.getItemInHand(hand);
-        if (onBlock != null && sp.isSecondaryUseActive() && hand == InteractionHand.MAIN_HAND && !held.isEmpty()
-                && crouchable(sp.level().getBlockState(onBlock.getBlockPos()).getBlock())) {
-            sp.level().getBlockState(onBlock.getBlockPos()).useWithoutItem(sp.level(), sp, onBlock);
-            return InteractionResult.SUCCESS;
-        }
         String id = ItemNbt.skyblockId(held);
         if (id == null) return InteractionResult.PASS;
         // A bare use first: is it the second half of a stored block click (storedClicks)? Then nothing happens.

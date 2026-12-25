@@ -57,7 +57,8 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 - **the `at(spot)` reads an etherwarp's landing tick as "not there yet".** He lands 0.05 over the block and gravity sets
   him on it the tick after; `ceil(y - 1)` is then the block above, so every reposition saw its own arrival a tick late.
   `AutoPuzzleUtil.at` accepts up to 0.08 over the top; a look aimed on that tick is aimed from the settled standing eye
-  (`settledEye`), or a small target's edge is passed by once he drops 0.05.
+  (`settledEye`), or a small target's edge is passed by once he drops 0.05. Auto Water's own floor check asked for exactly
+  59.0 and walked to the start area after every landing on the lever floor: 7 to 17 ticks a visit, and levers late after a gap.
 - **An auto puzzle's last step must call `AutoPuzzleActivity.ended()`**, or Auto Secret, Autopilot and Auto Routes wait out
   the 40-tick grace (`AutoPuzzleActivity.isWorking` stays true 40 ticks after the last mark). What Auto Secret waits on after a puzzle is the activity spell, not the puzzle (killer560, 2026-10-16:
   "it registers them a lot later than it is actually done"): solve to resume was Creeper Beams 44, Three Weirdos 41, Quiz

@@ -242,7 +242,7 @@ public final class AutoPuzzleUtil {
     }
 
     /** How far over a block's top an etherwarp landing leaves him for its first tick (0.05), with a hair to spare. */
-    private static final double LANDING_HOVER = 0.08;
+    static final double LANDING_HOVER = 0.08;
 
     /** The reference {@code isMoving}. */
     public static boolean isMoving(LocalPlayer player) {

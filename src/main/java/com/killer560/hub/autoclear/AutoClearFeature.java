@@ -744,8 +744,8 @@ public final class AutoClearFeature {
     /**
      * Clears one room's starred mobs, then calls {@code onDone}; calls {@code onGiveUp(reason)} instead when it cannot
      * (room not on the map, no weapon, no path, mobs out of reach, his input, the boss). Never both, and never after
-     * {@link #cancel()} - the caller canceled, so it already knows. A room already cleared calls {@code onDone} on the
-     * next tick.
+     * {@link #cancel()} - the caller canceled, so it already knows. A room already cleared calls {@code onDone} on its first
+     * step.
      */
     public static void clearRoom(String roomName, Runnable onDone, Consumer<String> onGiveUp) {
         clearRoom(roomName, false, onDone, onGiveUp);
@@ -946,6 +946,7 @@ public final class AutoClearFeature {
     private static void begin(String what) {
         Minecraft client = Minecraft.getInstance();
         running = true;
+        justBegun = true;
         forgetPaceIfNewRun();
         weaponMissingSince = Long.MIN_VALUE;
         phase = Phase.IDLE;
@@ -1129,9 +1130,26 @@ public final class AutoClearFeature {
         exitProbeTick();
         // Held while the last decision aimed (a turn waiting for its use, a held use, a hop in flight).
         BODY.tick(player, running && bodyWanted);
-        if (!running) {
-            return;
+        if (running) {
+            run(client, player);
         }
+    }
+
+    /** {@link #begin} has run and {@link #run} has not since. */
+    private static boolean justBegun;
+
+    /**
+     * For Auto Secret's START, after this feature's own: a room it handed over this tick has its first step now, not in the
+     * next. Not behind a click that already left this tick (Secret Aura's on the last secret): the step may swap to the weapon.
+     */
+    public static void stepIfJustBegun(Minecraft client) {
+        if (running && justBegun && client.player != null && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            run(client, client.player);
+        }
+    }
+
+    private static void run(Minecraft client, LocalPlayer player) {
+        justBegun = false;
         exitAskAhead(client, player);
         if (!AutoClearConfig.getInstance().isEnabled()) {
             stop("Auto Clear was switched off");
@@ -6660,6 +6678,7 @@ public final class AutoClearFeature {
         boolean in = p != null && spawnJob >= 0 && p.job() >= spawnJob && p.room() == targetsRoom;
         if (unseen != 0 && !in && now - spawnAskTick < SPAWN_WAIT_TICKS) {
             action = "planning the way to " + roomName + "'s spawn spots";
+            primedWaitTicks += primeTrip() ? 1 : 0;
             return true;
         }
         spawnJob = -1;

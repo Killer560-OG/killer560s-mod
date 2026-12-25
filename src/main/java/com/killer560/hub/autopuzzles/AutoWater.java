@@ -172,6 +172,8 @@ public final class AutoWater {
         }
         CAMERA.keep(client.player);
         int[] cr = DungeonModel.currentRoomClayAndRotation();
+        // Over the lever floor (its y 58 + 1, room-relative: the sim shifts every room); a warp lands him 0.05 over it for one tick.
+        double over = client.player.getY() - (59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset());
         if (!startAreaAttempted && !atChest && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             // Pure navigation, tried once per room visit regardless of the solver state below.
             BlockPos start = START_SPOT_RELATIVE == null ? null
@@ -179,8 +181,8 @@ public final class AutoWater {
             if (start == null) {
                 LOGGER.info("[AutoPuzzles] Water: start-area walk skipped - no room override spot for {}", ROOM);
                 startAreaAttempted = true; // no known spot for this room name - nothing to walk to, don't retry forever
-            } else if (AutoPuzzleUtil.at(client.player, start) || client.player.onGround() && client.player.getY()
-                    == 59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
+            } else if (AutoPuzzleUtil.at(client.player, start) || over == 0.0
+                    || cfg.isEtherwarpReposition() && over > 0.0 && over < AutoPuzzleUtil.LANDING_HOVER) {
                 // Already on the lever floor: the lever logic warps him wherever each lever needs him.
                 LOGGER.info("[AutoPuzzles] Water: start-area walk not needed - already on the lever floor at {}",
                         client.player.blockPosition().toShortString());
@@ -205,7 +207,6 @@ public final class AutoWater {
             return;
         }
         LocalPlayer player = client.player;
-        // 59 is room-relative (lever floor y 58 + 1); the sim shifts every room, so it is not an absolute height.
         if (atChest) {
             // Secret Aura leaves the chest to the auto (playsBoard).
             if (cr != null) {

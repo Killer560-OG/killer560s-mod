@@ -75,9 +75,8 @@ public final class CryptMobs {
         }
         if (died != null && tagged(client, died, false)) {
             heardDead.add(died.getId());
-            if (!tagged(client, died, true)) { // a prince's kill is counted by his chat line
-                AwaitEvents.onCryptHeard();
-            }
+            // A prince too: only the run's first one gets a chat line, the rest would wait for the tab list.
+            AwaitEvents.onCryptHeard(tagged(client, died, true));
         }
     }
 

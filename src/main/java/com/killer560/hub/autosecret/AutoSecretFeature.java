@@ -842,8 +842,8 @@ public final class AutoSecretFeature {
         if (routeJustCompleted() && !Activities.isRunning("autopuzzles")) {
             onRouteDone(client);
         }
-        if (phase == Phase.TRAVEL && trip == Trip.DOOR) {
-            // A door trip's arrival is taken here, not at END, so the turn to the door goes out in the landing's own tick.
+        if (phase == Phase.TRAVEL && (trip == Trip.DOOR || trip == Trip.CLEAR)) {
+            // Taken here, not at END, so the turn to the door or Auto Clear's first step goes out in the landing's own tick.
             ClearExecutor.finishArrivalEarly(client);
             if (ClearExecutor.arrivalSeq() != arrivalSeqAtStart) {
                 tickTravel(client);
@@ -854,6 +854,20 @@ public final class AutoSecretFeature {
             // trip's sneak goes in this tick's input instead of a tick after the next END (tl1127-sneak-after-impact).
             sameTickDecides++;
             decide(client);
+        }
+        if (phase == Phase.SETTLE || phase == Phase.DECIDE && !client.player.onGround()) {
+            sneakAhead(client);
+        }
+        AutoClearFeature.stepIfJustBegun(client);
+    }
+
+    /**
+     * A trip comes once this wait is over: its sneak goes down now, since a burst of warps leaves only once the server has
+     * heard the sneak for some ticks (ClearExecutor.SNEAK_HEARD_TICKS). Not while the mod clicks or casts here.
+     */
+    private static void sneakAhead(Minecraft client) {
+        if (!clickComing(client) && !Activities.isRunning("autopuzzles") && !Activities.isRunning("autoroutes.mimic")) {
+            ClearExecutor.primeSneak();
         }
     }
 
@@ -940,6 +954,9 @@ public final class AutoSecretFeature {
         if (taking != null && !timedOut) {
             // A secret in reach is still being taken: no cap but the timeout, and no sneak under its click.
             ClearExecutor.setHoldSneak(!clickComing(client));
+            if (clearAfterWait != null) {
+                sneakAhead(client);
+            }
             if (!taking.equals(leaveTakingSaid)) {
                 leaveTakingSaid = taking;
                 LOGGER.info("[AutoSecret] {}: waiting for {} to register ({} tick(s) in)", leaveWaitRoom, taking,
@@ -5935,6 +5952,7 @@ public final class AutoSecretFeature {
             clearAfterWait = room;
             status = "Waiting for the last secrets of " + leaveWaitRoom + ", then clearing " + room;
             LOGGER.info("[AutoSecret] {} goes to Auto Clear once the last secrets of {} register", room, leaveWaitRoom);
+            sneakAhead(Minecraft.getInstance());
             return;
         }
         startClear(room, air);
