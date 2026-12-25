@@ -59,7 +59,8 @@
      "Auto Routes, Auto Clear and Auto Secret: a Superboom the server refuses for coming too close behind the last one is sent again until one is taken. A route no longer walks on past a wall that still stands, and a tomb or a closed pocket is no longer given up after three refused tries. Auto Clear counts the kill of a crypt's mob the moment its death is heard instead of sometimes missing it.",
      "Custom builds now stay up to date the way the website describes.",
      "Auto Boulder works with the Autostep Talisman on: it stops right in front of the block at the chest instead of being lifted onto it and giving the room up, and steps back down if it is lifted anyway; the chest is taken sooner; at high speed the button mode no longer slides off the stairs or stops at a button just out of reach",
-     "Secret Aura clicks sooner while Auto Routes or Dungeons Autopilot waits for it: a tick sooner after a warp onto a secret's node, and right away on a room's last secret when the route ends beside it."
+     "Secret Aura clicks sooner while Auto Routes or Dungeons Autopilot waits for it: a tick sooner after a warp onto a secret's node, and right away on a room's last secret when the route ends beside it.",
+     "Rune Disabler has its one-line text in the module list."
     ]
    }
   ]

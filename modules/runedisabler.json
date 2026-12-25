@@ -1,6 +1,7 @@
 {
   "id": "runedisabler",
   "name": "Rune Disabler",
+  "blurb": "Hides the rune effects you pick, on your screen only.",
   "kind": "feature",
   "cheat": false,
   "category": "Cosmetics",
