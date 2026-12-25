@@ -202,8 +202,8 @@ tasks.register("generateBuildInfo") {
 				"testing=${testingBuild}\nrelease=${releaseBuild}\n"
 	}
 }
-processResources.dependsOn "generateBuildInfo"
-sourceSets.main.resources.srcDir buildInfoDir
+// beside the resources, not among them: every variant has its own, and the copied resources stay up to date without it
+sourceSets.main.output.dir(buildInfoDir, builtBy: "generateBuildInfo")
 
 // ---------------------------------------------------------------- per-Minecraft-version compatibility layer
 //
@@ -281,7 +281,7 @@ if (remapFile.exists()) {
 			project.delete(out)
 			def root = mainJava.toPath()
 			java.nio.file.Files.walk(root).withCloseable { stream ->
-				stream.filter { it.toString().endsWith('.java') }.forEach { p ->
+				stream.filter { it.toString().endsWith('.java') }.toList().parallelStream().forEach { p ->
 					def text = new String(java.nio.file.Files.readAllBytes(p), 'UTF-8')
 					def orig = text
 					rules.each { r ->
@@ -344,8 +344,11 @@ def checkNoFingerprint = tasks.register('checkNoFingerprint') {
 	def srcDirs = [file('src/main/java'), compatDir]
 	def resDirs = [file('src/main/resources'), compatResources]
 	inputs.files(srcDirs.collect { fileTree(it) }, resDirs.collect { fileTree(it) })
+	inputs.property('minecraft', project.minecraft_version)
+	def passed = layout.buildDirectory.file("checks/no-fingerprint-${mcBranch}.txt")   // the next variant of these sources skips it
+	outputs.file(passed)
 	doLast {
-		def bad = []
+		def bad = Collections.synchronizedList([])
 		resDirs.each { dir ->
 			if (!dir.exists()) return
 			fileTree(dir).visit { d ->
@@ -363,12 +366,17 @@ def checkNoFingerprint = tasks.register('checkNoFingerprint') {
 			}
 		}
 		def call = ~/(Component\s*\.\s*(translatable|translatableWithFallback|translatableEscape|keybind)|I18n\s*\.\s*(get|exists)|new\s+(TranslatableContents|KeybindContents))\s*\(\s*("([^"\\]*)")?/
+		// the names of which every rule below needs one
+		def names = ['translatable', 'keybind', 'I18n', 'TranslatableContents', 'KeybindContents', 'ClientPlayNetworking',
+				'ClientConfigurationNetworking', 'PayloadTypeRegistry']
 		def channelOk = ['roomsim/SimCoop.java', 'roomsim/SimGuest.java', 'roomsim/SimRequests.java', 'roomsim/SimPartyChat.java']
 		srcDirs.each { dir ->
 			if (!dir.exists()) return
-			fileTree(dir) { include '**/*.java' }.each { f ->
+			fileTree(dir) { include '**/*.java' }.files.parallelStream().forEach { f ->
+				def text = f.getText('UTF-8')
+				if (!names.any { text.contains(it) }) return
 				def rel = dir.toPath().relativize(f.toPath()).toString().replace('\\', '/')
-				f.readLines('UTF-8').eachWithIndex { line, i ->
+				text.readLines().eachWithIndex { line, i ->
 					def t = line.trim()
 					if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) return
 					def where = "${rel}:${i + 1}"
@@ -386,8 +394,9 @@ def checkNoFingerprint = tasks.register('checkNoFingerprint') {
 			}
 		}
 		if (!bad.isEmpty()) {
-			throw new GradleException("checkNoFingerprint: the mod could reveal itself to a server:\n  " + bad.join('\n  '))
+			throw new GradleException("checkNoFingerprint: the mod could reveal itself to a server:\n  " + bad.sort().join('\n  '))
 		}
+		passed.get().asFile.text = 'passed\n'
 		logger.lifecycle("checkNoFingerprint: no lang/data resources, mod translation keys or global channels")
 	}
 }
@@ -398,16 +407,21 @@ def checkPersonIds = tasks.register('checkPersonIds') {
 	description = 'Fails on a raw version() == 4 player test.'
 	def src = fileTree('src/main/java') { include '**/*.java'; exclude '**/util/PlayerKind.java' }
 	inputs.files(src)
+	def passed = layout.buildDirectory.file('checks/person-ids.txt')
+	outputs.file(passed)
 	doLast {
-		def bad = []
-		src.each { f ->
-			f.readLines('UTF-8').eachWithIndex { line, i ->
+		def bad = Collections.synchronizedList([])
+		src.files.parallelStream().forEach { f ->
+			def text = f.getText('UTF-8')
+			if (!text.contains('version()')) return
+			text.readLines().eachWithIndex { line, i ->
 				if (line =~ /version\(\)\s*[!=]=\s*4\b/ && !line.contains('// v4 only:')) bad << "${f.name}:${i + 1}: ${line.trim()}"
 			}
 		}
 		if (!bad.isEmpty()) {
-			throw new GradleException("checkPersonIds: use PlayerKind.isPersonId (nicks are version 1):\n  " + bad.join('\n  '))
+			throw new GradleException("checkPersonIds: use PlayerKind.isPersonId (nicks are version 1):\n  " + bad.sort().join('\n  '))
 		}
+		passed.get().asFile.text = 'passed\n'
 	}
 }
 
@@ -418,10 +432,6 @@ jar {
 	// and .github/workflows/dev-build.yml collects them with a `*-legit.jar` glob, which would silently pick
 	// whichever landed last.
 	archiveClassifier = "${project.minecraft_version}-" + (cheatBuild ? "cheat" : "legit") + (testingBuild ? "-testing" : "")
-	if (!testingBuild) {
-		exclude "com/killer560/hub/testing/**"
-		exclude "killer560smod-testing/**"
-	}
 }
 
 // The repo's tested-feature lists ride along in a testing jar only (see testingBuild above).
@@ -449,73 +459,48 @@ java {
 
 // Jar size (2026-10-19 for releases, every build since jarsize-1104): the bundled JNA jar carries 189 files, almost
 // all of them jnidispatch natives for platforms Minecraft cannot run on (AIX, Solaris, the BSDs, ppc, mips, s390x,
-// riscv, loongarch, armel). Every build drops those natives from the nested JNA jar after the jar task has packed it,
-// and rewrites the whole jar at deflate level 9. 32-bit x86 (win32-x86, linux-x86) goes too: JDK 25 removed the x86
+// riscv, loongarch, armel). Every build drops those natives from the nested JNA jar and compresses the whole jar at
+// deflate level 9. 32-bit x86 (win32-x86, linux-x86) goes too: JDK 25 removed the x86
 // port (JEP 503) and the mod requires Java 25. Windows, macOS and Linux x86-64/aarch64 stay, plus linux-arm (JDK 25
 // still has a 32-bit ARM port). This was release-only until 2026-11-04 and cut ~1.25 MB from every jar.
 // The same pass stamps "firmament:hide_from_modlist" into every nested jar's fabric.mod.json (privacy/FirmamentGuard
-// refuses to start beside Firmament without it); -PnoJarTrim keeps the natives and the default compression.
+// refuses to start beside Firmament without it); -PnoJarTrim keeps the natives.
 def jarTrim = !(findProperty('noJarTrim') ?: 'false').toBoolean()
 def keepNativeDirs = ['win32-x86-64', 'win32-aarch64', 'darwin-x86-64', 'darwin-aarch64',
 		'linux-x86-64', 'linux-arm', 'linux-aarch64'] as Set
-tasks.named('jar') {
-	doLast {
-		def outFile = archiveFile.get().asFile
-		def tmp = new File(outFile.parentFile, outFile.name + ".trim")
-		def dropped = 0
-		def tagged = 0
-		new java.util.zip.ZipFile(outFile).withCloseable { zin ->
-			new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
-				zout.setLevel(jarTrim ? 9 : java.util.zip.Deflater.DEFAULT_COMPRESSION)
-				zin.entries().each { e ->
-					byte[] data = zin.getInputStream(e).bytes
-					if (!e.isDirectory() && e.name ==~ /META-INF\/jars\/[^\/]+\.jar/) {
-						def jna = jarTrim && e.name ==~ /META-INF\/jars\/jna-[^\/]+\.jar/
-						def hasMeta = false
-						def bos = new ByteArrayOutputStream()
-						new java.util.zip.ZipInputStream(new ByteArrayInputStream(data)).withCloseable { jin ->
-							new java.util.zip.ZipOutputStream(bos).withCloseable { jout ->
-								jout.setLevel(jarTrim ? 9 : java.util.zip.Deflater.DEFAULT_COMPRESSION)
-								def je
-								while ((je = jin.nextEntry) != null) {
-									// com/sun/jna/<platform>/ directories have a dash; the Java packages do not
-									def m = je.name =~ /^com\/sun\/jna\/([^\/]*-[^\/]*)\/.*$/
-									if (jna && m.matches() && !keepNativeDirs.contains(m.group(1))) {
-										dropped++
-										continue
-									}
-									def ne = new java.util.zip.ZipEntry(je.name)
-									ne.time = je.time
-									jout.putNextEntry(ne)
-									if (je.name == 'fabric.mod.json') {
-										def meta = new groovy.json.JsonSlurper().parse(jin.readAllBytes())
-										meta.custom = (meta.custom ?: [:]) + ['firmament:hide_from_modlist': true]
-										jout.write(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(meta)).getBytes('UTF-8'))
-										hasMeta = true
-									} else {
-										jin.transferTo(jout)
-									}
-									jout.closeEntry()
-								}
-							}
-						}
-						if (!hasMeta) {
-							throw new GradleException("${e.name} has no fabric.mod.json to tag")
-						}
-						tagged++
-						data = bos.toByteArray()
-					}
-					def ne = new java.util.zip.ZipEntry(e.name)
-					ne.time = e.time
-					zout.putNextEntry(ne)
-					zout.write(data)
-					zout.closeEntry()
+def rewriteNested = { String name, byte[] data ->
+	def jna = jarTrim && name ==~ /META-INF\/jars\/jna-[^\/]+\.jar/
+	def hasMeta = false
+	def bos = new ByteArrayOutputStream()
+	new java.util.zip.ZipInputStream(new ByteArrayInputStream(data)).withCloseable { jin ->
+		new java.util.zip.ZipOutputStream(bos).withCloseable { jout ->
+			jout.setLevel(9)
+			def je
+			while ((je = jin.nextEntry) != null) {
+				// com/sun/jna/<platform>/ directories have a dash; the Java packages do not
+				def m = je.name =~ /^com\/sun\/jna\/([^\/]*-[^\/]*)\/.*$/
+				if (jna && m.matches() && !keepNativeDirs.contains(m.group(1))) {
+					continue
 				}
+				def ne = new java.util.zip.ZipEntry(je.name)
+				ne.time = je.time
+				jout.putNextEntry(ne)
+				if (je.name == 'fabric.mod.json') {
+					def meta = new groovy.json.JsonSlurper().parse(jin.readAllBytes())
+					meta.custom = (meta.custom ?: [:]) + ['firmament:hide_from_modlist': true]
+					jout.write(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(meta)).getBytes('UTF-8'))
+					hasMeta = true
+				} else {
+					jin.transferTo(jout)
+				}
+				jout.closeEntry()
 			}
 		}
-		java.nio.file.Files.move(tmp.toPath(), outFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-		logger.lifecycle("Jar rewrite: dropped ${dropped} JNA entries, tagged ${tagged} nested jars")
 	}
+	if (!hasMeta) {
+		throw new GradleException("${name} has no fabric.mod.json to tag")
+	}
+	return bos.toByteArray()
 }
 
 
@@ -541,15 +526,17 @@ def modcheck = tasks.register('modcheck') {
 	inputs.files(fileTree(resources) { include '*.mixins.json' })
 	outputs.file(report)
 	doLast {
-		def run = providers.exec {
-			commandLine new File(System.getProperty('java.home'), 'bin/java').path,
-					'-cp', packClasspath().join(File.pathSeparator), file('tools/modcheck/ModCheck.java').path,
-					file('modules').path, resources.path, report.get().asFile.path, mainClasses.get().asFile.path
-			ignoreExitValue = true
+		def cp = packClasspath()
+		def errors = new ByteArrayOutputStream()
+		if (javax.tools.ToolProvider.systemJavaCompiler.run(null, null, errors, '-proc:none', '-cp', cp.join(File.pathSeparator),
+				'-d', temporaryDir.path, file('tools/modcheck/ModCheck.java').path) != 0) {
+			throw new GradleException("ModCheck.java does not compile:\n${errors}")
 		}
-		logger.lifecycle(run.standardOutput.asText.get().trim())
-		if (run.result.get().exitValue != 0) {
-			throw new GradleException("modcheck failed:\n" + run.standardError.asText.get())
+		new URLClassLoader((cp + temporaryDir).collect { it.toURI().toURL() } as URL[], ClassLoader.platformClassLoader).withCloseable {
+			String[] args = [file('modules').path, resources.path, report.get().asFile.path, mainClasses.get().asFile.path]
+			if (!it.loadClass('ModCheck').getMethod('run', String[].class).invoke(null, [args] as Object[])) {
+				throw new GradleException('modcheck failed, see the ERROR lines above')
+			}
 		}
 	}
 }
@@ -563,12 +550,47 @@ tasks.named('jar') {
 	}
 	if (assembleModules) {
 		outputs.dir(modulesOut)
-		// After the trim above, in this JVM: the entries are copied as stored, so this adds well under a second.
-		doLast {
-			def urls = packClasspath().collect { it.toURI().toURL() } as URL[]
-			new URLClassLoader(urls, ClassLoader.platformClassLoader).withCloseable { loader ->
-				String[] args = ['build', archiveFile.get().asFile.path, file('modules').path,
-						modulesOut.get().asFile.path, moduleSelection]
+	}
+	// Loom adds the nested jars by copying the whole archive twice, compressing every file again. So the task itself packs
+	// only fabric.mod.json, and the step below adds the classes and resources: each file is compressed once, side by side.
+	include 'fabric.mod.json'
+	def contents = sourceSets.main.output.asFileTree.matching {
+		exclude 'fabric.mod.json'
+		if (!testingBuild) {
+			exclude 'com/killer560/hub/testing/**', 'killer560smod-testing/**'
+		}
+	}
+	inputs.files(contents).withPropertyName('contents').withPathSensitivity(PathSensitivity.RELATIVE)
+	doLast {
+		def jarFile = archiveFile.get().asFile
+		def files = new TreeMap()   // name -> a file, the bytes, or null for a directory
+		def add = { String name, what ->
+			if (files.put(name, what) != null) {
+				throw new GradleException("${name} is in the jar twice")
+			}
+		}
+		new java.util.zip.ZipFile(jarFile).withCloseable { zip ->   // the manifest, fabric.mod.json and the nested jars
+			zip.entries().each {
+				byte[] data = it.directory ? null : zip.getInputStream(it).bytes
+				// not in the parallel step below: Groovy finds no JSON service on a pool thread, and the daemon stays broken after
+				add(it.name, it.name ==~ /META-INF\/jars\/[^\/]+\.jar/ ? rewriteNested(it.name, data) : data)
+			}
+		}
+		if (!files.keySet().any { it.startsWith('META-INF/jars/') }) {
+			throw new GradleException('Loom has not added the nested jars yet')
+		}
+		contents.visit { add(it.directory ? it.path + '/' : it.path, it.directory ? null : it.file) }
+		def urls = packClasspath().collect { it.toURI().toURL() } as URL[]
+		new URLClassLoader(urls, ClassLoader.platformClassLoader).withCloseable { loader ->
+			def zipRaw = loader.loadClass('com.killer560.hub.modules.pack.ZipRaw')
+			// a jar starts with its manifest
+			def names = ['META-INF/', 'META-INF/MANIFEST.MF'] + (files.keySet() - ['META-INF/', 'META-INF/MANIFEST.MF'])
+			zipRaw.write(jarFile.toPath(), names.parallelStream().map { name ->
+				def what = files[name]
+				zipRaw.deflated(name, what == null ? new byte[0] : what instanceof File ? what.bytes : what as byte[])
+			}.toList())
+			if (assembleModules) {   // the entries are copied as stored
+				String[] args = ['build', jarFile.path, file('modules').path, modulesOut.get().asFile.path, moduleSelection]
 				loader.loadClass('com.killer560.hub.modules.pack.ModulePack').getMethod('main', String[].class)
 						.invoke(null, [args] as Object[])
 			}

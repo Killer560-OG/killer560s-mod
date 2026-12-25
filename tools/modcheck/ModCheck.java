@@ -1,7 +1,9 @@
 import com.killer560.hub.modules.pack.ModuleSet;
 
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,13 +22,20 @@ import java.util.stream.Stream;
  * constant pool and reports: descriptor problems, classes no module owns, and references from a module to one it does
  * not require. Warn-only, except for a module whose descriptor says "strict": true, and for a mixin of a module left out
  * of some jars that calls a module which stays (exit 1).
- * Run by the java source launcher: java -cp <classes>;<gson> ModCheck.java <modules dir> <resources dir> <report> <classes dir>...
+ * The build compiles and calls it itself; by hand: java -cp <classes>;<gson> ModCheck.java <modules dir> <resources dir> <report> <classes dir>...
  */
 public class ModCheck {
 
     private static final String ROOT = ModuleSet.CLASS_ROOT;
 
     public static void main(String[] args) throws IOException {
+        if (!run(args)) {
+            System.exit(1);
+        }
+    }
+
+    /** False when the build must fail. */
+    public static boolean run(String[] args) throws IOException {
         ModuleSet set = ModuleSet.load(Path.of(args[0]));
         List<String> problems = new ArrayList<>(set.problems());
         Map<String, Set<String>> refs = new TreeMap<>();
@@ -36,10 +45,13 @@ public class ModCheck {
                 continue;
             }
             try (Stream<Path> walk = Files.walk(base)) {
-                for (Path p : walk.filter(f -> f.toString().endsWith(".class")).toList()) {
+                walk.filter(f -> f.toString().endsWith(".class")).toList().parallelStream().forEach(p -> {
                     String rel = base.relativize(p).toString().replace('\\', '/');
-                    refs.computeIfAbsent(top(rel.substring(0, rel.length() - 6)), k -> new TreeSet<>()).addAll(classRefs(p));
-                }
+                    Set<String> named = classRefs(p);
+                    synchronized (refs) {
+                        refs.computeIfAbsent(top(rel.substring(0, rel.length() - 6)), k -> new TreeSet<>()).addAll(named);
+                    }
+                });
             }
         }
 
@@ -145,9 +157,7 @@ public class ModCheck {
         Files.writeString(out, report, StandardCharsets.UTF_8);
         System.out.println("modcheck: " + refs.size() + " classes, " + set.modules().size() + " modules, "
                 + problems.size() + " descriptor problems; report " + out);
-        if (fail) {
-            System.exit(1);
-        }
+        return !fail;
     }
 
     private static String top(String rel) {
@@ -156,9 +166,9 @@ public class ModCheck {
     }
 
     /** The mod's own top-level classes a class file names in its constant pool. */
-    private static Set<String> classRefs(Path file) throws IOException {
+    private static Set<String> classRefs(Path file) {
         Set<String> out = new HashSet<>();
-        try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(file)))) {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(file)))) {
             in.skipBytes(8);
             int count = in.readUnsignedShort();
             String[] utf = new String[count];
@@ -186,6 +196,8 @@ public class ModCheck {
                     out.add(top(name.substring(at + ROOT.length()).replace(";", "")));
                 }
             }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
         return out;
     }
