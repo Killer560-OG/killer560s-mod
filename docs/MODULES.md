@@ -714,7 +714,7 @@ from the descriptor: `blurb` (one line, required for a new feature module: testk
 with only these is cheat-only). They reach the page through the jar's own catalog; a legit catalog lists the modules it
 lacks in `needsCheat`. Apply stages the new jar for the next restart: from the running jar, or the kept `source-full.jar` once this session has checked it, when they hold every
 pick, else by downloading the release. While the Full Release channel has no jar for this Minecraft version, a feature
-change downloads Beta instead (launch updates stay on the chosen channel).
+change downloads Beta instead, and so does the launch check until the player has stepped the channel himself.
 Its Cheat Build switch (legit jars) moves the install to the cheat variant. One channel for the whole jar; a per-module
 channel is not built.
 

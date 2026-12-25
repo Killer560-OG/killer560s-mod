@@ -101,9 +101,9 @@ public final class AutoUpdater {
      * A jar built from a pick of modules: an update is the release's full jar cut down to {@code ids} again, never the
      * full jar. {@code changed}: the ids differ from this jar's own (features added or removed), so the same commit is
      * staged too. {@code skip}: module ids never offered as new features (this jar's catalog and the declined ones);
-     * null offers none.
+     * null offers none. {@code orBeta}: take Beta while Full Release has no jar for this Minecraft version.
      */
-    public record Picks(List<String> ids, boolean changed, Set<String> skip) {
+    public record Picks(List<String> ids, boolean changed, Set<String> skip, boolean orBeta) {
         String key() {
             return String.join(",", ids);
         }
@@ -251,8 +251,8 @@ public final class AutoUpdater {
         }
         try {
             Outcome o = checkUnguarded(r);
-            // no numbered release has a jar for every Minecraft version: a feature change the player asked for then comes from Beta
-            if (r.channel() == Channel.FULL_RELEASE && r.picks() != null && r.picks().changed()
+            // no numbered release has a jar for every Minecraft version: a picked jar then takes Beta
+            if (r.channel() == Channel.FULL_RELEASE && r.picks() != null && r.picks().orBeta()
                     && (o.status() == Status.NO_RELEASE || o.status() == Status.NO_ASSET)) {
                 o = checkUnguarded(new Request(Channel.BETA, r.testingBuild(), r.gameDir(), r.minecraft(),
                         r.variant(), r.currentCommit(), r.stagingDir(), r.picks()));
@@ -279,7 +279,7 @@ public final class AutoUpdater {
                                            String known) {
         Outcome o = check(new Request(Channel.parse(channel), false, gameDir == null ? null : Path.of(gameDir),
                 minecraft, variant, commit, Path.of(stagingDir), new Picks(List.of(picks.split(",")), changed,
-                known == null ? null : Set.of(known.split(",")))));
+                known == null ? null : Set.of(known.split(",")), changed)));
         return o + " new=" + String.join(",", o.newFeatures().keySet()) + " dropped=" + String.join(",", o.dropped());
     }
 
@@ -497,7 +497,7 @@ public final class AutoUpdater {
             String stagedName = "killer560smod-picked-" + minecraft + "-" + variant + ".jar";
             Files.createDirectories(stagingDir);
             Request r = new Request(channel, false, null, minecraft, variant, commit, stagingDir,
-                    new Picks(List.copyOf(ids), true, null));
+                    new Picks(List.copyOf(ids), true, null, false));
             return stagePick(r, jar, sha, commit, "local", "", stagedName);
         } catch (Exception e) {
             LOGGER.warn("[AutoUpdate] could not cut {}: {}", source, e.toString());

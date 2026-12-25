@@ -52,6 +52,8 @@ public final class AutoUpdateConfig {
     private static AutoUpdateConfig instance;
 
     private Channel channel = Channel.FULL_RELEASE;
+    /** The player stepped the channel himself; until then a picked jar may take Beta (every save writes the channel). */
+    private boolean channelChosen;
     private boolean enabled = true;
     /** A jar built from a pick of modules: offer features newer than its build (FeaturePicks). */
     private boolean newFeatures = true;
@@ -78,6 +80,7 @@ public final class AutoUpdateConfig {
                         cfg.channel = c;
                     }
                 }
+                cfg.channelChosen = com.killer560.hub.util.ConfigJson.getBool(obj, "channelChosen", false);
                 cfg.enabled = com.killer560.hub.util.ConfigJson.getBool(obj, "enabled", cfg.channel != Channel.OFF);
                 cfg.newFeatures = com.killer560.hub.util.ConfigJson.getBool(obj, "newFeatures", true);
                 if (cfg.channel == Channel.OFF) {
@@ -93,6 +96,7 @@ public final class AutoUpdateConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("channel", channel.name());
+        obj.addProperty("channelChosen", channelChosen);
         obj.addProperty("enabled", enabled);
         obj.addProperty("newFeatures", newFeatures);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -102,9 +106,14 @@ public final class AutoUpdateConfig {
         return channel;
     }
 
+    public boolean isChannelChosen() {
+        return channelChosen;
+    }
+
     /** Never Off: Off is {@link #setEnabled(boolean) the switch} now. */
     public void setChannel(Channel channel) {
         this.channel = channel == null || channel == Channel.OFF ? Channel.FULL_RELEASE : channel;
+        channelChosen = true;
     }
 
     /** The channel moved {@code dir} steps through Full Release and Beta (Off is the switch, not a channel). */

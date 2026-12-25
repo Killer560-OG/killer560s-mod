@@ -94,8 +94,9 @@ public final class AutoUpdateFeature {
     /** A picked jar's request carries its picks, so an update is cut to them again and never becomes the full jar. */
     private static AutoUpdater.Request request(AutoUpdateConfig.Channel channel) {
         boolean picked = FeaturePicks.active();
-        AutoUpdater.Picks picks = picked
-                ? new AutoUpdater.Picks(FeaturePicks.wanted(), FeaturePicks.changed(), FeaturePicks.skip()) : null;
+        boolean changed = picked && FeaturePicks.changed();
+        AutoUpdater.Picks picks = picked ? new AutoUpdater.Picks(FeaturePicks.wanted(), changed, FeaturePicks.skip(),
+                changed || !AutoUpdateConfig.getInstance().isChannelChosen()) : null;
         return new AutoUpdater.Request(channel, BuildVariant.TESTING, FabricLoader.getInstance().getGameDir(),
                 BuildInfo.minecraft(), picked ? FeaturePicks.variant() : BuildInfo.variant(), BuildInfo.commit(),
                 AutoUpdateConfig.stagingDir(), picks);

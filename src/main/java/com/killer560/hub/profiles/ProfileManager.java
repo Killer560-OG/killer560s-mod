@@ -917,7 +917,7 @@ public final class ProfileManager {
      * such key in the zip is replaced by his live value (or dropped).
      */
     private static final java.util.Map<String, Set<String>> IMPORT_LOCKED_FIELDS = java.util.Map.of(
-            "killer560smod-autoupdate.json", Set.of("channel", "enabled"),
+            "killer560smod-autoupdate.json", Set.of("channel", "channelChosen", "enabled"),
             "killer560smod-modusers.json", Set.of("share", "shareAs"),
             "killer560smod-partydata.json", Set.of("shareEnabled"),
             "killer560smod-teammelody.json", Set.of("shareProgress"),
