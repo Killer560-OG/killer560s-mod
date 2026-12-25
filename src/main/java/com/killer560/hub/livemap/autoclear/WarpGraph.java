@@ -1876,6 +1876,52 @@ public final class WarpGraph {
      */
     public List<EtherSearch.Hop> plan(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
                                       int maxWarps) {
+        startN = -1;
+        leftOut = 0;
+        if (goal.region == null || Double.isNaN(goal.preferX)) {
+            return planCut(grid, start, goal, deadlineNanos, maxWarps);
+        }
+        // The shortcut sees one path: it can save a warp on the way to a nearer landing and none on the way to the middle.
+        // So the trip is planned without the preference first, and that plan goes when it has fewer warps and they hold.
+        anyLanding = true;
+        List<EtherSearch.Hop> any;
+        try {
+            any = planCut(grid, start, goal, deadlineNanos, maxWarps);
+        } finally {
+            anyLanding = false;
+        }
+        if (any == null || any.isEmpty()) {
+            return any;
+        }
+        int x = lastLandX;
+        int y = lastLandY;
+        int z = lastLandZ;
+        int saved = shortcutSaved;
+        boolean fragile = fragileLeft;
+        List<EtherSearch.Hop> middle = planCut(grid, start, goal, deadlineNanos, maxWarps);
+        if (middle != null && (middle.size() <= any.size() || (fragile && !fragileLeft))) {
+            leftOut = middle.size() > any.size() ? any.size() : 0;
+            return middle;
+        }
+        lastLandX = x;
+        lastLandY = y;
+        lastLandZ = z;
+        lastDepth = depth(x, z, goal);
+        shortcutSaved = saved;
+        fragileLeft = fragile;
+        timedOut = false;
+        return any;
+    }
+
+    /** Warps of the shorter plan the last {@link #plan} with a preferred point left out because a hop of it holds only at its exact aim, or 0. */
+    public int leftOut;
+
+    /** The search in progress takes the first landing in the region ({@link #plan}). */
+    private boolean anyLanding;
+
+    /** One search and its stops re-aimed. */
+    private List<EtherSearch.Hop> planCut(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
+                                          int maxWarps) {
         List<EtherSearch.Hop> path = planFirm(grid, start, goal, deadlineNanos, maxWarps);
         shortcutSaved = 0;
         shortcutNanos = 0;
@@ -2129,6 +2175,9 @@ public final class WarpGraph {
     private List<EtherSearch.Hop> planOnce(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal,
                                            long deadlineNanos, int maxWarps) {
         owner.inner = grid;
+        if (startFromNode >= 0) {
+            startN = -1;   // borrowed from the node under him, not his own
+        }
         startFromNode = -1;
         expandedCold = 0;
         expandedWarm = 0;
@@ -2144,7 +2193,6 @@ public final class WarpGraph {
         nanosAimSet = 0;
         nanosLabels = 0;
         applyChanges(nowUntil == 0 ? NEVER : ALWAYS);
-        startN = -1;
         noFields = !exactHeuristics;
         if (goal.region != null) {
             return search(start, goal.region, null, goal, deadlineNanos, maxWarps);
@@ -2486,7 +2534,7 @@ public final class WarpGraph {
         double gy = goal.y + 0.5;
         double gz = goal.z + 0.5;
         // A tile click: ties among equally few warps go to the landing nearest the tile's center, not the clicked block (the tile's block nearest HIM).
-        boolean preferOn = region != null && !Double.isNaN(goal.preferX) && !Double.isNaN(goal.preferZ);
+        boolean preferOn = !anyLanding && region != null && !Double.isNaN(goal.preferX) && !Double.isNaN(goal.preferZ);
         if (preferOn) {
             gx = goal.preferX;
             gz = goal.preferZ;
@@ -2643,7 +2691,7 @@ public final class WarpGraph {
                         return reconstruct(start, u, Float.NaN, Float.NaN);
                     }
                     // Nearest the center wins; then the deeper in (the larger of the x and z offsets, smaller).
-                    double s = preferDist(u, gx, gz) + 0.001 * preferDepth(u, gx, gz);
+                    double s = preferDist(u, gx, gz) + 0.001 * depth(nx[u], nz[u], goal);
                     if (bestU < 0) {
                         bestW = g;
                         preferUntil = Math.min(deadlineNanos, System.nanoTime() + PREFER_NANOS);
@@ -2708,7 +2756,7 @@ public final class WarpGraph {
             }
         }
         if (bestU >= 0) {
-            lastDepth = preferDepth(bestU, gx, gz);
+            lastDepth = depth(nx[bestU], nz[bestU], goal);
             return reconstruct(start, bestU, Float.NaN, Float.NaN);
         }
         return null;
@@ -2721,9 +2769,9 @@ public final class WarpGraph {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    /** The larger of a node's x and z offsets from the preferred point, in whole blocks. */
-    private int preferDepth(int u, double px, double pz) {
-        return (int) Math.floor(Math.max(Math.abs(nx[u] + 0.5 - px), Math.abs(nz[u] + 0.5 - pz)));
+    /** The larger of a landing's x and z offsets from the preferred point, in whole blocks. */
+    private static int depth(int x, int z, Goal goal) {
+        return (int) Math.floor(Math.max(Math.abs(x + 0.5 - goal.preferX), Math.abs(z + 0.5 - goal.preferZ)));
     }
 
     /**

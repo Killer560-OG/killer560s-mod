@@ -140,6 +140,11 @@ How to measure the mod's frame and tick cost, and the per-call waste that measur
   proved best or proved lower bound, `-Dexact=false` skips the 60 s proofs) and `tools/bench/island.sh <graph dir>` (the 19
   island graphs: Dijkstra against Bellman-Ford, Fairy Soul order against Held-Karp). Compare origin and now inside ONE
   plan (`WarpGraph.shortcutSaved`): firmUp's edge bans persist, so two plans of one trip on one graph can differ.
+  The shortcut also undoes a tie the search settled: a tile click's "nearest the tile center" landing was picked among equal
+  warp counts BEFORE the exact re-aims, which then saved a warp on the way to another landing and none on the way to this one,
+  so about 1 tile click in 45 flew a warp more than it had to (measured on real sim floors, `FloorBench` never sets a
+  preference and did not see it). `WarpGraph.plan` now compares the two plans after the shortcut. Compare finished plans, never
+  a count taken before a later stage changes it.
 - The floor graph picks the right doors but its 18-point aims miss far, half-hidden landings (a bucket-1 graph and extra
   aim points gave the same warps). Re-aiming the plan's own stops with exact aims (`EtherSearch.shortcut`, DP, 6 ms cap)
   took 430 -> 418 warps (median gap to best 13.8% -> 7.4%) for under 1 ms median. It must not use firmUp's `bannedEdges`

@@ -747,7 +747,8 @@ public final class EtherwarpPathfinder {
                 ? "; " + graph.firmFixed + " aim(s) moved to one that holds, " + graph.firmDropped
                 + " fragile hop(s) dropped (searches " + graph.firmMs + " ms)" + (graph.fragileLeft ? ", ONE STILL FRAGILE" : "") : "";
         if (tile6 >= 0 && !graphs.usedExact && graph.lastDepth >= 0) {
-            landing += "; landing " + graph.lastDepth + " block(s) from the tile center";
+            landing += "; landing " + graph.lastDepth + " block(s) from the tile center" + (graph.leftOut > 0 ? ", a plan of "
+                    + graph.leftOut + " warp(s) left out: a hop of it holds only at its exact aim" : "");
             if (Boolean.getBoolean(CHECK_FEWEST)) {
                 // Check that the center preference never costs a warp: the same click with it off.
                 WarpGraph.Goal plain = new WarpGraph.Goal();
@@ -760,8 +761,9 @@ public final class EtherwarpPathfinder {
                 List<EtherSearch.Hop> p2 = graph.plan(grid, start, plain, System.nanoTime() + 200_000_000L, MAX_WARPS);
                 landing += p2 == null ? "; [check] without the center preference: nothing"
                         : String.format(java.util.Locale.ROOT, "; [check] without the center preference: %d warp(s),"
-                        + " landing %d block(s) from the tile center", p2.size(), (int) Math.floor(Math.max(
-                        Math.abs(graph.lastLandX + 0.5 - goal.preferX), Math.abs(graph.lastLandZ + 0.5 - goal.preferZ))));
+                        + " landing %d block(s) from the tile center%s", p2.size(), (int) Math.floor(Math.max(
+                        Math.abs(graph.lastLandX + 0.5 - goal.preferX), Math.abs(graph.lastLandZ + 0.5 - goal.preferZ))),
+                        graph.fragileLeft ? ", ONE STILL FRAGILE" : "");
             }
         }
         // One line a click, so the cost can be read off the log.

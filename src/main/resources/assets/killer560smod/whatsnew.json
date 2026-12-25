@@ -37,7 +37,8 @@
      "Auto Requeue: a !dt that comes after Hypixel refused the requeue to a dead player now cancels that requeue, not the next run's",
      "Dungeons Autopilot: going back to a room for a missed secret no longer re-runs the rest of that room's route",
      "Auto puzzles: the first click is no longer held for a moment after Auto Secret or Dungeons Autopilot brought you into the room.",
-     "Auto Creeper Beams (Melee) solves the room in far fewer ticks: the first warp goes the moment you land in the room, each lantern is hit as you land on its spot, and the next warp leaves right after the hit instead of waiting for the answer"
+     "Auto Creeper Beams (Melee) solves the room in far fewer ticks: the first warp goes the moment you land in the room, each lantern is hit as you land on its spot, and the next warp leaves right after the hit instead of waiting for the answer",
+     "Interactive Map: a click on a room no longer takes one Etherwarp more than it needs just to land nearer the middle of the tile."
     ]
    }
   ]

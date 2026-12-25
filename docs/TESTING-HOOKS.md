@@ -113,7 +113,10 @@ pipe), the Proxy Client (the game connection itself), and anything Minecraft or 
 - `-Dkiller560.test.checkFewest=true` makes every tile click plan itself a second time without the center
   preference and append `[check] without the center preference: N warp(s), landing D block(s) from the tile center`
   to its `[Path] ... warp(s) (tile)` line, so a harness can check that landing nearer the center never costs a warp
-  (testkit 95-sim-map-warp). Costs one more search per click; never set outside the testkit.
+  (testkit 95-sim-map-warp). Costs one more search per click; never set outside the testkit. `, ONE STILL FRAGILE` behind the
+  check means that plan has a hop that holds only at its exact aim; the click's own line says `a plan of N warp(s) left out: a
+  hop of it holds only at its exact aim` when it flies a longer plan for that reason. Those are the only two ways a click may
+  take more warps than its check.
 
 ## Name Animation clock (`namechanger/NameAnimation`)
 
