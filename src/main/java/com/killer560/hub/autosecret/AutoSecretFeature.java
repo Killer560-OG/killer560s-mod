@@ -5725,6 +5725,9 @@ public final class AutoSecretFeature {
             LOGGER.info("[AutoSecret] route {} ended: {}", target, reason);
             say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" ended: " + reason + " - moving on"));
         }
+        if (pilot && reason != null) {
+            Autopilot.noteNotDone();
+        }
         setPhase(Phase.SETTLE);
     }
 
@@ -5860,6 +5863,7 @@ public final class AutoSecretFeature {
                     permitLeaveHere();
                     setPhase(Phase.DECIDE);
                 } else {
+                    Autopilot.noteNotDone();
                     setPhase(Phase.SETTLE);
                 }
             }
@@ -5964,6 +5968,9 @@ public final class AutoSecretFeature {
                     return;
                 }
                 say(ModChat.bad("Auto Clear gave up on "), ModChat.value(room), ModChat.dim(": " + why));
+                if (pilot) {
+                    Autopilot.noteNotDone();   // his own stop of Auto Clear lands here too
+                }
                 if (clearsGivenUp.add(room)) {
                     clearsToReopen.put(room, String.valueOf(lastRoomName));
                 }

@@ -1537,9 +1537,19 @@ final class Autopilot {
     /** Actions finished this run (the Auto Routes Progress HUD's done count; a failed trip is not one). */
     private static int actionsDone;
 
-    /** Auto Secret stopped: close the action so the log has its time. */
+    /** The action ended without doing its work (given up, timed out): not done, not learned from. */
+    static void noteNotDone() {
+        // An insta try's miss is still judged: it keeps the room from being tried again.
+        if (current != null && !current.room().equals(badTry)) {
+            currentPaused = true;
+        }
+    }
+
+    /** Auto Secret stopped mid-action (him, a death, the run over): that is not the room's own end. */
     static void onStopped() {
         stcSecretsLeft = false;
+        badTry = null;
+        notePaused();
         closeCurrent();
     }
 

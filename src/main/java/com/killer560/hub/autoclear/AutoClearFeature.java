@@ -1085,6 +1085,7 @@ public final class AutoClearFeature {
 
     private static void stopQuietly() {
         Minecraft client = Minecraft.getInstance();
+        RoomClock.tripEnded(true);   // a trip cut short is no trip cost
         RoomClock.end("the run ended");
         running = false;
         bodyWanted = false;
@@ -1163,7 +1164,12 @@ public final class AutoClearFeature {
             // A screen (chat, a chest) or an Auto Routes route: wait, holding nothing.
             releaseUse(client);
             abandonWalk(com.killer560.hub.util.ModScreens.blocksRoute(client) ? "a screen opened" : "Auto Routes started");
+            String before = action;
             action = com.killer560.hub.util.ModScreens.blocksRoute(client) ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
+            if (!action.equals(before) && com.killer560.hub.util.ModScreens.blocksRoute(client)) {
+                LOGGER.info("[AutoClear] waiting: a screen is open ({})",
+                        com.killer560.hub.compat.McCompat.screen(client).getClass().getSimpleName());
+            }
             RoomClock.tick("waiting", false);
             if (Activities.isRunning("autoroutes")) {
                 // The route's own warps are its business (it judges their landings itself), not corrections of ours.
