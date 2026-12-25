@@ -17,6 +17,10 @@ What it looks for, in every file of every jar (nested Jar-in-Jar jars included):
     that should never ship (.env, .dev.vars, *.pem, *token*.txt ...);
   * debug data, reported only: how many classes carry a LocalVariableTable.
 
+A file of a jar whose name and content an earlier run found clean is not read again (--clean-cache: sha256 only, thrown
+away whole when this script, the secrets or Python change; --full scans everything). The jars of one push share nearly
+all of their files.
+
 Exit status 1 on any secret, fingerprint, absolute-path or forbidden-file hit, 0 otherwise. Missing inputs are
 an error too (exit 2), so a deploy step cannot pass by scanning nothing.
 """
@@ -158,6 +162,45 @@ class Fingerprints:
                                 yield name, n[i:i + length]
 
 
+class Clean:
+    """sha256 of (own jar or not, name, content) of the jar entries scanned without a single hit, by this very script
+    with the same secrets. The oldest go first when it is full."""
+    MAX = 200_000
+
+    def __init__(self, path: Path | None, fps: Fingerprints) -> None:
+        self.path = path
+        known = json.dumps(sorted(fps.dump(), key=lambda e: (e["sha256"], e["name"])), sort_keys=True)
+        self.head = hashlib.sha256(Path(__file__).read_bytes() + known.encode() + sys.version.encode()).digest()
+        try:
+            raw = path.read_bytes() if path else b""
+        except OSError:
+            raw = b""
+        self.seen = dict.fromkeys(raw[i:i + 32] for i in range(32, len(raw) - 31, 32)) if raw[:32] == self.head else {}
+
+    @staticmethod
+    def key(ours: bool, name: str, body: bytes) -> bytes:
+        h = hashlib.sha256(f"{int(ours)}{name}\0".encode("utf-8", "surrogatepass"))
+        h.update(body)
+        return h.digest()
+
+    def known(self, key: bytes) -> bool:
+        if key not in self.seen:
+            return False
+        del self.seen[key]   # used now: to the young end
+        self.seen[key] = None
+        return True
+
+    def save(self) -> None:
+        if not self.path:
+            return
+        tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}")
+        try:
+            tmp.write_bytes(self.head + b"".join(list(self.seen)[-self.MAX:]))
+            os.replace(tmp, self.path)
+        except OSError:   # another run holds it: this one's entries are scanned again next time
+            tmp.unlink(missing_ok=True)
+
+
 # --------------------------------------------------------------------------------------------- scanning
 
 class Report:
@@ -174,6 +217,9 @@ class Report:
 
     def warn(self, msg: str) -> None:
         self.warnings.append(msg)
+
+    def hits(self) -> int:
+        return len(self.failures) + len(self.warnings)
 
 
 def line_of(data: bytes, pos: int) -> int:
@@ -288,7 +334,7 @@ def own_mod_jar(zf: zipfile.ZipFile) -> bool:
         return False
 
 
-def scan_zip(where: str, data: bytes, fps: Fingerprints, rep: Report, depth: int = 0) -> None:
+def scan_zip(where: str, data: bytes, fps: Fingerprints, rep: Report, clean: Clean, depth: int = 0) -> None:
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
@@ -303,39 +349,48 @@ def scan_zip(where: str, data: bytes, fps: Fingerprints, rep: Report, depth: int
         if FORBIDDEN_NAMES.search(name):
             rep.fail(f"FORBIDDEN file in artifact: {inner}")
         body = zf.read(info)
+        if name.endswith(".class"):
+            rep.classes += 1
+            if b"LocalVariableTable" in body:
+                rep.lvt_classes += 1
+        nested = name.endswith(".jar") and depth < 4
+        key, before = clean.key(ours, name, body), rep.hits()
+        if not nested and clean.known(key):
+            rep.files += 1
+            rep.bytes += len(body)
+            continue
         if ours:
             scan_presence(inner, name, body, rep)
         if name.endswith(".java"):
             rep.warn(f"SOURCE file shipped: {inner}")
         if name.endswith(".class"):
-            rep.classes += 1
-            if b"LocalVariableTable" in body:
-                rep.lvt_classes += 1
             m = SUSPECT_CLASS_STRINGS.search(body)
             if m:
                 rep.fail(f"SUSPECT embedded-key code: {inner} ({m.group(0).decode()})")
-        if name.endswith(".jar") and depth < 4:
-            scan_zip(inner, body, fps, rep, depth + 1)
+        if nested:
+            scan_zip(inner, body, fps, rep, clean, depth + 1)
             continue
         scan_blob(inner, body, fps, rep)
+        if rep.hits() == before:
+            clean.seen[key] = None
 
 
-def scan_path(p: Path, fps: Fingerprints, rep: Report) -> None:
+def scan_path(p: Path, fps: Fingerprints, rep: Report, clean: Clean) -> None:
     if p.is_dir():
         for q in sorted(p.rglob("*")):
             if q.is_file() and "node_modules" not in q.parts and ".git" not in q.parts:
-                scan_path(q, fps, rep)
+                scan_path(q, fps, rep, clean)
         return
     data = p.read_bytes()
     if data[:4] == b"PK\x03\x04" or p.suffix in (".jar", ".zip"):
-        scan_zip(str(p), data, fps, rep)
+        scan_zip(str(p), data, fps, rep, clean)
     else:
         if FORBIDDEN_NAMES.search(p.name):
             rep.warn(f"secret-looking file name: {p}")
         scan_blob(str(p), data, fps, rep, check_paths=False)
 
 
-def scan_git(repo: Path, fps: Fingerprints, rep: Report) -> None:
+def scan_git(repo: Path, fps: Fingerprints, rep: Report, clean: Clean) -> None:
     """Every blob in the object store, reachable or not, so deleted history and stashes are covered."""
     lst = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch-all-objects", "--batch-check"],
                          capture_output=True, check=True, stdin=subprocess.DEVNULL).stdout.decode().split("\n")
@@ -358,7 +413,7 @@ def scan_git(repo: Path, fps: Fingerprints, rep: Report) -> None:
         proc.stdout.read(1)
         where = f"{repo.name}:blob {header[0].decode()[:10]}"
         if body[:4] == b"PK\x03\x04":
-            scan_zip(where, body, fps, rep)
+            scan_zip(where, body, fps, rep, clean)
         else:
             scan_blob(where, body, fps, rep, check_paths=False)
     proc.wait()
@@ -375,6 +430,9 @@ def main() -> int:
     ap.add_argument("--write-fingerprints", type=Path, help="write the fingerprints of --secrets-dir and exit")
     ap.add_argument("--require-fingerprints", action="store_true",
                     help="fail if no owner fingerprint could be loaded (use on the owner's machine)")
+    ap.add_argument("--clean-cache", type=Path, default=Path.home() / ".claude" / "verify-artifact-clean.bin",
+                    help="hashes of the jar entries found clean before (default ~/.claude/verify-artifact-clean.bin)")
+    ap.add_argument("--full", action="store_true", help="scan every file, whatever the clean cache says")
     ap.add_argument("-q", "--quiet", action="store_true", help="print only failures and the summary")
     a = ap.parse_args()
 
@@ -390,13 +448,15 @@ def main() -> int:
         ap.error("nothing to scan")
 
     rep = Report()
+    clean = Clean(None if a.full or not a.clean_cache.parent.is_dir() else a.clean_cache, fps)
     for p in a.paths:
         if not p.exists():
             print(f"verify-artifact: missing input {p}", file=sys.stderr)
             return 2
-        scan_path(p, fps, rep)
+        scan_path(p, fps, rep, clean)
     for g in a.git:
-        scan_git(g, fps, rep)
+        scan_git(g, fps, rep, clean)
+    clean.save()
     if rep.files == 0:
         print("verify-artifact: scanned zero files", file=sys.stderr)
         return 2
