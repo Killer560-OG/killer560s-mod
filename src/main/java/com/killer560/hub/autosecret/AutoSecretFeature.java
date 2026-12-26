@@ -390,6 +390,9 @@ public final class AutoSecretFeature {
         iceFillTried = false;
         iceFillYielded = false;
         QuizPlan.reset();
+        wayNotes.clear();
+        keyRoomSent = null;
+        keyRoomTries.clear();
         tttGapRoom = null;
         tttGapWeighed = -1L;
         PuzzleWaits.reset();
@@ -1618,8 +1621,12 @@ public final class AutoSecretFeature {
             return false;
         }
         for (RoomStatus.Room r : rooms) {
-            if (!"Ice Fill".equals(r.name()) || r.cleared() || !dist.containsKey(r.room()) || com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) != null) {
+            if (!"Ice Fill".equals(r.name()) || r.cleared() || com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) != null) {
                 continue;
+            }
+            if (!dist.containsKey(r.room())) {
+                // Not while a question's countdown runs: a key, a door and the trip back do not fit in it.
+                return !QuizPlan.running() && !Autopilot.puzzleFinished(r) && openWay(layout, rooms, dist, r, "Ice Fill first");
             }
             iceFillTried = true;
             LOGGER.info("[AutoSecret] Ice Fill first: {} room(s) away", dist.get(r.room()));
@@ -1664,7 +1671,6 @@ public final class AutoSecretFeature {
         if (quiz == null) {
             return decideQuizWay(layout, rooms, dist);
         }
-        quizWayNote = null;
         boolean here = layout.currentRoom() == quiz.room();
         if (!com.killer560.hub.puzzlesolvers.QuizState.started()) {
             if (RoomStatus.teammateInside(quiz.cells()) && !here) {
@@ -1760,38 +1766,46 @@ public final class AutoSecretFeature {
         return goToQuiz(layout, quiz);
     }
 
-    /** The last reason the way to the Quiz could not be opened yet, so each is logged once. */
-    private static String quizWayNote;
-
-    /**
-     * The Quiz is on the map behind a locked door (2026-10-20 F6: identified behind wither doors, and the run did every
-     * other room first): open the way to it first - the wither door on the room path to it when the team has a key, or a
-     * wither key lying in reach ({@link Autopilot#doorToward}). With neither (or only the blood door on the way) the run
-     * goes on and this is asked again every decision, so the key from the next room is used for it.
-     * @return true when this decision opens the way to the Quiz
-     */
+    /** The Quiz is on the map behind a shut door: true when this decision opens the way to it ({@link #openWay}). */
     private static boolean decideQuizWay(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
-        RoomStatus.Room quiz = null;
         for (RoomStatus.Room r : rooms) {
             if ("Quiz".equals(r.name()) && !r.cleared() && !r.failed()) {
-                quiz = r;
+                return openWay(layout, rooms, dist, r, "Quiz first");
             }
         }
-        if (quiz == null) {
-            return false;
-        }
-        Autopilot.Order o = Autopilot.doorToward(layout, quiz.room(), dist, "Quiz first");
+        return false;
+    }
+
+    /** The reasons the way to the Quiz or Ice Fill could not be opened yet, each logged once a run. */
+    private static final Set<String> wayNotes = new HashSet<>();
+
+    /**
+     * Quiz First and Ice Fill First with {@code to} behind shut wither doors: a key held goes into the first of them, one
+     * lying in reach is picked up ({@link Autopilot#doorToward}), and with neither the room that holds it is cleared
+     * ({@link #clearForKey}), door after door with nothing else between. With only the blood door on the way, or no key to
+     * be had, the run goes on and this is asked again every decision.
+     * @return true when this decision opens the way
+     */
+    private static boolean openWay(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                   RoomStatus.Room to, String label) {
+        boolean quiz = "Quiz".equals(to.name());
+        String name = quiz ? "the Quiz" : to.name();
+        Autopilot.Order o = Autopilot.doorToward(layout, to.room(), dist, label);
         if (o == null) {
-            String why = "the Quiz is behind a door it cannot open yet (no Wither Key, or the blood door)";
-            if (!why.equals(quizWayNote)) {
-                quizWayNote = why;
-                LOGGER.info("[AutoSecret] Quiz first: {} - the rest meanwhile, asked again every decision", why);
+            int door = Autopilot.witherDoorToward(layout, to.room());
+            if (door >= 0 && !secreted.contains(doorName(door)) && clearForKey(layout, rooms, dist, to, door, label)) {
+                return true;
+            }
+            String why = name + (door < 0 ? " is behind the blood door, or no way to it is on the map"
+                    : " is behind wither door " + door + " and no key for it can be had now");
+            if (wayNotes.add(why)) {
+                LOGGER.info("[AutoSecret] {}: {} - the rest meanwhile, asked again every decision", label, why);
             }
             return false;
         }
-        quizWayNote = null;
+        keyRoomSent = null;
         if (o.type() == Autopilot.Type.KEY && o.key() != null) {
-            LOGGER.info("[AutoSecret] Quiz first: {}", o.why());
+            LOGGER.info("[AutoSecret] {}", o.why());
             goKey(o.key(), o.why());
             return true;
         }
@@ -1799,17 +1813,72 @@ public final class AutoSecretFeature {
             return false;
         }
         if (secreted.contains(doorName(o.door())) || o.door() == doorCell && doorClicks >= DOOR_CLICKS) {
-            QuizPlan.giveUp("the way to it stayed shut");
-            LOGGER.info("[AutoSecret] Quiz first: the wither door at cell {} on the way {} - left to the rest of the run",
+            if (quiz) {
+                QuizPlan.giveUp("the way to it stayed shut");
+            } else {
+                iceFillTried = true;
+            }
+            LOGGER.info("[AutoSecret] {}: the wither door at cell {} on the way {} - left to the rest of the run", label,
                     o.door(), secreted.contains(doorName(o.door())) ? "is out of reach" : "stayed shut");
-            say(ModChat.bad("Couldn't open the way to the Quiz"), ModChat.dim(" - carrying on"));
+            say(ModChat.bad("Couldn't open the way to " + name), ModChat.dim(" - carrying on"));
             resetDoor();
             return false;
         }
-        LOGGER.info("[AutoSecret] Quiz first: opening the wither door at cell {} - the way to the Quiz", o.door());
-        note(ModChat.text("Opening the way to the "), ModChat.value("Quiz"), ModChat.dim(" first"));
+        LOGGER.info("[AutoSecret] {}: opening the wither door at cell {} - the way to {}", label, o.door(), name);
+        note(ModChat.text("Opening the way to "), ModChat.value(name), ModChat.dim(" first"));
         goToDoor(layout, o.door(), false, o.why());
         return true;
+    }
+
+    /** The room {@link #clearForKey} sent Auto Clear to last, until its key was looked for. */
+    private static String keyRoomSent;
+    /** How often each room was sent for its key: one it never gets into is left to the rest of the run. */
+    private static final Map<String, Integer> keyRoomTries = new HashMap<>();
+
+    /**
+     * Clears the room that holds the key to the shut wither {@code door} on the way to {@code to} ({@link KeyRooms#roomFor}).
+     * One that Auto Clear gave up on or never got into, that gave no key, or that a teammate is in is not gone to: false,
+     * the run goes on.
+     */
+    private static boolean clearForKey(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                       RoomStatus.Room to, int door, String label) {
+        if (keyRoomSent != null && clearsDone.contains(keyRoomSent)) {
+            if (Autopilot.holdFinishForKey(Minecraft.getInstance())) {
+                setPhase(Phase.SETTLE);   // its key shows a few ticks after its last death
+                return true;
+            }
+            LOGGER.info("[AutoSecret] {}: no key for wither door {} from {}", label, door, keyRoomSent);
+        }
+        keyRoomSent = null;
+        if (pilot) {
+            PartyLoop.plan(layout, rooms);
+        }
+        int id = !AutoClearFeature.isAvailable() ? -1 : KeyRooms.roomFor(layout, door, n -> clearsGivenUp.contains(n)
+                || keyRoomTries.getOrDefault(n, 0) > MAX_TRIP_FAILURES
+                || clearsDone.contains(n) && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(n));
+        for (RoomStatus.Room r : rooms) {
+            if (r.room() != id || !dist.containsKey(id) || noPathFromHere(r.name()) || Autopilot.teammateInside(r)
+                    || gapTheirs("CLEAR:", r)) {
+                continue;
+            }
+            if (com.killer560.hub.autoclear.ChestClearRule.returnNow(r.name(), "it holds the key to wither door " + door)) {
+                setPhase(Phase.DECIDE);   // open to a clear from the next decision on
+                return true;
+            }
+            if (needsClear(layout, r)) {
+                keyRoomSent = r.name();
+                keyRoomTries.merge(keyRoomSent, 1, Integer::sum);
+                if (pilot) {
+                    Autopilot.showPlan(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
+                }
+                goClear(layout, r, dist, label + " (the key to wither door " + door + "): ");
+                if (pilot) {
+                    PartyLoop.setTask("CLEAR:" + Autopilot.keyOf(r), List.of("PUZZLE:" + Autopilot.keyOf(to)));
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Another Autopilot in the Party Inner Loop has {@code r}: a Quiz gap leaves it to them, as the decisions between do. */
@@ -3654,6 +3723,18 @@ public final class AutoSecretFeature {
     /** One decision as Dungeon Autopilot: a known insta clear first (Auto Secret's), then whatever {@link Autopilot} says. */
     private static void decidePilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist, int here) {
         Autopilot.holdTombs();
+        if (tttGapRoom != null && "Tic Tac Toe".equals(gapPuzzle)) {
+            // Its board waits as long as it has to: a key the gap's room gave opens the way to the Quiz or Ice Fill first.
+            Autopilot.closeAction();
+            if (decideQuiz(layout, rooms, dist) || decideIceFill(layout, rooms, dist)) {
+                LOGGER.info("[AutoSecret] {} gap: {} left for what goes first - back to the board later", gapPuzzle, tttGapRoom);
+                tttGapRoom = null;
+                PuzzleWaits.back();
+                puzzlesDone.remove(gapPuzzle);
+                Autopilot.setHud(status, "before the board");
+                return;
+            }
+        }
         if (!rushFirst(layout) && decideTttGap(layout, dist)) {
             Autopilot.setHud(status, gapPuzzle + " gap");
             return;

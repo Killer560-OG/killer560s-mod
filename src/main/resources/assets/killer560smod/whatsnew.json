@@ -46,7 +46,8 @@
      "Auto Blaze, Auto Creeper Beams and Auto Ice Path shoot at your bow's real speed: a shot that killed its target at once was counted as refused, and each one slowed every later shot by a tick.",
      "With Multi Warps in Blink mode and Auto Charge on, automated clicks (auto puzzles, reward chests, Secret Aura and the rest) no longer wait seconds for their turn to reach the server.",
      "Profiles keep your settings when a settings file is damaged: a file a crash cut off no longer replaces the profile's good copy, and at the next start that copy is put back",
-     "Automated warps count your mana between two action bar figures: warps still on their way to the server stay counted, and a warp held on NOT ENOUGH MANA goes as soon as one second has given enough back. While an automated warp waits for mana, the sword with the most Intelligence in your hotbar is in hand, which brings mana back faster; the warp item is back in hand in the same tick the warp goes."
+     "Automated warps count your mana between two action bar figures: warps still on their way to the server stay counted, and a warp held on NOT ENOUGH MANA goes as soon as one second has given enough back. While an automated warp waits for mana, the sword with the most Intelligence in your hotbar is in hand, which brings mana back faster; the warp item is back in hand in the same tick the warp goes.",
+     "Quiz First and Ice Fill First now go and get the wither keys on the way: with that room behind shut wither doors, the room that holds the key is cleared first and its door opened, door after door, before anything else (Auto Secret, Dungeons Autopilot and Auto Clear alone). A key found while you are away from the Tic Tac Toe board opens the door before you go back to it."
     ]
    }
   ]

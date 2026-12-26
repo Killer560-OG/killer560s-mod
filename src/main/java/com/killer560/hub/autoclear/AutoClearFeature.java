@@ -2344,6 +2344,14 @@ public final class AutoClearFeature {
         List<Integer> candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skip);
         if (rushing) {
             candidates.removeIf(r -> ChestClearRule.comeBackDue(layout.name(r)));
+        } else if (quizKeyDoor >= 0) {
+            int forKey = quizKeyPick(layout, cfg, skip);
+            if (forKey >= 0) {
+                publishPlan(layout, forKey, AutoClearTargets.ordered(layout, candidates));
+            }
+            if (forKey != NO_QUIZ_KEY) {
+                return forKey;
+            }
         }
         if (candidates.isEmpty() && !pending.isEmpty()) {
             action = "waiting for the map to clear " + String.join(", ", pending);
@@ -2676,6 +2684,16 @@ public final class AutoClearFeature {
     private static int quizGaps = 0;
     private static int quizIdleTicks = 0;
 
+    /** The shut wither door the way to the Quiz waits on with no key held (the last pick's); -1 none. */
+    private static int quizKeyDoor = -1;
+    /** The room picked for that key until the key was looked for, and the ticks it has been looked for. */
+    private static String quizKeyRoom = null;
+    private static int quizKeyTicks = 0;
+    /** A key's stand reaches the client at most this long after its room's last death. */
+    private static final int KEY_SHOW_TICKS = 10;
+    /** {@link #quizKeyPick}: no key is to be had now, any room may be picked. */
+    private static final int NO_QUIZ_KEY = -2;
+
     public static int quizGapCount() { return quizGaps; }
 
     public static int quizIdleTicks() { return quizIdleTicks; }
@@ -2693,6 +2711,8 @@ public final class AutoClearFeature {
         quizStartTries = 0;
         quizWaitTicks = 0;
         quizPutOff = null;
+        quizKeyDoor = -1;
+        quizKeyRoom = null;
     }
 
     /**
@@ -2725,6 +2745,7 @@ public final class AutoClearFeature {
 
     /** At a pick: the Quiz is on the map and not done - it goes before any room's mobs. */
     private static boolean startQuizFirst(DungeonLayout layout) {
+        quizKeyDoor = -1;
         if (!quizWanted()) {
             return false;
         }
@@ -2736,11 +2757,12 @@ public final class AutoClearFeature {
         if (off != null) {
             if (!off.equals(quizPutOff)) {
                 quizPutOff = off;
-                LOGGER.info("[AutoClear] Quiz first: {} - rooms meanwhile, it is asked again at every pick", off);
+                LOGGER.info("[AutoClear] Quiz first: {} - it is asked again at every pick", off);
             }
             return false;
         }
         quizPutOff = null;
+        quizKeyRoom = null;
         if (quizGapPick(layout, quiz)) {
             return false;   // pickRoom takes it
         }
@@ -2758,8 +2780,8 @@ public final class AutoClearFeature {
 
     /**
      * Why the Quiz cannot be gone for right now, or null when it can: a way through open doors, or a wither door on the
-     * way with a key in hand (or that door already being opened). Behind the blood door, or a wither door with no key, the
-     * rooms go on meanwhile - their keys are what opens it.
+     * way with a key in hand (or that door already being opened). A wither door with no key is {@link #quizKeyDoor}: the
+     * room that holds it goes first ({@link #quizKeyPick}). Behind the blood door the rooms go on meanwhile.
      */
     private static String quizPutOffReason(DungeonLayout layout, int quiz) {
         String mate = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(QUIZ);
@@ -2775,9 +2797,46 @@ public final class AutoClearFeature {
             return "no way to it on the map yet (or only through the blood door)";
         }
         if (c.door() >= 0 && c.door() != doorTarget && witherKeyCount(Minecraft.getInstance().player) <= 0) {
+            quizKeyDoor = c.door();
             return "behind wither door " + c.door() + " and nobody has a Wither Key";
         }
         return null;
+    }
+
+    /**
+     * The next step to the key of {@link #quizKeyDoor}, before any other room: a key in view is gone for however far it
+     * lies, else the room that holds it is picked ({@link KeyRooms#roomFor}), and once that room is over its key has
+     * {@link #KEY_SHOW_TICKS} to show.
+     * @return the room, -1 to pick nothing this tick, {@link #NO_QUIZ_KEY} when none is to be had now
+     */
+    private static int quizKeyPick(DungeonLayout layout, AutoClearConfig cfg, Set<String> skip) {
+        Minecraft client = Minecraft.getInstance();
+        if (cfg.isPickUpKeys() && keyInView(client, false)) {
+            doorTarget = -1;
+            keyAnyRange = true;
+            pickUpKey(client, client.player, layout);
+            return -1;
+        }
+        if (quizKeyRoom != null && !skippedRooms.contains(quizKeyRoom) && quizKeyTicks++ < KEY_SHOW_TICKS) {
+            action = "waiting for the key of " + quizKeyRoom;
+            return -1;
+        }
+        if (quizKeyRoom != null) {
+            LOGGER.info("[AutoClear] Quiz first: no key for wither door {} from {}", quizKeyDoor, quizKeyRoom);
+        }
+        quizKeyRoom = null;
+        int here = layout.currentRoom();
+        int r = KeyRooms.roomFor(layout, quizKeyDoor, skip::contains);
+        if (r < 0 || r != here && DungeonMapPathfinder.findPath(layout, here, r, false) == null
+                || AutoClearTargets.isCleared(layout, r)
+                && !ChestClearRule.returnNow(layout.name(r), "it holds the key to wither door " + quizKeyDoor)) {
+            return NO_QUIZ_KEY;
+        }
+        quizKeyRoom = layout.name(r);
+        quizKeyTicks = 0;
+        doorTarget = -1;
+        LOGGER.info("[AutoClear] next room {} (Quiz first: the key to wither door {})", quizKeyRoom, quizKeyDoor);
+        return r;
     }
 
     /** Every decision while the Quiz is the goal: get into the room (onto Auto Quiz's answer spot once known), then wait. */

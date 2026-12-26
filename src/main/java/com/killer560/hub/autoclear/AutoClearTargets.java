@@ -112,7 +112,7 @@ public final class AutoClearTargets {
     }
 
     /** The rooms on the shortest path to the room in front of {@code door}, or null. */
-    private static List<Integer> roomsTo(DungeonLayout layout, int door) {
+    static List<Integer> roomsTo(DungeonLayout layout, int door) {
         int start = entranceRoom(layout);
         if (start < 0) {
             start = layout.currentRoom();

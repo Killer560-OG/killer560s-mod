@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The rooms that still hold the key to a shut door, so no automation insta clears one. For every locked wither door
@@ -223,6 +224,24 @@ public final class KeyRooms {
             }
         }
         return null;
+    }
+
+    /**
+     * The room to clear for the key to the shut wither {@code door}: the last mob room on the way there from the Entrance
+     * that the map does not show cleared, {@code givenUp} ones (by name) left out; -1 none. Every room of that way drops
+     * one key, so where the room in front of the door holds none (the Fairy room: {@link #guards} names nothing) it is the
+     * one before.
+     */
+    public static int roomFor(DungeonLayout layout, int door, Predicate<String> givenUp) {
+        List<Integer> way = AutoClearTargets.roomsTo(layout, door);
+        for (int i = way == null ? -1 : way.size() - 1; i >= 0; i--) {
+            int r = way.get(i);
+            if (AutoClearTargets.isMobRoom(layout, r) && !AutoClearTargets.isClearedOnMap(layout, r)
+                    && !givenUp.test(layout.name(r))) {
+                return r;
+            }
+        }
+        return -1;
     }
 
     /** Whether anyone has been in {@code room}: the map says so (any tile discovered or further), or he stood in it. */

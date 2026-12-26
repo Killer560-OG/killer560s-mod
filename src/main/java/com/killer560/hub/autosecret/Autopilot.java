@@ -378,6 +378,36 @@ final class Autopilot {
                 && !princeFinalGiven);
     }
 
+    /** {@code cands} and {@link #laterWork} as Skip Unnecessary Secrets' plan leaves them ({@link #workPlan}). */
+    private static List<AutopilotPlanner.Candidate> planWork(List<RoomStatus.Room> rooms, List<AutopilotPlanner.Candidate> cands,
+                                                             AutopilotScore.State s, boolean party) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        workPlan(rooms, cands, s, party || !cfg.isSkipUnneededSecrets(),
+                cfg.getMode() == AutoSecretConfig.Mode.SOLO_300 && !cfg.clearsFirst());
+        cands = planned(cands);
+        laterWork = planned(laterWork);
+        return withLastRoom(cands);
+    }
+
+    /**
+     * The tracker's rooms and time left while a key is fetched for the Quiz or Ice Fill first: that trip never reaches
+     * {@link #decide}, which publishes them.
+     */
+    static void showPlan(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist, Set<String> secreted,
+                         Set<String> clearsDone, Set<String> puzzlesDone) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        boolean party = cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY;
+        AutopilotScore.State s = state(layout, rooms);
+        lastDist = dist;
+        List<AutopilotPlanner.Candidate> cands = planWork(rooms,
+                candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party), s, party);
+        AutopilotPlanner.Choice c = AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
+                plannedSecrets(s, cands, laterWork), cfg.isClearBeforeSecret(), 3_000_000L);
+        if (c != null) {
+            publishPlan(layout, c);
+        }
+    }
+
     static Order decide(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                         Set<String> secreted, Set<String> clearsDone, Set<String> puzzlesDone) {
         closeCurrent();
@@ -475,10 +505,7 @@ final class Autopilot {
             return o;
         }
         AutoSecretConfig.Mode mode = cfg.getMode();
-        workPlan(rooms, cands, s, party || !cfg.isSkipUnneededSecrets(), mode == AutoSecretConfig.Mode.SOLO_300 && !cfg.clearsFirst());
-        cands = planned(cands);
-        laterWork = planned(laterWork);
-        cands = withLastRoom(cands);
+        cands = planWork(rooms, cands, s, party);
         // The room he stands in, cleared, with secrets the plan takes: they come before any door or trip (coming back costs both ways).
         String hereSecrets = skipPlan == null || mode != AutoSecretConfig.Mode.SOLO_300 || cfg.clearsFirst() ? null
                 : AutopilotPlanner.secretsHere(cands, hereKey(layout, rooms), skipPlan);
@@ -1129,29 +1156,11 @@ final class Autopilot {
      * door is the blood door (never opened for this), or there is no key - the run goes on meanwhile and asks again.
      */
     static Order doorToward(DungeonLayout layout, int room, Map<Integer, Integer> dist, String label) {
-        int here = layout.currentRoom();
-        if (here < 0 || room < 0 || room == here) {
+        int door = witherDoorToward(layout, room);
+        if (door < 0) {
             return null;
         }
         lastDist = dist;
-        List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, here, room, true);
-        if (path == null) {
-            return null;
-        }
-        int door = -1;
-        for (DungeonMapPathfinder.RoomStep step : path) {
-            if (step.door() >= 0 && layout.isLocked(step.door())) {
-                door = step.door();
-                break;
-            }
-        }
-        if (door < 0 || layout.doorType(door) != DungeonLayout.DOOR_WITHER) {
-            return null;
-        }
-        int[] near = DungeonMapPathfinder.resolve(layout, here, door, false);
-        if (near == null || near[2] == Integer.MAX_VALUE) {
-            return null;
-        }
         if (!WitherDoorOpener.haveKey(Minecraft.getInstance().player)) {
             DungeonKeys.Dropped lying = reachableKey(layout, false);
             return lying == null ? null : keyOrder(lying, label + ": the wither door on the way wants a key and one is"
@@ -1159,6 +1168,24 @@ final class Autopilot {
         }
         setHud("Opening the way to the " + layout.name(room), label);
         return new Order(Type.DOOR, null, door, false, false, false, label + ": the wither door on the way", null);
+    }
+
+    /** The first shut door on the room path from here to {@code room}, when it is a wither door he can walk up to; else -1. */
+    static int witherDoorToward(DungeonLayout layout, int room) {
+        int here = layout.currentRoom();
+        List<DungeonMapPathfinder.RoomStep> path = here < 0 || room < 0 || room == here ? null
+                : DungeonMapPathfinder.findPath(layout, here, room, true);
+        if (path == null) {
+            return -1;
+        }
+        for (DungeonMapPathfinder.RoomStep step : path) {
+            if (step.door() >= 0 && layout.isLocked(step.door())) {
+                int[] near = layout.doorType(step.door()) != DungeonLayout.DOOR_WITHER ? null
+                        : DungeonMapPathfinder.resolve(layout, here, step.door(), false);
+                return near == null || near[2] == Integer.MAX_VALUE ? -1 : step.door();
+            }
+        }
+        return -1;
     }
 
     /**
@@ -2484,7 +2511,7 @@ final class Autopilot {
         return "Unknown".equals(r.name()) ? "Unknown@" + r.mainTile() : r.name();
     }
 
-    private static boolean teammateInside(RoomStatus.Room r) {
+    static boolean teammateInside(RoomStatus.Room r) {
         return teammateOverride.contains(r.name()) || RoomStatus.teammateInside(r.cells());
     }
 

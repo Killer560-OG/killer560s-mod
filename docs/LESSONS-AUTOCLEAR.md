@@ -602,6 +602,16 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
 - `decidePilot` never called `decideIceFill`: Ice Fill First only ran inside the Quiz's first cooldown, so a floor with no Quiz, or an Ice
   Fill found later, waited for its turn in the tour (found 20:09:01, done 83 s later). It now runs right after the Quiz step, gated on Do
   Puzzles. Testkit 1122-sim-icefill-first-pilot.
+- Quiz First and Ice Fill First only USED a wither key (`Autopilot.doorToward`: one held, or one lying in reach); nothing went to get
+  it. On his 12-25 10:02 AM floor the Quiz was behind doors 29 and 27, Well next to the Entrance held the first key, and the tour took
+  Well after seven other rooms: the Quiz began 52 s in. `AutoSecretFeature.openWay` now clears the room that holds the key of the first shut
+  door on the way (`KeyRooms.roomFor`: the last uncleared mob room from the Entrance to that door), then opens the door, door after
+  door; Auto Clear alone does the same in `quizKeyPick`. A room that gave no key, was given up or was never reached in three tries is
+  left out, so the rest goes on. Testkit 1225-sim-quizkey-*, 1225-logic-quizkey-room.
+- A Tic Tac Toe gap was decided before the Quiz step, so a key its room gave waited for the board (his 10:03:03 key, door 29 at 10:03:13). The
+  board waits as long as it has to, so `decidePilot` asks Quiz First and Ice Fill First before a gap goes on (1225-sim-quizkey-board).
+- The tracker's rooms and time left are published by `Autopilot.decide` only. A trip taken before it (Quiz First, Ice Fill First) leaves them
+  blank: a new one that lasts calls `Autopilot.showPlan` (1126-sim-ap-tracker-alldoors, 1225-sim-quizkey-chain).
 - A Quiz-gap route whose way runs through an unentered key room is not timed by its round trip: `goSecret` clears the key room first
   (1121-sim-acquiz-return, 11-22: Purple Flags 93 of 138, Mossy cleared first, question 2 answered 73 ticks late). `quizGapRoom` now
   leaves such rooms out (`keyRoomFirst`, shared with goSecret); the key room can still come as a timed gap clear.
