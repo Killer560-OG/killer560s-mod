@@ -1372,6 +1372,7 @@ final class SettingTooltipsData {
         d.put("clear splits", "Splits the clear phase into Blood Rush, Blood Open, Watcher Dialogue and Blood Clear.");
         d.put("watcher move", "Adds a row for how long after the blood door opens the Watcher starts moving.");
         d.put("300 score split", "Prints one chat line, only to you, the moment the run's score first reaches 300: the time from the run start with lag and without lag.");
+        d.put("300 score on hud", "Adds a 300 Score row to the Split Timers HUD: counts up until the score first reaches 300, then stays at that time.");
         d.put("core entry times", "Times how long each player takes to step inside the core after \"The Core entrance is opening!\".");
         d.put("only slowest", "Core Entry Times shows only the slowest player into the core (the Split Timers list and the run summary in chat) instead of everyone. Slowest To Chat and Slowest To Party already send only the slowest.");
         d.put("slowest to chat", "Prints the slowest player into the core in your own chat once per run.");

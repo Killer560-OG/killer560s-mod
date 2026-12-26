@@ -28,7 +28,8 @@
      "Auto Clear spends far fewer ticks looking for starred mobs where there are none: it leaves the mobs of a cleared room next door alone, goes to a mob it already knows at once, no longer takes a mob it warped away from for killed, no longer waits on empty spawn spots after the last kill, and does not fly off to look elsewhere before the room has made its mobs. In the Dungeon Sim a room reads cleared a moment after its last mob dies, as on Hypixel.",
      "Auto Trap runs out of New Trap and Old Trap at your current speed, also when a blessing makes you faster on the way, and always walks out before the next room; Old Trap goes straight out by the door; no jump outside, and the first etherwarp goes the tick after you are out",
      "Auto Clear's short hops now use a regular teleport instead of an etherwarp when it lands on the same block just as fast, for about a quarter of the mana.",
-     "Reset to defaults on Auto Clear now puts Blood Rush back to None for players who once had the old Auto Blood Rush switch on; the reset used to take that old switch over again and leave Blood Rush at Door."
+     "Reset to defaults on Auto Clear now puts Blood Rush back to None for players who once had the old Auto Blood Rush switch on; the reset used to take that old switch over again and leave Blood Rush at Door.",
+     "Split Timers: the new 300 Score On HUD switch adds a 300 Score row that counts until your score first reaches 300, then stays at that time."
     ]
    }
   ]

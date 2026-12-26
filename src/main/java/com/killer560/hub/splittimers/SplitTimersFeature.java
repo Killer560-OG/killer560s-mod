@@ -148,8 +148,9 @@ public final class SplitTimersFeature {
         /** When "Starting in 1 second." armed this run, and the lag clock then - the fallback run start. */
         long armedAtMs = 0L;
         long armedLagMs = 0L;
-        /** The 300 Score line was printed (or its time passed) this run. */
-        boolean score300Done = false;
+        /** When the score estimate first read 300 (0 = not yet), and the lag clock then: the chat line and HUD row. */
+        long score300Ms = 0L;
+        long score300LagMs = 0L;
     }
 
     /** One line of the layout. {@code lagLessMs} is -1 where it does not apply. */
@@ -216,15 +217,15 @@ public final class SplitTimersFeature {
         }
     }
 
-    /** The Score Calculator's estimate wants to run for the 300 Score line. */
+    /** The Score Calculator's estimate wants to run for the 300 Score line or HUD row. */
     public static boolean score300Wanted() {
         SplitTimersConfig cfg = SplitTimersConfig.getInstance();
-        return cfg.isEnabled() && cfg.isScore300Split();
+        return cfg.isEnabled() && (cfg.isScore300Split() || cfg.isScore300Hud());
     }
 
-    /** Called with each new score estimate; the first 300 prints the line once (reset with the run). */
+    /** Called with each new score estimate; the first 300 is kept (reset with the run). */
     public static void onScore(int total) {
-        if (total >= 300 && !run.score300Done && score300Wanted()) {
+        if (total >= 300 && run.score300Ms == 0L && SplitTimersConfig.getInstance().isEnabled()) {
             score300(System.currentTimeMillis(), SplitLagClock.accumulatedLagMs());
         }
     }
@@ -234,7 +235,15 @@ public final class SplitTimersFeature {
         int first = firstRecorded();
         Minecraft client = Minecraft.getInstance();
         if (first < 0 || client.player == null) return;
-        run.score300Done = true;
+        // A 300 first read after the run's end line counts as the end, so the finished HUD row never moves.
+        int last = run.timeMs.length - 1;
+        if (run.timeMs[last] != 0L) {
+            now = run.timeMs[last];
+            lagNow = run.lagMs[last];
+        }
+        run.score300Ms = now;
+        run.score300LagMs = lagNow;
+        if (!SplitTimersConfig.getInstance().isScore300Split()) return;
         long total = now - run.timeMs[first];
         Component line = Component.empty().append(segmentName("§a300 Score")).append(ModChat.text(" reached in "))
                 .append(ModChat.value(formatTime(total))).append(ModChat.text(" with lag"));
@@ -500,6 +509,32 @@ public final class SplitTimersFeature {
         return out;
     }
 
+    private static final String SCORE_ROW = "§a300 Score";
+
+    /**
+     * {@link #layoutRows} plus the HUD-only 300 Score row, counting until 300 and then fixed. It ends the clear block
+     * when 300 came in the clear (or the clear is still running), else it sits under the boss rows.
+     */
+    static List<SplitRow> hudRows(long now) {
+        List<SplitRow> rows = layoutRows(now);
+        if (rows.isEmpty() || !SplitTimersConfig.getInstance().isScore300Hud()) return rows;
+        int last = run.splits.size() - 1;
+        long[] end = run.score300Ms != 0L ? new long[]{run.score300Ms, run.score300LagMs}
+                : run.timeMs[last] != 0L ? new long[]{run.timeMs[last], run.lagMs[last]}
+                : new long[]{now, SplitLagClock.accumulatedLagMs()};
+        long bossAt = CLEAR_COUNT < last ? run.timeMs[CLEAR_COUNT] : 0L;
+        boolean inClear = bossAt == 0L || run.score300Ms != 0L && run.score300Ms < bossAt;
+        // The first divider closes the clear block; the last one opens Total.
+        int at = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).kind() != Kind.DIVIDER) continue;
+            at = i;
+            if (inClear) break;
+        }
+        rows.add(at, span(SCORE_ROW, firstRecorded(), end));
+        return rows;
+    }
+
     /** "3.35s": lag is always shown in seconds. */
     static String lagSeconds(long ms) { return String.format(Locale.US, "%.2fs", SplitTimersConfig.shown(ms) / 1000.0); }
 
@@ -667,7 +702,7 @@ public final class SplitTimersFeature {
                 addAligned(out, coreAndSlowest(), 0, lineY);
                 return out;
             }
-            List<String> rows = editor ? editorRows() : rowTexts(layoutRows(System.currentTimeMillis()));
+            List<String> rows = editor ? editorRows() : rowTexts(hudRows(System.currentTimeMillis()));
             lineY = addAligned(out, rows, 0, lineY);
             lineY = addAligned(out, MelodyLost.splitLines(), 0, lineY);
             boolean right = SplitTimersConfig.getInstance().isP5LinesRight();
@@ -764,6 +799,10 @@ public final class SplitTimersFeature {
                 out.add(s == null ? DIVIDER_TEXT : s[0] + "§f: " + s[1] + (lagless ? " §7(" + s[2] + ")" : ""));
             }
             out.add("§cLag§f: 7.77s");
+            if (SplitTimersConfig.getInstance().isScore300Hud()) {
+                // Under Boss, above the divider and Total.
+                out.add(out.size() - 3, SCORE_ROW + "§f: 4m 20.15s" + (lagless ? " §7(4m 12.60s)" : ""));
+            }
             return out;
         }
 
