@@ -5246,7 +5246,7 @@ public final class RouteExecutor {
                 return false;
             }
             if (com.killer560.hub.modules.Modules.installed("playerstats")
-                    && com.killer560.hub.playerstats.ManaHand.waits(client, player)) {
+                    && com.killer560.hub.playerstats.ManaHand.waits(client, player, true)) {
                 if (holdDue("mana:", traceIndex(node))) {
                     logHold("mana:", traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                             + "action bar says so); the use goes once mana is back", what);

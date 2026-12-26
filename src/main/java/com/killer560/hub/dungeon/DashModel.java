@@ -2,14 +2,23 @@ package com.killer560.hub.dungeon;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseTorchBlock;
+import net.minecraft.world.level.block.CarpetBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Where Hypixel's dashes and Superbooms land, as measured there: the sim answers with it and Auto Clear, Auto Beams and
@@ -39,7 +48,64 @@ public final class DashModel {
     }
 
     /**
-     * Where a dash of {@code range} along {@code player}'s look would land, or null when the player cannot move.
+     * Where an Aspect of the Void used without sneak lands the feet, cast from an eye {@code eyeHeight} over {@code feet};
+     * null when he stays where he is. Measured on Hypixel (960 of 968 recorded landings): whole blocks along the look. At
+     * each one the feet go in the block under it when that is free and the eye sees its center, else in the block itself
+     * when there is head room over it; the first block that is not free, or whose center is out of sight, ends it.
+     */
+    public static Vec3 plainLanding(BlockGetter level, Vec3 feet, double eyeHeight, Vec3 look, double range) {
+        Vec3 eye = feet.add(0.0, eyeHeight, 0.0);
+        BlockPos best = null;
+        for (int n = 1; n <= range; n++) {
+            BlockPos at = BlockPos.containing(eye.add(look.scale(n)));
+            if (!openTo(level, eye, at)) break;
+            if (openTo(level, eye, at.below())) {
+                best = at.below();
+            } else if (!stopsPlain(level, at.above())) {
+                best = at;
+            }
+        }
+        // In his own column, from his feet to his eye, it moves nobody.
+        if (best == null || best.getX() == Mth.floor(feet.x) && best.getZ() == Mth.floor(feet.z)
+                && best.getY() >= Mth.floor(feet.y) && best.getY() <= Mth.floor(eye.y)) {
+            return null;
+        }
+        return Vec3.atBottomCenterOf(best);
+    }
+
+    private static boolean openTo(BlockGetter level, Vec3 eye, BlockPos at) {
+        // The cell over a wall or fence is half full: the server counts it as taken.
+        return !stopsPlain(level, at) && !reachesUp(level, at.below()) && level.clip(new PlainSight(eye, Vec3.atCenterOf(at))).getType() == HitResult.Type.MISS;
+    }
+
+    /** A block the plain teleport does not enter: one with a collision box, carpets and ladders aside, or a torch. */
+    private static boolean stopsPlain(BlockGetter level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        return s.getBlock() instanceof BaseTorchBlock || !letsThrough(s) && !s.getCollisionShape(level, pos).isEmpty();
+    }
+
+    private static boolean reachesUp(BlockGetter level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) > 1.0;
+    }
+
+    private static boolean letsThrough(BlockState s) {
+        return s.getBlock() instanceof CarpetBlock || s.getBlock() instanceof LadderBlock;
+    }
+
+    /** The plain teleport's line of sight: Minecraft's block clip, seeing past carpets and ladders. */
+    private static final class PlainSight extends ClipContext {
+        PlainSight(Vec3 from, Vec3 to) {
+            super(from, to, Block.COLLIDER, Fluid.NONE, CollisionContext.empty());
+        }
+
+        @Override
+        public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
+            return letsThrough(state) ? Shapes.empty() : super.getBlockShape(state, level, pos);
+        }
+    }
+
+    /**
+     * Where a Wither Impact's dash of {@code range} along {@code player}'s look would land, or null when the player cannot move.
      *
      * <p>Measured on Hypixel: it lands you on a block (block center in x and z, whole y, as the planner predicts for
      * an AOTV hop, block + 1.0), travels along the look vector, and never lifts you (looking down moves you with no

@@ -55,7 +55,7 @@ public abstract class ClearNode {
         if (client.player == null) {
             return false;
         }
-        if (client.player.getLastSentInput().shift() != sneak) {
+        if (client.player.getLastSentInput().shift() != sneak && !(sneak && ClearExecutor.goesUnheard(this, playerPos))) {
             return false; // wait until the server has seen the sneak state
         }
         if (!ClearExecutor.holdingAny(items) && !ClearExecutor.swapById(items)) {
@@ -109,19 +109,6 @@ public abstract class ClearNode {
             // The block top + 1.05, Hypixel's landing - and the sim's (SimAbilities.ETHERWARP_LANDING_OFFSET).
             return doTeleport(playerPos, items(), true, 1.05,
                     from -> TeleportUtils.getEtherPos(from, yaw, pitch, range()));
-        }
-    }
-
-    /** The reference {@code ClearAotvNode}: non-sneaking 12-block instant transmission. */
-    public static final class AotvNode extends ClearNode {
-        public AotvNode(Vec3 pos, float yaw, float pitch, int colour, List<Vec3> points) {
-            super(pos, yaw, pitch, colour, points);
-        }
-
-        @Override
-        public boolean execute(double[] playerPos) {
-            return doTeleport(playerPos, new String[]{"ASPECT_OF_THE_VOID"}, false, 1.0,
-                    from -> TeleportUtils.getTeleportPos(from, yaw, pitch, 12.0));
         }
     }
 

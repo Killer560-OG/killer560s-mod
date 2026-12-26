@@ -404,9 +404,14 @@ public final class PlayerStatsFeature {
 
     /** True while an etherwarp with {@code held} would fail for lack of mana (bar says so, or last figure minus spent is under the lore's cost, 50 if none). */
     public static boolean manaTooLowForAotv(net.minecraft.world.item.ItemStack held) {
+        return manaTooLowForAotv(held, true);
+    }
+
+    /** {@link #manaTooLowForAotv(net.minecraft.world.item.ItemStack)}, or for its plain teleport ({@code sneak} false). */
+    public static boolean manaTooLowForAotv(net.minecraft.world.item.ItemStack held, boolean sneak) {
         if (manaShortNow()) return true;
         if (manaSeen < 0) return false;
-        long cost = abilityCost(held, true);
+        long cost = abilityCost(held, sneak);
         return manaNow() - spent() < (cost > 0 ? cost : AOTV_MANA);
     }
 

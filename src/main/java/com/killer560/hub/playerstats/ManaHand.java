@@ -43,13 +43,13 @@ public final class ManaHand {
     }
 
     /**
-     * Asked in the tick a warp with the item in hand would go. @return true while it waits for mana; on false the warp item
+     * Asked in the tick a warp with the item in hand would go. @param sneak false for a plain teleport, which costs less. @return true while it waits for mana; on false the warp item
      * is in hand (put back this tick if the sword was) and its use may follow, in vanilla's order: slot, then use.
      */
-    public static boolean waits(Minecraft client, LocalPlayer player) {
+    public static boolean waits(Minecraft client, LocalPlayer player, boolean sneak) {
         Inventory inv = player.getInventory();
         boolean held = holds(player);
-        boolean wait = PlayerStatsFeature.manaTooLowForAotv(held ? inv.getItem(warpSlot) : player.getMainHandItem());
+        boolean wait = PlayerStatsFeature.manaTooLowForAotv(held ? inv.getItem(warpSlot) : player.getMainHandItem(), sneak);
         askedTick = ActionGate.currentTick();
         if (wait == held) {
             return wait;

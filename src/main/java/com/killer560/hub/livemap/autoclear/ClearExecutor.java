@@ -2304,6 +2304,11 @@ public final class ClearExecutor {
     public static boolean shouldForceSneak() {
         sneakMixinApplied = true;
         boolean real = forceSneakNow();
+        if (real && nextGoesPlain()) {
+            // The sneak goes up for one use; the pause behind it is kept sneaking as if it had stayed down.
+            realSneakTick = sneakForcedTick = clientTicks;
+            return false;
+        }
         if (real) {
             realSneakTick = clientTicks;
         }
@@ -2971,6 +2976,7 @@ public final class ClearExecutor {
                 }
                 serverCorrections++;
                 Vec3 want = confirmed < issued.size() ? issued.get(confirmed) : null;
+                plainMissed(want);
                 int late = hopRefused() ? 0 : Math.max(0, sentHops() - confirmed - arrived);
                 int hop = hopSends.size() - sentHops() + confirmed;
                 if (hop >= 0 && hop < hopSends.size()) {   // how long the ones behind it are waited for
@@ -3030,7 +3036,7 @@ public final class ClearExecutor {
             if (inFlight && stats && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(held)) {
                 LOGGER.info("[Path] warp {} was not paid for (mana)", confirmed + 1);
                 cachedRun = null;   // the trip holds
-            } else if (inFlight && !noMana && lastGood != null) {
+            } else if (inFlight && !noMana && lastGood != null && !plainMissed(issued.get(confirmed))) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
             offPath(inFlight ? "warp " + (confirmed + 1) + " never landed" + (refused ? " (the server refused it)" : "")
@@ -3444,6 +3450,137 @@ public final class ClearExecutor {
         return pendingInteract != null || (current != null && !current.isEmpty());
     }
 
+    /** The last hop {@link #plainLook} judged: where from, its block, the warp behind it, when; then the look found (null:
+     *  none) and that warp aimed again from the plain landing. */
+    private static Vec3 plainFrom;
+    private static BlockPos plainBlock;
+    private static ClearNode plainNext;
+    private static long plainAsked;
+    private static float[] plainAim;
+    private static ClearNode plainAfter;
+    /** The client tick a hop last went without sneak, and until when none does (one missed its landing). */
+    private static long plainTick = Long.MIN_VALUE;
+    private static long plainPausedUntil = Long.MIN_VALUE;
+    private static final int PLAIN_PAUSE_TICKS = 200;
+    private static int plainHops;
+
+    /** Hops sent as a plain teleport - read by the testkit. */
+    public static int plainHops() {
+        return plainHops;
+    }
+
+    /**
+     * The look that takes the hop from {@code feet} onto {@code block} without sneak, in the same tick for a quarter of the
+     * mana ({@link PlainHop}), or null when it stays an etherwarp: no such look, a burst takes it in one tick with the rest,
+     * the use may pair with a block click, or a warp behind it ({@code next}: its place in the queue) would wait on the sneak
+     * pressed again.
+     */
+    private static float[] plainLook(Vec3 feet, BlockPos block, int next) {
+        Minecraft client = Minecraft.getInstance();
+        if (block == null || client.player == null || client.level == null || eatenHop != null || clientTicks < plainPausedUntil
+                || burstAhead(next)) {
+            return null;
+        }
+        List<ClearNode> left = nodes;
+        ClearNode after = left == null || left.size() <= next ? null : left.get(next);
+        if (plainFrom == null || clientTicks - plainAsked > 5 || after != plainNext || !block.equals(plainBlock)
+                || Math.abs(feet.x - plainFrom.x) > 1.0e-3 || Math.abs(feet.z - plainFrom.z) > 1.0e-3
+                || Math.abs(feet.y - plainFrom.y) > 0.06) {
+            plainFrom = feet;
+            plainBlock = block;
+            plainNext = after;
+            plainAsked = clientTicks;
+            plainAim = PlainHop.look(client.level, feet, block);
+            plainAfter = plainAim == null || after == null ? null
+                    : aimedFrom(client, after, Vec3.atBottomCenterOf(block.above()));
+            if (after != null && (plainAfter == null || left.size() > next + 1 && !goesFresh(client, left.get(next + 1)))) {
+                plainAim = null;
+            }
+        }
+        return plainAim == null || com.killer560.hub.util.RightClick.mayPairFrom(client.player, feet, plainAim[0], plainAim[1])
+                ? null : plainAim;
+    }
+
+    /** Multi Warps sends the hops ahead in one tick, or waits for the sneak to age for it ({@link #chainInOneTick}). */
+    private static boolean burstAhead(int next) {
+        var zc = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance();
+        if (!zc.multiWarpsFor(hopSource()) || com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax() < 2
+                || com.killer560.hub.blink.BlinkCharge.banked() == 0) {
+            return false;
+        }
+        int hops = (nodes == null ? 0 : etherHopsAhead(BURST_MIN_HOPS)) + 1 - next;
+        return hops >= (sneakSentAt < 0 || clientTicks + 1 - sneakSentAt < SNEAK_HEARD_TICKS ? BURST_MIN_HOPS : 2);
+    }
+
+    /** The block an etherwarp hop is planned onto; null when its builder named none. */
+    private static BlockPos blockOf(ClearNode hop) {
+        return hop.points.size() > 1 ? BlockPos.containing(hop.points.get(1)) : null;
+    }
+
+    /** Warp {@code hop} from {@code feet} instead, along a look that lands from the standing and the crouched eye; or null. */
+    private static ClearNode aimedFrom(Minecraft client, ClearNode hop, Vec3 feet) {
+        if (hop.getClass() != ClearNode.EtherNode.class || blockOf(hop) == null) {
+            return null;
+        }
+        Vec3 eye = new Vec3(feet.x, feet.y + TeleportUtils.eyeHeight(true), feet.z);
+        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, blockOf(hop), hopRange() + 1.0);
+        float[] both = rot == null ? null : com.killer560.hub.util.RightClick.aimForBothEyes(client, client.player, feet, feet,
+                blockOf(hop), hopRange(), rot.yaw(), rot.pitch());
+        return both == null ? null : new ClearNode.EtherNode(feet, both[0], both[1], hop.colour, List.of(eye, hop.points.get(1)));
+    }
+
+    /** Whether warp {@code hop} goes though the sneak is two ticks old ({@link #doInteract}'s far standing-eye wait). */
+    private static boolean goesFresh(Minecraft client, ClearNode hop) {
+        return hop.getClass() == ClearNode.EtherNode.class && blockOf(hop) != null
+                && (standingMissBlocks(hop.pos, hop.yaw, hop.pitch, blockOf(hop)) <= 3.0
+                || com.killer560.hub.util.RightClick.aimForBothEyes(client, client.player, hop.pos, hop.pos, blockOf(hop),
+                        hopRange(), hop.yaw, hop.pitch) != null);
+    }
+
+    /** Whether {@code hop} is queued before the server hears the sneak: it goes without one, or the hop before it just did. */
+    static boolean goesUnheard(ClearNode hop, double[] at) {
+        return plainTick == clientTicks || hop.getClass() == ClearNode.EtherNode.class && nodes != null
+                && plainLook(new Vec3(at[0], at[1], at[2]), blockOf(hop), nodes.indexOf(hop) + 1) != null;
+    }
+
+    /** Whether the next use of this path goes without sneak, so this tick's input lets it go. */
+    private static boolean nextGoesPlain() {
+        if (pendingInteract != null) {
+            return pendingBlock != null && pendingFrom != null && activeNode != null
+                    && activeNode.getClass() == ClearNode.EtherNode.class && plainLook(pendingFrom, pendingBlock, 0) != null;
+        }
+        List<ClearNode> left = nodes;
+        return left != null && !left.isEmpty() && position != null && left.get(0).getClass() == ClearNode.EtherNode.class
+                && left.get(0).inside(position)
+                && plainLook(new Vec3(position[0], position[1], position[2]), blockOf(left.get(0)), 1) != null;
+    }
+
+    /** A hop left without sneak: its landing is the block's whole height, 0.05 under an etherwarp's, and the warp behind it goes from there. */
+    private static void plainSent() {
+        plainHops++;
+        plainTick = clientTicks;
+        int last = issued.size() - 1;
+        if (last >= 0) {
+            Vec3 land = issued.get(last);
+            issued.set(last, new Vec3(land.x, Math.floor(land.y), land.z));
+        }
+        if (position != null) {
+            position[1] = Math.floor(position[1]);
+        }
+        if (plainAfter != null && nodes != null && !nodes.isEmpty() && nodes.get(0) == plainNext) {
+            nodes.set(0, plainAfter);
+        }
+    }
+
+    /** Whether this landing is a plain teleport's (whole in y); then none goes for a while: it missed. */
+    private static boolean plainMissed(Vec3 landing) {
+        if (landing == null || landing.y != Math.floor(landing.y)) {
+            return false;
+        }
+        plainPausedUntil = clientTicks + PLAIN_PAUSE_TICKS;
+        return true;
+    }
+
     private static long sneakHeldSince;
     private static boolean sneakHeldWarned;
 
@@ -3497,7 +3634,11 @@ public final class ClearExecutor {
         // inventory, a click) releases every key, and the player_input saying so leaves before a hop sent late in that
         // tick: the server took the use as an Instant Transmission and nothing landed (62-argrim-1122-same-plan-openclick,
         // openclick-nolanding-1125). The sneak is pressed again and the hop goes once the server has heard it.
-        if (pendingBlock != null && !player.getLastSentInput().shift()) {
+        Vec3 plainFeet = pendingBlock == null || pendingFrom == null || player.getLastSentInput().shift() || activeNode == null
+                || activeNode.getClass() != ClearNode.EtherNode.class ? null
+                : confirmed == issued.size() - 1 ? com.killer560.hub.util.RightClick.heardFeet(player) : pendingFrom;
+        float[] plain = plainFeet == null ? null : plainLook(plainFeet, pendingBlock, 0);
+        if (pendingBlock != null && plain == null && !player.getLastSentInput().shift()) {
             // No stop and no skip, but a hold past 5 s says what holds it (blazechest-1202: an open chest window held one 828 s).
             long heldNow = System.currentTimeMillis();
             hopsHeld++;
@@ -3521,7 +3662,7 @@ public final class ClearExecutor {
         if (pendingBlock != null && pendingFrom != null && confirmed == issued.size() - 1) {
             Vec3 heard = com.killer560.hub.util.RightClick.heardFeet(player);
             double off = heard.distanceTo(pendingFrom);
-            if (off > 0.01) {
+            if (off > 0.01 && plain == null) {
                 Vec3 eye = new Vec3(heard.x, heard.y + TeleportUtils.eyeHeight(true), heard.z);
                 TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
                 if (rot == null) {
@@ -3547,7 +3688,7 @@ public final class ClearExecutor {
         }
         // A hop that waited a tick is aimed again from where he stands when it goes: it is planned from a landing 1.05 up
         // and he rests 0.05 lower a few ticks later (Auto Routes' reaimIfMoved does the same).
-        if (pendingHeldTicks > 0 && pendingBlock != null && pendingFrom != null) {
+        if (pendingHeldTicks > 0 && pendingBlock != null && pendingFrom != null && plain == null) {
             Vec3 at = player.position();
             // Only once he is ON the planned spot (resting a little off it). Further off he has not landed client-side
             // yet - a hop goes on from the prediction while the last one is in flight - and the server already has him
@@ -3581,6 +3722,11 @@ public final class ClearExecutor {
                 }
             }
         }
+        // The block an etherwarp must land on; none for a use without sneak, whose look holds from either eye already.
+        BlockPos ether = plain == null ? pendingBlock : null;
+        if (plain != null) {
+            interact = plain;
+        }
         // Same direction as the target, expressed relative to the running (unwrapped) yaw.
         float yaw0 = player.getYRot() + Mth.wrapDegrees(interact[0] - player.getYRot());
         float pitch0 = Mth.clamp(interact[1], -90f, 90f);
@@ -3593,8 +3739,8 @@ public final class ClearExecutor {
         // could pair the use and it would be dropped: aim at the same block along a look whose rays agree. The turn to it
         // below costs the one tick (killer560, 2026-10-15: "nothing that flags or breaks"); rays that agree cost nothing.
         Vec3 aimFeet = serverFeet != null ? serverFeet : player.position();
-        float[] reaim = pendingBlock == null ? null : com.killer560.hub.util.RightClick.reaimIfUnpairable(client, player,
-                serverFeet, new Vec3(aimFeet.x, aimFeet.y + TeleportUtils.eyeHeight(true), aimFeet.z), pendingBlock,
+        float[] reaim = ether == null ? null : com.killer560.hub.util.RightClick.reaimIfUnpairable(client, player,
+                serverFeet, new Vec3(aimFeet.x, aimFeet.y + TeleportUtils.eyeHeight(true), aimFeet.z), ether,
                 hopRange() + 1.0, yaw0, pitch0, "[Path] Warp");
         if (reaim != null) {
             interact = new float[]{Mth.wrapDegrees(reaim[0]), reaim[1]};
@@ -3609,8 +3755,8 @@ public final class ClearExecutor {
         // his 11-25 log, 15:32:40 warp 2 landed exactly one standing-eye block past its aim), but with no look for both eyes
         // that hop goes as planned: waiting there too made Auto Clear's trips after a kill a tick late (1124-sim-ac-presneak
         // 409 -> 437 room ticks) to save a miss about 1 in 100 such hops shows.
-        float[] both = pendingBlock == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2) ? null
-                : com.killer560.hub.util.RightClick.aimForBothEyes(client, player, serverFeet, aimFeet, pendingBlock,
+        float[] both = ether == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2) ? null
+                : com.killer560.hub.util.RightClick.aimForBothEyes(client, player, serverFeet, aimFeet, ether,
                         hopRange(), yaw1, pitch1);
         if (both == null && leavingTrapTick >= clientTicks - 3 && pendingHeldTicks == 0 && serverFeet == null
                 && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh()) {
@@ -3618,11 +3764,11 @@ public final class ClearExecutor {
         }
         // At sneak age 2 a standing-eye cast that lands far from the plan (his 12-04 Pit warp: 5 blocks past, a 24 block
         // correction) is worth the one tick; a near one still goes as planned (the 409 -> 437 cost above).
-        boolean farStanding = both == null && pendingBlock != null && standingMissBlocks(aimFeet, yaw1, pitch1, pendingBlock) > 3.0;
+        boolean farStanding = both == null && ether != null && standingMissBlocks(aimFeet, yaw1, pitch1, ether) > 3.0;
         // Fresh because his menu click stood him up: his next click would stand him up again before the sneak ages, so the
         // wait would starve the trip; the hop goes as planned.
         boolean menuRenewed = menuStoodTick >= clientTicks - 4;
-        if (both == null && pendingBlock != null && !menuRenewed
+        if (both == null && ether != null && !menuRenewed
                 && (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh() || farStanding)
                 && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
             waitReason = "the sneak reaching the server (no look lands on the block from both the standing and the crouched eye)";
@@ -3643,9 +3789,9 @@ public final class ClearExecutor {
         }
         final float yaw = com.killer560.hub.util.PlaceRotationGuard.steer(com.killer560.hub.util.PlaceRotationGuard.shortWay(yaw1));
         final float pitch = pitch1;
-        // A block click went too few ticks ago for Hypixel to take a warp after it: the hop waits, as Auto Routes' click-gap
+        // A block click with the item this warp uses went too few ticks ago for Hypixel to take a warp after it: the hop waits, as Auto Routes' click-gap
         // hold does (mana first: that wait has its own reason).
-        if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaHand.waits(client, player)
+        if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaHand.waits(client, player, plain == null)
                 || manaDoubt && confirmed < sentHops()) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;
@@ -3725,6 +3871,10 @@ public final class ClearExecutor {
             com.killer560.hub.util.RightClick.sendFrom(serverFeet, () -> sendHop(client, player, yaw, pitch));
         } finally {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
+        }
+        if (plain != null) {
+            LOGGER.info("[Path] Warp: plain teleport onto {}, no sneak (yaw {} pitch {})", pendingBlock.toShortString(), yaw, pitch);
+            plainSent();
         }
         if (com.killer560.hub.util.RightClick.barePairedUses() > eatenBefore && !issued.isEmpty()) {
             eatenHop = new float[]{Mth.wrapDegrees(yaw), pitch};

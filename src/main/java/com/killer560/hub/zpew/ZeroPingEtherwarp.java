@@ -72,7 +72,7 @@ public final class ZeroPingEtherwarp {
     /** {@code seq}: the use's block sequence, which the server acks. {@code feet}: where the server had him when it went out.
      *  {@code camera}: Zero Ping Etherwarp draws from it. A prediction without it is kept only so Multi Warps can cast its
      *  extra warps from the landing before (Zero Ping Etherwarp off, or not working for that source). */
-    private record Prediction(int seq, long sentMs, long sentTick, Vec3 feet, Vec3 landing, float yaw, float pitch,
+    private record Prediction(int seq, long sentMs, long sentTick, Vec3 feet, Vec3 landing, boolean plain, float yaw, float pitch,
                               ZpewSource source, boolean camera, double range, Vec3 standing) {
     }
 
@@ -240,8 +240,9 @@ public final class ZeroPingEtherwarp {
                     : "Zero Ping Etherwarp is off");
             return;
         }
-        boolean sneaking = player.getLastSentInput().shift();
-        if (!sneaking) {
+        // A trip's own short hop goes without sneak on purpose: the warp behind it is cast from its landing.
+        boolean plain = !player.getLastSentInput().shift();
+        if (plain && source.group() == ZpewSource.Group.MANUAL) {
             LOGGER.info("[ZPEW] etherwarp item used without the server having sneak (Instant Transmission) - not predicted");
             return;
         }
@@ -259,19 +260,18 @@ public final class ZeroPingEtherwarp {
         Vec3 from = chained ? last.landing() : player.position();
         float yaw = McPackets.useItemYRot(use);
         float pitch = Mth.clamp(McPackets.useItemXRot(use), -90f, 90f);
-        TeleportUtils.RaycastResult shot = cast(from, TeleportUtils.eyeHeight(true), yaw, pitch, range);
-        if (shot == null) {
+        Vec3 landing = landingFrom(from, plain ? STANDING_EYE : TeleportUtils.eyeHeight(true), yaw, pitch, range, plain);
+        if (landing == null) {
             noLanding++;
             LOGGER.info(String.format(Locale.ROOT, "[ZPEW] use from %s%s yaw %.2f pitch %.2f range %.0f: no landing - not predicted",
                     fmt(from), chained ? " (chained)" : "", Mth.wrapDegrees(yaw), pitch, range));
             return;
         }
-        Vec3 landing = landingOn(shot.pos());
         // A sneak sent the tick before (or this tick): the server may still cast from the standing eye (STANDING_EYE).
         Vec3 standing = null;
-        if (!chained && sneakFresh()) {
-            TeleportUtils.RaycastResult up = cast(from, STANDING_EYE, yaw, pitch, range);
-            standing = up == null || up.pos().equals(shot.pos()) ? null : landingOn(up.pos());
+        if (!plain && !chained && sneakFresh()) {
+            standing = landingFrom(from, STANDING_EYE, yaw, pitch, range, false);
+            standing = landing.equals(standing) ? null : standing;
         }
         int seq = McPackets.useItemSequence(use);
         if (seq <= acked) {
@@ -279,7 +279,7 @@ public final class ZeroPingEtherwarp {
         }
         int depth;
         synchronized (PENDING) {
-            PENDING.addLast(new Prediction(seq, System.currentTimeMillis(), clientTick, player.position(), landing, yaw, pitch,
+            PENDING.addLast(new Prediction(seq, System.currentTimeMillis(), clientTick, player.position(), landing, plain, yaw, pitch,
                     source, camera, range, standing));
             depth = PENDING.size();
         }
@@ -288,9 +288,9 @@ public final class ZeroPingEtherwarp {
             PREDICTED[source.ordinal()]++;
         }
         maxChained = Math.max(maxChained, depth);
-        LOGGER.info(String.format(Locale.ROOT, "[ZPEW] predicted #%d (%s%s): from %s%s yaw %.2f pitch %.2f -> block %s, land %s "
+        LOGGER.info(String.format(Locale.ROOT, "[ZPEW] predicted #%d (%s%s): from %s%s yaw %.2f pitch %.2f -> %s, land %s "
                         + "(%.1f blocks)%s; %d pending, tick %d", predictions, source.label(), camera ? "" : ", no camera", fmt(from), chained ? " (chained)" : "",
-                Mth.wrapDegrees(yaw), pitch, shot.pos().toShortString(), fmt(landing), from.distanceTo(landing),
+                Mth.wrapDegrees(yaw), pitch, plain ? "plain teleport" : "etherwarp", fmt(landing), from.distanceTo(landing),
                 standing == null ? "" : ", standing eye " + fmt(standing), depth, clientTick));
     }
 
@@ -494,19 +494,28 @@ public final class ZeroPingEtherwarp {
         PENDING.clear();
         Vec3 from = at;
         for (Prediction p : rest) {
-            double eye = standing && p.sentTick() == tick ? STANDING_EYE : TeleportUtils.eyeHeight(true);
-            TeleportUtils.RaycastResult shot = cast(from, eye, p.yaw(), p.pitch(), p.range());
-            if (shot == null) {
+            double eye = p.plain() || standing && p.sentTick() == tick ? STANDING_EYE : TeleportUtils.eyeHeight(true);
+            Vec3 landing = landingFrom(from, eye, p.yaw(), p.pitch(), p.range(), p.plain());
+            if (landing == null) {
                 return String.format(Locale.ROOT, "; %d recast from %s, then %d dropped (no landing)", PENDING.size(),
                         fmt(at), rest.length - PENDING.size());
             }
-            Vec3 landing = landingOn(shot.pos());
-            PENDING.addLast(new Prediction(p.seq(), p.sentMs(), p.sentTick(), p.feet(), landing, p.yaw(), p.pitch(), p.source(),
+            PENDING.addLast(new Prediction(p.seq(), p.sentMs(), p.sentTick(), p.feet(), landing, p.plain(), p.yaw(), p.pitch(), p.source(),
                     p.camera(), p.range(), null));
             from = landing;
         }
         rebased += rest.length;
         return " (recast from " + fmt(at) + ", now ending at " + fmt(from) + ")";
+    }
+
+    /** Where a use from {@code feet} lands him: an etherwarp, or the plain teleport 49 blocks shorter; null for nowhere. */
+    private static Vec3 landingFrom(Vec3 feet, double eye, float yaw, float pitch, double range, boolean plain) {
+        if (plain) {
+            return com.killer560.hub.dungeon.DashModel.plainLanding(Minecraft.getInstance().level, feet, eye,
+                    TeleportUtils.getLook(yaw, pitch), range - 49.0);
+        }
+        TeleportUtils.RaycastResult shot = cast(feet, eye, yaw, pitch, range);
+        return shot == null ? null : landingOn(shot.pos());
     }
 
     /** The etherwarp from {@code feet} at {@code eye} along a look, or null when it lands nowhere. */

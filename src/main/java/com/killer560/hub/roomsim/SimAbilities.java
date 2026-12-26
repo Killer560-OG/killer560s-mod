@@ -410,16 +410,24 @@ public final class SimAbilities {
         return true;
     }
 
-    /** The plain right-click teleport: straight along your look, stopping at whatever is in the way (shares {@link #witherImpact}'s wall handling via {@link #dash}). */
+    /** The plain right-click teleport: straight along your look, stopping at whatever is in the way ({@code DashModel.plainLanding}, as measured). */
     private static boolean instantTransmission(ServerPlayer sp, ItemStack held) {
         double range = instantTransmissionRange(held);
-        Vec3 modeled = dashShortBlocks > 0.0 ? dashTarget(sp.level(), sp, range) : null;
+        Vec3 best = plainLanding(sp, range);
+        Vec3 modeled = dashShortBlocks > 0.0 ? best : null;
         if (modeled != null) {
             // Testkit replay of Hypixel cutting a teleport short with "There are blocks in the way!" (line first, then the position).
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
-            range = Math.max(1.0, modeled.distanceTo(sp.position()) - dashShortBlocks);
+            best = plainLanding(sp, Math.max(1.0, modeled.distanceTo(sp.position()) - dashShortBlocks));
         }
-        return dash(sp, range);
+        if (best != null) {
+            teleport(sp, best.x, best.y, best.z);
+        }
+        return best != null;
+    }
+
+    private static Vec3 plainLanding(ServerPlayer sp, double range) {
+        return com.killer560.hub.dungeon.DashModel.plainLanding(sp.level(), sp.position(), sp.getEyeHeight(), sp.getLookAngle(), range);
     }
 
     /** Testkit knobs (server thread reads them): every Instant Transmission goes this many blocks short, and this many

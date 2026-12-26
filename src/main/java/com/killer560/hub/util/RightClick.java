@@ -594,7 +594,7 @@ public final class RightClick {
     }
 
     /** Points inside the target block's faces a re-aimed etherwarp may aim at: a 5x5 grid on the top, 3x3 on each side. */
-    private static final double[][] REAIM_POINTS = reaimPoints();
+    public static final double[][] REAIM_POINTS = reaimPoints();
 
     private static double[][] reaimPoints() {
         java.util.List<double[]> out = new java.util.ArrayList<>();

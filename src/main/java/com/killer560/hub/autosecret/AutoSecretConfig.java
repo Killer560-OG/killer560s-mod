@@ -14,6 +14,9 @@ import java.nio.file.Path;
 public final class AutoSecretConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-autosecret.json");
+    /** The old files Blood Rush is taken over from. Static paths, so a card's Reset loads without them (gui/CardReset). */
+    private static final Path OLD_MAP_PATH = ModPaths.config("killer560smod-livemap.json");
+    private static final Path OLD_CLEAR_PATH = ModPaths.config("killer560smod-autoclear.json");
 
     public static final int MIN_PUZZLE_WAIT_S = 0;
     public static final int MAX_PUZZLE_WAIT_S = 120;
@@ -242,8 +245,8 @@ public final class AutoSecretConfig {
      * from here. A file that has "bloodRush" never comes here.
      */
     private static BloodRush migratedBloodRush(JsonObject o) {
-        JsonObject map = ConfigJson.read(ModPaths.config("killer560smod-livemap.json"));
-        JsonObject clear = ConfigJson.read(ModPaths.config("killer560smod-autoclear.json"));
+        JsonObject map = ConfigJson.read(OLD_MAP_PATH);
+        JsonObject clear = ConfigJson.read(OLD_CLEAR_PATH);
         if ((map != null && ConfigJson.getBool(map, "bloodRushEnabled", false))
                 || (clear != null && ConfigJson.getBool(clear, "doorOnly", false))) {
             return BloodRush.DOOR;

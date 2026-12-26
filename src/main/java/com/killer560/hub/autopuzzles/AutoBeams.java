@@ -1259,13 +1259,13 @@ public final class AutoBeams {
     }
 
     /** Where an Instant Transmission used at {@code yaw}/{@code pitch} from feet {@code feet} lands his feet - the measured
-     *  model the sim and Auto Clear share ({@code SimAbilities.dashTarget}) - or null when it goes nowhere. */
+     *  model the sim and the trips share ({@code DashModel.plainLanding}) - or null when it goes nowhere. */
     private static Vec3 dashLanding(Minecraft client, LocalPlayer player, Vec3 feet, float yaw, float pitch) {
         float y = yaw * net.minecraft.util.Mth.DEG_TO_RAD;
         float x = net.minecraft.util.Mth.clamp(pitch, -90f, 90f) * net.minecraft.util.Mth.DEG_TO_RAD;
         float cp = net.minecraft.util.Mth.cos(x);
         Vec3 look = new Vec3(-net.minecraft.util.Mth.sin(y) * cp, -net.minecraft.util.Mth.sin(x), net.minecraft.util.Mth.cos(y) * cp);
-        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet, look, transmissionRange(player));
+        Vec3 land = com.killer560.hub.dungeon.DashModel.plainLanding(client.level, feet, player.getEyeHeight(), look, transmissionRange(player));
         return land == null || land.distanceToSqr(feet) < 1.0 ? null : land;
     }
 
