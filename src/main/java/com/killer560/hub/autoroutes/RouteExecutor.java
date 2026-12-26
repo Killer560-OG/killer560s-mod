@@ -1377,6 +1377,7 @@ public final class RouteExecutor {
         if (packets == positionPacketsHandled) {
             return;
         }
+        int arrived = packets - positionPacketsHandled;
         positionPacketsHandled = packets;
         if (ServerCorrections.lastMoveDistance() < ServerCorrections.MIN_MOVE_BLOCKS) {
             LOGGER.debug("[AutoRoutes] position packet moved {} (< {}) - rotation-only, not a correction",
@@ -1399,6 +1400,7 @@ public final class RouteExecutor {
         if (!chainRefire.isEmpty()) {
             LOGGER.info("[AutoRoutes] position packet after a broken chain (moved {}) - a warp sent before the break",
                     String.format(Locale.US, "%.2f", ServerCorrections.lastMoveDistance()));
+            lateLanding(player.position(), arrived);
             return; // refireLost goes on from where it put him
         }
         if (chainHeld() && node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0
@@ -8900,6 +8902,8 @@ public final class RouteExecutor {
         chainHoldFrom = execTicks;
         chainHoldLag = com.killer560.hub.util.ServerLag.mark();
         chainHoldSeq = com.killer560.hub.util.RightClick.lastUseSequence();
+        lateLanded = null;
+        lateWarps.clear();
         RouteNode node = activeNode;
         List<RouteNode> fired = new ArrayList<>(firedInRun);
         int from = fired.indexOf(lost.node());
@@ -8924,6 +8928,35 @@ public final class RouteExecutor {
         }
     }
 
+    /** The warps of a chain given up on by the time limit, oldest first: a ping that just jumped answers them after all. */
+    private static final java.util.ArrayDeque<InFlight> lateWarps = new java.util.ArrayDeque<>();
+    /** The node the chain goes on from after the newest of them that landed, or null: none did. */
+    private static RouteNode lateLanded;
+
+    /** A landing after the break: it and the warps before it are done, each with a packet of its own. One that is nobody's
+     *  was cast from a spot a refused warp left him on, and so is every one behind it. */
+    private static void lateLanding(Vec3 pos, int arrived) {
+        int idx = 0;
+        for (InFlight f : lateWarps) {
+            if (++idx > arrived) {
+                break;
+            }
+            if (onTile(pos, f.landing())) {
+                WarpPace.noteLandingTicks((int) warpAge(f));
+                while (idx-- > 0) {
+                    lateWarps.pollFirst();
+                }
+                InFlight next = lateWarps.peekFirst();
+                int i = chainRefire.indexOf(f.node());
+                lateLanded = next != null ? next.node() : i >= 0 && i + 1 < chainRefire.size() ? chainRefire.get(i + 1) : f.node();
+                LOGGER.info("[AutoRoutes] {}'s landing came after all ({} tick(s) after its use) - it does not go again",
+                        nodeTag(f.node()), warpAge(f));
+                return;
+            }
+        }
+        lateWarps.clear();
+    }
+
     /** The block a fired node's last warp was to land on. */
     private static BlockPos warpsOnto(RouteNode node) {
         List<RouteNode.PathHop> hs = hops(node);
@@ -8941,16 +8974,17 @@ public final class RouteExecutor {
             letGoAfterCorrection(client, player); // its use went from a spot he never reached
         }
         liveHops = null;
-        int at = 0;
-        for (int i = 0; i < chainRefire.size(); i++) {
+        int from = lateLanded == null ? 0 : Math.max(0, chainRefire.indexOf(lateLanded));
+        int at = from;
+        for (int i = from; i < chainRefire.size(); i++) {
             RouteNode n = chainRefire.get(i);
-            Vec3 from = RouteCoords.toReal(frame, n.relativePos());
+            Vec3 spot = RouteCoords.toReal(frame, n.relativePos());
             if (route.isPathSource(n) && n.pathHops != null && !n.pathHops.isEmpty()) {
                 RouteNode.PathHop h = hops(n).get(nearestHopOrigin(player, n));
-                from = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
+                spot = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
             }
             // On it, not near it; a node may stand a little beside where the warp before it lands.
-            if (onTile(player.position(), from)
+            if (onTile(player.position(), spot)
                     || i > 0 && landingBlock(player.position()).equals(warpsOnto(chainRefire.get(i - 1)))) {
                 at = i;
                 break;
@@ -9094,8 +9128,10 @@ public final class RouteExecutor {
         if (ran) {
             chainRefusedAt = execTicks;
         }
+        List<InFlight> late = ran ? List.of() : List.copyOf(inFlight);
         clearZeroPing("a warp in flight never landed");
         chainBroken(client, player, head);
+        lateWarps.addAll(late);
     }
 
     /** On the block of {@code landing}, not only near it; a slab or a carpet may put him a little higher or lower. */

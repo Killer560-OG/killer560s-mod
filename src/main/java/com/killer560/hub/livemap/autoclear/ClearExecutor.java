@@ -2191,6 +2191,10 @@ public final class ClearExecutor {
 
     /** The unanswered warps of a queue being dropped: their landings are ours, not corrections, for a couple of s. */
     private static void noteStrayWarps() {
+        if (hopRefused()) {
+            strayWarps = 0;   // the server has run them all: no landing is still to come, and the new plan waits for none
+            return;
+        }
         int unanswered = sentHops() - confirmed;
         if (unanswered > 0) {
             strayWarps = (strayDue() ? strayWarps : 0) + unanswered;
@@ -2962,7 +2966,7 @@ public final class ClearExecutor {
                 }
                 serverCorrections++;
                 Vec3 want = confirmed < issued.size() ? issued.get(confirmed) : null;
-                int late = Math.max(0, sentHops() - confirmed - arrived);
+                int late = hopRefused() ? 0 : Math.max(0, sentHops() - confirmed - arrived);
                 int hop = hopSends.size() - sentHops() + confirmed;
                 if (hop >= 0 && hop < hopSends.size()) {   // how long the ones behind it are waited for
                     WarpPace.noteLandingTicks((int) (clientTicks - hopSends.get(hop)));
