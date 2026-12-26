@@ -33,7 +33,8 @@ public final class SimPuzzleSolvedLine {
     private static void tick(Minecraft client) {
         if (client.level != level) {
             level = client.level;
-            said.clear();
+            // Left the tick it was solved: still complete until the new floor resets it, so it would be said there.
+            for (String room : ROOMS) if (SimPuzzles.isRoomComplete(room)) said.add(room);
         }
         if (client.player == null || !SimState.isActive()) return;
         var server = client.getSingleplayerServer();

@@ -344,7 +344,7 @@ public final class AutoPuzzlesFeature {
     }
 
     /** {@link #ownerOf} without building an Owner (called every tick). */
-    private static boolean isPuzzleRoom(String roomName) {
+    static boolean isPuzzleRoom(String roomName) {
         return roomName != null && switch (roomName) {
             case QUIZ_ROOM, WEIRDOS_ROOM, "Water Board", "Teleport Maze", "Boulder", "Tic Tac Toe", "Ice Fill", "Ice Path",
                  "Creeper Beams", "Higher Blaze", "Lower Blaze" -> true;

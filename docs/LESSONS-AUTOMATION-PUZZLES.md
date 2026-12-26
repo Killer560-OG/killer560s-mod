@@ -153,8 +153,32 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   `autopuzzles/WaterGates` re-reads the five cells (15,56,15..19) only when a block, section or block-event packet touched
   them (PuzzlePacketMixin), and `RewardChest`'s gated mode clicks the tick they read clear and again only on the locked
   line (`ChestWindows.lockedSince`) or an overdue answer.
+- **A reward chest is clicked and left.** On Hypixel the whole answer to a puzzle's reward chest is its lid, 3 to 6 ticks after the
+  click, with no window; no click in his recorder logs of December was lost, and two chests clicked two ticks apart both opened (8 of
+  8). With Auto Secret running `RewardChest` sends the end with the last chest's click (`AutoPuzzleActivity.endedPending`) and goes
+  back only for a chest that does not answer within `AutoPuzzleUtil.answerWindow`. A test of it needs lid-only chests
+  (`level.blockEvent(pos, block, 1, 1)`): the sim's own open a window.
+- **The first warp out goes two ticks after a puzzle's last click, never sooner.** Hypixel drops many warps sent one or two ticks after
+  a block click with the same item, so that gap is three; two ticks after a chest or skull clicked with ANOTHER item it took 261 of 262, and
+  one tick after is not known (`ClickGap.tooSoon`). `AutoPuzzleUtil.handForLastClick` takes an empty slot before that
+  click (only its click leaves no unpaired half, which costs the second warp a tick too), else the Dungeon Breaker, else the AOTV. The wait
+  carries the swap back to the AOTV, the sneak (`ClearExecutor.primeNextWarp`) and the turn to the warp's look, which an unpaired click needs
+  heard first (`RightClick.mustTurnFirst`). Never click with the dungeon map in hand: that opens the SkyBlock menu.
+- **Tic Tac Toe's "PUZZLE SOLVED!" line comes about 62 ticks after his last move**: that move is made at seven marks
+  (`TicTacToeSolverFeature.isLastMove`) and the computer fills the ninth square by itself, with him rooms away. Filed under the room he
+  stood in, it named a wrong room 14 times out of 14, three of them puzzles still to do; `AutoPuzzleActivity.solvedRoom` reads the
+  room out of the line.
+- **Higher/Lower's secret chest does not exist until the last blaze is dead**: on Hypixel it comes 6 to 11 ticks after the last shot, he is
+  there 4 to 11 ticks after it. `AutoBlaze.aimAtChest` turns the body to the box the chest will fill before it is there, so the click goes
+  the tick it appears; the way there is searched while the bow cools down for the last volley (`ClearExecutor.planAhead`), and the trip is
+  over on its confirmed landing (`etherPathArrive`, `finishArrivalEarly`) instead of after the ~9-tick settle. The sim's Blaze chest stands
+  from the start: a test of this has to take it away until the last kill (1223-exit-higherblaze, -lowerblaze).
 
 ## Per puzzle
+
+- **Blaze: the ten blazes come in over 4 to 9 ticks after he enters**, and the solver read the room every fifth tick: about 3 ticks lost per
+  room. `BlazeSolverFeature.scanNow` reads it at Auto Blaze's own START every tick until the list is settled (for `LOOK_TICKS` at most in a
+  room that shows none), after the guard's own look at the list, so an old list still never starts a room.
 
 - **A shot that kills at once is no refused shot** (blaze-deadshot-1225). The arrow is added and removed in one tick, so a look at
   the world each tick never saw it: 16 of 16 "shot made no arrow" verdicts in the recordings were shots the server had answered,

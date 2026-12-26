@@ -61,6 +61,7 @@ final class AutoIcePath {
         GUARD.levelChanged();
         CAMERA.drop();
         reset(client);
+        CHEST.levelChanged();
     }
 
     /** One INFO line per change of state, so a per-tick decline is one line, not twenty a second. */
@@ -120,7 +121,8 @@ final class AutoIcePath {
             say("waiting: solver data predates this world");
             return;
         }
-        if (CHEST.isActive()) {
+        if (CHEST.isActive() || CHEST.isOwed()) {
+            CHEST.start();
             CHEST.tick(client);
             return;
         }

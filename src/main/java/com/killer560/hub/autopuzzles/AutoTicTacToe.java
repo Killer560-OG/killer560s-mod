@@ -95,6 +95,10 @@ public final class AutoTicTacToe {
     /** One attempt per room visit, so a board that reads as finished for many ticks queues a single walk. */
     /** {@link AutoPuzzleActivity#ended} has gone for this visit's finished game. */
     private static boolean endedSent = false;
+    /** The square of his last move while the end sent with its click is unanswered (the server takes the button away), else null. */
+    private static BlockPos lastMove = null;
+    /** The end went with his last move's click on this floor: a later visit that finds the game over ends at once. */
+    private static boolean endedOnClick = false;
 
     /** LEVER: the lever that shuts the chest away. DOOR: it is down and its door still in the way, he plays on meanwhile. */
     private enum ChestStage { NONE, LEVER, DOOR, WALK_TO_CHEST, AURA, WALK_BACK, DONE }
@@ -123,6 +127,15 @@ public final class AutoTicTacToe {
         GUARD.levelChanged();
         reset();
         chestDoneThisFloor = false;
+        lastMove = null;
+        endedOnClick = false;
+    }
+
+    /** The server took his last move: its button is gone. */
+    private static boolean lastMoveTaken() {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        return level != null && lastMove != null
+                && !(level.getBlockState(lastMove).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock);
     }
 
     static void tick(Minecraft client, String roomName) {
@@ -229,7 +242,14 @@ public final class AutoTicTacToe {
             stopApproach(client, "the Interactive Map is moving him");
             return; // walking (room spot, or our own chest trip's ClearExecutor leg)
         }
-        if (gameOver && totalPlaced > 0 && !endedSent && chestStage != ChestStage.DOOR && !WARP.isActive() && !approaching) {
+        if (lastMove != null) {
+            if (!lastMoveTaken() && AutoPuzzleActivity.endPending()) {
+                return; // the end is sent: nothing more goes out here until the answer, or until the end is taken back
+            }
+            endedSent = endedSent && lastMoveTaken();
+            lastMove = null;
+        }
+        if (gameOver && (totalPlaced > 0 || endedOnClick) && !endedSent && chestStage != ChestStage.DOOR && !WARP.isActive() && !approaching) {
             // The game is over and nothing of ours is left (the secret trip is over - its stages return above): Auto Secret and Autopilot carry on now, not 40 ticks later.
             endedSent = true;
             CAMERA.release(client.player);
@@ -317,6 +337,9 @@ public final class AutoTicTacToe {
         attempts++;
         lastClickMs = now;
         lastClickedPos = best;
+        // The computer fills the ninth square with nobody there, so his last move's click is the last thing here. A retry waits for the board.
+        boolean last = AutoPuzzleUtil.tripFollows() && !retry && !endedOnClick && TicTacToeSolverFeature.isLastMove() && !WARP.isActive()
+                && (chestDoneThisFloor || !cfg.isTicTacToeAuraChestEnabled()) && AutoPuzzleUtil.handForLastClick(client, player);
         if (!AutoPuzzleUtil.interactBlock(client, best)) {
             LOGGER.warn("[AutoPuzzles] TicTacToe: no clickable shape at {} (state={})", best, client.level.getBlockState(best));
             attempts = MAX_ATTEMPTS;
@@ -340,6 +363,12 @@ public final class AutoTicTacToe {
         }
         if (!WARP.isActive()) {
             CAMERA.release(player); // a body readied for this click under the camera goes back under his view
+        }
+        if (last) {
+            lastMove = best;
+            endedSent = true;
+            endedOnClick = true;
+            AutoPuzzleActivity.endedPending(AutoTicTacToe::lastMoveTaken, AutoPuzzleUtil.answerWindow());
         }
     }
 

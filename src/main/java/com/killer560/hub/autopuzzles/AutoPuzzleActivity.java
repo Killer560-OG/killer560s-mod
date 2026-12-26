@@ -163,11 +163,24 @@ public final class AutoPuzzleActivity {
      * bounded - another player's chat line cannot be read as it (chat lines start with their sender).
      */
     private static final java.util.regex.Pattern SOLVED = java.util.regex.Pattern.compile(
-            "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$");
+            "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) ([^!]{1,80})! Good job!$");
     /** Rooms whose puzzle Hypixel said HE solved, this world, with the client tick it said so. */
     private static final java.util.Map<String, Integer> solvedRooms = new java.util.HashMap<>();
 
-    /** ChatObserver listener (registered by AutoPuzzlesFeature): files the line under the room he stands in. */
+    /**
+     * The room a solved line is about. Its own words name it ("tied Tic Tac Toe", "wasn't fooled by Baxter"): Tic Tac Toe's comes three
+     * seconds after his last move, with him rooms away. One that names none: the room he just left on a sent last step, else his own.
+     */
+    private static String solvedRoom(String words) {
+        String named = words.startsWith("wasn't fooled by ") ? "Three Weirdos" : words.substring(words.indexOf(' ') + 1);
+        if (AutoPuzzlesFeature.isPuzzleRoom(named)) {
+            return named;
+        }
+        com.killer560.hub.roomdatabase.RoomEntry here = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+        return pendingRoom() != null ? pendingRoom() : here == null ? null : here.name;
+    }
+
+    /** ChatObserver listener (registered by AutoPuzzlesFeature): files the line under the room it is about. */
     static void onChat(net.minecraft.network.chat.Component message) {
         String text = com.killer560.hub.util.ChatObserver.strip(message);
         String failer = com.killer560.hub.architect.ArchitectDraftFeature.failer(text);
@@ -195,11 +208,11 @@ public final class AutoPuzzleActivity {
                     ? "not the server's line shape" : client.player == null ? "no player" : "solved by another player");
             return;
         }
-        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
-        if (room != null && room.name != null) {
-            solvedRooms.put(room.name, ticks);
-            failedRooms.remove(room.name);
-            LOGGER.info("[AutoPuzzles] Activity: Hypixel says he solved '{}' (tick {})", room.name, ticks);
+        String room = solvedRoom(m.group(2));
+        if (room != null) {
+            solvedRooms.put(room, ticks);
+            failedRooms.remove(room);
+            LOGGER.info("[AutoPuzzles] Activity: Hypixel says he solved '{}' (tick {})", room, ticks);
         } else {
             LOGGER.info("[AutoPuzzles] Activity: his PUZZLE SOLVED line came with no room under him - not filed");
         }
@@ -305,7 +318,7 @@ public final class AutoPuzzleActivity {
         failedRooms.remove(room);
     }
 
-    /** Whether Hypixel's "PUZZLE SOLVED!" line for him came while he stood in {@code room}, this world. */
+    /** Whether Hypixel's "PUZZLE SOLVED!" line for him about {@code room} came, this world. */
     public static boolean solvedByHim(String room) {
         return room != null && solvedRooms.containsKey(room);
     }

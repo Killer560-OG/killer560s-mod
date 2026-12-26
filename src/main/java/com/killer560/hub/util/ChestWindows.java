@@ -129,10 +129,13 @@ public final class ChestWindows {
     public static final class OwnClick {
         private int mark = -1;
         private int seq = -1;
+        /** Windows our clicks may open: a second own click that left before the first one's window came opens one more. */
+        private int windows;
         private long ms;
 
         /** After the click went out; {@code markBefore} is {@link ChestWindows#count} taken just before it. */
         public void arm(int markBefore) {
+            windows = mark == markBefore ? windows + 1 : 1;
             mark = markBefore;
             seq = RightClick.lastUseOnSequence();
             ms = System.currentTimeMillis();
@@ -144,7 +147,7 @@ public final class ChestWindows {
                 return false;
             }
             if (System.currentTimeMillis() - ms > 2_000L || RightClick.lastUseOnSequence() != seq
-                    || count() - mark > 1) {
+                    || count() - mark > windows) {
                 mark = -1; // too late, or a click or window of his is in play: never closed
             } else if (since(mark) && acked(seq)) {
                 if (openedBeforeAck(seq) && closeOwn(client)) {

@@ -377,6 +377,7 @@ public final class AutoSecretFeature {
         instaKeySaid.clear();
         keysSeenAtDoor.clear();
         puzzlesDone.clear();
+        backTo = null;
         clearsDone.clear();
         clearsGivenUp.clear();
         clearsToReopen.clear();
@@ -536,6 +537,8 @@ public final class AutoSecretFeature {
 
     /** The puzzle left on its auto's SENT last step (Creeper Beams' last hit), until that step is answered or not. */
     private static String leftOnSentStep;
+    /** Gone back to for an unanswered last step: the map or the solved line calling it done does not take him away. */
+    private static String backTo;
 
     /**
      * {@link com.killer560.hub.autopuzzles.AutoPuzzleActivity#ended}'s listener, in the tick the auto ended (its START, before
@@ -585,6 +588,7 @@ public final class AutoSecretFeature {
             setPhase(Phase.DECIDE);
             return;
         }
+        backTo = room;
         goPuzzle(DungeonLayout.capture(), r, Map.of());
     }
 
@@ -1270,6 +1274,9 @@ public final class AutoSecretFeature {
                     leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.pendingRoom();
                 }
                 puzzleHoldSaid = null;
+                if (phase == Phase.DECIDE) {
+                    ClearExecutor.primeNextWarp();   // the trip is planned for a tick or two: its sneak and the AOTV are ready by then
+                }
             }
             return false;
         }
@@ -6329,6 +6336,7 @@ public final class AutoSecretFeature {
         boolean autoDone = !"Quiz".equalsIgnoreCase(target)
                 && com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedSince(target, puzzleSince);
         if (autoDone) {
+            backTo = null;
             boolean failed = com.killer560.hub.autopuzzles.AutoPuzzleActivity.failedByHim(target);
             if (failed || com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedUndone(target)) {
                 // The puzzle failed and its auto handed back: not a done action (2026-11-27: "done PUZZLE Lower Blaze
@@ -6347,12 +6355,22 @@ public final class AutoSecretFeature {
             setPhase(Phase.DECIDE);
             return;
         }
+        if (target.equals(backTo)) {
+            // The step was found missed while he still stood here, but a warp already under way took him out: go in again.
+            com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+            RoomStatus.Room back = in == null || target.equals(in.name) || Activities.isRunning("mapwarps") ? null : roomNamed(target);
+            if (back != null) {
+                LOGGER.info("[AutoSecret] puzzle {}: carried out to {} before its step went again - going back in", target, in.name);
+                goPuzzle(DungeonLayout.capture(), back, Map.of());
+                return;
+            }
+        }
         if (pilot) {
             if (gapLeave()) {
                 return;
             }
             RoomStatus.Room r = roomNamed(target);
-            boolean finished = r != null && Autopilot.puzzleFinished(r);
+            boolean finished = !target.equals(backTo) && r != null && Autopilot.puzzleFinished(r);
             if (finished || phaseTicks > Autopilot.puzzleTimeoutSeconds(target) * 20) {
                 LOGGER.info("[AutoSecret] puzzle {}: {} after {} tick(s)", target,
                         finished ? "finished" : "not finished in time - moving on", phaseTicks);
@@ -6367,7 +6385,8 @@ public final class AutoSecretFeature {
             }
             return;
         }
-        boolean solved = roomCleared(target) || com.killer560.hub.autopuzzles.AutoPuzzleActivity.solvedByHim(target);
+        boolean solved = !target.equals(backTo)
+                && (roomCleared(target) || com.killer560.hub.autopuzzles.AutoPuzzleActivity.solvedByHim(target));
         if (solved || phaseTicks > AutoSecretConfig.getInstance().getPuzzleWaitSeconds() * 20) {
             LOGGER.info("[AutoSecret] puzzle {}: {} after {} tick(s)", target, solved ? "done" : "moving on",
                     phaseTicks);

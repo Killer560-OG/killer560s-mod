@@ -21,6 +21,7 @@ import java.util.Set;
  * etherwarp. Nothing waits on a clock: the chest is looked for every tick, the body turns onto it the tick it is
  * clickable and the click goes the next. A click worked when the chest WINDOW arrives ({@link com.killer560.hub.util.ChestWindows}),
  * screen or not; one with no answer is retried once the answer is overdue (round trip, server stall, click ack).
+ * With Auto Secret running the first click on each chest is not waited for ({@link #sent}).
  */
 final class RewardChest {
 
@@ -65,6 +66,16 @@ final class RewardChest {
     private String lastNote = "";
     /** The last {@link #pick} could not see the whole chest box: part of it is not loaded on the client. */
     private boolean unloaded = false;
+    /** Chests clicked without waiting for the answer, in click order. Kept when he leaves the room, for {@link #answered}. */
+    private final List<BlockPos> owed = new ArrayList<>(2);
+    /** Those of {@link #owed} whose lid was seen up. */
+    private final Set<BlockPos> lids = new HashSet<>();
+    /** {@link com.killer560.hub.util.ChestWindows#count} before the first click of {@link #owed}. */
+    private int owedMark = 0;
+    /** The end went with the last chest's click: he may be on his way, and only the answer is watched. */
+    private boolean left = false;
+    /** A click of {@link #owed} got no answer: every click is waited for now. */
+    private boolean careful = false;
     /** Logging only: the tick claiming began. */
     private long startTick = 0L;
     /** Logging only: the click count whose "clicking again" line went out. */
@@ -130,6 +141,95 @@ final class RewardChest {
         startTick = com.killer560.hub.util.SessionRecorderSink.tick();
         LOGGER.info("[AutoPuzzles] {}: solved - claiming the reward chest (max {} chest(s){}) tick={}", tag,
                 maxChests, unlocked == null ? "" : ", clicked the tick it unlocks", startTick);
+        if (!owed.isEmpty()) {
+            again(); // back for a chest whose click got no answer
+        }
+    }
+
+    /** A chest was clicked on the way out and never answered: the room was gone back to for it. */
+    boolean isOwed() {
+        return !owed.isEmpty() && !answered();
+    }
+
+    /** A new world: nothing of the last one is owed. */
+    void levelChanged() {
+        owed.clear();
+        lids.clear();
+    }
+
+    /**
+     * The first click on a chest went out with a trip to follow: the next chest, or out of the room, without waiting for the lid. None
+     * of his chests ever refused one, and two chests take clicks two ticks apart; {@link AutoPuzzleActivity#endedPending} brings him
+     * back for one that does not answer.
+     */
+    private void sent(Minecraft client, LocalPlayer player, int mark) {
+        LOGGER.info("[AutoPuzzles] {}: clicked the reward chest at {} seq={} - not waiting for its lid elapsedTicks={}", tag,
+                AutoPuzzleUtil.fmt(target), clickSeq, elapsed());
+        if (owed.isEmpty()) {
+            owedMark = mark;
+        }
+        owed.add(target);
+        opened.add(target);
+        com.killer560.hub.util.ChestWindows.armAutomation(client, target, mark);
+        target = null;
+        if (opened.size() >= maxChests) {
+            leave(player);
+        }
+    }
+
+    /** Every chest is clicked: the end goes now, and is taken back if one of {@link #owed} does not answer. */
+    private void leave(LocalPlayer player) {
+        left = true;
+        camera.release(player);
+        AutoPuzzleActivity.endedPending(this::answered, AutoPuzzleUtil.answerWindow());
+    }
+
+    /** Every chest of {@link #owed} answered. */
+    private boolean answered() {
+        boolean all = true;
+        for (int i = 0; i < owed.size(); i++) {
+            all &= answered(i);
+        }
+        return all;
+    }
+
+    /** Its lid was seen up (Hypixel's whole answer), or the chest windows that came since the first click reach it in click order. */
+    private boolean answered(int i) {
+        Minecraft client = Minecraft.getInstance();
+        BlockPos chest = owed.get(i);
+        if (client.level != null && isOpen(client, chest)) {
+            lids.add(chest);
+        }
+        return lids.contains(chest) || com.killer560.hub.util.ChestWindows.count() - owedMark > i;
+    }
+
+    /** Whether {@code chest} was taken or shows its lid up: Auto Blaze leaves its secret chest on the click too. */
+    static boolean taken(Minecraft client, BlockPos chest) {
+        return isOpen(client, chest);
+    }
+
+    /**
+     * What did not answer is clicked again and waited for, as without a trip to follow. It stays owed until this step is over:
+     * a warp already under way may take him out before the click goes again.
+     */
+    private void again() {
+        List<BlockPos> silent = new ArrayList<>(2);
+        for (int i = 0; i < owed.size(); i++) {
+            BlockPos chest = owed.get(i);
+            if (answered(i)) {
+                opened.add(chest);
+            } else {
+                opened.remove(chest);
+                silent.add(chest);
+                LOGGER.info("[AutoPuzzles] {}: the reward chest at {} never answered its click - clicking it again", tag,
+                        AutoPuzzleUtil.fmt(chest));
+            }
+        }
+        levelChanged();
+        owed.addAll(silent);
+        owedMark = com.killer560.hub.util.ChestWindows.count();
+        left = false;
+        careful = true;
     }
 
     void reset(Minecraft client) {
@@ -156,6 +256,8 @@ final class RewardChest {
         unlockSeen = false;
         unlockedClicks = 0;
         fixedTarget = false;
+        left = false;
+        careful = false;
     }
 
     int clicks() {
@@ -187,6 +289,17 @@ final class RewardChest {
         LocalPlayer player = client.player;
         ticks++;
         sinceClick++;
+        boolean answered = answered(); // asked every tick: a lid may drop again
+        if (left) {
+            if (answered) {
+                finished = true;
+                return;
+            }
+            if (AutoPuzzleActivity.endPending()) {
+                return;
+            }
+            again();
+        }
         AutoPuzzleActivity.note(tag);
         if (clickedAwaitingScreen && target != null && com.killer560.hub.util.ChestWindows.since(windowMark)) {
             done(target, com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "its window opened" : "its window arrived (not shown)");
@@ -244,6 +357,8 @@ final class RewardChest {
                 if (unloaded) {
                     // Unknown, not "none": a chunk the client does not have reads as air. Never give up on that.
                     note("part of the chest area is not loaded yet - waiting for it");
+                } else if (!careful && !owed.isEmpty()) {
+                    leave(player);
                 } else if (everFound || !opened.isEmpty()) {
                     // A chest was there and is dealt with (opened, or given up on): nothing more will appear.
                     finish("no other reward chest");
@@ -347,6 +462,7 @@ final class RewardChest {
         // Marked BEFORE the click goes: the integrated server can answer on its own thread before the next line runs.
         int mark = com.killer560.hub.util.ChestWindows.count();
         int lockedNow = com.killer560.hub.util.ChestWindows.lockedCount();
+        boolean quick = unlocked == null && !careful && AutoPuzzleUtil.tripFollows() && AutoPuzzleUtil.handForLastClick(client, player);
         if (!AutoPuzzleUtil.interactBlock(client, target)) {
             LOGGER.info("[AutoPuzzles] {}: the reward chest at {} has no clickable shape - skipped elapsedTicks={}", tag,
                     AutoPuzzleUtil.fmt(target), elapsed());
@@ -363,6 +479,11 @@ final class RewardChest {
             unlockedClicks++;
         }
         clickSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
+        if (quick) {
+            clickedAwaitingScreen = false;
+            sent(client, player, mark);
+            return;
+        }
         LOGGER.info("[AutoPuzzles] {}: clicked the reward chest at {} ({} from his eye, click {}{}) seq={}"
                         + " elapsedTicks={}", tag, AutoPuzzleUtil.fmt(target),
                 String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)), clicks,
@@ -480,6 +601,9 @@ final class RewardChest {
 
     private void finish(String why) {
         finished = true;
+        if (careful) {
+            levelChanged();
+        }
         Minecraft client = Minecraft.getInstance();
         camera.release(client.player);
         AutoPuzzleActivity.ended();

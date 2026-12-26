@@ -755,6 +755,9 @@ final class AutoWeirdos {
             return;
         }
         actedPos = chest;
+        if (AutoPuzzleUtil.tripFollows()) {
+            AutoPuzzleUtil.handForLastClick(client, player);
+        }
         int windowsBefore = com.killer560.hub.util.ChestWindows.count();
         if (!AutoPuzzleUtil.interactBlock(client, chest)) {
             LOGGER.warn("[AutoPuzzles] Weirdos: no clickable shape at {} (state={}) - not opening this room", chest, state);

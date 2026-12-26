@@ -136,6 +136,7 @@ final class AutoIceFill {
         GUARD.levelChanged();
         CAMERA.drop();
         reset(client);
+        CHEST.levelChanged();
     }
 
     static void tick(Minecraft client, String roomName) {
@@ -161,7 +162,7 @@ final class AutoIceFill {
         if (!IceFillSolverConfig.getInstance().isEnabled()) {
             CAMERA.release(client.player);
         }
-        if (done) {
+        if (done || CHEST.isActive() || CHEST.isOwed()) {
             // Secret Aura skips Ice Fill entirely, so the chests at the end are opened here.
             CHEST.start();
             CHEST.tick(client);

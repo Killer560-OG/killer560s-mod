@@ -1359,6 +1359,29 @@ public final class ClearExecutor {
         }
     }
 
+    /** Plans the exact trip to {@code to} ahead, from where he stands, for the one about to be asked for here. Client thread. */
+    public static void planAhead(BlockPos to) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || TripCache.pathFor(player.position(), to, -1, true) != null) {
+            return;
+        }
+        Vec3 from = player.position();
+        DungeonLayout layout = DungeonLayout.capture();
+        EtherwarpPathfinder.PathConfig cfg = pathConfig();
+        double range = hopRange();
+        preplanStarted(from, to, -1, true);
+        onPlanner(() -> {
+            List<EtherwarpPathfinder.Node> path = null;
+            try {
+                path = EtherwarpPathfinder.findDungeonPath(from, to, cfg, range, layout, true);
+            } catch (RuntimeException e) {
+                LOGGER.warn("[InteractiveMap] Path search ahead failed: {}", e.toString());
+            }
+            List<EtherwarpPathfinder.Node> found = path;
+            Minecraft.getInstance().execute(() -> offerPreplan(from, to, -1, true, found));
+        });
+    }
+
     /** Drops a path planned ahead (its goal is no longer wanted). */
     public static void dropPreplan() {
         preplan = null;
@@ -3359,6 +3382,11 @@ public final class ClearExecutor {
         } finally {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
         }
+        if (!executed && nodes == clearNodes && issued.isEmpty() && node instanceof ClearNode.EtherNode) {
+            Minecraft client = Minecraft.getInstance();
+            LocalPlayer player = client.player;   // the first hop waits for its sneak or its swap
+            turnEarly(client, player, null, player.getYRot() + Mth.wrapDegrees(node.yaw - player.getYRot()), node.pitch);
+        }
         if (executed) {
             if (nodes == null) {
                 return; // canceled inside execute
@@ -3409,6 +3437,18 @@ public final class ClearExecutor {
 
     private static long sneakHeldSince;
     private static boolean sneakHeldWarned;
+
+    /**
+     * A tick in which the hop cannot go yet: the server hears its look now if an unpaired block click asks for that
+     * (util/RightClick), so no tick is spent on the turn later. Not under a click of his that goes out this tick.
+     */
+    private static void turnEarly(Minecraft client, LocalPlayer player, Vec3 serverFeet, float yaw, float pitch) {
+        if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
+                && com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) == 0
+                && com.killer560.hub.util.RightClick.mustTurnFirst(player, serverFeet, yaw, pitch, "[Path] Warp", true)) {
+            BODY.turn(player, yaw, pitch);
+        }
+    }
 
     /** The hop waits for mana with a sword in hand in place of its warp item. */
     private static boolean manaHeld(LocalPlayer player) {
@@ -3590,24 +3630,18 @@ public final class ClearExecutor {
         }
         final float yaw = com.killer560.hub.util.PlaceRotationGuard.steer(com.killer560.hub.util.PlaceRotationGuard.shortWay(yaw1));
         final float pitch = pitch1;
-        // A block click with the item this warp uses went under two ticks ago: Hypixel drops a warp one tick after such a
-        // click (45 of 69 on 2026-10-19), so the hop waits, as Auto Routes' click-gap hold does.
+        // A block click went too few ticks ago for Hypixel to take a warp after it: the hop waits, as Auto Routes' click-gap
+        // hold does (mana first: that wait has its own reason).
         if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaHand.waits(client, player)
                 || manaDoubt && confirmed < sentHops()) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;
             return;
         }
-        if (com.killer560.hub.util.ClickGap.pending(player)) {
-            waitReason = "the click-gap (a block click with this item went under two ticks ago)";
+        if (com.killer560.hub.util.ClickGap.tooSoon(player)) {
+            waitReason = "the click-gap (a block click went too few ticks ago)";
             pendingHeldTicks++;
-            // The server hears the hop's look during the gap, so no extra tick is spent on the turn after it. Not under a
-            // click of his that goes out this tick.
-            if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
-                    && com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) == 0
-                    && com.killer560.hub.util.RightClick.mustTurnFirst(player, serverFeet, yaw, pitch, "[Path] Warp", true)) {
-                BODY.turn(player, yaw, pitch);
-            }
+            turnEarly(client, player, serverFeet, yaw, pitch);
             return;
         }
         if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
@@ -3638,6 +3672,11 @@ public final class ClearExecutor {
             if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() || !sendHisSlotFirst(client) || !swapById(pendingItems)
                     || !holdingAny(pendingItems)) {
                 waitReason = "the warp item back in hand (he scrolled off it)";
+                pendingHeldTicks++;
+                return;
+            }
+            if (com.killer560.hub.util.ClickGap.tooSoon(player)) {
+                waitReason = "the click-gap (he scrolled off the item the click went with)";
                 pendingHeldTicks++;
                 return;
             }

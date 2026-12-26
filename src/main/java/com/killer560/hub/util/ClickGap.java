@@ -15,10 +15,14 @@ public final class ClickGap {
 
     /** Tick ends a warp waits after a block click made with the same item. */
     public static final long CLICK_TO_WARP_TICKS = 3;
+    /** The same after a click made with another item or an empty hand: Hypixel takes a warp on the second, one on the first is not known. */
+    private static final long OTHER_ITEM_TICKS = 2;
 
     private static volatile int tickEndsSent;
     private static volatile int clickAt = Integer.MIN_VALUE / 2;
     private static volatile String clickKey;
+    /** No item use has gone since that click (a use in its own tick is its second half). */
+    private static volatile boolean alone;
 
     private ClickGap() {
     }
@@ -37,11 +41,16 @@ public final class ClickGap {
             return;
         }
         ItemStack stack = player.getItemInHand(hand);
+        if (hand == InteractionHand.OFF_HAND && stack.isEmpty()) {
+            return; // the tail of a click of his own: its main hand went just before it, and decides
+        }
         clickKey = stack.isEmpty() ? null : itemKey(stack);
         clickAt = tickEndsSent;
+        alone = true;
     }
 
     public static void onItemUseSent(LocalPlayer player, InteractionHand hand) {
+        alone = false;
         if (player != null && clickKey != null && clickKey.equals(itemKey(player.getItemInHand(hand)))) {
             clickKey = null;
         }
@@ -61,6 +70,11 @@ public final class ClickGap {
     public static boolean pending(LocalPlayer player) {
         String clicked = clickKey;
         return clicked != null && sinceClick() < CLICK_TO_WARP_TICKS && clicked.equals(itemKey(player.getMainHandItem()));
+    }
+
+    /** {@link #pending}, or a block click with nothing used since went under {@link #OTHER_ITEM_TICKS} ago, whatever it was made with. */
+    public static boolean tooSoon(LocalPlayer player) {
+        return pending(player) || alone && sinceClick() < OTHER_ITEM_TICKS;
     }
 
     /** What {@code util/RightClick} names an item by (its Skyblock id, else the vanilla item, else empty hand). */

@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ViewFreeze;
 import net.minecraft.ChatFormatting;
@@ -365,6 +366,38 @@ public final class AutoPuzzleUtil {
         return false;
     }
 
+    /** Auto Secret (the Autopilot too) runs, so a trip follows a puzzle's last click at once. */
+    static boolean tripFollows() {
+        return Activities.isRunning("autosecret");
+    }
+
+    /**
+     * Right before a puzzle's last click with a trip to follow: the hand it goes from, taken now if need be (vanilla's order: slot, then
+     * click). Hypixel takes the trip's first warp two ticks after a click made with an empty hand or the Dungeon Breaker, three after one made
+     * with the AOTV ({@link com.killer560.hub.util.ClickGap}); the empty hand first, for only its click never makes a later warp wait for a turn
+     * ({@link com.killer560.hub.util.RightClick#mustTurnFirst}). False: none of the three in the hotbar, or no swap can go this tick.
+     */
+    static boolean handForLastClick(Minecraft client, LocalPlayer player) {
+        boolean aotv = isAotv(player.getMainHandItem());
+        int slot = ItemIdentity.findEmptyHotbarSlot(player);
+        if (slot < 0) {
+            slot = ItemIdentity.findHotbarSlotById(player, ItemIdentity.BREAKER_ID);
+        }
+        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            return aotv || slot == player.getInventory().getSelectedSlot();
+        }
+        if (slot >= 0) {
+            com.killer560.hub.util.HotbarSelect.select(client, player, slot);
+            return true;
+        }
+        return aotv || swapTo(client, player, AutoPuzzleUtil::isAotv);
+    }
+
+    /** Ticks a last click left on is given for its answer before the puzzle is gone back to (3 to 6 on Hypixel at a 100 ms round trip). */
+    static int answerWindow() {
+        return 10 + (Math.max(0, com.killer560.hub.util.PingTracker.automationMs()) + 49) / 50;
+    }
+
     // ------------------------------------------------------------------ arrows (the reference VecUtils)
 
     public static Vec3 arrowOrigin(Vec3 from, float yaw, boolean terminator) {
@@ -535,6 +568,11 @@ public final class AutoPuzzleUtil {
     /** {@link #pathIfMapOn}; {@code exact} asks for that block rather than a landing near it
      *  ({@code ClearExecutor.etherPathExact}). */
     public static boolean pathIfMapOn(BlockPos target, Runnable onArrive, boolean exact) {
+        return pathIfMapOn(target, onArrive, exact, false);
+    }
+
+    /** {@link #pathIfMapOn}; {@code arrive}: that block, over on its confirmed landing, the AOTV kept in hand ({@code ClearExecutor.etherPathArrive}). */
+    static boolean pathIfMapOn(BlockPos target, Runnable onArrive, boolean exact, boolean arrive) {
         // The one place the section-wide walking toggle is enforced. Every auto-puzzle walk comes through here,
         // so there is exactly one check rather than one per puzzle - and no way to add a new walk that forgets it.
         if (!AutoPuzzlesConfig.getInstance().isAutoPuzzlePathingEnabled()) {
@@ -562,13 +600,23 @@ public final class AutoPuzzleUtil {
                 Minecraft.getInstance().player == null ? "null" : fmt3(Minecraft.getInstance().player.position()),
                 logTick());
         PuzzleHooks.note.accept(PuzzleHooks.GENERIC);
-        if (exact) {
+        if (arrive) {
+            com.killer560.hub.livemap.autoclear.ClearExecutor.etherPathArrive(target, onArrive);
+        } else if (exact) {
             com.killer560.hub.livemap.autoclear.ClearExecutor.etherPathExact(target, onArrive);
         } else {
             com.killer560.hub.livemap.autoclear.ClearExecutor.etherPath(target, onArrive);
         }
         mapTripOurs = true;
         return true;
+    }
+
+    /** Searches the exact walk to {@code target} from here now: the {@link #pathIfMapOn} soon to ask for it then starts without a search. */
+    static void planIfMapOn(BlockPos target) {
+        if (AutoPuzzlesConfig.getInstance().isAutoPuzzlePathingEnabled()
+                && com.killer560.hub.livemap.LiveMapConfig.getInstance().isInteractiveMapEnabled()) {
+            com.killer560.hub.livemap.autoclear.ClearExecutor.planAhead(target);
+        }
     }
 
     /** True from a puzzle auto's own Interactive Map trip ({@link #pathIfMapOn}) until it is over. */
@@ -882,6 +930,10 @@ public final class AutoPuzzleUtil {
         BlockHitResult aim = com.killer560.hub.util.BlockHits.surface(client.level, pos, client.player.getEyePosition());
         if (aim == null) {
             return true;
+        }
+        // A spot can be in reach of the block and not of the face toward its middle: aimed there the click is held for good.
+        if (client.player.getEyePosition().distanceTo(aim.getLocation()) > com.killer560.hub.util.TurnFirst.CLICK_REACH) {
+            aim = com.killer560.hub.util.BlockHits.best(client.level, pos, client.player.getEyePosition());
         }
         if (!TURN.readyBlock(client.player, client.level, pos, aim.getLocation(),
                 client.player.getEyePosition().distanceTo(aim.getLocation()) + 1.0)) {

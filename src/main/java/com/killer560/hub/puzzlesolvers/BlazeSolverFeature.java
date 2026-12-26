@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * literally; Lower Blaze must be solved by killing the HIGHEST-HP blaze first, Higher
  * Blaze the LOWEST-HP first (both real, confirmed Hypixel mechanics, ported directly). Needs no bundled
  * data at all - purely reads real live entity names, so it carries none of the other solvers'
- * cross-mod corner/rotation risk. Re-scans every 5 ticks (matching the real re-scan interval) so
+ * cross-mod corner/rotation risk. Re-scans every 5 ticks (every tick while the blazes come in) so
  * the kill order stays live as blaze HP drops and blazes die; highlights the next 3 targets in distinct
  * colors (red/orange/yellow, everything else white) with optional connecting lines showing the order.
  * Never attacks anything - only highlights.
@@ -53,7 +53,9 @@ public final class BlazeSolverFeature {
     private static final float[] REST_COLOR = {1.0f, 1.0f, 1.0f};
 
     private static List<Entity> orderedBlazes = new ArrayList<>();
+    /** Ticks in this room, and how many of them an empty list is looked for every tick: a teleport's blazes come within 10. */
     private static int tickCounter = 0;
+    private static final int LOOK_TICKS = 40;
     private static RoomEntry lastRoomEntry = null;
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzlesolvers");
@@ -151,7 +153,15 @@ public final class BlazeSolverFeature {
         });
     }
 
-    private static void tick(Minecraft client) { tickInner(client); }
+    private static void tick(Minecraft client) {
+        tickCounter++;
+        tickInner(client);
+    }
+
+    /** Auto Blaze, at the start of its tick: what arrived since the last one is listed now, not at this tick's end. */
+    public static void scanNow(Minecraft client) {
+        if (!settled) tickInner(client);
+    }
 
     private static volatile boolean resetPending;
 
@@ -160,6 +170,10 @@ public final class BlazeSolverFeature {
         orderedBlazes = new ArrayList<>();
         MOBS.clear();
         settled = false;
+        lastKillSent = false;
+        sawList = false;
+        lastAlive = null;
+        tickCounter = 0;
         newestId = Integer.MIN_VALUE;
         resetPending = true;
     }
@@ -184,6 +198,7 @@ public final class BlazeSolverFeature {
         RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
+            tickCounter = 0;
             orderedBlazes = new ArrayList<>();
             MOBS.clear();
             settled = false;
@@ -206,10 +221,10 @@ public final class BlazeSolverFeature {
         }
         boolean reset = resetPending;
         resetPending = false;
-        tickCounter++;
-        // Every tick while a listed room may still be growing, so the autos wait no longer than the list needs.
         checkLastKill();
-        if (!reset && tickCounter % 5 != 0 && (settled || orderedBlazes.isEmpty())) return;
+        // Every tick while the room's blazes may still be coming in, so the autos wait no longer than the list needs.
+        boolean idle = settled || orderedBlazes.isEmpty() && (sawList || tickCounter > LOOK_TICKS);
+        if (!reset && idle && tickCounter % 5 != 0) return;
         rescan(client, isLower);
     }
 

@@ -70,6 +70,7 @@ public final class SimTicTacToePuzzle {
     public static final int REPLY_TICKS = 62;
     private static volatile Integer pendingReply = null;
     private static int replyTicksLeft = 0;
+    private static Object replyLevel;
 
     /**
      * Whether {@code pos} is one of the board's nine squares. The square's button is taken away by a server task queued
@@ -83,6 +84,7 @@ public final class SimTicTacToePuzzle {
             if (pendingReply == null || --replyTicksLeft > 0) return;
             Integer reply = pendingReply;
             pendingReply = null;
+            if (client.level != replyLevel) return; // he left that board: its reply would solve the next world's puzzle
             if (!built || complete || failed || board[reply] != EMPTY || !SimState.canAct(client)) return;
             board[reply] = COMPUTER;
             MinecraftServer server = client.getSingleplayerServer();
@@ -393,6 +395,7 @@ public final class SimTicTacToePuzzle {
             Integer replyIndex = getBestMove(board, false);
             if (replyIndex != null) {
                 pendingReply = replyIndex;
+                replyLevel = client.level;
                 replyTicksLeft = REPLY_TICKS;
                 return;
             }

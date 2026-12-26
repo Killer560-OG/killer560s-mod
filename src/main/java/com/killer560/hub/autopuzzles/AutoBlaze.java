@@ -216,6 +216,7 @@ final class AutoBlaze {
         GUARD.levelChanged();
         CAMERA.drop();
         SECRET_CAM.drop();
+        owed = null;
         reset(client);
     }
 
@@ -247,9 +248,8 @@ final class AutoBlaze {
             wasInRoom = false;
             return;
         }
-        if (blazes == null) {
-            blazes = liveBlazes();
-        }
+        BlazeSolverFeature.scanNow(client); // after the guard's look: it must see the list empty first
+        blazes = liveBlazes();
         LocalPlayer player = client.player;
         if (!wasInRoom && player != null) {
             entryPos = player.position();
@@ -343,6 +343,15 @@ final class AutoBlaze {
                     roomDone = true;
                 }
             }
+            if (owed != null && !secretCareful && !secretTripActive() && !AutoPuzzleActivity.endPending() && !owedAnswered()) {
+                LOGGER.info("[AutoPuzzles] Blaze: the secret chest at {} never answered its click - going for it again",
+                        AutoPuzzleUtil.fmt(owed));
+                secretCareful = true; // still owed: a warp already under way may take him out before the click goes again
+                roomDone = true;
+                endedSent = false;
+                secretStage = SecretStage.FIND;
+                AutoPuzzleActivity.note("Blaze"); // back in a room the map calls done: he stays until the chest is taken
+            }
             if (secretTripActive()) {
                 tickSecret(client, player, blazes);
             }
@@ -353,7 +362,12 @@ final class AutoBlaze {
                 endedSent = true;
                 LOGGER.info("[AutoPuzzles] Blaze: room finished and the secret trip over (stage {}) - handing back after"
                         + " {} tick(s) in the room", secretStage, ticks);
-                AutoPuzzleActivity.ended();
+                if (owed != null && !secretCareful) {
+                    AutoPuzzleActivity.endedPending(AutoBlaze::owedAnswered, AutoPuzzleUtil.answerWindow());
+                } else {
+                    owed = null;
+                    AutoPuzzleActivity.ended();
+                }
             }
             return;
         }
@@ -562,6 +576,14 @@ final class AutoBlaze {
         loggedNotShortbow = false;
         if (!com.killer560.hub.util.AttackCooldown.shotReady(client,
                 Math.min(com.killer560.hub.util.ActionGate.currentTick() - lastShotTick, 1000L) * 50L)) {
+            if (blazes.size() == 1 && cfg.isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE
+                    && !standing.equals(plannedFrom)) {
+                // The last shot goes from here, and the trip to the chest the tick after it: searched while the bow cools down.
+                plannedFrom = standing;
+                if (pickSecret(client, player) && secretIsChest) {
+                    AutoPuzzleUtil.planIfMapOn(standGoal());
+                }
+            }
             return;
         }
         lastSaid = null;
@@ -1709,12 +1731,24 @@ final class AutoBlaze {
     }
 
     private static void findSecret(Minecraft client, LocalPlayer player) {
+        if (!pickSecret(client, player)) {
+            return;
+        }
+        secretLegStartMs = System.currentTimeMillis();
+        walkIssued = false;
+        auraWaitStartMs = 0L;
+        directTried.clear();
+        secretStage = SecretStage.WALK;
+    }
+
+    /** The nearest secret and the blocks to take it from. False: the room is not known yet, or no secret is (the trip is over then). */
+    private static boolean pickSecret(Minecraft client, LocalPlayer player) {
         RoomEntry entry = DungeonModel.currentRoomEntry();
         int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (entry == null || cr == null) {
             held("secretfind", "secret: " + (entry == null ? "the room has no database entry yet"
                     : "the live map has no clay corner/rotation yet"));
-            return; // room identity/rotation not known yet - retry next tick
+            return false; // room identity/rotation not known yet - retry next tick
         }
         List<SecretCandidate> candidates = new ArrayList<>();
         if (entry.secretCoords != null) {
@@ -1732,7 +1766,7 @@ final class AutoBlaze {
                         ModChat.bad("no secret position known"), ModChat.text(" for this room."));
             }
             secretStage = SecretStage.DONE;
-            return;
+            return false;
         }
         BlockPos bestReal = null;
         boolean bestIsChest = false;
@@ -1750,18 +1784,14 @@ final class AutoBlaze {
         }
         secretReal = bestReal;
         secretIsChest = bestIsChest;
-        secretLegStartMs = System.currentTimeMillis();
         standSpots = secretIsChest ? auraSpots(client, player, secretReal) : List.of();
         standIdx = 0;
-        walkIssued = false;
-        auraWaitStartMs = 0L;
-        directTried.clear();
         LOGGER.info("[AutoPuzzles] Blaze: secret {} at {} (nearest of {} known, {} blocks); {} standable block(s) within"
                         + " aura reach, walking to {} (visit tick {})",
                 secretIsChest ? "chest" : "item", AutoPuzzleUtil.fmt(secretReal), candidates.size(),
                 String.format(java.util.Locale.ROOT, "%.1f", Math.sqrt(bestDistSq)), standSpots.size(),
                 AutoPuzzleUtil.fmt(standGoal()), ticks);
-        secretStage = SecretStage.WALK;
+        return true;
     }
 
     /** The block the walk is heading for: the best aura spot still in play, or the secret itself. */
@@ -1881,7 +1911,9 @@ final class AutoBlaze {
             // Landed: the camera is handed back by tickSecret unless the chest click is next (see below).
         }
         BlockPos goal = standGoal();
-        boolean busy = Activities.isRunning("mapwarps");
+        // Our own walk is over on its confirmed landing: no settle, and its sneak lets go by itself in time for the chest click.
+        boolean busy = Activities.isRunning("mapwarps")
+                && !(walkIssued && com.killer560.hub.livemap.autoclear.ClearExecutor.finishArrivalEarly(client));
         boolean inReach = secretIsChest && !busy && com.killer560.hub.util.BlockHits.boxDistanceSq(
                 player.getEyePosition(), secretReal) <= AURA_REACH_SQ;
         if (AutoPuzzleUtil.at(player, goal) || inReach) {
@@ -1898,7 +1930,7 @@ final class AutoBlaze {
                 // The body turns onto the chest now, under the camera, so the click goes next tick with no turn tick of
                 // its own (main: the landing's 2-tick sneak wait, then a turn, then the click - 4 ticks after landing).
                 BlockPos chest = AutoPuzzleUtil.nearestChest(client, player, AURA_REACH_SQ);
-                AutoPuzzleUtil.aimBodyAt(player, chest != null ? chest : secretReal, SECRET_CAM);
+                aimAtChest(client, player, chest != null ? chest : secretReal);
             }
             return;
         }
@@ -1943,7 +1975,7 @@ final class AutoBlaze {
             standIdx++;
             goal = standGoal();
         }
-        walkIssued = AutoPuzzleUtil.pathIfMapOn(goal, null, secretIsChest);
+        walkIssued = AutoPuzzleUtil.pathIfMapOn(goal, null, secretIsChest, secretIsChest && AutoPuzzleUtil.tripFollows());
         if (walkIssued && secretWalkTick < 0) {
             secretWalkTick = ticks;
             LOGGER.info("[AutoPuzzles] Blaze: walking to {} for the secret (tick {})", AutoPuzzleUtil.fmt(goal), ticks);
@@ -1955,6 +1987,27 @@ final class AutoBlaze {
             ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Secret needs "), ModChat.value("Interactive Map"),
                     ModChat.text(" on to walk to it."));
         }
+    }
+
+    private static final AABB CHEST_BOX = new AABB(0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375);
+
+    /** The body onto the chest, or onto where it will stand while it has not appeared: its click then goes the tick it does. */
+    private static void aimAtChest(Minecraft client, LocalPlayer player, BlockPos chest) {
+        if (client.level.getBlockState(chest).getShape(client.level, chest).isEmpty()) {
+            AutoPuzzleUtil.aimBodyAt(player, CHEST_BOX.move(chest), SECRET_CAM);
+        } else {
+            AutoPuzzleUtil.aimBodyAt(player, chest, SECRET_CAM);
+        }
+    }
+
+    /** Whether the secret chest he left on ({@link #owed}) has answered its click, wherever he is by now. */
+    private static boolean owedAnswered() {
+        Minecraft client = Minecraft.getInstance();
+        if (owed != null && client.level != null && (com.killer560.hub.util.ChestWindows.since(owedMark)
+                || RewardChest.taken(client, owed))) {
+            owed = null;
+        }
+        return owed == null;
     }
 
     private static void auraSecret(Minecraft client, LocalPlayer player, List<Entity> blazes) {
@@ -2014,6 +2067,7 @@ final class AutoBlaze {
             } else {
                 held("secretnochest", "at the chest spot - no chest at " + AutoPuzzleUtil.fmt(target) + " yet ("
                         + state.getBlock() + "), waiting up to " + CHEST_WAIT_MS + " ms");
+                aimAtChest(client, player, target);
             }
             return; // arrived early: wait for it
         }
@@ -2046,6 +2100,8 @@ final class AutoBlaze {
         }
         secretAuraAttempts++;
         int windowMark = com.killer560.hub.util.ChestWindows.count();
+        // With a trip to follow the click ends the room: its lid is watched for on the way (as RewardChest's), not waited for here.
+        boolean quick = roomDone && !secretCareful && AutoPuzzleUtil.tripFollows() && AutoPuzzleUtil.handForLastClick(client, player);
         if (!AutoPuzzleUtil.interactBlock(client, target)) {
             LOGGER.warn("[AutoPuzzles] Blaze: no clickable shape at {} (attempt {}/{})", target, secretAuraAttempts, MAX_AURA_ATTEMPTS);
             return;
@@ -2058,6 +2114,12 @@ final class AutoBlaze {
                         + " holding {}", AutoPuzzleUtil.fmt(target),
                 fmt(player.position()), ticks, String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)),
                 secretAuraAttempts, MAX_AURA_ATTEMPTS, player.getMainHandItem().getHoverName().getString());
+        if (quick) {
+            owed = target;
+            owedMark = windowMark;
+            secretStage = SecretStage.DONE;
+            return;
+        }
         secretClickPos = target;
         secretClickMark = windowMark;
         secretClickMs = System.currentTimeMillis();
@@ -2070,6 +2132,13 @@ final class AutoBlaze {
     private static long secretClickMs;
     private static long secretClickLag;
     private static final long CHEST_RECLICK_MS = 600L;
+    /** The secret chest whose click ended the room, until it answers; kept when he leaves. {@code ChestWindows.count} before that click. */
+    private static BlockPos owed;
+    private static int owedMark;
+    /** {@link #owed} never answered: this time the click is waited for. */
+    private static boolean secretCareful;
+    /** The block the walk to the secret was last searched ahead from. */
+    private static BlockPos plannedFrom;
 
     /** {@code ChestWindows.count} before the secret chest click, -1 once its window is closed or 2 s went by. */
     private static int secretWindowMark = -1;
@@ -2167,6 +2236,8 @@ final class AutoBlaze {
         secretIsChest = false;
         secretAuraAttempts = 0;
         secretClickPos = null;
+        secretCareful = false;
+        plannedFrom = null;
         secretLegStartMs = 0L;
         noSecretWarned = false;
         secretMapOffWarned = false;
