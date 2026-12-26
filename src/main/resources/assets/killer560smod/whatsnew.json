@@ -15,7 +15,8 @@
      "Smooth Teleport: a fast chain of warps is now one steady camera flight along the landings instead of jumping about, and a warp the server refused no longer makes the next ones snap",
      "New Phone App card (HUDs & Helpers, off by default): pair your iPhone and see your game on it, with your purse, dungeon run, auctions and Bazaar orders. With Phone Can Control on (off by default) your phone can also warp you and, in the cheat build, run the flippers; Stop Everything stops every automation. The Emergency Cancel Key now stops Auto Relist too.",
      "The dungeon map shows the Blood Room as soon as the blood door is seen, even before the room behind it has loaded.",
-     "Auto Clear no longer loses about half a second when it lands inside a secret chest: the next trip no longer starts with a warp that the chest takes as a click."
+     "Auto Clear no longer loses about half a second when it lands inside a secret chest: the next trip no longer starts with a warp that the chest takes as a click.",
+     "While Auto Clear or the Autopilot waits, the server holds your strongest Intelligence sword at the moment it gives mana back, so mana returns faster; your hand on screen stays as it is."
     ]
    }
   ]

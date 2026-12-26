@@ -5,7 +5,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromEntityPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -64,6 +73,12 @@ public final class HotbarSelect {
 
     /** From the send tap ({@code RightClickSendMixin}), every packet through the listener, client thread. */
     public static void onPacketSent(net.minecraft.network.protocol.Packet<?> p) {
+        if (shownSlot >= 0 && !telling && needsHand(p)) {
+            shownSlot = -1;
+            if (Minecraft.getInstance().gameMode instanceof MultiPlayerGameModeInvoker mode) {
+                mode.killer560smod$invokeEnsureHasSentCarriedItem();
+            }
+        }
         if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
             orderConflict = null;
             movedBeforeTickEnd = true;
@@ -97,6 +112,48 @@ public final class HotbarSelect {
 
     /** What a swap now would follow (for the hold's log line), or null. */
     public static String orderConflict() { return orderConflict; }
+
+    // ------------------------------------------------------------------ a slot only the server is told
+
+    /** The slot in hand here while the server was told another ({@link #tellServerOnly}), -1 while both agree. */
+    private static int shownSlot = -1;
+    private static boolean telling;
+
+    /** The slot packet leaving now is {@link #tellServerOnly}'s: it acts on nothing. */
+    public static boolean telling() { return telling; }
+
+    /**
+     * Tells the server that {@code slot} is in hand; his view and every reader of the hand here keep the one shown now. The
+     * server hears that one again right ahead of the next packet the hand matters to: vanilla's own
+     * {@code ensureHasSentCarriedItem} sends it for a use, click or attack, {@link #onPacketSent} for the rest. Only from
+     * {@code MultiPlayerGameMode.tick}, whose own slot send would undo it every tick.
+     */
+    public static void tellServerOnly(MultiPlayerGameModeInvoker mode, LocalPlayer player, int slot) {
+        int shown = player.getInventory().getSelectedSlot();
+        telling = true;
+        player.getInventory().setSelectedSlot(slot);
+        try {
+            mode.killer560smod$invokeEnsureHasSentCarriedItem();
+        } finally {
+            player.getInventory().setSelectedSlot(shown);
+            telling = false;
+        }
+        shownSlot = shown;
+    }
+
+    /** Whether the server still holds the slot only it was told and nobody changed the one in hand here since. */
+    public static boolean serverOnly(LocalPlayer player) {
+        return shownSlot >= 0 && shownSlot == player.getInventory().getSelectedSlot();
+    }
+
+    /** What the server reads the hand for, takes no slot behind in this tick (a player command), or a slot itself. */
+    private static boolean needsHand(net.minecraft.network.protocol.Packet<?> p) {
+        return p instanceof ServerboundUseItemPacket || p instanceof ServerboundUseItemOnPacket
+                || p instanceof ServerboundInteractPacket || p instanceof ServerboundAttackPacket
+                || p instanceof ServerboundPlayerActionPacket || p instanceof ServerboundPunchPacket
+                || p instanceof ServerboundPlayerCommandPacket || p instanceof ServerboundPickItemFromBlockPacket
+                || p instanceof ServerboundPickItemFromEntityPacket || p instanceof ServerboundSetCarriedItemPacket;
+    }
 
     /** Whether a held-item change sent now goes ahead of this tick's {@code client_tick_end}. */
     public static boolean inTick() { return inTick && Minecraft.getInstance().isSameThread(); }

@@ -1,9 +1,13 @@
 package com.killer560.hub.playerstats;
 
+import com.killer560.hub.modules.Activities;
+import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.HotbarSelect;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -18,6 +22,7 @@ import java.util.regex.Pattern;
  * The hand while an automated warp waits for mana. The server gives back a share of the maximum every second, and the
  * maximum counts the held sword's Intelligence, so the hotbar's sword with the most of it (a Hyperion gives ~40% more a
  * second than an Aspect of the Void) is held until the warp can be paid for. The warp waits either way: no tick is spent.
+ * Between the uses of a clear only the server is told to hold it ({@link #idle}).
  */
 public final class ManaHand {
 
@@ -59,10 +64,7 @@ public final class ManaHand {
             return !free;
         }
         if (free && askedTick - noneTick > STALE_TICKS && PlayerStatsFeature.abilityCost(player.getMainHandItem(), true) > 0) {
-            int best = inv.getSelectedSlot();
-            for (int i = 0; i < 9; i++) {
-                if (intelligence(inv.getItem(i)) > intelligence(inv.getItem(best))) best = i;
-            }
+            int best = best(inv);
             if (best == inv.getSelectedSlot()) {
                 noneTick = askedTick;
                 return true;
@@ -86,6 +88,69 @@ public final class ManaHand {
 
     public static boolean hisClick(Minecraft client) {
         return ActionGate.hisClickQueued(client.options.keyUse) || ActionGate.hisClickQueued(client.options.keyAttack);
+    }
+
+    /** When the server last had the sword from {@link #idle}: the bar prints the sword's maximum until about a second later. */
+    private static long idleAt;
+    /** Holds {@link #idle} began, ever - for the testkit. */
+    private static int idles;
+
+    /**
+     * From {@code MultiPlayerGameMode.tick}, in place of its slot send. The server sizes each second's mana by the item in hand at
+     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while Auto Clear or the Autopilot clears and the warp item lies
+     * idle in hand, only the server is told the sword's slot, just before that moment. The warp item's slot goes ahead of whatever
+     * the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss, where every
+     * hand is planned to the tick.
+     *
+     * @return true while the server keeps the sword
+     */
+    public static boolean idle(MultiPlayerGameMode mode) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player == null) return false;
+        if (!HotbarSelect.serverOnly(player)) {
+            long ms = PlayerStatsFeature.msToManaPulse();
+            if (ms < 15 || ms > 95 || !clearing() || !HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || hisClick(client)
+                    || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
+                    || Activities.isRunning("blinkcharge")   // it keeps a slot back until its next sent move
+                    || PlayerStatsFeature.manaNow() * 20 > PlayerStatsFeature.manaMaxNow() * 19
+                    || PlayerStatsFeature.abilityCost(player.getMainHandItem(), true) <= 0
+                    || !(mode instanceof MultiPlayerGameModeInvoker invoker)) {
+                return false;
+            }
+            int best = best(player.getInventory());
+            if (best == player.getInventory().getSelectedSlot()) return false;
+            HotbarSelect.tellServerOnly(invoker, player, best);
+            idles++;
+        } else if (!clearing()) {
+            return false;
+        }
+        idleAt = System.currentTimeMillis();
+        return true;
+    }
+
+    /** A run is clearing in the world the mana was read in. */
+    private static boolean clearing() {
+        return PlayerStatsFeature.manaMaxNow() > 0 && !DungeonState.isBossPhaseActive()
+                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret"));
+    }
+
+    /** Whether a maximum on the bar now may be the sword's. */
+    static boolean idledLately() {
+        return System.currentTimeMillis() - idleAt < 1000;
+    }
+
+    public static int idles() {
+        return idles;
+    }
+
+    /** The hotbar's sword with the most Intelligence, or the slot in hand when none has more. */
+    private static int best(Inventory inv) {
+        int best = inv.getSelectedSlot();
+        for (int i = 0; i < 9; i++) {
+            if (intelligence(inv.getItem(i)) > intelligence(inv.getItem(best))) best = i;
+        }
+        return best;
     }
 
     /** What a sword's lore says it adds while held; 0 for anything else (armor and pets have the line too, and give nothing in hand). */

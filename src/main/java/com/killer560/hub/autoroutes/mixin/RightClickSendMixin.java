@@ -44,6 +44,7 @@ public abstract class RightClickSendMixin {
             if (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
+                    && !com.killer560.hub.util.HotbarSelect.telling()
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) {
                 // Anything that acts on the world: the next node starts in the same tick only if none went.

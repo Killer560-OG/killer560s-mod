@@ -254,17 +254,35 @@ public final class PlayerStatsFeature {
         }
         Matcher m = MANA_REGEX.matcher(raw);
         if (m.find()) {
+            long figure = num(m.group(1));
+            long max = num(m.group(2));
+            long up = (figure - manaSeen) * 1000;
+            if (!manaShort && manaSeen >= 0 && up >= max * 15 && up <= max * 32) pulseAt = now;
             manaShort = false;
             // A use the server had not heard when it sent this figure is not in it.
             long heard = now - Math.max(50, com.killer560.hub.util.PingTracker.automationMs() + 15);
             while (!SPENT.isEmpty() && SPENT.peekFirst()[0] <= heard) SPENT.pollFirst();
-            manaSeen = num(m.group(1));
-            manaSeenMax = num(m.group(2));
+            manaSeen = figure;
+            if (!ManaHand.idledLately()) manaSeenMax = max;
         }
         Matcher h = HEALTH_REGEX.matcher(raw);
         if (h.find() && com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
             com.killer560.hub.dungeonalerts.LowHealthAlert.onSelfHealth(num(h.group(1)), num(h.group(2)));
         }
+    }
+
+    /** When the bar last rose by about a second's share of a maximum (2.2%): mana comes back in such pulses, 1000 ms apart. */
+    private static long pulseAt;
+    private static final long PULSE_STALE_MS = 10_000;
+
+    /**
+     * Ms until the server next reads the hand to size a pulse, -1 with none on the bar lately. It reads it 10 ticks before it sends the
+     * line that shows the pulse, and the median round trip holds half a tick of the server's own waiting: 500 less 25.
+     */
+    static long msToManaPulse() {
+        long now = System.currentTimeMillis();
+        return now - pulseAt > PULSE_STALE_MS ? -1
+                : Math.floorMod(pulseAt - 475 - com.killer560.hub.util.PingTracker.automationMs() - now, 1000L);
     }
 
     /** The last mana figure on the action bar, read with the HUD off too (0 while it says NOT ENOUGH MANA); -1 unseen. */
@@ -325,6 +343,7 @@ public final class PlayerStatsFeature {
         manaOutAt = 0;
         manaSeen = -1;
         manaSeenMax = -1;
+        pulseAt = 0;
     }
 
     /** The mana the action bar last showed, HUD on or off (while NOT ENOUGH MANA only what surely came back since), -1 before any figure. */
