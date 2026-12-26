@@ -233,6 +233,7 @@ public final class PlayerStatsFeature {
         if (raw.contains("NOT ENOUGH MANA")) {
             manaShort = true;
             manaSeen = 0;
+            manaOutAt = System.currentTimeMillis();
             return;
         }
         Matcher m = MANA_REGEX.matcher(raw);
@@ -303,6 +304,7 @@ public final class PlayerStatsFeature {
     public static void resetManaReading() {
         manaShort = false;
         manaSpent = 0;
+        manaOutAt = 0;
         manaSeen = -1;
         manaSeenMax = -1;
     }
@@ -320,28 +322,37 @@ public final class PlayerStatsFeature {
     private static long manaSpent;
     private static long manaSpentAt;
     private static final long SPENT_MS = 2000;
+    /** When a use last went out past the bar's figure, or the bar said NOT ENOUGH MANA. */
+    private static volatile long manaOutAt;
+    /** Hypixel prints its mana icon right after the number. */
+    private static final Pattern MANA_COST = Pattern.compile("^Mana Cost: ([\\d,]+)");
 
     /** An item use left this client: its lore's mana cost (the sneak ability's while sneaking) is spent until the bar says. */
     public static void onUseSent(net.minecraft.world.item.ItemStack held, boolean sneak) {
         long cost = abilityCost(held, sneak);
+        if (cost <= 0 && sneak) cost = abilityCost(held, false); // no SNEAK ability: sneaking changes nothing
         if (cost <= 0) return;
         long now = System.currentTimeMillis();
         manaSpent = (now - manaSpentAt > SPENT_MS ? 0 : manaSpent) + cost;
         manaSpentAt = now;
+        if (manaSeen >= 0 && manaSpent > manaSeen) {
+            manaOutAt = now;
+        }
     }
 
-    /** The "Mana Cost: N" under the item's SNEAK RIGHT CLICK ability (sneak) or its other one; 0 when the lore has none. */
+    /** The "Mana Cost: N" under the item's SNEAK RIGHT CLICK ability (sneak) or its plain RIGHT CLICK one; 0 when the lore has none. */
     public static long abilityCost(net.minecraft.world.item.ItemStack held, boolean sneak) {
         net.minecraft.world.item.component.ItemLore lore = held == null || held.isEmpty() ? null
                 : held.get(net.minecraft.core.component.DataComponents.LORE);
         if (lore == null) return 0;
-        boolean sneakAbility = false;
+        boolean asked = false;
         for (net.minecraft.network.chat.Component line : lore.lines()) {
             String t = net.minecraft.ChatFormatting.stripFormatting(line.getString()).trim();
-            if (t.startsWith("Ability: ")) {
-                sneakAbility = t.contains("SNEAK");
-            } else if (t.startsWith("Mana Cost: ") && sneakAbility == sneak) {
-                return num(t.substring(11));
+            if (t.contains("Ability: ")) { // a mark can stand before it
+                asked = t.contains("RIGHT CLICK") && t.contains("SNEAK") == sneak;
+            } else if (asked) {
+                Matcher m = MANA_COST.matcher(t);
+                if (m.find()) return num(m.group(1));
             }
         }
         return 0;
@@ -354,6 +365,12 @@ public final class PlayerStatsFeature {
         long cost = abilityCost(held, true);
         long spent = System.currentTimeMillis() - manaSpentAt > SPENT_MS ? 0 : manaSpent;
         return manaSeen - spent < (cost > 0 ? cost : AOTV_MANA);
+    }
+
+    /** True when a warp with {@code held} that never landed may just not have been paid for: mana is short now, or ran out in
+     *  the last 2 s. Such a loss says nothing about the warp or the server. */
+    public static boolean warpUnpaid(net.minecraft.world.item.ItemStack held) {
+        return manaTooLowForAotv(held) || System.currentTimeMillis() - manaOutAt <= SPENT_MS;
     }
 
     private static void read(String raw) {

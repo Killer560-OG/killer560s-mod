@@ -6,6 +6,7 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.MoveHooks;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.RightClick;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -203,10 +204,24 @@ public final class ZeroPingEtherwarp {
             owed = 0; // owed warps never go in a later tick
             expire();
         });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            net.minecraft.client.multiplayer.ServerData server = client.getCurrentServer();
+            if (server != null && server.ip != null
+                    && !com.killer560.hub.util.PerTickServerClock.isLocal(handler.getConnection().getRemoteAddress())) {
+                joined(server.ip);
+            }
+        });
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
+            oneUsePerTick = oneUseServer;
+            sameTickStrikes = 0;
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             deferredClicks = 0;
             fallbackSaid = false;
             oneUsePerTick = false;
+            oneUseServer = false;
+            oneUseSaid = false;
+            chainsLand = false;
             ceiling = Integer.MAX_VALUE;
             cleanBursts = 0;
             sameTickStrikes = 0;
@@ -426,25 +441,45 @@ public final class ZeroPingEtherwarp {
         if (++ceiling >= ZeroPingEtherwarpConfig.MAX_WARPS_PER_TICK) ceiling = Integer.MAX_VALUE;
     }
 
+    /** {@link #cleanBurst(int)}, with whether its warps went at different looks: under No Blink that proves {@link #chainsLand}. */
+    public static void cleanBurst(int width, boolean looks) {
+        chainsLand |= looks && ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink();
+        cleanBurst(width);
+    }
+
     public static int ceiling() { return ceiling; }
 
-    /** This server runs only the first etherwarp use of a tick (Hypixel main; alpha runs them all): until he disconnects,
-     *  No Blink chains go one warp a tick. */
+    /** This server runs only the first etherwarp use of a tick, so No Blink chains go one warp a tick: Hypixel main until he
+     *  disconnects ({@link #joined}); any other server that lost a chain ({@link #sameTickLost}) until the next world. */
     private static boolean oneUsePerTick;
+    private static boolean oneUseServer;
+    private static boolean oneUseSaid;
+    /** A No Blink chain landed in full on this connection (alpha runs them all): one lost later is not the server's rule. */
+    private static boolean chainsLand;
     private static int sameTickStrikes;
 
     public static boolean oneUsePerTick() { return oneUsePerTick; }
+
+    /** Hypixel main is known by its address, so no chain is lost finding out. */
+    public static void joined(String address) {
+        oneUseServer |= address.toLowerCase(Locale.ROOT).contains("hypixel.net")
+                && !com.killer560.hub.util.AttackCooldown.isAlpha(address);
+        oneUsePerTick |= oneUseServer;
+    }
 
     /**
      * A No Blink chain of {@code uses} warps left in one tick and the server answered only the first. Three or more is
      * proof at once (a refused second warp still lets a third land); a pair counts the second time.
      */
-    public static void sameTickLost(ZpewSource source, int uses) {
-        if (oneUsePerTick || uses < 3 && ++sameTickStrikes < 2) return;
+    public static void sameTickLost(int uses) {
+        if (chainsLand || oneUsePerTick || uses < 3 && ++sameTickStrikes < 2) return;
         oneUsePerTick = true;
-        com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
-                + " chain, this server ran only the first of " + uses + " warps sent in one tick (No Blink): chains go one"
-                + " warp a tick until you disconnect"));
+        sayOneATick("this server ran only the first of " + uses + " warps sent in one tick", " until the next world");
+    }
+
+    private static void sayOneATick(String why, String until) {
+        com.killer560.hub.util.ModChat.send("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + why
+                + ", so No Blink chains go one warp a tick" + until + "."));
     }
 
     /**
@@ -528,7 +563,13 @@ public final class ZeroPingEtherwarp {
      * chain (again only after 2 s without one, or when the source or the reason changes). Called every tick the chain waits.
      */
     public static void chainWentSingle(ZpewSource source) {
-        if (oneUsePerTick && ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) return; // sameTickLost said why
+        if (oneUsePerTick && ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) { // sameTickLost said why
+            if (oneUseServer && !oneUseSaid) {
+                oneUseSaid = true;
+                sayOneATick("Hypixel main runs only one warp a tick", " here");
+            }
+            return;
+        }
         String why = com.killer560.hub.blink.BlinkCharge.noBankReason();
         boolean news = source != singleSource || !why.equals(singleWhy) || clientTick - singleTick > 40;
         singleTick = clientTick;

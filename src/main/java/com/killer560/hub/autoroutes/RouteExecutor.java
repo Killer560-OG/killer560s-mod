@@ -203,13 +203,35 @@ public final class RouteExecutor {
     private static int replansThisPair;
     private static int replanStamp;
     // ---- Zero Ping Chain (AutoRoutesConfig.isZeroPingChain) ----
-    /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet. */
-    /** The tick of the last chain warp the server answered, and how many of that tick's it has answered. */
-    private static long answeredAt = Long.MIN_VALUE;
+    /** The first warp the server answered of the last tick it answered any of, how many of that tick's it has answered, and
+     *  whether all of those went at the first one's look. */
+    private static InFlight answered;
     private static int answeredRun;
+    private static boolean answeredOneLook;
 
-    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt) {
+    /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet. */
+    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, float yaw, float pitch) {
+        boolean sameLook(InFlight o) {
+            return yaw == o.yaw && pitch == o.pitch;
+        }
     }
+    /** The first warp of the client tick the last one went in, how many went in it, and whether at different looks. */
+    private static InFlight burst;
+    private static int burstWarps;
+    private static boolean burstLooks;
+
+    private static void noteWarpSent(RouteNode node) {
+        InFlight sent = new InFlight(node, warpLanding, warpTarget,
+                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch);
+        if (burst == null || burst.sentAt() != sent.sentAt()) {
+            burst = sent;
+            burstWarps = 0;
+            burstLooks = false;
+        }
+        burstWarps++;
+        burstLooks |= !sent.sameLook(burst);
+    }
+
     /** Real client ticks since the warp went out (a Charged Chain burst runs several executor ticks in one: {@link #execTicks} would time a landing out early). */
     private static long warpAge(InFlight f) {
         return com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() - f.sentAt();
@@ -245,7 +267,7 @@ public final class RouteExecutor {
     static void adoptLanding(RouteNode node, List<Vec3> landings, long ageTicks) {
         inFlight.clear();
         for (Vec3 landing : landings) {
-            inFlight.addLast(new InFlight(node, landing, null, -ageTicks));
+            inFlight.addLast(new InFlight(node, landing, null, -ageTicks, Float.NaN, Float.NaN));
         }
         Vec3 landing = landings.get(landings.size() - 1);
         zpFeet = landing;
@@ -5081,6 +5103,7 @@ public final class RouteExecutor {
             warpEaten = com.killer560.hub.util.RightClick.barePairedUses() > eatenBefore;
             int seqAfter = com.killer560.hub.util.RightClick.lastUseSequence();
             warpUseSeq = seqAfter != seqBefore ? seqAfter : -1;
+            noteWarpSent(node);
             LOGGER.info("[AutoRoutes] Etherwarp use sent ({}{}) at tick {}: from {} look {} / {} | seq {} | taken as a click's "
                             + "second half {} | retry {} of {} | refusal called past {} tick(s) | server lag {}",
                     nodeTag(node), hopIndex >= 0 ? " hop " + (hopIndex + 1) : "", execTicks, fmt(actionOrigin),
@@ -5132,6 +5155,9 @@ public final class RouteExecutor {
                 if (teleportPacketSeen) {
                     WarpPace.noteLandingTicks(stepTicks);
                     lastLandingAt = execTicks;
+                    if (burstWarps > 1) { // the last warp of a chain that left in one tick: all of it landed
+                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(burstWarps, burstLooks);
+                    }
                 }
                 noteSecretGap((hopIndex >= 0 ? "hop " + (hopIndex + 1) + " " : "") + "landed " + stepTicks
                         + " tick(s) after its use");
@@ -8623,7 +8649,8 @@ public final class RouteExecutor {
                 warpTarget);
         Vec3 predicted = new Vec3(warpTarget.getX() + 0.5, standY + 0.05, warpTarget.getZ() + 0.5);
         if (hop) {
-            inFlight.addLast(new InFlight(node, predicted, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick()));
+            inFlight.addLast(new InFlight(node, predicted, warpTarget,
+                    com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch));
             zpFeet = predicted;
             zpChained++;
             LOGGER.info("[AutoRoutes] Chain: {} hop {}/{} taken as landed on its prediction {} (block {}) {} tick(s) after "
@@ -8649,7 +8676,8 @@ public final class RouteExecutor {
             }
             return false;
         }
-        inFlight.addLast(new InFlight(node, predicted, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick()));
+        inFlight.addLast(new InFlight(node, predicted, warpTarget,
+                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch));
         zpFeet = predicted;
         zpChained++;
         LOGGER.info("[AutoRoutes] Zero Ping Chain: {} taken as landed on its prediction {} (block {}) {} tick(s) after its "
@@ -8689,13 +8717,18 @@ public final class RouteExecutor {
         if (match >= 0) {
             for (int i = 0; i <= match; i++) {
                 InFlight f = inFlight.pollFirst();
-                answeredRun = f.sentAt() == answeredAt ? answeredRun + 1 : 1;
-                answeredAt = f.sentAt();
+                if (answered == null || f.sentAt() != answered.sentAt()) {
+                    answered = f;
+                    answeredRun = 0;
+                    answeredOneLook = true;
+                }
+                answeredRun++;
+                answeredOneLook &= f.sameLook(answered);
                 zpConfirmed++;
                 if (i == match) {
                     InFlight nxt = inFlight.peekFirst();
-                    if (answeredRun > 1 && (nxt == null || nxt.sentAt() != answeredAt)) {
-                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun);
+                    if (answeredRun > 1 && (nxt == null || nxt.sentAt() != f.sentAt())) {
+                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun, !answeredOneLook);
                     }
                     WarpPace.noteLandingTicks((int) (warpAge(f)));
                     lastLandingAt = execTicks;
@@ -8884,23 +8917,23 @@ public final class RouteExecutor {
             return;
         }
         zpBroken++;
-        if (head.sentAt() == answeredAt) {
-            int uses = answeredRun;
-            for (InFlight f : inFlight) {
-                if (f.sentAt() == answeredAt) uses++;
+        if (com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(player.getMainHandItem())) {
+            LOGGER.info("[AutoRoutes] etherwarp chain: {} was not paid for (mana) - carrying on from here", nodeTag(head.node()));
+        } else {
+            if (answered != null && head.sentAt() == answered.sentAt()) {
+                int uses = answeredRun;
+                for (InFlight f : inFlight) {
+                    if (f.sentAt() == head.sentAt()) uses++;
+                }
+                com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(uses);
+                if (answeredRun == 1 && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
+                    com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(uses);
+                }
             }
-            com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(uses);
+            ServerCorrections.reportEvent("Auto Routes", String.format(Locale.US, "etherwarp chain: %s never landed (%d ticks) - "
+                    + "carrying on from here", nodeTag(head.node()), warpAge(head)));
         }
-        if (head.sentAt() == answeredAt && answeredRun == 1
-                && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
-            int uses = 1;
-            for (InFlight f : inFlight) {
-                if (f.sentAt() == answeredAt) uses++;
-            }
-            com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES, uses);
-        }
-        ServerCorrections.reportEvent("Auto Routes", String.format(Locale.US, "etherwarp chain: %s never landed (%d ticks) - "
-                + "carrying on from here", nodeTag(head.node()), warpAge(head)));
         clearZeroPing("a warp in flight never landed");
         chainBroken(client, player);
     }

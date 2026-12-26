@@ -451,7 +451,7 @@ public final class ClearExecutor {
             backSlot = -1;   // back already, or he scrolled himself
             return;
         }
-        boolean used = !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) >= backSwapTick;
+        boolean used = !hopSends.isEmpty() && hopSends.get(hopSends.size() - 1).tick() >= backSwapTick;
         if (pendingInteract != null || (nodes != null && !nodes.isEmpty()) || !used && isBusy() || hasSwappedThisTick
                 || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || !com.killer560.hub.util.HotbarSelect.inTick()) {
             return;
@@ -2105,17 +2105,17 @@ public final class ClearExecutor {
     /** The No Blink uses that left in one tick with the hop now judged lost, when the only one answered was the first of
      *  them (a server that runs one use a tick; the hop itself is fine); else 0. */
     private static int sameTickLost() {
-        int size = hopSendTicks.size();
+        int size = hopSends.size();
         int at = size - sentHops() + confirmed;
         if (at < 1 || at >= size || !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
             return 0;
         }
-        long tick = hopSendTicks.get(at);
-        if (hopSendTicks.get(at - 1) != tick || at > 1 && hopSendTicks.get(at - 2) == tick) {
+        long tick = hopSends.get(at).tick();
+        if (hopSends.get(at - 1).tick() != tick || at > 1 && hopSends.get(at - 2).tick() == tick) {
             return 0;
         }
         int uses = 2;
-        while (at + uses - 1 < size && hopSendTicks.get(at + uses - 1) == tick) {
+        while (at + uses - 1 < size && hopSends.get(at + uses - 1).tick() == tick) {
             uses++;
         }
         return uses;
@@ -2123,18 +2123,22 @@ public final class ClearExecutor {
 
     /** The newest confirmed hop closed a burst sent in one tick (2 or more hops): a clean burst for the width ceiling. */
     private static void noteBurstAnswered() {
-        int at = hopSendTicks.size() - sentHops() + confirmed;
-        if (at < 2 || at > hopSendTicks.size()) return;
-        long tick = hopSendTicks.get(at - 1);
-        if (at < hopSendTicks.size() && hopSendTicks.get(at) == tick) return;
+        int at = hopSends.size() - sentHops() + confirmed;
+        if (at < 2 || at > hopSends.size()) return;
+        HopSend last = hopSends.get(at - 1);
+        if (at < hopSends.size() && hopSends.get(at).tick() == last.tick()) return;
         int width = 1;
-        while (at - 1 - width >= 0 && hopSendTicks.get(at - 1 - width) == tick) width++;
-        if (width > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(width);
+        boolean looks = false;
+        while (at - 1 - width >= 0 && hopSends.get(at - 1 - width).tick() == last.tick()) {
+            looks |= !hopSends.get(at - 1 - width).sameLook(last);
+            width++;
+        }
+        if (width > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(width, looks);
     }
 
     /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
     private static boolean hopWentThisTick() {
-        return !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) == clientTicks;
+        return !hopSends.isEmpty() && hopSends.get(hopSends.size() - 1).tick() == clientTicks;
     }
 
     /** The unanswered warps of a queue being dropped: their landings are ours, not corrections, for a couple of s. */
@@ -2528,10 +2532,10 @@ public final class ClearExecutor {
         int fired = 0;
         int idle = 0;
         int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
-        if ((bank0 < 1 || !Activities.isRunning("blinkcharge") || !com.killer560.hub.blink.BlinkCharge.shotCovered())
-                && !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
+        if ((com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink() ? max < 2
+                : bank0 < 1 || !Activities.isRunning("blinkcharge") || !com.killer560.hub.blink.BlinkCharge.shotCovered())
                 && nodes.size() > 1 && nodes.get(0) instanceof ClearNode.EtherNode && nodes.get(1) instanceof ClearNode.EtherNode) {
-            // Two warps in a row and no covered bank: they go one a tick, and the log says why (once per chain).
+            // Two warps in a row and no covered bank, or a server that runs one a tick: they go one a tick, and it says why once.
             com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());
         }
         while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1
@@ -2933,7 +2937,9 @@ public final class ClearExecutor {
         // No mana: the hop waits for it unsent (doInteract) and the server refuses one already sent, so neither is a warp
         // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
-        boolean noMana = com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(client.player == null ? net.minecraft.world.item.ItemStack.EMPTY : client.player.getMainHandItem());
+        boolean stats = com.killer560.hub.modules.Modules.installed("playerstats");
+        net.minecraft.world.item.ItemStack held = client.player == null ? net.minecraft.world.item.ItemStack.EMPTY : client.player.getMainHandItem();
+        boolean noMana = stats && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(held);
         // With a sent warp still unanswered the server may have refused it, and every hop behind was planned from its
         // landing: none goes until it lands (manaHolds, doInteract) and the clock runs on it.
         manaDoubt = inFlight && (manaDoubt || noMana);
@@ -2951,10 +2957,13 @@ public final class ClearExecutor {
                 }
             }
             int sameTick = inFlight && !noMana ? sameTickLost() : 0;
-            if (sameTick > 0) {
+            if (inFlight && stats && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(held)) {
+                LOGGER.info("[Path] warp {} was not paid for (mana)", confirmed + 1);
+                cachedRun = null;   // the trip holds
+            } else if (sameTick > 0) {
                 com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(sameTick);
-                com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(hopSource(), sameTick);
-            } else if (inFlight && lastGood != null && !noMana) {
+                com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(sameTick);
+            } else if (inFlight && !noMana && lastGood != null) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
             offPath(inFlight ? "warp " + (confirmed + 1) + " never landed"
@@ -3611,9 +3620,9 @@ public final class ClearExecutor {
         // one a tick there too.
         // Where each hop leaves from, for the way back out of a block no planner chain leaves (acquizlate2-1123).
         com.killer560.hub.autoclear.ClearHooks.noteStand.accept(player.blockPosition());
-        hopSendTicks.add(clientTicks);
-        if (hopSendTicks.size() > 200) {
-            hopSendTicks.remove(0);
+        hopSends.add(new HopSend(clientTicks, yaw, pitch));
+        if (hopSends.size() > 200) {
+            hopSends.remove(0);
         }
         // Zero Ping Etherwarp's Works For: whose trip this hop is.
         com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(hopSource());
@@ -3651,9 +3660,15 @@ public final class ClearExecutor {
         return com.killer560.hub.zpew.ZpewSource.INTERACTIVE_MAP;
     }
 
-    /** The client tick (this class's own count) each hop's use packet went out on, newest last - the testkit measures
-     *  the pace with it, beside the packets themselves. */
-    private static final List<Long> hopSendTicks = new java.util.ArrayList<>();
+    /** The client tick (this class's own count) and the look of each hop's use packet, newest last. */
+    private static final List<HopSend> hopSends = new java.util.ArrayList<>();
+
+    private record HopSend(long tick, float yaw, float pitch) {
+        boolean sameLook(HopSend o) {
+            return yaw == o.yaw && pitch == o.pitch;
+        }
+    }
+
     private static long clientTicks;
     /** {@link #clientTicks} at the start of which the sent input first carried the sneak, -1 while it does not. */
     private static long sneakSentAt = -1;
@@ -3680,8 +3695,9 @@ public final class ClearExecutor {
 
     public static int standingReaims() { return standingReaims; }
 
+    /** The ticks of {@link #hopSends}: the testkit measures the pace with them, beside the packets themselves. */
     public static List<Long> hopSendTicks() {
-        return List.copyOf(hopSendTicks);
+        return hopSends.stream().map(HopSend::tick).toList();
     }
 
     private static void updateDelays() {

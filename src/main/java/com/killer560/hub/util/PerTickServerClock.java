@@ -143,7 +143,8 @@ public final class PerTickServerClock {
         });
     }
 
-    private static boolean isLocal(java.net.SocketAddress address) {
+    /** This PC, this network or no network at all: a test server or a local proxy, whatever name it was joined by. */
+    public static boolean isLocal(java.net.SocketAddress address) {
         if (!(address instanceof java.net.InetSocketAddress inet) || inet.getAddress() == null) {
             return true; // an in-memory (singleplayer) connection or an unresolved one
         }

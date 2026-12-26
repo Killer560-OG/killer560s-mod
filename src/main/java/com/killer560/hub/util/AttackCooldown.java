@@ -74,6 +74,11 @@ public final class AttackCooldown {
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");
     }
 
+    /** alpha.hypixel.net, whose server and game data differ from main's in places. */
+    public static boolean isAlpha(String address) {
+        return address != null && address.toLowerCase(Locale.ROOT).contains("alpha.hypixel.net");
+    }
+
     /** Longest shot cooldown there is: the Spirit Shortbow's base 15 ticks at 0 Attack Speed (plus the back-off). */
     private static final int SHOT_SKIP_TICKS = 15 + 4;
     private static final int MAX_BACKOFF = 4;
