@@ -20,6 +20,7 @@ final class OnlineIcons {
             Map.entry("The Farming Islands", Items.HAY_BLOCK),
             Map.entry("The Park", Items.JUNGLE_SAPLING),
             Map.entry("Gold Mine", Items.GOLD_ORE),
+            Map.entry("Golemforge", Items.GOLD_ORE), // the Gold Mine's new name
             Map.entry("Deep Caverns", Items.DIAMOND_ORE),
             Map.entry("Dwarven Mines", Items.PRISMARINE),
             Map.entry("Glacite Tunnels", Items.PACKED_ICE),

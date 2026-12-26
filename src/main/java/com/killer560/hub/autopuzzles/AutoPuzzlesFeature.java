@@ -379,6 +379,7 @@ public final class AutoPuzzlesFeature {
         noteAnswerSpot(client);
         BlockPos answer = QuizSolverFeature.getCorrectAnswerPos();
         if (answer == null) {
+            QuizSolverFeature.guessNow();
             // Solver cleared the answer (question answered / room reset) - next known answer is a new question.
             if (quizActed || quizPendingPos != null) {
                 resetQuiz();

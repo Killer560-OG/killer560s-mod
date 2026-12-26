@@ -34,7 +34,7 @@ import java.util.concurrent.CompletableFuture;
 public final class QuizAnswers {
 
     /** Date and serial of the bundled quiz-answers files: bump it whenever they change. */
-    public static final long BUNDLED_VERSION = 2026122301L;
+    public static final long BUNDLED_VERSION = 2026122302L;
     /** The update, as Hypixel's join message names it, that the bundled counts were checked for: bump it with them. */
     private static final String BUNDLED_FOR = "SkyBlock v0.28";
     private static final String URL = "https://killer560smod.pages.dev/quiz-answers.json";

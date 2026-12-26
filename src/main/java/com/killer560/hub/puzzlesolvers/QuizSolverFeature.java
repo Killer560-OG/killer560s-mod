@@ -225,8 +225,16 @@ public final class QuizSolverFeature {
         });
     }
 
-    /** True when all three options are shown, none matches a known answer and Auto Quiz is off: the player answers this one. */
+    /** All three options are shown, none matches a known answer and Auto Quiz was off: the player answers this one. For the testkit. */
     public static boolean noKnownAnswer() { return noAnswer; }
+
+    /** For Auto Quiz, turned on after such a question was asked: it guesses then too, instead of standing at the Quiz. */
+    public static void guessNow() {
+        if (!noAnswer) return;
+        noAnswer = false;
+        boolean alpha = AlphaServer.isHere();
+        settle(alpha, DungeonState.simActive() ? null : QuizFacts.of(alpha));
+    }
 
     private static void onTick() {
         if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {

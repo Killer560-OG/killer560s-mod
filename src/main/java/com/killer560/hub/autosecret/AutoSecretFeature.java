@@ -2993,7 +2993,7 @@ public final class AutoSecretFeature {
         }
         for (RoomStatus.Room r : RoomStatus.rooms()) {
             if (r.isType("PUZZLE") && !r.cleared() && !r.failed() && !"Unknown".equals(r.name())
-                    && !puzzlesDone.contains(r.name()) && !("Quiz".equals(r.name()) && QuizPlan.noAnswer())) {
+                    && !puzzlesDone.contains(r.name())) {
                 return true;
             }
         }
@@ -4475,8 +4475,7 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> puzzles = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (r.isType("PUZZLE") && !r.cleared() && !r.failed() && !"Unknown".equals(r.name())
-                    && !puzzlesDone.contains(r.name()) && dist.containsKey(r.room())
-                    && !("Quiz".equals(r.name()) && QuizPlan.noAnswer())) {
+                    && !puzzlesDone.contains(r.name()) && dist.containsKey(r.room())) {
                 puzzles.add(r);
             }
         }

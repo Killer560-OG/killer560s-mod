@@ -115,6 +115,16 @@ public final class LowballCalc {
             return;
         }
         PriceData.touchFromOtherFeature();
+        if (LowballConfig.getInstance().getBasis() == LowballConfig.Basis.REAL_SALES) {
+            // Valued once first: that asks for the recent sales, so the offer waits for them instead of printing without.
+            market(tag, ItemKeys.priceKey(tag, s.getHoverName().getString()), LowballConfig.Basis.REAL_SALES);
+            RealSales.ready(tag).thenRun(() -> mc.execute(() -> offer(s, tag)));
+        } else {
+            offer(s, tag);
+        }
+    }
+
+    private static void offer(ItemStack s, CompoundTag tag) {
         LowballConfig cfg = LowballConfig.getInstance();
         String key = ItemKeys.priceKey(tag, s.getHoverName().getString());
         double market = market(tag, key, cfg.getBasis()) * s.getCount();

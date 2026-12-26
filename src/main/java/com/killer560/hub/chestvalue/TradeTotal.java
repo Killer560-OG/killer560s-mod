@@ -6,6 +6,7 @@ import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
 import com.killer560.hub.lowball.LowballCalc;
 import com.killer560.hub.lowball.LowballConfig;
+import com.killer560.hub.lowball.RealSales;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.pricetooltip.PriceTooltipConfig;
 import com.killer560.hub.pricetooltip.ItemKeys;
@@ -163,7 +164,7 @@ public final class TradeTotal {
         long key = sig * 31 + TradeTotalConfig.version();
         key = key * 31 + PriceData.generation();
         key = key * 31 + PriceTooltipConfig.getInstance().getValueMode().ordinal();
-        key = key * 31 + (cfg.isLowballValue() ? LowballConfig.getInstance().getBasis().ordinal() : -1);
+        key = key * 31 + (cfg.isLowballValue() ? RealSales.generation() * 31 + LowballConfig.getInstance().getBasis().ordinal() : -1);
         key = key * 31 + System.identityHashCode(menu);
         if (key != builtKey) {
             builtKey = key;
