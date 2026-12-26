@@ -253,6 +253,7 @@ public final class SimMobFloor {
     /** {@link SimRun}, at GO, before the mobs are placed: Mort's line, the key rooms armed, the Fairy door's clock. */
     static void onGo(Minecraft client) {
         if (!saysHypixelLines()) return;
+        SimMasks.newRun();
         broadcast(client, MORT_LINE);
         for (String[] k : keyRooms) {
             armKey(client, k);

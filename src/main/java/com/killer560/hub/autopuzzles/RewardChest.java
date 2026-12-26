@@ -146,6 +146,20 @@ final class RewardChest {
         }
     }
 
+    /** {@link #start()} with the body on the chest already ({@link #aimAhead}): {@code held} goes on as this step's camera, so nothing turns back. */
+    void start(FreeCam held, LocalPlayer player) {
+        held.handTo(camera, player);
+        start();
+    }
+
+    /** The body onto the place the chest will stand on, under the auto's own camera, so that its click goes the tick the chest is there. */
+    void aimAhead(LocalPlayer player, FreeCam held) {
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        if (cr != null) {
+            AutoPuzzleUtil.aimBodyAt(player, AutoBlaze.CHEST_BOX.move(PuzzleCoords.real(anchorRel[0], anchorRel[1], anchorRel[2], cr)), held);
+        }
+    }
+
     /** A chest was clicked on the way out and never answered: the room was gone back to for it. */
     boolean isOwed() {
         return !owed.isEmpty() && !answered();

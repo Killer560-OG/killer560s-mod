@@ -11,13 +11,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Silverfish;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
@@ -42,10 +45,9 @@ import java.util.UUID;
  * are already in the capture, so arming only reads the board and spawns the fish. Only the standalone arena writes
  * blocks, and {@link #reset} takes exactly those away.
  *
- * <p>A punch arrives on {@link AttackEntityCallback} (client side, work handed to the server) and returns
- * {@link InteractionResult#FAIL}, so the fish is shoved and never hurt. An arrow against the resting fish is picked up
- * by {@link #pollForArrow}, so Auto Ice Path can drive it. The direction is snapped to the nearest of the four board
- * directions against the world offsets of the board's neighbors, so it holds at every rotation.
+ * <p>A punch is judged on the server ({@link #onPunched}), where {@link AttackEntityCallback} returns {@link InteractionResult#FAIL}, so the
+ * fish is shoved and never hurt. An arrow against the resting fish is picked up by {@link #pollForArrow}. The direction is snapped to the
+ * nearest of the four board directions against the world offsets of the board's neighbors, so it holds at every rotation.
  *
  * <p>There is no failure state, so no {@link SimPuzzles#reportFail}. Gated on {@link SimState#canAct}; world and fish
  * writes run on the server thread.
@@ -73,9 +75,8 @@ public final class SimIcePathPuzzle {
     /** {@code IcePathSolverFeature.DIRECTIONS}, as {row, col} steps. */
     private static final int[][] DIRECTIONS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-    /** Blocks a slide crosses per tick. A shove reads as a slide rather than a teleport, which is also what
-     *  {@code IcePathSolverFeature.isSilverfishMoving} and Auto Ice Path's "wait while it slides" need. */
-    private static final double SLIDE_SPEED = 0.45;
+    /** Blocks a slide crosses per tick, as on Hypixel. */
+    private static final double SLIDE_SPEED = 0.4;
 
     /**
      * The 16 interior wall cells of the real Ice Path, as {row, col}, verified against a live room: the capture carries one
@@ -138,12 +139,10 @@ public final class SimIcePathPuzzle {
         registered = true;
         ClientTickEvents.START_CLIENT_TICK.register(
                 FeatureGuard.start("SimIcePathPuzzle.tick", SimIcePathPuzzle::tick));
-        // Client side only, and FAIL either way: the punch must shove the silverfish and never damage it.
+        // The client copy must PASS so the attack packet goes out; the server's shoves it and returns FAIL, so it is never hurt.
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (!isOurFish(entity)) return InteractionResult.PASS;
-            if (level.isClientSide()) {
-                onPunched(player.getYRot());
-            }
+            if (!isOurFish(entity) || level.isClientSide()) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer sp) onPunched(sp);
             return InteractionResult.FAIL;
         });
         // The reward chest, opened on the SERVER from the use-on packet (Water Board's and Boulder's the same way).
@@ -162,9 +161,9 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * The reward chest: where Hypixel puts it is not measured, so it goes in the alcove past the exit gap (row -1, columns
-     * 7-9), on the first cell of the center column with floor under it and air at the wall layer. Placed on the solve,
-     * removed by a reset, dropped by {@link #forget}. Not a secret ({@code SimMimic.markPuzzleReward}).
+     * The reward chest, in the alcove past the exit gap (row -1, columns 7-9): on board row -4 of the center column (room-relative 15, 67, 28),
+     * where Hypixel puts it, or the first other row with floor under it and air at the wall layer. Placed on the solve, removed by a reset,
+     * dropped by {@link #forget}. Not a secret ({@code SimMimic.markPuzzleReward}).
      */
     private static volatile BlockPos rewardChest = null;
     private static volatile boolean rewardOpened = false;
@@ -177,7 +176,7 @@ public final class SimIcePathPuzzle {
 
     private static void placeRewardChest(ServerLevel level) {
         if (rewardChest != null) return;
-        for (int row = -2; row >= -6; row--) {
+        for (int row : new int[]{-4, -2, -3, -5, -6}) {
             BlockPos floor = iceOf(row, 8);
             BlockPos spot = wallOf(row, 8);
             if (floor == null || spot == null) return;
@@ -349,6 +348,10 @@ public final class SimIcePathPuzzle {
         complete = false;
         respawnCooldown = 0;
         strayCheck = false;
+        lastPunch = Integer.MIN_VALUE / 2;
+        ignorePunches = 0;
+        lateStop = 0;
+        stoppedAt = Integer.MIN_VALUE / 2;
     }
 
     /** Takes a standalone arena away again and clears progress. A bound room's blocks are the room's. */
@@ -561,13 +564,31 @@ public final class SimIcePathPuzzle {
         board.addPlayerToTeam(fish.getScoreboardName(), team);
     }
 
-    /** A punch landed. Client thread; the shove itself is the server's. */
-    private static void onPunched(float yaw) {
-        Minecraft client = Minecraft.getInstance();
-        if (!SimState.canAct(client)) return;
-        MinecraftServer server = client.getSingleplayerServer();
-        if (server == null) return;
-        server.execute(() -> shove(server.overworld(), yaw));
+    /** Server tick of the last punch that counted. */
+    private static int lastPunch = Integer.MIN_VALUE / 2;
+    /** testkit: this many punches do nothing. */
+    private static volatile int ignorePunches = 0;
+    /** testkit: a slide still counts as running this many ticks after its end, as on a server that lags. */
+    private static volatile int lateStop = 0;
+    private static int stoppedAt = Integer.MIN_VALUE / 2;
+
+    /** A punch reached the server, which goes by the look of his last movement packet. A bow in hand never punches. */
+    private static void onPunched(ServerPlayer player) {
+        if (!SimState.isActive() || complete || player.getMainHandItem().getItem() instanceof ProjectileWeaponItem) return;
+        ServerLevel level = (ServerLevel) player.level();
+        int now = level.getServer().getTickCount();
+        if (targetCell != null || now - stoppedAt < lateStop) {
+            player.sendSystemMessage(Component.literal("\u00a7cYou cannot hit the silverfish while it's moving!"));
+            return;
+        }
+        // Immune since the last punch: nothing moves and nothing is said, and the immunity does not start over.
+        if (now - lastPunch < com.killer560.hub.roomsim.SimAttackSpeed.meleeInterval()) return;
+        if (ignorePunches > 0) {
+            ignorePunches--;
+            return;
+        }
+        lastPunch = now;
+        shove(level, player.getYRot());
     }
 
     /** Starts a slide. Server thread only; does nothing while one is already running. */
@@ -636,6 +657,7 @@ public final class SimIcePathPuzzle {
             fish.setPos(tx, ty, tz);
             cell = to;
             targetCell = null;
+            stoppedAt = server.getTickCount();
             if (isExit(to)) {
                 complete = true;
                 fishId = null;

@@ -88,9 +88,13 @@ public final class SimMasks {
         sp.sendSystemMessage(Component.literal("Autopet equipped your [Lvl 100] " + (phoenixOut ? "Phoenix" : "Golden Dragon") + "! VIEW RULE"));
     }
 
+    /** A new run: both masks are ready again, as on Hypixel. */
+    static void newRun() { bonzoReady = spiritReady = 0; }
+
     /** Forget cooldowns and the pet (a new sim, and tests). */
     public static void reset() {
-        bonzoReady = spiritReady = phoenixReady = invulnUntil = 0;
+        newRun();
+        phoenixReady = invulnUntil = 0;
         phoenixOut = false;
     }
 

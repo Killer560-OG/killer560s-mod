@@ -1,6 +1,8 @@
 package com.killer560.hub.puzzlesolvers;
 
+import com.killer560.hub.util.EntityPos;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.SessionRecorderSink;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -23,13 +25,21 @@ import java.util.Set;
 /**
  * Ice Path (silverfish) solver. The 17x17 board is read every tick at room-relative y=67 (non-air = wall). When the silverfish comes to
  * rest on a new cell, or the board changes, a BFS over "slide until blocked" moves finds the shortest push sequence to the exit.
- * Drawn as a green line with the next stop outlined red. Never hits the silverfish.
+ * The silverfish is read where the server has it, not where it is drawn, and Hypixel sends its place only every third tick: on its way to the
+ * next stop it is taken to rest there the tick its speed brings it there. Drawn as a green line with the next stop outlined red. Never hits
+ * the silverfish.
  */
 public final class IcePathSolverFeature {
 
     private static final String ROOM = "Ice Path";
     private static final int BOARD_SIZE = 17;
     private static final int[][] DIRECTIONS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    private static final long NEVER = Long.MIN_VALUE / 2;
+    /** Blocks a slide crosses per tick. */
+    public static final double SLIDE_SPEED = 0.4;
+    /** Ticks without a move after which a silverfish that never reached the stop it was taken to rest at rests where it was heard last. */
+    private static final int LOST_TICKS = 6;
 
     private static final boolean[][] board = new boolean[BOARD_SIZE][BOARD_SIZE];
     private static int[] silverfishCell = null;
@@ -39,7 +49,12 @@ public final class IcePathSolverFeature {
     private static List<Vec3> line = new ArrayList<>();
     private static Silverfish silverfish = null;
     private static Vec3 lastPos = Vec3.ZERO;
-    private static int stillTicks = 0;
+    /** Where it rests: the middle of the stop it was on its way to, else where it was heard last. */
+    private static Vec3 rest = Vec3.ZERO;
+    /** Client tick of its last move, the one it came to rest at, and the one of the last {@link #scanNow}. */
+    private static long movedAt = NEVER;
+    private static long restedAt = NEVER;
+    private static long scannedAt = NEVER;
     private static boolean moving = false;
     private static RoomEntry lastRoomEntry = null;
     /**
@@ -65,6 +80,9 @@ public final class IcePathSolverFeature {
 
     public static boolean isSilverfishMoving() { return moving; }
 
+    /** Client tick the silverfish came to rest, or will by its speed; far in the past for one never seen to move. */
+    public static long restsAt() { return moving ? movedAt + restTicks() : restedAt; }
+
     /** Hide Silverfish: the tracked silverfish and what rides or stands on it (the TNT) are not drawn while its hitbox is, render only (the entity stays for every scan). */
     public static boolean shouldHideEntity(net.minecraft.world.entity.Entity entity) {
         Silverfish fish = silverfish;
@@ -82,7 +100,31 @@ public final class IcePathSolverFeature {
         return dy > -1.0 && dy < 2.5 && Math.abs(e.getX() - fish.getX()) < 0.8 && Math.abs(e.getZ() - fish.getZ()) < 0.8;
     }
 
-    private static void tick(Minecraft client) { tickInner(client); }
+    private static void tick(Minecraft client) {
+        if (scannedAt != SessionRecorderSink.tick()) tickInner(client);
+    }
+
+    /** Auto Ice Path, at the start of its tick: what arrived since the last one counts now, not at this tick's end. */
+    public static void scanNow(Minecraft client) {
+        scannedAt = SessionRecorderSink.tick();
+        tickInner(client);
+    }
+
+    /** The middle of a stop of the path, on its ice. */
+    private static Vec3 middle(int stop) { return path.get(stop).add(0.5, 1, 0.5); }
+
+    private static double flat(Vec3 a, Vec3 b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+
+    /** Whether {@code p} is on the straight line from {@code a} to {@code b}. */
+    private static boolean between(Vec3 a, Vec3 p, Vec3 b) { return flat(a, p) + flat(p, b) < flat(a, b) + 0.05; }
+
+    /** On its way to the stop the path says comes next. */
+    private static boolean onTheWay() { return path.size() > 1 && between(middle(0), lastPos, middle(1)); }
+
+    /** Ticks from its last heard move to rest: what is left to the next stop, or four anywhere else, where a late packet looks the same. */
+    private static int restTicks() {
+        return onTheWay() ? (int) Math.ceil((flat(lastPos, middle(1)) - 0.05) / SLIDE_SPEED) : 4;
+    }
 
     /** One line per reason, per room, so a solver that draws nothing says why. */
     private static String lastSaid = null;
@@ -167,35 +209,38 @@ public final class IcePathSolverFeature {
             return;
         }
         Silverfish fish = found.get(0);
+        long now = SessionRecorderSink.tick();
+        Vec3 pos = EntityPos.server(fish);
         if (fish != silverfish) {
+            lastPos = rest = pos; // at rest until it is seen to move
+            movedAt = restedAt = NEVER;
+            moving = false;
             com.killer560.hub.util.ModLog.get("killer560smod-puzzles").info(
                     "[IcePathSolver] silverfish found: id={} at {} ({} in the search box)", fish.getId(),
                     fish.blockPosition().toShortString(), found.size());
         }
         silverfish = fish;
         boolean wasMoving = moving;
-        Vec3 pos = fish.position();
         if (pos.distanceToSqr(lastPos) > 0.0001) {
-            stillTicks = 0;
-            moving = true;
-        } else {
-            stillTicks++;
-            // Two still ticks mean rest anywhere; one is enough on the stop the solved path says comes next, where a wall ends the slide.
-            List<Vec3> p = path;
-            Vec3 stop = p != null && p.size() > 1 ? p.get(1) : null;
-            if (stillTicks > 1 || stop != null && fish.blockPosition().getX() == (int) stop.x
-                    && fish.blockPosition().getZ() == (int) stop.z) {
-                moving = false;
-            }
+            moving |= !between(lastPos, pos, rest); // what is still heard of the way to where it rests is no new slide
+            lastPos = pos;
+            movedAt = now;
         }
-        lastPos = pos;
+        if (moving && now >= restsAt()) {
+            rest = onTheWay() ? middle(1) : pos;
+            restedAt = now;
+            moving = false; // until it moves again: from here on the path leads to another stop
+        } else if (!moving && now - movedAt > LOST_TICKS) {
+            rest = pos;
+        }
+        BlockPos at = BlockPos.containing(rest);
         if (moving != wasMoving) {
             com.killer560.hub.util.ModLog.get("killer560smod-puzzles").info("[IcePathSolver] silverfish {} at {}",
-                    moving ? "started sliding" : "came to rest", fish.blockPosition().toShortString());
+                    moving ? "started sliding" : "came to rest", at.toShortString());
         }
 
         if (!moving) {
-            BlockPos rel = PuzzleCoords.relative(fish.blockPosition(), cr);
+            BlockPos rel = PuzzleCoords.relative(at, cr);
             int[] cell = {24 - rel.getZ(), 23 - rel.getX()};
             if (cell[0] < 0 || cell[0] >= BOARD_SIZE || cell[1] < 0 || cell[1] >= BOARD_SIZE) {
                 sayOnce("the silverfish is at room-relative " + rel + ", which is row " + cell[0] + " col "
@@ -349,8 +394,8 @@ public final class IcePathSolverFeature {
         silverfishCell = null;
         path = new ArrayList<>();
         silverfish = null;
-        lastPos = Vec3.ZERO;
-        stillTicks = 0;
+        lastPos = rest = Vec3.ZERO;
+        movedAt = restedAt = NEVER;
         moving = false;
         boardDirty = false;
     }

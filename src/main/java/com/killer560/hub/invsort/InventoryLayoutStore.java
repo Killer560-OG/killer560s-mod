@@ -230,11 +230,8 @@ public final class InventoryLayoutStore {
         return null;
     }
 
-    private static InventoryLayout readLayout(String stem, JsonObject root) {
-        String name = ConfigJson.getString(root, "name", stem);
-        if (validateName(name) != null) {
-            name = stem; // a hand-edited "name" field that isn't a legal file name - fall back to the file's own
-        }
+    /** {@code name} is the file's: a copy renamed to fit beside another layout still has that one's name inside. */
+    private static InventoryLayout readLayout(String name, JsonObject root) {
         JsonObject slotsObj = ConfigJson.getObject(root, "slots");
         JsonObject iconsObj = ConfigJson.getObject(root, "icons");
         JsonObject exactObj = ConfigJson.getObject(root, "exact");

@@ -33,7 +33,10 @@
      "Auto Teleport Maze is faster: it walks on in the same tick a pad lands you, stops on the start pad instead of running over it and back at high speed, opens the last chest one tick after you land and stands ready beside the exit pad until the chest answers. The simulated maze now lands you, checks its pads and places its chest the way Hypixel does. After a server teleport an automation that turns back to the look it had before now tells the server so, for every feature",
      "Lowball Calculator: with Value From on Real Sales, the base price of an upgraded item now comes from recent Auction House sales like it when there are 3 or more",
      "Quiz Solver knows Golemforge, the Gold Mine's new name.",
-     "Auto Quiz: turned on after the Quiz has already asked a question it does not know, it now guesses that one too instead of standing at the Quiz for the rest of the room."
+     "Auto Quiz: turned on after the Quiz has already asked a question it does not know, it now guesses that one too instead of standing at the Quiz for the rest of the room.",
+     "Mask Invincibility Timers: Bonzo's Mask and the Spirit Mask read Ready again as soon as a new run starts, as on Hypixel; the timer, Auto Mask and Mask Keybinds kept the last run's cooldown for up to 3 minutes.",
+     "Auto Ice Path hits the silverfish instead of shooting it, from a spot within reach of its next stop, the tick it gets there: it never waits for the bow (about 3 seconds sooner a room; with whatever you hold, or another hotbar item while you hold a bow or something with a left click ability; the shortbow only takes over when hits do nothing). Auto Clear no longer hits the Ice Path silverfish",
+     "Inventory Sorter: a layout file copied or renamed next to another one now shows up as its own layout, and deleting it no longer deletes the other one. An etherwarp waypoint export with a damaged entry is refused without adding half of it."
     ]
    }
   ]

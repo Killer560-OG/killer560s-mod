@@ -103,6 +103,16 @@ public final class MaskInvincibilityFeature {
         if (!cfg.isEnabled() && !cfg.isMaskKeyEnabled()) return;
         // Match the stripped string: Hypixel lines can embed section-sign codes mid-word.
         String raw = com.killer560.hub.util.ChatObserver.strip(message);
+        if (raw.equals("[NPC] Mort: Here, I found this map when I first entered the dungeon.")) {
+            // A new run is another server, and both masks are ready there however recently they saved you. Phoenix: not known.
+            for (Type t : TYPES) {
+                if (t != Type.PHOENIX && cooldownRemaining.get(t) > 0) {
+                    cooldownRemaining.put(t, 0);
+                    com.killer560.hub.util.TickAudit.predict(t.label + " cooldown", 0);
+                }
+            }
+            return;
+        }
         for (Type t : Type.values()) {
             if (t.pattern.matcher(raw).matches()) {
                 com.killer560.hub.util.TickAudit.truth(t.label + " cooldown", "proc line (ready before it, never after)");
@@ -161,7 +171,7 @@ public final class MaskInvincibilityFeature {
     private static void tick() {
         boolean inDungeon = DungeonState.isInDungeon();
         if (!inDungeon && wasInDungeon) {
-            // The cooldown is Hypixel's and keeps ticking outside dungeons, so only the active window is cleared here.
+            // Only the active window: the cooldown goes on until it runs out or a new run starts (onChatMessage).
             for (Type t : Type.values()) {
                 activeRemaining.put(t, 0);
             }

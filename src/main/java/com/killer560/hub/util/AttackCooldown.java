@@ -68,6 +68,11 @@ public final class AttackCooldown {
         return Math.max(1, (int) (shortbow ? Math.ceil(t - 1e-9) : Math.round(t)));
     }
 
+    /** Ticks from a melee hit to the next one on the SAME mob that counts: its immunity at his Attack Speed, on Hypixel a tick more, as for {@link #shotTicks}. */
+    public static int sameMobTicks(Minecraft client) {
+        return hypixelTicks(attackSpeed(client), false) + (onHypixel(client) ? 1 : 0);
+    }
+
     public static boolean onHypixel(Minecraft client) {
         var server = client.getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");

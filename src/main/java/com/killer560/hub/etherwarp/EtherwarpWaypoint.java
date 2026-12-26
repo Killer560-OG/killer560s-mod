@@ -22,6 +22,14 @@ public final class EtherwarpWaypoint {
     /** {@code box} is {minX, minY, minZ, maxX, maxY, maxZ} inside the block in the room's frame, null for the whole block;
      *  {@code depth} false draws through walls. */
     public record Look(int argb, boolean filled, boolean depth, float[] box) {
+        /** A box no file can hold is refused here, before an import adds anything: with one such waypoint none could be saved. */
+        public Look {
+            if (box != null) {
+                boolean ok = box.length == 6;
+                for (float side : box) ok &= Float.isFinite(side);
+                if (!ok) throw new IllegalArgumentException("not a box: " + java.util.Arrays.toString(box));
+            }
+        }
     }
 
     public EtherwarpWaypoint(String id, String name, String roomName, int relX, int relY, int relZ, int order) {

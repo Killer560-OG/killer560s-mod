@@ -216,9 +216,10 @@ public final class DefendMelee {
         return best;
     }
 
-    /** A dungeon mob: a hostile mob, or a player-model miniboss (never a teammate, an NPC or a stand). */
+    /** A dungeon mob: a hostile mob, or a player-model miniboss (never a teammate, an NPC, a stand or Ice Path's silverfish: a hit shoves it). */
     private static boolean mob(LocalPlayer p, LivingEntity e) {
-        if (e == p || !e.isAlive() || e instanceof ArmorStand || GhostMobs.dead(e)) return false;
+        if (e == p || !e.isAlive() || e instanceof ArmorStand || GhostMobs.dead(e)
+                || e == com.killer560.hub.puzzlesolvers.IcePathSolverFeature.getSilverfish()) return false;
         return e instanceof Player pl ? com.killer560.hub.mobesp.MobEspFeature.isMinibossName(pl.getName().getString())
                 : e instanceof Enemy;
     }

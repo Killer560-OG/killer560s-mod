@@ -176,8 +176,7 @@ public final class FastLeapFeature {
                 if (name.equalsIgnoreCase(self) || Teammates.byName(name) == null) {
                     continue;
                 }
-                Vec3 target = other.getInterpolation() != null && other.getInterpolation().hasActiveInterpolation()
-                        ? com.killer560.hub.compat.McEntities.interpolationTarget(other.getInterpolation()) : other.position();
+                Vec3 target = com.killer560.hub.util.EntityPos.server(other);
                 if (HEALER_PY_BOX.contains(target) || HEALER_PY_BOX.contains(other.position())) {
                     leapedHealerPy = true;
                     LOGGER.info("[FastLeap] {} reached the PY healer spot -> PY healer leap", name);

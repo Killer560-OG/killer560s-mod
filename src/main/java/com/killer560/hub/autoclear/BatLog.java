@@ -339,7 +339,7 @@ public final class BatLog {
                 }
                 return false;
             }
-            Vec3 at = serverPos(bat);
+            Vec3 at = com.killer560.hub.util.EntityPos.server(bat);
             s.batId = bat.getId();
             s.seenTick = now;
             s.batStart = at;
@@ -372,7 +372,7 @@ public final class BatLog {
             if (bat.tickCount > since + 2 || newerShotBefore(s, s.useTick + since - bat.tickCount)) {
                 continue;   // was there before this use (a secret bat, another shot's), or came after a newer use
             }
-            Vec3 at = serverPos(bat);
+            Vec3 at = com.killer560.hub.util.EntityPos.server(bat);
             double d = offRay(s.eye, s.look, at) + at.distanceTo(s.eye) * 0.1;
             if (d < bestD) {
                 bestD = d;
@@ -426,14 +426,8 @@ public final class BatLog {
                 toTarget < 0 ? "-" : String.format(Locale.US, "%.2f", toTarget)));
     }
 
-    /** Where the server last put an entity: its interpolation's target while it is drawn toward one, else where it is. */
-    static Vec3 serverPos(Entity e) {
-        var interp = e.getInterpolation();
-        return interp != null && interp.hasActiveInterpolation() ? com.killer560.hub.compat.McEntities.interpolationTarget(interp) : e.position();
-    }
-
     /**
-     * The same for a tracked bat, but between two updates the last one the server sent - not where the client has moved
+     * {@code EntityPos.server} for a tracked bat, but between two updates the last one the server sent - not where the client has moved
      * it since on its own (a vanilla bat flaps on the client, so its drawn height drifts between updates;
      * {@code InterpolationHandler.position()} hands back that drawn position once the steps run out, javap 26.1.2).
      */

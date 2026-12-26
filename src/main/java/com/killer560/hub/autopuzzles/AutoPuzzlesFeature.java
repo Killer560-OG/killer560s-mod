@@ -221,6 +221,10 @@ public final class AutoPuzzlesFeature {
             com.killer560.hub.util.ChestWindows.noteLocked(); // a reward chest click refused (RewardChest re-clicks on it)
             return;
         }
+        if (AutoIcePath.REFUSED.equals(msg)) {
+            AutoIcePath.refused();
+            return;
+        }
         if (!AutoPuzzlesConfig.getInstance().isAutoQuizEnabled()) {
             return;
         }

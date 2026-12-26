@@ -1989,7 +1989,7 @@ final class AutoBlaze {
         }
     }
 
-    private static final AABB CHEST_BOX = new AABB(0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375);
+    static final AABB CHEST_BOX = new AABB(0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375);
 
     /** The body onto the chest, or onto where it will stand while it has not appeared: its click then goes the tick it does. */
     private static void aimAtChest(Minecraft client, LocalPlayer player, BlockPos chest) {
