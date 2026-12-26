@@ -415,7 +415,7 @@ public final class TeleportUtils {
         return RaycastResult.NONE;
     }
 
-    /** The reference {@code predictTransmission} (the reference InstantTransmissionHelper / rsm EtherUtils / soshimee zph). */
+    /** The reference {@code predictTransmission}. */
     public static RaycastResult predictTransmission(double x0, double y0, double z0, double dx, double dy, double dz, double distance) {
         Level level = level();
         if (level == null) {

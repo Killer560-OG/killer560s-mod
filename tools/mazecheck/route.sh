@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline: Auto Teleport Maze's pad choice (old QUOI pick vs MazeRoute) against N sim mazes. See RouteCheck.java.
+# Offline: Auto Teleport Maze's pad choice (old pick vs MazeRoute) against N sim mazes. See RouteCheck.java.
 #   tools/mazecheck/route.sh [N]        default 20000
 set -e
 cd "$(dirname "$0")/../.."

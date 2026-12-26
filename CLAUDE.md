@@ -149,7 +149,10 @@ python tools/verify-artifact.py JARS_OR_DIRS [--git REPO]   # secret scan; gates
   sim says only what Hypixel says, at Hypixel's pace.
 - A new feature gets its README name and its FEATURES.md text (cheat-only ones in the `**Cheat Build Only**` line), then the website
   features page is regenerated. Feature text for players: https://killer560smod.pages.dev/features.
-- Shipped text, commits and changelogs never name a mod we studied.
+- Shipped text, commits and changelogs never name a mod we studied, and name any other mod only where the player meets it
+  (interop, an import format, an option he picks, a data source or license credit). Before a ready line
+  `python -I tools/studied-names-check.py --range origin/26.3..HEAD` must print 0 hits (`--text <file>` checks a changelog
+  line); the lane refuses a hit. The names and the kept places are in `km-scripts/studied-names.txt`, never in this repo.
 
 ## Safety rules for automation (about getting banned, not negotiable)
 

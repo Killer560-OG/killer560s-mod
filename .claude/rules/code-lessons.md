@@ -86,7 +86,7 @@ They are the same rules as before; only where they live changed.
   result or a CONSTANT), `@ModifyReturnValue`, `@WrapWithCondition`, plain `@Inject`. Seen: Lunar Client's own chat mod
   `@Redirect`s ChatScreen's input-bar fill (require 1, priority 200) and our Peek Chat redirect won, so Lunar aborted with
   "Lunar Client Startup Error" (`Critical injection failure: Redirector lunar$chatMod$render$fill`; reproduced on Lunar 26.3
-  as Guest, fixed by WrapOperation); Skysoft, Unlimited Chat History and Better Chat History hook ChatComponent's history
+  as Guest, fixed by WrapOperation); Unlimited Chat History, Better Chat History and other chat mods hook ChatComponent's history
   constant 100 with require-1 `@ModifyConstant`s, and our `@ModifyConstant` there was the "chat history crash" (the
   first-applied one takes the constant, the later one is skipped: "@ModifyConstant conflict. Skipping ..."). All 32 were
   converted on branch mixincompat-1101. Lunar specifics: real Fabric Loader 0.19.5 inside Lunar's "Genesis/Ichor" launcher;
@@ -177,7 +177,7 @@ They are the same rules as before; only where they live changed.
   opens and closes with the same ▬ bar never hands its closing bar to subscribers. How Lucky Are You's Nucleus reader also
   ends the block 1.5 s after its header (luck2-1101, testkit 1102-luck-nucleus); any block parser keyed on a repeated
   closing line needs the same.
-- A reference mod's feature can already be here under another name: OdinClient's "Secret Hitboxes" is this mod's Full Block
+- A reference mod's feature can already be here under another name: one's "Secret Hitboxes" is this mod's Full Block
   (Secrets folder, cheat build, testkit 62-full-block-reach / 1025-fullblock-*), though reference-mods-1018 said "no
   equivalent" and a duplicate was half built on 2026-10-25. Grep docs/FEATURES.md for the behavior, not the name, first.
 - `ModPaths.config()` made the parent folder on every lookup, and most features look up from a static initializer, so

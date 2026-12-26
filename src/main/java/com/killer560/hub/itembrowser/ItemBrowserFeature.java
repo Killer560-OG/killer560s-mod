@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Item browser panel (after NEU's): a persistent, searchable grid of every Skyblock item on the side of any
+ * Item browser panel: a persistent, searchable grid of every Skyblock item on the side of any
  * {@link AbstractContainerScreen}, filtered by the same query as {@link InventorySearchFeature} (and its Ctrl+F toggle).
  * Item data and icons come from {@link SkyblockItemRepository} (Hypixel's public {@code /v2/resources/skyblock/items}) and
  * {@link SkyblockItemStackFactory}.

@@ -196,7 +196,7 @@ Testkit 1018-sim-prince-stairs / -withermancer / -sloth / -red-blue / -grass-rui
   (Overgrown's log wall, not the stonk bars; Mines' second lever, the oak wall, not the window; Long Hall's panel, not the
   bars nearest the chest). Name differences: Mithril Cave = Mines, Draw Bridge = Pirate, Sewer = Pipes, Rail Track = Rails,
   Redstone Skull = Redstone Crypt.
-- **the waypoints find a lever or node a capture is missing.** `rsm-ref/.../assets/rsm/secrets.json` (killer560s-mod-logs)
+- **the waypoints find a lever or node a capture is missing.** A reference mod's `secrets.json` (in its checkout under killer560s-mod-logs)
   lists every secret per room, LEVER and REDSTONE_BLOCK included, center-relative (+16 = capture, +15 = database) in the
   canonical turn; turn it by the k that lands its chests, keys and levers on the capture's blocks (Cobble Wall Pillar k=1,
   Golden Oasis and Redstone Key k=0, Redstone Crypt k=2).

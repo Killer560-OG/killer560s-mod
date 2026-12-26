@@ -7,7 +7,7 @@ paths:
 
 # Code lessons: sim (split from code-lessons.md, 2026-11-30)
 
-- The sim's F7 boss (`bosssim/`, docs/SIM-BOSS.md): reference mod ADM is All-Rights-Reserved - facts only, never its code
+- The sim's F7 boss (`bosssim/`, docs/SIM-BOSS.md): the reference mod is All-Rights-Reserved - facts only, never its code
   or its arena.bin capture.
 - A Fabric event's first non-PASS listener wins. `/ar edit db`'s right clicks lost to the sim's ability hook (a held
   Superboom detonated, no block picked) until its `UseBlockCallback` moved to a phase ordered before the default. The sim's
@@ -22,7 +22,7 @@ paths:
   races GO under load: 1018-predict-hypixel's walk ran pre-GO, nothing counted as opened, and the predictor recorded the late
   glance's room (premise "167 in Mines") about one run in three under load (mapfail-1104; it now waits for GO and `emulated()`).
 - A sim change to the world's SHAPE can silently blind a scanner: the 2026-10-12 seam fill walled the door's middle seam
-  column up to the roofs, so every QUOI-rule door scanner (top block 73/74/81/82) found no doors in the sim, and the 538/678
+  column up to the roofs, so every door scanner on the usual rule (top block 73/74/81/82) found no doors in the sim, and the 538/678
   failures were later blamed on 26.3 (doors263-1101: they had failed on 26.1.2 since 2026-10-15). Before blaming a port,
   find the last PASS of the case in killer560s-mod-logs and bisect from it. docs/SIM-DOORS.md has the seam rule.
 - Fabric `PlayerBlockBreakEvents.BEFORE` fires only on the SERVER with the ServerPlayer, so a listener that compares the player with `Minecraft.getInstance().player` never matches: the sim's "nothing breaks through vanilla" guard returned true for every break since it was written (coopsim-1109). Test the server player (`player instanceof ServerPlayer sp` + `SimAbilities.simServer(sp)`). In the sim a START never reaches it anyway: `SimItems.onServerAttack` answers every START with SUCCESS (creative too), so testkit 1109-coop-rules asserts the block stays, not the BEFORE log line. A co-op guest's tab is the host server's sim tab rows; `SimCoop.partyNames` on the guest is just itself, so read a guest's party off its tab list. `ServerLevel.sendParticles` reaches players within 32 blocks only.

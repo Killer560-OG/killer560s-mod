@@ -368,7 +368,7 @@ public final class AutoWater {
      */
     private static boolean prepare(Minecraft client, LocalPlayer player, int[] cr, WaterSolverFeature.NextClick next,
                                    boolean reposition) {
-        int z = quoiZ(next.relativeZ());
+        int z = spotZ(next.relativeZ());
         if (z == Integer.MIN_VALUE) {
             waitFor("next lever " + AutoPuzzleUtil.fmt(next.pos()) + " has an unknown relative z " + next.relativeZ());
             return true;
@@ -404,7 +404,7 @@ public final class AutoWater {
     }
 
     /** The lever spot's z for the spot (15, 58, z): the lever's own z for 20/15, 9 for 10/5. */
-    private static int quoiZ(int relativeZ) {
+    private static int spotZ(int relativeZ) {
         return switch (relativeZ) {
             case 20, 15 -> relativeZ;
             case 10, 5 -> 9;
@@ -449,13 +449,13 @@ public final class AutoWater {
     }
 
     /**
-     * The spot {@code (15, 58, quoiZ)} whose STANDING eye is within {@link #SPOT_REACH} of the lever's box and onto which
+     * The spot {@code (15, 58, spotZ)} whose STANDING eye is within {@link #SPOT_REACH} of the lever's box and onto which
      * an etherwarp can aim; read off the world, so it is the same on Hypixel and in the sim.
      */
-    private static BlockPos leverSpot(Minecraft client, int[] cr, BlockPos lever, int quoiZ, BlockPos follow) {
+    private static BlockPos leverSpot(Minecraft client, int[] cr, BlockPos lever, int spotZ, BlockPos follow) {
         java.util.List<Object[]> found = new java.util.ArrayList<>();
         for (int rx = 11; rx <= 19; rx++) {
-            for (int rz = quoiZ - 3; rz <= quoiZ + 3; rz++) {
+            for (int rz = spotZ - 3; rz <= spotZ + 3; rz++) {
                 BlockPos floor = PuzzleCoords.real(rx, 58, rz, cr);
                 double stand = MazeWalk.standHeight(client.level, floor.getX(), floor.getY() + 1, floor.getZ());
                 if (Double.isNaN(stand) || Math.abs(stand - (floor.getY() + 1)) > 1.0e-6) {
@@ -469,7 +469,7 @@ public final class AutoWater {
                 // as well comes first, so both go from here.
                 double penalty = follow != null
                         && com.killer560.hub.util.BlockHits.boxDistanceSq(eye, follow) > SPOT_REACH * SPOT_REACH ? 100.0 : 0.0;
-                found.add(new Object[]{penalty + Math.abs(rx - 15) + Math.abs(rz - quoiZ) * 1.01, floor});
+                found.add(new Object[]{penalty + Math.abs(rx - 15) + Math.abs(rz - spotZ) * 1.01, floor});
             }
         }
         found.sort((a, b) -> Double.compare((Double) a[0], (Double) b[0]));

@@ -236,7 +236,8 @@ public final class InteractiveMapFeature {
             return;
         }
         if (registerPress(layout, room, tile, cfg) && cfg.isMapDoublePressStartNode()) {
-            queue(tile, InteractiveMapFeature::startNodeGoal);
+            // The path in flight is this press's own first half, so Retarget Mid-Path (another goal) has no say.
+            queue(tile, InteractiveMapFeature::startNodeGoal, true);
             return;
         }
         // Both remaining cases are the same call: activateRoom hands the click to Auto Routes when it is the
@@ -318,7 +319,11 @@ public final class InteractiveMapFeature {
     }
 
     private static void queue(int cell, MapGoal goal) {
-        LiveMapConfig cfg = LiveMapConfig.getInstance();
+        queue(cell, goal, LiveMapConfig.getInstance().isMapRetargetMidPath());
+    }
+
+    /** @param retarget whether a path in flight gives way to this goal */
+    private static void queue(int cell, MapGoal goal, boolean retarget) {
         // killer560, 2026-09-29: "if I am in the middle of a secret route and use it then it'll use the
         // interactive map portion instead of the secret route portion". Every map goal comes through here, so
         // this is the one place the precedence has to be stated - before the goal runs, and before the decision
@@ -337,7 +342,8 @@ public final class InteractiveMapFeature {
             goal.run(layout, layout.roomOfCell(cell), cell);
             return;
         }
-        if (!cfg.isMapRetargetMidPath()) {
+        if (!retarget) {
+            lastPressCell = -1;   // a refused press is not the first half of a double press
             ModChat.send(CHAT, ModChat.dim("Already pathing - turn on Retarget Mid-Path to change the goal."));
             return;
         }

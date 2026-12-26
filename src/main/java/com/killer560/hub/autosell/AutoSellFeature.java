@@ -25,19 +25,9 @@ import java.util.regex.PatternSyntaxException;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Sell (killer560: "add an auto sell feature you can refrence quoi for it").
- * <p>
- * <b>What the reference actually has</b> - read in full before anything here was written, at
- * {@code quoi-1.1.0/src/main/kotlin/quoi/module/impl/**} (every {@code .kt} file under {@code dungeon/},
- * {@code mining/}, {@code misc/}, {@code player/} and {@code render/}): <b>there is no auto-sell module in that
- * source at all.</b> A {@code grep -ri sell} across the whole tree turns up exactly two incidental hits, neither
- * of them a sell feature: {@code dungeon/InventoryWalk.kt}'s {@code Blacklist} switch, whose description just
- * happens to mention "Stops movement in sell guis + terminals" (Inventory Walk is a movement-in-containers
- * feature, not a seller), and {@code misc/ChatReplacements.kt}, which rewrites the NPC broadcast chat line
- * "Selling multiple items for a limited time!" (a chat-spam filter, not a click automation). So this feature is
- * NOT a port of anything the reference does - there is nothing there to port. It follows this mod's OWN established
- * screen-clicking shape instead ({@code croesus/AutoCroesusFeature}: an explicit start, one state machine tick,
- * one real {@code ContainerInput} click per tick through {@link ActionGate}, stop on any unexpected screen).
+ * Auto Sell. It follows this mod's own screen-clicking shape ({@code croesus/AutoCroesusFeature}: an explicit
+ * start, one state machine tick, one real {@code ContainerInput} click per tick through {@link ActionGate}, stop
+ * on any unexpected screen).
  * <p>
  * <b>Real Hypixel Skyblock mechanic, as best documented</b> (Hypixel's own forums; nothing pins down today's
  * exact screen title, so this does not guess one): selling to an NPC is a real vanilla SHIFT-click on the item
