@@ -396,6 +396,9 @@ public final class TurnFirst {
         if (hits && aheadEye != null) {
             return true;
         }
+        if (hits && !Activities.isRunning("ap3") && !heardHits(player, ray, reach) && RightClick.askForLook()) {
+            return false; // he is on it, but Blink Charge banked the turn: the look goes this tick, the action the next
+        }
         if (hits) {
             pending = false; // acting now; the body (if turned) is still held this tick and given back the next
             foreignWait = 0;

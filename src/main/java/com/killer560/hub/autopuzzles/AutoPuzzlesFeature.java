@@ -179,6 +179,11 @@ public final class AutoPuzzlesFeature {
         // The shot interval learns from the arrow's arrival, which comes a measured round trip after the shot.
         com.killer560.hub.util.PingTracker.register();
         com.killer560.hub.util.PingTracker.addDemand(com.killer560.hub.util.AttackCooldown::shotsPending);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((e, w) -> {
+            if (e instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
+                com.killer560.hub.util.AttackCooldown.arrowAdded(arrow);
+            }
+        });
         // Emergency Cancel Key (killer560, 2026-11-01): every puzzle auto lets go (keys, camera, its run) and none acts
         // while the hold is on (macrostop/MacroStop).
         com.killer560.hub.macrostop.MacroStop.onEmergency(() -> emergencyReset = true);

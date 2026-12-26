@@ -287,9 +287,7 @@ public final class ProfileManager {
                 try {
                     retry(() -> {
                         synchronized (LIVE_FILES) {
-                            if (!copyWithSecretsStripped(file, target)) {
-                                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
-                            }
+                            copyToProfile(file, target);
                         }
                     });
                 } catch (NoSuchFileException e) {
@@ -440,6 +438,23 @@ public final class ProfileManager {
                 java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
             }
         }
+    }
+
+    /** A live setting file into a profile. One that is not JSON (cut by a crash) is not copied: the profile keeps its good copy. */
+    private static boolean copyToProfile(Path live, Path stored) throws IOException {
+        if (!com.killer560.hub.util.ConfigJson.readable(live)) return false;
+        if (!copyWithSecretsStripped(live, stored)) Files.copy(live, stored, StandardCopyOption.REPLACE_EXISTING);
+        return true;
+    }
+
+    /** The active profile's copy, at most seconds old, over a live setting file that is not JSON. */
+    public static void putBackGoodCopy(Path live) throws IOException {
+        String active = getActiveProfile();
+        if (active == null || !isProfileSettingFile(live.getFileName().toString())) return;
+        Path stored = PROFILES_DIR.resolve(sanitize(active)).resolve(live.getFileName());
+        if (!Files.isRegularFile(stored) || !com.killer560.hub.util.ConfigJson.readable(stored)) return;
+        putLive(stored, live);
+        LOGGER.warn("[Profiles] {} could not be read; the copy in profile \"{}\" is back", live.getFileName(), active);
     }
 
     /** A profile's setting file over the live one. */
@@ -1372,20 +1387,20 @@ public final class ProfileManager {
             lastSyncedProfile = active;
         }
         Set<String> liveNames = new java.util.HashSet<>();
+        boolean firstLook = lastLiveNames == null;
         int copied = 0;
         for (Path live : liveConfigFiles()) {
             String fileName = live.getFileName().toString();
             liveNames.add(fileName);
             Path stored = dir.resolve(fileName);
             try {
+                // Once a session also when the live file is no newer: a power loss can have left the profile's copy unreadable.
                 if (Files.isRegularFile(stored)
-                        && Files.getLastModifiedTime(live).compareTo(Files.getLastModifiedTime(stored)) <= 0) {
+                        && Files.getLastModifiedTime(live).compareTo(Files.getLastModifiedTime(stored)) <= 0
+                        && (!firstLook || com.killer560.hub.util.ConfigJson.readable(stored))) {
                     continue;
                 }
-                if (!copyWithSecretsStripped(live, stored)) {
-                    Files.copy(live, stored, StandardCopyOption.REPLACE_EXISTING);
-                }
-                copied++;
+                if (copyToProfile(live, stored)) copied++;
             } catch (IOException e) {
                 // Mid-write by its own config class; the next poll picks it up.
             }

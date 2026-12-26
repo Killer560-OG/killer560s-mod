@@ -42,7 +42,10 @@
      "Automatic warps (Auto Clear, Auto Secret, Autopilot, the Interactive Map, Auto Puzzles) no longer land on top of a door or between two rooms, and Auto Clear and Autopilot warp back in when you are outside the rooms instead of giving up on every mob.",
      "Lever Aura, Secret Aura and Lights Aura keep clicking while you left click ten or more times a second: each of your clicks took back the aura's turn before its own click. Your right click on a mob in the same tick as one of their clicks no longer draws an anticheat flag.",
      "Multi Warps, No Blink: one lost chain no longer switches chains off until you disconnect. A warp now counts the mana it really costs, so a chain is only as long as your mana pays for, and a warp lost for lack of mana is not blamed on the server. On a server that runs one warp a tick one chat line says so, and chains are tried again in the next world.",
-     "Blink Charge: a position update that falls on a banked tick is now sent with the next tick instead of a second later."
+     "Blink Charge: a position update that falls on a banked tick is now sent with the next tick instead of a second later.",
+     "Auto Blaze, Auto Creeper Beams and Auto Ice Path shoot at your bow's real speed: a shot that killed its target at once was counted as refused, and each one slowed every later shot by a tick.",
+     "With Multi Warps in Blink mode and Auto Charge on, automated clicks (auto puzzles, reward chests, Secret Aura and the rest) no longer wait seconds for their turn to reach the server.",
+     "Profiles keep your settings when a settings file is damaged: a file a crash cut off no longer replaces the profile's good copy, and at the next start that copy is put back"
     ]
    }
   ]

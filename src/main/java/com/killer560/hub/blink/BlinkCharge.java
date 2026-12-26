@@ -837,6 +837,10 @@ public final class BlinkCharge {
                     frozenTicksSent++;
                     BlinkLog.event("charge: a tick held by the shot's pause had an action in it - sent as it was");
                 }
+                if (!frozen && automatedTurnUnheard()) {
+                    busy = true;
+                    tpOnly = false;
+                }
                 // While re-backing, a still tick is withheld only if the next position still goes in time (BadPacketsR).
                 boolean posInTime = unbacked <= 0 || !still || rebackKeepsPositions();
                 if (!posInTime) {
@@ -899,6 +903,7 @@ public final class BlinkCharge {
                     // A tick that goes out without a move (vanilla sends none when he has not moved): its held actions go
                     // now, inside their own tick, not after it.
                     flushPreLocked();
+                    sendOwedLookLocked();
                 }
                 return false;
             }
@@ -932,6 +937,33 @@ public final class BlinkCharge {
                 }
             }
             return false;
+        }
+    }
+
+    /**
+     * The camera is held off the body, so the look in this tick's move (or one a banked tick kept back) is an automated
+     * action's aim: banked, the action would wait for the server to hear it for as long as he stands still. Not a charge a
+     * feature drives (AP3): it steers the body under its own view and times its own bank. Lock held.
+     */
+    private static boolean automatedTurnUnheard() {
+        return owner == null && com.killer560.hub.util.ViewFreeze.isHeld() && (rotationOwed
+                || stash != null && stash.packet() instanceof ServerboundMovePlayerPacket m && m.hasRotation());
+    }
+
+    /**
+     * A tick going out with no move of its own while a banked tick's look is owed: vanilla counts that look as sent, so
+     * without this the server kept the old one until the next position reminder. Lock held.
+     */
+    private static void sendOwedLookLocked() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!rotationOwed || player == null) {
+            return;
+        }
+        rotationOwed = false;
+        if (owedYaw != wireYaw || owedPitch != wirePitch) { // a repeated look is AimDuplicateLook
+            rotationsCarried++;
+            sendLocked(new Held(new ServerboundMovePlayerPacket.Rot(owedYaw, owedPitch, player.onGround(),
+                    player.horizontalCollision), null, true));
         }
     }
 
@@ -2399,8 +2431,8 @@ public final class BlinkCharge {
     }
 
     /**
-     * An automated turn whose look the next tick's action rides (Breaker Aura's aim): this tick is sent, not banked, so its
-     * move carries the look. Banked, the aim stays off the wire and the next tick's dig rides the old look: experimental
+     * An automated turn whose look the next tick's action rides (Breaker Aura's aim), or an action waiting for a look a
+     * banked tick kept back ({@code RightClick.askForLook}): this tick is sent, not banked, so it carries the look. Banked, the aim stays off the wire and the next tick's dig rides the old look: experimental
      * RotationBreak. Client thread, at the tick's head.
      */
     public static void lookMustGo() {

@@ -458,8 +458,9 @@ final class RewardChest {
         camera.release(Minecraft.getInstance().player);
         opened.add(chest);
         clickedAwaitingScreen = false;
-        LOGGER.info("[AutoPuzzles] {}: reward chest at {} opened ({}) after {} click(s), {} tick(s) since the last;"
-                        + " {} of {} done elapsedTicks={}", tag, AutoPuzzleUtil.fmt(chest), why, clicks, sinceClick,
+        LOGGER.info("[AutoPuzzles] {}: reward chest at {} opened ({}) after {} click(s){};"
+                        + " {} of {} done elapsedTicks={}", tag, AutoPuzzleUtil.fmt(chest), why, clicks,
+                clicks == 0 ? "" : ", " + sinceClick + " tick(s) since the last",
                 opened.size(), maxChests, elapsed());
         target = null;
         // Only Auto Close Chest's cheat Auto mode refuses the window; its plain mode waits for a key, so the window stays open.

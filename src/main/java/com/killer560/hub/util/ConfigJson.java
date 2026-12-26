@@ -140,17 +140,30 @@ public final class ConfigJson {
         }
     }
 
-    /** Before any config loads: keeps a copy of every settings file that is not JSON, whatever loader reads it. */
+    /** Before any config loads: every settings file that is not JSON, whatever loader reads it, is copied aside and gets the active
+     *  profile's copy back. */
     public static void backupUnreadableSettings() {
         for (java.nio.file.Path f : ModPaths.settingFiles()) {
             try {
-                if (java.nio.file.Files.size(f) > 512 * 1024) continue;
-                com.google.gson.JsonElement e = com.google.gson.JsonParser.parseString(
-                        java.nio.file.Files.readString(f, java.nio.charset.StandardCharsets.UTF_8));
-                if (!e.isJsonObject() && !e.isJsonArray()) backupBroken(f);
-            } catch (Exception e) {
+                if (java.nio.file.Files.size(f) > 512 * 1024 || readable(f)) continue;
                 backupBroken(f);
+                com.killer560.hub.profiles.ProfileManager.putBackGoodCopy(f);
+            } catch (java.io.IOException held) {
+                // open in another program, which does not make it broken
             }
+        }
+    }
+
+    /** Whether the file holds JSON, or is packed (the auction history). An IOException (another program has it) says neither. */
+    public static boolean readable(java.nio.file.Path file) throws java.io.IOException {
+        byte[] b = java.nio.file.Files.readAllBytes(file);
+        if (b.length > 2 && b[0] == 0x1f && b[1] == (byte) 0x8b) return true;
+        try {
+            JsonElement e = com.google.gson.JsonParser.parseString(
+                    java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString());
+            return e.isJsonObject() || e.isJsonArray();
+        } catch (com.google.gson.JsonParseException | java.nio.charset.CharacterCodingException e) {
+            return false;
         }
     }
 

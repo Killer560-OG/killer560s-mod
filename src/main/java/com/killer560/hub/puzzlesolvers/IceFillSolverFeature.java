@@ -347,6 +347,7 @@ public final class IceFillSolverFeature {
         String verdict = pendFrom != null ? "block: your last warp has not landed yet"
                 : etherwarpVerdict(client.level, feet, target, currentPath, fresh);
         if (verdict.startsWith("block") && pendFrom == null && !java.util.Objects.equals(target, aimed)) {
+            com.killer560.hub.util.RightClick.askForLook();
             verdict = verdict + " (the server still has last tick's look: it lands on "
                     + (target == null ? "nothing" : target.above().toShortString()) + ", not "
                     + (aimed == null ? "nothing" : aimed.above().toShortString()) + ")";

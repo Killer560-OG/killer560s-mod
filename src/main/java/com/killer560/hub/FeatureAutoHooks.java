@@ -51,6 +51,11 @@ final class FeatureAutoHooks {
             public float[] wireLook() {
                 return com.killer560.hub.blink.BlinkCharge.wireLook();
             }
+
+            @Override
+            public void lookMustGo() {
+                com.killer560.hub.blink.BlinkCharge.lookMustGo();
+            }
         };
         AutoHooks.etherRays = new AutoHooks.EtherRays() {
             @Override

@@ -198,6 +198,9 @@ public final class PacketLook {
         sentTick = self.tickCount;
         sentGround = self.onGround();
         sentPitchOnly = aim != null;
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !com.killer560.hub.modules.Activities.isRunning("ap3")) {
+            AutoHooks.blink.lookMustGo(); // the next tick's click rides this look: Blink Charge must not bank it
+        }
         return true;
     }
 }

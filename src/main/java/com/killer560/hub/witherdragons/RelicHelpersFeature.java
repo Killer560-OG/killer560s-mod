@@ -139,6 +139,7 @@ public final class RelicHelpersFeature {
             if (BlockHits.boxDistanceSq(eye, box) > reach * reach) return;
             Optional<Vec3> point = box.clip(eye, eye.add(heardLook.scale(reach)));
             if (point.isEmpty()) {
+                RightClick.askForLook();
                 return; // the server's look does not meet it yet: the movement packet carries the turn first
             }
             if (!ActionGate.tryAct(ActionGate.Actor.RELIC)) return;
@@ -158,7 +159,10 @@ public final class RelicHelpersFeature {
             if (BlockHits.boxDistanceSq(eye, pos) > reach * reach) return;
             BlockHitResult srv = client.level.clip(new ClipContext(eye, eye.add(heardLook.scale(reach)), ClipContext.Block.OUTLINE,
                     ClipContext.Fluid.NONE, player));
-            if (srv.getType() != HitResult.Type.BLOCK || !srv.getBlockPos().equals(pos)) return;
+            if (srv.getType() != HitResult.Type.BLOCK || !srv.getBlockPos().equals(pos)) {
+                RightClick.askForLook();
+                return;
+            }
             if (cfg.isSwapToRelic()) {
                 int slot = hotbarSlotOf(player, held);
                 if (slot >= 0 && player.getInventory().getSelectedSlot() != slot) {

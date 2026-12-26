@@ -41,6 +41,10 @@ public final class AutoHooks {
         default float[] wireLook() {
             return null;
         }
+
+        /** This tick is sent, not banked, with the look in it. */
+        default void lookMustGo() {
+        }
     }
 
     /** The etherwarp ray math (1.8 eye heights and Hypixel's block rules). */

@@ -154,6 +154,10 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 
 ## Per puzzle
 
+- **A shot that kills at once is no refused shot** (blaze-deadshot-1225). The arrow is added and removed in one tick, so a look at
+  the world each tick never saw it: 16 of 16 "shot made no arrow" verdicts in the recordings were shots the server had answered,
+  and each one slowed the bow by a tick (Higher Blaze at 18 to 19 ticks a shot for a 14 tick cooldown). `AttackCooldown.arrowAdded`
+  hears the arrow as it is added. The computed interval is exact on Hypixel, nothing on top. Testkit 1225-shotcd-samekill.
 - **Simon Says: a frozen client lost lantern steps** (flake-ss-auto-only-1120). The wall was polled once per client tick, but
   after a freeze the client applies the whole packet backlog before its next tick, so a step that lit and went dark inside
   it was never seen (Auto Solve waited forever for it) and two steps of one backlog were recorded in grid order (a wrong

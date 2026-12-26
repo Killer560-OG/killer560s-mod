@@ -897,6 +897,9 @@ public final class AutoPuzzleUtil {
         // The server judges the click by the look it last heard, so a body turned earlier this tick would click before the
         // movement packet that reports it. Held back a tick: the turn is heard in this tick's packet and the click goes the next.
         boolean heard = heardLookMeets(client.player, client.player.getEyePosition(), pos);
+        if (!heard) {
+            com.killer560.hub.util.RightClick.askForLook();
+        }
         if (!heard && mayLog("click-heard " + pos.asLong())) {
             float[] h = com.killer560.hub.util.RightClick.heardLook();
             LOGGER.info("[PuzzleUtil] click held: the look the server last heard ({}) misses {} - waits a tick for the"
@@ -1060,6 +1063,9 @@ public final class AutoPuzzleUtil {
         // As for a block: an interact is judged by the heard look, and a body turned this tick is not heard yet.
         boolean heard = box.contains(eye) || box.clip(eye, eye.add(heardLook(client.player).scale(eye.distanceTo(aim) + 1.0)))
                 .isPresent();
+        if (!heard) {
+            com.killer560.hub.util.RightClick.askForLook();
+        }
         if (!heard && mayLog("entity-heard " + entity.getId())) {
             LOGGER.info("[PuzzleUtil] interact held: the look the server last heard misses entity {} at {} - waits a tick"
                     + " dist={} tick={}", entity.getId(), fmt3(entity.position()), fmt2(eye.distanceTo(aim)), logTick());

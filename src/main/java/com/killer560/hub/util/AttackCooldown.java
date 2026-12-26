@@ -5,7 +5,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -93,9 +92,8 @@ public final class AttackCooldown {
     public static int shotTicks(Minecraft client) {
         boolean spirit = client.player != null
                 && client.player.getMainHandItem().getHoverName().getString().contains("Spirit");
-        // On Hypixel one more tick: the server counts the cooldown in its own ticks, so a shot sent exactly the computed
-        // interval later is refused about every other time (his 12-04 Blaze: 4 of 10 shots made no arrow at AS 11, 14 ticks).
-        return shotTicks(attackSpeed(client), spirit) + backoff + (onHypixel(client) ? 1 : 0);
+        // Nothing on top on Hypixel: the server takes a shot sent exactly this long after the one before (154 of 155 recorded).
+        return shotTicks(attackSpeed(client), spirit) + backoff;
     }
 
     /** The shot cooldown alone: {@code ceil(base / (1 + AS/100))}, base 10 (Spirit Shortbow 15), AS 0-100. */
@@ -126,7 +124,9 @@ public final class AttackCooldown {
     }
 
     private static final java.util.ArrayDeque<Shot> PENDING = new java.util.ArrayDeque<>();
-    private static final java.util.Set<Integer> SEEN_ARROWS = new java.util.HashSet<>();
+    /** The ways this tick's arrows flew: the Terminator's three are one shot's. */
+    private static final java.util.List<Vec3> CREDITED = new java.util.ArrayList<>(2);
+    private static long creditedTick;
     /** Ticks an arrow may take on a server with no lag and no ping (the sim's is 3), before ping and server stalls are added. */
     private static final int ARROW_BASE_TICKS = 5;
     /** An arrow flies where the shot looked: within about 14 degrees (the Terminator's side arrows are 5 off). */
@@ -152,24 +152,30 @@ public final class AttackCooldown {
         return backoff;
     }
 
-    /** Per tick: new arrows near the oldest open shot are matched to shots by direction, one verdict per volley, then the deadlines. */
+    /** Per tick: the deadlines of the shots still without an arrow. */
     public static void learnFromShot(Minecraft client) {
-        Shot s = PENDING.peekFirst();
-        if (s == null || client.level == null || client.player == null) return;
-        if (SEEN_ARROWS.size() > 64) SEEN_ARROWS.clear();
-        java.util.List<Vec3> credited = new java.util.ArrayList<>(2);
-        for (AbstractArrow a : client.level.getEntitiesOfClass(AbstractArrow.class, new AABB(s.eye, s.eye).inflate(20), a -> a.tickCount <= 2)) {
-            Vec3 dir = a.getDeltaMovement();
-            if (!SEEN_ARROWS.add(a.getId()) || dir.lengthSqr() < 1.0E-6) continue;
-            dir = dir.normalize();
-            boolean sameVolley = false;
-            for (Vec3 d : credited) sameVolley |= d.dot(dir) >= SAME_WAY;
-            if (!sameVolley) {
-                credited.add(dir);
-                credit(dir);
-            }
+        if (!PENDING.isEmpty() && client.player != null) {
+            step(ActionGate.currentTick(), PingTracker.automationMsLagFree(), ServerLag::ticksSince, ServerLag.stalled());
         }
-        step(ActionGate.currentTick(), PingTracker.automationMsLagFree(), ServerLag::ticksSince, ServerLag.stalled());
+    }
+
+    /**
+     * An arrow came into the world: matched by direction to a shot from near there, one verdict per volley. Heard as it is
+     * added, since the arrow that kills a close blaze is removed again in the same tick and a look at the world misses it.
+     */
+    public static void arrowAdded(AbstractArrow arrow) {
+        Shot s = PENDING.peekFirst();
+        if (s == null || !arrow.position().closerThan(s.eye, 20)) return;
+        Vec3 dir = arrow.getDeltaMovement();
+        if (dir.lengthSqr() < 1.0E-6) dir = arrow.position().subtract(s.eye); // a spawn that names no speed
+        dir = dir.normalize();
+        if (creditedTick != ActionGate.currentTick()) {
+            creditedTick = ActionGate.currentTick();
+            CREDITED.clear();
+        }
+        for (Vec3 d : CREDITED) if (d.dot(dir) >= SAME_WAY) return;
+        CREDITED.add(dir);
+        credit(dir);
     }
 
     /**

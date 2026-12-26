@@ -639,6 +639,16 @@ public final class RightClick {
         return new float[]{sentYaw, sentPitch};
     }
 
+    /**
+     * An action waits for the server to hear a look: when Blink Charge banked the turn, this tick goes out with it.
+     * True when it did (the action goes next tick).
+     */
+    public static boolean askForLook() {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !AutoHooks.blink.lookOwed()) return false;
+        AutoHooks.blink.lookMustGo();
+        return true;
+    }
+
     /** Whether a block click may still be waiting for its second half on the server. */
     public static boolean unpaired() { return unpaired; }
 

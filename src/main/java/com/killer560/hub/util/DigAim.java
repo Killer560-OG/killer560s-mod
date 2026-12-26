@@ -33,7 +33,11 @@ public final class DigAim {
     public static boolean heardLookStrikes(LocalPlayer player, BlockPos pos) {
         float[] look = RightClick.heardLook();
         if (look == null || player == null) return false;
-        return strikes(RightClick.heardFeet(player), player.getEyeHeight(), look[0], look[1], pos);
+        Vec3 feet = RightClick.heardFeet(player);
+        double eye = player.getEyeHeight();
+        if (strikes(feet, eye, look[0], look[1], pos)) return true;
+        if (strikes(feet, eye, player.getYRot(), player.getXRot(), pos)) RightClick.askForLook();
+        return false;
     }
 
     /** GrimAC RotationBreak's ray from {@code feet} at {@code eyeHeight} along {@code yaw}/{@code pitch}. */
