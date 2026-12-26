@@ -166,7 +166,7 @@ python tools/verify-artifact.py JARS_OR_DIRS [--git REPO]   # secret scan; gates
   `experimental-checks: true`; cap or remove what flags.
 - Accepted exceptions, only these: TimerLimit from a ~130 ms hitch on a full 20-tick Blink bank or a 900 ms+ spike in
   Hold; BadPacketsR on long Charge under a stalling server; Burst Multi Break (default OFF, labeled as flagging): MultiBreak* and
-  experimental GroundSpoof only while it is on; Multi Warp's "No Blink" mode.
+  experimental GroundSpoof only while it is on.
 - SAME-TICK GRIM CASES: a feature that turns, swaps the hotbar, clicks, uses, attacks or answers a teleport is tested on default AND
   experimental Grim with the player's own use, container click, attack, swap, teleport accept, and a second run of the feature, IN THE SAME
   TICK. Assert on the wire (WireCapture) that both went out in that tick.

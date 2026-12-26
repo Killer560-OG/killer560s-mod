@@ -18,6 +18,9 @@ public interface BlinkReminderAccessor {
     @Accessor("yRotLast")
     float killer560$yRotLast();
 
+    @Accessor("xRotLast")
+    float killer560$xRotLast();
+
     /** What vanilla believes the server last heard (invwalk/InventoryWalkFeature#standUpForMenu). */
     @Accessor("lastSentInput")
     void killer560$setLastSentInput(net.minecraft.world.entity.player.Input input);

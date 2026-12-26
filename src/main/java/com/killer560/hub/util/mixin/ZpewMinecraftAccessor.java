@@ -5,9 +5,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
- * Aimed Warps (cheat build): {@code private int rightClickDelay} on {@code Minecraft} (javap, 26.1.2 and 26.2). A burst
- * sends his presses itself, so it sets the delay to 4 as vanilla's {@code startUseItem} would - otherwise a held right
- * button would fire one more use this same tick.
+ * {@code private int rightClickDelay} on {@code Minecraft} (javap): a feature that sends its own use sets it to 4 as
+ * vanilla's {@code startUseItem} would, so a held right button does not fire one more use in the same tick.
  */
 @Mixin(Minecraft.class)
 public interface ZpewMinecraftAccessor {

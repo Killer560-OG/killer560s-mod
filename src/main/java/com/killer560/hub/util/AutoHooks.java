@@ -27,11 +27,6 @@ public final class AutoHooks {
             return false;
         }
 
-        /** This tick's use carries its own look (No Blink), so the server traces along that look. */
-        default boolean useCarriesLook() {
-            return false;
-        }
-
         /** A banked move's look has not reached the server yet. */
         default boolean lookOwed() {
             return false;

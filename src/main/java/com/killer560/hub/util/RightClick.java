@@ -332,9 +332,7 @@ public final class RightClick {
             }
             return true;
         }
-        // No Blink: the use carries its own look and Hypixel honors it, so that look is the ray.
-        boolean ownLook = AutoHooks.blink.useCarriesLook();
-        BlockHitResult ray = ownLook ? serverRay(player, feet, yaw, pitch) : serverRay(player, feet, sentYaw, sentPitch);
+        BlockHitResult ray = serverRay(player, feet, sentYaw, sentPitch);
         if (ray == null) {
             return false; // the bare use is a right click in the air: it fires, and the click stays unpaired
         }
@@ -473,6 +471,24 @@ public final class RightClick {
         BlockHitResult hit = clientPick(client, player, yaw, pitch);
         if (hit == null) return true;
         return !player.getLastSentInput().shift() && opens(client.level.getBlockState(hit.getBlockPos()).getBlock());
+    }
+
+    /**
+     * The chest, hopper or lever a use now at {@code yaw}/{@code pitch} would go to instead of firing its ability: a block
+     * click is unpaired (or, {@code clickComing}, will be), so the server takes the use as its second half, and those blocks
+     * keep a crouched right click too. Null when the use fires; with nothing to pair it does whatever it meets.
+     */
+    public static BlockPos keptBy(LocalPlayer player, float yaw, float pitch, boolean clickComing) {
+        checkLevel(player);
+        Vec3 feet = sentFeet(player);
+        if (!clickComing && (!unpaired || !sameLook(player, yaw, pitch)
+                && serverRay(player, feet, sentYaw, sentPitch) == null)) {
+            return null;
+        }
+        BlockHitResult hit = serverRay(player, feet, yaw, pitch);
+        Block b = hit == null ? null : player.level().getBlockState(hit.getBlockPos()).getBlock();
+        return b instanceof net.minecraft.world.level.block.ChestBlock || b instanceof net.minecraft.world.level.block.HopperBlock
+                || b instanceof LeverBlock ? hit.getBlockPos().immutable() : null;
     }
 
     /**
@@ -815,10 +831,9 @@ public final class RightClick {
                 : clickTaken && unpaired && clickTick == ActionGate.currentTick() && useRay(player, use) != null;
     }
 
-    /** The ray the server traces a use along: the look it last heard, or the use's own under No Blink (Hypixel honors it). */
+    /** The ray the server traces a use along: the look it last heard. */
     private static BlockHitResult useRay(LocalPlayer player, ServerboundUseItemPacket p) {
-        return AutoHooks.blink.useCarriesLook() ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
-                : serverRay(player, sentYaw, sentPitch);
+        return serverRay(player, sentYaw, sentPitch);
     }
 
     /** A block a right click without sneaking would open or flip instead of using the item. */

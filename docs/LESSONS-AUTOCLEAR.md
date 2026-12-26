@@ -461,6 +461,9 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   cleared on world change, dropped when `blocksChanged` touches its ray). `WarpGraph.Goal.refusedFirst` keeps it off a
   plan's first hop; `find` and `runPlanned` skip trips that start with it (logic case 1122-logic-refused-hop). The
   fine and room-by-room fallbacks do not check it yet.
+- A trip's refused warp is known at the server's ack of the last use sent (`ClearExecutor.hopRefused`, warpack-1223), not at
+  `WarpPace.lostWarpTicks`; that stays for a use the server never acks. A refused warp may be planned again 4 times instead of
+  2: each try now takes half as long, and what refused it can outlast the round trip (docs/LESSONS-ROUTES.md).
 
 ## Warm-up slices (acwaits5-1122)
 
@@ -1363,6 +1366,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `WarpGraph.stale` means some edges are from before a change: `warmDone()` and the fields do not hold until it clears, and any
   read of a node's edges goes through `edges(node)`. A background plan that gave way (`gaveWay`) has no answer: ask again,
   never store its null as "no way".
+- A block click with no second half yet makes the next warp that block click's second half when the warp's ray meets a block. A
+  chest, hopper or lever keeps such a use even crouched, so a first warp aimed at one in reach is lost (Slime: he lands in the
+  cell of its upper chest and the shortest way out starts on the lid). `ClearExecutor.firstHopKept` plans around it unsent,
+  already during the last-node hold. A bare use with nothing to pair warps past chests, levers, buttons and heads.
+- The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.
 
 ## The room order is planned with mana (ac-roomorder-1225, Dungeons Autopilot at Solo 300)
 - Measured on 17 of his runs: the bar gives back 2.2% of max a second; a clear spends about 33 mana a tick, a route 17, a puzzle 2, a trap or

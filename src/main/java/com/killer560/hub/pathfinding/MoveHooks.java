@@ -51,10 +51,6 @@ public final class MoveHooks {
     public static BooleanSupplier sneakIsOurs = () -> false;
     public static Runnable menuStoodUp = () -> {
     };
-    /** Vanilla's right click (Minecraft.startUseItem), through Left Click Etherwarp's invoker. */
-    public static Consumer<Minecraft> startUseItem = client -> {
-    };
-
     /** Mana an Aspect of the Void costs (its lore in roomsim/SimItemLore). */
     public static final long AOTV_MANA = 50;
     /** The mana the action bar shows, for Zero Ping Etherwarp's Mana Gate (no figure: -1, never short). */

@@ -129,7 +129,8 @@ public final class BlinkFeature {
         }
         if (!holding) {
             // A released burst is sent as it was held, past Charge's hook (which would bank tick-ends and reorder answers).
-            if (releasingThread != Thread.currentThread() && BlinkCharge.onSend(connection, packet, listener, flush)) {
+            if (releasingThread != Thread.currentThread()
+                    && BlinkCharge.onSend(connection, packet, listener, flush)) {
                 return true;
             }
             noteSent(connection, packet);
@@ -211,7 +212,10 @@ public final class BlinkFeature {
         if (packet instanceof ServerboundClientTickEndPacket) {
             BlinkCharge.noteFlyingLeft();
         }
-        if (!(packet instanceof ServerboundMovePlayerPacket move) || connection.getSending() != PacketFlow.SERVERBOUND) {
+        if (connection.getSending() != PacketFlow.SERVERBOUND) {
+            return;
+        }
+        if (!(packet instanceof ServerboundMovePlayerPacket move)) {
             return;
         }
         BlinkCharge.noteFlyingLeft();

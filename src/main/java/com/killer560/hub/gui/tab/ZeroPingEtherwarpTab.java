@@ -113,32 +113,14 @@ public class ZeroPingEtherwarpTab extends BaseTab {
         w.add(onOffButton(MULTI, cfg::isMultiWarps, cfg::setMultiWarps, cfg::save, requestRebuild, contentX, y, contentWidth, ROW));
         y += ROW + 4;
         if (cfg.isMultiWarps() || isSearchScan()) {
-            w.add(SettingsButtonWidget.cycling(warpsPerTickText(cfg), (btn, dir) -> {
-                        cfg.setWarpsPerTick((int) SettingsButtonWidget.step(cfg.cappedWarpsPerTick(), 1, 1,
-                                cfg.warpCap(), dir));
-                        cfg.save();
-                        btn.setMessage(warpsPerTickText(cfg));
-                    }).bounds(contentX, y, contentWidth, ROW).build());
-            y += ROW + 4;
-            // Multi Warp Mode: Blink (a banked Blink Charge tick per warp, never flags) or No Blink (flags), for every source under Multi Warps For.
-            w.add(SettingsButtonWidget.cycling(multiWarpModeText(cfg), (btn, dir) -> {
-                        cfg.setNoBlink(SettingsButtonWidget.step(cfg.isNoBlink() ? 1 : 0, dir, 2) == 1);
-                        cfg.save();
-                        requestRebuild.run(); // Warps Per Tick's range follows the mode
-                    }).bounds(contentX, y, contentWidth, ROW).build());
-            y += ROW + 4;
             w.add(onOffButton("Auto Charge", cfg::isAutoCharge, cfg::setAutoCharge, cfg::save, null,
                     contentX, y, contentWidth, ROW));
-            y += ROW + 4;
-            w.add(onOffButton("Aimed Warps", cfg::isAimedWarps, cfg::setAimedWarps, cfg::save, null,
-                    contentX, y, contentWidth, ROW));
             y += ROW + 6;
-            // Which sources Multi Warps acts for: Manual (Warps Per Tick, Aimed Warps), Auto Routes and the Interactive Map
-            // (a chain of warps in one tick from Blink Charge's bank). Auto Puzzles sends single repositions. Scoped hovers differ from Works For's.
+            // Which chains go in one tick from Blink Charge's bank; scoped hovers differ from Works For's.
             w.add(SectionHeaders.row(contentX, y, contentWidth, "Multi Warps For", true));
             y += 16;
             y = sourceRows(w, MULTI, cfg::getMultiWarpsForSetting, cfg::setMultiWarpsFor, cfg, contentX, y, contentWidth,
-                    ZpewSource.Group.AUTO_ROUTES, ZpewSource.Group.INTERACTIVE_MAP, ZpewSource.Group.MANUAL);
+                    ZpewSource.Group.AUTO_ROUTES, ZpewSource.Group.INTERACTIVE_MAP);
         }
         y += 6;
         LeftClickEtherwarpConfig lce = LeftClickEtherwarpConfig.getInstance();
@@ -146,14 +128,6 @@ public class ZeroPingEtherwarpTab extends BaseTab {
         y += 16;
         w.add(onOffButton(LEFT_CLICK, lce::isEnabled, lce::setEnabled, lce::save, null, contentX, y, contentWidth, ROW));
         return w;
-    }
-
-    private static Component multiWarpModeText(ZeroPingEtherwarpConfig cfg) {
-        return Component.literal("Multi Warp Mode: " + (cfg.isNoBlink() ? "No Blink (flags)" : "Blink"));
-    }
-
-    private static Component warpsPerTickText(ZeroPingEtherwarpConfig cfg) {
-        return Component.literal("Warps Per Tick: " + cfg.cappedWarpsPerTick());
     }
 
     /** One switch per source, two to a row; {@code scope} keys their hovers ("multi warps/auto routes"). @return the y under them */

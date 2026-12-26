@@ -7,10 +7,7 @@
 		"ZpewCameraMixin",
 		"ZpewModelMixin",
 		"ZpewPositionMixin",
-		"ZpewSendMixin",
-		"ZpewStartUseMixin",
-		"ZpewUseItemMixin",
-		"ZpewWireMixin"
+		"ZpewSendMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

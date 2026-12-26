@@ -172,7 +172,7 @@ public final class TripCache {
     private static final ConcurrentHashMap<String, RefusedHop> REFUSED_HOPS = new ConcurrentHashMap<>();
 
     /** Client thread: the warp from {@code from} to the landing {@code landing} (feet) never landed. No plan from that spot starts with it again (WarpGraph.Goal#refusedFirst, {@link #find}, ClearExecutor's planned-ahead check) until a block near its ray changes. */
-    static void refuseHop(Vec3 from, Vec3 landing) {
+    public static void refuseHop(Vec3 from, Vec3 landing) {
         if (REFUSED_HOPS.size() >= MAX_REFUSED) {
             REFUSED_HOPS.clear();
         }
@@ -184,7 +184,7 @@ public final class TripCache {
         }
         REFUSED_HOPS.put(f + "|" + l, new RefusedHop(f, l, new double[]{from.x, from.y + EtherSearch.SNEAK_EYE, from.z,
                 b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5}));
-        LOGGER.info("[Path] the warp from {} to {} never landed - no plan from there starts with it again", fmt(from),
+        LOGGER.info("[Path] the warp from {} to {} is refused - no plan from there starts with it again", fmt(from),
                 b.toShortString());
     }
 

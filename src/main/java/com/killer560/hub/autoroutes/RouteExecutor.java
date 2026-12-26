@@ -193,43 +193,35 @@ public final class RouteExecutor {
     private static Vec3 warpSpot;
     /** Ticks this warp has spent stepping back onto {@link #warpSpot} because no ray from where he stood lands. */
     private static int warpCentreTicks;
-    /** PATH: the saved hop being flown, or -1 before the first. */
+    /** The path hop being flown, or -1: before the first, and for an etherwarp node's own warp. */
     private static int hopIndex = -1;
-    /** PATH: the hops this flight flies when the rest of the pair was planned again from where he stood
-     *  ({@link #replanHops}); null = the pair's saved ones. Never saved. */
+    /** The hops this flight flies when the way on was planned again from where he stood ({@link #replanHops}); null = the
+     *  pair's saved ones. Never saved. */
     private static List<RouteNode.PathHop> liveHops;
     /** {@link #replanHops}: 1 while the planner works, then 0; replans asked this pair; a stamp that drops late answers. */
     private static int replanPending;
     private static int replansThisPair;
     private static int replanStamp;
     // ---- Zero Ping Chain (AutoRoutesConfig.isZeroPingChain) ----
-    /** The first warp the server answered of the last tick it answered any of, how many of that tick's it has answered, and
-     *  whether all of those went at the first one's look. */
+    /** The first warp the server answered of the last tick it answered any of, and how many of that tick's it has answered. */
     private static InFlight answered;
     private static int answeredRun;
-    private static boolean answeredOneLook;
 
-    /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet. */
-    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, float yaw, float pitch) {
-        boolean sameLook(InFlight o) {
-            return yaw == o.yaw && pitch == o.pitch;
-        }
-    }
-    /** The first warp of the client tick the last one went in, how many went in it, and whether at different looks. */
+    /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet.
+     *  {@code target} is null for a trip's warp the route started on ({@link #adoptLanding}). */
+    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, int seq) {}
+    /** The first warp of the client tick the last one went in, and how many went in it. */
     private static InFlight burst;
     private static int burstWarps;
-    private static boolean burstLooks;
 
     private static void noteWarpSent(RouteNode node) {
         InFlight sent = new InFlight(node, warpLanding, warpTarget,
-                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch);
+                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq);
         if (burst == null || burst.sentAt() != sent.sentAt()) {
             burst = sent;
             burstWarps = 0;
-            burstLooks = false;
         }
         burstWarps++;
-        burstLooks |= !sent.sameLook(burst);
     }
 
     /** Real client ticks since the warp went out (a Charged Chain burst runs several executor ticks in one: {@link #execTicks} would time a landing out early). */
@@ -267,7 +259,9 @@ public final class RouteExecutor {
     static void adoptLanding(RouteNode node, List<Vec3> landings, long ageTicks) {
         inFlight.clear();
         for (Vec3 landing : landings) {
-            inFlight.addLast(new InFlight(node, landing, null, -ageTicks, Float.NaN, Float.NaN));
+            inFlight.addLast(new InFlight(node, landing, null,
+                    com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() - ageTicks,
+                    com.killer560.hub.util.RightClick.lastUseSequence()));
         }
         Vec3 landing = landings.get(landings.size() - 1);
         zpFeet = landing;
@@ -334,17 +328,15 @@ public final class RouteExecutor {
     /** A refused warp goes again at most this many times from the same spot; past that the landing timeout and
      *  {@link #refireHoldAt} take over (a server refusing it every time - a block only it has - is not fought). */
     private static final int MAX_REFUSED_RETRIES = 2;
+    /** Times it was sent again at the server's ack, on top of those and as many at most: what refused it can outlast the
+     *  round trip (one first resend in three is refused again within 50 ms of the ack, none from 150 ms on). */
+    private static int ackRetries;
     /** His left click released a hold on the warp under way (landing block missing, a breaker pick or a new block in its
      *  line): those checks are skipped until the next warp's PREP. */
     private static boolean warpForced;
     /** The "still no landing" line went out for the warp under way. */
     private static boolean warpSlowSaid;
-    /**
-     * Hypixel acks block clicks but not a bare item use (his Mod Only Test log, 2026-10-19 15:06-15:08: the refused-warp
-     * retry below fired only 44-58 ticks on, right after one of HIS block clicks brought an ack past the warp's sequence,
-     * and never in the six Slime #9 refusals, each of which sat out the whole 60-tick timeout). So a use with no ack after
-     * this many round trips counts as handled - the same rule as {@code RewardChest.NO_ACK_ROUND_TRIPS}.
-     */
+    /** A use the server never acks counts as handled after this many round trips, as {@code RewardChest.NO_ACK_ROUND_TRIPS}. */
     private static final int NO_ACK_ROUND_TRIPS = 3;
     /**
      * Where he stood when a warp from there never landed (the server sent no teleport and he had not moved). The node he
@@ -354,8 +346,8 @@ public final class RouteExecutor {
      */
     private static Vec3 refireHoldAt;
     private static boolean refireHoldSaid;
-    /** The prediction sequence of the warp's use, or -1: a refused warp is only called refused once the server has
-     *  acked it (handled it) with no teleport before the ack. */
+    /** The prediction sequence of the warp's use, or -1: once the server has run it with no teleport the warp was refused
+     *  ({@code ChestWindows.ran}). */
     private static int warpUseSeq = -1;
     private static int refusedRetries;
 
@@ -753,7 +745,7 @@ public final class RouteExecutor {
     /** Nodes performed since this run started. The route's walk-on progression skips them, so a node that already
      *  went off as part of an earlier node's stack is not fired a second time when the order reaches its own number.
      *  A landing re-fire ignores this - a ping-pong is meant to fire the same nodes again and again. */
-    private static final Set<RouteNode> firedInRun = new HashSet<>();
+    private static final Set<RouteNode> firedInRun = new java.util.LinkedHashSet<>();
     /** The nodes a go-back counts as done: unlike {@link #firedInRun}, not even a landing fires them again. */
     private static final Set<RouteNode> goBackDone = new HashSet<>();
     /** The node that fired last this run: standing in its ring is not a new step onto it ({@link #steppedOntoOther}). */
@@ -824,7 +816,7 @@ public final class RouteExecutor {
      * a pearl it threw that has not teleported him yet, a held walk or a trap-room align.
      */
     public static boolean awaitingWalk() {
-        return running && step == null && route != null && route.path().isEmpty() && plannedNext != null
+        return running && step == null && chainRefire.isEmpty() && route != null && route.path().isEmpty() && plannedNext != null
                 && !plannedInPlace && execTicks >= pearlUntil && walkHoldYaw == null && walkAlignNode == null;
     }
 
@@ -972,7 +964,7 @@ public final class RouteExecutor {
         }
         clearZeroPing("route stopped: " + reason);
         chainHoldFrom = Long.MIN_VALUE / 2;
-        chainRefire = null;
+        chainRefire = List.of();
         warpAimHoldTicks = 0;
         // A breaker node only keeps mining once it has FINISHED; stopped while it was still acting (waiting for charges,
         // say), or stopped by him (a fresh movement key, his click), it sends nothing more (96-ar-breakerwait pass 2).
@@ -1121,6 +1113,7 @@ public final class RouteExecutor {
         // A route most often starts on the map's warp landing (the start node arms on that tick, no hold): a boom there
         // gets the landing-tick retry too.
         lastLandingAt = 0;
+        chainRefusedAt = -1;
         boomSentAt = Long.MIN_VALUE / 2;
         hisBoomAt = Long.MIN_VALUE / 2;
         boomUnblown = null;
@@ -1398,7 +1391,16 @@ public final class RouteExecutor {
         if (!inFlight.isEmpty() && zeroPingPacket(client, player)) {
             return;
         }
+        if (chainHeld()) {
+            chainHoldFrom = execTicks; // still being answered: the time limit is the quiet after the last answer
+            chainHoldLag = com.killer560.hub.util.ServerLag.mark();
+        }
         RouteNode node = activeNode;
+        if (!chainRefire.isEmpty()) {
+            LOGGER.info("[AutoRoutes] position packet after a broken chain (moved {}) - a warp sent before the break",
+                    String.format(Locale.US, "%.2f", ServerCorrections.lastMoveDistance()));
+            return; // refireLost goes on from where it put him
+        }
         if (chainHeld() && node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0
                 && step != Step.CONFIRM) {
             // A warp of the broken chain answered late: the pair flies from the hop nearest where that put him.
@@ -1447,7 +1449,7 @@ public final class RouteExecutor {
                 return; // the warp's own landing (tickWarp confirms it this tick)
             }
             double off = player.position().distanceTo(warpLanding);
-            if (node.type == RouteNode.Type.PATH && node.pathHops != null && !node.pathHops.isEmpty()) {
+            if (hopIndex >= 0) {
                 int hop = nearestHopOrigin(player, node);
                 reportCorrection(String.format(Locale.US,
                         "during path #%d's warp %d (%.1f from its landing) - flying from warp %d again",
@@ -1863,6 +1865,10 @@ public final class RouteExecutor {
         if (!inFlight.isEmpty()) {
             zeroPingTimeout(client, player);
         }
+        if (com.killer560.hub.util.ChestWindows.ran(chainHoldSeq)) {
+            chainHoldFrom = Long.MIN_VALUE / 2; // the last use of the broken chain is answered: nothing of it is still to come
+            chainHoldSeq = -1;
+        }
         if (!AutoRoutesConfig.getInstance().isChargedChain()) {
             // Nothing of the route waits behind Blink Charge's answers (killer560 2026-11-11, routes crawled with Charge on).
             com.killer560.hub.blink.BlinkCharge.noteRoute("Auto Routes");
@@ -2058,8 +2064,7 @@ public final class RouteExecutor {
         }
         // Not under a Blink charge: Blink banks and replays the movement packets, so what the send tap saw is not the
         // server's tick (62-argrim-1025-chargechain is PacketOrderE-clean without this hold, and held it lost its count).
-        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !Activities.isRunning("blinkcharge")
-                && !com.killer560.hub.blink.BlinkCharge.inNoBlink()) {
+        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !Activities.isRunning("blinkcharge")) {
             // A use, block click, attack or command already left in this server tick (his own click outside a tick,
             // another feature's): a node acting now would put its hotbar swap after it - GrimAC PacketOrderE, an order
             // no vanilla client sends (62-argrim-1017-breakerwarp, gridexp-1102). Everything waits for this tick's
@@ -2094,7 +2099,12 @@ public final class RouteExecutor {
             return;
         }
         try {
-            if (activeNode != null) {
+            if (!chainRefire.isEmpty() && (activeNode == null || !chainHeld())) {
+                clearMovement();
+                if (!chainHeld()) {
+                    refireLost(client, player);
+                }
+            } else if (activeNode != null) {
                 clearMovement();
                 tickAction(client, player);
             } else if (!stackQueue.isEmpty()) {
@@ -2143,15 +2153,6 @@ public final class RouteExecutor {
             clearMovement();
             if (walkHoldYaw != null && walkAlignNode == null) {
                 tickWalkHold(player);
-            }
-            if (chainRefire != null && activeNode == null && !chainHeld()) {
-                RouteNode again = chainRefire;
-                chainRefire = null;
-                firedInRun.remove(again);
-                nextNode = ordered.indexOf(again);
-                LOGGER.info("[AutoRoutes] chain broke before {} landed - it fires again from {}", nodeTag(again), fmt(pos));
-                beginStack(again);
-                return;
             }
             if (landedFrom != null) {
                 RouteNode from = landedFrom;
@@ -2746,9 +2747,10 @@ public final class RouteExecutor {
         awaitDoneAge = 0;
         nodeSwapped = false;
         sneakReadyAge = -1;
-        if (firedInRun.add(node)) {
+        if (!firedInRun.remove(node)) {
             RouteRunMemory.nodeFired(RouteRunMemory.nodeKey(route, node));
         }
+        firedInRun.add(node); // moved to the end: the set is in firing order (chainBroken)
         lastFired = node;
         actionOrigin = feet(Minecraft.getInstance().player);
         // Any node firing ends a held walk ("keep me walking until I hit a different node", AP3's rule), and the
@@ -2766,8 +2768,8 @@ public final class RouteExecutor {
         // A legacy standalone AWAIT node (an unmigrated file) is nothing but this wait.
         // A CRYPT node's await is not a gate before it acts but the number of kills its action goes on for ("crypt
         // await:1" = attack until one crypt or prince of yours dies) - see tickCrypt.
-        awaitPhaseDone = (!node.awaitEnabled || node.type == RouteNode.Type.CRYPT || node.type == RouteNode.Type.BAT)
-                && node.type != RouteNode.Type.AWAIT;
+        awaitPhaseDone = (!node.awaitEnabled || node == refired || node.type == RouteNode.Type.CRYPT
+                || node.type == RouteNode.Type.BAT) && node.type != RouteNode.Type.AWAIT;
         awaitNodeKey = RouteRunMemory.nodeKey(route, node);
         awaitRemembered = List.of();
         actionFromTick = AwaitEvents.now();
@@ -2937,6 +2939,10 @@ public final class RouteExecutor {
 
     private static void finishAction() {
         RouteNode finished = activeNode;
+        if (!chainRefire.isEmpty()) {
+            firedInRun.addAll(chainRefire); // the broken chain's last warp landed after all: nothing of it goes again
+            chainRefire = List.of();
+        }
         if (finished != null && (finished.type == RouteNode.Type.USE_ITEM || finished.type == RouteNode.Type.COMMAND)) {
             ownTeleportUntil = execTicks + OWN_TELEPORT_GRACE_TICKS; // its teleport, if it has one, may still be coming
         } else if (finished != null && (finished.type == RouteNode.Type.ETHERWARP
@@ -3881,41 +3887,53 @@ public final class RouteExecutor {
      * tick's input packet has carried it. A swap costs no tick: the held-item packet is sent before either.
      */
     private static void tickEtherwarp(Minecraft client, LocalPlayer player, RouteNode node) {
-        if (step == Step.PREP) {
-            warpYaw = RouteCoords.toRealYaw(frame, node.yaw);
-            warpPitch = node.pitch;
-            warpSavedYaw = warpYaw;
-            warpSavedPitch = warpPitch;
-            if (node.hasLanding) {
-                warpLanding = RouteCoords.toReal(frame, node.landingX, node.landingY, node.landingZ);
-                warpTarget = landingBlock(warpLanding);
-                // The recorded look is right from the node's own spot and nowhere else. Fired on the landing tick of
-                // the warp before (a chain), he is a twentieth of a block above it - on a long, shallow warp that is a
-                // block of landing (96-ar-rotate, 2026-10-06: 16 blocks at ~4.5 degrees landed one long). Walked or
-                // jumped onto the node, he is anywhere in its ring, up to 0.8 off sideways and in the air: killer560's
-                // 2026-10-07 Museum #10 armed at 0.6 off and 0.27 up, fired the recorded look and landed a block wide
-                // of #11, and the route stood there. So off the spot, by any axis, aim from HERE at the same block
-                // ({@link #reaimIfMoved}), with the aim the Interactive Map uses (verified to land on it), as a path
-                // hop does; the recorded look when no such ray exists.
-                warpSpot = RouteCoords.toReal(frame, node.relativePos());
+        if (hopIndex < 0 && (step == Step.PREP || step == Step.AIM && !node.hasLanding)) {
+            // The saved look is right from the node's own spot and nowhere else: on the landing tick of the warp before he is
+            // a twentieth of a block above it, walked onto the node up to 0.8 off, and either lands a long warp a block off.
+            // So off the spot, by any axis, reaimIfMoved aims from HERE at the same block.
+            warpSpot = RouteCoords.toReal(frame, node.relativePos());
+            if (step == Step.PREP) {
+                warpYaw = RouteCoords.toRealYaw(frame, node.yaw);
+                warpPitch = node.pitch;
+                warpSavedYaw = warpYaw;
+                warpSavedPitch = warpPitch;
                 warpAimFrom = warpSpot;
                 warpCentreTicks = 0;
-                reaimIfMoved(player, "node #" + (route.indexOf(node) + 1));
-            } else {
-                warpLanding = null;
-                warpTarget = null;
-                warpAimFrom = null;
-                warpSpot = null;
+            }
+            warpLanding = node.hasLanding ? RouteCoords.toReal(frame, node.landingX, node.landingY, node.landingZ) : null;
+            warpTarget = node.hasLanding ? landingBlock(warpLanding) : savedLookBlock(player);
+            if (step == Step.PREP) {
+                reaimIfMoved(player, warpName(node));
             }
         }
-        if (tickWarp(client, player, node)) {
-            finishAction();
-            noteLanding(node);
-            if (landedFrom != null) {
-                LOGGER.info("[AutoRoutes] Node #{} ETHERWARP: landing re-fire armed (path-less, server teleport seen)",
-                        route.indexOf(node) + 1);
-            }
+        if (!tickWarp(client, player, node)) {
+            return;
         }
+        if (nextHop(node)) {
+            tickEtherwarp(client, player, node);
+            return;
+        }
+        finishAction();
+        noteLanding(node);
+        if (landedFrom != null) {
+            LOGGER.info("[AutoRoutes] Node #{} ETHERWARP: landing re-fire armed (path-less, server teleport seen)",
+                    route.indexOf(node) + 1);
+        }
+    }
+
+    /** The block the look of a node saved with no landing meets from its own spot, null for none he could stand on. Read
+     *  every tick until the warp goes: a wall a boom opened may still stand here for a few. */
+    private static BlockPos savedLookBlock(LocalPlayer player) {
+        TeleportUtils.RaycastResult shot = TeleportUtils.getEtherPos(warpSpot.add(0.0, TeleportUtils.eyeHeight(true), 0.0),
+                warpSavedYaw, Mth.clamp(warpSavedPitch, -90f, 90f),
+                com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0);
+        return shot.succeeded() && !player.level().getBlockState(shot.pos()).getCollisionShape(player.level(), shot.pos())
+                .isEmpty() ? shot.pos() : null;
+    }
+
+    /** What the log calls the warp of {@code node} that is up now. */
+    private static String warpName(RouteNode node) {
+        return hopIndex >= 0 ? "path hop " + (hopIndex + 1) : "node #" + (route.indexOf(node) + 1);
     }
 
     /** The block a landing stands on: feet are 1.05 over a full block's top (0.55 over a slab's), so half a block
@@ -4092,17 +4110,12 @@ public final class RouteExecutor {
                     node.pathHops.size(), route.indexOf(dest) + 1);
             pathOffBlock = 0;
             liveHops = null;
-            loadHop(node, 0);
+            loadHop(node, node == refired ? nearestHopOrigin(player, node) : 0);
         }
         if (!tickWarp(client, player, node)) {
             return;
         }
-        if (hopIndex + 1 < hops(node).size()) {
-            // The next hop goes on THIS tick (killer560, 2026-10-06: "in theory I should be able to teleport 20 times a
-            // second if there is no waiting"): tickWarp returns true a tick after the use, the hop taken as landed on
-            // its predicted landing (zeroPingChainNow; the next warp aims from feet()), or with the server's position
-            // packet when it could not chain.
-            loadHop(node, hopIndex + 1);
+        if (nextHop(node)) {
             tickPath(client, player, node);
             return;
         }
@@ -4384,7 +4397,7 @@ public final class RouteExecutor {
         return liveHops != null ? liveHops : node.pathHops;
     }
 
-    /** Ticks a path hop holds when no look lands before the rest of the pair is planned again. */
+    /** Ticks a warp holds when no look lands before the way on is planned again. */
     private static final int REPLAN_AFTER = 3;
     /** The same for a missing landing block. At once: landingBlockThere calls it missing only in a chunk he has, so nothing
      *  is still arriving (20 ticks until arwarp20-1202; his 12-02 13:31:26 waited them all and then flew the replan). */
@@ -4410,62 +4423,111 @@ public final class RouteExecutor {
     }
 
     /**
-     * A saved path hop that cannot go from here - no look from his spot lands on its block (one now stands in its line),
-     * or its landing block is gone - held with no limit until his left click: 41 ticks stepping onto a spot he already
-     * stood on and then 2-6 s more in his 2026-11-15 run (Slime #9 hop 2, Withermancer #4 hop 1; acslow-1115). The hops
-     * are the planner's, not his (his nodes are the pair's two ends), so after {@link #REPLAN_AFTER} ticks ({@link #REPLAN_AFTER_LANDING} for a missing block) the rest of the
-     * pair is planned again from where he stands ({@link RoutePathPlanner#planFrom}) and flown at once; the send-time
-     * checks (aimLandsOnTarget, the landing block) still judge every new hop. Nothing is sent while it plans.
+     * A warp that cannot go from here - no look from his spot lands on its block, a hop's landing block is gone, or the server
+     * refused every send ({@link #replanRefused}) - is flown round: the rest of the pair, or the way onto an etherwarp node's
+     * own landing, is planned again from where he stands ({@link RoutePathPlanner#planFrom}) and flown at once. Nothing is
+     * saved, nothing is sent while it plans, and the send-time checks still judge every new hop.
      *
      * @return true while held for the replan (or on the tick its hops were loaded); false = hold as before
      */
     private static boolean replanHops(LocalPlayer player, RouteNode node, String why, int heldTicks, int after,
                                       boolean standingSolid) {
-        if (hopIndex < 0 || heldTicks < after || route == null || frame == null) {
+        if (heldTicks < after || route == null || frame == null) {
             return false;
         }
+        String what = warpName(node);
         if (replanPending == 1) {
             if (holdDue("replan:", traceIndex(node))) {
-                logHold("replan:", traceIndex(node), "Etherwarp (path hop {}): planning the rest of the pair again from here",
-                        hopIndex + 1);
+                logHold("replan:", traceIndex(node), "Etherwarp ({}): planning the way on again from here", what);
             }
             return true;
         }
         if (replansThisPair >= MAX_REPLANS) {
             return false;
         }
-        Vec3 eyeAt = feet(player);
-        if (warpTarget != null && !RoutePathPlanner.reaches(eyeAt.x, eyeAt.y + TeleportUtils.eyeHeight(true), eyeAt.z,
-                warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 0.5)) {
+        Vec3 from = feet(player);
+        if (hopIndex >= 0 && warpTarget != null && !RoutePathPlanner.reaches(from.x, from.y + TeleportUtils.eyeHeight(true),
+                from.z, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 0.5)) {
             // Beyond his item's reach (or 56 with none held): not a block in the way.
             return false;
         }
+        boolean pair = node.type == RouteNode.Type.PATH;
+        BlockPos end = warpsEnd(node);
+        boolean covered = !pair && end != null && !TeleportUtils.etherwarpable(end);
+        if (covered && (zpFeet != null || !stackQueue.isEmpty() || unfiredAfter(ordered.indexOf(stackTrigger == null ? node
+                : stackTrigger)) < ordered.size())) {
+            return false; // what comes after fires from that landing and nowhere else
+        }
         replansThisPair++;
+        BlockPos goal = end == null ? null : RoutePathPlanner.goalFor(end);
+        if (covered && (landingBlock(from).equals(goal)
+                || from.distanceTo(Vec3.atBottomCenterOf(end.above())) <= LANDING_TOLERANCE)) {
+            logActed(node, " (something stands on its landing, and this is as near as a warp gets)");
+            finishAction();
+            return true;
+        }
         replanPending = 1;
         int stamp = ++replanStamp;
         int at = hopIndex;
-        Vec3 from = feet(player);
-        LOGGER.info("[AutoRoutes] Etherwarp (path hop {}): {} for {} tick(s) - planning the rest of node #{}'s pair again "
-                + "from {} ({}/{})", at + 1, why, heldTicks, route.indexOf(node) + 1, fmt(from), replansThisPair, MAX_REPLANS);
-        RoutePathPlanner.planFrom(route, frame, node, from, standingSolid, found -> {
-            if (stamp != replanStamp || !running || activeNode != node || hopIndex != at) {
+        LOGGER.info("[AutoRoutes] Etherwarp ({}): {} for {} tick(s) - planning the rest of node #{}'s {} again from {} ({}/{})",
+                what, why, heldTicks, route.indexOf(node) + 1, pair ? "pair" : "way", fmt(from), replansThisPair, MAX_REPLANS);
+        RoutePathPlanner.planFrom(route, frame, node, goal, from, standingSolid, found -> {
+            if (stamp != replanStamp) {
                 return;
             }
             replanPending = 0;
+            if (!running || activeNode != node || hopIndex != at || step == Step.CONFIRM && teleportPacketSeen) {
+                return; // over, or its landing came after all
+            }
             if (found == null) {
-                LOGGER.info("[AutoRoutes] Etherwarp (path hop {}): no way from here to the pair's end - held as before",
-                        at + 1);
+                LOGGER.info("[AutoRoutes] Etherwarp ({}): no way from here - held as before", what);
                 return;
             }
-            List<RouteNode.PathHop> next = new ArrayList<>(hops(node).subList(0, at));
+            int first = Math.max(at, 0);
+            List<RouteNode.PathHop> next = new ArrayList<>(hops(node).subList(0, first));
             next.addAll(found);
             liveHops = next;
             hopReplans++;
-            LOGGER.info("[AutoRoutes] Etherwarp (path hop {}): flying {} new warp(s) from here instead (not saved)", at + 1,
-                    found.size());
-            loadHop(node, at);
+            LOGGER.info("[AutoRoutes] Etherwarp ({}): flying {} new warp(s) from here instead (not saved)", what, found.size());
+            loadHop(node, first);
         });
         return true;
+    }
+
+    /** The block {@code node}'s warps end on: a pair's arrival, an etherwarp node's own landing. */
+    private static BlockPos warpsEnd(RouteNode node) {
+        if (node.type == RouteNode.Type.PATH) {
+            RouteNode dest = route.pathDestination(node);
+            return dest == null ? null : RoutePathPlanner.blockUnder(frame, dest);
+        }
+        return hopIndex < 0 ? warpTarget : RouteCoords.toRealBlock(frame, liveHops.get(liveHops.size() - 1).target());
+    }
+
+    /** No look lands even from the warp's own spot: its block is past the item's reach, or something stands where he would. */
+    private static boolean warpHopeless(LocalPlayer player) {
+        return warpTarget != null && warpSpot != null && (!RoutePathPlanner.reaches(warpSpot.x,
+                warpSpot.y + TeleportUtils.eyeHeight(true), warpSpot.z, warpTarget,
+                com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0)
+                || warpLanding != null && !TeleportUtils.etherwarpable(warpTarget) && !player.level().noCollision(player,
+                player.getDimensions(net.minecraft.world.entity.Pose.CROUCHING).makeBoundingBox(warpLanding)));
+    }
+
+    /** The server refused the warp and every resend of it, not for want of mana: the way on is planned again from here, never
+     *  with that warp first. */
+    private static boolean replanRefused(LocalPlayer player, RouteNode node) {
+        if (warpRetries < MAX_REFUSED_RETRIES || teleportPacketSeen || actionOrigin == null
+                || player.position().distanceTo(actionOrigin) >= 0.3
+                || stepTicks <= WarpPace.refusedRetryTicks() + serverLagTicks()
+                || com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(player.getMainHandItem())) {
+            return false;
+        }
+        if (warpTarget != null && replanPending == 0 && replansThisPair < MAX_REPLANS) {
+            com.killer560.hub.livemap.autoclear.TripCache.refuseHop(actionOrigin,
+                    Vec3.atCenterOf(warpTarget).add(0.0, 0.55, 0.0));
+        }
+        return replanHops(player, node, "refused " + (warpRetries + 1) + " times, no landing", stepTicks, 0,
+                node.type != RouteNode.Type.PATH);
     }
 
     /**
@@ -4500,7 +4562,8 @@ public final class RouteExecutor {
         LOGGER.info("[AutoRoutes] Node #{} PATH: its pair ends on its own block and you stand {} off it at {} - planning "
                 + "from here", route.indexOf(node) + 1, String.format(java.util.Locale.ROOT, "%.1f",
                 player.position().distanceTo(RouteCoords.toReal(frame, dest.relativePos()))), fmt(from));
-        RoutePathPlanner.planFrom(route, frame, node, from, true, found -> {
+        RoutePathPlanner.planFrom(route, frame, node, RoutePathPlanner.goalFor(RoutePathPlanner.blockUnder(frame, dest)),
+                from, true, found -> {
             if (stamp != replanStamp || !running || activeNode != node || hopIndex >= 0) {
                 return;
             }
@@ -4515,6 +4578,16 @@ public final class RouteExecutor {
                     found.size());
             loadHop(node, 0);
         });
+        return true;
+    }
+
+    /** Loads the warp after the one that just landed, false after the last. It goes on THIS tick: tickWarp returns true a
+     *  tick after a use taken as landed on its prediction (zeroPingChainNow), or with the server's position packet. */
+    private static boolean nextHop(RouteNode node) {
+        if (hopIndex < 0 || hopIndex + 1 >= hops(node).size()) {
+            return false;
+        }
+        loadHop(node, hopIndex + 1);
         return true;
     }
 
@@ -4580,7 +4653,7 @@ public final class RouteExecutor {
         Vec3 origin;
         BlockPos hopTarget;
         String what;
-        if (node.type == RouteNode.Type.PATH && node.pathHops != null && hopIndex >= 0 && hopIndex + 1 < hops(node).size()) {
+        if (hopIndex >= 0 && hopIndex + 1 < hops(node).size()) {
             RouteNode.PathHop h = hops(node).get(hopIndex + 1);
             yaw = RouteCoords.toRealYaw(frame, h.yaw());
             pitch = h.pitch();
@@ -4588,7 +4661,7 @@ public final class RouteExecutor {
             hopTarget = RouteCoords.toRealBlock(frame, h.target());
             what = "path hop " + (hopIndex + 1) + " landing: body turned to hop " + (hopIndex + 2);
         } else {
-            RouteNode next = node.type == RouteNode.Type.ETHERWARP && hopIndex < 0 && zpFeet == null && inFlight.isEmpty()
+            RouteNode next = node.type == RouteNode.Type.ETHERWARP && zpFeet == null && inFlight.isEmpty()
                     ? bareEtherwarpNext(node) : null;
             if (next == null || !next.hasLanding
                     || !landedIn(next, player.getBoundingBox().move(target.subtract(player.position())))) {
@@ -4800,6 +4873,7 @@ public final class RouteExecutor {
             clickGapSaid = false;
             warpAimHoldTicks = 0;
             warpRetries = 0;
+            ackRetries = 0;
             warpForced = false;
             int slot = ItemIdentity.findEtherwarpSlot(player);
             if (slot < 0) {
@@ -4884,7 +4958,7 @@ public final class RouteExecutor {
             // use_item is GrimAC PacketOrderN (and RotationPlace on a retry). Not a first send held for its line or
             // landing: a node run again for it goes first, with its own item in hand.
             if (!AutoRoutesConfig.getInstance().isLegitMode()
-                    && (warpRetries > 0 || (lineWaitTicks == 0 && warpAimHoldTicks == 0 && blockWaitTicks == 0))
+                    && (warpRetries + ackRetries > 0 || (lineWaitTicks == 0 && warpAimHoldTicks == 0 && blockWaitTicks == 0))
                     && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) {
                 BODY.giveBack(player);
                 if (holdDue("hisuse:", traceIndex(node))) {
@@ -4944,8 +5018,9 @@ public final class RouteExecutor {
                 boolean pickHold = blockWaitTicks == 0 && pickWaitBlock != null;
                 String pickWhy = "breaker block " + (pickWaitBlock == null ? "?" : pickWaitBlock.toShortString())
                         + " in the way";
-                if (!running || activeNode != node || (blockWaitTicks > 0 && replanHops(player, node, "landing block "
-                        + warpTarget.toShortString() + " missing", blockWaitTicks, REPLAN_AFTER_LANDING, false))
+                if (!running || activeNode != node
+                        || (blockWaitTicks > 0 && hopIndex >= 0 && replanHops(player, node, "landing block "
+                                + warpTarget.toShortString() + " missing", blockWaitTicks, REPLAN_AFTER_LANDING, false))
                         || (pickHold && replanHops(player, node, pickWhy, pickHeldTicks, PICK_REPLAN_AFTER, true))) {
                     return false;
                 }
@@ -4975,7 +5050,7 @@ public final class RouteExecutor {
             // The use goes out now, from where the server has him now: aim from here if he moved since the aim was
             // worked out. Obvious mode puts the look in the use packet itself, so it simply goes; legit mode turns the
             // camera to it first (aimReady's settle, or its timeout).
-            String what = hopIndex >= 0 ? "path hop " + (hopIndex + 1) : "node #" + (route.indexOf(node) + 1);
+            String what = warpName(node);
             int aim = reaimIfMoved(player, what);
             if (aim == AIM_NO_RAY && !AutoRoutesConfig.getInstance().isLegitMode() && lineUnseen(player)) {
                 if (warpAimHoldTicks == 0) {
@@ -4989,7 +5064,7 @@ public final class RouteExecutor {
                 warpAimFrom = feet(player);
             } else if (aim == AIM_NO_RAY && warpSpot != null && zpFeet == null
                     && (hopIndex < 0 || Math.hypot(warpSpot.x - player.getX(), warpSpot.z - player.getZ()) <= STEP_BACK_MAX)
-                    && stepOntoWarpSpot(player, what)) {
+                    && !warpHopeless(player) && stepOntoWarpSpot(player, what)) {
                 return false;
             }
             if (aim != AIM_OK && AutoRoutesConfig.getInstance().isLegitMode()) {
@@ -5043,7 +5118,8 @@ public final class RouteExecutor {
                 // same test runs every tick, so it goes the tick a look lands (he settles, a block moves); his left click
                 // sends it as it is. Before turnFirst, so a look replaced here is the one the server is told.
                 if (!running || activeNode != node || replanHops(player, node, "no look from here lands on "
-                        + warpTarget.toShortString(), warpAimHoldTicks, REPLAN_AFTER, false) || !takeSkipClick(client)) {
+                        + warpTarget.toShortString(), warpAimHoldTicks, warpHopeless(player) ? 1 : REPLAN_AFTER,
+                        node.type != RouteNode.Type.PATH) || !takeSkipClick(client)) {
                     return false;
                 }
                 forceWarpPastHold(node, "no look from here lands on " + warpTarget.toShortString(), warpAimHoldTicks, true);
@@ -5076,15 +5152,7 @@ public final class RouteExecutor {
                     standingReaims++;
                 }
             }
-            // No Blink (mwnoblink-1201b): his Secret Aura leaves a block click unpaired before 194 of 426 warps (his 12-01
-            // log), and waiting on the server to hear the look kept every Auto Routes No Blink burst at 0 warps. A No Blink
-            // use carries its own look (Hypixel honors it), so it waits only when that look meets a block within reach of
-            // where the server has him.
-            boolean noBlinkUse = com.killer560.hub.blink.BlinkCharge.inNoBlink() && !AutoRoutesConfig.getInstance().isLegitMode();
-            if ((!noBlinkUse || com.killer560.hub.util.RightClick.npcEats(player, zpFeet, warpYaw, warpPitch)
-                    || com.killer560.hub.util.RightClick.mayPairFrom(player, zpFeet != null ? zpFeet
-                    : com.killer560.hub.util.RightClick.heardFeet(player),
-                    warpYaw, warpPitch)) && turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
+            if (turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;
                 if (holdDue("turnfirst:", traceIndex(node))) {
                     logHold("turnfirst:", traceIndex(node), "Etherwarp ({}): waiting for the server to hear the look first "
@@ -5117,6 +5185,12 @@ public final class RouteExecutor {
                 return false;
             }
             useHeldItem(client, player, warpYaw, warpPitch, false);
+            if (replanPending == 1) {
+                // A look came back while the way on was being planned again: that plan is for a warp that has gone now.
+                LOGGER.info("[AutoRoutes] Etherwarp ({}): it went after all - the plan being made is dropped", what);
+                replanStamp++;
+                replanPending = 0;
+            }
             warpEaten = com.killer560.hub.util.RightClick.barePairedUses() > eatenBefore;
             int seqAfter = com.killer560.hub.util.RightClick.lastUseSequence();
             warpUseSeq = seqAfter != seqBefore ? seqAfter : -1;
@@ -5125,7 +5199,7 @@ public final class RouteExecutor {
                             + "second half {} | retry {} of {} | refusal called past {} tick(s) | server lag {}",
                     nodeTag(node), hopIndex >= 0 ? " hop " + (hopIndex + 1) : "", execTicks, fmt(actionOrigin),
                     String.format(Locale.ROOT, "%.2f", warpYaw), String.format(Locale.ROOT, "%.2f", warpPitch), warpUseSeq,
-                    warpEaten, warpRetries, MAX_REFUSED_RETRIES, WarpPace.refusedRetryTicks(), serverLagTicks());
+                    warpEaten, warpRetries + ackRetries, 2 * MAX_REFUSED_RETRIES, WarpPace.refusedRetryTicks(), serverLagTicks());
             RouteTrace.sent(traceIndex(node), traceWhat(node), actionOrigin, warpTarget, blockName(warpTarget), warpYaw,
                     warpPitch);
             logActed(node, (hopIndex >= 0 ? " (path warp " + (hopIndex + 1) + "/" + hops(node).size() + ")" : "")
@@ -5149,7 +5223,9 @@ public final class RouteExecutor {
             // that look by the time he lands and the next hop goes on the landing tick, not one later.
             // Zero Ping Chain: a warp is never taken as landed while an earlier one is still in flight (its packet would
             // read as this one's), and the warp before the next etherwarp node is taken as landed on its prediction.
-            boolean landedNow = inFlight.isEmpty() && landed(player, warpLanding);
+            // After a broken chain only its very tile is this warp's landing: the use was cast from a spot he never reached.
+            boolean landedNow = inFlight.isEmpty() && (chainRefire.isEmpty() || teleportPacketSeen && warpLanding != null
+                    && onTile(player.position(), warpLanding)) && landed(player, warpLanding);
             if (!landedNow && zeroPingChainNow(player, node)) {
                 return true;
             }
@@ -5173,7 +5249,7 @@ public final class RouteExecutor {
                     WarpPace.noteLandingTicks(stepTicks);
                     lastLandingAt = execTicks;
                     if (burstWarps > 1) { // the last warp of a chain that left in one tick: all of it landed
-                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(burstWarps, burstLooks);
+                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(burstWarps);
                     }
                 }
                 noteSecretGap((hopIndex >= 0 ? "hop " + (hopIndex + 1) + " " : "") + "landed " + stepTicks
@@ -5200,8 +5276,8 @@ public final class RouteExecutor {
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
-            } else if (warpEaten && !teleportPacketSeen
-                    && stepTicks > com.killer560.hub.util.RightClick.eatenRetryTicks() + serverLagTicks()) {
+            } else if (warpEaten && !teleportPacketSeen && (com.killer560.hub.util.ChestWindows.ran(warpUseSeq)
+                    || stepTicks > com.killer560.hub.util.RightClick.eatenRetryTicks() + serverLagTicks())) {
                 // The use went out as the second half of an unpaired block click (util/RightClick: the server's ray met a
                 // block this client could not click, and no other look landed with rays that agree). That use cleared the
                 // server's stored click whatever became of it, so the same warp sent again is an ordinary right click and
@@ -5216,27 +5292,17 @@ public final class RouteExecutor {
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
-            } else if (warpRetries < MAX_REFUSED_RETRIES && !teleportPacketSeen && actionOrigin != null
-                    && player.position().distanceTo(actionOrigin) < 0.3
-                    && stepTicks > com.killer560.hub.util.RightClick.eatenRetryTicks() + serverLagTicks()
-                    // The server has HANDLED the use (its ack is in) and no teleport came before the ack: refused, not
-                    // slow. Without it a landing 5 ticks late was taken for a refusal and the warp went twice, 8 blocks
-                    // past the node (testkit 96-ar-1015-earlyskip, failing since f1226757).
-                    // An ack a tick before a teleport (a loaded server) is not a refusal: not before the slowest recent
-                    // landing has had its tick and one more (arwarpb-1203: hop 6 landed 5 ticks on, was sent again at 4).
-                    && (com.killer560.hub.util.ChestWindows.acked(warpUseSeq)
-                    && (WarpPace.landingsMeasured() == 0 || stepTicks > WarpPace.slowestRecentLanding() + 1)
-                    // Hypixel never acks a bare use (see NO_ACK_ROUND_TRIPS): without this the retry waited for one of
-                    // his own block clicks to bring an ack in, and otherwise never came. Past twice the slowest recent
-                    // landing it is refused, not slow (refusedRetryTicks); three round trips cost 13-22 ticks after
-                    // every secret click on Hypixel (his 2026-10-19 16:17 log).
-                    || stepTicks > WarpPace.refusedRetryTicks() + serverLagTicks())
+            } else if (chainRefire.isEmpty() && !teleportPacketSeen && actionOrigin != null
+                    && player.position().distanceTo(actionOrigin) < 0.3 && (refusedAtAck() || refusedByTime())
                     && (stepBackRetry(player, node) || retryAim(player))) {
-                // No landing a round trip on, and he has not moved: the server refused the warp (its ray stopped short -
-                // his Doors #13 hop 3 on a jungle log, fullclear-1016 run 019). Aimed again from where he stands with a
-                // look that holds, it goes once more; the 61-tick wait below then let the node go off every ring and the
-                // route stood until Route Stall.
-                warpRetries++;
+                // The server refused the warp (its ray stopped short - his Doors #13 hop 3 on a jungle log, fullclear-1016
+                // run 019) and he has not moved. Aimed again from where he stands with a look that holds, it goes once
+                // more; the 61-tick wait below then let the node go off every ring and the route stood until Route Stall.
+                if (refusedByTime()) {
+                    warpRetries++;
+                } else {
+                    ackRetries++;
+                }
                 warpResend = true;
                 step = Step.AIM;
                 stepTicks = 0;
@@ -5266,9 +5332,11 @@ public final class RouteExecutor {
                     refireHoldAt = player.position();
                     refireHoldSaid = false;
                     LOGGER.info("[AutoRoutes] Etherwarp ({}): never moved after {} retry(ies) - the node he stands in is "
-                            + "held at {} until a left click or he moves off it", nodeTag(node), warpRetries,
+                            + "held at {} until a left click or he moves off it", nodeTag(node), warpRetries + ackRetries,
                             fmt(refireHoldAt));
                 }
+            } else if (replanRefused(player, node)) {
+                return false;
             } else if (!warpSlowSaid && !teleportPacketSeen && stepTicks > warpRoundTripTicks() * NO_ACK_ROUND_TRIPS) {
                 warpSlowSaid = true;
                 noteSecretGap("still no landing " + stepTicks + " tick(s) after the use");
@@ -5285,6 +5353,17 @@ public final class RouteExecutor {
             }
         }
         return false;
+    }
+
+    /** The server ran the use of the warp under way and sent no teleport: refused, known a round trip after the use. */
+    private static boolean refusedAtAck() {
+        return ackRetries < MAX_REFUSED_RETRIES && com.killer560.hub.util.ChestWindows.ran(warpUseSeq);
+    }
+
+    /** No landing past twice the slowest recent one: how a use the server never acks, or a refusal that outlasts the resends at
+     *  the ack, is judged. A shorter limit took a landing 5 ticks late for a refusal and sent the warp twice. */
+    private static boolean refusedByTime() {
+        return warpRetries < MAX_REFUSED_RETRIES && stepTicks > WarpPace.refusedRetryTicks() + serverLagTicks();
     }
 
     /**
@@ -5513,12 +5592,9 @@ public final class RouteExecutor {
         return false;
     }
 
-    /** "ETHERWARP", or "PATH hop 2/5" while a path pair flies. */
+    /** "ETHERWARP", or "PATH hop 2/5" while hops fly. */
     private static String traceWhat(RouteNode node) {
-        if (node.type == RouteNode.Type.PATH && hopIndex >= 0 && node.pathHops != null) {
-            return "PATH hop " + (hopIndex + 1) + "/" + hops(node).size();
-        }
-        return node.type.name();
+        return node.type.name() + (hopIndex >= 0 ? " hop " + (hopIndex + 1) + "/" + hops(node).size() : "");
     }
 
     /** Ticks an etherwarp node has waited on a block standing in its line ({@link #newBlockInLine}); 0 when not. */
@@ -8634,13 +8710,13 @@ public final class RouteExecutor {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         boolean hop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && hopIndex + 1 < hops(node).size();
         boolean lastHop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hop && stackQueue.isEmpty();
-        if (cfg.isLegitMode() || stepTicks < 1 || chainHeld()
+        if (cfg.isLegitMode() || stepTicks < 1 || chainHeld() || afterRefusal()
                 || !(hop || lastHop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
                 || route == null || !route.path().isEmpty() || warpTarget == null
                 || actionOrigin == null || warpEaten) {
             return false;
         }
-        if (com.killer560.hub.util.HotbarSelect.usesInWireTick() >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().warpCap()) {
+        if (com.killer560.hub.util.HotbarSelect.usesInWireTick() >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.MAX_WARPS_PER_TICK) {
             if (holdDue("zpcap", 0)) {
                 logHold("zpcap", 0, "Zero Ping Chain ({}): this tick already carries the mode's cap of warps - the next goes next tick", nodeTag(node));
             }
@@ -8668,7 +8744,7 @@ public final class RouteExecutor {
         Vec3 predicted = new Vec3(warpTarget.getX() + 0.5, standY + 0.05, warpTarget.getZ() + 0.5);
         if (hop) {
             inFlight.addLast(new InFlight(node, predicted, warpTarget,
-                    com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch));
+                    com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq));
             zpFeet = predicted;
             zpChained++;
             LOGGER.info("[AutoRoutes] Chain: {} hop {}/{} taken as landed on its prediction {} (block {}) {} tick(s) after "
@@ -8695,7 +8771,7 @@ public final class RouteExecutor {
             return false;
         }
         inFlight.addLast(new InFlight(node, predicted, warpTarget,
-                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpYaw, warpPitch));
+                com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq));
         zpFeet = predicted;
         zpChained++;
         LOGGER.info("[AutoRoutes] Zero Ping Chain: {} taken as landed on its prediction {} (block {}) {} tick(s) after its "
@@ -8721,14 +8797,17 @@ public final class RouteExecutor {
         int match = -1;
         boolean exact = false;
         // The server answers in order: the OLDEST warp he stands exactly on is the one answered (hops under two blocks
-        // apart, a ping-pong); only with none, the newest within the landing tolerance (an answer or two skipped).
+        // apart, a ping-pong). Near a later one's landing he is not on it: a use cast from where a refused one left him can
+        // end a block from it, and the warps between would count as landed. The oldest alone may be off by the tolerance.
+        // Many answers can come in one client tick and only the last spot is seen here: on a route that crosses its own
+        // spots, the newest warp there the server has run is the one.
         for (InFlight f : inFlight) {
             double d = pos.distanceTo(f.landing());
-            if (d <= 0.3 && !exact) {
+            if (onTile(pos, f.landing()) && (!exact || com.killer560.hub.util.ChestWindows.ran(f.seq()))) {
                 match = idx;
                 exact = true;
-            } else if (d <= LANDING_TOLERANCE && !exact) {
-                match = idx;
+            } else if (idx == 0 && d <= LANDING_TOLERANCE) {
+                match = 0;
             }
             idx++;
         }
@@ -8738,15 +8817,13 @@ public final class RouteExecutor {
                 if (answered == null || f.sentAt() != answered.sentAt()) {
                     answered = f;
                     answeredRun = 0;
-                    answeredOneLook = true;
                 }
                 answeredRun++;
-                answeredOneLook &= f.sameLook(answered);
                 zpConfirmed++;
                 if (i == match) {
                     InFlight nxt = inFlight.peekFirst();
                     if (answeredRun > 1 && (nxt == null || nxt.sentAt() != f.sentAt())) {
-                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun, !answeredOneLook);
+                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun);
                     }
                     WarpPace.noteLandingTicks((int) (warpAge(f)));
                     lastLandingAt = execTicks;
@@ -8762,8 +8839,7 @@ public final class RouteExecutor {
             teleportPacketSeen = false;
             return true;
         }
-        if (activeNode != null && step == Step.CONFIRM && warpLanding != null
-                && pos.distanceTo(warpLanding) <= LANDING_TOLERANCE) {
+        if (activeNode != null && step == Step.CONFIRM && warpLanding != null && onTile(pos, warpLanding)) {
             zpConfirmed += inFlight.size();
             LOGGER.info("[AutoRoutes] Zero Ping Chain: the server put him on {}'s own landing {} - the {} warp(s) in flight "
                     + "before it are taken as landed", nodeTag(activeNode), fmt(pos), inFlight.size());
@@ -8777,22 +8853,33 @@ public final class RouteExecutor {
                         + "you %.1f blocks from it - carrying on from here", nodeTag(head.node()), fmt(head.landing()),
                 pos.distanceTo(head.landing())));
         clearZeroPing("server put him off the predicted landing");
-        chainBroken(client, player);
-        if (route != null && route.path().isEmpty() && head.node().type == RouteNode.Type.ETHERWARP) {
-            chainRefire = head.node(); // its landing never came: it fires again from where the server put him
-        }
+        chainBroken(client, player, head);
         return true;
     }
 
-    /** The warp of a broken chain whose landing never came: tickWalk fires it again once the answers are in. */
-    private static RouteNode chainRefire;
+    /** The nodes a broken chain fired, from the one whose warp never landed on: the run goes on from them ({@link #refireLost})
+     *  once the answers are in. Empty when no node was fired behind the lost warp's own. */
+    private static List<RouteNode> chainRefire = List.of();
+    /** The node {@link #refireLost} is beginning again: its await is behind it, and a path pair goes on from the hop nearest
+     *  him, not from its start. */
+    private static RouteNode refired;
 
     /** Route tick until which nothing chains and no path hop is sent: the warps of a broken chain are still being answered. */
     private static long chainHoldFrom = Long.MIN_VALUE / 2;
     private static long chainHoldLag;
+    /** The last use sent before the break, or -1: the hold ends once the server has run it. */
+    private static int chainHoldSeq = -1;
+    /** {@link #execTicks} a chain's warp was last refused at. */
+    private static long chainRefusedAt = -1;
 
-    /** One round trip from the break plus the server stall since the BREAK (evestalls-1202: the stall already waited out
-     *  before the break was added again, a 58-tick hold after his 2 s stall). */
+    /** No warp has landed since the server refused one of a chain: they go one by one until one does, so none is cast from a spot
+     *  he never reached, and one refused every time runs into {@link #MAX_REFUSED_RETRIES}. */
+    private static boolean afterRefusal() {
+        return chainRefusedAt >= lastLandingAt;
+    }
+
+    /** For a last use the server never acks: one round trip from the break, or the last answer after it, plus the server stall since the BREAK
+     *  (evestalls-1202: the stall already waited out before the break was added again, a 58-tick hold after his 2 s stall). */
     private static int chainHoldTicks() {
         return com.killer560.hub.util.RightClick.eatenRetryTicks() + com.killer560.hub.util.ServerLag.ticksSince(chainHoldLag);
     }
@@ -8802,16 +8889,25 @@ public final class RouteExecutor {
     }
 
     /**
-     * A chain broke (a correction, or a warp the server never answered): he is where the server has him, honored. The
-     * server may still answer warps sent before it knew, so nothing is sent for a round trip; then a path flies again from
-     * the hop whose origin is nearest him ({@link #tickWarp}'s AIM), and an etherwarp node is let go as after any
-     * correction. Never a stop.
+     * A chain broke at {@code lost} (a correction, or a warp the server never answered): he is where the server has him,
+     * honored. The server may still answer warps sent before it knew, so nothing is sent until it has run them all; then the pair
+     * being flown goes on from the hop whose origin is nearest him ({@link #tickWarp}'s AIM), or, when the chain had run on
+     * past the lost warp's node, that node fires again ({@link #refireLost}). Never a stop.
      */
-    private static void chainBroken(Minecraft client, LocalPlayer player) {
+    private static void chainBroken(Minecraft client, LocalPlayer player, InFlight lost) {
         chainHoldFrom = execTicks;
         chainHoldLag = com.killer560.hub.util.ServerLag.mark();
+        chainHoldSeq = com.killer560.hub.util.RightClick.lastUseSequence();
         RouteNode node = activeNode;
-        if (node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hops(node).isEmpty()) {
+        List<RouteNode> fired = new ArrayList<>(firedInRun);
+        int from = fired.indexOf(lost.node());
+        if (lost.node() != node && lost.target() != null && from >= 0) {
+            // Every node fired after it went from a landing he never reached: they are not done.
+            chainRefire = fired.subList(from, fired.size());
+            chainRefire.forEach(firedInRun::remove);
+        }
+        if (node != null && node == lost.node() && node.type == RouteNode.Type.PATH && hopIndex >= 0
+                && !hops(node).isEmpty()) {
             loadHop(node, nearestHopOrigin(player, node));
         } else if (node != null && node.type == RouteNode.Type.ETHERWARP && step == Step.CONFIRM && warpTarget != null
                 && warpRetries < MAX_REFUSED_RETRIES) {
@@ -8826,15 +8922,60 @@ public final class RouteExecutor {
         }
     }
 
+    /** The block a fired node's last warp was to land on. */
+    private static BlockPos warpsOnto(RouteNode node) {
+        List<RouteNode.PathHop> hs = hops(node);
+        return node.type == RouteNode.Type.PATH && !hs.isEmpty()
+                ? RouteCoords.toRealBlock(frame, hs.get(hs.size() - 1).target()) : traceTarget(node);
+    }
+
+    /**
+     * A broken chain's answers are in: the run goes on from the first of its nodes he stands at (an answer that came late
+     * may have moved him past the lost one), else from the lost warp's own node, aimed from here. The node alone: what is
+     * stacked on its tile has run.
+     */
+    private static void refireLost(Minecraft client, LocalPlayer player) {
+        if (activeNode != null) {
+            letGoAfterCorrection(client, player); // its use went from a spot he never reached
+        }
+        liveHops = null;
+        int at = 0;
+        for (int i = 0; i < chainRefire.size(); i++) {
+            RouteNode n = chainRefire.get(i);
+            Vec3 from = RouteCoords.toReal(frame, n.relativePos());
+            if (route.isPathSource(n) && n.pathHops != null && !n.pathHops.isEmpty()) {
+                RouteNode.PathHop h = hops(n).get(nearestHopOrigin(player, n));
+                from = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
+            }
+            // On it, not near it; a node may stand a little beside where the warp before it lands.
+            if (onTile(player.position(), from)
+                    || i > 0 && landingBlock(player.position()).equals(warpsOnto(chainRefire.get(i - 1)))) {
+                at = i;
+                break;
+            }
+        }
+        firedInRun.addAll(chainRefire.subList(0, at)); // their warps landed after all
+        RouteNode again = chainRefire.get(at);
+        chainRefire = List.of();
+        settleTicks = 0;
+        stackQueue.clear();
+        stackTrigger = again;
+        landedFrom = null;
+        nextNode = ordered.indexOf(again);
+        LOGGER.info("[AutoRoutes] chain broke before {} landed - it fires again from {}", nodeTag(again), fmt(player.position()));
+        refired = again;
+        beginAction(again);
+        refired = null;
+    }
+
     /**
      * Charged Chain: a warp of a chain is in flight and the next warp is a PATH node's next hop (mwnoblink-remove-1201: PATH
      * hops never went in one tick, 501 of them in his 12-01 log, none burst) or a bare etherwarp node, so one more executor
-     * tick fires it from the predicted landing (Zero Ping Chain). AutoRoutesFeature then spends a banked Blink tick (Blink)
-     * or just runs the tick (No Blink) on it.
+     * tick fires it from the predicted landing (Zero Ping Chain). AutoRoutesFeature then spends a banked Blink tick on it.
      */
     public static boolean chargedChainReady() {
         if (!running || route == null || step != Step.CONFIRM || activeNode == null || !route.path().isEmpty()
-                || !AutoRoutesConfig.getInstance().isChargedChain()) {
+                || !AutoRoutesConfig.getInstance().isChargedChain() || afterRefusal()) {
             return false;
         }
         if (activeNode.type == RouteNode.Type.PATH) {
@@ -8928,10 +9069,9 @@ public final class RouteExecutor {
     /** Every tick: a warp in flight the server never answered is a correction (reported, chain dropped, never fought). */
     private static void zeroPingTimeout(Minecraft client, LocalPlayer player) {
         InFlight head = inFlight.peekFirst();
-        // A path's hops are the planner's and fly again from where he is, so a hop the server dropped is called as soon
-        // as a refused warp is (twice the slowest recent landing); a node's warp keeps the landing timeout.
-        boolean path = head != null && head.node().type == RouteNode.Type.PATH;
-        if (head == null || warpAge(head) <= (path ? WarpPace.refusedRetryTicks() : LANDING_TIMEOUT) + serverLagTicks()) {
+        // Called as soon as a refused warp is: at its ack, or past twice the slowest recent landing.
+        boolean ran = head != null && com.killer560.hub.util.ChestWindows.ran(head.seq());
+        if (head == null || !ran && warpAge(head) <= WarpPace.refusedRetryTicks() + serverLagTicks()) {
             return;
         }
         zpBroken++;
@@ -8945,15 +9085,20 @@ public final class RouteExecutor {
                     if (f.sentAt() == head.sentAt()) uses++;
                 }
                 com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(uses);
-                if (answeredRun == 1 && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
-                    com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(uses);
-                }
             }
             ServerCorrections.reportEvent("Auto Routes", String.format(Locale.US, "etherwarp chain: %s never landed (%d ticks) - "
                     + "carrying on from here", nodeTag(head.node()), warpAge(head)));
         }
+        if (ran) {
+            chainRefusedAt = execTicks;
+        }
         clearZeroPing("a warp in flight never landed");
-        chainBroken(client, player);
+        chainBroken(client, player, head);
+    }
+
+    /** On the block of {@code landing}, not only near it; a slab or a carpet may put him a little higher or lower. */
+    private static boolean onTile(Vec3 pos, Vec3 landing) {
+        return Math.hypot(pos.x - landing.x, pos.z - landing.z) <= 0.3 && Math.abs(pos.y - landing.y) <= 0.6;
     }
 
     private static boolean landed(LocalPlayer player, Vec3 landing) {

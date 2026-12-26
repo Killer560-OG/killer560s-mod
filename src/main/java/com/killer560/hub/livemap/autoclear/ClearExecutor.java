@@ -220,6 +220,9 @@ public final class ClearExecutor {
     /** Ticks he may stand off the path's first spot before it is planned again from where he is. */
     private static final int OFF_START_TICKS = 5;
     private static final int MAX_REPLANS = 2;
+    /** The same for a warp refused at the server's ack: known in half the time, and what refused it can outlast the round
+     *  trip, so the tries reach as far on as {@link #MAX_REPLANS} timed ones. */
+    private static final int MAX_REFUSED_REPLANS = 4;
     private static final int REPLAN_WAIT_TICKS = 60;
     private static final int PATH_SEARCH_LIMIT_TICKS = 200;
     /** A landing counts as reached within this horizontally, and this vertically (he starts falling at once). */
@@ -464,7 +467,7 @@ public final class ClearExecutor {
             backSlot = -1;   // back already, or he scrolled himself
             return;
         }
-        boolean used = !hopSends.isEmpty() && hopSends.get(hopSends.size() - 1).tick() >= backSwapTick;
+        boolean used = !hopSends.isEmpty() && hopSends.get(hopSends.size() - 1) >= backSwapTick;
         if (pendingInteract != null || (nodes != null && !nodes.isEmpty()) || !used && isBusy() || hasSwappedThisTick
                 || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || !com.killer560.hub.util.HotbarSelect.inTick()) {
             return;
@@ -904,7 +907,7 @@ public final class ClearExecutor {
                         + result.size() + " warps)"));
                 LOGGER.info("[Path] running {} warp(s) from {} to {}{} - {} ms from the press to the first warp's turn"
                                 + " (queued {} ms, searched {} ms)", list.size(), fmt(from), to, replans > 0
-                                ? " (planned again, " + replans + "/" + MAX_REPLANS + ")" : "",
+                                ? " (planned again, " + replans + ")" : "",
                         String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - pressNanos) / 1e6),
                         String.format(java.util.Locale.ROOT, "%.1f", queuedNanos / 1e6), took);
                 startQueue(list, wayIn ? null : complete);
@@ -1691,6 +1694,9 @@ public final class ClearExecutor {
             return false;   // nothing waiting to start (or it already has): the hold only keeps a first warp back
         }
         ticksSinceProgress = 0;
+        if (current.get(0) instanceof ClearNode.EtherNode first && firstHopKept(client.player, first)) {
+            return true;
+        }
         waitReason = "held for the room's last secrets";
         primeFirstWarp(client, current, true);
         return true;
@@ -2133,38 +2139,22 @@ public final class ClearExecutor {
         return issued.size() - (pendingInteract != null ? 1 : 0);
     }
 
-    /** The No Blink uses that left in one tick with the hop now judged lost, when the only one answered was the first of
-     *  them (a server that runs one use a tick; the hop itself is fine); else 0. */
-    private static int sameTickLost() {
-        int size = hopSends.size();
-        int at = size - sentHops() + confirmed;
-        if (at < 1 || at >= size || !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
-            return 0;
-        }
-        long tick = hopSends.get(at).tick();
-        if (hopSends.get(at - 1).tick() != tick || at > 1 && hopSends.get(at - 2).tick() == tick) {
-            return 0;
-        }
-        int uses = 2;
-        while (at + uses - 1 < size && hopSends.get(at + uses - 1).tick() == tick) {
-            uses++;
-        }
-        return uses;
+    /** The server has run every use sent and a hop of this queue got no teleport: refused, and nothing is still to come. */
+    private static boolean hopRefused() {
+        return confirmed < sentHops() && com.killer560.hub.util.ChestWindows.ran(com.killer560.hub.util.RightClick.lastUseSequence());
     }
 
     /** The newest confirmed hop closed a burst sent in one tick (2 or more hops): a clean burst for the width ceiling. */
     private static void noteBurstAnswered() {
         int at = hopSends.size() - sentHops() + confirmed;
         if (at < 2 || at > hopSends.size()) return;
-        HopSend last = hopSends.get(at - 1);
-        if (at < hopSends.size() && hopSends.get(at).tick() == last.tick()) return;
+        long last = hopSends.get(at - 1);
+        if (at < hopSends.size() && hopSends.get(at) == last) return;
         int width = 1;
-        boolean looks = false;
-        while (at - 1 - width >= 0 && hopSends.get(at - 1 - width).tick() == last.tick()) {
-            looks |= !hopSends.get(at - 1 - width).sameLook(last);
+        while (at - 1 - width >= 0 && hopSends.get(at - 1 - width) == last) {
             width++;
         }
-        if (width > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(width, looks);
+        if (width > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(width);
     }
 
     /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
@@ -2173,7 +2163,7 @@ public final class ClearExecutor {
     }
 
     private static long lastHopTick() {
-        return hopSends.isEmpty() ? -1 : hopSends.get(hopSends.size() - 1).tick();
+        return hopSends.isEmpty() ? -1 : hopSends.get(hopSends.size() - 1);
     }
 
     /** The unanswered warps of a queue being dropped: their landings are ours, not corrections, for a couple of s. */
@@ -2514,7 +2504,7 @@ public final class ClearExecutor {
             }
         }
         if (warpCapReached()) {
-            waitReason = "this tick already carries the mode's cap of warps";
+            waitReason = "this tick already carries Multi Warps' cap";
             return;
         }
         handleQueue(position, nodes);
@@ -2556,14 +2546,13 @@ public final class ClearExecutor {
         boolean sneakUnheard = sneakSentAt < 0 || clientTicks - sneakSentAt < SNEAK_HEARD_TICKS;
         // Waiting SNEAK_HEARD_TICKS for the sneak only pays when the burst saves more than that: with fewer than
         // BURST_MIN_HOPS warps ahead the hops go one a tick as without Multi Warp (acplan-mw-1203: every one- and two-warp
-        // trip waited 3 ticks for the sneak, 6 ticks a trip against 3 with Multi Warp off, so both Multi Warp modes ran the
+        // trip waited 3 ticks for the sneak, 6 ticks a trip against 3 with Multi Warp off, so Multi Warp ran the
         // same full-floor plan 2-4 s slower than off).
         if (sneakUnheard && etherHopsAhead(BURST_MIN_HOPS) < BURST_MIN_HOPS) {
             return false;
         }
         if (sneakUnheard && nodes.get(0) instanceof ClearNode.EtherNode
-                && max > 1 && (com.killer560.hub.blink.BlinkCharge.banked() > 0
-                || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink())) {
+                && max > 1 && com.killer560.hub.blink.BlinkCharge.banked() > 0) {
             active = true;
             return true;
         }
@@ -2571,10 +2560,9 @@ public final class ClearExecutor {
         int fired = 0;
         int idle = 0;
         int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
-        if ((com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink() ? max < 2
-                : bank0 < 1 || !Activities.isRunning("blinkcharge") || !com.killer560.hub.blink.BlinkCharge.shotCovered())
+        if ((bank0 < 1 || !Activities.isRunning("blinkcharge") || !com.killer560.hub.blink.BlinkCharge.shotCovered())
                 && nodes.size() > 1 && nodes.get(0) instanceof ClearNode.EtherNode && nodes.get(1) instanceof ClearNode.EtherNode) {
-            // Two warps in a row and no covered bank, or a server that runs one a tick: they go one a tick, and it says why once.
+            // Two warps in a row and no covered bank: they go one a tick, and it says why once.
             com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());
         }
         while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1
@@ -2607,10 +2595,10 @@ public final class ClearExecutor {
         return false;
     }
 
-    /** The uses already sent in this wire tick fill the Multi Warp mode's cap: a No Blink burst plus one more would pass it. */
+    /** The uses already sent in this wire tick fill Multi Warps' cap. */
     private static boolean warpCapReached() {
         return com.killer560.hub.util.HotbarSelect.usesInWireTick()
-                >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().warpCap();
+                >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.MAX_WARPS_PER_TICK;
     }
 
     /** One banked tick's hop (inside {@code BlinkCharge.spendTick}): a whole tick for the server, so its own use. */
@@ -2954,7 +2942,7 @@ public final class ClearExecutor {
                 int late = Math.max(0, sentHops() - confirmed - arrived);
                 int hop = hopSends.size() - sentHops() + confirmed;
                 if (hop >= 0 && hop < hopSends.size()) {   // how long the ones behind it are waited for
-                    WarpPace.noteLandingTicks((int) (clientTicks - hopSends.get(hop).tick()));
+                    WarpPace.noteLandingTicks((int) (clientTicks - hopSends.get(hop)));
                 }
                 offPath(want == null ? "the server moved you off the path"
                         : String.format(java.util.Locale.US, "warp %d put you %.1f blocks from where it was aimed",
@@ -2977,9 +2965,9 @@ public final class ClearExecutor {
             return false;
         }
         // A server stall since the last progress is not the warp failing: the deadline grows by the stall (0 when
-        // the server keeps time, so the normal case is exactly STALL_TICKS). A warp in flight with no answer is judged
-        // lost by WarpPace's ring (WarpPace.lostWarpTicks: the slowest recent landing + 3): Hypixel never answers a use it dropped, and
-        // the old 20 ticks idled a whole second per lost warp (his acslow-1121 log, door 81).
+        // the server keeps time, so the normal case is exactly STALL_TICKS). A refused warp is known at the server's ack
+        // (hopRefused); one it never acks is judged lost by WarpPace's ring (WarpPace.lostWarpTicks: the slowest recent
+        // landing + 3): the old 20 ticks idled a whole second per lost warp (his acslow-1121 log, door 81).
         // A hop still held (his clicks go first) has not been sent, so it is never judged lost nor banned.
         boolean inFlight = confirmed < sentHops();
         int deadline = inFlight ? WarpPace.lostWarpTicks() : STALL_TICKS;
@@ -2997,7 +2985,8 @@ public final class ClearExecutor {
             ticksSinceProgress = 0;
             return true;
         }
-        if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
+        boolean refused = hopRefused();
+        if (refused || ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
             // Refused for mana: planned again from where he stands, quietly and not counted; the plan's hop waits for mana.
             if (manaDoubt) {
                 LOGGER.info("[Path] warp {} got no landing and mana ran short - planning again from here", confirmed + 1);
@@ -3006,17 +2995,13 @@ public final class ClearExecutor {
                     return false;
                 }
             }
-            int sameTick = inFlight && !noMana ? sameTickLost() : 0;
             if (inFlight && stats && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(held)) {
                 LOGGER.info("[Path] warp {} was not paid for (mana)", confirmed + 1);
                 cachedRun = null;   // the trip holds
-            } else if (sameTick > 0) {
-                com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(sameTick);
-                com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(sameTick);
             } else if (inFlight && !noMana && lastGood != null) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
-            offPath(inFlight ? "warp " + (confirmed + 1) + " never landed"
+            offPath(inFlight ? "warp " + (confirmed + 1) + " never landed" + (refused ? " (the server refused it)" : "")
                     : waitReason != null ? waitReason : "nothing moved for a second", null);
             return false;
         }
@@ -3058,7 +3043,7 @@ public final class ClearExecutor {
 
     /**
      * The path went wrong: drop it and plan the same goal again from where he really is (at most
-     * {@link #MAX_REPLANS} times a click), or stop and say why.
+     * {@link #MAX_REPLANS} times a click, {@link #MAX_REFUSED_REPLANS} for a refused warp), or stop and say why.
      */
     private static void offPath(String why, Runnable completion) {
         offPath(why, completion, false);
@@ -3083,7 +3068,7 @@ public final class ClearExecutor {
         BlockPos to = goalTo;
         int tile = goalTile;
         Runnable complete = goalComplete != null ? goalComplete : completion;
-        boolean canReplan = to != null && (correction || replans < MAX_REPLANS);
+        boolean canReplan = to != null && (correction || replans < (hopRefused() ? MAX_REFUSED_REPLANS : MAX_REPLANS));
         if (cachedRun != null && !correction) {
             TripCache.reject(cachedRun, "it went wrong in flight (" + why + ")");
         }
@@ -3294,6 +3279,40 @@ public final class ClearExecutor {
         return planGoalAgain();
     }
 
+    /**
+     * The first warp's look meets a chest or lever that would keep its use ({@code RightClick.keptBy}): he stands in the
+     * cell of a secret chest and the shortest way out starts on its lid. Nothing is sent: the goal is planned again without
+     * that landing. While held, already before Secret Aura's click on it goes, so the wait covers the search and stays on.
+     */
+    private static boolean firstHopKept(LocalPlayer player, ClearNode.EtherNode first) {
+        if (player == null || goalTo == null || heldReplans >= MAX_HELD_REPLANS) {
+            return false;
+        }
+        BlockPos block = com.killer560.hub.util.RightClick.keptBy(player, first.yaw, first.pitch, hold);
+        if (block == null || hold && com.killer560.hub.cheatutils.SecretAuraFeature.isDone(block)
+                && com.killer560.hub.util.RightClick.keptBy(player, first.yaw, first.pitch, false) == null) {
+            return false;
+        }
+        Vec3 at = player.position();
+        TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(at.add(0, TeleportUtils.eyeHeight(true), 0), first.yaw,
+                first.pitch, first.range());
+        if (!hit.succeeded() || hit.pos() == null) {
+            return false;
+        }
+        heldReplans++;
+        LOGGER.info("[Path] the first warp from here would go to the block at {} as a right click - planned again without it",
+                block.toShortString());
+        TripCache.refuseHop(at, Vec3.upFromBottomCenterOf(hit.pos(), 1.05));
+        boolean held = hold;
+        int ticks = holdTicks;
+        boolean sneak = holdSneak;
+        planGoalAgain();
+        hold = held;
+        holdTicks = ticks;
+        holdSneak = sneak;
+        return true;
+    }
+
     /** First warps held back because their look met another block from where he stood - read by the testkit. */
     private static int firstHopReplans;
 
@@ -3325,7 +3344,8 @@ public final class ClearExecutor {
         if (node instanceof ClearNode.HypeNode && hypeDelay > 0) {
             return;
         }
-        if (issued.isEmpty() && node instanceof ClearNode.EtherNode first && firstHopOffPlan(first, playerPos)) {
+        if (issued.isEmpty() && node instanceof ClearNode.EtherNode first && (firstHopOffPlan(first, playerPos)
+                || firstHopKept(Minecraft.getInstance().player, first))) {
             return;
         }
         double bx = playerPos[0];
@@ -3672,7 +3692,7 @@ public final class ClearExecutor {
         // one a tick there too.
         // Where each hop leaves from, for the way back out of a block no planner chain leaves (acquizlate2-1123).
         com.killer560.hub.autoclear.ClearHooks.noteStand.accept(player.blockPosition());
-        hopSends.add(new HopSend(clientTicks, yaw, pitch));
+        hopSends.add(clientTicks);
         if (hopSends.size() > 200) {
             hopSends.remove(0);
         }
@@ -3712,14 +3732,8 @@ public final class ClearExecutor {
         return com.killer560.hub.zpew.ZpewSource.INTERACTIVE_MAP;
     }
 
-    /** The client tick (this class's own count) and the look of each hop's use packet, newest last. */
-    private static final List<HopSend> hopSends = new java.util.ArrayList<>();
-
-    private record HopSend(long tick, float yaw, float pitch) {
-        boolean sameLook(HopSend o) {
-            return yaw == o.yaw && pitch == o.pitch;
-        }
-    }
+    /** The client tick (this class's own count) of each hop's use packet, newest last. */
+    private static final List<Long> hopSends = new java.util.ArrayList<>();
 
     private static long clientTicks;
     /** {@link #clientTicks} at the start of which the sent input first carried the sneak, -1 while it does not. */
@@ -3749,7 +3763,7 @@ public final class ClearExecutor {
 
     /** The ticks of {@link #hopSends}: the testkit measures the pace with them, beside the packets themselves. */
     public static List<Long> hopSendTicks() {
-        return hopSends.stream().map(HopSend::tick).toList();
+        return List.copyOf(hopSends);
     }
 
     private static void updateDelays() {

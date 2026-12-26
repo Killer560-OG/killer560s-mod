@@ -482,14 +482,12 @@ public final class BlinkCharge {
             }
         }
         stash = null;
-        if (Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r) {
-            if (position) {
-                // Vanilla restarted its count for a position that never left: the next tick has to carry one.
-                r.killer560$setPositionReminder(19);
-                positionOwed = true;
-            } else {
-                r.killer560$setPositionReminder(Math.max(0, r.killer560$positionReminder() - 1));
-            }
+        if (position && Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r) {
+            // Vanilla restarted its count for a position that never left: the next tick has to carry one.
+            r.killer560$setPositionReminder(19);
+            positionOwed = true;
+        } else {
+            uncountReminderTick();
         }
     }
 
@@ -498,6 +496,13 @@ public final class BlinkCharge {
 
     public static boolean positionOwed() {
         return positionOwed;
+    }
+
+    /** A tick the server never sees does not count toward the next position reminder (GrimAC experimental BadPacketsV). */
+    private static void uncountReminderTick() {
+        if (Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r) {
+            r.killer560$setPositionReminder(Math.max(0, r.killer560$positionReminder() - 1));
+        }
     }
 
     private static String shotPauseReason(Minecraft client) {
@@ -662,25 +667,31 @@ public final class BlinkCharge {
             // (Simulation 0.13-0.34 on each of 20 ticks after a 180 turn, testkit 1025-blink-charge 2026-10-25).
             rotationOwed = false;
             if (!move.hasRotation() && !(owedYaw == wireYaw && owedPitch == wirePitch)) { // the server's look already: a repeat is AimDuplicateLook
-                Packet<?> withLook = move.hasPosition()
-                        ? new ServerboundMovePlayerPacket.PosRot(move.getX(0), move.getY(0), move.getZ(0), owedYaw,
-                        owedPitch, move.isOnGround(), move.horizontalCollision())
-                        : new ServerboundMovePlayerPacket.Rot(owedYaw, owedPitch, move.isOnGround(),
-                        move.horizontalCollision());
                 rotationsCarried++;
-                c.send(withLook, listener, flush);
+                c.send(withLook(move, owedYaw, owedPitch), listener, flush);
                 return true;
             }
             if (move.hasRotation() && move.getYRot(0f) == wireYaw && move.getXRot(0f) == wirePitch) {
                 // Turned back to the look the server still has (the turn away was banked): a repeated look is AimDuplicateLook.
-                c.send(move.hasPosition()
-                        ? new ServerboundMovePlayerPacket.Pos(move.getX(0), move.getY(0), move.getZ(0), move.isOnGround(),
-                        move.horizontalCollision())
-                        : new ServerboundMovePlayerPacket.StatusOnly(move.isOnGround(), move.horizontalCollision()), listener, flush);
+                c.send(withoutLook(move), listener, flush);
                 return true;
             }
         }
         return false;
+    }
+
+    private static Packet<?> withLook(ServerboundMovePlayerPacket move, float yaw, float pitch) {
+        return move.hasPosition()
+                ? new ServerboundMovePlayerPacket.PosRot(move.getX(0), move.getY(0), move.getZ(0), yaw, pitch, move.isOnGround(),
+                move.horizontalCollision())
+                : new ServerboundMovePlayerPacket.Rot(yaw, pitch, move.isOnGround(), move.horizontalCollision());
+    }
+
+    private static Packet<?> withoutLook(ServerboundMovePlayerPacket move) {
+        return move.hasPosition()
+                ? new ServerboundMovePlayerPacket.Pos(move.getX(0), move.getY(0), move.getZ(0), move.isOnGround(),
+                move.horizontalCollision())
+                : new ServerboundMovePlayerPacket.StatusOnly(move.isOnGround(), move.horizontalCollision());
     }
 
     private static boolean onSendLocked(Connection c, Packet<?> packet, ChannelFutureListener listener, boolean flush) {
@@ -2418,7 +2429,7 @@ public final class BlinkCharge {
     }
 
     /**
-     * Multi Warp Mode Tick Split (mwtick-1111, killer560 2026-11-11): {@link #spendTick}, only while Charge has a bank GrimAC
+     * A Multi Warps extra's own tick (mwtick-1111, killer560 2026-11-11): {@link #spendTick}, only while Charge has a bank GrimAC
      * covers. Never a tick past the bank: an unbanked tick runs his clock 50 ms ahead of the server's and GrimAC Timer
      * (2.3.74: +50 ms per tick packet, at most 120 ms of slack, never paid back while he sends a tick a tick) flags it,
      * and its cancelled move costs the next use's look (BadPacketsJ). Owner: nothing that flags ships. Render thread.
@@ -2426,63 +2437,11 @@ public final class BlinkCharge {
      * @return false when there is no covered bank (nothing was run)
      */
     public static boolean splitTick(Runnable first) {
-        boolean banked = active && shotCovered() && spendTick(first);
-        boolean ran = banked || noBlinkTick(first);
-        noBlinkRan = ran && !banked;
+        boolean ran = active && shotCovered() && spendTick(first);
         if (ran) {
             com.killer560.hub.zpew.ZeroPingEtherwarp.splitRan();
         }
         return ran;
-    }
-
-    /**
-     * Multi Warp Mode No Blink (multiwarp-1130, killer560 2026-11-30: "a multiwarp that needs no charged or held packets at
-     * all", "flag as little as physically possible"): the next warp's use alone, no bank behind it. A use_item carries its own
-     * look and the server turns him to it before the etherwarp's raycast, so a chain sends one use per warp at that warp's
-     * look and no move or tick-end between them: no extra tick, so no GrimAC Timer. Measured 11-30 (testkit
-     * 62-argrim-1130-useonly-*): one BadPacketsJ per extra warp (a use at a new look before the next flying packet) on
-     * default and experimental Grim, every warp landing; a whole extra tick per warp drew Timer 29-62 instead. Hence
-     * "(flags Grim)" on the label. Callers cap it by Warps Per Tick ({@code ZeroPingEtherwarp.chainMax}). Render thread.
-     *
-     * @return false when the mode is off or there is no player (nothing was run)
-     */
-    private static boolean noBlinkTick(Runnable first) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (!com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink() || player == null
-                || player.connection == null || !player.connection.getConnection().isConnected()) {
-            return false;
-        }
-        passing = true;
-        inNoBlink = true;
-        try {
-            first.run();
-        } finally {
-            passing = false;
-            inNoBlink = false;
-        }
-        noBlinkTicks++;
-        return true;
-    }
-
-    private static long noBlinkTicks;
-
-    private static boolean inNoBlink;
-
-    private static boolean noBlinkRan;
-
-    /** Whether the last {@link #splitTick} ran as a No Blink tick (no tick on the wire), not a banked one. */
-    public static boolean noBlinkRan() {
-        return noBlinkRan;
-    }
-
-    /** Whether a No Blink use is running now: it swaps nothing (the slot is held), so no PacketOrderE hold applies. */
-    public static boolean inNoBlink() {
-        return inNoBlink;
-    }
-
-    /** No Blink ticks run so far (testkit). */
-    public static long noBlinkTicks() {
-        return noBlinkTicks;
     }
 
     /** One whole client tick by hand: {@code first} (its use), his movement tick and its move, the tick-end. */

@@ -5,12 +5,10 @@ import com.killer560.hub.zpew.ZeroPingEtherwarpConfig;
 import com.killer560.hub.zpew.ZpewSource;
 
 /**
- * What the warps of an Auto Clear / Auto Secret trip cost by Multi Warp (acplan-mw-1203, killer560 12-03: "if I am using
- * the one that gives me 10 warps per tick, no matter what distance is essentially no longer a factor"). Without Multi
+ * What the warps of an Auto Clear / Auto Secret trip cost by Multi Warp (acplan-mw-1203). Without Multi
  * Warp a chain issues one warp a tick and waits on the server, so every warp adds about {@code perWarp} ticks. With Multi
  * Warp for Auto Routes (the group Auto Clear, Auto Secret and Pathfinding trips send under) the whole chain leaves in one
- * burst ({@link ClearExecutor}'s chainInOneTick): No Blink sends up to 10 warps a burst (killer560 12-03: "The max no blink
- * warps should be 10 and blink is 20"), Blink as many as Blink Charge
+ * burst ({@link ClearExecutor}'s chainInOneTick): as many warps as Blink Charge
  * banks (its cap, while it charges or Auto Charge keeps it charging). A burst costs what one warp did plus the wait for
  * the sneak to be heard, and a trip too short for that to pay goes hop by hop as without Multi Warp, so a trip never
  * costs more than it does with Multi Warp off. Pure reads of the settings, no state: every planner that prices a trip by
@@ -39,8 +37,8 @@ public final class WarpPace {
 
     /**
      * Ticks after a use with no landing (and no move) before the warp counts as refused and goes again: twice the slowest
-     * of the last few measured landings and two (4 before any), or {@code RightClick.eatenRetryTicks} when longer.
-     * Hypixel never acks a bare use. Callers add server lag on top.
+     * of the last few measured landings and two (4 before any), or {@code RightClick.eatenRetryTicks} when longer. For a
+     * use the server never acks; one it acked is judged at the ack ({@code ChestWindows.ran}). Callers add server lag on top.
      */
     public static int refusedRetryTicks() {
         int travel = recentLandingCount > 0 ? slowestRecentLanding() : 4;
@@ -48,8 +46,8 @@ public final class WarpPace {
     }
 
     /**
-     * Auto Clear's lost path warp: the slowest of the last few landings plus 3 ticks (150 ms of jitter). Before any
-     * landing, {@link #refusedRetryTicks}; not the eaten-use wait, which guesses 300 ms with no ping measured.
+     * A path warp of a trip the server never acks: the slowest of the last few landings plus 3 ticks (150 ms of jitter). Before
+     * any landing, {@link #refusedRetryTicks}; not the eaten-use wait, which guesses 300 ms with no ping measured.
      * Callers add server lag on top.
      */
     public static int lostWarpTicks() {
@@ -69,9 +67,6 @@ public final class WarpPace {
         ZeroPingEtherwarpConfig c = ZeroPingEtherwarpConfig.getInstance();
         if (!c.multiWarpsFor(ZpewSource.AUTO_CLEAR)) {
             return 1;
-        }
-        if (c.effectiveNoBlink()) {
-            return com.killer560.hub.zpew.ZeroPingEtherwarp.oneUsePerTick() ? 1 : com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(10);
         }
         return Activities.isRunning("blinkcharge") || c.wantsAutoCharge()
                 ? com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(Math.max(1, com.killer560.hub.blink.BlinkCharge.cap())) : 1;

@@ -169,7 +169,7 @@ public final class RoutePathPlanner {
         }
         Vec3 from = RouteCoords.toReal(frame, src.relativePos());
         BlockPos below = blockUnder(frame, dest);
-        BlockPos goal = goalFor(frame, dest);
+        BlockPos goal = goalFor(below);
         if (goal == null) {
             String why = "no etherwarpable block at or near path #" + b;
             LOGGER.info("[RoutePlan] path #{} -> #{} not planned: nothing etherwarpable at or near {}", a, b,
@@ -246,41 +246,33 @@ public final class RoutePathPlanner {
         });
     }
 
-    private static BlockPos blockUnder(RouteCoords.Frame frame, RouteNode dest) {
+    static BlockPos blockUnder(RouteCoords.Frame frame, RouteNode dest) {
         Vec3 d = RouteCoords.toReal(frame, dest.relativePos());
         return BlockPos.containing(d.x, d.y - 0.5, d.z);
     }
 
-    /** The block a pair's warps end on: the one {@code dest} was placed on, else the nearest etherwarpable. */
-    private static BlockPos goalFor(RouteCoords.Frame frame, RouteNode dest) {
-        BlockPos below = blockUnder(frame, dest);
+    /** The block warps meant for {@code below} end on: it, else the nearest etherwarpable. */
+    static BlockPos goalFor(BlockPos below) {
         return TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
     }
 
     /**
-     * The rest of {@code src}'s pair planned again from {@code from}, for one flight only (a saved hop that can no
-     * longer go is flown round). Nothing is saved. The graph's plan flies at once, unproved; the exact search runs only
+     * The rest of {@code src}'s warps planned again from {@code from} onto {@code goal}, for one flight only (a warp that
+     * can no longer go is flown round). Nothing is saved. The graph's plan flies at once, unproved; the exact search runs only
      * without one ({@link EtherwarpPathfinder#HOLD_EXACT_NANOS}). {@code done} gets the hops, or null for no way.
      */
-    public static void planFrom(Route route, RouteCoords.Frame frame, RouteNode src, Vec3 from, boolean standingSolid,
-                                Consumer<List<RouteNode.PathHop>> done) {
+    public static void planFrom(Route route, RouteCoords.Frame frame, RouteNode src, BlockPos goal, Vec3 from,
+                                boolean standingSolid, Consumer<List<RouteNode.PathHop>> done) {
         Minecraft client = Minecraft.getInstance();
-        RouteNode dest = route == null ? null : route.pathDestination(src);
-        BlockPos goal = dest == null || frame == null || client.level == null ? null : goalFor(frame, dest);
-        if (goal == null) {
+        if (goal == null || client.level == null) {
             done.accept(null);
             return;
         }
         DungeonLayout layout = DungeonLayout.capture();
         EtherwarpPathfinder.PathConfig cfg = ClearExecutor.pathConfig();
         double range = ClearExecutor.hopRange();
-        java.util.Set<Long> air = new java.util.HashSet<>();
-        for (BlockPos p : breakerBlocksBefore(route, frame, src)) {
-            // standingSolid: a pick not yet broken is planned round, not through.
-            if (!standingSolid || client.level.getBlockState(p).isAir()) {
-                air.add(com.killer560.hub.livemap.autoclear.EtherSearch.pack(p.getX(), p.getY(), p.getZ()));
-            }
-        }
+        // standingSolid: a pick not yet broken is planned round, not through.
+        java.util.Set<Long> air = standingSolid ? java.util.Set.of() : breakerAir(route, frame, src);
         ClearExecutor.onPlanner(() -> {
             List<EtherwarpPathfinder.Node> path = null;
             try {

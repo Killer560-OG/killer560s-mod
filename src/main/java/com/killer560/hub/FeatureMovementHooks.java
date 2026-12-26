@@ -17,8 +17,6 @@ final class FeatureMovementHooks {
                 || com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.RouteExecutor.isDriving()
                 || (com.killer560.hub.modules.Modules.installed("pathfinding") && com.killer560.hub.pathfinding.AutoWalker.isSessionActive() && com.killer560.hub.pathfinding.AutoWalker.isDriving())
                 || com.killer560.hub.pathfinding.ShortWalk.isDriving() || com.killer560.hub.pathfinding.StopShort.drives();
-        MoveHooks.startUseItem = client ->
-                ((com.killer560.hub.leftclickew.mixin.LeftClickUseInvoker) client).killer560smod$startUseItem();
         if (com.killer560.hub.modules.Modules.installed("secretaura")) {
             MoveHooks.leftClickSecret = com.killer560.hub.leftclicksecrets.LeftClickSecrets::onLeftClick;
             MoveHooks.leftClickSecretHeld = com.killer560.hub.leftclicksecrets.LeftClickSecrets::suppressHeld;

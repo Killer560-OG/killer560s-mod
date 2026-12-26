@@ -5,6 +5,7 @@ import com.killer560.hub.zpew.ZeroPingEtherwarp;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.world.entity.PositionMoveRotation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Every server position packet, for Zero Ping Etherwarp's match against its predictions: right after
  * {@code PacketUtils.ensureRunningOnSameThread} in {@code handleMovePlayer} (the point {@code SmoothTpPositionMixin} uses,
- * 26.1.2 and 26.2), before vanilla applies it. The target is computed as vanilla does. Read-only; a throw is swallowed.
+ * 26.1.2 and 26.2), before vanilla applies it. The target is computed as vanilla does. The server's ack of his uses is
+ * read at the same point of its own handler. Read-only; a throw is swallowed.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ZpewPositionMixin {
@@ -33,6 +35,15 @@ public abstract class ZpewPositionMixin {
             PositionMoveRotation target = PositionMoveRotation.calculateAbsolute(
                     PositionMoveRotation.of(player), packet.change(), packet.relatives());
             ZeroPingEtherwarp.onServerPosition(player.position(), target.position());
+        } catch (Throwable t) {
+            killer560smod$zpew$threw(t);
+        }
+    }
+
+    @Inject(method = "handleBlockChangedAck", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER))
+    private void killer560smod$zpewAck(ClientboundBlockChangedAckPacket packet, CallbackInfo ci) {
+        try {
+            ZeroPingEtherwarp.onAck(packet.sequence());
         } catch (Throwable t) {
             killer560smod$zpew$threw(t);
         }

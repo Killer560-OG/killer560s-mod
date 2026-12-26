@@ -20,10 +20,8 @@ public final class ZeroPingEtherwarpConfig {
     public static final int MIN_TIMEOUT_MS = 250;
     public static final int MAX_TIMEOUT_MS = 3000;
     public static final int MAX_CAMERA_DELAY_MS = 100;
-    /** Warps Per Tick: 1 = off, up to this many etherwarps sent in one client tick per use (20 tested clean, 1027/1111). */
+    /** The most etherwarps a chain sends in one client tick (20 tested clean). */
     public static final int MAX_WARPS_PER_TICK = 20;
-    /** Most warps one tick may carry under No Blink (killer560 12-03: "The max no blink warps should be 10 and blink is 20"). */
-    public static final int NO_BLINK_MAX_WARPS = 10;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-zpew.json");
 
@@ -36,23 +34,14 @@ public final class ZeroPingEtherwarpConfig {
     private boolean chain = true;
     /** The Etherwarp Overlay highlights from the predicted landing while a warp is pending. */
     private boolean overlayFromPrediction = true;
-    /** Mana Gate: no camera prediction for a warp the mana left cannot pay for (the view would only wait out Give Up After). */
+    /** Mana Gate: no camera prediction for a warp the mana left cannot pay for (the view would jump there and back). */
     private boolean manaGate = false;
     /** Camera Delay: the view moves to the predicted landing this many ms after the use. 0 = at once. */
     private int cameraDelayMs = 0;
     /** Show Player At Landing: in third person the own model is drawn at the predicted landing. */
     private boolean showPlayerAtLanding = false;
-    /** Warps Per Tick: each of his own etherwarps becomes this many in the same tick, at the same look. 1 = off. */
-    private int warpsPerTick = 1;
-    /** Aimed Warps: several clicks of his inside one tick, each at its own look, go out in that tick (Blink Charge bank). */
-    private boolean aimedWarps = false;
     /** Multi Warps (killer560 2026-11-01 "Make a toggle for the multi warps"): the switch over everything below it. */
     private boolean multiWarps = false;
-    /** Multi Warp Mode (killer560 2026-12-01: "one that works with blink and one that works without blink ... blink and no
-     *  blink (flags)"): false = Blink (each warp in a banked Blink Charge tick of its own, never a tick past the bank: no
-     *  flags), true = No Blink (multiwarp-1130: chains send one use per warp at its own look, no bank and nothing between
-     *  them, one GrimAC BadPacketsJ per extra warp, and Auto Charge never runs). A saved Burst or Tick Split is Blink. */
-    private boolean noBlink = false;
     /** Auto Charge (mwautocharge-1126, killer560 2026-11-26 "tick split for multiwarp isnt working either"): Blink Charge
      *  charges by itself in a dungeon while Multi Warps has a use for its bank, no Charge key needed. Off by default
      *  (killer560 2026-11-26: "do not default on ... unless i specifically tell you to"). */
@@ -61,11 +50,11 @@ public final class ZeroPingEtherwarpConfig {
     private boolean dungeonsOnly = false;
     /** Works For: which sources' etherwarps Zero Ping Etherwarp predicts. All on by default. */
     private final EnumMap<ZpewSource.Group, Boolean> worksFor = all(true);
-    /** Multi Warps For: which sources Multi Warps acts for (Manual: Warps Per Tick and Aimed Warps; Auto Routes and
-     *  Interactive Map: a chain of warps sent in one tick from Blink Charge's bank). All on by default. */
+    /** Multi Warps For: which chains of warps go in one tick from Blink Charge's bank. His own warps have no switch. */
     private final EnumMap<ZpewSource.Group, Boolean> multiWarpsFor = all(true);
 
     private ZeroPingEtherwarpConfig() {
+        multiWarpsFor.remove(ZpewSource.Group.MANUAL);
     }
 
     private static EnumMap<ZpewSource.Group, Boolean> all(boolean on) {
@@ -94,10 +83,7 @@ public final class ZeroPingEtherwarpConfig {
             cfg.setCameraDelayMs(ConfigJson.getInt(obj, "cameraDelayMs", cfg.cameraDelayMs));
             cfg.showPlayerAtLanding = ConfigJson.getBool(obj, "showPlayerAtLanding", cfg.showPlayerAtLanding);
             cfg.overlayFromPrediction = ConfigJson.getBool(obj, "overlayFromPrediction", cfg.overlayFromPrediction);
-            cfg.setWarpsPerTick(ConfigJson.getInt(obj, "warpsPerTick", cfg.warpsPerTick));
-            cfg.aimedWarps = ConfigJson.getBool(obj, "aimedWarps", cfg.aimedWarps);
-            cfg.multiWarps = ConfigJson.getBool(obj, "multiWarps", cfg.warpsPerTick > 1 || cfg.aimedWarps);
-            cfg.noBlink = ConfigJson.getBool(obj, "multiWarpNoBlink", false);
+            cfg.multiWarps = ConfigJson.getBool(obj, "multiWarps", cfg.multiWarps);
             cfg.autoCharge = ConfigJson.getBool(obj, "multiWarpAutoCharge", false);
             cfg.dungeonsOnly = ConfigJson.getBool(obj, "dungeonsOnly", cfg.dungeonsOnly);
             readGroups(ConfigJson.getObject(obj, "worksFor"), cfg.worksFor);
@@ -126,7 +112,7 @@ public final class ZeroPingEtherwarpConfig {
                 seen.merge(s.group(), ConfigJson.getBool(wf, s.name(), true), Boolean::logicalOr);
             }
         }
-        for (ZpewSource.Group g : ZpewSource.Group.values()) {
+        for (ZpewSource.Group g : into.keySet()) {
             if (wf.has(g.name())) {
                 seen.merge(g, ConfigJson.getBool(wf, g.name(), true), Boolean::logicalOr);
             }
@@ -170,10 +156,7 @@ public final class ZeroPingEtherwarpConfig {
         obj.addProperty("cameraDelayMs", cameraDelayMs);
         obj.addProperty("showPlayerAtLanding", showPlayerAtLanding);
         obj.addProperty("overlayFromPrediction", overlayFromPrediction);
-        obj.addProperty("warpsPerTick", warpsPerTick);
-        obj.addProperty("aimedWarps", aimedWarps);
         obj.addProperty("multiWarps", multiWarps);
-        obj.addProperty("multiWarpNoBlink", noBlink);
         obj.addProperty("multiWarpAutoCharge", autoCharge);
         obj.addProperty("dungeonsOnly", dungeonsOnly);
         obj.add("worksFor", write(worksFor));
@@ -215,29 +198,10 @@ public final class ZeroPingEtherwarpConfig {
 
     public void setOverlayFromPrediction(boolean overlayFromPrediction) { this.overlayFromPrediction = overlayFromPrediction; }
 
-    /** The saved Warps Per Tick (1..{@link #MAX_WARPS_PER_TICK}), whatever the build (the tab and the testkit read this). */
-    public int getWarpsPerTick() { return warpsPerTick; }
-
-    public void setWarpsPerTick(int warpsPerTick) { this.warpsPerTick = Math.max(1, Math.min(MAX_WARPS_PER_TICK, warpsPerTick)); }
-
-    /** The saved Aimed Warps switch, whatever the build. */
-    public boolean isAimedWarps() { return aimedWarps; }
-
-    public void setAimedWarps(boolean aimedWarps) { this.aimedWarps = aimedWarps; }
-
     /** The saved Multi Warps switch, whatever the build. */
     public boolean isMultiWarps() { return multiWarps; }
 
     public void setMultiWarps(boolean multiWarps) { this.multiWarps = multiWarps; }
-
-    public boolean isNoBlink() { return noBlink; }
-
-    public void setNoBlink(boolean noBlink) { this.noBlink = noBlink; }
-
-    /** Multi Warp Mode No Blink as it applies: cheat build, Multi Warps on. */
-    public boolean effectiveNoBlink() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && noBlink;
-    }
 
     public boolean isAutoCharge() { return autoCharge; }
 
@@ -245,18 +209,12 @@ public final class ZeroPingEtherwarpConfig {
 
     /**
      * Whether Auto Charge wants Blink Charge on here: cheat build, Multi Warps and Auto Charge on, in a dungeon (the sim
-     * counts), and something that spends the bank switched on (his own warps, or a chain under Multi Warps For).
+     * counts), and a chain switched on under Multi Warps For.
      */
     public boolean wantsAutoCharge() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && autoCharge && !noBlink
-                && (multiWarpsFor.get(ZpewSource.Group.MANUAL) || multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES)
-                || multiWarpsFor.get(ZpewSource.Group.INTERACTIVE_MAP))
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && autoCharge
+                && (multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES) || multiWarpsFor.get(ZpewSource.Group.INTERACTIVE_MAP))
                 && com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
-    }
-
-    /** Multi Warp Mode Blink as it applies: cheat build only (a legit build sends the plain warps), never under No Blink. */
-    public boolean effectiveBlinkMode() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !noBlink;
     }
 
     public boolean isDungeonsOnly() { return dungeonsOnly; }
@@ -268,26 +226,6 @@ public final class ZeroPingEtherwarpConfig {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && enabled && (!dungeonsOnly || com.killer560.hub.secrets.DungeonState.isInDungeon());
     }
 
-    /** Aimed Warps as it applies: never in a legit build, never with Multi Warps off or not working for Manual. */
-    public boolean effectiveAimedWarps() {
-        return multiWarpsFor(ZpewSource.MANUAL) && aimedWarps;
-    }
-
-    /** The most warps one tick carries in the current Multi Warp Mode: 10 under No Blink, 20 under Blink (a saved higher value is kept). */
-    public int warpCap() {
-        return noBlink ? NO_BLINK_MAX_WARPS : MAX_WARPS_PER_TICK;
-    }
-
-    /** The saved Warps Per Tick as the mode's cap lets it act (the slider shows this). */
-    public int cappedWarpsPerTick() {
-        return Math.min(warpsPerTick, warpCap());
-    }
-
-    /** Warps Per Tick as it applies: 1 in a legit build or with Multi Warps off (its source is always Manual). */
-    public int effectiveWarpsPerTick() {
-        return multiWarpsFor(ZpewSource.MANUAL) ? cappedWarpsPerTick() : 1;
-    }
-
     /** Whether ZPEW predicts this sender's etherwarps: cheat build, its group's Works For switch (none for AP3). */
     public boolean worksFor(ZpewSource source) {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && source.group() != null && worksFor.get(source.group());
@@ -297,7 +235,7 @@ public final class ZeroPingEtherwarpConfig {
      *  depends on Zero Ping Etherwarp's own switch. */
     public boolean multiWarpsFor(ZpewSource source) {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && source.group() != null
-                && multiWarpsFor.get(source.group());
+                && getMultiWarpsForSetting(source.group());
     }
 
     /** The saved switches, whatever the build (the tab and the testkit read these). */
@@ -305,9 +243,9 @@ public final class ZeroPingEtherwarpConfig {
 
     public void setWorksFor(ZpewSource.Group g, boolean on) { worksFor.put(g, on); }
 
-    public boolean getMultiWarpsForSetting(ZpewSource.Group g) { return multiWarpsFor.get(g); }
+    public boolean getMultiWarpsForSetting(ZpewSource.Group g) { return multiWarpsFor.getOrDefault(g, false); }
 
-    public void setMultiWarpsFor(ZpewSource.Group g, boolean on) { multiWarpsFor.put(g, on); }
+    public void setMultiWarpsFor(ZpewSource.Group g, boolean on) { multiWarpsFor.replace(g, on); }
 
     /** By name (a group, or an old per-sender name meaning its group), for the testkit's reflection. AP3 has no switch:
      *  it reads false and setting it does nothing. */
@@ -315,9 +253,9 @@ public final class ZeroPingEtherwarpConfig {
 
     public void setWorksForByName(String name, boolean on) { ZpewSource.Group g = group(name); if (g != null) worksFor.put(g, on); }
 
-    public boolean getMultiWarpsForByName(String name) { ZpewSource.Group g = group(name); return g != null && multiWarpsFor.get(g); }
+    public boolean getMultiWarpsForByName(String name) { ZpewSource.Group g = group(name); return g != null && getMultiWarpsForSetting(g); }
 
-    public void setMultiWarpsForByName(String name, boolean on) { ZpewSource.Group g = group(name); if (g != null) multiWarpsFor.put(g, on); }
+    public void setMultiWarpsForByName(String name, boolean on) { ZpewSource.Group g = group(name); if (g != null) setMultiWarpsFor(g, on); }
 
     private static ZpewSource.Group group(String name) {
         for (ZpewSource.Group g : ZpewSource.Group.values()) {

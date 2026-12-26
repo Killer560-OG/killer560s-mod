@@ -38,11 +38,6 @@ final class FeatureAutoHooks {
             }
 
             @Override
-            public boolean useCarriesLook() {
-                return com.killer560.hub.blink.BlinkCharge.inNoBlink();
-            }
-
-            @Override
             public boolean worldHeldBack() {
                 return com.killer560.hub.blink.BlinkCharge.worldHeldBack();
             }

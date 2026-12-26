@@ -1285,12 +1285,6 @@ public final class AutoRoutesFeature {
             gate("running");
             chargedChainBurst(client);
             RouteExecutor.tick(client);
-            // No Blink: the chain is ready once its first hop is out, which this tick's executor tick just did, so the rest go now in the same tick.
-            // Never from a bank: a banked tick after this one's would put two whole ticks in the wrong order on the wire.
-            if (com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
-                    && com.killer560.hub.blink.BlinkCharge.banked() == 0 && RouteExecutor.chargedChainReady()) {
-                chargedChainBurst(client);
-            }
             return;
         }
         if (tickAddedNode(client, player, frame, cfg)) {
@@ -1349,16 +1343,15 @@ public final class AutoRoutesFeature {
             if (RouteExecutor.zeroPingChained() > before) {
                 fired++;
                 idle = 0;
-            } else if (++idle >= 3 || com.killer560.hub.blink.BlinkCharge.noBlinkRan()) {
-                // The chain is waiting on something else: keep the rest of the bank. A No Blink tick puts nothing on the wire, so a second executor tick only runs its clock ahead.
+            } else if (++idle >= 3) {
+                // The chain is waiting on something else: keep the rest of the bank.
                 break;
             }
         }
         if (spent > 0) {
             com.killer560.hub.blink.BlinkCharge.endSpend();
-            LOGGER.info("[AutoRoutes] Charged Chain: {} warp(s) fired in one tick {} ({} tick(s) spent, {} banked left; {} "
-                            + "chained this burst)", fired, com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance()
-                            .effectiveNoBlink() ? "with No Blink" : "from Blink's bank", spent,
+            LOGGER.info("[AutoRoutes] Charged Chain: {} warp(s) fired in one tick from Blink's bank ({} tick(s) spent, "
+                            + "{} banked left; {} chained this burst)", fired, spent,
                     com.killer560.hub.blink.BlinkCharge.banked(), RouteExecutor.zeroPingChained() - chained0);
             if (fired > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.chainSent(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES, fired, bank0);
         }

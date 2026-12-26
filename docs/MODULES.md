@@ -135,7 +135,7 @@ from `LegacyHooks.install()`):
 
 - `util/AutoHooks`: `cheatsDisabled` (Streamer Mode's Disable Cheats, asked first by ActionGate), `serverStill` (the
   input and sprint the server last heard are still: ActionGate's terminal click and StillHold), `blink` (a paused shot,
-  a No Blink use that carries its own look, an owed look and the wire look: ActionGate and RightClick), `etherRays`
+  an owed look and the wire look: ActionGate and RightClick), `etherRays`
   (the etherwarp ray math RightClick's re-aim needs; null = no re-aim), `bodyTurned` (HandDigAim turned the body: a short
   walk re-keys) and `useSent` (a use-item packet is leaving).
 - `ViewAim.engine` (`ViewAim.Engine`, Auto Routes' eased rotation; null = `aim` does nothing).

@@ -14,7 +14,8 @@
      "Dungeons Autopilot: new Leave Rooms Early with a toggle for Tic Tac Toe, Water Board and Quiz replaces Tic Tac Toe Gaps and Leave Puzzle Waits; Save Room Before Blood keeps that room's secrets for the very last; the Room Order setting is gone (the Mode decides), and party members with the Autopilot always share the work.",
      "Smooth Teleport: a fast chain of warps is now one steady camera flight along the landings instead of jumping about, and a warp the server refused no longer makes the next ones snap",
      "New Phone App card (HUDs & Helpers, off by default): pair your iPhone and see your game on it, with your purse, dungeon run, auctions and Bazaar orders. With Phone Can Control on (off by default) your phone can also warp you and, in the cheat build, run the flippers; Stop Everything stops every automation. The Emergency Cancel Key now stops Auto Relist too.",
-     "The dungeon map shows the Blood Room as soon as the blood door is seen, even before the room behind it has loaded."
+     "The dungeon map shows the Blood Room as soon as the blood door is seen, even before the room behind it has loaded.",
+     "Auto Clear no longer loses about half a second when it lands inside a secret chest: the next trip no longer starts with a warp that the chest takes as a click."
     ]
    }
   ]
@@ -27,6 +28,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Multi Warps now works for Auto Routes and Interactive Map trips only; your own warps go one per click",
      "Dungeons Autopilot no longer goes back to a Quiz whose question it has no answer for; the Quiz counts again once you answer it",
      "Dungeons Autopilot: a room whose clear gave up is no longer written off for the run, it is tried again from elsewhere, and Auto Clear does not send the same refused trip four times in a second",
      "Warps on Auto Clear, Auto Secret, Autopilot and the Interactive Map draw fewer server corrections: a warp sent after you settle is aimed again, warps behind one refused for mana are planned again from where you stand, and a Wither Impact teleport is no longer counted as the path's warp.",
