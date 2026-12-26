@@ -65,7 +65,7 @@ public final class MacroStop {
     private static volatile int emergencies = 0;
 
     static {
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("MacroStop.watch", client -> {
             boolean running = false;
             for (Macro m : MACROS) {
                 if (m.kind() != Kind.EMERGENCY && running(m)) {
@@ -77,7 +77,7 @@ public final class MacroStop {
                 release("a macro was started");
             }
             userMacroWasRunning = running;
-        });
+        }));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
                 (client, level) -> {
                     if (emergencyHold && !remoteHold) {

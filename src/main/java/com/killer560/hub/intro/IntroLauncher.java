@@ -26,7 +26,7 @@ public final class IntroLauncher {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(IntroLauncher::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("IntroLauncher.tick", IntroLauncher::tick));
     }
 
     /** False in a gametest run unless the tour's own property asks for it. */

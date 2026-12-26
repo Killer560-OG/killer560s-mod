@@ -63,7 +63,7 @@ public final class ArmedStart {
             return;
         }
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(ArmedStart::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("ArmedStart.tick", ArmedStart::tick));
         MacroStop.register("Armed start", MacroStop.Kind.CLICK, () -> pending != null, why -> {
             LOGGER.info("[ArmedStart] {} disarmed: you pressed {}", pending, why);
             ModChat.send(pending, ModChat.dim("Disarmed"));

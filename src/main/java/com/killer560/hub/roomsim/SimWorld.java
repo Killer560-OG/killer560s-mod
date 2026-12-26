@@ -34,7 +34,7 @@ public final class SimWorld {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
                 (handler, sender, client) -> onWorldLoaded(client));
         // Keeps the sim's loading screen up while a build runs: opening a world REPLACES the screen and clears it to null on arrival, so it is re-asserted every tick.
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimWorld.clientTick", client -> {
             drainUnload(client);
             SimArrival.clientTick(client);
             if (!buildInProgress) return;
@@ -49,7 +49,7 @@ public final class SimWorld {
                 ModChat.send("Sim", ModChat.dim("The build did not report finishing - letting you in anyway. "
                         + "If the map looks wrong, the log has the detail."));
             }
-        });
+        }));
         // DISCONNECT runs on the NETTY thread, concurrently with the render thread's teardown. The two queues are synchronized
         // and emptied here so the integrated server stops stepping jobs that hold the dying ServerLevel; everything else
         // belongs to the render thread and is handed over as a FLAG its tick drains (not only a client.execute task, which

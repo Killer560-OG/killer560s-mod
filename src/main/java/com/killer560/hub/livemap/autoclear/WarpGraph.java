@@ -85,6 +85,10 @@ public final class WarpGraph {
     private boolean aimSetEmpty;
     /** Whether the last search ran out of time. */
     public boolean timedOut;
+    /** Set by the caller for a {@link #plan} nobody is waiting for: once this says a trip is, the search ends there ({@link #timedOut} and {@link #gaveWay}). */
+    public BooleanSupplier giveWay = NEVER;
+    /** The last search ended for {@link #giveWay}: its null is no answer. */
+    public boolean gaveWay;
     /** Nodes in the exact goal's aim set of the last search. */
     public int goalSetSize;
     /** Nodes the backward search labeled in the last search. */
@@ -2185,6 +2189,7 @@ public final class WarpGraph {
         edgesScanned = 0;
         endedNear = false;
         timedOut = false;
+        gaveWay = false;
         provedNoWay = false;
         usedFields = false;
         goalSetSize = 0;
@@ -2680,6 +2685,11 @@ public final class WarpGraph {
                 break;
             }
             closed[u] = true;
+            if (bestU < 0 && giveWay.getAsBoolean()) {
+                timedOut = true;
+                gaveWay = true;
+                return null;
+            }
             if (nowUntil != 0 && bestU < 0 && System.nanoTime() > nowUntil) {
                 timedOut = true;
                 return null;

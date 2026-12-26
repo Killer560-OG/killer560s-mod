@@ -77,7 +77,7 @@ public final class SimHost {
     }
 
     static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(SimHost::clientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimHost.clientTick", SimHost::clientTick));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (!(server instanceof IntegratedServer)) return;
             if (active && server.getPlayerList().getPlayers().size() > max) refuseFull(handler.player);

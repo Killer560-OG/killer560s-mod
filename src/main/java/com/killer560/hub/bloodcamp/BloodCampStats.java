@@ -64,7 +64,7 @@ public final class BloodCampStats {
             return net.minecraft.world.InteractionResult.PASS;
         });
         // One step per server tick of util.PerTickServerClock (not ServerTickClock, which an anticheat's pings make "ping-driven").
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("BloodCampStats.tick", client -> {
             long now = com.killer560.hub.util.PerTickServerClock.now();
             long steps = Math.max(0L, Math.min(200L, now - lastClock));
             lastClock = now;
@@ -77,7 +77,7 @@ public final class BloodCampStats {
             if (phase == Phase.WAITING_KILL || phase == Phase.WAITING_SPAWN || phase == Phase.ALIVE) {
                 WatcherBar.tick(client);
             }
-        });
+        }));
     }
 
     static void onGreeting() {

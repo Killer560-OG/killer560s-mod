@@ -46,7 +46,7 @@ public final class FloorGraphs {
     public static final double KNOWN_RATIO = 1.3;
     /** Set by the caller for one {@link #plan}: no cold try on the full graph after the quick graph found nothing (the press plans it itself). */
     public boolean noColdTry;
-    /** Set by the caller for {@link #plan}s nobody is waiting for: they stop finishing a graph as soon as this says a trip is waiting ({@link #gaveWay}). Null: a click. */
+    /** Set by the caller for {@link #plan}s nobody is waiting for: they stop finishing a graph, or searching one, as soon as this says a trip is waiting ({@link #gaveWay}). Null: a click. */
     public BooleanSupplier giveWay;
     /** The last {@link #plan} or {@link #settle} stopped for {@link #giveWay}: its null is no answer, ask again. */
     public boolean gaveWay;
@@ -149,6 +149,10 @@ public final class FloorGraphs {
         // right after a door opened would search with stale fields.
         BooleanSupplier stop = giveWay == null ? () -> false : giveWay;
         gaveWay = false;
+        full.giveWay = stop;
+        if (quick != null) {
+            quick.giveWay = stop;
+        }
         full.applyChanges(grid, giveWay == null ? WarpGraph.ALWAYS : stop);
         if (giveWay == null && !full.warmDone() && full.warmedOnce()) {
             // A door just opened or the graph is still re-warming after it: the trip goes now, on the edges as they are.
@@ -244,6 +248,7 @@ public final class FloorGraphs {
             p = g.plan(grid, start, exactFallback, deadline, maxWarps);
             usedExact = true;
         }
+        gaveWay |= p == null && g.gaveWay;
         return p;
     }
 }

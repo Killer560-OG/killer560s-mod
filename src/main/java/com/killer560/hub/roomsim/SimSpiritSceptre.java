@@ -121,7 +121,7 @@ public final class SimSpiritSceptre {
     }
 
     /** Call once from {@code ModBoot#onInitializeClient}. */
-    public static void register() { ClientTickEvents.END_CLIENT_TICK.register(SimSpiritSceptre::tick); }
+    public static void register() { ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimSpiritSceptre.tick", SimSpiritSceptre::tick)); }
 
     /** Right-click: launch a burst; returns whether anything was fired, so the caller can fall through to normal item behavior. */
     public static boolean fire(Minecraft client) { return fire(client, null); }

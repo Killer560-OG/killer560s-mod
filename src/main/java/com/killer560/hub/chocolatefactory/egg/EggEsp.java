@@ -71,7 +71,7 @@ public final class EggEsp {
             return;
         }
         RenderType unused = ThroughWalls.LINES;
-        ClientTickEvents.END_CLIENT_TICK.register(EggEsp::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("EggEsp.tick", EggEsp::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context, true, EggEsp::onWorldRender));
     }
 

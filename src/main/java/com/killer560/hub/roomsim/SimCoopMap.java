@@ -47,7 +47,7 @@ public final class SimCoopMap {
     }
 
     static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(SimCoopMap::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimCoopMap.tick", SimCoopMap::tick));
     }
 
     /** Map packets sent to guests (test hook). */

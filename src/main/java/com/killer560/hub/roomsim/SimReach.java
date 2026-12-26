@@ -64,9 +64,9 @@ public final class SimReach {
     }
 
     static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(c -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimReach.tick", c -> {
             if (++ticks % 20 == 0) tick(c);
-        });
+        }));
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> close());
         ClientCommandRegistrationCallback.EVENT.register((d, r) -> d.register(ClientCommands.literal("siminvite")
                 .then(action("join")).then(action("decline")).then(action("block"))));

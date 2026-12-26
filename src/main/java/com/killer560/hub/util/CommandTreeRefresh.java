@@ -42,7 +42,7 @@ public final class CommandTreeRefresh {
         LAST.put(key, gate.getAsBoolean());
         if (!registered) {
             registered = true;
-            ClientTickEvents.END_CLIENT_TICK.register(CommandTreeRefresh::tick);
+            ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CommandTreeRefresh.tick", CommandTreeRefresh::tick));
         }
     }
 

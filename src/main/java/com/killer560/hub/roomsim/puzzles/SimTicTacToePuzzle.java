@@ -80,7 +80,7 @@ public final class SimTicTacToePuzzle {
     public static boolean isCell(BlockPos pos) { return pos != null && CELL_INDEX.containsKey(pos); }
 
     public static void register() {
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimTicTacToePuzzle.reply", client -> {
             if (pendingReply == null || --replyTicksLeft > 0) return;
             Integer reply = pendingReply;
             pendingReply = null;
@@ -92,7 +92,7 @@ public final class SimTicTacToePuzzle {
                 paintCell(server, reply, COMPUTER);
             }
             finishIfOver();
-        });
+        }));
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             Minecraft client = Minecraft.getInstance();
             // level.isClientSide(): this event also fires server-side, so without it a click would play twice.

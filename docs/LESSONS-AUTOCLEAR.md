@@ -1164,6 +1164,10 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   The ahead passes also give way to the trip cache's batches (`FloorGraphs.aheadYield`, `TripCache.jobWaiting`): run
   in 250 ms tasks like the reach pass they held 147-sim-map-precompute's phase 2 to 4.1-4.6 s after the gate opened
   (0.8-1.8 s before, 0.6-1.1 s with the yield). New background planner work is measured against 147's phase times.
+  A search run ahead of time (trip cache, room order) gives way too, at every landing it takes up (`WarpGraph.giveWay`,
+  planner-giveway-1225). From behind a closed door it has no distance fields and finds nothing until its 670 ms are
+  over, and his trips stood behind it: 41 waits, 6.2 s, 589 ms at worst in his 12-24 and 12-25 logs. On his own floors
+  the wait after a trip is asked for went from 620 ms to the landing in hand (1-3 ms). Testkit 1225-logic-ac-cachewait.
 - A hop chain's price must include the falls between its hops (reledger-fixes-b-1128, his 11-27 11:18 PM run: Pipes 30
   ticks and Dragon 13 "landing" between two hops priced "2 hop(s) ~6 ticks vs etherwarp ~5"). `WeaponReach.hyperionHopChain`
   walks the chain from where each fall leaves him standing (`groundUnder`), adds `fallTicks` for every hop but the last,

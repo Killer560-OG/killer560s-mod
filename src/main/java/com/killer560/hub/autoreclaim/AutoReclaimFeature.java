@@ -63,13 +63,13 @@ public final class AutoReclaimFeature {
                 scanOverview(screen);
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("AutoReclaimFeature.tick", client -> {
             watchHandReclaim(client);
             if (++tick % BAG_SCAN_TICKS == 0 && com.killer560.hub.compat.McCompat.screen(client) instanceof AbstractContainerScreen<?> s
                     && AutoReclaimConfig.getInstance().isEnabled()) {
                 scanBag(s);
             }
-        });
+        }));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay && handItem != null && !ReclaimMenu.isRunning()) {
                 java.util.regex.Matcher m = CLAIM_DONE.matcher(message.getString());

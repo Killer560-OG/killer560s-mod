@@ -105,7 +105,7 @@ public final class HoppityEggs {
                 LOGGER.error("[Egglocator] draw failed", e);
             }
         });
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(HoppityEggs::tickLocator);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("HoppityEggs.tickLocator", HoppityEggs::tickLocator));
         // The use callback catches a tap shorter than a tick, which the key-state edge in tickLocator alone misses.
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player) {
@@ -119,14 +119,13 @@ public final class HoppityEggs {
             }
             return net.minecraft.world.InteractionResult.PASS;
         });
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
-                client -> {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("EggTracker.tick", client -> {
                     if (on()) {
                         EggTracker.tick(System.currentTimeMillis());
                     }
-                });
-        ClientTickEvents.END_CLIENT_TICK.register(HoppityEggs::tick);
-        ClientTickEvents.END_CLIENT_TICK.register(EggPositions::tick);
+                }));
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("HoppityEggs.tick", HoppityEggs::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("EggPositions.tick", EggPositions::tick));
         HudElementRegistry.register(HUD);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("killer560smod", "chocolatefactory_" + HUD.id()),

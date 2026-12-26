@@ -63,11 +63,11 @@ public final class MelodyLost {
                         Floor7Tracker.getStage().number, System.currentTimeMillis());
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("MelodyLost.newRun", client -> {
             if (RUN.newRun(client.level)) {
                 reset();
             }
-        });
+        }));
     }
 
     static void reset() {

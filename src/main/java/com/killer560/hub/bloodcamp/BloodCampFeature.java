@@ -100,7 +100,7 @@ public final class BloodCampFeature {
         BloodCampMoveTimer.register();
         BloodCampStats.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("BloodCampFeature", client -> tick()));
-        ClientTickEvents.END_CLIENT_TICK.register(client -> endTick());
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BloodCampFeature.endTick", client -> endTick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeaturesFlush(
                 com.killer560.hub.util.FeatureBits.register("Blood Camp overlay render", () -> BloodCampConfig.getInstance().isEnabledRaw() && BloodCampConfig.getInstance().isShowOverlayRaw()), BloodCampFeature::onWorldRender));
         // The Aura's turn moves every frame (a 20 Hz staircase is what made it look snappy); clicks stay on the tick.

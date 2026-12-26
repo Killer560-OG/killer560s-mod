@@ -71,7 +71,7 @@ public final class ChocolateFactoryHelper {
         ChocolateFactoryConfig.getInstance();
         CfOverlay.register();
         CfAlerts.register();
-        ClientTickEvents.END_CLIENT_TICK.register(ChocolateFactoryHelper::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("ChocolateFactoryHelper.tick", ChocolateFactoryHelper::tick));
         ScreenEvents.AFTER_INIT.register(ChocolateFactoryHelper::onScreenInit);
         // Hoppity's Hunt egg timers and duplicate values (legit), and the cheat-only Egg ESP it registers itself.
         com.killer560.hub.chocolatefactory.egg.HoppityEggs.register();

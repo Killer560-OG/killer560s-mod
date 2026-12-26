@@ -148,7 +148,7 @@ public final class Ap3Feature {
         // The "ss" modifier reads whether Simon Says is done from the shared P3 tracker (idempotent; Lever Aura and the
         // Lights Device register it too, but AP3 must not depend on either being on).
         com.killer560.hub.leveraura.P3SectionTracker.register();
-        ClientTickEvents.END_CLIENT_TICK.register(client -> com.killer560.hub.leveraura.P3SectionTracker.poll(client));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("P3SectionTracker.poll", client -> com.killer560.hub.leveraura.P3SectionTracker.poll(client)));
         // Same shape as DungeonAlertsFeature: our own Fabric HUD layer draws the element at the HUD editor's
         // position/scale; the lead registers STOPWATCH_HUD into HudElementRegistry so it can be dragged there.
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(

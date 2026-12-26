@@ -67,10 +67,10 @@ public final class CustomFonts {
         }
         registered = true;
         FontChoices.rescan();
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("CustomFonts.refresh", client -> {
             FontScope.resetDepth();
             refresh(client);
-        });
+        }));
     }
 
     /** Called by the Font mixin for every glyph-source lookup; returns {@code original} unless the font applies. */

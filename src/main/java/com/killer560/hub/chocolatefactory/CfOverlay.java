@@ -143,7 +143,7 @@ public final class CfOverlay {
         strayTimerBox = new Panel("chocolate_stray_timer", "Stray Timer", 300, 40, () -> on(Opt.STRAY_TIMER));
         strayBox = new Panel("chocolate_stray_tracker", "Stray Tracker", 300, 200, () -> on(Opt.STRAY_TRACKER));
         tooltipBox = new Panel("chocolate_tooltip", "Chocolate Factory Tooltip", 10, 150, () -> on(Opt.TOOLTIP_MOVE));
-        ClientTickEvents.END_CLIENT_TICK.register(CfOverlay::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("CfOverlay.tick", CfOverlay::tick));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> CfData.save()); // the tick's save stops with the world
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof AbstractContainerScreen<?> container && !title(container).isEmpty()) {

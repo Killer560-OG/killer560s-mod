@@ -80,7 +80,7 @@ public final class ChunkCacheManager {
             PENDING_RELEASE.set(handler);
             client.execute(() -> drainRelease(client));
         });
-        ClientTickEvents.END_CLIENT_TICK.register(ChunkCacheManager::drainRelease);
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ChunkCacheManager.drainRelease", ChunkCacheManager::drainRelease));
     }
 
     /** The connection that closed, until the render thread has released the cache for it. */

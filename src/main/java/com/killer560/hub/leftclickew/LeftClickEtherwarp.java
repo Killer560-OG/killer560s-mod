@@ -67,12 +67,12 @@ public final class LeftClickEtherwarp {
     }
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+        ClientTickEvents.START_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.criticalStart("LeftClickEtherwarp.tick", client -> {
             clientTick++;
             if (pendingTicks >= 0 && (com.killer560.hub.util.ModScreens.blocksAutomation(client) || client.player == null)) {
                 drop(client.player == null ? "no player" : "a screen opened before the sneak reached the server");
             }
-        });
+        }));
     }
 
     private static boolean on() {

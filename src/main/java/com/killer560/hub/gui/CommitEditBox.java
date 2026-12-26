@@ -71,7 +71,7 @@ public class CommitEditBox extends EditBox {
 
     /** The one hook per client: pause and click-away applies, and whatever is left when its screen closes. */
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("CommitEditBox.tick", client -> tick()));
         ScreenEvents.BEFORE_INIT.register((client, screen, w, h) -> {
             ScreenEvents.remove(screen).register(s -> finishPending());
             ScreenMouseEvents.afterMouseClick(screen).register((s, event, handled) -> {

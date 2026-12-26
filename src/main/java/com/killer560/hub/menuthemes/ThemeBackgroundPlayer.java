@@ -93,11 +93,11 @@ public final class ThemeBackgroundPlayer {
     public static synchronized void register() {
         if (registered) return;
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("ThemeBackgroundPlayer.release", client -> {
             if (client.level != null && current != null) {
                 release();
             }
-        });
+        }));
     }
 
     /**

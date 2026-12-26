@@ -41,11 +41,11 @@ public final class WatcherEndPredictor {
     }
 
     static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("WatcherEndPredictor.sample", client -> {
             if (doorMs != 0L && !done && ++tickCount % 10 == 0 && predictOn()) {
                 sample(BloodCampStats.mobsLeftNow(), System.currentTimeMillis());
             }
-        });
+        }));
     }
 
     /** Speak line to camp end: measured on F7 and M7, elsewhere seconds per mob times the camp's 8 + tier mobs. */

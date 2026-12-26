@@ -55,9 +55,9 @@ public final class ModChatDm {
     }
 
     static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(c -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("ModChatDm.tick", c -> {
             if (++ticks % 20 == 0) tick(c);
-        });
+        }));
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> close());
     }
 

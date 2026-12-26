@@ -65,11 +65,11 @@ public final class SimGuest {
             if (byeReason == null && bye != null) byeReason = bye;
             PENDING_DROP.set(true);
         });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("SimGuest.tick", client -> {
             if (PENDING_DROP.getAndSet(false)) drop();
             if (current != null || pendingArrive >= 0) guestTick(client);
             if (endedReason != null) showEnded(client);
-        });
+        }));
     }
 
     /** Render thread: the host's server teleported this guest; SimArrival holds the loading screen until the chunks are here. */

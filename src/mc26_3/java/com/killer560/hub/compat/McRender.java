@@ -126,7 +126,7 @@ public final class McRender {
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS
                 .register(ctx -> warmPendingText());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
-                .register(client -> warmPendingText());
+                .register(com.killer560.hub.util.FeatureGuard.end("McRender", client -> warmPendingText()));
     }
 
     /** Whether a render pass is open on the device's (single) command encoder right now. */

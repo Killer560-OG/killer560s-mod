@@ -54,7 +54,7 @@ public final class CoreWho {
 
     public static void register() {
         P3SectionTracker.register();
-        ClientTickEvents.END_CLIENT_TICK.register(CoreWho::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("CoreWho.tick", CoreWho::tick));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("killer560smod", "leap_core_quadrant"),
                 (graphics, deltaTracker) -> draw(graphics));
     }

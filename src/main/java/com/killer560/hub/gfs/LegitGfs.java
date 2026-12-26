@@ -72,7 +72,7 @@ public final class LegitGfs {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(LegitGfs::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("LegitGfs.tick", LegitGfs::tick));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("k")
                         .then(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("gfs")

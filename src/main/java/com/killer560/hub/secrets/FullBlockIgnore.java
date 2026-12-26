@@ -157,7 +157,7 @@ public final class FullBlockIgnore {
 
     public static void register() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("FullBlockIgnore.tick", client -> tick()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
                 ClientCommands.literal("fullblock")

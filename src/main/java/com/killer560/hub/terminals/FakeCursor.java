@@ -164,7 +164,7 @@ public final class FakeCursor {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(FakeCursor::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("FakeCursor.tick", FakeCursor::tick));
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!hosts(screen)) return;
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, partialTick) -> {

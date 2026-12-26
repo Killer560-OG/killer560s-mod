@@ -26,7 +26,7 @@ public final class AfterStartup {
         PENDING.add(task);
         if (!registered) {
             registered = true;
-            ClientTickEvents.END_CLIENT_TICK.register(AfterStartup::tick);
+            ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AfterStartup.tick", AfterStartup::tick));
         }
     }
 

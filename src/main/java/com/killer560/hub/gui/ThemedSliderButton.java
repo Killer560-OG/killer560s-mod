@@ -167,11 +167,11 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
         pressScreen = com.killer560.hub.compat.McCompat.screen(mc);
         if (!flushTickRegistered) {
             flushTickRegistered = true;
-            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("ThemedSliderButton.save", client -> {
                 if (pressHeld && com.killer560.hub.compat.McCompat.screen(client) != pressScreen) {
                     flushPendingSaves();
                 }
-            });
+            }));
         }
     }
 
