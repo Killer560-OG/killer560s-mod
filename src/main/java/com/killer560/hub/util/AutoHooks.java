@@ -37,6 +37,11 @@ public final class AutoHooks {
             return false;
         }
 
+        /** Held ping answers are making the server's world late, so its lateness is no lag. */
+        default boolean worldHeldBack() {
+            return false;
+        }
+
         /** The look of the last move that really went on the wire, or null before one. */
         default float[] wireLook() {
             return null;

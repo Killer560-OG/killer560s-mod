@@ -1224,6 +1224,10 @@ public final class BlinkCharge {
      * every frame kept a change held 56 ticks).
      */
     private static boolean catchUpForAuto(boolean tickStart) {
+        return catchUpForAuto(tickStart, "a block near him changed");
+    }
+
+    private static boolean catchUpForAuto(boolean tickStart, String why) {
         synchronized (LOCK) {
             if (!autoOn || !active || tickOpen && !tickStart || inShotLoop || answers.isEmpty() || connection == null
                     || !connection.isConnected()) {
@@ -1231,11 +1235,27 @@ public final class BlinkCharge {
             }
             int before = banked + shotLeft;
             catchUpLocked();
+            logDrop(why, before);
             autoCatchUps++;
             autoCatchUpTicksLost += Math.max(0, before - banked - shotLeft);
         }
         pumpDeferredBlocks(); // changes held before it go first, in order
         return true;
+    }
+
+    /** The one-tick drops since the last line {@link #logDrop} wrote. */
+    private static int smallDrops;
+
+    /** A line for each catch-up that cost bank; single ticks are counted into the next line. Lock held. */
+    private static void logDrop(String why, int before) {
+        int now = banked + shotLeft;
+        if (before - now == 1) {
+            smallDrops++;
+        } else if (before > now) {
+            BlinkLog.event("charge: bank %d -> %d: %s, so every held answer went (%d single tick(s) lost that way before)",
+                    before, now, why, smallDrops);
+            smallDrops = 0;
+        }
     }
 
     private static long autoCatchUps;
@@ -1263,6 +1283,39 @@ public final class BlinkCharge {
     private static final java.util.Set<Integer> heldEntities = new java.util.HashSet<>();
     /** Moves of entities this near him are held: his hits and the shot's reach (12 blocks) around him. */
     private static final double HELD_ENTITY_RANGE_SQ = 20.0 * 20.0;
+    /** Auto Charge's bank is spent on warps, not a run: only an entity that could push him or be hit costs it. */
+    private static final double AUTO_ENTITY_RANGE_SQ = 6.0 * 6.0;
+    /** Entities Auto Charge showed moving before GrimAC has it. The answers go as he nears one: GrimAC then walks its copy
+     *  there over 3 ticks, so answers sent with his hit came too late (Hitboxes, 62-argrim-1225-farmob-hit). */
+    private static final java.util.Set<Integer> aheadEntities = new java.util.HashSet<>();
+
+    /** Those whose answers just went, and the ticks GrimAC may still walk them: a teleport put him beside one. */
+    private static final java.util.Set<Integer> settlingEntities = new java.util.HashSet<>();
+    private static int hitWaitTicks;
+
+    /** Whether a hit on {@code id} would be judged where the entity was before its answers: the hit is not sent then. */
+    public static boolean refusesHit(int id) {
+        synchronized (LOCK) {
+            boolean early = aheadEntities.contains(id) || hitWaitTicks > 0 && settlingEntities.contains(id);
+            if (early) {
+                BlinkLog.event("charge: a hit on entity %d not sent: the server has not caught up with its move yet", id);
+            }
+            return early;
+        }
+    }
+
+    private static boolean nearAheadEntity(Minecraft client) {
+        if (aheadEntities.isEmpty() || client.player == null || client.level == null) {
+            return false;
+        }
+        for (int id : aheadEntities) {
+            net.minecraft.world.entity.Entity e = client.level.getEntity(id);
+            if (e != null && e.distanceToSqr(client.player) < AUTO_ENTITY_RANGE_SQ) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * An entity move the mixin may hold like a block change (blinkone-1106): GrimAC checks his hit against where the pings
@@ -1277,11 +1330,18 @@ public final class BlinkCharge {
         if (applyingDeferred || player == null || id == player.getId()) {
             return false;
         }
-        if (autoOn && !answers.isEmpty() && (e != null && e.distanceToSqr(player) < HELD_ENTITY_RANGE_SQ
-                || to != null && to.distanceToSqr(player.position()) < HELD_ENTITY_RANGE_SQ) && catchUpForAuto()) {
+        boolean near = autoOn && !answers.isEmpty() && (e != null && e.distanceToSqr(player) < AUTO_ENTITY_RANGE_SQ
+                || to != null && to.distanceToSqr(player.position()) < AUTO_ENTITY_RANGE_SQ);
+        if (near && catchUpForAuto(false, "something moved within 6 blocks of him")) {
             return false;
         }
         synchronized (LOCK) {
+            if (autoOn && !near && !heldEntities.contains(id)) {
+                if (!answers.isEmpty()) {
+                    aheadEntities.add(id);
+                }
+                return false;
+            }
             if (!heldEntities.contains(id) && !(deferBlocks() && ((e != null && e.distanceToSqr(player) < HELD_ENTITY_RANGE_SQ)
                     || (to != null && to.distanceToSqr(player.position()) < HELD_ENTITY_RANGE_SQ)))) {
                 return false;
@@ -1655,8 +1715,25 @@ public final class BlinkCharge {
             }
         }
         answers.clear();
+        if (!aheadEntities.isEmpty()) {
+            settlingEntities.addAll(aheadEntities);
+            aheadEntities.clear();
+            hitWaitTicks = 4;
+        }
         return n;
     }
+
+    /** Hypixel keeps the world's packets back until the pings before them are answered, so held answers make its world late. */
+    public static boolean worldHeldBack() {
+        synchronized (LOCK) {
+            if (active && oldestAnswerAgeMs() > 100L) {
+                worldHeldMs = System.currentTimeMillis();
+            }
+            return System.currentTimeMillis() - worldHeldMs < 1000L;
+        }
+    }
+
+    private static long worldHeldMs;
 
     /** Sends the answers that have waited their second, in order. Render thread, each tick start. */
     private static void releaseDueAnswersLocked(long now) {
@@ -1699,6 +1776,12 @@ public final class BlinkCharge {
         // Auto Charge never leaves a change near him held into a new tick (one held while a tick was open, multiwarp-1130).
         if (!autoOn || heldBlocks.isEmpty() || !catchUpForAuto(true)) {
             pumpDeferredBlocks(true);
+        }
+        if (hitWaitTicks > 0 && --hitWaitTicks == 0) {
+            settlingEntities.clear();
+        }
+        if (autoOn && nearAheadEntity(client)) {
+            catchUpForAuto(true, "he came within 6 blocks of a mob that had moved");
         }
         BlinkConfig cfg = BlinkConfig.getInstance();
         boolean down = keys && chargeKeyDown(client, cfg);
@@ -1916,6 +1999,15 @@ public final class BlinkCharge {
      * hold, and once not wanted it ends only when no shot of its bank is armed, waiting or running. Render thread, tick start.
      */
     private static void autoCharge(ClientPacketListener listener) {
+        boolean busyRun = onHypixel() && automationRuns();
+        autoRunTicks = busyRun ? autoRunTicks + 1 : 0;
+        autoRestTicks = busyRun ? AUTO_REST_TICKS : Math.max(0, autoRestTicks - 1);
+        if (busyRun && autoOn && owner == null && (banked == 0 || autoRunTicks > AUTO_REST_TICKS) && !armed && shotLeft == 0
+                && deferredWhy == null && !inShotLoop) {
+            BlinkLog.event("charge: Auto Charge rests while an automation runs (%d banked tick(s) unspent): on Hypixel held "
+                    + "answers make the whole world late", banked);
+            reset("Auto Charge: an automation runs");
+        }
         if (!com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().wantsAutoCharge()) {
             if (!com.killer560.hub.secrets.DungeonState.isInDungeon()) {
                 autoRefused = false;
@@ -1925,13 +2017,28 @@ public final class BlinkCharge {
             }
             return;
         }
-        if (!active && !autoRefused && owner == null && !com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean() && listener.getConnection().isConnected()) {
+        if (!active && autoRestTicks == 0 && !autoRefused && owner == null && !com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean() && listener.getConnection().isConnected()) {
             turnOn(listener.getConnection());
             autoOn = true;
             BlinkLog.event("charge started by Multi Warps' Auto Charge (bank up to %d tick(s))", cap());
             ModChat.log("ZPEW", ModChat.text("Multi Warps: Auto Charge started Blink Charge (bank up to " + cap()
                     + " ticks" + (BlinkConfig.getInstance().isEnabled() ? ")" : ", Blink card off)")));
         }
+    }
+
+    /** How long a bank may wait for an automation's first chain, and how long after an automation charging starts again. */
+    private static final int AUTO_REST_TICKS = 20;
+    private static int autoRunTicks;
+    private static int autoRestTicks;
+
+    /**
+     * Auto Clear, the Autopilot, an auto puzzle or a route waits on the world more than its chains save. A route never banks
+     * a tick while it runs; the bank it started with is still its first chain's.
+     */
+    private static boolean automationRuns() {
+        return com.killer560.hub.modules.Activities.isRunning("autosecret") || com.killer560.hub.modules.Activities.isRunning("autoclear")
+                || com.killer560.hub.modules.Activities.isRunning("autopuzzles")
+                || com.killer560.hub.modules.Activities.isRunning("autoroutes");
     }
 
     /** Why a Multi Warps chain has no covered bank to spend right now, in plain words for the log. Constants only. */
@@ -1944,6 +2051,9 @@ public final class BlinkCharge {
             }
             if (autoRefused) {
                 return "Auto Charge was switched off by your Charge key until you leave the dungeon";
+            }
+            if (autoRestTicks > 0) {
+                return "Auto Charge rests while an automation runs on Hypixel";
             }
             return z.wantsAutoCharge() ? "Auto Charge has not started (a feature or a Blink hold is driving)"
                     : "Auto Charge is on but this is not a dungeon";
@@ -2563,6 +2673,8 @@ public final class BlinkCharge {
             // Held block and entity changes were the old world's: the new level must never get them.
             heldBlocks.clear();
             heldEntities.clear();
+            aheadEntities.clear();
+            settlingEntities.clear();
         }
         rotationOwed = false;
         ticksSinceShot = Integer.MAX_VALUE;

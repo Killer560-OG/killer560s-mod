@@ -48,7 +48,8 @@
      "Profiles keep your settings when a settings file is damaged: a file a crash cut off no longer replaces the profile's good copy, and at the next start that copy is put back",
      "Automated warps count your mana between two action bar figures: warps still on their way to the server stay counted, and a warp held on NOT ENOUGH MANA goes as soon as one second has given enough back. While an automated warp waits for mana, the sword with the most Intelligence in your hotbar is in hand, which brings mana back faster; the warp item is back in hand in the same tick the warp goes.",
      "Quiz First and Ice Fill First now go and get the wither keys on the way: with that room behind shut wither doors, the room that holds the key is cleared first and its door opened, door after door, before anything else (Auto Secret, Dungeons Autopilot and Auto Clear alone). A key found while you are away from the Tic Tac Toe board opens the door before you go back to it.",
-     "Auto Clear and Auto Routes no longer leave a room with a secret still in reach, and the dungeon map no longer shows a secret count Hypixel does not agree with."
+     "Auto Clear and Auto Routes no longer leave a room with a secret still in reach, and the dungeon map no longer shows a secret count Hypixel does not agree with.",
+     "Multi Warps' Auto Charge no longer loses its bank every time something moves within 20 blocks, and on Hypixel it rests while Auto Clear, Dungeons Autopilot, an auto puzzle or Auto Routes runs, because its held answers made the whole dungeon up to a second late. The lag HUD no longer counts that lateness, and the log says why banked ticks were lost."
     ]
    }
   ]

@@ -531,13 +531,13 @@ public final class ZeroPingEtherwarp {
     /** A covered split tick ran: the next fallback is news again. */
     public static void splitRan() { fallbackSaid = false; }
 
-    /** Blink mode is chosen but {@code what} went without a covered Blink Charge bank: one chat line says why (never a
+    /** Blink mode is chosen but {@code what} went without a covered Blink Charge bank: one log line says why (never a
      *  tick without the bank: GrimAC Timer). Nothing under No Blink. */
     public static void splitFellBack(String what) {
         if (fallbackSaid || !ZeroPingEtherwarpConfig.getInstance().effectiveBlinkMode()) return;
         fallbackSaid = true;
         fallbackLines++;
-        com.killer560.hub.util.ModChat.send("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warp Mode Blink needs Blink Charge on "
+        com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warp Mode Blink needs Blink Charge on "
                 + "with a covered bank, " + what + " went without it (one warp per tick, or at one look)."));
     }
 

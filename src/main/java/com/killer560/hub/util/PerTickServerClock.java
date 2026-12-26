@@ -336,6 +336,10 @@ public final class PerTickServerClock {
         if (!hypixel || !trusted) {
             return 0;
         }
+        if (AutoHooks.blink.worldHeldBack()) {
+            timeSet = false; // the packet is late because our own answers wait: the pings alone keep the count
+            return 0;
+        }
         if (!timeSet || gameTime < lastServerTime || gameTime - lastServerTime > TIME_GAP) {
             timeSet = true;
             timeOffset = clock - gameTime;

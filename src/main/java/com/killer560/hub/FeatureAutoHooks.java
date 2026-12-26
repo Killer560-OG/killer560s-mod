@@ -43,6 +43,11 @@ final class FeatureAutoHooks {
             }
 
             @Override
+            public boolean worldHeldBack() {
+                return com.killer560.hub.blink.BlinkCharge.worldHeldBack();
+            }
+
+            @Override
             public boolean lookOwed() {
                 return com.killer560.hub.blink.BlinkCharge.lookOwed();
             }
