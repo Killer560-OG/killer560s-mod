@@ -91,6 +91,19 @@ public final class AutopilotPlanner {
         double between(String fromKey, String toKey);
     }
 
+    /** A {@link Travel} that knows his mana: trips and work are planned with it. Any other one costs its time alone, in the order of least travel. */
+    public interface ManaTravel extends Travel {
+        Mana mana();
+    }
+
+    private static Mana mana(Travel travel) {
+        return travel instanceof ManaTravel t ? t.mana() : null;
+    }
+
+    /** Mana now, the most there can be (0: not known), what an Etherwarp costs, and the rooms whose work uses none (traps). */
+    public record Mana(double now, double max, double warp, java.util.Set<String> free) {
+    }
+
     private static final Comparator<Candidate> BY_RATE = Comparator.comparingDouble(Candidate::rate).reversed()
             .thenComparingDouble(Candidate::seconds).thenComparing(Candidate::room);
 
@@ -518,8 +531,11 @@ public final class AutopilotPlanner {
 
     /** Seconds leaving a trap undone must save: less is within what the estimates are off by. */
     static final double UNDONE_MIN_SAVES = 0.3;
-    /** Seconds off the price of the route in the room he stands in: on a near tie he takes it now instead of coming back for it. */
-    static final double STAY_SECONDS = 0.3;
+    /**
+     * Seconds off the price of the route in the room he stands in, below nothing too: its start warp (0.3), which every other route needs
+     * after its room's clear as well, and what leaving it costs (in his runs 22 of 24 rooms left so were gone back to, a trip of 1.3 s).
+     */
+    static final double STAY_SECONDS = 1.5;
 
     /**
      * Skip Unnecessary Secrets' floor plan: the cheapest set of secret rooms (reachable or behind shut wither doors) that covers {@code need}, by {@link #secretCost}.
@@ -550,8 +566,7 @@ public final class AutopilotPlanner {
                 }
                 Double room = c.goBack() ? null : roomPart.get(c.room());
                 if (c.kind() == Kind.SECRET && room == null) {
-                    pool.add(c.room().equals(here) && !c.goBack() ? c.withSeconds(
-                            Math.max(travel.fromHere(here) + 0.05, c.seconds() - STAY_SECONDS)) : c);
+                    pool.add(c);
                 } else if (!c.room().equals(undone)) {
                     visited.add(c.room());
                     if (c.kind() == Kind.SECRET) {
@@ -564,8 +579,10 @@ public final class AutopilotPlanner {
             if (undone != null && !(pool.stream().mapToDouble(Candidate::gain).sum() >= want - 1e-6)) {
                 continue;   // not enough secrets to make up for it
             }
+            double stay = want > 0 ? STAY_SECONDS : 0;
+            pool.replaceAll(c -> c.room().equals(here) ? c.withSeconds(c.seconds() - stay) : c);
             java.util.function.ToDoubleFunction<Candidate> price = c -> unseen.contains(c) ? c.seconds()
-                    : secretCost(c, visited, travel);
+                    : c.room().equals(here) ? c.seconds() - Math.max(0, travel.fromHere(here)) : secretCost(c, visited, travel);
             pool.sort(Comparator.comparingDouble((Candidate c) -> price.applyAsDouble(c) / c.gain()).thenComparing(Candidate::room));
             List<Candidate> chosen = List.of();
             for (int pass = 0, over = 0; pass < 3; pass++) {
@@ -588,8 +605,10 @@ public final class AutopilotPlanner {
             for (int i = 0; i < rooms.size(); i++) {
                 if (path.in()[i]) {
                     take.add(rooms.get(i).room());
+                    cost += rooms.get(i).room().equals(here) ? stay : 0;
                 }
             }
+            cost = withMana(cost, all, take, undone, visited, travel);
             if (best == null || cost < bestCost - UNDONE_MIN_SAVES) {
                 best = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score in %.1f s%s", best == null ? ""
                         : best.why() + "; without " + undone + ": ", want, cost, traps.isEmpty() ? "" : " with the trap"));
@@ -597,6 +616,33 @@ public final class AutopilotPlanner {
             }
         }
         return best;
+    }
+
+    /**
+     * What a floor plan of {@code seconds} (its routes, its trap and the trips) takes with the rest of the work and the mana all of
+     * it uses: the longer of the time it is busy and the time that mana takes to come back. A trap gives time for the mana of the
+     * rooms after it, where the secrets that would make up for it only use more. The plan's own seconds while no mana is known.
+     */
+    private static double withMana(double seconds, List<Candidate> all, java.util.Set<String> take, String undone,
+                                   java.util.Set<String> visited, Travel travel) {
+        Mana mana = mana(travel);
+        if (mana == null || mana.max() <= 0) {
+            return seconds;
+        }
+        double busy = seconds;
+        double use = 0;
+        java.util.Set<String> trips = new java.util.HashSet<>();
+        for (Candidate c : all) {
+            boolean route = c.kind() == Kind.SECRET;
+            if (c.gain() <= 0 || c.kind() == Kind.KEY || c.kind() == Kind.CRYPT || c.room().equals(undone)
+                    || route && !take.contains(c.room())) {
+                continue;
+            }
+            double work = Math.max(0, c.seconds() - Math.max(0, travel.fromHere(c.room())));
+            busy += route ? 0 : work;
+            use += workMana(c, work, mana) + (trips.add(c.room()) ? RunPlan.tripMana(nearest(c, visited, travel), mana.warp()) : 0);
+        }
+        return Math.max(busy, (use - mana.now()) / (mana.max() * RunPlan.REGEN));
     }
 
     /**
@@ -629,7 +675,7 @@ public final class AutopilotPlanner {
             Candidate c = rooms.get(i);
             int site = sites.indexOf(c.room());
             double secrets = c.gain() - c.crypts();
-            routes.add(new FinishPlan.Route(site, secrets, c.crypts(), Math.max(0, c.seconds() - from[site]),
+            routes.add(new FinishPlan.Route(site, secrets, c.crypts(), c.seconds() - from[site],
                     (int) Math.round(secrets / value)));
             start[i] = chosen.contains(c);
         }
@@ -646,7 +692,7 @@ public final class AutopilotPlanner {
 
     /** {@code travel} with {@code last} at the end of every plan: going on from it costs more than any order without that. */
     public static Travel endingIn(Travel travel, String last) {
-        return last == null ? travel : new Travel() {
+        return last == null ? travel : new ManaTravel() {
             @Override
             public double fromHere(String key) {
                 return travel.fromHere(key);
@@ -655,6 +701,11 @@ public final class AutopilotPlanner {
             @Override
             public double between(String fromKey, String toKey) {
                 return travel.between(fromKey, toKey) + (fromKey.equals(last) && !toKey.equals(last) ? 1000 : 0);
+            }
+
+            @Override
+            public Mana mana() {
+                return AutopilotPlanner.mana(travel);
             }
         };
     }
@@ -684,7 +735,7 @@ public final class AutopilotPlanner {
         long sum = 0;
         for (int i = 0; i < n; i++) {
             g[i] = (int) Math.floor(Math.max(0, pool.get(i).gain()) / COVER_STEP + 1e-6);
-            cost[i] = Math.max(0, price.applyAsDouble(pool.get(i)));
+            cost[i] = price.applyAsDouble(pool.get(i));
             sum += g[i];
         }
         int u = (int) Math.ceil(need / COVER_STEP - 1e-6);
@@ -788,7 +839,6 @@ public final class AutopilotPlanner {
                 cost += between[seq.get(i - 1)][seq.get(i)];
             }
             double waits = TTT_WAIT_SECONDS;
-            int prev = t;
             for (int g = p + 1; g < seq.size() && g <= p + TTT_GAP_ROOMS; g++) {
                 int x = seq.get(g);
                 int after = g + 1 < seq.size() ? seq.get(g + 1) : -1;
@@ -797,13 +847,11 @@ public final class AutopilotPlanner {
                 for (Candidate c : rooms.get(keys.get(x))) {
                     work += Math.max(0, c.seconds() - fromHere[x]);
                 }
-                // out and back instead of straight on to the next room, less the part of it the waits cover
-                double plain = prev == t ? out : between[prev][x];
-                double extra = out + between[x][t] - plain + (after < 0 ? 0 : between[t][after] - between[x][after]);
+                // back to the board instead of straight on to the next room, less the part of it the waits cover
+                double extra = between[x][t] + (after < 0 ? 0 : between[t][after] - between[x][after]);
                 double overlap = Math.min(waits / 2, out + work + between[x][t]);
                 waits -= overlap;
                 cost += extra - overlap;
-                prev = x;
             }
             if (cost < best - 0.05) {
                 best = cost;
@@ -916,9 +964,11 @@ public final class AutopilotPlanner {
                 List<String> rank = edgesIn(shape.neighbours(), shape.root());
                 yield byRank(keys, fromHere, k -> rank.contains(k) ? rank.indexOf(k) : Integer.MAX_VALUE);
             }
-            default -> leastTravel(fromHere, between, budgetNanos);
+            default -> mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
+                    : soonest(keys, rooms, fromHere, between, mana(travel));
         };
-        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && AutoSecretConfig.getInstance().isTicTacToeGaps()) {
+        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && mana(travel) == null
+                && AutoSecretConfig.getInstance().isTicTacToeGaps()) {
             order = tttGapOrder(order, keys, fromHere, between, rooms);
         }
         double saved = 0;
@@ -962,6 +1012,97 @@ public final class AutopilotPlanner {
             }
         }
         return new Visits(tour, n, TourPlanner.travel(order, fromHere, between), Math.max(0, work - saved), note.toString());
+    }
+
+    /** The order {@link RunPlan} ends soonest with; Tic Tac Toe with its waits, under Tic Tac Toe Gaps, so rooms are left near it to fill them. */
+    private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between, Mana mana) {
+        List<Candidate> ttt = AutoSecretConfig.getInstance().isTicTacToeGaps() ? rooms.get(TTT) : null;
+        boolean board = ttt != null && ttt.stream().anyMatch(c -> c.kind() == Kind.PUZZLE);
+        List<RunPlan.Stop> stops = !board ? stops(keys, rooms, fromHere, mana, null, new double[0], 0)
+                : stops(keys, rooms, fromHere, mana, TTT, TTT_WAITS, ttt.stream().mapToDouble(Candidate::gain).sum());
+        RunPlan plan = new RunPlan(stops, fromHere, between, mana);
+        return java.util.Arrays.stream(plan.improve(plan.nearest())).map(i -> stops.get(i).site()).distinct().toArray();
+    }
+
+    /** One stop for each room's whole work, and the steps of {@code board}, each {@code waits} seconds after the one before (the first from now). */
+    private static List<RunPlan.Stop> stops(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, Mana mana,
+                                            String board, double[] waits, double points) {
+        List<RunPlan.Stop> stops = new ArrayList<>();
+        for (int i = 0; i < keys.size(); i++) {
+            double seconds = 0;
+            double use = 0;
+            double gain = 0;
+            for (Candidate c : keys.get(i).equals(board) ? List.<Candidate>of() : rooms.get(keys.get(i))) {
+                double s = Math.max(0, c.seconds() - fromHere[i]);
+                seconds += s;
+                use += workMana(c, s, mana);
+                gain += Math.max(0, c.gain());
+            }
+            if (!keys.get(i).equals(board)) {
+                stops.add(new RunPlan.Stop(i, seconds, use, gain, -1, 0));
+            }
+        }
+        for (int k = 0; k < waits.length; k++) {
+            stops.add(new RunPlan.Stop(keys.indexOf(board), BOARD_SECONDS, 0, points / waits.length,
+                    k == 0 ? -1 : stops.size() - 1, waits[k]));
+        }
+        return stops;
+    }
+
+    private static double workMana(Candidate c, double seconds, Mana mana) {
+        return mana == null || mana.free().contains(c.room()) ? 0 : seconds * RunPlan.warpsPerSecond(c.kind()) * mana.warp();
+    }
+
+    private static final String TTT = "Tic Tac Toe";
+    /** Seconds until each of his squares on a new board: the first at once, the others after the computer's reply. */
+    private static final double[] TTT_WAITS = {0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0,
+            AutoSecretFeature.TTT_REPLY_TICKS / 20.0};
+    /** Seconds one step at a puzzle's board takes him (a square, an answer). */
+    private static final double BOARD_SECONDS = 0.45;
+
+    /**
+     * What the wait at a puzzle's board goes to: the first room of the soonest plan over the {@code tour} left with the board's own
+     * steps in it, or no pick: stay there, or go back to it. So a room is taken now only when that beats taking it on a later way,
+     * whatever it is: a clear, a route, a trap or another puzzle. {@code waits}: seconds until each step of the board, the first from
+     * now, the others from the one before; the last one gives {@code points}. {@code can}: the rooms open to him now. Pure, for the testkit.
+     */
+    public static Choice inWait(List<Candidate> tour, Travel travel, String board, double[] waits, double points,
+                                java.util.function.Predicate<String> can) {
+        Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
+        for (Candidate c : tour) {
+            if (c.gain() > 0 && !c.room().equals(board)) {
+                rooms.computeIfAbsent(c.room(), k -> new ArrayList<>()).add(c);
+            }
+        }
+        List<String> keys = new ArrayList<>(rooms.keySet());
+        keys.add(board);
+        double[] fromHere = keys.stream().mapToDouble(k -> Math.max(0, travel.fromHere(k))).toArray();
+        double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> a.equals(b) ? 0
+                : Math.max(0, travel.between(a, b))).toArray()).toArray(double[][]::new);
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, mana(travel), board, waits, points);
+        int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
+        stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
+                : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.points(), first, 0));
+        RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel));
+        int[] order = plan.improve(plan.nearest());
+        List<String> names = new ArrayList<>();
+        List<Candidate> planned = new ArrayList<>();
+        Candidate pick = null;
+        boolean open = true;
+        for (int i : order) {
+            String at = keys.get(stops.get(i).site());
+            names.add(at);
+            open &= !at.equals(board);   // a board step comes first: nothing after it is for this wait
+            if (!at.equals(board)) {
+                List<Candidate> work = rooms.get(at);
+                work.sort(Comparator.comparingInt(c -> c.kind() == Kind.SECRET ? 1 : 0));
+                planned.addAll(work);
+                pick = pick == null && open ? work.get(0) : pick;
+            }
+        }
+        RunPlan.Run run = plan.run(order);
+        return new Choice(pick, String.format(Locale.US, "%s, all in %.1f s%s", String.join(" > ", names), run.end(), run.waited() < 0.05
+                ? "" : String.format(Locale.US, ", %.1f s of it waiting for mana", run.waited())), tour, planned);
     }
 
     /** {@code keys} by {@code rank} (lower first), then nearer first, then by name: the fixed Room Orders. */

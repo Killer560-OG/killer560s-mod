@@ -385,6 +385,59 @@ final class Autopilot {
                 rooms);
     }
 
+    /** Solo 300's waits at a puzzle's board (the Quiz's countdown, Tic Tac Toe's reply) go by the plan over everything left ({@link #inWait}). */
+    static boolean plansWaits() {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        return cfg.getRunMode() != AutoSecretConfig.RunMode.PARTY && cfg.getMode() == AutoSecretConfig.Mode.SOLO_300
+                && !cfg.clearsFirst();
+    }
+
+    /**
+     * The plan over everything left with the steps of {@code board} in it ({@link AutopilotPlanner#inWait}): its pick is the room the
+     * board's wait goes to, none: stay. {@code waits}: seconds until each of those steps, the first from now, the others from the one
+     * before. {@code can}: the rooms open to him now. A room only the chest rule counts as cleared is in it: its mobs go in a wait too.
+     */
+    static AutopilotPlanner.Choice inWait(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                          Set<String> secreted, Set<String> clearsDone, Set<String> puzzlesDone,
+                                          RoomStatus.Room board, double[] waits, java.util.function.Predicate<RoomStatus.Room> can) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        AutopilotScore.State s = state(layout, rooms);
+        lastDist = dist;
+        List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, false);
+        Map<String, RoomStatus.Room> open = new java.util.HashMap<>();
+        for (RoomStatus.Room r : rooms) {
+            if (!dist.containsKey(r.room())) {
+                continue;
+            }
+            open.put(keyOf(r), r);
+            if (!r.cleared() && AutoClearFeature.isAvailable() && AutoClearFeature.isMobRoom(layout, r.room())
+                    && com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {
+                cands.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(r), AutopilotScore.roomValue(s),
+                        travelByKey.getOrDefault(keyOf(r), 0.0) + clearEstimate(r), false, -1));
+            }
+        }
+        workPlan(rooms, cands, s, !cfg.isSkipUnneededSecrets(), true);
+        laterWork = planned(laterWork);
+        String at = keyOf(board);
+        List<AutopilotPlanner.Candidate> work = withLastRoom(planned(cands)).stream()
+                .filter(k -> k.kind() != AutopilotPlanner.Kind.KEY && !k.room().equals(at)).toList();
+        AutopilotPlanner.Travel travel = AutopilotPlanner.endingIn(tourTravel(), skipLast);
+        AutopilotPlanner.Choice c = AutopilotPlanner.chooseFastest(false, work, travel, plannedSecrets(s, work, laterWork), false,
+                1_000_000L, shape(layout, rooms, work, s, false, skipPlan), Map.copyOf(trapRoomPart), laterWork);
+        if (c == null) {
+            return null;
+        }
+        AutopilotPlanner.Choice w = AutopilotPlanner.inWait(c.tour().isEmpty() ? List.of(c.pick()) : c.tour(), travel, at, waits,
+                AutopilotScore.puzzleValue(s), k -> open.containsKey(k) && can.test(open.get(k)));
+        lastTour = w.tour();
+        return new AutopilotPlanner.Choice(w.pick(), w.why(), c.ranked(), w.tour());
+    }
+
+    /** {@link #inWait}'s pick, begun like any decision's. */
+    static Order beginInWait(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c, String what) {
+        return begin(layout, "[Autopilot] decide (" + what + ")", c, rooms);
+    }
+
     /**
      * A prince's tomb or a crypt is Auto Clear's last step: held back until nothing else is left to take. Said before every
      * decision, not only {@link #decide}'s: a Quiz First, Ice Fill First or Tic Tac Toe gap clear is picked without it.
@@ -1946,7 +1999,13 @@ final class Autopilot {
         List<RoomTour.Site> sites = siteList;
         Map<String, Double> past = laterTravel;
         Map<String, RoomTour.Site> pastSites = laterSites;
-        return new AutopilotPlanner.Travel() {
+        AutopilotPlanner.Mana mana = mana();
+        return new AutopilotPlanner.ManaTravel() {
+            @Override
+            public AutopilotPlanner.Mana mana() {
+                return mana;
+            }
+
             @Override
             public double fromHere(String key) {
                 return trip(key) + ("Water Board".equals(key) ? chestWait : 0.0);
@@ -1980,6 +2039,23 @@ final class Autopilot {
                 return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0) + door;
             }
         };
+    }
+
+    /** An Etherwarp's mana while his item does not say it (Ultimate Wise V). */
+    private static final long ETHERWARP_MANA = 90;
+
+    /** The mana the plan has: what the action bar shows (nothing seen: it never runs out) and an Etherwarp's cost by his own item. */
+    private static AutopilotPlanner.Mana mana() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !com.killer560.hub.modules.Modules.installed("playerstats")
+                || com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() <= 0) {
+            return new AutopilotPlanner.Mana(0, 0, 0, Set.of());
+        }
+        int slot = com.killer560.hub.autoroutes.ItemIdentity.findEtherwarpSlot(player);
+        long warp = slot < 0 ? 0 : com.killer560.hub.playerstats.PlayerStatsFeature.abilityCost(player.getInventory().getItem(slot), true);
+        return new AutopilotPlanner.Mana(Math.max(0, com.killer560.hub.playerstats.PlayerStatsFeature.manaNow()),
+                com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow(), warp > 0 ? warp : ETHERWARP_MANA,
+                Set.copyOf(trapModes.keySet()));
     }
 
     /** Secret Then Clear (not Party) with a secret still to get in {@code open} or {@code behindDoors}; a trap's are not counted. */

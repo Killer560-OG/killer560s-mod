@@ -83,6 +83,8 @@ public final class TicTacToeSolverFeature {
 
     /** The move shown is his last: one square is left empty after it, which ends the game ({@link #isGameOver}). */
     public static boolean isLastMove() { return bestMove != null && marks >= 7; }
+    /** His own squares still to come once the computer has answered the one he just took. */
+    public static int squaresLeft() { return (8 - marks) / 2; }
 
     /** The world position of board square {@code i} (0..8, row by row from the top) for a room's clay/rotation. */
     public static BlockPos cellPos(int i, int[] clayAndRotation) { return indexToPos(i, clayAndRotation); }

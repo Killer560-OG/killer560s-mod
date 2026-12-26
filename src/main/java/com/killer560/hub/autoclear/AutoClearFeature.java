@@ -3686,6 +3686,8 @@ public final class AutoClearFeature {
 
     /** The key stand being gone for, or -1. */
     private static int keyId = -1;
+    /** The room that key lies in: picked up on the way here it is the last room's, and says nothing about this one. */
+    private static String keyRoom;
     /** The room whose key was just picked up: it is left at its last death without waiting for the map's clear. */
     private static String keyTakenRoom;
     private static int seenPickups;
@@ -3729,7 +3731,7 @@ public final class AutoClearFeature {
                             counted ? "the team's count went up" : "the key left the world", keyLastDist, keysHeld(),
                             com.killer560.hub.doorkeys.DungeonKeys.lastPickupLine()));
                     ModChat.log(CHAT, ModChat.good(keyKind(keyBlood)), ModChat.dim(" picked up"));
-                    keyTakenRoom = roomName;
+                    keyTakenRoom = keyRoom;
                 } else {
                     // Gone from the client far off is not picked up: it left tracking range.
                     LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d left the client's view %.1f"
@@ -3763,6 +3765,8 @@ public final class AutoClearFeature {
                 return false;
             }
             keyId = best.id();
+            int lies = layout.roomAtWorld(best.x(), best.z());
+            keyRoom = lies < 0 ? roomName : layout.name(lies);
             keyBlood = best.blood();
             keyTripDone = false;
             keyWalkTried = false;

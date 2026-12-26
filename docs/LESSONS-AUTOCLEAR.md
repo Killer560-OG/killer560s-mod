@@ -1364,3 +1364,22 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   read of a node's edges goes through `edges(node)`. A background plan that gave way (`gaveWay`) has no answer: ask again,
   never store its null as "no way".
 - The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.
+
+## The room order is planned with mana (ac-roomorder-1225, Dungeons Autopilot at Solo 300)
+- Measured on 17 of his runs: the bar gives back 2.2% of max a second; a clear spends about 33 mana a tick, a route 17, a puzzle 2, a trap or
+  the Quiz none. Under 600 mana a trip takes about 5 times as long, and 11 of the 17 runs were there for 400 to 1,270 ticks. So `RunPlan`
+  prices every trip and every room's work with the bar as a stock that refills, and a wait for mana is time like any other.
+- The order that ends soonest is not enough: orders within a second of each other are common, and least travel leaves a sure puzzle next
+  door for last. `RunPlan.cost` adds 0.1 s for each second the points come later on average and 0.3 of the time the mana spent takes to
+  refill. Both weights come from replays on shuffled floors: 0.2 and up lose end time, 0 leaves the points 3 s later.
+- What a puzzle's wait goes to (the Quiz's countdown, Tic Tac Toe's replies) is the first room of the whole plan with the board's own steps
+  in it (`AutopilotPlanner.inWait`), whatever it is: a clear, a route, a trap or a short puzzle. A list per kind of work misses the kinds
+  nobody listed (a countdown never took a puzzle), and a trip judged by "it fits" goes to far rooms that lie on a later way anyway.
+- A room not open now (a shut door) comes after the board's first step in that plan, or he stands idle for a room he cannot enter.
+- A trap spends no mana and fills the bar while its secrets' worth in routes costs about 3,300 of it: with mana priced it is done on the way
+  instead of last. The other modes keep the older order and gap rules.
+- A plan that is a hair quicker without the room he stands in is no plan to leave it: in 7 of his runs 22 of the 24 rooms he left with secrets
+  open were gone back to, 1.3 s a trip. `STAY_SECONDS` takes that off the price of its route, below nothing too: with a floor there every
+  route that costs next to nothing won the tie (1225-logic-ap-stay, 1223-sim-ap-secretshere).
+- A key picked up on the way into a room is the last room's. Auto Clear took it for the key of the room it had just begun, called that room
+  done with every mob alive and came back 20 s later: `keyTakenRoom` is the room the key lay in (`keyRoom`), not the one being cleared.
