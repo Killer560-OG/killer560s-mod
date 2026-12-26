@@ -45,7 +45,7 @@ public class AutoCroesusTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 22;
-        if (cfg.getAutoCroesusEnabledRaw()) {
+        if (cfg.getAutoCroesusEnabledRaw() || isSearchScan()) {
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 20, minProfitText(),
                     cfg.getAutoMinProfitK() / (double) CroesusConfig.MAX_MIN_PROFIT_K) {
                 @Override
@@ -101,7 +101,7 @@ public class AutoCroesusTab extends BaseTab {
             widgets.add(onOffButton("Use Chest Keys", cfg::isAutoUseChestKeys, cfg::setAutoUseChestKeys, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 18));
             y += 22;
-            if (cfg.isAutoUseChestKeys()) {
+            if (cfg.isAutoUseChestKeys() || isSearchScan()) {
                 // Key price basis: insta buy, buy offer or set profit. Left-click cycles forward, right-click back.
                 widgets.add(SettingsButtonWidget.cycling(chestKeyModeText(cfg), (btn, dir) -> {
                             cfg.setChestKeyMode(SettingsButtonWidget.step(cfg.getChestKeyMode(), dir));
@@ -132,7 +132,7 @@ public class AutoCroesusTab extends BaseTab {
             widgets.add(onOffButton("Use Kismets", cfg::isAutoUseKismets, cfg::setAutoUseKismets, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 18));
             y += 22;
-            if (cfg.isAutoUseKismets()) {
+            if (cfg.isAutoUseKismets() || isSearchScan()) {
                 widgets.add(new ThemedSliderButton(contentX + INDENT, y, contentWidth - INDENT, 20, rerollBelowText(),
                         cfg.getAutoRerollBelowK() / (double) CroesusConfig.MAX_MIN_PROFIT_K) {
                     @Override

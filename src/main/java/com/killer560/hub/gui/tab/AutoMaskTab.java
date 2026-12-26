@@ -83,7 +83,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
             return widgets;
         }
 
-        if (!cfg.isEnabled()) {
+        if (!cfg.isEnabled() && !isSearchScan()) {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12,
                     Component.literal("§7Turn on Mask Invincibility in its own section to use this."),
                     Minecraft.getInstance().font));

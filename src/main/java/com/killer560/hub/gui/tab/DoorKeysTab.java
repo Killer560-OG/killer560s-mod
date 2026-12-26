@@ -43,7 +43,7 @@ public class DoorKeysTab extends BaseTab {
 
         widgets.add(onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
                 requestRebuild, col2aX, y, col2W, 18));
-        if (cfg.isShowTracer()) {
+        if (cfg.isShowTracer() || isSearchScan()) {
             float span = DoorKeysConfig.MAX_TRACER_THICKNESS - DoorKeysConfig.MIN_TRACER_THICKNESS;
             widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18, thicknessText(cfg),
                     (cfg.getTracerThickness() - DoorKeysConfig.MIN_TRACER_THICKNESS) / span) {

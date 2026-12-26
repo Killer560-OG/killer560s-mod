@@ -60,10 +60,10 @@ public class ObjectHiderTab extends BaseTab {
                 "Healer Fairy", cfg::getHideFairyRaw, cfg::setHideFairy);
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Power Orbs", cfg::getHideHealerOrbsRaw, cfg::setHideHealerOrbs);
-        if (cfg.getHideHealerOrbsRaw()) {
+        if (cfg.getHideHealerOrbsRaw() || isSearchScan()) {
             toggle(widgets, contentX + 12, contentWidth - 12, y, cfg, requestRebuild,
                     "Keep Nearby Orbs", cfg::isKeepNearbyOrbs, cfg::setKeepNearbyOrbs);
-            if (cfg.isKeepNearbyOrbs()) {
+            if (cfg.isKeepNearbyOrbs() || isSearchScan()) {
                 int min = 1;
                 int max = 20;
                 widgets.add(new ThemedSliderButton(contentX + 12, y[0], contentWidth - 12, 18,
@@ -108,7 +108,7 @@ public class ObjectHiderTab extends BaseTab {
                 "Boss Damage Splash", cfg::getHideBossDamageSplashRaw, cfg::setHideBossDamageSplash);
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Clean End", cfg::getCleanEndRaw, cfg::setCleanEnd);
-        if (cfg.getCleanEndRaw()) {
+        if (cfg.getCleanEndRaw() || isSearchScan()) {
             toggle(widgets, contentX + 12, contentWidth - 12, y, cfg, requestRebuild,
                     "F3/M3 Keep Guardians", cfg::isCleanEndKeepGuardians, cfg::setCleanEndKeepGuardians);
         }
@@ -119,7 +119,7 @@ public class ObjectHiderTab extends BaseTab {
                 "Grounded Arrows", cfg::getHideGroundedArrowsRaw, cfg::setHideGroundedArrows);
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Death Animations", cfg::getHideDeathAnimationsRaw, cfg::setHideDeathAnimations);
-        if (cfg.getHideDeathAnimationsRaw()) {
+        if (cfg.getHideDeathAnimationsRaw() || isSearchScan()) {
             toggle(widgets, contentX + 12, contentWidth - 12, y, cfg, requestRebuild,
                     "Hide Dead Nametags", cfg::isHideDeadNametags, cfg::setHideDeadNametags);
         }

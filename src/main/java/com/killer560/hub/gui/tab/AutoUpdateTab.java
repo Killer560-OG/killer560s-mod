@@ -38,7 +38,7 @@ public class AutoUpdateTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
-        if (ac.isEnabled()) {
+        if (ac.isEnabled() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(channelText(), (btn, dir) -> {
                         AutoUpdateConfig cfg = AutoUpdateConfig.getInstance();
                         cfg.setChannel(AutoUpdateConfig.stepChannel(cfg.getChannel(), dir));

@@ -170,7 +170,7 @@ public final class SimHelp {
                 Line.text("Ender Pearl, Tactical Insertion, Dungeon Breaker, Bonzo's Staff"),
                 Line.text("Jerry-chine Gun, Spring Boots, Last Breath (hold to draw, let go to shoot)"),
                 Line.text("Items carry Hypixel's own ids, so routes and item nodes recorded there match"),
-                Line.text("Class: Mage with the left-click beam"),
+                Line.text("Classes (/class): Drop = ultimate, Ctrl+Drop = ability; Mage has the left-click beam"),
                 Line.text("Mobs have one health, so the beam kills what it hits")), false, List.of(ITEMS)));
         pages.add(new Page("Boss", List.of(
                 Line.text("Clear Blood: a portal opens in the Blood room; step in to start the F7 boss"),
@@ -197,8 +197,7 @@ public final class SimHelp {
                 Line.text("Finished runs: saved on the menu's Previous Runs page"),
                 Line.text("Settings and records are the mod's: they follow your profile and the same PC's other instances")), false, List.of(KEYS, SIDEBAR)));
         pages.add(new Page("Not Simulated Yet", List.of(
-                Line.text("Mage is the only class, with the left-click beam"),
-                Line.text("No sheep, no ultimate, no class abilities"),
+                Line.text("Class milestones and damage passives, Healing Aura, ghost abilities"),
                 Line.text("Trap rooms: not working yet"),
                 Line.text("Machine Gun Shortbow's Rapid Fire (left click): not modeled"),
                 Line.text("Last Breath's Defense reduction: nothing in the sim has Defense"),

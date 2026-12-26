@@ -65,7 +65,7 @@ public class TerminalAuraTab extends BaseTab {
                 null, contentX, y, contentWidth, ROW));
         y += ROW + GAP;
 
-        if (cfg.isLeapDelayEnabled()) {
+        if (cfg.isLeapDelayEnabled() || isSearchScan()) {
             widgets.add(valueSlider(contentX, y, halfW, "Leap Delay Time", " s", 0.1, 5.0, 0.1, 1,
                     cfg::getLeapDelaySeconds, v -> cfg.setLeapDelaySeconds(Math.round(v * 10) / 10.0), cfg::save));
             y += ROW + GAP;

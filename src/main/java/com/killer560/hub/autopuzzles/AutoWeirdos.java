@@ -751,7 +751,7 @@ final class AutoWeirdos {
             AutoPuzzleUtil.aimBodyAt(player, chest, CAMERA);
             return;
         }
-        if (!AutoPuzzleUtil.gateWorldClick(client, chest)) {
+        if (!AutoPuzzleUtil.gateWorldClick(client, chest, AutoPuzzleUtil.freshClick())) {
             return;
         }
         actedPos = chest;

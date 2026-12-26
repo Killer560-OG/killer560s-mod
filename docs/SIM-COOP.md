@@ -226,8 +226,7 @@ picture changed or a guest has not had it. Painted every 10 client ticks while g
 started (Hypixel hands the map over at the start). Its calibration assumes the F5-F7 corner; E-F4 floors read 6x6
 as well in the sim, but a guest whose floor reads E-F4 would use the corner for that floor.
 
-Class text: the sim has one class (Mage, `SimClass`), so every tab row reading "Mage L" is right for a guest too; there is no per-player
-pick to read (1109-coopfloor-fake asserts the guest's row). The Ice Path fish is put back when ANY real player is within 24 blocks of its
+Class text: each player's tab row reads their own `SimClasses` pick (a guest's arrives in `sim_class`). The Ice Path fish is put back when ANY real player is within 24 blocks of its
 cell, read on the server (`SimCoop.playerNear`), not the host's position (1109-coopfloor-ice: host 60 blocks away, guest on the cell, fish
 removed, a new one appears). Blaze and Water Board have no guest test (their puzzle code answers any player; only Tic Tac Toe, doors,
 essences, room clears, deaths and the Ice Path respawn do).

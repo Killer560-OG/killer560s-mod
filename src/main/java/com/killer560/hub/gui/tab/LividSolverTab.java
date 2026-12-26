@@ -42,7 +42,7 @@ public class LividSolverTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 24;
 
-        if (cfg.isShowTimer()) {
+        if (cfg.isShowTimer() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(timerUnitText(cfg), (btn, dir) -> {
                         cfg.setTimerSeconds(!cfg.isTimerSeconds());
                         cfg.save();

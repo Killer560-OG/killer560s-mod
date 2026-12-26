@@ -169,7 +169,8 @@ public final class ActionGate {
         SIMON_SAYS(Kind.WORLD),
         /** Auto Puzzles / the boulder + water solvers clicking in the world. */
         PUZZLE_WORLD(Kind.WORLD),
-        /** Auto Quiz's button press (quiz-1tick-1130): waives the teleport settle like Secret Aura. It re-picks its button from this
+        /** Auto Quiz's button press, and right after a landing the puzzle clicks that re-read their target every tick
+         *  ({@code AutoPuzzleUtil.freshClick}): waives the teleport settle like Secret Aura. It re-picks its button from this
          *  tick's eye, so nothing is stale after a landing; the quiet tick after a server position stays (a use beside the accept is
          *  RotationPlace). The settle held the press 6 ticks after every warp into the room. */
         QUIZ_PRESS(Kind.WORLD),
@@ -623,6 +624,10 @@ public final class ActionGate {
         selfTeleportUntilTick = tick + Math.max(0, ticks);
     }
 
+    /** True while the teleport settle holds {@code actor}: he landed from a jump it did not cause itself. */
+    public static boolean teleportSettles(Actor actor) {
+        return tick < teleportSettleUntilTick && !(actor == selfTeleportActor && tick <= selfTeleportUntilTick);
+    }
 
     /**
      * An Interactive Map trip is over, so the jump it ended with is one the puzzle autos expected, whoever asked for the

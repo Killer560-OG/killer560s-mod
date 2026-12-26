@@ -59,7 +59,7 @@ public class InventoryThemeTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        if (cfg.isCustom()) {
+        if (cfg.isCustom() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(Component.literal("Customize"), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new InventoryCustomizeScreen(McCompat.screen(client)));
@@ -81,7 +81,7 @@ public class InventoryThemeTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
 
-        if (cfg.isThemeHotbar()) {
+        if (cfg.isThemeHotbar() || isSearchScan()) {
             double scaleNorm = (cfg.getHotbarScale() - InventoryThemeConfig.MIN_HOTBAR_SCALE)
                     / (InventoryThemeConfig.MAX_HOTBAR_SCALE - InventoryThemeConfig.MIN_HOTBAR_SCALE);
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 20, hotbarScaleText(cfg), scaleNorm) {

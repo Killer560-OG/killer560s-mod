@@ -1006,6 +1006,7 @@ public final class SimBuilder {
                 }
             }
             if (!party) return;
+            SimTeammates.reset(); // re-placed round him where he lands
             // Every other player (co-op guests) lands on the same spot, facing as he does.
             for (ServerPlayer other : java.util.List.copyOf(level.getServer().getPlayerList().getPlayers())) {
                 if (other.getUUID().equals(uuid)) continue;
@@ -1333,6 +1334,11 @@ public final class SimBuilder {
         SimSecrets.PLACED_CHESTS.clear();
         SimSecrets.resetAudit();
         SimPrince.reset();
+        // Cooldowns, pending class and item effects and the blood camp belong to the old floor, same code or not.
+        SimMasks.reset();
+        SimAbilities.reset();
+        SimClassAbilities.reset();
+        SimBloodCamp.reset(level);
         // Out of the way before any block is written.
         holdPlayer(Minecraft.getInstance(), level);
         // Clear only what the last build wrote (a whole-grid sweep is four million reads that load chunks); the

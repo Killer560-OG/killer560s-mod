@@ -53,7 +53,7 @@ public class CroesusTab extends BaseTab {
                     cfg::save, requestRebuild, contentX + half + GAP, y, half, 18));
             y += 20;
             y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.CROESUS_CHEST, contentX, y, contentWidth);
-            if (cfg.isHighlightFreeChest() || cfg.isHighlightKeyChest()) {
+            if (cfg.isHighlightFreeChest() || cfg.isHighlightKeyChest() || isSearchScan()) {
                 widgets.add(colorButton("Free Chest Color", cfg.getChestFreeColor(),
                         CroesusConfig.DEFAULT_CHEST_FREE_COLOR, rgb -> cfg.setChestFreeColor(rgb), contentX, y, half));
                 widgets.add(colorButton("Key Chest Color", cfg.getChestKeyColor(),
@@ -61,7 +61,7 @@ public class CroesusTab extends BaseTab {
                         contentX + half + GAP, y, half));
                 y += 20;
             }
-            if (cfg.isHighlightRuns()) {
+            if (cfg.isHighlightRuns() || isSearchScan()) {
                 widgets.add(colorButton("Unclaimed Run Color", cfg.getRunUnclaimedColor(),
                         CroesusConfig.DEFAULT_RUN_UNCLAIMED_COLOR, rgb -> cfg.setRunUnclaimedColor(rgb), contentX, y, half));
                 widgets.add(colorButton("Needs Key Color", cfg.getRunKeyColor(),
@@ -91,7 +91,7 @@ public class CroesusTab extends BaseTab {
         // ---- Reroll Protection, Kismet Count, Croesus Chests HUD: each only drops his own click or shows a number, so legit ----
         widgets.add(onOffButton("Reroll Protection", cfg::isRerollProtectionRaw, cfg::setRerollProtection, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
-        if (cfg.isRerollProtectionRaw()) {
+        if (cfg.isRerollProtectionRaw() || isSearchScan()) {
             widgets.add(new com.killer560.hub.gui.ThemedSliderButton(contentX, y, contentWidth, 18, protectAboveText(),
                     cfg.getRerollProtectAboveK() / (double) CroesusConfig.MAX_MIN_PROFIT_K) {
                 @Override
@@ -115,7 +115,7 @@ public class CroesusTab extends BaseTab {
         y += 20;
         widgets.add(onOffButton("Croesus Chests HUD", cfg::isChestCountHudRaw, cfg::setChestCountHud, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
-        if (cfg.isChestCountHudRaw()) {
+        if (cfg.isChestCountHudRaw() || isSearchScan()) {
             widgets.add(new com.killer560.hub.gui.ThemedSliderButton(contentX, y, contentWidth, 18, warnAtText(),
                     (cfg.getChestWarnAt() - 1) / (double) (CroesusConfig.MAX_CHEST_WARN_AT - 1)) {
                 @Override
@@ -145,7 +145,7 @@ public class CroesusTab extends BaseTab {
         widgets.add(onOffButton("Croesus Profit Logger", cfg::isLoggerEnabled, cfg::setLoggerEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 22;
-        if (cfg.isLoggerEnabled()) {
+        if (cfg.isLoggerEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Chat Summary", cfg::isLoggerChatSummary, cfg::setLoggerChatSummary, cfg::save,
                     null, contentX, y, half, 18));
             widgets.add(SettingsButtonWidget.builder(Component.literal("Open Profit Tracker"), btn -> {

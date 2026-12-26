@@ -50,7 +50,7 @@ public class SecretAuraTab extends BaseTab {
 
         header(w, contentX, y, contentWidth, "Secret Aura (dungeons)");
         toggle(w, contentX, y, "Secret Aura", cfg::isSecretAuraEnabled, cfg::setSecretAuraEnabled, requestRebuild);
-        if (cfg.isSecretAuraEnabled()) {
+        if (cfg.isSecretAuraEnabled() || isSearchScan()) {
             toggle(w, contentX, y, "Chests", cfg::isAuraChests, cfg::setAuraChests, null);
             toggle(w, contentX, y, "Wither Essence", cfg::isAuraEssence, cfg::setAuraEssence, null);
             toggle(w, contentX, y, "Redstone Key", cfg::isAuraRedstoneKey, cfg::setAuraRedstoneKey, null);
@@ -83,7 +83,7 @@ public class SecretAuraTab extends BaseTab {
         // Levers. In Rooms is Secret Aura's own (shown only while it is on). In Boss works with Secret Aura off; with it on the aura also
         // clicks the other F7 P3 levers.
         header(w, contentX, y, contentWidth, "Levers");
-        if (cfg.isSecretAuraEnabled()) {
+        if (cfg.isSecretAuraEnabled() || isSearchScan()) {
             toggle(w, contentX, y, "In Rooms", cfg::isAuraLevers, cfg::setAuraLevers, null);
         }
         toggle(w, contentX, y, "In Boss", cfg::isAuraBossLevers, cfg::setAuraBossLevers, requestRebuild);
@@ -95,7 +95,7 @@ public class SecretAuraTab extends BaseTab {
         Runnable saveLever = lever::save;
         header(w, contentX, y, contentWidth, "Section Levers");
         toggle(w, contentX, y, "P3 Levers", lever::isSectionLeversRaw, lever::setSectionLevers, requestRebuild, saveLever);
-        if (lever.isSectionLeversRaw()) {
+        if (lever.isSectionLeversRaw() || isSearchScan()) {
             toggle(w, contentX, y, "S2 Levers Early", lever::isSectionLeversEarlyRaw, lever::setSectionLeversEarly, null, saveLever);
         }
 
@@ -133,7 +133,7 @@ public class SecretAuraTab extends BaseTab {
                 v -> t.setCooldownMs(denorm50(v, SecretTriggerbotConfig.MAX_COOLDOWN_MS)), t::save);
         y[0] += 24;
         toggle(w, x, y, "Swap To Slot", t::isSwapEnabled, t::setSwapEnabled, rebuild, t::save);
-        if (t.isSwapEnabled()) {
+        if (t.isSwapEnabled() || isSearchScan()) {
             slider(w, x, y[0], half, () -> "Swap Slot: " + t.getSwapSlot(), (t.getSwapSlot() - 1) / 8.0,
                     v -> t.setSwapSlot(1 + (int) Math.round(v * 8)), t::save);
             w.add(onOffButton("Swap Back", t::isSwapBack, t::setSwapBack, t::save, null, x + half + 8, y[0], half, 20));

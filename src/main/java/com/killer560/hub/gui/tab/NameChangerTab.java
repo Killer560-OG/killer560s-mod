@@ -132,7 +132,7 @@ public class NameChangerTab extends BaseTab {
             int fadeToggleW = cfg.isOwnColorFadeEnabled() ? Math.min(100, (contentWidth - gap) / 2) : contentWidth;
             widgets.add(onOffButton("Fade Color", cfg::isOwnColorFadeEnabled, cfg::setOwnColorFadeEnabled, cfg::save,
                     requestRebuild, contentX, y, fadeToggleW, 18));
-            if (cfg.isOwnColorFadeEnabled()) {
+            if (cfg.isOwnColorFadeEnabled() || isSearchScan()) {
                 widgets.add(colorButton(contentX + fadeToggleW + gap, y, contentWidth - fadeToggleW - gap,
                         "Fade To Color", cfg.getOwnColorFadeTo(), argb -> {
                             cfg.setOwnColorFadeTo(argb);
@@ -143,7 +143,7 @@ public class NameChangerTab extends BaseTab {
             y += 24;
 
             // Name Animation: only for a name with a fade or letter colors; shared by Share if Supporter (NameAnimation).
-            if (cfg.isOwnColorFadeEnabled() || cfg.hasOwnCharColors()) {
+            if (cfg.isOwnColorFadeEnabled() || cfg.hasOwnCharColors() || isSearchScan()) {
                 int animW = (contentWidth - gap) / 2;
                 widgets.add(SettingsButtonWidget.cycling(animationText(cfg), (btn, dir) -> {
                             cfg.setOwnAnimation(SettingsButtonWidget.step(cfg.getOwnAnimation(), dir));

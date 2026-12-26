@@ -176,7 +176,7 @@ public class MobEspTab extends BaseTab {
         widgets.add(onOffButton("Tracer", cfg::getWitherTracerRaw, cfg::setWitherTracer, cfg::save,
                 requestRebuild, contentX, y, colW, 18));
         }
-        if (witherOn && cfg.getWitherTracerRaw()) {
+        if (witherOn && (cfg.getWitherTracerRaw() || isSearchScan())) {
             float minT = MobEspConfig.MIN_LINE_WIDTH;
             float maxT = MobEspConfig.MAX_LINE_WIDTH;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, tracerThicknessText(cfg),

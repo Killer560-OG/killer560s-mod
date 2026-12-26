@@ -22,7 +22,7 @@ final class BloodRushSplitsRows {
         widgets.add(BaseTab.onOffButton("Blood Rush Splits", cfg::isEnabled, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, 220, 18));
         y += 22;
-        if (cfg.isEnabled()) {
+        if (cfg.isEnabled() || BaseTab.isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(styleLabel(cfg), (btn, dir) -> {
                         BloodRushSplitsConfig.Style[] all = BloodRushSplitsConfig.Style.values();
                         int i = Math.floorMod(cfg.getStyle().ordinal() + (dir < 0 ? -1 : 1), all.length);

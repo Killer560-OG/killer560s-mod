@@ -49,7 +49,7 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
-        if (cfg.isInteractiveMapEnabledRaw()) {
+        if (cfg.isInteractiveMapEnabledRaw() || isSearchScan()) {
             // The room-labels option sits at the top, next to the Open Key.
             widgets.add(keyButton("Open Key", KeyTarget.OPEN, cfg.getOpenKeyCode(), contentX, y, colW));
             // The SAME setting as the Dungeon Map tab's Room Labels: changing it here changes the HUD map, and the other way round.

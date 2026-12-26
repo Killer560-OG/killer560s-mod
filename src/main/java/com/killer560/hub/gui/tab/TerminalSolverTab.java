@@ -143,7 +143,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
             y += 24;
 
             // Send coords on open Melody (took over from the Posmsg "Mel" preset); shown only while Melody detection is on, since that fires it.
-            if (TerminalSolverConfig.getInstance().isMelodyEnabled()) {
+            if (TerminalSolverConfig.getInstance().isMelodyEnabled() || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.builder(melodySendCoordsText(), btn -> {
                             TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
                             cfg.setMelodySendCoordsOnOpen(!cfg.isMelodySendCoordsOnOpen());
@@ -159,7 +159,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                             requestRebuild.run();
                         }).bounds(contentX, y, 220, 20).build());
                 y += 24;
-                if (TerminalSolverConfig.getInstance().isMelodySendProgress()) {
+                if (TerminalSolverConfig.getInstance().isMelodySendProgress() || isSearchScan()) {
                     y = boxLabelAbove(widgets, "Melody Message", contentX, y, 220);
                     com.killer560.hub.gui.CommitEditBox msg = new com.killer560.hub.gui.CommitEditBox(net.minecraft.client.Minecraft.getInstance().font, contentX, y, 220, 20,
                             Component.literal("Melody Message"));
@@ -250,7 +250,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
-        if (TerminalSolverConfig.getInstance().isHoldToClickEnabledRaw()) {
+        if (TerminalSolverConfig.getInstance().isHoldToClickEnabledRaw() || isSearchScan()) {
             int half = (contentWidth - gap) / 2;
             widgets.add(holdSlider(contentX, y, half, TerminalSolverConfig.MIN_HOLD_FIRST_DELAY_MS, TerminalSolverConfig.MAX_HOLD_FIRST_DELAY_MS,
                     () -> TerminalSolverConfig.getInstance().getHoldToClickFirstDelayMs(),
@@ -267,7 +267,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 cfg::save, requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        if (cfg.isProtectionEnabledRaw()) {
+        if (cfg.isProtectionEnabledRaw() || isSearchScan()) {
             int span = TerminalQolConfig.MAX_PROTECTION_MS - TerminalQolConfig.MIN_PROTECTION_MS;
             widgets.add(new ThemedSliderButton(contentX, y, col2W, 18, thresholdText(cfg),
                     (cfg.getProtectionThresholdMs() - TerminalQolConfig.MIN_PROTECTION_MS) / (double) span) {
@@ -292,7 +292,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        if (cfg.isDropKeyEnabledRaw()) {
+        if (cfg.isDropKeyEnabledRaw() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(dropKeyText(cfg), btn -> {
                         capturingDropKey = true;
                         btn.setMessage(Component.literal("Press a key or button..."));
@@ -341,7 +341,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 cfg::save, requestRebuild, contentX, y, contentWidth, 20));
         y += 22;
 
-        if (cfg.isHideCompletionTitlesRaw() || cfg.isHideCompletionChatRaw()) {
+        if (cfg.isHideCompletionTitlesRaw() || cfg.isHideCompletionChatRaw() || isSearchScan()) {
             widgets.add(onOffButton("Only Hide Others'", cfg::isHideCompletionOnlyOthers,
                     cfg::setHideCompletionOnlyOthers, cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;
@@ -351,7 +351,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Terminal Sounds", cfg::isTerminalSoundsRaw, cfg::setTerminalSounds, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
-        if (cfg.isTerminalSoundsRaw()) {
+        if (cfg.isTerminalSoundsRaw() || isSearchScan()) {
             widgets.add(soundCycler("Click Sound", cfg::getClickSound, cfg::setClickSound, cfg, contentX, y, col2W, requestRebuild));
             widgets.add(soundCycler("Complete Sound", cfg::getCompleteSound, cfg::setCompleteSound, cfg, col2bX, y, col2W, requestRebuild));
             y += 22;

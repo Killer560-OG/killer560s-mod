@@ -175,7 +175,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         y[0] += 24;
         // HUD of the room's route progress and the rooms Auto Clear, Auto Secret and Autopilot plan next.
         toggleCell(w, contentX, y[0], half, "Progress HUD", cfg::isProgressHud, cfg::setProgressHud, requestRebuild);
-        if (cfg.isProgressHud()) {
+        if (cfg.isProgressHud() || isSearchScan()) {
             int roomSpan = AutoRoutesConfig.MAX_PROGRESS_ROOMS - AutoRoutesConfig.MIN_PROGRESS_ROOMS;
             slider(w, contentX + half + GAP, y[0], right,
                     () -> "Progress Rooms: " + cfg.getProgressHudRooms(),

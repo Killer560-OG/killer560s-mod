@@ -199,9 +199,10 @@ public final class FriendsListConfig {
     }
 
     /**
-     * Replaces the whole mirrored list with what {@link FriendsListSync} just parsed off {@code /fl}: a full replace,
-     * never a merge, so it cannot drift from Hypixel. {@link Friend#note} and {@link Friend#firstSeenAtMs} survive by
-     * name match; the caller sets {@link Friend#uuid} and {@link Friend#onlineHint} on the returned objects.
+     * Replaces the whole mirrored list with what {@link FriendsListSync} just parsed off {@code /fl}: a full replace
+     * so it cannot drift from Hypixel, except that a truncated sync keeps the friends it never reached.
+     * {@link Friend#note} and {@link Friend#firstSeenAtMs} survive by name match; the caller sets {@link Friend#uuid}
+     * and {@link Friend#onlineHint} on the returned objects.
      *
      * @param namesInOrder Hypixel's listing order for this sync.
      * @param truncated    see {@link #lastSyncTruncated}.
@@ -223,6 +224,9 @@ public final class FriendsListConfig {
             }
             next.put(key, f);
             out.add(f);
+        }
+        if (truncated) {
+            friends.forEach(next::putIfAbsent); // unread friends (and their notes) are not gone
         }
         friends.clear();
         friends.putAll(next);

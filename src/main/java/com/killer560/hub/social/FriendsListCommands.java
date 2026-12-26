@@ -64,9 +64,8 @@ public final class FriendsListCommands {
                 return removeByName(name);
             }
             default -> {
-                ModChat.send("Friends List", ModChat.bad("Unknown option \"" + sub + "\". "),
-                        ModChat.text("Use /fl, /fl add <name>, /fl remove <name>."));
-                return 0;
+                // accept, best, list and the rest are Hypixel's; below the client dispatcher or "fl" loops back here
+                return com.killer560.hub.util.ServerCommands.toServer("fl " + trimmed) ? 1 : 0;
             }
         }
     }

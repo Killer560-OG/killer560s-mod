@@ -45,7 +45,11 @@
      "New Lag Cost card in Dungeons (off by default): one chat line at the end of a run with the time lag cost you, split into the server, your own game freezing, and your connection.",
      "Long sessions: three small lists that only ever grew (Auto Kick's sent kicks, the Party Finder join links shown, player head lookups) are now capped",
      "Testkit and lesson notes only: the Auto Routes empty-hand chest cases expect the window to be closed again, and each case forgets learned secret counts.",
-     "Storage Overlay and Storage Search now update when an item is swapped for another of the same type and count, and the Inventory Sorter bind editor no longer draws armor-slot binds on hotbar squares."
+     "Storage Overlay and Storage Search now update when an item is swapped for another of the same type and count, and the Inventory Sorter bind editor no longer draws armor-slot binds on hotbar squares.",
+     "Dungeon sim: rebuilding a floor in the same world now clears mask, ability and leap cooldowns, a pending Tactical Insertion and the Watcher's blood camp, and Sim Teammates move to the new floor.",
+     "Menu search now finds the settings under a feature that is switched off.",
+     "A friends sync that stops part-way no longer deletes the friends it had not reached, and /fl accept and other subcommands reach Hypixel again with the custom Friends List on.",
+     "Auto Tic Tac Toe, Auto Three Weirdos and Auto Teleport Maze's finishing chest click about 4 ticks sooner after a landing they did not cause themselves (an Auto Clear warp into the room, a leap, the maze's last pad): they wait the one tick after the server moved you instead of the full 6-tick teleport settle, as Auto Quiz already does."
     ]
    }
   ]

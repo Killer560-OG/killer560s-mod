@@ -487,7 +487,7 @@ public final class SimBloodCamp {
         forcedZ = cz;
     }
 
-    private static void reset(ServerLevel level) {
+    static void reset(ServerLevel level) {
         for (Trip t : TRIPS) {
             if (!t.skull.isRemoved()) t.skull.discard();
             if (t.mob != null && !t.mob.isRemoved()) t.mob.discard();

@@ -919,7 +919,16 @@ public final class AutoPuzzleUtil {
         return gateWorldClick(client, pos, ActionGate.Actor.PUZZLE_WORLD);
     }
 
-    /** As above for an actor of its own (Auto Quiz's {@code QUIZ_PRESS}). */
+    /**
+     * The actor for a click whose target its auto reads again every tick: a landing leaves nothing stale, so where the gate's teleport
+     * settle would hold PUZZLE_WORLD it goes as QUIZ_PRESS, which waits only the one quiet tick after the server moved him (a click
+     * beside the accept is lost or draws RotationPlace). Any other tick stays PUZZLE_WORLD: a change of actor can cost a tick's yield.
+     */
+    static ActionGate.Actor freshClick() {
+        return ActionGate.teleportSettles(ActionGate.Actor.PUZZLE_WORLD) ? ActionGate.Actor.QUIZ_PRESS : ActionGate.Actor.PUZZLE_WORLD;
+    }
+
+    /** As above for an actor of its own (Auto Quiz's {@code QUIZ_PRESS}, {@link #freshClick}). */
     public static boolean gateWorldClick(Minecraft client, BlockPos pos, ActionGate.Actor actor) {
         if (!gateWorldClick(actor)) {
             return false;
@@ -1098,7 +1107,7 @@ public final class AutoPuzzleUtil {
     /** The same for an entity (a Three Weirdos NPC): an interact the reported look misses draws GrimAC Hitboxes.
      *  The turn tick is the exception: Auto Three Weirdos turns the body onto the next weirdo ahead of its talk. */
     public static boolean gateWorldClick(Minecraft client, net.minecraft.world.entity.Entity entity) {
-        if (!gateWorldClick()) {
+        if (!gateWorldClick(freshClick())) {
             return false;
         }
         Vec3 eye = client.player.getEyePosition();

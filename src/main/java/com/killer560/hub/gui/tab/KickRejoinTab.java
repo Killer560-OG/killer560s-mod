@@ -42,7 +42,7 @@ public class KickRejoinTab extends BaseTab {
         widgets.add(onOffButton("Kick Party Message", cfg::isPartyMessage, cfg::setPartyMessage, cfg::save,
                 requestRebuild, contentX, y, contentWidth, ROW));
         y += 20;
-        if (cfg.isPartyMessage()) {
+        if (cfg.isPartyMessage() || isSearchScan()) {
             y = boxLabelAbove(widgets, "Kick Party Message Text", contentX, y, contentWidth);
             CommitEditBox text = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
                     Component.literal("Kick Party Message Text"));

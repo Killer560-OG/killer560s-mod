@@ -42,7 +42,7 @@ public class BloodCampTab extends BaseTab {
                 requestRebuild, col2bX, y, col2W, 18));
         y += 22;
 
-        if (cfg.getKillPopupRaw()) {
+        if (cfg.getKillPopupRaw() || isSearchScan()) {
             double leadNorm = cfg.getKillPopupLeadTicks() / (double) BloodCampConfig.MAX_KILL_POPUP_LEAD_TICKS;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
                     Component.literal("Kill Popup Lead: " + cfg.getKillPopupLeadTicks() + " ticks"), leadNorm) {
@@ -60,7 +60,7 @@ public class BloodCampTab extends BaseTab {
             y += 22;
         }
 
-        if (cfg.getShowOverlayRaw()) {
+        if (cfg.getShowOverlayRaw() || isSearchScan()) {
             float minScale = BloodCampConfig.MIN_TIMER_TEXT_SCALE;
             float maxScale = BloodCampConfig.MAX_TIMER_TEXT_SCALE;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, timerScaleText(cfg),
@@ -97,7 +97,7 @@ public class BloodCampTab extends BaseTab {
                     requestRebuild, contentX, y, contentWidth, 18));
             y += 22;
 
-            if (cfg.getSpawnLineRaw()) {
+            if (cfg.getSpawnLineRaw() || isSearchScan()) {
                 float minW = BloodCampConfig.MIN_SPAWN_LINE_WIDTH;
                 float maxW = BloodCampConfig.MAX_SPAWN_LINE_WIDTH;
                 widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, spawnLineWidthText(cfg),
@@ -133,7 +133,7 @@ public class BloodCampTab extends BaseTab {
         widgets.add(onOffButton("Party Message", cfg::isPartyMessage, cfg::setPartyMessage, cfg::save,
                 requestRebuild, col2aX, y, col2W, 18));
         y += 22;
-        if (cfg.isPartyMessage()) {
+        if (cfg.isPartyMessage() || isSearchScan()) {
             widgets.add(onOffButton("Send For Any Class", cfg::isPartyMessageAnyClass, cfg::setPartyMessageAnyClass, cfg::save,
                     null, col2aX, y, col2W, 18));
             widgets.add(onOffButton("Include Camp Lag", cfg::isPartyMessageLag, cfg::setPartyMessageLag, cfg::save,
@@ -148,7 +148,7 @@ public class BloodCampTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isKillSound()) {
+        if (cfg.isKillSound() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(killSoundText(cfg), (btn, dir) -> {
                         cfg.setKillSoundId(nextSound(dir, cfg.getKillSoundId()));
                         cfg.save();

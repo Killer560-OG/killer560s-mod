@@ -41,7 +41,7 @@ public class AutoTerminalTab extends BaseTab {
         y += 26;
 
         // Hover Terminals below must stay reachable with Auto Terminals off, so no early return on this toggle.
-        if (TerminalSolverConfig.getInstance().isAutoTerminalsEnabled()) {
+        if (TerminalSolverConfig.getInstance().isAutoTerminalsEnabled() || isSearchScan()) {
             // Stream Safe: ON clicks through a drawn human cursor, timed by it; OFF uses the Min/Max delays with no cursor
             // drawn, and the real one can be hidden.
             boolean streamSafe = TerminalSolverConfig.getInstance().isAutoStreamSafe();
@@ -202,7 +202,7 @@ public class AutoTerminalTab extends BaseTab {
                     null, contentX, y, 220, 20));
             y += 26;
 
-            if (TerminalSolverConfig.getInstance().isAutoMelodyEnabled()) {
+            if (TerminalSolverConfig.getInstance().isAutoMelodyEnabled() || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.cycling(melodySkipModeText(), (btn, dir) -> {
                             TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
                             cfg.setMelodySkipMode(cfg.getMelodySkipMode() == TerminalSolverConfig.MelodySkipMode.EDGES
@@ -250,7 +250,7 @@ public class AutoTerminalTab extends BaseTab {
                 requestRebuild, contentX, y, 220, 20));
         y += 26;
 
-        if (TerminalSolverConfig.getInstance().isHoverTerminalsEnabledRaw()) {
+        if (TerminalSolverConfig.getInstance().isHoverTerminalsEnabledRaw() || isSearchScan()) {
             y = buildHoverRows(widgets, contentX, y);
         }
         y += 8;

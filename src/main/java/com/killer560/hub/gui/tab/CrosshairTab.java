@@ -129,7 +129,7 @@ public class CrosshairTab extends BaseTab {
         toggle(w, sx, y[0], half, "Chroma", cfg::isChroma, cfg::setChroma, cfg, requestRebuild);
         toggle(w, sx + half + COL_GAP, y[0], half, "Invert Blend", cfg::isInvertBlend, cfg::setInvertBlend, cfg, null);
         y[0] += STEP;
-        if (cfg.isChroma()) {
+        if (cfg.isChroma() || isSearchScan()) {
             slider(w, sx, y, sw, "Chroma Speed", "x", CustomCrosshairConfig.MIN_CHROMA, CustomCrosshairConfig.MAX_CHROMA,
                     0.1f, cfg::getChromaSpeed, cfg::setChromaSpeed, cfg);
         }
@@ -146,7 +146,7 @@ public class CrosshairTab extends BaseTab {
         header(w, sx, y, sw, "Outline");
         toggle(w, sx, y[0], sw, "Outline", cfg::isOutline, cfg::setOutline, cfg, requestRebuild);
         y[0] += STEP;
-        if (cfg.isOutline()) {
+        if (cfg.isOutline() || isSearchScan()) {
             slider(w, sx, y, sw, "Outline Thickness", "", CustomCrosshairConfig.MIN_OUTLINE,
                     CustomCrosshairConfig.MAX_OUTLINE, 0.5f, cfg::getOutlineThickness, cfg::setOutlineThickness, cfg);
             color(w, sx, y[0], sw, "Outline Color", cfg::getOutlineColor, cfg::setOutlineColor, 0xFF000000, cfg);
@@ -168,7 +168,7 @@ public class CrosshairTab extends BaseTab {
         }
         toggle(w, sx, y[0], sw, "Recoil On Attack", cfg::isRecoil, cfg::setRecoil, cfg, requestRebuild);
         y[0] += STEP;
-        if (cfg.isRecoil()) {
+        if (cfg.isRecoil() || isSearchScan()) {
             slider(w, sx, y, sw, "Recoil Amount", "", CustomCrosshairConfig.MIN_SPREAD,
                     CustomCrosshairConfig.MAX_SPREAD, 0.5f, cfg::getRecoilAmount, cfg::setRecoilAmount, cfg);
         }

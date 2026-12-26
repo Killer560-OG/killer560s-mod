@@ -51,7 +51,7 @@ public class AutoPuzzlesTab extends BaseTab {
                 requestRebuild);
         y = toggle(widgets, contentX, y, contentWidth, "Auto Quiz", cfg.isAutoQuizEnabled(),
                 () -> cfg.setAutoQuizEnabled(!cfg.isAutoQuizEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoQuizEnabled()) {
+        if (cfg.isAutoQuizEnabled() || isSearchScan()) {
             widgets.add(delaySlider(contentX, y, contentWidth, "Quiz Click Delay", cfg.getQuizDelayMs(), ms -> {
                 cfg.setQuizDelayMs(ms);
                 ThemedSliderButton.saveOnRelease(() -> cfg.save());
@@ -60,7 +60,7 @@ public class AutoPuzzlesTab extends BaseTab {
         }
         y = toggle(widgets, contentX, y, contentWidth, "Auto Three Weirdos", cfg.isAutoWeirdosEnabled(),
                 () -> cfg.setAutoWeirdosEnabled(!cfg.isAutoWeirdosEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoWeirdosEnabled()) {
+        if (cfg.isAutoWeirdosEnabled() || isSearchScan()) {
             widgets.add(delaySlider(contentX, y, contentWidth, "Chest Open Delay", cfg.getWeirdosDelayMs(), ms -> {
                 cfg.setWeirdosDelayMs(ms);
                 ThemedSliderButton.saveOnRelease(() -> cfg.save());
@@ -75,14 +75,14 @@ public class AutoPuzzlesTab extends BaseTab {
         y = header(widgets, contentX, y, contentWidth, "Bow Puzzles");
         y = toggle(widgets, contentX, y, contentWidth, "Auto Blaze", cfg.isAutoBlazeEnabled(),
                 () -> cfg.setAutoBlazeEnabled(!cfg.isAutoBlazeEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoBlazeEnabled()) {
+        if (cfg.isAutoBlazeEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Auto Secret", cfg::getAutoBlazeSecretEnabledRaw, cfg::setAutoBlazeSecretEnabled,
                     cfg::save, null, contentX, y, contentWidth, 20));
             y += ROW_STEP;
         }
         y = toggle(widgets, contentX, y, contentWidth, "Auto Creeper Beams", cfg.isAutoBeamsEnabled(),
                 () -> cfg.setAutoBeamsEnabled(!cfg.isAutoBeamsEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoBeamsEnabled()) {
+        if (cfg.isAutoBeamsEnabled() || isSearchScan()) {
             // Shoot (the original) or Melee (to-do item 29, 2026-10-18): left click forward, right click back.
             widgets.add(SettingsButtonWidget.cycleEnum(() -> beamsModeText(cfg), cfg::getAutoBeamsMode, cfg::setAutoBeamsMode, cfg::save).bounds(contentX, y, contentWidth, 20).build());
             y += ROW_STEP;
@@ -93,7 +93,7 @@ public class AutoPuzzlesTab extends BaseTab {
         y = header(widgets, contentX, y, contentWidth, "Click Puzzles");
         y = toggle(widgets, contentX, y, contentWidth, "Auto Boulder", cfg.isAutoBoulderEnabled(),
                 () -> cfg.setAutoBoulderEnabled(!cfg.isAutoBoulderEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoBoulderEnabled()) {
+        if (cfg.isAutoBoulderEnabled() || isSearchScan()) {
             widgets.add(delaySlider(contentX, y, contentWidth, "Boulder Chest Wait", cfg.getBoulderDelayMs(), ms -> {
                 cfg.setBoulderDelayMs(ms);
                 ThemedSliderButton.saveOnRelease(() -> cfg.save());
@@ -104,7 +104,7 @@ public class AutoPuzzlesTab extends BaseTab {
                 () -> cfg.setAutoWaterEnabled(!cfg.isAutoWaterEnabled()), cfg, requestRebuild);
         y = toggle(widgets, contentX, y, contentWidth, "Auto Tic Tac Toe", cfg.isAutoTicTacToeEnabled(),
                 () -> cfg.setAutoTicTacToeEnabled(!cfg.isAutoTicTacToeEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoTicTacToeEnabled()) {
+        if (cfg.isAutoTicTacToeEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Grab Secret", cfg::getTicTacToeAuraChestEnabledRaw,
                     cfg::setTicTacToeAuraChestEnabled, cfg::save, null, contentX, y, contentWidth, 20));
             y += ROW_STEP;
@@ -115,7 +115,7 @@ public class AutoPuzzlesTab extends BaseTab {
                 () -> cfg.setAutoTeleportMazeEnabled(!cfg.isAutoTeleportMazeEnabled()), cfg, requestRebuild);
         y = toggle(widgets, contentX, y, contentWidth, "Auto Ice Fill", cfg.isAutoIceFillEnabled(),
                 () -> cfg.setAutoIceFillEnabled(!cfg.isAutoIceFillEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoIceFillEnabled()) {
+        if (cfg.isAutoIceFillEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Adaptive Ice Fill", cfg::isIceFillAdaptive, cfg::setIceFillAdaptive, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 20));
             y += ROW_STEP;

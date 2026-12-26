@@ -46,7 +46,7 @@ public class LightsDeviceTab extends BaseTab {
 
         header(w, contentX, y, contentWidth, "Aura");
         toggle(w, contentX, y, "Lights Aura", cfg::isAuraEnabledRaw, cfg::setAuraEnabled, requestRebuild);
-        if (cfg.isAuraEnabledRaw()) {
+        if (cfg.isAuraEnabledRaw() || isSearchScan()) {
             toggle(w, contentX, y, "Pre-Flick Before S2", cfg::isPreFlick, cfg::setPreFlick, null);
             toggle(w, contentX, y, "Finish When S2 Opens", cfg::isFinish, cfg::setFinish, null);
             slider(w, contentX, y[0], BTN_W, () -> String.format(Locale.US, "Aura Range: %.1f", cfg.getRange()),
@@ -61,7 +61,7 @@ public class LightsDeviceTab extends BaseTab {
 
         header(w, contentX, y, contentWidth, "Triggerbot");
         toggle(w, contentX, y, "Lights Triggerbot", cfg::isTriggerEnabledRaw, cfg::setTriggerEnabled, requestRebuild);
-        if (cfg.isTriggerEnabledRaw()) {
+        if (cfg.isTriggerEnabledRaw() || isSearchScan()) {
             w.add(SettingsButtonWidget.cycling(delayText(cfg), (btn, dir) -> {
                 cfg.setTriggerDelayMs((int) SettingsButtonWidget.step(cfg.getTriggerDelayMs(), 50, 0,
                         LightsDeviceConfig.MAX_TRIGGER_DELAY_MS, dir));

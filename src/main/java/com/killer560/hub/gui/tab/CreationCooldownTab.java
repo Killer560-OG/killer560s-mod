@@ -32,7 +32,7 @@ public class CreationCooldownTab extends BaseTab {
         widgets.add(onOffButton("Creation Cooldown", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 26;
-        if (cfg.isEnabledRaw()) {
+        if (cfg.isEnabledRaw() || isSearchScan()) {
             widgets.add(onOffButton("Show On All Islands", cfg::isShowOnAllIslands, cfg::setShowOnAllIslands, cfg::save,
                     null, contentX, y, colW, 18));
             widgets.add(onOffButton("Only In Green Room", cfg::isOnlyInGreenRoom, cfg::setOnlyInGreenRoom, cfg::save,

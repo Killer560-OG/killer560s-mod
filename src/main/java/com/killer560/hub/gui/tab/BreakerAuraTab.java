@@ -204,7 +204,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
 
-        if (cfg.isBreakerAuraAutoSwap()) {
+        if (cfg.isBreakerAuraAutoSwap() || isSearchScan()) {
             widgets.add(new ThemedSliderButton(contentX, y, col2W, 18, swapDelayText(cfg),
                     (cfg.getBreakerAuraSwapDelayTicks() - 1) / 19.0) {
                 @Override
@@ -222,7 +222,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                     requestRebuild, col2bX, y, col2W, 18));
             y += 20;
 
-            if (cfg.isBreakerAuraSwapBack()) {
+            if (cfg.isBreakerAuraSwapBack() || isSearchScan()) {
                 widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, swapBackText(cfg),
                         (cfg.getBreakerAuraSwapBackIdleTicks() - 5) / 95.0) {
                     @Override

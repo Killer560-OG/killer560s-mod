@@ -86,7 +86,7 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isProtectItemEnabledRaw()) {
+        if (cfg.isProtectItemEnabledRaw() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(keyLabel("Protect Key", cfg.getProtectKey(), capturing == Capturing.PROTECT), btn -> {
                         capturing = Capturing.PROTECT;
                         btn.setMessage(Component.literal("Press any key..."));
@@ -102,7 +102,7 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
                     requestRebuild, col2, y, half, 18));
             y += 22;
 
-            if (cfg.isShowStar()) {
+            if (cfg.isShowStar() || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Star Color", cfg.getProtectedColor()), btn -> {
                             Minecraft client = Minecraft.getInstance();
                             McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Protected Item Star Color",
@@ -141,7 +141,7 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
                 cfg::setPreventHotbarDropEnabled, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isPreventHotbarDropEnabledRaw()) {
+        if (cfg.isPreventHotbarDropEnabledRaw() || isSearchScan()) {
             widgets.add(onOffButton("Block Every Drop", cfg::isBlockEveryHotbarDrop, cfg::setBlockEveryHotbarDrop,
                     cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;

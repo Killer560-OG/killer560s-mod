@@ -52,7 +52,7 @@ final class SpotifyF5Rows {
                     requestRebuild.run();   // the two color rows come and go
                 }).bounds(x, y, w, 20).build());
         y += 24;
-        if (tag().isCustomF5Colors()) {
+        if (tag().isCustomF5Colors() || BaseTab.isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("F5 Text Color", tag().getF5TextColor()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "F5 Text Color",

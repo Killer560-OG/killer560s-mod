@@ -104,7 +104,7 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Search Wardrobe & Pets", cfg::isSearchExtras, cfg::setSearchExtras, cfg::save,
                 requestRebuild, contentX, y, colW, 18));
 
-        if (cfg.isSearchExtras()) {
+        if (cfg.isSearchExtras() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(
                     Component.literal("Clear Menu Cache: §7" + StorageSearchExtraCache.getInstance().size()), btn -> {
                         StorageSearchExtraCache.getInstance().clear();

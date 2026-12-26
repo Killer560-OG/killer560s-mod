@@ -136,7 +136,7 @@ public class EnchantColorsTab extends BaseTab {
 
         // The chroma waterfalls diagonally across the whole tooltip (util/ChromaWave); these set how fast the bands sweep
         // and how wide they are. Only while Perfect Chroma is on.
-        if (cfg.isPerfectChroma()) {
+        if (cfg.isPerfectChroma() || isSearchScan()) {
             widgets.add(slider(contentX, y, half, "Chroma Speed", EnchantColorsConfig.MIN_CHROMA_SPEED,
                     EnchantColorsConfig.MAX_CHROMA_SPEED, 0.1f, cfg.getChromaSpeed(), v -> {
                         cfg.setChromaSpeed(v);
@@ -167,7 +167,7 @@ public class EnchantColorsTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isUltimateEnabled()) {
+        if (cfg.isUltimateEnabled() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Ultimate Color", cfg.getUltimateColor()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Ultimate Enchant Color",

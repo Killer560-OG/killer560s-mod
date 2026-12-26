@@ -49,7 +49,7 @@ public class LiveMapTab extends BaseTab {
         widgets.add(onOffButton("Dungeon Map", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
-        if (cfg.isEnabledRaw()) {
+        if (cfg.isEnabledRaw() || isSearchScan()) {
             // Predictive Rooms sits under the map's switch. Hidden while Funny Map is on, which already covers it; saved values are kept.
             PredictiveRoomsConfig pcfg = PredictiveRoomsConfig.getInstance();
             if (!cfg.isFunnyMap()) {
@@ -75,7 +75,7 @@ public class LiveMapTab extends BaseTab {
             widgets.add(onOffButton("Show Teammates", cfg::isShowTeammates, cfg::setShowTeammates, cfg::save,
                     requestRebuild, contentX, y, full, 18));
             y += 20;
-            if (cfg.isShowTeammates()) {
+            if (cfg.isShowTeammates() || isSearchScan()) {
                 // Player Heads shows only under Show Teammates.
                 widgets.add(onOffButton("Player Heads", cfg::isPlayerHeads, cfg::setPlayerHeads, cfg::save,
                         requestRebuild, contentX, y, full, 18));
@@ -108,7 +108,7 @@ public class LiveMapTab extends BaseTab {
         widgets.add(onOffButton("Wither Door Outline", cfg::isWitherDoorOutline, cfg::setWitherDoorOutline, cfg::save,
                 requestRebuild, contentX, y, full, 18));
         y += 20;
-        if (cfg.isWitherDoorOutline()) {
+        if (cfg.isWitherDoorOutline() || isSearchScan()) {
             widgets.add(colour("Wither Door Outline Color", cfg::getWitherDoorOutlineColor, cfg::setWitherDoorOutlineColor,
                     LiveMapConfig.DEFAULT_WITHER_DOOR_OUTLINE_COLOR, cfg, contentX, y, colW));
             widgets.add(slider("Wither Door Outline Thickness", cfg::getWitherDoorOutlineThickness,
@@ -120,7 +120,7 @@ public class LiveMapTab extends BaseTab {
         widgets.add(onOffButton("Custom Checkmark Sprite", cfg::isCustomCheckmarks, cfg::setCustomCheckmarks, cfg::save,
                 requestRebuild, contentX, y, full, 18));
         y += 20;
-        if (cfg.isCustomCheckmarks()) {
+        if (cfg.isCustomCheckmarks() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(sourceText(cfg), (btn, dir) -> {
                         cfg.setCheckmarkSource(SettingsButtonWidget.step(cfg.getCheckmarkSource(), dir,
                                 LiveMapConfig.CHECKMARK_SOURCE_NAMES.length));

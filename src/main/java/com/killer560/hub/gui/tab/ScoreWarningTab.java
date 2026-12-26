@@ -87,7 +87,7 @@ public class ScoreWarningTab extends BaseTab {
             w.add(onOffButton("Tell Party", cfg::isCryptReminderParty, cfg::setCryptReminderParty, cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;
         }
-        if (cfg.isPreBossWarning() || cfg.isCryptReminder()) {
+        if (cfg.isPreBossWarning() || cfg.isCryptReminder() || isSearchScan()) {
             w.add(onOffButton("Warning Sound", cfg::isScoreWarningSound, cfg::setScoreWarningSound, cfg::save, null, contentX, y, contentWidth, 18));
         }
         dependents(w, requestRebuild, "Crypt Reminder", "Remind At", "Tell Party");

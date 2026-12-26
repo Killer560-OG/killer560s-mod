@@ -63,7 +63,7 @@ public class AutoI4Tab extends BaseTab {
             y += 22;
 
             boolean terminator = cfg.getAutoI4Weapon() == I4SensorsConfig.Weapon.TERMINATOR;
-            if (cfg.isAutoI4Rotate()) {
+            if (cfg.isAutoI4Rotate() || isSearchScan()) {
                 double norm = cfg.getAutoI4RotationTimeMs() / (double) I4SensorsConfig.MAX_ROTATION_TIME_MS;
                 widgets.add(new ThemedSliderButton(contentX, y, terminator ? col2W : contentWidth, 18,
                         Component.literal(rotationLabel(cfg)), norm) {
@@ -151,7 +151,7 @@ public class AutoI4Tab extends BaseTab {
 
             widgets.add(onOffButton("Auto Mask", cfg::isAutoMask, cfg::setAutoMask, cfg::save, requestRebuild,
                     cfg.isAutoMask() ? col2aX : contentX, y, cfg.isAutoMask() ? col2W : contentWidth, 18));
-            if (cfg.isAutoMask()) {
+            if (cfg.isAutoMask() || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.cycling(orderText(cfg), (btn, dir) -> {
                             cfg.setMaskOrderIndex(cfg.getMaskOrderIndex() + dir);
                             cfg.save();
@@ -163,7 +163,7 @@ public class AutoI4Tab extends BaseTab {
             widgets.add(onOffButton("Auto Stun Goldor", cfg::isStunGoldor, cfg::setStunGoldor, cfg::save, requestRebuild,
                     contentX, y, contentWidth, 18));
             y += 22;
-            if (cfg.isStunGoldor()) {
+            if (cfg.isStunGoldor() || isSearchScan()) {
                 int max = I4SensorsConfig.MAX_STUN_OFFSET;
                 widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, Component.literal(stunOffsetLabel(cfg)),
                         (cfg.getStunOffsetTicks() + max) / (2.0 * max)) {

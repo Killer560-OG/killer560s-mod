@@ -31,7 +31,7 @@ public class ExperimentsTab extends BaseTab {
         y += 24;
 
         // The master toggle hides what it governs rather than showing it inert; click protection is solver-only, so it goes with the solver.
-        if (cfg.isEnabled()) {
+        if (cfg.isEnabled() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(clickProtectionText(), btn -> {
                         ExperimentsConfig c = ExperimentsConfig.getInstance();
                         c.setClickProtectionEnabled(!c.isClickProtectionEnabled());

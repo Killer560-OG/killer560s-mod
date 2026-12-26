@@ -60,7 +60,7 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
                     btn.setMessage(styleText(cfg));
                 }).bounds(col2aX, y, col2W, 18).build());
 
-        if (cfg.isNumberOverlay()) {
+        if (cfg.isNumberOverlay() || isSearchScan()) {
             double scaleNorm = (cfg.getNumberScale() - 0.25) / (3.0 - 0.25);
             widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18,
                     Component.literal(String.format(java.util.Locale.US, "Scale: %.2fx", cfg.getNumberScale())), scaleNorm) {

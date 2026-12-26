@@ -97,7 +97,7 @@ public class LeapMenuTab extends BaseTab {
 
         // The Leap Menu overlay follows the one Theme at the bottom of the tab (ScreenThemes.section).
 
-        if (cfg.isEnabled()) {
+        if (cfg.isEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Use Class Colors", cfg::isUseClassColors, cfg::setUseClassColors, cfg::save,
                     null, x, y, half, ROW));
 

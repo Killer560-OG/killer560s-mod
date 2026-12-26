@@ -939,7 +939,7 @@ final class AutoTeleportMaze {
         }
         if (distSq <= AURA_REACH_SQ && !player.isShiftKeyDown()
                 && chestClicks < MAX_CHEST_CLICKS && now - lastChestClickMs >= CHEST_RECLICK_MS
-                && AutoPuzzleUtil.gateWorldClick(client, finishChest)) {
+                && AutoPuzzleUtil.gateWorldClick(client, finishChest, AutoPuzzleUtil.freshClick())) {
             int windowsBefore = com.killer560.hub.util.ChestWindows.count();
             if (AutoPuzzleUtil.interactBlock(client, finishChest)) {
                 OWN_CLICK.arm(windowsBefore);

@@ -101,7 +101,7 @@ public class SplitTimersTab extends BaseTab {
         widgets.add(onOffButton("Core Entry Times", cfg::isCoreEntryTimes, cfg::setCoreEntryTimes, cfg::save,
                 requestRebuild, contentX, y, 220, 18));
         y += 22;
-        if (cfg.isCoreEntryTimes()) {
+        if (cfg.isCoreEntryTimes() || isSearchScan()) {
             widgets.add(onOffButton("Show With Splits Off", cfg::isCoreEntryWithoutSplits, cfg::setCoreEntryWithoutSplits,
                     cfg::save, null, contentX, y, 220, 18));
             y += 22;

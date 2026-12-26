@@ -50,7 +50,7 @@ public class DungeonQueueTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        if (queue.isEnabledRaw()) {
+        if (queue.isEnabledRaw() || isSearchScan()) {
             widgets.add(new ThemedSliderButton(contentX, y, colW, 18, delayText(queue),
                     queue.getDelaySeconds() / (double) DungeonQueueConfig.MAX_DELAY_SECONDS) {
                 @Override

@@ -87,7 +87,7 @@ public class ArrowAlignTab extends BaseTab {
                 cfg::save, requestRebuild, cfg.getPreventMisclicksRaw() ? col2aX : contentX, y,
                 cfg.getPreventMisclicksRaw() ? col2W : contentWidth, 18));
 
-        if (cfg.getPreventMisclicksRaw()) {
+        if (cfg.getPreventMisclicksRaw() || isSearchScan()) {
             widgets.add(onOffButton("Crouch To Override", cfg::isCrouchOverride, cfg::setCrouchOverride, cfg::save,
                     null, col2bX, y, col2W, 18));
         }

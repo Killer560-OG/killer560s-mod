@@ -329,7 +329,7 @@ public final class AutoTicTacToe {
             waitFor("used all " + MAX_ATTEMPTS + " clicks on " + AutoPuzzleUtil.fmt(best) + " and the board did not change");
             return;
         }
-        if (!AutoPuzzleUtil.gateWorldClick(client, best)) {
+        if (!AutoPuzzleUtil.gateWorldClick(client, best, AutoPuzzleUtil.freshClick())) {
             hold("the action gate held the click on " + AutoPuzzleUtil.fmt(best) + " (or the body turned to it first)");
             return; // gate held this tick back (or the body was turned to it) - nothing burned, gap untouched
         }

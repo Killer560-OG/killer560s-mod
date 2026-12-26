@@ -80,7 +80,7 @@ public class EtherwarpOverlayTab extends BaseTab {
 
         widgets.add(colorButton(contentX, y, colW, "Safe Color", cfg.getSafeColor(),
                 EtherwarpOverlayConfig.DEFAULT_SAFE_COLOR, cfg::setSafeColor));
-        if (cfg.isShowWhenFailed()) {
+        if (cfg.isShowWhenFailed() || isSearchScan()) {
             widgets.add(colorButton(col2X, y, colW, "Failed Color", cfg.getFailedColor(),
                     EtherwarpOverlayConfig.DEFAULT_FAILED_COLOR, cfg::setFailedColor));
         }

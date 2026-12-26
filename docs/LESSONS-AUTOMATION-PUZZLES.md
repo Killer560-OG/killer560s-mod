@@ -564,6 +564,12 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   after an Auto Clear warp on 2026-11-30). Waiving it for PUZZLE_WORLD lost clicks sent right after a teleport:
   1015-grim-puzzle-nowait flipped 4 of 5 levers (puzzle-audit-1130b, reverted). Any saving there needs a click that
   survives the teleport, not a shorter settle.
+- **The 6-tick teleport settle after a room entry is waived per click, not for PUZZLE_WORLD as a whole** (that attempt,
+  puzzle-audit-1130b, was reverted after 1015-grim-puzzle-nowait flipped 4 of 5 levers). A click whose target the auto
+  reads again every tick asks as `AutoPuzzleUtil.freshClick()`: Tic Tac Toe's square, Teleport Maze's finishing chest,
+  Three Weirdos' talks and chest. While the settle would hold PUZZLE_WORLD it goes as QUIZ_PRESS, which keeps the one
+  quiet tick after the server moved him; the turn follows, then the click. The 93-solve-*-1223-* cases check that no
+  click is lost to the teleport.
 - **Ice Fill Adaptive cannot go under 3 ticks a hop**: the landing comes back 2 ticks after the hop, and hopping on the
   landing tick + 1 measured 2.97 ticks a hop in the sim, the same as the packed-ice wait (puzzle-audit-1130b, reverted).
 - **Boulder cannot strafe while it turns**: the auto's own side or back keys trip its user-input stop ("you pressed

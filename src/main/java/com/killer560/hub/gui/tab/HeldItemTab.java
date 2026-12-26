@@ -90,7 +90,7 @@ public class HeldItemTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isSeparateOffHand()) {
+        if (cfg.isSeparateOffHand() || isSearchScan()) {
             widgets.add(label(contentX, y, contentWidth, "§6Off Hand"));
             y += 14;
             y = addHandSliders(widgets, contentX, y, contentWidth, cfg.getOffHand(), cfg);

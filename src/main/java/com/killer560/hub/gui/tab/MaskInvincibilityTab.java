@@ -45,7 +45,7 @@ public class MaskInvincibilityTab extends BaseTab {
         widgets.add(onOffButton("Item Icons", cfg::isShowItemIcons, cfg::setShowItemIcons, cfg::save,
                 requestRebuild, col1, y, 100, 18));
 
-        if (cfg.isShowItemIcons()) {
+        if (cfg.isShowItemIcons() || isSearchScan()) {
             widgets.add(onOffButton("Hide Mask Names", cfg::isHideMaskNames, cfg::setHideMaskNames, cfg::save,
                     null, col2, y, 208, 18));
         }

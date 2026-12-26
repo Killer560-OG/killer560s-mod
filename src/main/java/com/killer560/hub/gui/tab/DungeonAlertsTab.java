@@ -54,7 +54,7 @@ public class DungeonAlertsTab extends BaseTab {
         header(w, contentX, y, contentWidth, "Room Alerts");
         master(w, contentX, y, contentWidth, "Room Alerts", () -> cfg.roomAlertsEnabled, v -> cfg.roomAlertsEnabled = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Room Alert Sound", () -> cfg.roomAlertsSound, v -> cfg.roomAlertsSound = v);
-        if (cfg.roomAlertsEnabled) {
+        if (cfg.roomAlertsEnabled || isSearchScan()) {
             toggle(w, contentX, y[0], half, "Room Cleared", () -> cfg.roomAlertsRoomCleared, v -> cfg.roomAlertsRoomCleared = v);
             toggle(w, colB, y[0], half, "Secrets Done", () -> cfg.roomAlertsSecretsDone, v -> cfg.roomAlertsSecretsDone = v);
             y[0] += 22;

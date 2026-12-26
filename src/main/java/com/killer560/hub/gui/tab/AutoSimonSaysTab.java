@@ -56,7 +56,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isTriggerBotEnabled()) {
+        if (cfg.isTriggerBotEnabled() || isSearchScan()) {
             double triggerDelayNorm = cfg.getTriggerBotDelayMs() / (double) SimonSaysConfig.MAX_TRIGGER_BOT_DELAY_MS;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
                     Component.literal("Trigger Bot Delay: " + cfg.getTriggerBotDelayMs() + " ms"), triggerDelayNorm) {
@@ -81,7 +81,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
 
-        if (cfg.isAutoStartEnabled()) {
+        if (cfg.isAutoStartEnabled() || isSearchScan()) {
             double clicksNorm = cfg.getAutoStartClicks() / 20.0;
             widgets.add(new ThemedSliderButton(col2aX, y, col2W, 18,
                     Component.literal("Clicks: " + cfg.getAutoStartClicks()), clicksNorm) {
@@ -125,7 +125,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (cfg.isAutoSolveEnabled()) {
+        if (cfg.isAutoSolveEnabled() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(rotateText(cfg), (btn, dir) -> {
                         cfg.setAutoSolveRotate(!cfg.isAutoSolveRotate());
                         cfg.save();
@@ -210,7 +210,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
             }
 
             // Stim and Momentum only move Rotate mode's aim, so only shown there.
-            if (cfg.isAutoSolveRotate()) {
+            if (cfg.isAutoSolveRotate() || isSearchScan()) {
                 widgets.add(onOffButton("Stim", cfg::isAutoSolveStim, cfg::setAutoSolveStim, cfg::save,
                         null, contentX, y, contentWidth, 18));
                 y += 22;
@@ -237,7 +237,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
             widgets.add(onOffButton("Auto Restart SS", cfg::getAutoRestartRaw, cfg::setAutoRestartEnabled, cfg::save,
                     requestRebuild, col2aX, y, col2W, 18));
 
-            if (cfg.getAutoRestartRaw()) {
+            if (cfg.getAutoRestartRaw() || isSearchScan()) {
                 Component restartKeyLabel = capturingRestartKey ? Component.literal("Press any key...") : restartKeyText(cfg);
                 widgets.add(SettingsButtonWidget.builder(restartKeyLabel, btn -> {
                             capturingRestartKey = true;

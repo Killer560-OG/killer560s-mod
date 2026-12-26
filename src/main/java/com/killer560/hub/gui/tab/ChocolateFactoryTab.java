@@ -121,7 +121,7 @@ public class ChocolateFactoryTab extends BaseTab {
         // Hoppity's Hunt: the timers HUD, its Extra Info (which took in Duplicate Rabbit Values), the Egglocator's line and the tracker.
         section(w, contentX, y, "Hoppity's Hunt (outside the menu)");
         toggle(w, contentX, y, "Hoppity Egg Timers", cfg::isEggHud, cfg::setEggHud, requestRebuild);
-        if (cfg.isEggHud()) {
+        if (cfg.isEggHud() || isSearchScan()) {
             toggle(w, contentX, y, "Egg Extra Info", cfg::isEggExtraInfo, cfg::setEggExtraInfo, null);
             toggle(w, contentX, y, "Hide Outside Hoppity's Hunt", cfg::isHideOutsideHunt, cfg::setHideOutsideHunt, null);
             toggle(w, contentX, y, "Hide While Busy", cfg::isHideWhileBusy, cfg::setHideWhileBusy, null);

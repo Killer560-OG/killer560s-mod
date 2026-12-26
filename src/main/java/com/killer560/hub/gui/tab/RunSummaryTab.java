@@ -72,7 +72,7 @@ public class RunSummaryTab extends BaseTab {
         }).bounds(contentX, y, contentWidth, ROW).build());
         y += ROW + GAP;
 
-        if (cfg.isChatSummary()) {
+        if (cfg.isChatSummary() || isSearchScan()) {
             widgets.add(onOffButton("Don't Repeat Split Timers", cfg::isAvoidDuplicateChat, cfg::setAvoidDuplicateChat,
                     cfg::save, null, contentX, y, contentWidth, ROW));
             y += ROW + GAP;
