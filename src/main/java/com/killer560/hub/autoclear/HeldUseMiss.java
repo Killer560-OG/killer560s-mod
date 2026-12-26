@@ -22,14 +22,19 @@ public final class HeldUseMiss {
      * Returns {@code hit} itself when nothing needs changing.
      */
     public static HitResult airOverAnsweringBlock(Minecraft client, HitResult hit) {
-        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK
-                || !answersRightClick(client.level.getBlockState(bh.getBlockPos()))) {
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK) {
             return hit;
         }
-        if (!bh.getBlockPos().equals(lastSecretMissed)) {
-            lastSecretMissed = bh.getBlockPos().immutable();
-            LOGGER.info("[AutoClear] held use: the look meets {} at {} - used in the air instead, it is left for the route",
-                    client.level.getBlockState(bh.getBlockPos()).getBlock(), bh.getBlockPos().toShortString());
+        // A block click after a bare use of the same tick is GrimAC PacketOrderN, so the item is used in the air then.
+        if (!com.killer560.hub.util.RightClick.useWentThisTick()) {
+            if (!answersRightClick(client.level.getBlockState(bh.getBlockPos()))) {
+                return hit;
+            }
+            if (!bh.getBlockPos().equals(lastSecretMissed)) {
+                lastSecretMissed = bh.getBlockPos().immutable();
+                LOGGER.info("[AutoClear] held use: the look meets {} at {} - used in the air instead, it is left for the route",
+                        client.level.getBlockState(bh.getBlockPos()).getBlock(), bh.getBlockPos().toShortString());
+            }
         }
         return net.minecraft.world.phys.BlockHitResult.miss(hit.getLocation(), bh.getDirection(), bh.getBlockPos());
     }

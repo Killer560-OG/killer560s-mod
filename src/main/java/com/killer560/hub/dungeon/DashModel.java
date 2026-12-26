@@ -54,12 +54,18 @@ public final class DashModel {
     /** {@link #dashTarget(Level, Player, double)} for a hypothetical start and look. Side-effect free. */
     public static Vec3 dashTarget(Level level, Player player, Vec3 from, Vec3 look, double range) {
         if (player == null || level == null || from == null || look == null) return null;
+        return dashTarget(level, player, from, look, range, player.getEyePosition().y - player.getY());
+    }
+
+    /** The same with his eye {@code eyeHeight} over {@code from} instead of the pose's. */
+    public static Vec3 dashTarget(Level level, Player player, Vec3 from, Vec3 look, double range, double eyeHeight) {
+        if (player == null || level == null || from == null || look == null) return null;
         AABB box = player.getBoundingBox().move(from.subtract(player.position()));
         Vec3 best = null;
         // Once the look has driven the travel into something, the height it settled at for the rest of the walk; else null.
         Double lockedY = null;
         // A settled walk runs only to where the EYE's look meets a block (Auto Ice Fill aims at the next tile's feet).
-        Vec3 eye = from.add(player.getEyePosition().subtract(player.position()));
+        Vec3 eye = from.add(0, eyeHeight, 0);
         BlockHitResult eyeHit = level.clip(new ClipContext(eye, eye.add(look.scale(range)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         double settledLimit = eyeHit != null && eyeHit.getType() == HitResult.Type.BLOCK
@@ -78,7 +84,7 @@ public final class DashModel {
             if (lockedY != null) {
                 // One block up, only onto something the eye's look passes over (Auto Ice Fill, slab to slab); bounded by the look so it cannot stack into a climb.
                 Vec3 up = new Vec3(candidate.x, lockedY + 1.0, candidate.z);
-                if (up.y <= full.y + player.getEyeHeight() && fits(level, player, box, from, up)) {
+                if (up.y <= full.y + eyeHeight && fits(level, player, box, from, up)) {
                     lockedY = up.y;
                     best = up;
                     continue;

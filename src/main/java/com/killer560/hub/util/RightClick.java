@@ -167,6 +167,9 @@ public final class RightClick {
 
     private static int itemUsesSent;
 
+    /** A bare item use has already left this client in this tick. */
+    public static boolean useWentThisTick() { return itemUseTick == ActionGate.currentTick(); }
+
     /** The last bare item use: its tick, the feet and eye the server traced it from and the two looks it may have used. */
     private static long itemUseTick = Long.MIN_VALUE / 2;
     private static Vec3 itemUseFeet;

@@ -28,6 +28,8 @@ public final class ClearHooks {
     public static volatile Runnable clearCancel = () -> { };
     /** A cast, hop or click that must not go crouched may be next: a kept sneak is let go. */
     public static volatile BooleanSupplier standDue = () -> false;
+    /** Auto Clear's use now going is a Wither Impact sent with the sneak left down. */
+    public static volatile BooleanSupplier castsCrouched = () -> false;
     public static volatile BooleanSupplier secretRunning = () -> false;
     public static volatile Consumer<String> secretStop = why -> { };
     public static volatile Supplier<String> status = () -> "not installed";

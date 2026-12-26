@@ -25,6 +25,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.standDue = () -> AutoClearFeature.mayCast()
                 || com.killer560.hub.autosecret.AutoSecretFeature.doorClickDue()
                 || com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking();
+        ClearHooks.castsCrouched = AutoClearFeature::castsCrouched;
         ClearHooks.clearCancel = AutoClearFeature::cancel;
         ClearHooks.secretRunning = AutoSecretFeature::isRunning;
         ClearHooks.secretStop = why -> AutoSecretFeature.stop(why, true);

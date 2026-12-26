@@ -2332,7 +2332,7 @@ public final class ClearExecutor {
         }
         var o = client.options;
         return !(o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()
-                || o.keyUse.isDown())
+                || o.keyUse.isDown() && !com.killer560.hub.autoclear.ClearHooks.castsCrouched.getAsBoolean())
                 && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client);
     }
 

@@ -1539,6 +1539,7 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
 - A crouched right click on a chest, lever or essence skull is taken by the block on Hypixel (logger sessions 12-23,
   AOTV and Dungeonbreaker; he tested it). Secret Aura clicks through our own automation's sneak; vanilla would not.
 
+- A Hyperion (Wither Impact) right click teleports crouched as on his feet (his recordings 12-02, three 10-block casts with sneak held), so Auto Clear leaves the kept sneak down for a cast whose dash lands the same from eye 1.62, 1.54 and 1.27 (`AutoClearFeature.standsFor`, sneakchurn-1225).
 ## Mana between two action bar figures (mana-count-1223, his 12-23 F7 runs)
 
 - The server gives mana back in one pulse every 20 ticks, a share of the maximum the HELD item gives (his: 2.2% of ~9,300 with

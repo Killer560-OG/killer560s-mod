@@ -830,7 +830,50 @@ public final class AutoClearFeature {
 
     /** A hop in flight, or a cast or click made standing that this tick turns for or sends. */
     static boolean mayCast() {
-        return isBusy() && (phase == Phase.HOP || standTick == ClearExecutor.clientTick());
+        return isBusy() && (phase == Phase.HOP && !crouchCast || standTick == ClearExecutor.clientTick());
+    }
+
+    /** The cast last turned for or sent is a Wither Impact that goes with the sneak left down, and when. */
+    private static boolean crouchCast;
+    private static long crouchCastTick = Long.MIN_VALUE / 2;
+    /** Wither Impacts sent that way, ever - for the testkit. */
+    private static int crouchedImpacts;
+
+    public static int crouchedImpacts() {
+        return crouchedImpacts;
+    }
+
+    static boolean castsCrouched() {
+        return isBusy() && crouchCast
+                && (phase == Phase.HOP || phase == Phase.ATTACK || ClearExecutor.clientTick() - crouchCastTick <= 1);
+    }
+
+    /**
+     * Notes that a cast along this look is being turned for or sent. A crouched Wither Impact teleports like a standing one
+     * (recorded on Hypixel), so the kept sneak stays for the warp after it wherever the dash lands the same from a standing
+     * eye and either crouched one (Hypixel's 1.54, vanilla's 1.27); everything else stands him up first.
+     * @return whether he must stand for it
+     */
+    private static boolean standsFor(Minecraft client, LocalPlayer player, String itemId, float yaw, float pitch) {
+        crouchCast = AutoClearConfig.Weapon.HYPERION.itemId().equals(itemId) && ClearExecutor.sneakIsOurs()
+                && player.getLastSentInput().shift() && hisUseClicksQueued(client) == 0
+                && sameDash(client, player, yaw, pitch);
+        if (crouchCast) {
+            crouchCastTick = ClearExecutor.clientTick();
+        }
+        return !crouchCast && pitch < 89.5f;   // aimed from the standing eye; straight down goes crouched as well
+    }
+
+    private static boolean sameDash(Minecraft client, LocalPlayer player, float yaw, float pitch) {
+        Vec3 look = TeleportUtils.getLook(yaw, pitch);
+        Vec3 standing = dashFrom(client, player, look, WeaponReach.STANDING_EYE);
+        return java.util.Objects.equals(standing, dashFrom(client, player, look, 1.54))
+                && java.util.Objects.equals(standing, dashFrom(client, player, look, 1.27));
+    }
+
+    private static Vec3 dashFrom(Minecraft client, LocalPlayer player, Vec3 look, double eye) {
+        return com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, player.position(), look,
+                WeaponReach.HYPERION_TELEPORT, eye);
     }
 
     /** The client tick such a cast or click was last turned for or sent. */
@@ -7500,7 +7543,7 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] the {} is back in the hotbar after {} tick(s)", label, ClearExecutor.clientTick() - weaponMissingSince);
             weaponMissingSince = Long.MIN_VALUE;
         }
-        boolean stands = aim.pitch() < 89.5f;   // aimed from the standing eye; straight down goes crouched as well
+        boolean stands = standsFor(client, player, itemId, aim.yaw(), aim.pitch());
         if (stands) {
             standTick = ClearExecutor.clientTick();
         }
@@ -7555,6 +7598,9 @@ public final class AutoClearFeature {
             return false;
         }
         phase = next;
+        if (crouchCast && lastPressTick < ClearExecutor.clientTick() - 1) {
+            crouchedImpacts++;
+        }
         if (next == Phase.ATTACK) {
             pressUse(client);
         } else {
@@ -7613,7 +7659,9 @@ public final class AutoClearFeature {
             return false;
         }
         releaseUse(client);
-        standTick = ClearExecutor.clientTick();
+        if (standsFor(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), next.yaw(), next.pitch())) {
+            standTick = ClearExecutor.clientTick();
+        }
         BODY.turn(player, player.getYRot() + Mth.wrapDegrees(next.yaw() - player.getYRot()), Mth.clamp(next.pitch(), -90f, 90f));
         action = "Wither Impact in place (room plan), turned for the cast after it";
         phase = Phase.IDLE;
@@ -7694,7 +7742,10 @@ public final class AutoClearFeature {
         float yaw = player.getYRot() + Mth.wrapDegrees(hop.yaw() - player.getYRot());
         float pitch = Mth.clamp(hop.pitch(), -90f, 90f);
         BODY.turn(player, yaw, pitch);
-        standTick = preHopTick = ClearExecutor.clientTick();
+        preHopTick = ClearExecutor.clientTick();
+        if (standsFor(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), yaw, pitch)) {
+            standTick = preHopTick;
+        }
         preHopTarget = next.getId();
         preHopFrom = feet;
         preHopYaw = yaw;
