@@ -85,7 +85,7 @@ public final class AutoSecretFeature {
         KEY_WAIT, QUIZ, FETCH_WAIT }
 
     /** What a TRAVEL is for, so its arrival knows what comes next. */
-    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, QUIZ, RECOVER, FETCH }
+    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, TO_KEY, QUIZ, RECOVER, FETCH }
 
     /** Ticks to wait for a route to arm once he has landed on its start node. */
     private static final int ARM_TIMEOUT_TICKS = 40;
@@ -116,6 +116,11 @@ public final class AutoSecretFeature {
     private static boolean doorBlood;
     /** The dropped key it is going to pick up, where it stands for it, and its distance from him last tick. */
     private static com.killer560.hub.doorkeys.DungeonKeys.Dropped keyTarget;
+    /** The key the last {@link Trip#TO_KEY} went toward, by entity id, and how many such trips it had before that one. */
+    private static int farKey;
+    private static int farTrips;
+    /** More trips than any way across a floor takes: a room that puts him on a fixed spot could be picked again for ever. */
+    private static final int MAX_FAR_TRIPS = 12;
     private static BlockPos keyGoal;
     private static double keyLastDist = -1;
     private static int keyWitherBefore;
@@ -4234,19 +4239,32 @@ public final class AutoSecretFeature {
         note(ModChat.text("Picking up the "), ModChat.value(k.blood() ? "Blood Key" : "Wither Key"), ModChat.dim(" - " + why));
         BlockPos at = BlockPos.containing(k.x(), k.y(), k.z());
         net.minecraft.world.phys.Vec3 keyPos = new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z());
-        if (client.level != null && !client.level.isLoaded(at)) {
-            // A key remembered from far off: nothing of its room is there to stand on. Into the room, then planned again.
+        if (client.level != null && client.player != null
+                && !com.killer560.hub.util.ClientChunks.isLoadedAt(client.level, at.getX(), at.getZ())) {
+            // A key remembered from far off whose blocks he does not have (nor kept): nothing to stand on is known. Into the
+            // farthest room on the way he has blocks of, then planned again from there.
             DungeonLayout layout = DungeonLayout.capture();
+            int here = layout.currentRoom();
+            // His own room too: another tile of a long one may be nearer.
+            int[] step = AutoClearFeature.loadedRoomOnPath(client, layout, -1, DungeonMapPathfinder.findPath(layout, here,
+                    layout.roomAtWorld(k.x(), k.z()), false), at, -1);
+            if (step != null && step[1] == DungeonLayout.tileCell(client.player.getX(), client.player.getZ())) {
+                step = null;
+            }
             keyTarget = null;
-            trip = Trip.EXPLORE;
+            farTrips = farKey == k.id() ? farTrips + 1 : 0;
+            farKey = k.id();
+            trip = Trip.TO_KEY;
             AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
             ClearExecutor.setExternalOwner(true);
-            if (!AutoClearUtils.pathToRoom(layout, layout.roomAtWorld(k.x(), k.z()), DungeonLayout.tileCell(k.x(), k.z()), 0)) {
+            if (farTrips > MAX_FAR_TRIPS || step == null || !AutoClearUtils.pathToRoom(layout, step[0], step[1], 0)) {
                 ClearExecutor.setExternalOwner(false);
-                tripFailed("the map would not path to the key's room");
+                tripFailed("no loaded room on the way brings it nearer");
                 return;
             }
-            beginTravel(Trip.EXPLORE);
+            LOGGER.info("[AutoSecret] key: #{}'s chunk is not loaded here - trip toward it into {} (tile {})", farKey,
+                    layout.name(step[0]), step[1]);
+            beginTravel(Trip.TO_KEY);
             return;
         }
         double d = client.player == null ? 99 : client.player.position().distanceTo(keyPos);
@@ -5708,7 +5726,7 @@ public final class AutoSecretFeature {
             case CLEAR -> handToAutoClear();
             case DOOR -> beginDoor();
             case FINAL -> stop("in " + target + ", which is left to clear - over to you", false);
-            case EXPLORE -> setPhase(Phase.SETTLE);
+            case EXPLORE, TO_KEY -> setPhase(Phase.SETTLE);
             case KEY -> beginKeyWait();
             case FETCH -> {
                 if (fetchSpot != null || !fetchNext(mc, target)) {
@@ -5993,7 +6011,7 @@ public final class AutoSecretFeature {
         // A wither door's own stand refused as sealed: once more from a stand beside it (goToDoor) before it is left out.
         boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why) && !(trip == Trip.DOOR && !doorBlood
                 && doorSealed.add(doorCell));
-        if (giveUp && noPath && noPathDefers < MAX_NO_PATH_DEFERS) {
+        if (giveUp && noPath && noPathDefers < MAX_NO_PATH_DEFERS && trip != Trip.TO_KEY) {
             // No chain out of THIS block says nothing about the room (banners-pocket-1202: eleven rooms were left out for
             // good from one pocket): it is tried again from wherever he stands next. A stand nothing works from falls
             // back to leaving them out after a few.
@@ -6018,6 +6036,10 @@ public final class AutoSecretFeature {
         }
         if (giveUp && trip == Trip.ICE_FILL) {
             iceFillTried = true;   // Ice Fill is a puzzle: left to the rest of the run, not to the secret list
+        } else if (giveUp && trip == Trip.TO_KEY) {
+            // A remembered key is listed until it is seen again: left in, the same trip was picked for ever.
+            com.killer560.hub.doorkeys.DungeonKeys.forgetFar(farKey);
+            tripFailures.remove(target);
         } else if (giveUp && target != null) {
             boolean left = secreted.add(target);
             left |= instaTried.add(target);

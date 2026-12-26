@@ -87,7 +87,7 @@ public final class WaterBoardLive {
             worker = Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "killer560smod-water-planner");
                 t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
+                t.setPriority(Thread.NORM_PRIORITY); // he stands waiting for the new clicks, and the search has a time limit
                 return t;
             });
         }

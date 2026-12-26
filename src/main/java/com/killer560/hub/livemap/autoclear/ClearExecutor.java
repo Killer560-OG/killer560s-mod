@@ -730,6 +730,7 @@ public final class ClearExecutor {
         lastPathFailed = false;
         lastFailReason = null;
         tripQueued.incrementAndGet();
+        EtherwarpPathfinder.hurryHelpers(true);
         searchSneak = gate == null;
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
         searchBack = back;
@@ -1443,6 +1444,11 @@ public final class ClearExecutor {
      *  for later give way to it. Any thread. */
     public static boolean tripSearchWaiting() {
         return tripQueued.get() > 0;
+    }
+
+    /** Whether a trip or another feature's plan is waited for, up to its result in the client thread's hands. Any thread. */
+    private static boolean planWaiting() {
+        return pathPending || tripSearchWaiting() || externalPlans.get() > 0;
     }
 
     /** {@link #plan} searches queued or running on the planner thread. Until its result was handed to the client
@@ -2485,13 +2491,14 @@ public final class ClearExecutor {
         if (!externalOwner && !cfg.isInteractiveMapEnabled() && (nodes != null || pathPending)) {
             cancel();
         }
+        EtherwarpPathfinder.hurryHelpers(planWaiting());
         // Keep the floor-wide etherwarp graph warm while he is in a dungeon, so a click only has to search it.
         // Auto Clear and a running Auto Secret plan the same trips with the map itself off (rlfe-searchtime-door-warm:
         // every warm-up then ran inside a trip's own search, 46-49 standing ticks a blood rush).
         if ((cfg.isInteractiveMapEnabled() || Activities.isRunning("autosecret")
                 || com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabled())
                 && client.level != null && DungeonLayout.current().roomCount() > 0) {
-            EtherwarpPathfinder.tickWarm(PLANNER, () -> pathPending || tripSearchWaiting() || externalPlans.get() > 0, hopRange());
+            EtherwarpPathfinder.tickWarm(PLANNER, ClearExecutor::planWaiting, hopRange());
         }
         // Before this tick's hop: the body is given back once the path has no hop left to send.
         BODY.tick(client.player, aiming());

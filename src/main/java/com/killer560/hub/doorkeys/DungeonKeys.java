@@ -79,6 +79,11 @@ public final class DungeonKeys {
     /** Flat blocks within which a stand that is there is always shown (vanilla's least view distance is 32). */
     private static final double SURELY_IN_VIEW = 24.0;
 
+    /** No trip gets toward this key: not {@link #known} again until it is seen again. */
+    public static void forgetFar(int id) {
+        LEFT_VIEW.remove(id);
+    }
+
     private static double flatDistance(Entity from, Dropped key) {
         return Math.hypot(from.getX() - key.x(), from.getZ() - key.z());
     }

@@ -152,6 +152,10 @@ How to measure the mod's frame and tick cost, and the per-call waste that measur
   (those ban fragile 18-point aims; an exact aim holds by construction), only SETTLED_MISSES and refusedFirst.
 - The exact proof takes 8-60 s on a long trip, so the map's 1.5 s improver never lands there; a corridor exact search
   (landings within 5 blocks of the plan's line) reached the best on 5 of 6 floor-0 trips in 0.2-2.9 s.
+- The planner thread waits for the warming threads in every step (`WarpGraph.drain`, `stepFields`, `recheckBatch`), so their
+  priority decides how long a click stands behind a 10 ms step: at the lowest one, on a PC with every core busy, up to 2.6 s
+  (115 such waits in 20 hours of test logs). They run at normal priority from the press until the plan is in
+  (`EtherwarpPathfinder.hurryHelpers`) and at the lowest otherwise. Testkit 1225-logic-planner-helpers.
 - In flight a trip goes one warp a tick, so a search has only the ticks until he reaches the first warp it replaces.
   `ExactWarpSearch.inFlight` looks for the next 8 planned warps in fewer, inside that corridor, starting as many ticks
   ahead of him as the window before took. `tools/bench/long.sh -Dexact=false -Dthreads=6 -Dwarpms=50` (24 trips of 12-23
@@ -163,3 +167,12 @@ How to measure the mod's frame and tick cost, and the per-call waste that measur
 - Island Dijkstra is exact and under 1.1 ms. The old Fairy Soul order (greedy + 2-opt) was exact on only 21 of 60 13-soul
   sets and 16-18% long on Hub, Farming and Deep Caverns; Held-Karp up to 12 stops plus Or-opt and 24 seeded restarts
   made it exact on 60 of 60 and Hub 8200 (was 9690), at most 60 ms on ROUTE_POOL.
+
+## Thread priority (relay-1225)
+
+- A thread somebody waits for stays at `NORM_PRIORITY`. When every core is busy Windows gives a ready thread of a lower priority
+  no core at all until its own rescue 2 to 4 s later: with 40 or 64 busy threads on 32 cores a `MIN_PRIORITY` single-thread
+  executor started its task 2.4 to 2.9 s late each time, a normal one mostly within 1 ms. The relay's thread was one of them, so
+  what the party shares went out seconds late on a busy PC. `MIN_PRIORITY` is for work nothing waits for: a warm-up, a log, a
+  proof that may replace a route already in use. Set the priority in every thread factory: a new thread takes its creator's, and
+  the render thread runs at 10.

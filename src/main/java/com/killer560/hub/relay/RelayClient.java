@@ -568,7 +568,8 @@ public final class RelayClient {
         return runnable -> {
             Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
-            thread.setPriority(Thread.MIN_PRIORITY);
+            // Not lower: with every core busy Windows leaves a low thread's work waiting for up to 4 s, and party messages with it.
+            thread.setPriority(Thread.NORM_PRIORITY);
             return thread;
         };
     }

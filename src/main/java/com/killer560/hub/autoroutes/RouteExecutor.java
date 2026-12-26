@@ -2350,7 +2350,8 @@ public final class RouteExecutor {
 
     /**
      * In the node's ring, or put right over it by a warp: a landing is a whole block and 0.05 up, so over a node on a slab or a
-     * hopper he falls for 4 ticks before he is in its ring. A warp is aimed from where he is and needs none of them.
+     * hopper he falls for 4 ticks before he is in its ring. A warp is aimed from where he is and needs none of them, and a
+     * secret wait can begin up there (the act itself waits, {@link #tickAction}).
      */
     private static boolean landedIn(RouteNode node, net.minecraft.world.phys.AABB box) {
         Vec3 at = RouteCoords.toReal(frame, node.relativePos());
@@ -2364,10 +2365,16 @@ public final class RouteExecutor {
         }
         for (RouteNode n : stackFor(node)) {
             if (n.type != RouteNode.Type.PATH || route.isPathSource(n)) {
-                return n.type == RouteNode.Type.PATH || n.type == RouteNode.Type.ETHERWARP;
+                return n.type == RouteNode.Type.PATH || n.type == RouteNode.Type.ETHERWARP || waitsForSecret(n);
             }
         }
         return true; // a path's end alone does nothing
+    }
+
+    /** A secret wait that gates the node's act; a crypt's or bat's count is its kills. */
+    private static boolean waitsForSecret(RouteNode n) {
+        return n.awaitEnabled && n.awaitCondition == RouteNode.AwaitCondition.SECRET
+                && n.type != RouteNode.Type.CRYPT && n.type != RouteNode.Type.BAT;
     }
 
     /** The node a route-made teleport landed the player in: the next node in order if it is that one, else the first
@@ -3185,6 +3192,14 @@ public final class RouteExecutor {
             }
         }
         awaitHeld = false;
+        // Begun over its low block for the wait: a boom or use is aimed from the node's own height, so he lands first.
+        if (node.type != RouteNode.Type.PATH && node.type != RouteNode.Type.ETHERWARP && waitsForSecret(node)
+                && !player.onGround() && !node.contains(frame, RouteCoords.toReal(frame, node.relativePos()),
+                        AutoRoutesConfig.getInstance().getHeight(), feetBox(player))
+                && landedIn(node, player.getBoundingBox())) {
+            stepTicks = 0;
+            return;
+        }
         switch (node.type) {
             case START, AWAIT -> {
                 logActed(node, "");

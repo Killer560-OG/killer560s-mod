@@ -3370,8 +3370,8 @@ public final class AutoClearFeature {
 
     /** The farthest room of {@code path} (never {@code cur} or {@code skip}) with a tile whose middle chunk he has: {room,
      *  that tile nearest {@code lock}}, or null. */
-    private static int[] loadedRoomOnPath(Minecraft client, DungeonLayout layout, int cur,
-                                          List<DungeonMapPathfinder.RoomStep> path, BlockPos lock, int skip) {
+    public static int[] loadedRoomOnPath(Minecraft client, DungeonLayout layout, int cur,
+                                         List<DungeonMapPathfinder.RoomStep> path, BlockPos lock, int skip) {
         if (path == null) {
             return null;
         }

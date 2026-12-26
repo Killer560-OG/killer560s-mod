@@ -1360,6 +1360,26 @@ public final class EtherwarpPathfinder {
     private static volatile boolean warmInFlight;
     private static java.util.concurrent.ExecutorService workers;
     private static int workerCount;
+    /** The threads of {@link #workers} so far. */
+    private static final List<Thread> HELPERS = new ArrayList<>();
+    private static volatile boolean hurried;
+
+    /**
+     * The warming threads run at the lowest priority, for his frames. The planner thread waits for them in every step
+     * though, and while every core is busy Windows gives such a thread none for up to 4 s: normal while a plan is waited for.
+     */
+    static void hurryHelpers(boolean planWaiting) {
+        if (hurried != planWaiting) {
+            synchronized (HELPERS) {
+                hurried = planWaiting;
+                HELPERS.forEach(EtherwarpPathfinder::rankHelper);
+            }
+        }
+    }
+
+    private static void rankHelper(Thread t) {
+        t.setPriority(hurried ? Thread.NORM_PRIORITY : Thread.MIN_PRIORITY);
+    }
 
     /** Worker threads for warming: a quarter of the cores, one to six. One means the planner thread alone. */
     private static java.util.concurrent.ExecutorService workers() {
@@ -1369,7 +1389,10 @@ public final class EtherwarpPathfinder {
                 workers = java.util.concurrent.Executors.newFixedThreadPool(workerCount, r -> {
                     Thread t = new Thread(r, "killer560smod-etherwarm");
                     t.setDaemon(true);
-                    t.setPriority(Thread.MIN_PRIORITY);
+                    synchronized (HELPERS) {
+                        HELPERS.add(t);
+                        rankHelper(t);
+                    }
                     return t;
                 });
             }
