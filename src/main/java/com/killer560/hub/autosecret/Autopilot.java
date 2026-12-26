@@ -1787,6 +1787,9 @@ final class Autopilot {
         badTry = null;
         notePaused();
         closeCurrent();
+        // Plain Auto Secret reads the score model too: the sweep and the given-up points end with the pilot.
+        AutopilotScore.setSweep(false);
+        AutopilotScore.setUndone(0);
     }
 
     /** Auto Secret is about to take a step of its own (the Quiz): the last action is over, logged and learned from. */

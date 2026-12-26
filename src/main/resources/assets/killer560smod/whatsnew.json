@@ -64,7 +64,8 @@
      "Send Lyrics To Chat now sends party, guild and all chat lines with the chat's own command",
      "Favorite pets in the Pets menu: the Pet Wheel shows their name and level, the price tooltip prices them at their level and Wiki Lookup opens the right page",
      "Leap Counter: a teammate who leapt to you and then died no longer counts, so the all leaped alert waits for everyone still alive",
-     "Interactive Map: Double-Press Secrets works with Retarget Mid-Path off instead of saying a path is already running"
+     "Interactive Map: Double-Press Secrets works with Retarget Mid-Path off instead of saying a path is already running",
+     "Auto Secret: Skip Unneeded Secrets works again in a run started after an Auto Clear run"
     ]
    }
   ]
