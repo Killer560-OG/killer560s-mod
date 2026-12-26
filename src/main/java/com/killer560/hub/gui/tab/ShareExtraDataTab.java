@@ -63,7 +63,7 @@ public class ShareExtraDataTab extends BaseTab {
             "§eWhat is sent:",
             "§7• only the data a signed request from killer560 asks for, like the dungeon maps you see (the map, floor and rooms)",
             "§7• the names of players in your Hypixel lobbies, unless that is off above: names only, stored without your name or random id",
-            "§7• under a random id made on this PC, never your name unless you turn that on above",
+            "§7• under a random id made on this PC, with your mod version and build; never your name unless you turn that on above",
             "§7• at most one upload a day per request",
             "§eIt never sends:",
             "§7• accounts, tokens, passwords, keys or emails",
