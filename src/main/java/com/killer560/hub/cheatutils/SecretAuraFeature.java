@@ -5,6 +5,7 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
+import com.killer560.hub.secrets.SecretSkulls;
 import com.killer560.hub.secrets.SecretsFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -421,7 +422,7 @@ public final class SecretAuraFeature {
             double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
             if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
                 // A skull goes by the block's edge like every other secret (Skull Range), never past the cap every click has.
-                if (distSq > skullRangeSq) { // Skull Range is capped at MEASURED_MAX_REACH by its setter
+                if (distSq > skullRangeSq || "essence".equals(kind) && !SecretSkulls.essenceTakesFrom(client.player.position(), pos)) { // Skull Range is capped at MEASURED_MAX_REACH by its setter
                     if (distSq <= capSq * 2.0) {
                         logCand(key, "outOfRange", kind, pos, distSq, "skull edge limit=" + fmt(cfg.getAuraSkullRange())
                                 + " boxCap=" + fmt(CheatUtilsConfig.MEASURED_MAX_REACH));
@@ -935,10 +936,14 @@ public final class SecretAuraFeature {
         skullRangeSq *= skullRangeSq;
         double maxRange = Math.max(cfg.getAuraRange(), cfg.getAuraSkullRange());
         long now = com.killer560.hub.blink.BlinkCharge.nowMs();
+        boolean standOnly = mode == Taking.DUE && crouchClicks(client);
+        // He can still be up on the tick he lands, with our sneak about to take him down.
+        Vec3 crouched = client.player.position().add(0, client.player.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING), 0);
         String best = null;
         double bestDist = Double.MAX_VALUE;
         BlockPos min = BlockPos.containing(eye.x - maxRange, eye.y - maxRange, eye.z - maxRange);
-        BlockPos max = BlockPos.containing(eye.x + maxRange, eye.y + maxRange, eye.z + maxRange);
+        double up = Math.max(0, client.player.getEyeHeight(net.minecraft.world.entity.Pose.STANDING) - client.player.getEyeHeight());
+        BlockPos max = BlockPos.containing(eye.x + maxRange, eye.y + maxRange + up, eye.z + maxRange);
         ScanCube cube = new ScanCube(client.level, min, max);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = cube.candidate(pos, done);
@@ -968,13 +973,11 @@ public final class SecretAuraFeature {
                     && !state.getValue(LeverBlock.POWERED).equals(a.leverPoweredAtClick())) {
                 continue;   // flipped
             }
-            double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
+            double distSq = reachSq(client.player, client.player.position(), pos);
             // The redstone node too, once a key is found (the placing is the room's key secret); the tick's own skull measure.
-            if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
-                if (distSq > skullRangeSq) {
-                    continue;
-                }
-            } else if (distSq > rangeSq) {
+            double limitSq = "essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind) ? skullRangeSq : rangeSq;
+            if (distSq > limitSq || "essence".equals(kind) && !SecretSkulls.essenceTakesFrom(client.player.position(), pos)
+                    || standOnly && com.killer560.hub.util.BlockHits.boxDistanceSq(crouched, pos) <= limitSq) {
                 continue;
             }
             if (distSq < bestDist) {
@@ -1021,6 +1024,31 @@ public final class SecretAuraFeature {
         if (lastClickKey != null && com.killer560.hub.blink.BlinkCharge.nowMs() - lastClickMs <= 1500L) {
             locked.add(lastClickKey);
         }
+    }
+
+    /** {@link #clickDue}, and from a crouch of ours that lets clicks through also a secret only his standing eye reaches. */
+    public static boolean standDue(Minecraft client) {
+        return scanTaking(client, Taking.DUE, false, true) != null;
+    }
+
+    /** Whether this aura could click a skull at {@code pos} as an essence with his feet at {@code feet}. */
+    public static boolean essenceInReach(net.minecraft.client.player.LocalPlayer p, Vec3 feet, BlockPos pos) {
+        double range = CheatUtilsConfig.clickRange(CheatUtilsConfig.getInstance().getAuraSkullRange());
+        return SecretSkulls.essenceTakesFrom(feet, pos) && reachSq(p, feet, pos) <= range * range;
+    }
+
+    /**
+     * Squared distance to a block from his eye with his feet at {@code feet}: crouched, the nearer of that eye and the one he
+     * has standing up there, since a wait for a secret lets the crouch up when only that one reaches it ({@link #standDue}).
+     */
+    public static double reachSq(net.minecraft.client.player.LocalPlayer p, Vec3 feet, BlockPos pos) {
+        double now = com.killer560.hub.util.BlockHits.boxDistanceSq(feet.add(0, p.getEyeHeight(), 0), pos);
+        net.minecraft.world.entity.Pose standing = net.minecraft.world.entity.Pose.STANDING;
+        if (p.getPose() == standing) {
+            return now;
+        }
+        double up = com.killer560.hub.util.BlockHits.boxDistanceSq(feet.add(0, p.getEyeHeight(standing), 0), pos);
+        return up < now && p.level().noCollision(p, p.getDimensions(standing).makeBoundingBox(feet).deflate(1.0E-7)) ? up : now;
     }
 
     /** Shared with {@code secrettrigger.SecretTriggerbotFeature}: whether this secret is already looted/flipped. */

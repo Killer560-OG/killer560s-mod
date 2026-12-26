@@ -1500,16 +1500,19 @@ public final class MapPainter {
         if (entry == null || !identityRevealed(group)) {
             return "?";
         }
-        return entry.secrets == 0 ? "0" : foundSecretsCount(group) + "/" + entry.secrets;
+        return entry.secrets == 0 ? "0" : foundSecretsCount(group, LiveMapFeature.shownSecrets(entry.name)) + "/" + entry.secrets;
     }
 
-    /** The "found" half of {@link #secretsText} as a number (0 where that label shows no "found/total"). */
+    /** A room's secrets found (0 where {@link #secretsText} shows no "found/total"), his newest in it before that label shows them. */
     static int foundSecretsCount(LiveMapFeature.RoomGroup group) {
+        return foundSecretsCount(group, group.entry == null ? -1 : LiveMapFeature.foundSecrets(group.entry.name));
+    }
+
+    private static int foundSecretsCount(LiveMapFeature.RoomGroup group, int found) {
         RoomEntry entry = group.entry;
         if (entry == null || entry.secrets <= 0 || !identityRevealed(group)) {
             return 0;
         }
-        int found = LiveMapFeature.foundSecrets(entry.name);
         if (visibleState(group) == DungeonMapScanner.STATE_GREEN) {
             found = entry.secrets;
         } else {

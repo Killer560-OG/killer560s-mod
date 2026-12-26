@@ -1036,7 +1036,8 @@ public final class AutoSecretFeature {
      * goes back down, so the warp can go the tick the secret registers.
      */
     private static boolean clickComing(Minecraft client) {
-        return com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client);
+        return leaveWaitRoom != null ? com.killer560.hub.cheatutils.SecretAuraFeature.standDue(client)
+                : com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client);
     }
 
     /**
@@ -1099,14 +1100,17 @@ public final class AutoSecretFeature {
         // landing, the first warp out went the same tick, and the aura saw the chest two ticks later, from a room he had
         // left): the chests in reach of that landing are waited for too, as the aura holds the warp once he stands there.
         net.minecraft.world.phys.Vec3 land = RouteExecutor.endLandingUnreached();
-        if (land != null && waited < TAKE_TIMEOUT_TICKS && client.player.position().distanceTo(land) > 0.5
-                && com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isAuraChests()) {
-            String chest = chestInReachOf(land, client.player.getEyeHeight(),
+        if (land != null && waited < TAKE_TIMEOUT_TICKS && client.player.position().distanceTo(land) > 0.5) {
+            String coming = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isAuraChests()
+                    ? chestInReachOf(land, client.player.getEyeHeight(),
                     com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange(),
                     com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets(),
-                    com.killer560.hub.cheatutils.SecretAuraFeature::isDone);
-            if (chest != null) {
-                return chest;
+                    com.killer560.hub.cheatutils.SecretAuraFeature::isDone) : null;
+            if (coming == null) {
+                coming = SecretSpots.essenceInReachOf(client, land);
+            }
+            if (coming != null) {
+                return coming;
             }
         }
         // Still falling at the route's end (playtest-1127am, his Cages 11-27 10:43:48: the last Dungeon Breaker node broke
@@ -1116,6 +1120,9 @@ public final class AutoSecretFeature {
             return "you (still falling onto a secret)";
         }
         String chest = chestNotThereYet(client, waited);
+        if (chest == null) {
+            chest = SecretSpots.essenceNotThereYet(client, waited);
+        }
         if (chest != null) {
             return chest;
         }
@@ -1139,13 +1146,16 @@ public final class AutoSecretFeature {
         return null;
     }
 
-    /** The first chest of {@code chests} not yet taken that Secret Aura reaches (to its box) from a landing at {@code land}, as the wait's text; null when none. */
+    /** The first chest of {@code chests} not yet taken that Secret Aura reaches (to its box) from a landing at {@code land}, from
+     *  the eye he has there or the standing one, as the wait's text; null when none. */
     static String chestInReachOf(net.minecraft.world.phys.Vec3 land, double eyeHeight, double range,
                                  List<net.minecraft.core.BlockPos> chests,
                                  java.util.function.Predicate<net.minecraft.core.BlockPos> done) {
         net.minecraft.world.phys.Vec3 eye = land.add(0, eyeHeight, 0);
+        net.minecraft.world.phys.Vec3 standing = land.add(0, net.minecraft.world.entity.player.Player.DEFAULT_EYE_HEIGHT, 0);
         for (net.minecraft.core.BlockPos at : chests) {
-            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at) <= range * range && !done.test(at)) {
+            if (Math.min(com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at),
+                    com.killer560.hub.util.BlockHits.boxDistanceSq(standing, at)) <= range * range && !done.test(at)) {
                 return "the chest at " + at.toShortString() + " (in reach of the landing)";
             }
         }

@@ -1267,7 +1267,7 @@ public final class RouteExecutor {
         if (secretLeftThisRun) {
             // An await was let go on a refused click (refusedClickLetGo): the room is NOT fully secreted, so Auto Secret
             // and Autopilot must not count it so.
-            LOGGER.info("[AutoRoutes] run memory: {}'s route ran to the end with a secret left (a refused click) - not "
+            LOGGER.info("[AutoRoutes] run memory: {}'s route ran to the end with a secret left uncollected - not "
                     + "counted as fully secreted", route.roomName());
         } else {
             RouteRunMemory.routeCompleted(route.roomName());
@@ -3722,6 +3722,9 @@ public final class RouteExecutor {
         }
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null
                 || com.killer560.hub.autosecret.SecretSpots.chestNotThereYet(client, ticks) != null) {
+            return false;
+        }
+        if (com.killer560.hub.autosecret.SecretSpots.essenceNotThereYet(client, ticks) != null) {
             return false;
         }
         // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.

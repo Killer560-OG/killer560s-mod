@@ -822,6 +822,8 @@ public final class AwaitEvents {
     private static Object unconfirmedLevel;
     /** Ticks after the click (plus server stall) the server has to show it took before the click is taken back. */
     static final int CONFIRM_TICKS = 60;
+    /** From further off the client often never hears of the block's change. */
+    private static final double SEEN_RANGE = 16.0;
     /** A pending click this old (wall clock) was left by Auto Routes being off: dropped, never taken back. */
     private static final long STALE_MS = 15_000L;
     private static int confirmedClicks;
@@ -875,11 +877,22 @@ public final class AwaitEvents {
             }
             if (ticks - u.tick() > CONFIRM_TICKS + com.killer560.hub.util.ServerLag.ticksSince(u.lag())) {
                 it.remove();
+                if (u.powered() == null && !u.pos().closerToCenterThan(client.player.position(), SEEN_RANGE) && tabHasAll()) {
+                    confirmedClicks++;
+                    continue;
+                }
                 unconfirmedBack++;
                 LOGGER.info("[AwaitEvents] click at {} never showed on the server {} tick(s) later: not a secret ({})",
                         u.pos().toShortString(), ticks - u.tick(), takeBack("block " + u.pos().asLong(), u.pos()));
             }
         }
+    }
+
+    /** The tab list's secrets already hold every one the map counts, so the server took each click in it. */
+    private static boolean tabHasAll() {
+        return com.killer560.hub.modules.Modules.installed("dungeoninfo")
+                && com.killer560.hub.dungeoninfo.DungeonInfoFeature.teamSecretsFound()
+                >= com.killer560.hub.livemap.LiveMapFeature.foundSecretsTotal();
     }
 
     /** For the testkit: clicks the server showed it took, clicks taken back for never showing, clicks still waiting. */

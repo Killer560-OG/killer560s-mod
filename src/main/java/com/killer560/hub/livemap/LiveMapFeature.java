@@ -119,8 +119,10 @@ public final class LiveMapFeature {
     private static boolean groupsDirty = true;
     /** Per-room secrets found, from the action bar's "x/y Secrets" (the ActionBarParser). */
     private static final Map<String, Integer> foundSecretsByRoom = new HashMap<>();
-    /** Per room, his secrets the bar may not have heard of yet ({@link #noteSecretTakenAt}): {wall-clock ms, {@link ServerLag#mark()}}. */
+    /** Per room, his secrets the bar may not have heard of yet ({@link #noteSecretTakenAt}): {wall-clock ms, {@link ServerLag#mark()}, 1 when the count rose}. */
     private static final Map<String, List<long[]>> unheardSecrets = new HashMap<>();
+    /** Per room, its last bar line: {found, how many of them the client had not heard of, wall-clock ms}. */
+    private static final Map<String, long[]> barLines = new HashMap<>();
     private static final Pattern ACTION_BAR_SECRETS = Pattern.compile("(\\d{1,4})/(\\d{1,4}) Secrets");
     private static final Pattern COLOUR_CODE = Pattern.compile("§.");
 
@@ -326,6 +328,7 @@ public final class LiveMapFeature {
         mapVersion++;
         foundSecretsByRoom.clear();
         unheardSecrets.clear();
+        barLines.clear();
         barRoom = null;
         DungeonMapScanner.reset();
         PartyMapIntel.reset();
@@ -379,6 +382,7 @@ public final class LiveMapFeature {
         wasInDungeon = inDungeon;
         updateBossState(client, inDungeon);
         if (inDungeon && !isInBoss()) {
+            dropHeard();
             dungeonTick.accept(client);
         }
 
@@ -1124,6 +1128,17 @@ public final class LiveMapFeature {
     private static final long BAR_ROOM_SETTLE_MS = 1000L;
     /** The bar shows a secret 0 to 12 ticks after it was taken. */
     private static final long BAR_LAG_MS = 600L;
+    /** The bar can count a bat or a pickup just before the client hears of it (the same server tick; up to 49 ms seen). */
+    private static final long BAR_FIRST_MS = 250L;
+
+    /** Secrets the bar has had the time to show are not ahead of it any more. */
+    private static void dropHeard() {
+        for (List<long[]> unheard : unheardSecrets.values()) {
+            if (!unheard.isEmpty() && unheard.removeIf(t -> ServerLag.serverMsSince(t[0], t[1]) >= BAR_LAG_MS)) {
+                mapVersion++;
+            }
+        }
+    }
 
     public static void onActionBar(String text) {
         if (text == null || !DungeonState.isInDungeon() || isInBoss() || !text.contains("Secrets")) {
@@ -1152,8 +1167,13 @@ public final class LiveMapFeature {
             int max = Integer.parseInt(m.group(2));
             if (max == group.entry.secrets) {
                 List<long[]> unheard = unheardSecrets.computeIfAbsent(group.entry.name, k -> new ArrayList<>());
-                unheard.removeIf(t -> ServerLag.serverMsSince(t[0], t[1]) >= BAR_LAG_MS);
+                dropHeard();
                 Integer before = foundSecretsByRoom.get(group.entry.name);
+                barLines.put(group.entry.name, new long[]{found, found - (before == null ? 0 : before), now});
+                if (before != null && found >= before && !unheard.isEmpty()) {
+                    unheard.clear();
+                    mapVersion++;
+                }
                 // Its number is right, but for the secrets it has not heard of yet.
                 int count = before == null ? found : Math.max(found, Math.min(before, found + unheard.size()));
                 foundSecretsByRoom.put(group.entry.name, count);
@@ -1723,8 +1743,11 @@ public final class LiveMapFeature {
      * waits for the action bar's next line, so a room left straight after a secret read one short until he came back in
      * (killer560, 2026-10-19: "it says 4/5 but if I go back in it updates"). The action bar still corrects it, once it has heard of this one.
      */
-    /** @return whether the room's count went up (not when it already showed its total). */
-    public static boolean noteSecretTakenAt(double x, double z) {
+    /**
+     * @param told the server said so (a bat's death, a pickup), so the bar may have counted it already; a click never is
+     * @return whether the room's count holds it (not when it already showed its total)
+     */
+    public static boolean noteSecretTakenAt(double x, double z, boolean told) {
         DungeonLayout layout = DungeonLayout.capture();
         int id = layout.roomAtWorld(x, z);
         if (id < 0) {
@@ -1733,8 +1756,14 @@ public final class LiveMapFeature {
         String name = layout.name(id);
         for (RoomGroup g : groupsView()) {
             if (g.entry != null && name != null && name.equals(g.entry.name) && g.entry.secrets > 0) {
-                unheardSecrets.computeIfAbsent(name, k -> new ArrayList<>()).add(new long[]{System.currentTimeMillis(), ServerLag.mark()});
+                long[] line = barLines.get(name);
+                if (told && line != null && line[1] > 0 && System.currentTimeMillis() - line[2] <= BAR_FIRST_MS) {
+                    line[1]--;
+                    return true;
+                }
                 int prev = Math.max(0, foundSecretsByRoom.getOrDefault(name, 0));
+                unheardSecrets.computeIfAbsent(name, k -> new ArrayList<>())
+                        .add(new long[]{System.currentTimeMillis(), ServerLag.mark(), prev < g.entry.secrets ? 1 : 0});
                 if (prev >= g.entry.secrets) {
                     return false;
                 }
@@ -1746,21 +1775,43 @@ public final class LiveMapFeature {
         return false;
     }
 
-    /** A {@link #noteSecretTakenAt} that returned true, taken back: what was counted at (x, z) was no secret (a locked chest). */
+    /** A {@link #noteSecretTakenAt} that returned true, taken back: what was counted at (x, z) was no secret (a locked chest).
+     *  Never below what the bar said: that one is out of the count already. */
     public static void noteSecretUndoneAt(double x, double z) {
         DungeonLayout layout = DungeonLayout.capture();
         int id = layout.roomAtWorld(x, z);
         String name = id < 0 ? null : layout.name(id);
         Integer prev = name == null ? null : foundSecretsByRoom.get(name);
-        if (prev != null && prev > 0) {
+        long[] line = name == null ? null : barLines.get(name);
+        if (prev != null && prev > (line == null ? 0 : line[0])) {
             foundSecretsByRoom.put(name, prev - 1);
             mapVersion++;
         }
     }
 
+    /** Every secret the map counts on this floor. */
+    public static int foundSecretsTotal() {
+        int sum = 0;
+        for (int found : foundSecretsByRoom.values()) {
+            sum += found;
+        }
+        return sum;
+    }
+
     static int foundSecrets(String roomName) {
         Integer found = roomName == null ? null : foundSecretsByRoom.get(roomName);
         return found == null ? -1 : found;
+    }
+
+    /** {@link #foundSecrets} as the map's label shows it: without the ones Hypixel's own line has not had the time to show. */
+    static int shownSecrets(String roomName) {
+        int found = foundSecrets(roomName);
+        List<long[]> unheard = unheardSecrets.get(roomName);
+        for (int i = unheard == null ? 0 : unheard.size(); i-- > 0; ) {
+            found -= (int) unheard.get(i)[2];
+        }
+        long[] line = barLines.get(roomName);
+        return line == null ? found : Math.max(found, (int) line[0]);
     }
 
     /** @return {@code [clayX, clayZ, rotation]} of a room, or null while identity/rotation are unknown. */

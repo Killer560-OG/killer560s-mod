@@ -40,6 +40,14 @@ public final class SecretSkulls {
         return partial != null && partial.id() != null && WITHER_ESSENCE_PROFILE_IDS.contains(partial.id());
     }
 
+    /** Hypixel takes an essence click only within this of his feet, measured to the skull's block corner (taken at 4.98, refused at 5.12). */
+    private static final double ESSENCE_REACH = 5.0;
+
+    /** Whether Hypixel takes a click on the essence at {@code pos} with his feet at {@code feet}. */
+    public static boolean essenceTakesFrom(net.minecraft.world.phys.Vec3 feet, BlockPos pos) {
+        return feet.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) <= ESSENCE_REACH * ESSENCE_REACH;
+    }
+
     private SecretSkulls() {
     }
 }

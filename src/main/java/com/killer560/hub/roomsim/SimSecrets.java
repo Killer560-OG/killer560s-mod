@@ -58,6 +58,9 @@ public final class SimSecrets {
             }
             BlockPos at = hit.getBlockPos().immutable();
             if (TAKING.containsKey(at)) return net.minecraft.world.InteractionResult.SUCCESS;   // already on its way
+            if (!com.killer560.hub.secrets.SecretSkulls.essenceTakesFrom(sp.position(), at) && PLACED_WITHER.contains(at)) {
+                return net.minecraft.world.InteractionResult.SUCCESS;
+            }
             if (!PLACED_WITHER.remove(at)) return net.minecraft.world.InteractionResult.PASS;
             TAKING.put(at, new Object[]{sp, level, ESSENCE_TAKE_TICKS});
             return net.minecraft.world.InteractionResult.SUCCESS;

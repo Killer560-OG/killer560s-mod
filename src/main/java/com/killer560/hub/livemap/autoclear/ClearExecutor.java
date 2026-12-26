@@ -2292,7 +2292,7 @@ public final class ClearExecutor {
      * moves him, has a screen open, or needs him standing.
      */
     private static boolean linger(Minecraft client) {
-        if (sneakForcedTick < clientTicks - 1 || clientTicks - realSneakTick > LINGER_TICKS
+        if (sneakForcedTick < clientTicks - 1 || clientTicks - realSneakTick > LINGER_TICKS || hold && !holdSneak
                 || !(com.killer560.hub.autoclear.ClearHooks.secretRunning.getAsBoolean()
                 || com.killer560.hub.autoclear.ClearHooks.clearBusy.getAsBoolean())
                 || com.killer560.hub.autoclear.ClearHooks.standDue.getAsBoolean() || com.killer560.hub.pathfinding.ShortWalk.isDriving()

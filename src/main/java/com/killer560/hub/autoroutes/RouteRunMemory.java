@@ -157,7 +157,7 @@ public final class RouteRunMemory {
 
     /** Raises the map's count for his secret at (x, z). */
     static void countOnMap(String key, double x, double z) {
-        if (LiveMapFeature.noteSecretTakenAt(x, z)) {
+        if (LiveMapFeature.noteSecretTakenAt(x, z, key.startsWith("bat ") || key.startsWith("item "))) {
             mapCounted.add(key);
         }
     }

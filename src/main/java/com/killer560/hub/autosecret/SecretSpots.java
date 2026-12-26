@@ -9,9 +9,13 @@ public final class SecretSpots {
     public static final double ITEM_DUE_RANGE = 3.0;
     /** Ticks an item secret by his feet is waited for before it has appeared (it appears after 5 in range). */
     public static final int ITEM_APPEAR_TICKS = 15;
+    /** Ticks an essence in reach is waited for before its skull is there (Hypixel places it 0 to 4 ticks after he comes in reach). */
+    private static final int ESSENCE_APPEAR_TICKS = 8;
 
     /** For the testkit: the room database's chest spots (a sim arena has none); null reads the real ones. */
     static java.util.List<net.minecraft.core.BlockPos> chestSpotsForTest;
+    /** {@link #chestSpotsForTest} for its essences. */
+    static java.util.List<net.minecraft.core.BlockPos> essenceSpotsForTest;
 
     private SecretSpots() {
     }
@@ -26,16 +30,49 @@ public final class SecretSpots {
         if (waited >= ITEM_APPEAR_TICKS || !cfg.isSecretAuraEnabled() || !cfg.isAuraChests() || client.level == null) {
             return null;
         }
-        net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
         double reachSq = cfg.getAuraRange() * cfg.getAuraRange();
         for (net.minecraft.core.BlockPos at : chestSpotsForTest != null ? chestSpotsForTest
                 : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets()) {
-            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at) > reachSq || !client.level.isLoaded(at)) {
+            if (com.killer560.hub.cheatutils.SecretAuraFeature.reachSq(client.player, client.player.position(), at) > reachSq
+                    || !client.level.isLoaded(at)) {
                 continue;
             }
             net.minecraft.world.level.block.Block b = client.level.getBlockState(at).getBlock();
             if (b != net.minecraft.world.level.block.Blocks.CHEST && b != net.minecraft.world.level.block.Blocks.TRAPPED_CHEST) {
                 return "the chest at " + at.toShortString() + " (not there yet)";
+            }
+        }
+        return null;
+    }
+
+    /** {@link #chestNotThereYet} for an essence Secret Aura takes from here: its skull, too, is placed only once he is near. */
+    public static String essenceNotThereYet(Minecraft client, long waited) {
+        if (waited >= ESSENCE_APPEAR_TICKS || client.level == null) {
+            return null;
+        }
+        net.minecraft.core.BlockPos at = essenceFrom(client, client.player.position(), pos -> client.level.getBlockState(pos).isAir());
+        return at == null ? null : "the essence at " + at.toShortString() + " (not there yet)";
+    }
+
+    /** An essence not yet taken that Secret Aura reaches from a landing at {@code land}, as the wait's text; null when none. */
+    static String essenceInReachOf(Minecraft client, net.minecraft.world.phys.Vec3 land) {
+        net.minecraft.core.BlockPos at = essenceFrom(client, land, pos -> true);
+        return at == null ? null : "the essence at " + at.toShortString() + " (in reach of the landing)";
+    }
+
+    /** The room's first essence Secret Aura takes with his feet at {@code feet} and he has not clicked this run (a taken skull is gone for good). */
+    private static net.minecraft.core.BlockPos essenceFrom(Minecraft client, net.minecraft.world.phys.Vec3 feet,
+                                                           java.util.function.Predicate<net.minecraft.core.BlockPos> which) {
+        com.killer560.hub.cheatutils.CheatUtilsConfig cfg = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance();
+        if (!cfg.isSecretAuraEnabled() || !cfg.isAuraEssence()) {
+            return null;
+        }
+        for (net.minecraft.core.BlockPos at : essenceSpotsForTest != null ? essenceSpotsForTest
+                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomEssenceSecrets()) {
+            if (com.killer560.hub.cheatutils.SecretAuraFeature.essenceInReach(client.player, feet, at) && which.test(at)
+                    && !(com.killer560.hub.modules.Modules.installed("autoroutes")
+                    && com.killer560.hub.autoroutes.RouteRunMemory.gotNear("block", net.minecraft.world.phys.Vec3.atCenterOf(at), 0.5))) {
+                return at;
             }
         }
         return null;
