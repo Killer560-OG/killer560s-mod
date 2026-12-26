@@ -294,7 +294,9 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
 - Hypixel takes a Wither Essence 1093-1247 ms after the click (all four aura clicks in his 11-21 log), so the end-of-route
   wait for "secrets still being taken" (20 ticks) held for every clicked essence and gained nothing: it now skips a
   clicked essence (`SecretAuraFeature.takingBeforeLeaving`). The sim took essences the same tick and hid this; it now
-  takes them `SimSecrets.ESSENCE_TAKE_TICKS` (22) after the click.
+  takes them `SimSecrets.ESSENCE_TAKE_TICKS` (22) after the click. Since leaveclick-1223 a clicked chest or lever counts
+  as taken there too (648 of 648 first clicks taken, 3.7 ticks a wait); unanswered past the re-try time it holds again,
+  and one refused after he left is taken off the count by `AwaitEvents` 60 ticks on (testkit 147 and 1125 ping rows).
 - Blood First waited up to 1500 ms after every CLEAR for "the cleared room's key", also in rooms with no key (King Midas):
   it waits only when the room is a key room (`KeyRooms.guardOf`), the same rule the sim uses to place keys.
 - A room handed over to Auto Clear finished only when the map's checkmark came (~4 ticks after the last death); it now

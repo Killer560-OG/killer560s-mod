@@ -858,13 +858,11 @@ public final class SecretAuraFeature {
 
     /**
      * The secret this aura is still taking from where he stands, or null: a chest, lever or skull it would click, in its
-     * range, not yet seen taken (chest open, lever flipped, skull gone) and not given up on. {@code clickedOnly}: only one
-     * it has already clicked, not yet answered. For Auto Secret, which must not leave a room while its last secret is in
-     * the aura's hands. The aura's persistent gates apply (switch, options, range, room skips, held-item pause); the
+     * range, not yet seen taken (chest open, lever flipped, skull gone) and not given up on. The aura's persistent gates apply (switch, options, range, room skips, held-item pause); the
      * momentary ones (a container, sneaking, the map's warp held at the start) pass.
      */
-    public static String takingInReach(Minecraft client, boolean clickedOnly) {
-        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, false, true);
+    public static String takingInReach(Minecraft client) {
+        return scanTaking(client, Taking.ANY, false, true);
     }
 
     /**
@@ -876,11 +874,12 @@ public final class SecretAuraFeature {
     }
 
     /**
-     * {@link #takingInReach} for a room he is about to leave: an essence already clicked is not waited for (Hypixel takes
-     * the skull about 1.1 s after the click wherever he stands, so the count catches up on its own).
+     * {@link #takingInReach} for a room he is about to leave: a click sent counts as taken (Hypixel takes it wherever he
+     * stands). One unanswered past the re-try time is listed again (an essence never: its skull goes ~1.1 s after the
+     * click); one refused after he left is taken back by {@code autoroutes.AwaitEvents}.
      */
-    public static String takingBeforeLeaving(Minecraft client, boolean clickedOnly) {
-        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, true, true);
+    public static String takingBeforeLeaving(Minecraft client) {
+        return scanTaking(client, Taking.ANY, true, true);
     }
 
     /**
@@ -906,12 +905,12 @@ public final class SecretAuraFeature {
                 && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
     }
 
-    private enum Taking { ANY, CLICKED, DUE }
+    private enum Taking { ANY, DUE }
 
     /** How long before a re-try {@link #clickDue} counts it as coming: two ticks for the sneak to be let up first. */
     private static final long RETRY_SOON_MS = 150;
 
-    private static String scanTaking(Minecraft client, Taking mode, boolean clickedEssenceTaken, boolean routeGate) {
+    private static String scanTaking(Minecraft client, Taking mode, boolean leaving, boolean routeGate) {
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         if (!cfg.isSecretAuraEnabled() || client.level == null || client.player == null
                 || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
@@ -952,16 +951,15 @@ public final class SecretAuraFeature {
             }
             long key = pos.asLong();
             Attempt a = attempts.get(key);
-            if (mode == Taking.CLICKED && a == null
-                    || a != null && a.count() >= MAX_ATTEMPTS && now - a.lastMs() >= RETRY_AFTER_MS) {
-                continue;   // not clicked yet, or given up on (updateDone marks it so on its next tick)
+            if (a != null && a.count() >= MAX_ATTEMPTS && now - a.lastMs() >= RETRY_AFTER_MS) {
+                continue;   // given up on (updateDone marks it so on its next tick)
             }
             if (mode == Taking.DUE && a != null
                     && (a.count() >= MAX_ATTEMPTS || now - a.lastMs() < RETRY_AFTER_MS - RETRY_SOON_MS)) {
                 continue;   // clicked, and no re-try coming soon
             }
             String kind = classify(client, cfg, pos, state, false, leversAllowed, chestsAllowed);
-            if (kind == null || clickedEssenceTaken && a != null && "essence".equals(kind)) {
+            if (kind == null || leaving && a != null && ("essence".equals(kind) || now - a.lastMs() < RETRY_AFTER_MS)) {
                 continue;
             }
             if (com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos)

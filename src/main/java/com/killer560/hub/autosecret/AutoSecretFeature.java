@@ -1071,8 +1071,8 @@ public final class AutoSecretFeature {
 
     /**
      * killer560, 2026-10-15: "it will leave a room before a secret is grabbed and registered". What, at the end of
-     * {@code room}'s route, is still being taken where he stands, or null: a secret Secret Aura has in reach and has not
-     * yet seen taken; with the room not fully counted, also one it has not clicked yet, or an item secret of the room's
+     * {@code room}'s route, is still being taken where he stands, or null. Only in a room not fully counted (a click counts
+     * at once): a secret Secret Aura has in reach and has not clicked, or an item secret of the room's
      * database by his feet that he has not picked up (it appears a moment after he arrives and is picked up a moment
      * after that). A secret the route left out of reach is not waited for at all: the warp goes at once.
      */
@@ -1091,9 +1091,11 @@ public final class AutoSecretFeature {
         if (Activities.isRunning("autoroutes.mimic")) {
             return "the mimic (Kill Mimic is fighting it)";
         }
-        boolean all = counted == null || counted[0] >= counted[1];
-        String aura = com.killer560.hub.cheatutils.SecretAuraFeature.takingBeforeLeaving(client, all);
-        if (aura != null || all) {
+        if (counted == null || counted[0] >= counted[1]) {
+            return null;
+        }
+        String aura = com.killer560.hub.cheatutils.SecretAuraFeature.takingBeforeLeaving(client);
+        if (aura != null) {
             return aura;
         }
         // The route's last warp is still in flight (his Chains 12-04: the final PATH node ended with the chest 4.4 from its

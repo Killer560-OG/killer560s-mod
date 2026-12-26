@@ -51,7 +51,8 @@
      "Auto Clear and Auto Routes no longer leave a room with a secret still in reach, and the dungeon map no longer shows a secret count Hypixel does not agree with.",
      "Multi Warps' Auto Charge no longer loses its bank every time something moves within 20 blocks, and on Hypixel it rests while Auto Clear, Dungeons Autopilot, an auto puzzle or Auto Routes runs, because its held answers made the whole dungeon up to a second late. The lag HUD no longer counts that lateness, and the log says why banked ticks were lost.",
      "Dungeons Autopilot menu: Auto Enable On Dungeon Entry and Warp to Door Before Start now sit under Mode, and Hide When Low sits under Clearing.",
-     "Auto Clear sends fewer Wither Impacts at mobs that are already dead: a repeat on one spot also waits for the last cast's answer when a mob's health is not read yet and right after a miniboss, and at a miniboss while under a quarter of your mana is left"
+     "Auto Clear sends fewer Wither Impacts at mobs that are already dead: a repeat on one spot also waits for the last cast's answer when a mob's health is not read yet and right after a miniboss, and at a miniboss while under a quarter of your mana is left",
+     "Auto Secret no longer waits for the server to answer the chest or lever Secret Aura just clicked before it warps out of the room."
     ]
    }
   ]

@@ -3720,7 +3720,7 @@ public final class RouteExecutor {
         if (item == null && awaitItemPending) {
             return false;
         }
-        if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null
+        if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client) != null
                 || com.killer560.hub.autosecret.SecretSpots.chestNotThereYet(client, ticks) != null) {
             return false;
         }
@@ -3846,7 +3846,7 @@ public final class RouteExecutor {
         if (gaveUp <= 0 && refused < REFUSED_CLICKS_LET_GO) {
             return false;
         }
-        String coming = com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false);
+        String coming = com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client);
         if (coming != null) {
             return false; // a click of Secret Aura's is still to come (held for the border, or its retry)
         }
