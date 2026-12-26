@@ -96,6 +96,9 @@ public final class DungeonRun {
         return elapsedS > 0 && (holding() || liveLevel != null && Minecraft.getInstance().level == liveLevel);
     }
 
+    /** The run's time by its sidebar clock, in seconds, or -1. */
+    public static int elapsedSeconds() { return underway() ? elapsedS : -1; }
+
     /** Bumped when a held run is dropped (another run, or it never came back): per-run state kept for it goes then. */
     public static int generation() {
         return generation;

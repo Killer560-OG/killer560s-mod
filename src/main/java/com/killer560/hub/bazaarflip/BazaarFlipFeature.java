@@ -286,7 +286,10 @@ public final class BazaarFlipFeature {
         return state == State.AUTOPILOT ? BazaarFlipAutopilot.reserve() : 0;
     }
 
-    /** Why the last session stopped ("" before any); the testkit reads it. */
+    /** When the last session started, or 0. */
+    public static long startedAt() { return startedAtMs; }
+
+    /** Why the last session stopped ("" before any); the testkit and the Phone App read it. */
     public static String lastStopReason() {
         return lastStopReason;
     }

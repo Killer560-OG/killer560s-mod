@@ -1,0 +1,33 @@
+{
+  "id": "phonelink",
+  "name": "Phone App",
+  "blurb": "See your game on your phone and control parts of it.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "phonelink"
+    ],
+    "classes": [
+      "gui/tab/PhoneAppTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/phonelink/**"
+  ],
+  "entry": "com.killer560.hub.phonelink.PhoneLinkModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-market",
+    "profittracker",
+    "trading"
+  ],
+  "optional": [
+    "scorecalc"
+  ]
+}

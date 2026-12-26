@@ -29,6 +29,8 @@ import java.util.function.Consumer;
  * stop (auras, triggerbots, auto puzzles, Auto I4...) is held: {@code util/ActionGate} refuses every automated
  * interaction (his own binds excepted), Zero Ping Etherwarp's own warps are not sent, Auto Routes and AP3 start no node.
  * The hold ends on a second press with nothing running, a world change, or when he starts a click or movement macro.
+ * A hold set from his phone outlives world changes: he is not there to see automation come back. A macro that starts by
+ * itself must check {@link #emergencyHeld} first, or its start reads as his and ends the hold.
  */
 public final class MacroStop {
 
@@ -56,6 +58,8 @@ public final class MacroStop {
     /** Run when an emergency hold starts (the auto puzzles reset themselves). */
     private static final List<Runnable> ON_EMERGENCY = new CopyOnWriteArrayList<>();
     private static volatile boolean emergencyHold = false;
+    /** The hold was set from his phone. */
+    private static volatile boolean remoteHold = false;
     /** Whether a CLICK or MOVEMENT macro was running last tick: one starting releases the hold (he started it). */
     private static boolean userMacroWasRunning = false;
     private static volatile int emergencies = 0;
@@ -76,7 +80,7 @@ public final class MacroStop {
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
                 (client, level) -> {
-                    if (emergencyHold) {
+                    if (emergencyHold && !remoteHold) {
                         release("the world changed");
                     }
                 });
@@ -157,6 +161,7 @@ public final class MacroStop {
     public static void release(String why) {
         if (!emergencyHold) return;
         emergencyHold = false;
+        remoteHold = false;
         com.killer560.hub.util.ModLog.get("killer560smod-macrostop").info("[MacroStop] emergency hold released: {}", why);
         com.killer560.hub.util.ModChat.send("Emergency Cancel", com.killer560.hub.util.ModChat.text("Automation released ("
                 + why + ")."));
@@ -176,7 +181,38 @@ public final class MacroStop {
                 stopped.isEmpty() ? "nothing running" : stopped);
         com.killer560.hub.util.ModChat.send("Emergency Cancel", com.killer560.hub.util.ModChat.bad("All automation stopped"),
                 com.killer560.hub.util.ModChat.text(stopped.isEmpty() ? "" : " (" + String.join(", ", stopped) + ")"),
-                com.killer560.hub.util.ModChat.dim(" - press the key again, change worlds or start a macro to release it."));
+                com.killer560.hub.util.ModChat.dim(remoteHold ? " - press the Emergency Cancel Key or start a macro to release it."
+                        : " - press the key again, change worlds or start a macro to release it."));
+    }
+
+    private static void stop(Macro m, String why) {
+        lastStop = m.name() + ": " + why;
+        stops++;
+        try {
+            m.stop().accept(why);
+        } catch (RuntimeException e) {
+            com.killer560.hub.util.ModLog.get("killer560smod-macrostop").error("[MacroStop] stopping {} failed", m.name(), e);
+        }
+    }
+
+    /** What the Emergency Cancel Key does, but it never releases a hold: a stop from the phone (client thread). @return what it stopped */
+    public static List<String> stopEverything(String why) {
+        List<String> stopped = runningNames();
+        for (Macro m : MACROS) {
+            if (running(m)) stop(m, why);
+        }
+        remoteHold = true;
+        startHold(stopped);
+        return stopped;
+    }
+
+    /** The macros running now. */
+    public static List<String> runningNames() {
+        List<String> names = new java.util.ArrayList<>();
+        for (Macro m : MACROS) {
+            if (running(m)) names.add(m.name());
+        }
+        return names;
     }
 
     private static boolean isCancelKey(int code) {
@@ -230,14 +266,8 @@ public final class MacroStop {
             boolean stop = emergency || (m.kind() != Kind.EMERGENCY && escape)
                     || (m.kind() == Kind.MOVEMENT && worldKey);
             if (stop) {
-                lastStop = m.name() + ": " + why;
-                stops++;
                 stopped.add(m.name());
-                try {
-                    m.stop().accept(why);
-                } catch (RuntimeException e) {
-                    com.killer560.hub.util.ModLog.get("killer560smod-macrostop").error("[MacroStop] stopping {} failed", m.name(), e);
-                }
+                stop(m, why);
             }
             if (m.swallow().swallow(code, stop, screen)) {
                 cancel = true;

@@ -328,7 +328,9 @@ public final class ActionGate {
         /** Map Cycler's /joininstance re-roll (roomcycle-1118): one command at least 30 s apart, nothing lost if a tick late. */
         MAP_CYCLER(Kind.COMMAND),
         /** Map Cycler's one click on the Undersized party screen's "play anyway" item. */
-        MAP_CYCLER_CLICK(Kind.SCREEN);
+        MAP_CYCLER_CLICK(Kind.SCREEN),
+        /** A warp, /skyblock or chat line he confirmed on his phone. {@code phonelink.PhoneActions} is its only caller. */
+        PHONE_CMD(Kind.COMMAND);
 
         private final Kind kind;
         /** Actors that are steps of one sequence (one item use opening the menu its next step clicks) share a flow,
@@ -695,7 +697,7 @@ public final class ActionGate {
     /** Actors that only ever act on a bind he pressed that tick: the emergency hold leaves them alone. */
     private static boolean playerBind(Actor actor) {
         return actor == Actor.SLOT_BIND || actor == Actor.HARP_KEY || actor == Actor.PET_WHEEL_MENU || actor == Actor.PET_WHEEL_CMD
-                || actor == Actor.LOADOUT_SWAP_MENU || actor == Actor.LOADOUT_SWAP_CMD;
+                || actor == Actor.LOADOUT_SWAP_MENU || actor == Actor.LOADOUT_SWAP_CMD || actor == Actor.PHONE_CMD;
     }
 
     /** A running route's actions carry on under his own inventory (Inventory Walk on), except while his click waits to go. */

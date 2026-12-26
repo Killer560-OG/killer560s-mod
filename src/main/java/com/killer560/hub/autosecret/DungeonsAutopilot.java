@@ -172,7 +172,7 @@ public final class DungeonsAutopilot {
 
     private static void tick(Minecraft client) {
         autoEnable(client);
-        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+        if (com.killer560.hub.macrostop.MacroStop.automationHeld()) { // its own start of Auto Secret would end a Stop's hold
             return;
         }
         // Hide When Low: only while a part runs in this world; any other answer ends a hide, and the checks below then run.

@@ -167,7 +167,7 @@ public final class AutoM5Feature {
         int invuln = LividSolverFeature.invulnTicks();
         boolean welcome = invuln > lastInvuln && lastInvuln == 0;
         lastInvuln = invuln;
-        if (welcome && (phase == Phase.IDLE || phase == Phase.DONE)) {
+        if (welcome && (phase == Phase.IDLE || phase == Phase.DONE) && !MacroStop.emergencyHeld()) {
             begin(client, player, cfg);
         }
         BODY.tick(player, phase == Phase.WALK && !planning);

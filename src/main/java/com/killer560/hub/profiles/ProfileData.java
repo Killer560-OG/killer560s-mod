@@ -61,6 +61,8 @@ public final class ProfileData {
             "intro.json",
             // Share Extra Data's install id (a secret), wish cache, sent-item hashes and waiting uploads.
             "shareextra-id.txt", "shareextra-wishes.cache", "shareextra-seen.txt", "shareextra-pending",
+            // The Phone App's keys to the paired phones (a secret) and its history.
+            "phonelink-keys.txt",
             // History, not setup: run history and the best-friends play records.
             "runs", "social",
             // The Map Designer's list of floors he played: history like the runs.

@@ -432,6 +432,10 @@ jar {
 	// and .github/workflows/dev-build.yml collects them with a `*-legit.jar` glob, which would silently pick
 	// whichever landed last.
 	archiveClassifier = "${project.minecraft_version}-" + (cheatBuild ? "cheat" : "legit") + (testingBuild ? "-testing" : "")
+	// The phone's Flipper controls: every call to them is behind CHEAT_FEATURES_ENABLED, so a legit jar needs none of it.
+	if (!cheatBuild) {
+		exclude "com/killer560/hub/phonelink/PhoneFlipper*"
+	}
 }
 
 // The repo's tested-feature lists ride along in a testing jar only (see testingBuild above).

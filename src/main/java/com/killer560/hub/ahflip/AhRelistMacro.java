@@ -205,6 +205,10 @@ public final class AhRelistMacro {
         }
         ClientTickEvents.START_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.start("AhRelistMacro.tick",
                 AhRelistMacro::tick));
+        com.killer560.hub.macrostop.MacroStop.onEmergency(() -> {
+            requested = false;
+            claimHint = false;
+        });
         com.killer560.hub.macrostop.MacroStop.register("AH Relist", com.killer560.hub.macrostop.MacroStop.Kind.CLICK,
                 AhRelistMacro::isRunning, why -> stopByUser("you pressed " + why));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
@@ -428,6 +432,7 @@ public final class AhRelistMacro {
 
     /** Relist Now: one cycle as soon as nothing else is open, cooldown and halt aside. */
     public static void requestNow() {
+        com.killer560.hub.macrostop.MacroStop.release("Relist Now was pressed"); // his press or his phone's confirm
         requested = true;
         com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH);
         halted = false;
@@ -523,6 +528,9 @@ public final class AhRelistMacro {
     }
 
     private static void maybeStart(Minecraft client, Screen screen, long now, boolean relist) {
+        if (com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
+            return; // starting would read as his own start and end the hold
+        }
         if (halted || screen != null || justJoined(now) || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhFlipMacro.isBusy()
                 || !requested && now < nextCycleAtMs) {
             return;

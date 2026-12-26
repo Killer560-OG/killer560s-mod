@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "PhoneAppTab": "Your game on your phone."
+ },
+ "tooltips": {
+  "phone app": "Shows your game on your phone while the game is open: where you are, your purse, your run, what is running, your orders and auctions. Only a phone you paired here can read it.",
+  "phone app/cancel pairing": "Throws the code away.",
+  "phone app/numbers": "The 6 numbers your phone shows after you typed the code there. Only type numbers from your own phone: they let it in.",
+  "phone app/pair a phone": "Shows a code to type in the app on your phone. It works once, for 5 minutes. You can pair 3 phones.",
+  "phone app/phone app": "Shows your game on your phone while the game is open: where you are, your purse, your run, what is running, your orders and auctions. Only a phone you paired here can read it.",
+  "phone app/phone can control": "Off by default. On, a paired phone can warp you and rejoin SkyBlock. In the cheat build it can also start, stop and set up the Flipper. The phone asks you to confirm each one first. Stop Everything works from the phone either way.",
+  "phone app/phone can send chat": "Off by default. A paired phone can send a line to all, party or guild chat after you confirm it on the phone.",
+  "phone app/unpair": "Removes this phone. It can't see or do anything any more until you pair it again."
+ }
+}

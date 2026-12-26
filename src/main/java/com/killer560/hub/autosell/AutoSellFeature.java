@@ -152,6 +152,9 @@ public final class AutoSellFeature {
         // killer560, 2026-10-20: an item added to the list while the Trades menu is open is sold in that menu
         // without reopening it, so a finished screen starts again once either list has changed.
         boolean again = screen == doneScreen;
+        if (again && com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
+            return; // the menu a stop left open: starting again in it by itself would end the hold
+        }
         boolean ghost = false;
         if (again && cfg.getListVersion() == doneListVersion) {
             // ...and once a stack it sold comes back (a ghost sell), it is sold again in the same menu (2026-11-01)
