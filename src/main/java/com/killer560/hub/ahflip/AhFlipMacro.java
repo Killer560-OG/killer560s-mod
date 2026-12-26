@@ -30,7 +30,8 @@ import java.util.regex.Pattern;
  * "You purchased NAME for N coins!". A page it does not know, a missing button or a timeout
  * closes the menu and drops that flip. Every command and click goes through {@link ActionGate} on START_CLIENT_TICK, with a
  * random 250-500 ms between steps. The switch only arms it: it buys from Start (the card's button or the Start Key) until
- * Stop, Max Buys Per Session, three failed buys in a row, or AH Flipper is turned off.
+ * Stop, Max Buys Per Session, three failed buys in a row, or AH Flipper is turned off. An item at Max Unsold Per
+ * Item ({@link AhUnsold}) is passed over.
  *
  * <p>After a buy, the relist price is remembered for the AH Price Buttons, so putting the item up by hand offers it as Copy My Last Price, and the
  * item is handed to {@link AhRelistMacro} (Auto Relist, off by default), which claims it from View Bids and lists it.
@@ -48,6 +49,8 @@ public final class AhFlipMacro {
     public static final String CONFIRM_BUTTON = "Confirm Purchase";
     /** "You purchased Travel Scroll to the Dwarven Forge for 450,000 coins!". Anchored; bounded. */
     public static final Pattern PURCHASED_LINE = Pattern.compile("^You purchased (.{1,80}) for ([\\d,]{1,15}) coins!$");
+    /** Hypixel's answer to /viewauction for an auction already bought, canceled or claimed: no page opens. */
+    public static final String GONE_LINE = "This auction wasn't found!";
     static final long STEP_TIMEOUT_MS = 5_000L;
     static final long SETTLE_MS = 250L;
     static final int MAX_FAILS_IN_A_ROW = 3;
@@ -72,6 +75,7 @@ public final class AhFlipMacro {
     private static boolean keyWasDown;
     private static String haltReason = "";
     private static volatile String purchasedLine;
+    private static volatile boolean gone;
     /** Coins in the purse when Confirm was clicked (-1: unread): a missing purchase line is judged by the purse. */
     private static double purseAtConfirm = -1;
     /** Purse drop that counts as the buy having gone through, as a share of its price. */
@@ -96,6 +100,8 @@ public final class AhFlipMacro {
             String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
             if (PURCHASED_LINE.matcher(line).matches()) {
                 purchasedLine = line;
+            } else if (GONE_LINE.equals(line)) {
+                gone = true;
             }
         });
     }
@@ -106,8 +112,22 @@ public final class AhFlipMacro {
             return;
         }
         AhRelistMacro.noteOffered(f.flip()); // a purchase line that comes after the macro gave up is still relisted
+        if (atMaxUnsold(f.flip())) {
+            return; // takes no place in the queue
+        }
         QUEUE.addLast(f);
         com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH);
+    }
+
+    /** {@code f} is at Max Unsold Per Item: passed over (never while the copies are still being read). */
+    private static boolean atMaxUnsold(AhFlipPricing.Flip f) {
+        int max = AhFlipConfig.getInstance().getMaxUnsold();
+        int held = max == 0 ? -1 : AhUnsold.held(f.key());
+        if (held < max) {
+            return false;
+        }
+        ModChat.log(CHAT, ModChat.dim("Skipped " + f.name() + ": " + held + " unsold (Max Unsold Per Item)"));
+        return true;
     }
 
     public static boolean isRunning() {
@@ -132,6 +152,7 @@ public final class AhFlipMacro {
             haltReason = "";
             buys = 0;
             failsInARow = 0;
+            AhUnsold.refresh();
             ModChat.send(CHAT, ModChat.good("Started buying."));
         }
     }
@@ -183,9 +204,12 @@ public final class AhFlipMacro {
             return; // never over a menu he has open, in a server's first seconds, in a run, or over Auto Relist's cycle
         }
         AhFlipper.Found f = QUEUE.peekFirst();
-        if (now - f.atMs() > AhFlipper.FLIP_MAX_AGE_MS) {
+        if (now - f.atMs() > AhFlipper.FLIP_MAX_AGE_MS || atMaxUnsold(f.flip())) {
             QUEUE.pollFirst();
             return;
+        }
+        if (cfg.getMaxUnsold() > 0 && AhUnsold.held(f.flip().key()) < 0) {
+            return; // the unsold copies are still being read
         }
         if (!com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.AH)) {
             return; // Bazaar Flip goes first
@@ -201,6 +225,7 @@ public final class AhFlipMacro {
         }
         current = f;
         purchasedLine = null;
+        gone = false;
         step = Step.VIEW;
         stepSinceMs = now;
         clickedContainer = Integer.MIN_VALUE;
@@ -211,6 +236,10 @@ public final class AhFlipMacro {
     /** On {@code title}, settled: click the slot named exactly {@code button} or {@code alt}, then wait for {@code next}. */
     private static void onPage(Minecraft client, Screen screen, String title, String button, String alt, Step next,
             long now) {
+        if (gone && step == Step.VIEW) {
+            drop(client, "the auction is gone (bought or taken down)");
+            return;
+        }
         if (now - stepSinceMs > STEP_TIMEOUT_MS) {
             fail(client, "\"" + title + "\" never came up");
             return;
@@ -338,7 +367,7 @@ public final class AhFlipMacro {
         return false;
     }
 
-    private static String loose(String s) {
+    static String loose(String s) {
         return s == null ? "" : NON_ALNUM.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
     }
 

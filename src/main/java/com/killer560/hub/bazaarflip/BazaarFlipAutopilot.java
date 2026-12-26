@@ -39,7 +39,8 @@ import java.util.regex.Pattern;
  * through Hypixel's Bazaar GUI (pages classified by {@link BazaarPages}, buttons found by name, never by slot) and
  * keeps the books: what the session holds, what each unit cost, which open orders are its own. A page the action does
  * not expect stops the session with "unknown menu". Orders already in Manage Orders at the start and products the
- * player carries are never touched. Pacing, gate, click cap and stop are the cycle's ({@link BazaarFlipFeature}).
+ * player carries are never touched, but for the coins of his own sell offers while Claim My Sell Offers is on. Pacing,
+ * gate, click cap and stop are the cycle's ({@link BazaarFlipFeature}).
  */
 final class BazaarFlipAutopilot {
 
@@ -68,8 +69,8 @@ final class BazaarFlipAutopilot {
     /** A wrong page is closed and the way back taken at most this often per action. */
     private static final int MAX_REOPENS = 2;
 
-    /** "Price per unit: 2,082.3 coins" - the line BazaarOrderParser reads off Manage Orders. */
-    private static final Pattern PRICE_PER_UNIT = Pattern.compile("^Price per unit: ([\\d,.]{1,20}) coins?$");
+    /** "Unit price: 4.7 coins" on the two price pages, "Price per unit: 4.7 coins" on the two confirm pages. */
+    private static final Pattern PRICE_PER_UNIT = Pattern.compile("^(?:Price per unit|Unit price): ([\\d,.]{1,20}) coins?$");
     /** "Order amount: 2,000x" / "Offer amount: 50x" - BazaarOrderParser's amount line. */
     private static final Pattern ORDER_AMOUNT = Pattern.compile("^(?:Order|Offer) amount: ([\\d,]{1,15})x$");
 
@@ -110,6 +111,8 @@ final class BazaarFlipAutopilot {
     private static String expectSignature = "";
     private static long signAmount;
     private static long signSeenAtMs;
+    /** This sell offer's price went out on the sign: the price page again means Hypixel refused it. */
+    private static boolean priceTyped;
     private static double quoteEach;
     private static double boughtCoins;
     /** Units the Bought line(s) of the Insta Buy under way said (0: no line yet). */
@@ -155,6 +158,32 @@ final class BazaarFlipAutopilot {
     private static Set<String> savedMine = Set.of();
     private static final List<Pending> pending = new ArrayList<>();
     private static List<FlipOrder> orders = List.of();
+    /** His own sell offers as Manage Orders last listed them, never a co-op member's. */
+    private static final List<HisOffer> hisOffers = new ArrayList<>();
+    /** Claims clicked on his offers, by {@link HisOffer#sight}: one that changed nothing is tried once more, then left. */
+    private static final Map<String, Integer> hisClaims = new HashMap<>();
+    private static final int MAX_HIS_CLAIMS = 2;
+
+    /** One of his sell offers and the slot that shows it. */
+    private record HisOffer(FlipOrder offer, int slot) {
+
+        /** How it reads, and how many of his offers read the same: a claim that went through changes one of the two. */
+        String sight() {
+            return hisOffers.stream().filter(h -> h.offer().equals(offer)).count() + " x " + offer;
+        }
+    }
+
+    /** The first of his offers whose coins are worth a claim, or null. {@code key}: only offers with it (null: any). */
+    private static HisOffer hisToClaim(String key) {
+        for (HisOffer h : hisOffers) {
+            if ((key == null || key.equals(h.offer().key())) && FlipAutopilot.claimsHis(h.offer(), limits)
+                    && hisClaims.getOrDefault(h.sight(), 0) < MAX_HIS_CLAIMS) {
+                return h;
+            }
+        }
+        return null;
+    }
+
     private static long ordersReadAtMs;
     private static boolean ordersEverRead;
     private static long productsAskedAtMs;
@@ -265,6 +294,8 @@ final class BazaarFlipAutopilot {
         earlierMine.clear();
         pending.clear();
         orders = List.of();
+        hisOffers.clear();
+        hisClaims.clear();
         ordersReadAtMs = 0L;
         ordersEverRead = false;
         idleUntilMs = 0L;
@@ -278,6 +309,8 @@ final class BazaarFlipAutopilot {
         cooldownUntilMs = 0L;
         lastPlacement = null;
         lastPlacementCounted = false;
+        instantRefused = false;
+        underHis = false;
         staleAskedAtMs = 0L;
         boughtLines.clear();
         estimatedBuy = null;
@@ -322,6 +355,8 @@ final class BazaarFlipAutopilot {
     /** The last placement the session counted, so a cooldown that refused it can take it back. */
     private static Pending lastPlacement;
     private static boolean lastPlacementCounted;
+    /** This pause's line answered an Insta trade itself: those wait for its end too. */
+    private static boolean instantRefused;
 
     /** The pause one cooldown line asks for: its "up to N minute(s)", 1 to 5 minutes, 1 minute when it has no number. */
     static long cooldownMs(String line) {
@@ -383,6 +418,11 @@ final class BazaarFlipAutopilot {
             } catch (NumberFormatException ignored) {
                 // a malformed number is no cost information
             }
+            return;
+        }
+        m = BazaarFlipNpcLimit.SOLD_LINE.matcher(line);
+        if (m.matches() && action instanceof FlipAction.SellToNpc s && m.group(1).equalsIgnoreCase(s.name())) {
+            saleLineUnits += Integer.parseInt(m.group(2).replace(",", ""));
         }
     }
 
@@ -490,7 +530,12 @@ final class BazaarFlipAutopilot {
                 }
             }
         }
-        if (action == null && !refresh && expect == Expect.NONE && open != null && unexpected(open)) {
+        boolean his = hisScreen(open);
+        if (his != underHis) {
+            underHis = his;
+            LOGGER.info("[BazaarFlip] Autopilot {}", his ? "waits: " + open.getClass().getSimpleName() + " is open" : "goes on");
+        }
+        if (action == null && !refresh && expect == Expect.NONE && open != null && !his && unexpected(open)) {
             fail("an unexpected menu opened: " + (open instanceof AbstractContainerScreen<?> c
                     ? BazaarFlipMenus.describe(c) : open.getClass().getSimpleName()));
             return;
@@ -501,6 +546,15 @@ final class BazaarFlipAutopilot {
         }
         if (expect != Expect.NONE && !checkExpect(client, open, now)) {
             return;
+        }
+        if (his) {
+            // Nothing starts under it. A step under way waits for the server's next page, which replaces it.
+            if (lastStepAtMs == 0 || !midStep()) {
+                actionSinceMs = now; // nothing clicked yet: it has all its time left once he closes it
+            }
+            if (now - actionSinceMs <= ACTION_TIMEOUT_MS) {
+                return;
+            }
         }
         if (action == null && !refresh) {
             decideNext(client, now);
@@ -564,6 +618,15 @@ final class BazaarFlipAutopilot {
         }
     }
 
+    /** A screen he opened himself (chat, his inventory, a menu of the mod), not a menu or sign of the server. */
+    static boolean hisScreen(Screen open) {
+        return open != null && !(open instanceof AbstractSignEditScreen)
+                && !(open instanceof AbstractContainerScreen<?> c && c.getMenu().containerId != 0);
+    }
+
+    /** Whether the last tick found {@link #hisScreen}. */
+    private static boolean underHis;
+
     /** Between steps, any screen but a settled Bazaar page or the Trades menu the last step left open. A page still
      *  loading is not judged yet. */
     private static boolean unexpected(Screen open) {
@@ -580,8 +643,9 @@ final class BazaarFlipAutopilot {
 
     /**
      * Hypixel put order placing on cooldown: the attempt it refused is dropped without counting (a relist's second half is
-     * kept for after the pause), and nothing new is decided until the line's own "up to N minutes" has passed since it
-     * arrived. Said once per pause; a second line during the pause only moves the end later if it asks for later.
+     * kept for after the pause), and no order is placed until the line's own "up to N minutes" has passed since it
+     * arrived; an Insta trade under way goes on. Said once per pause; a second line during the pause only moves the end
+     * later if it asks for later.
      */
     private static void onCooldown(Minecraft client, long askedMs, long seenAtMs, long now) {
         onCooldown(client, askedMs, seenAtMs, now, true);
@@ -593,17 +657,18 @@ final class BazaarFlipAutopilot {
         boolean already = cooldownUntilMs > now;
         cooldownUntilMs = Math.max(cooldownUntilMs, until);
         String refused = null;
-        if (action instanceof FlipAction.PlaceBuyOrder || action instanceof FlipAction.PlaceSellOffer
-                || action instanceof FlipAction.InstaBuy || action instanceof FlipAction.InstaSell) {
+        boolean justPlaced = lastPlacement != null && seen - lastPlacement.atMs() <= COOLDOWN_REFUSAL_WINDOW_MS;
+        boolean order = action instanceof FlipAction.PlaceBuyOrder || action instanceof FlipAction.PlaceSellOffer;
+        if (order || FlipAutopilot.instant(action) && !justPlaced) {
             refused = describe(action);
-            if (currentRelists >= 0 && (action instanceof FlipAction.PlaceBuyOrder || action instanceof FlipAction.PlaceSellOffer)) {
+            instantRefused |= !order;
+            if (currentRelists >= 0 && order) {
                 followUp = action; // the cancel half already went through: place it again after the pause
                 followUpRelists = currentRelists;
             }
             closeMenu(client);
             done("refused by Hypixel's order cooldown: " + refused);
-        } else if (lastPlacement != null && lastPlacement.buy() && seen - lastPlacement.atMs() <= COOLDOWN_REFUSAL_WINDOW_MS
-                && pending.remove(lastPlacement)) {
+        } else if (justPlaced && lastPlacement.buy() && pending.remove(lastPlacement)) {
             // The buy order "went through" (its page closed) but Hypixel refused it: it never reaches Manage Orders.
             refused = "buy order for " + lastPlacement.name();
             if (lastPlacementCounted && placed > 0) {
@@ -616,7 +681,7 @@ final class BazaarFlipAutopilot {
                 refused == null ? "" : " (refused, not counted: " + refused + ")");
         if (!already && sayIt) {
             ModChat.log(CHAT, ModChat.text("Hypixel put order placing on cooldown - "),
-                    ModChat.dim(String.format(Locale.US, "pausing %d s, then carrying on.", askedMs / 1000)));
+                    ModChat.dim(String.format(Locale.US, "no new orders for %d s.", askedMs / 1000)));
         }
     }
 
@@ -636,9 +701,10 @@ final class BazaarFlipAutopilot {
     }
 
     private static void decideNext(Minecraft client, long now) {
-        boolean cooling = now < cooldownUntilMs; // Hypixel's order cooldown: only claims, cancels and NPC sales meanwhile
+        boolean cooling = now < cooldownUntilMs; // Hypixel's order cooldown: nothing that places an order meanwhile
         if (cooldownUntilMs > 0 && !cooling) {
             cooldownUntilMs = 0L;
+            instantRefused = false;
             LOGGER.info("[BazaarFlip] Autopilot order cooldown over - carrying on");
             ModChat.log(CHAT, ModChat.dim("Order cooldown over - carrying on."));
         }
@@ -650,9 +716,10 @@ final class BazaarFlipAutopilot {
             FlipAction next = followUp;
             followUp = null;
             followUpRelists = -1;
-            // A relisted sell offer whose items went to the stash has nothing to list: decide afresh instead.
-            if (isSale(next) && holdings.getOrDefault(next.productId(), 0L) < 1) {
-                LOGGER.info("[BazaarFlip] Autopilot: dropped {} - nothing held to list", next);
+            // Decide afresh instead: an ending session buys nothing, and a relisted sell offer whose items went to the stash
+            // has nothing to list.
+            if (isSale(next) ? holdings.getOrDefault(next.productId(), 0L) < 1 : endingWhy != null) {
+                LOGGER.info("[BazaarFlip] Autopilot: dropped {} - {}", next, isSale(next) ? "nothing held to list" : "ending");
             } else if (!saleBlocked(client, next)) {
                 begin(next, now);
                 return;
@@ -661,9 +728,12 @@ final class BazaarFlipAutopilot {
             }
         }
         currentRelists = -1;
-        boolean haveOurs = orders.stream().anyMatch(FlipOrder::ours) || !pending.isEmpty();
-        if (!ordersEverRead || (haveOurs && now - ordersReadAtMs > ORDERS_REFRESH_MS)) {
-            beginRefresh(ordersEverRead ? "checking the session's orders" : "reading your orders before anything else", now);
+        BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
+        boolean claimsHis = cfg.isClaimMyOffers() && endingWhy == null; // an ending session only sells its stock
+        boolean watching = orders.stream().anyMatch(FlipOrder::ours) || !pending.isEmpty()
+                || claimsHis && !hisOffers.isEmpty();
+        if (!ordersEverRead || (watching && now - ordersReadAtMs > ORDERS_REFRESH_MS)) {
+            beginRefresh(ordersEverRead ? "checking the open orders" : "reading your orders before anything else", now);
             return;
         }
         if (now < idleUntilMs) {
@@ -682,13 +752,18 @@ final class BazaarFlipAutopilot {
         if (now >= purseSettleUntilMs) {
             pursePlan = purse;
         }
-        BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
         if (endingWhy == null && cfg.getTargetPurse() > 0 && purse >= cfg.getTargetPurse()) {
             end(String.format(Locale.US, "target purse reached (%,.0f of %,d)", purse, cfg.getTargetPurse()), false);
             return;
         }
         if (endingWhy != null && !holdsStock()) {
             end(endingWhy, endingIsStop);
+            return;
+        }
+        HisOffer his = claimsHis ? hisToClaim(null) : null;
+        if (his != null) {
+            begin(new FlipAction.Collect(his.offer(), String.format(Locale.US, "%,.0f coins wait on your own sell offer",
+                    his.offer().claimableCoins())), now);
             return;
         }
         FlipPricing.Answers answers = BazaarAdvisorFeature.answers(BazaarAdvisorConfig.getInstance());
@@ -713,13 +788,19 @@ final class BazaarFlipAutopilot {
         }
         com.killer560.hub.fliphub.FlipHub.bazaarOpen(open);
         double plan = com.killer560.hub.fliphub.FlipHub.bazaarPurse(purse, limits.reserve());
-        FlipAction next = FlipAutopilot.decide(new FlipAutopilot.Situation(products, plan, holdings, costBasis, orders,
-                answers, look, limits, placed, avoid));
-        if (endingWhy != null && !isSale(next)) {
+        if (followUp instanceof FlipAction.PlaceBuyOrder b) {
+            plan -= b.price() * b.amount(); // a relist waiting out the pause: an Insta Buy leaves it its coins
+        }
+        FlipAutopilot.Situation situation = new FlipAutopilot.Situation(products, plan, holdings, costBasis, orders,
+                answers, look, limits, placed, avoid);
+        FlipAction next = FlipAutopilot.decide(situation, cooling);
+        // Ending with stock only a sell offer can take: it is listed once the pause is over.
+        boolean listsLater = endingWhy != null && cooling && !isSale(next) && isSale(FlipAutopilot.decide(situation));
+        if (endingWhy != null && !isSale(next) && !listsLater) {
             end(endingWhy, endingIsStop); // nothing more it can sell: what is left is named
             return;
         }
-        if (cooling && !FlipAutopilot.runsOnCooldown(next)) {
+        if (listsLater || cooling && (!FlipAutopilot.runsOnCooldown(next) || instantRefused && FlipAutopilot.instant(next))) {
             idleUntilMs = Math.min(now + IDLE_WAIT_MS, cooldownUntilMs);
             return;
         }
@@ -986,7 +1067,9 @@ final class BazaarFlipAutopilot {
         boughtUnits = 0;
         boughtAtMs = 0L;
         confirmClicked = false;
+        priceTyped = false;
         sale = null;
+        saleLineUnits = 0;
     }
 
     /** Units a Bought line reported for the Insta Buy under way that are not counted yet: held now, whatever ends it. */
@@ -1155,7 +1238,8 @@ final class BazaarFlipAutopilot {
     }
 
     private static void closeMenu(Minecraft client) {
-        if (client.player != null && McCompat.screen(client) != null) {
+        Screen open = McCompat.screen(client);
+        if (client.player != null && open != null && !hisScreen(open)) {
             client.player.closeContainer();
         }
         BazaarFlipFeature.forgetPage();
@@ -1333,6 +1417,11 @@ final class BazaarFlipAutopilot {
             closeMenu(client);
             com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, b.productId(), b.name());
             done("buy order for " + b.amount() + " " + b.name());
+        } else if (action instanceof FlipAction.Collect c && !c.order().ours()) {
+            purseMoved(c.order().claimableCoins()); // the next buy waits for them; they are his, no flip of the session's
+            ordersReadAtMs = 0L;
+            // The page changes with the click itself: whether the coins came is what the next read of the orders says.
+            done("clicked your own sell offer of " + c.order().name() + " to claim it");
         } else if (action instanceof FlipAction.Collect c) {
             if (arrived > 0 && c.order().buy()) {
                 addHolding(c.order().productId(), arrived, c.order().price());
@@ -1478,8 +1567,7 @@ final class BazaarFlipAutopilot {
                 // When the top order is already one of the session's own (a second offer on the product, or a relist
                 // after its sibling), match it with Same as Top Order: the session never outbids itself.
                 BazaarPages.Item same = BazaarFlipMenus.item(page, "Same as Top Order");
-                double samePrice = same == null ? -1 : lorePerUnit(same.lore());
-                if (samePrice > 0 && ownBuyAt(b.productId(), samePrice)) {
+                if (same != null && ownAt(true, b.productId(), b.price(), lorePerUnit(same.lore()))) {
                     it = same;
                 }
                 if (abandonedUnprofitable(client, b.productId(), it, "the live bid")) {
@@ -1509,14 +1597,36 @@ final class BazaarFlipAutopilot {
                 }
             }
             case OFFER_PRICE -> {
-                if (actionAs(FlipAction.PlaceSellOffer.class, screen) == null) {
+                FlipAction.PlaceSellOffer s = actionAs(FlipAction.PlaceSellOffer.class, screen);
+                if (s == null) {
                     return;
                 }
                 BazaarPages.Item it = menuItem(page, "Best Offer -0.1", screen);
                 if (it == null) {
                     return;
                 }
-                click(client, screen, it.slot(), ContainerInput.PICKUP, cfg, true);
+                BazaarPages.Item same = BazaarFlipMenus.item(page, "Same as Best Offer");
+                if (same != null && ownAt(false, s.productId(), s.price(), lorePerUnit(same.lore()))) {
+                    it = same; // never under his own offer either
+                }
+                if (!under(lorePerUnit(it.lore()), leastOffer(s))) {
+                    click(client, screen, it.slot(), ContainerInput.PICKUP, cfg, true);
+                    return;
+                }
+                // The best offer is under what this stock may go for: it goes up at that price instead, and waits there.
+                if (priceTyped) {
+                    avoid.add(s.productId());
+                    dropHolding(s.productId(), s.name(), carried(client, s.productId()), "Hypixel did not take "
+                            + signText(s) + " each");
+                    closeMenu(client);
+                    done("price refused");
+                    return;
+                }
+                BazaarPages.Item custom = menuItem(page, "Custom Price", screen);
+                if (custom != null && click(client, screen, custom.slot(), ContainerInput.PICKUP, cfg, false)) {
+                    signSeenAtMs = 0L;
+                    expect(Expect.SIGN, 0, screen);
+                }
             }
             case CONFIRM_SELL -> {
                 FlipAction.PlaceSellOffer s = actionAs(FlipAction.PlaceSellOffer.class, screen);
@@ -1525,6 +1635,12 @@ final class BazaarFlipAutopilot {
                 }
                 BazaarPages.Item it = menuItem(page, "Sell Offer", screen);
                 if (it == null) {
+                    return;
+                }
+                double listed = lorePerUnit(it.lore());
+                if (under(listed, leastOffer(s))) {
+                    reopen(client, String.format(Locale.US, "Confirm Sell Offer says %,.1f each, under the %s it may go for",
+                            listed, signText(s))); // undercut since the price page, which takes Custom Price now
                     return;
                 }
                 int have = carried(client, s.productId());
@@ -1709,15 +1825,37 @@ final class BazaarFlipAutopilot {
         }
     }
 
-    /** Custom Amount was clicked: type {@link #signAmount} on line 1 and press Done, in one tick (as the cycle does). */
+    /** Whether a price read off a page (-1: none there) is under {@code least}. */
+    private static boolean under(double price, double least) {
+        return price > 0 && price < least - FlipAutopilot.PRICE_EPS;
+    }
+
+    /**
+     * The lowest price this stock may be listed at: what it cost, or the decided price when the decision already went
+     * under that. A best offer that still pays is undercut as it is now, not as the snapshot had it.
+     */
+    private static double leastOffer(FlipAction.PlaceSellOffer s) {
+        return Math.min(s.price(), FlipAutopilot.atCost(costBasis.get(s.productId())));
+    }
+
+    /** What the sign that just opened asks for: a sell offer's price, else {@link #signAmount}. */
+    private static String signText(FlipAction a) {
+        return a instanceof FlipAction.PlaceSellOffer s
+                ? java.math.BigDecimal.valueOf(leastOffer(s)).stripTrailingZeros().toPlainString() : Long.toString(signAmount);
+    }
+
+    /** Custom Amount or Custom Price was clicked: type the number on line 1 and press Done, in one tick (as the cycle does). */
     private static void tickSign(Screen open, BazaarFlipConfig cfg, long now) {
+        boolean price = action instanceof FlipAction.PlaceSellOffer;
+        String kind = price ? "price" : "amount";
+        String button = price ? "Custom Price" : "Custom Amount";
         if (!(open instanceof AbstractSignEditScreen sign)) {
             if (open instanceof AbstractContainerScreen<?> c && c.getMenu().containerId != expectContainerId) {
-                fail("Custom Amount opened " + BazaarFlipMenus.describe(c) + " instead of the amount sign");
+                fail(button + " opened " + BazaarFlipMenus.describe(c) + " instead of the " + kind + " sign");
             } else if (open != null && !(open instanceof AbstractContainerScreen<?>)) {
-                fail("Custom Amount opened " + open.getClass().getSimpleName() + " instead of the amount sign");
+                fail(button + " opened " + open.getClass().getSimpleName() + " instead of the " + kind + " sign");
             } else if (now - expectSinceMs > STEP_TIMEOUT_MS) {
-                fail("the Custom Amount sign never opened");
+                fail("the " + button + " sign never opened");
             }
             return;
         }
@@ -1729,17 +1867,18 @@ final class BazaarFlipAutopilot {
         if (!BazaarFlipFeature.paced()) {
             return;
         }
-        String text = Long.toString(signAmount);
-        if (!BazaarFlipFeature.typeAmount(sign, text, BazaarFlipAutopilot::fail)) {
+        String text = signText(action);
+        if (!BazaarFlipFeature.typeNumber(sign, price, text, BazaarFlipAutopilot::fail)) {
             return;
         }
         lastStepAtMs = now;
-        LOGGER.info("[BazaarFlip] Autopilot typed {} into the amount sign", text);
+        priceTyped = price;
+        LOGGER.info("[BazaarFlip] Autopilot typed {} into the {} sign", text, kind);
         BazaarFlipFeature.delayNext(BazaarFlipFeature.randomDelay(cfg));
         if (action instanceof FlipAction.InstaBuy) {
             expect(Expect.CARRIED_UP, unitsBefore, null);
         } else {
-            expect = Expect.NONE; // a buy order's amount: the price page comes next
+            expect = Expect.NONE; // the price page comes after a buy order's amount, the confirm page after a price
         }
     }
 
@@ -1759,18 +1898,28 @@ final class BazaarFlipAutopilot {
             FlipOrder target = action instanceof FlipAction.Collect c ? c.order()
                     : action instanceof FlipAction.Cancel c ? c.order() : ((FlipAction.Relist) action).order();
             Integer slot = slots.get(target.key());
+            HisOffer his = null;
+            if (action instanceof FlipAction.Collect && !target.ours()) {
+                // Only a slot that names coins right now: a click on any other opens that order's options.
+                his = cfg.isClaimMyOffers() ? hisToClaim(target.key()) : null;
+                slot = his == null ? null : his.slot();
+            }
             if (slot == null) {
                 // Filled, claimed or canceled since the decision: nothing left to do for it.
                 done("the order " + target.key() + " is no longer listed");
                 return;
             }
-            if (++orderClicks > MAX_ORDER_CLICKS) {
+            if (orderClicks >= MAX_ORDER_CLICKS) {
                 fail("clicking the order " + target.key() + " " + MAX_ORDER_CLICKS + " times did not open its options");
                 return;
             }
             int have = target.productId() == null ? 0 : carried(client, target.productId());
             if (click(client, screen, slot, ContainerInput.PICKUP, cfg, false)) {
+                orderClicks++; // only what went out: the gate holds clicks for some ticks after a teleport
                 if (action instanceof FlipAction.Collect) {
+                    if (his != null) {
+                        hisClaims.merge(his.sight(), 1, Integer::sum);
+                    }
                     expect(Expect.CLAIM, have, screen);
                 } else {
                     unitsBefore = have; // the units before the cancel, for what comes back
@@ -1805,8 +1954,10 @@ final class BazaarFlipAutopilot {
             }
             // /bz can reopen the page he was last on (a product page has no Manage Orders): Go Back toward the front.
             BazaarPages.Item back = BazaarFlipMenus.item(page, "Go Back");
-            if (back != null && ++orderClicks <= MAX_ORDER_CLICKS) {
-                click(client, screen, back.slot(), ContainerInput.PICKUP, cfg, true);
+            if (back != null && orderClicks < MAX_ORDER_CLICKS) {
+                if (click(client, screen, back.slot(), ContainerInput.PICKUP, cfg, true)) {
+                    orderClicks++;
+                }
                 return;
             }
             reopen(client, "no Manage Orders on " + BazaarFlipMenus.describe(screen));
@@ -1816,15 +1967,17 @@ final class BazaarFlipAutopilot {
     }
 
     /**
-     * Reads Your Bazaar Orders into {@link #orders} (each item through {@link BazaarOrderParser}, as
-     * {@code BazaarOrders.readContainer} does) and adopts the session's new orders.
+     * Reads Your Bazaar Orders into {@link #orders} and {@link #hisOffers} (each item through {@link BazaarOrderParser},
+     * as {@code BazaarOrders.readContainer} does) and adopts the session's new orders.
      *
-     * @return order key to the slot that shows it
+     * @return the key of each order of his own to the slot that shows it
      */
     private static Map<String, Integer> readOrders(AbstractContainerScreen<?> screen) {
         Map<String, Integer> slots = new HashMap<>();
         List<FlipOrder> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        hisOffers.clear();
+        String self = Minecraft.getInstance().getUser().getName();
         long now = System.currentTimeMillis();
         for (Slot slot : BazaarFlipMenus.menuSlots(screen.getMenu())) {
             ItemStack stack = slot.getItem();
@@ -1837,11 +1990,15 @@ final class BazaarFlipAutopilot {
                 continue;
             }
             String key = o.key();
-            seen.add(key);
-            slots.putIfAbsent(key, slot.index);
             boolean buy = o.type() == BazaarOrderParser.Type.BUY;
-            Mine m = mine.get(key);
-            if (m == null && !foreignKeys.contains(key)) {
+            // An order names its owner only in a co-op. A member's is never the session's, even one that reads the same.
+            boolean his = o.owner() == null || o.owner().equalsIgnoreCase(self);
+            if (his) {
+                seen.add(key);
+                slots.putIfAbsent(key, slot.index);
+            }
+            Mine m = his ? mine.get(key) : null;
+            if (his && m == null && !foreignKeys.contains(key)) {
                 Pending p = ordersEverRead ? takePending(buy, o.productName()) : null;
                 Mine earlier = earlierMine.remove(key);
                 if (p != null || earlier != null) {
@@ -1852,9 +2009,13 @@ final class BazaarFlipAutopilot {
                     foreignKeys.add(key); // his own (there before the session, or placed by hand)
                 }
             }
-            out.add(new FlipOrder(buy, o.productId(), o.productName(), o.amount(), o.filled(), o.pricePerUnit(),
+            FlipOrder order = new FlipOrder(buy, o.productId(), o.productName(), o.amount(), o.filled(), o.pricePerUnit(),
                     o.claimableItems(), o.claimableCoins(), o.claimable(), o.expired(),
-                    m == null ? -1 : now - m.placedAtMs(), m == null ? 0 : m.relists(), m != null && o.productId() != null));
+                    m == null ? -1 : now - m.placedAtMs(), m == null ? 0 : m.relists(), m != null && o.productId() != null);
+            out.add(order);
+            if (his && m == null && FlipAutopilot.hisOffer(order)) {
+                hisOffers.add(new HisOffer(order, slot.index));
+            }
         }
         mine.keySet().removeIf(k -> !seen.contains(k));
         earlierMine.clear(); // an earlier session's order not listed now is done
@@ -1942,8 +2103,21 @@ final class BazaarFlipAutopilot {
     /** Today's counted NPC coins when the sale began: the units that left the inventory count even if a line was missed. */
     private static double saleNpcSoldAtStart;
 
-    private static void finishNpcSell(Minecraft client, FlipAction.SellToNpc s, String why) {
-        long sold = sale == null ? 0 : Math.max(sale.sold(), saleCarriedAtStart - carried(client, s.productId()));
+    /** Units Hypixel's "You sold" lines named since this job began. */
+    private static int saleLineUnits;
+
+    /**
+     * Hypixel's daily limit line. It refused the last stack and closed Trades in the same moment, and sends that stack
+     * back a few ticks later, so until then neither the clicks nor the inventory say what was sold: only its lines do.
+     */
+    static void onNpcLimit(Minecraft client) {
+        if (action instanceof FlipAction.SellToNpc s) {
+            endNpcSale(client, s, saleLineUnits, "the daily NPC sell limit is reached");
+            idleUntilMs = System.currentTimeMillis() + SALE_CONFIRM_MS;
+        }
+    }
+
+    private static void endNpcSale(Minecraft client, FlipAction.SellToNpc s, long sold, String why) {
         if (sold > 0) {
             BazaarFlipNpcLimit.atLeast(saleNpcSoldAtStart + sold * s.npcEach());
             logSale(s.productId(), s.name(), sold, s.npcEach());
@@ -1952,6 +2126,11 @@ final class BazaarFlipAutopilot {
         sale = null;
         closeMenu(client);
         done("NPC sale of " + s.name() + ": " + why);
+    }
+
+    private static void finishNpcSell(Minecraft client, FlipAction.SellToNpc s, String why) {
+        endNpcSale(client, s, sale == null ? 0 : Math.max(sale.sold(),
+                saleCarriedAtStart - carried(client, s.productId())), why);
         long left = holdings.getOrDefault(s.productId(), 0L);
         if (left > 0 && carried(client, s.productId()) == 0) {
             // Bought, but not in the inventory (sacks): nothing here can sell it.
@@ -2138,11 +2317,15 @@ final class BazaarFlipAutopilot {
                 BazaarAdvisorFeature.lookups(client.player == null ? null : client.player.inventoryMenu), p);
     }
 
-    /** Whether one of the session's own open buy orders on the product bids this price (as Manage Orders last showed). */
-    private static boolean ownBuyAt(String productId, double price) {
+    /**
+     * Whether the best price {@code live} is that of an own order on the product (as Manage Orders last showed): the
+     * session's, or one placed by hand when the decision was to match it.
+     */
+    private static boolean ownAt(boolean buy, String productId, double decided, double live) {
         // mine drops an order the moment it is canceled, so a relist never "matches" the order it replaced.
-        return orders.stream().anyMatch(o -> o.ours() && o.buy() && mine.containsKey(o.key()) && productId != null
-                && productId.equals(o.productId()) && Math.abs(o.price() - price) <= FlipAutopilot.PRICE_EPS);
+        return orders.stream().anyMatch(o -> o.buy() == buy && productId != null && productId.equals(o.productId())
+                && Math.abs(o.price() - live) <= FlipAutopilot.PRICE_EPS
+                && (o.ours() ? mine.containsKey(o.key()) : Math.abs(decided - live) <= FlipAutopilot.PRICE_EPS));
     }
 
     private static double lorePerUnit(List<String> lore) {

@@ -26,6 +26,8 @@ public final class AhFlipConfig {
             250_000_000L, 500_000_000L, 1_000_000_000L};
     /** Highest numbered Max Buys Per Session; 0 means no limit. */
     public static final int MAX_BUYS = 10;
+    /** Highest numbered Max Unsold Per Item; 0 means no limit. */
+    public static final int MAX_UNSOLD = 10;
     /** Relist Duration choices in hours (0 = whatever Hypixel's menu already shows; 336 = 14 days, Hypixel's longest). */
     public static final int[] RELIST_HOURS = {0, 1, 6, 12, 24, 48, 336};
 
@@ -53,6 +55,7 @@ public final class AhFlipConfig {
     private long maxBuyPrice = 0L;
     private int minListings = 3;
     private int macroMaxBuys = 3;
+    private int maxUnsold = 0;
     private int startKeyCode = com.killer560.hub.util.KeyUtil.NONE;
     /** Cheat build: claim sold/expired/bought auctions and relist (AhRelistMacro). Off by default. */
     private boolean autoRelist = false;
@@ -88,6 +91,7 @@ public final class AhFlipConfig {
             cfg.maxBuyPrice = clampCoins(ConfigJson.getLong(o, "maxBuyPrice", cfg.maxBuyPrice));
             cfg.minListings = clamp(ConfigJson.getInt(o, "minListings", cfg.minListings), 1, 1000);
             cfg.macroMaxBuys = clamp(ConfigJson.getInt(o, "macroMaxBuys", cfg.macroMaxBuys), 0, MAX_BUYS);
+            cfg.maxUnsold = clamp(ConfigJson.getInt(o, "maxUnsold", cfg.maxUnsold), 0, MAX_UNSOLD);
             cfg.autoRelist = ConfigJson.getBool(o, "autoRelist", cfg.autoRelist);
             cfg.setStartKeyCode(ConfigJson.getInt(o, "startKeyCode", cfg.startKeyCode));
             cfg.setRelistHours(ConfigJson.getInt(o, "relistHours", cfg.relistHours));
@@ -129,6 +133,7 @@ public final class AhFlipConfig {
         o.addProperty("maxBuyPrice", maxBuyPrice);
         o.addProperty("minListings", minListings);
         o.addProperty("macroMaxBuys", macroMaxBuys);
+        o.addProperty("maxUnsold", maxUnsold);
         o.addProperty("autoRelist", autoRelist);
         o.addProperty("startKeyCode", startKeyCode);
         o.addProperty("relistHours", relistHours);
@@ -290,6 +295,14 @@ public final class AhFlipConfig {
 
     public void setMacroMaxBuys(int n) {
         this.macroMaxBuys = clamp(n, 0, MAX_BUYS);
+    }
+
+    public int getMaxUnsold() {
+        return maxUnsold;
+    }
+
+    public void setMaxUnsold(int n) {
+        this.maxUnsold = clamp(n, 0, MAX_UNSOLD);
     }
 
     public boolean isAutoRelist() {

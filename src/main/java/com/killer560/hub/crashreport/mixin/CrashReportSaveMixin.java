@@ -1,6 +1,7 @@
 package com.killer560.hub.crashreport.mixin;
 
 import com.killer560.hub.crashreport.CrashReportFeature;
+import com.killer560.hub.util.LogQueue;
 import net.minecraft.CrashReport;
 import net.minecraft.ReportType;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,11 @@ import java.util.List;
  */
 @Mixin(CrashReport.class)
 public abstract class CrashReportSaveMixin {
+
+    @Inject(method = "saveToFile(Ljava/nio/file/Path;Lnet/minecraft/ReportType;Ljava/util/List;)Z", at = @At("HEAD"))
+    private void killer560smod$drainLog(Path file, ReportType type, List<String> extraComments, CallbackInfoReturnable<Boolean> cir) {
+        LogQueue.drain();
+    }
 
     @Inject(method = "saveToFile(Ljava/nio/file/Path;Lnet/minecraft/ReportType;Ljava/util/List;)Z", at = @At("RETURN"))
     private void killer560smod$sendCrash(Path file, ReportType type, List<String> extraComments, CallbackInfoReturnable<Boolean> cir) {

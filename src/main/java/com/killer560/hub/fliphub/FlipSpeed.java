@@ -7,6 +7,7 @@ import com.killer560.hub.shared.RecordCatalog;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ModLog;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -182,6 +183,10 @@ public final class FlipSpeed {
 
     /** The flip of {@code key} is done (sold, coins back): its hold is remembered. */
     public static void finished(Side side, String key) {
+        if (!read()) {
+            whenRead(() -> finished(side, key));
+            return;
+        }
         Stats s = stats(side, key, false);
         if (s == null || s.startMs <= 0) {
             return;
@@ -222,21 +227,32 @@ public final class FlipSpeed {
         save();
     }
 
+    /** Runs {@code r} on the client thread, with the history read first: a report in a game's first seconds needs it. */
+    public static void whenRead(Runnable r) {
+        read();
+        SharedWriter.submit(() -> Minecraft.getInstance().execute(r));
+    }
+
     // ---- the record
+
+    /** Asks for the history once. False until it is read. */
+    private static boolean read() {
+        synchronized (HISTORY) {
+            if (!loaded && !loading) {
+                loading = true;
+                SharedWriter.submit(FlipSpeed::load);
+            }
+            return loaded;
+        }
+    }
 
     private static Stats stats(Side side, String key, boolean create) {
         if (key == null || key.isEmpty()) {
             return null;
         }
         synchronized (HISTORY) {
-            if (!loaded) {
-                if (!loading) {
-                    loading = true;
-                    SharedWriter.submit(FlipSpeed::load);
-                }
-                if (!create) {
-                    return null;
-                }
+            if (!read() && !create) {
+                return null;
             }
             Map<String, Stats> m = HISTORY[side.ordinal()];
             Stats s = m.get(key);

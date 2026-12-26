@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
 /**
  * Hypixel's daily cap on coins earned by selling to NPCs (resets 00:00 UTC). Hypixel does not show how much is used, so
  * every "You sold &lt;item&gt; x&lt;n&gt; for &lt;coins&gt; Coins!" line adds to today's total for the account (all
- * profiles together), saved across restarts. Sales from another client are not seen, so the count can be low; the limit
- * line or the refused sale is what stops it. {@link #LIMIT_LINE} is a loose guard, not a known transcription.
+ * profiles together), saved across restarts. Sales from another client are not seen, so the count can be low; then
+ * {@link #LIMIT_LINE} is what stops it.
  */
 public final class BazaarFlipNpcLimit {
 
@@ -32,13 +32,9 @@ public final class BazaarFlipNpcLimit {
     public static final Pattern SOLD_LINE =
             Pattern.compile("^You sold (.{1,64}) x([\\d,]{1,7}) for ([\\d,]{1,15}(?:\\.\\d{1,2})?) Coins?!$");
 
-    /**
-     * Any system line about a daily selling limit. Player chat always has a "name: " prefix, so a colon rules a line
-     * out and nobody can type this into existence; it only stops the flipper.
-     */
-    public static final Pattern LIMIT_LINE = Pattern.compile(
-            "(?i)^(?=[^:]{0,200}\\b(?:sell|sold|selling)\\b)(?=[^:]{0,200}\\b(?:limit|cap|maximum)\\b)"
-                    + "(?=[^:]{0,200}\\b(?:daily|today|per day|a day|each day)\\b)[^:]{8,200}$");
+    /** Hypixel's answer to a sale that would pass the cap: that stack stays with the player and the shop closes. */
+    public static final Pattern LIMIT_LINE =
+            Pattern.compile("^You(?:'ve| have) reached the daily limit of coins you may earn from NPC shops[.!]?$");
 
     private static String day = "";
     private static String account = "";

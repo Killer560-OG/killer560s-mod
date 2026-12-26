@@ -503,6 +503,7 @@ public final class BugReportFeature {
 
     /** The redacted {@code logs/latest.log}, or null if missing or unreadable. Never throws. */
     static String readRedactedLog(String self, String selfUuid) {
+        com.killer560.hub.util.LogQueue.drain();
         Path logPath = FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
         if (!Files.isRegularFile(logPath)) {
             return null;

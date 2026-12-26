@@ -217,14 +217,18 @@ public final class AhRelistMacro {
                 end("the world changed", false);
             }
         });
+        com.killer560.hub.shared.SharedRecords.onAccountChange(AhUnsold::refresh);
         com.killer560.hub.util.ChatObserver.subscribe(message -> {
             String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
+            if (AhUnsold.COLLECTED_LINE.matcher(line) instanceof Matcher got && got.matches()) {
+                AhUnsold.collected(got.group(1));
+            }
             if (AhPriceCopier.STARTED_LINE.matcher(line).matches()) {
                 startedLine = line;
             } else if (SOLD_LINE.matcher(line) instanceof Matcher sold && sold.matches()) {
                 claimHint = true;
                 com.killer560.hub.fliphub.FlipHub.ahSold(Long.parseLong(sold.group(2).replace(",", "")));
-                com.killer560.hub.fliphub.FlipSpeed.finishedByName(sold.group(1));
+                AhUnsold.sold(sold.group(1));
             } else if (state != State.IDLE && CLAIMED_LINE.matcher(line).matches()) {
                 CLAIM_LINES.incrementAndGet();
             } else if (!AhFlipMacro.isBusy()) { // the macro notes its own buy
@@ -266,6 +270,7 @@ public final class AhRelistMacro {
         if (name != null) {
             OFFERED.remove(name); // noted once: a late purchase line for it is not a second buy
         }
+        AhUnsold.bought(key, name == null ? key : name);
         if (paidEach > 0) {
             long[] was = PAID.get(key);
             PAID.put(key, new long[]{was == null ? paidEach : Math.max(was[0], paidEach), was == null ? 0 : was[1],
@@ -848,10 +853,12 @@ public final class AhRelistMacro {
             return true;
         }
         if (first != null) {
-            claimClicks++;
             String name = BazaarFlipMenus.nameOf(first.getItem()); // read first: the click's prediction empties the slot
-            if (click(client, c, first.index, "claim " + name, now) && phase == Phase.BIDS) {
-                TRIED.add(first.index + ":" + name);
+            if (click(client, c, first.index, "claim " + name, now)) {
+                claimClicks++;
+                if (phase == Phase.BIDS) {
+                    TRIED.add(first.index + ":" + name);
+                }
             }
             return true;
         }

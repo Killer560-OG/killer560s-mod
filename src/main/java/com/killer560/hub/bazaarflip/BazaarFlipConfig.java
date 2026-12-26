@@ -61,6 +61,8 @@ public final class BazaarFlipConfig {
      * orders are done) and Hypixel's max-orders line pauses it until a slot frees up.
      */
     private boolean stopAtMaxOrders = true;
+    /** Whether a session also claims the coins waiting on sell offers the player placed himself. */
+    private boolean claimMyOffers = false;
     /**
      * Least profit, in coins, one cycle must be expected to make before the autopilot opens it. 0 = any profit above 0.
      * Stepped by {@link #MIN_PROFIT_STEPS}.
@@ -101,6 +103,7 @@ public final class BazaarFlipConfig {
             cfg.autopilotMaxOrders = clampOrderCap(ConfigJson.getInt(obj, "autopilotMaxOrders", cfg.autopilotMaxOrders));
             cfg.autopilotMaxOrdersOn = ConfigJson.getBool(obj, "autopilotMaxOrdersOn", cfg.autopilotMaxOrdersOn);
             cfg.stopAtMaxOrders = ConfigJson.getBool(obj, "stopAtMaxOrders", cfg.stopAtMaxOrders);
+            cfg.claimMyOffers = ConfigJson.getBool(obj, "claimMyOffers", cfg.claimMyOffers);
             cfg.minProfitPerCycle = clampMinProfit(ConfigJson.getLong(obj, "minProfitPerCycle", cfg.minProfitPerCycle));
             instance = cfg;
         } catch (Exception e) {
@@ -120,6 +123,7 @@ public final class BazaarFlipConfig {
         obj.addProperty("autopilotMaxOrders", autopilotMaxOrders);
         obj.addProperty("autopilotMaxOrdersOn", autopilotMaxOrdersOn);
         obj.addProperty("stopAtMaxOrders", stopAtMaxOrders);
+        obj.addProperty("claimMyOffers", claimMyOffers);
         obj.addProperty("minProfitPerCycle", minProfitPerCycle);
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -274,6 +278,14 @@ public final class BazaarFlipConfig {
 
     public void setStopAtMaxOrders(boolean stop) {
         this.stopAtMaxOrders = stop;
+    }
+
+    public boolean isClaimMyOffers() {
+        return claimMyOffers;
+    }
+
+    public void setClaimMyOffers(boolean claim) {
+        this.claimMyOffers = claim;
     }
 
     public long getMinProfitPerCycle() {

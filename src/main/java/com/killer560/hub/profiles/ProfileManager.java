@@ -100,6 +100,7 @@ public final class ProfileManager {
             "killer560smod-invisibug-spots.json",
             "killer560smod-trade-log.json",
             "killer560smod-flip-speed.json",
+            "killer560smod-ahflip-unsold.json",
             // an old recording of Hypixel's Auction House menus - a log, not a setting.
             "killer560smod-ahflip-menudump.txt",
             // Item Browser's downloaded Hypixel item list - a network cache, not a setting.

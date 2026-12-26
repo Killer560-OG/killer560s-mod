@@ -221,10 +221,12 @@ public final class BazaarFlipFeature {
         } else {
             // The Bazaar Advisor's NPC Sales Today and daily room.
             com.killer560.hub.util.ChatObserver.subscribe(message -> {
-                Matcher m = BazaarFlipNpcLimit.SOLD_LINE.matcher(
-                        com.killer560.hub.util.ChatObserver.strip(message).trim());
+                String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
+                Matcher m = BazaarFlipNpcLimit.SOLD_LINE.matcher(line);
                 if (m.matches()) {
                     BazaarFlipNpcLimit.onSold(parseCoins(m.group(3)));
+                } else if (BazaarFlipNpcLimit.LIMIT_LINE.matcher(line).matches()) {
+                    BazaarFlipNpcLimit.markReached();
                 }
             });
         }
@@ -387,13 +389,14 @@ public final class BazaarFlipFeature {
      * {@code MacroStop}'s word on a press while a session runs. The press that stopped it: Escape still closes a Bazaar
      * menu (but never the amount sign, where Escape would send whatever the sign holds); the Emergency Cancel Key lands
      * on nothing. Any other press in a Bazaar menu or the sign is swallowed without stopping anything - a stray number
-     * key there is a real hotbar-swap packet. With no screen open, or chat, a press does what he pressed it for.
+     * key there is a real hotbar-swap packet. With no screen open, or one of his own (chat, his inventory), a press does
+     * what he pressed it for.
      */
     private static boolean swallowPress(int code, boolean stopped, Screen screen) {
         if (screen instanceof AbstractSignEditScreen) {
             return true;
         }
-        if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) {
+        if (screen == null || BazaarFlipAutopilot.hisScreen(screen)) {
             return stopped && code != com.killer560.hub.util.Keys.ESCAPE;
         }
         return !(stopped && code == com.killer560.hub.util.Keys.ESCAPE);
@@ -434,8 +437,10 @@ public final class BazaarFlipFeature {
             }
         }
         if (state == State.AUTOPILOT) {
-            // The autopilot reads the NPC limit itself (BazaarFlipNpcLimit) and simply stops selling to the NPC.
-            npcLimitHit = false;
+            if (npcLimitHit) {
+                npcLimitHit = false;
+                BazaarFlipAutopilot.onNpcLimit(client);
+            }
             BazaarFlipAutopilot.tick(client, cfg);
             return;
         }
@@ -1023,18 +1028,19 @@ public final class BazaarFlipFeature {
     }
 
     /**
-     * Types {@code text} into Hypixel's amount sign and presses Done. Returns false, after calling {@code fail} with the
-     * reason, when the sign is not the amount prompt, holds text, has no Done button or did not take the text; a lost
-     * action gate also returns false, without calling {@code fail} (retried next tick).
+     * Types {@code text} into Hypixel's amount (or {@code price}) sign and presses Done. Returns false, after calling
+     * {@code fail} with the reason, when the sign is not that prompt, holds text, has no Done button or did not take the
+     * text; a lost action gate also returns false, without calling {@code fail} (retried next tick).
      */
-    static boolean typeAmount(AbstractSignEditScreen sign, String text, java.util.function.Consumer<String> fail) {
+    static boolean typeNumber(AbstractSignEditScreen sign, boolean price, String text, java.util.function.Consumer<String> fail) {
+        String kind = price ? "price" : "amount";
         String[] lines = ((SignEditScreenAccessor) sign).killer560smod$getMessages();
-        if (!isAmountSign(lines)) {
-            fail.accept("the sign that opened is not Hypixel's amount prompt: " + Arrays.toString(lines));
+        if (price ? !isPriceSign(lines) : !isAmountSign(lines)) {
+            fail.accept("the sign that opened is not Hypixel's " + kind + " prompt: " + Arrays.toString(lines));
             return false;
         }
         if (!lines[0].isEmpty()) {
-            fail.accept("the amount sign's first line already holds \"" + lines[0] + "\"");
+            fail.accept("the " + kind + " sign's first line already holds \"" + lines[0] + "\"");
             return false;
         }
         Button done = null;
@@ -1044,7 +1050,7 @@ public final class BazaarFlipFeature {
             }
         }
         if (done == null) {
-            fail.accept("the amount sign has no Done button");
+            fail.accept("the " + kind + " sign has no Done button");
             return false;
         }
         if (!ActionGate.tryAct(ActionGate.Actor.BAZAAR_FLIP_CMD)) {
@@ -1058,7 +1064,7 @@ public final class BazaarFlipFeature {
             for (int i = 0; i < typed.length(); i++) {
                 sign.keyPressed(new KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0));
             }
-            fail.accept("typing " + text + " into the amount sign left \"" + typed + "\" - nothing was sent");
+            fail.accept("typing " + text + " into the " + kind + " sign left \"" + typed + "\" - nothing was sent");
             return false;
         }
         done.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
@@ -1067,8 +1073,17 @@ public final class BazaarFlipFeature {
 
     /** Whether the sign is Hypixel's amount prompt: carets under the input line, then "Enter amount". */
     static boolean isAmountSign(String[] lines) {
-        return lines != null && lines.length == 4 && SIGN_CARETS.matcher(lines[1].trim()).matches()
-                && lines[2].trim().equalsIgnoreCase("Enter amount");
+        return isPrompt(lines) && lines[2].trim().equalsIgnoreCase("Enter amount");
+    }
+
+    /** Whether the sign can be Hypixel's price prompt: carets under the input line, and not the amount one. Its words are
+     *  not known, so the offer's price is read again on the confirm page. */
+    static boolean isPriceSign(String[] lines) {
+        return isPrompt(lines) && !isAmountSign(lines);
+    }
+
+    private static boolean isPrompt(String[] lines) {
+        return lines != null && lines.length == 4 && SIGN_CARETS.matcher(lines[1].trim()).matches();
     }
 
     /**
@@ -1089,7 +1104,7 @@ public final class BazaarFlipFeature {
             return;
         }
         String text = Integer.toString(customAmount);
-        if (!typeAmount(sign, text, BazaarFlipFeature::stop)) {
+        if (!typeNumber(sign, false, text, BazaarFlipFeature::stop)) {
             return;
         }
         LOGGER.info("[BazaarFlip] Typed {} into the amount sign and pressed Done", text);

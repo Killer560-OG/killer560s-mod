@@ -403,9 +403,20 @@ public final class RecordCatalog {
         }
     });
 
+    /** Max Unsold Per Item (ahflip/AhUnsold): "copies" = [{t (ms bought), key, name, sold}], one a flip bought and
+     *  not collected for yet; the mod keeps 30 days, at most 500. */
+    public static final Kind AH_UNSOLD = new Kind("killer560smod-ahflip-unsold.json", null, "ahflip-unsold.json",
+            Scope.ACCOUNT, new JsonMerge.Policy() {
+        @Override
+        public Function<JsonElement, String> arrayKey(String path) {
+            return path.equals("copies") ? JsonMerge.fields("t", "key") : null;
+        }
+    });
+
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG,
+            AH_UNSOLD);
 
     /** Sorts the array {@code key} of {@code root} by its "t" and drops all but the newest {@code keep}. */
     static void keepNewest(JsonObject root, String key, int keep) {

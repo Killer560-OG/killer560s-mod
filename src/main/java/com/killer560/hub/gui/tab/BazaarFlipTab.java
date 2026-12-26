@@ -156,6 +156,9 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
+        y += 22;
+        widgets.add(onOffButton("Claim My Sell Offers", cfg::isClaimMyOffers, cfg::setClaimMyOffers, cfg::save, null,
+                contentX, y, contentWidth, 18));
         return widgets;
     }
 

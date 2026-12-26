@@ -15,7 +15,8 @@ public final class BazaarOrderParser {
     public enum Type { BUY, SELL }
 
     /** One order as the menu showed it. {@code filled} is exact only when {@code full}; Hypixel abbreviates
-     *  ("1.2k") below that. {@code claimableItems}/{@code claimableCoins} are -1 when the menu did not say. */
+     *  ("1.2k") below that. {@code claimableItems}/{@code claimableCoins} are -1 when the menu did not say. {@code owner}:
+     *  the co-op's By line without the rank, whatever that looks like; null outside a co-op. */
     public record Order(Type type, String productName, String productId, long amount, long filled, boolean full,
             double pricePerUnit, long claimableItems, double claimableCoins, boolean claimable, boolean expired,
             String expiresIn, String owner) {
@@ -37,7 +38,6 @@ public final class BazaarOrderParser {
     static final Pattern CLAIM_ITEMS = Pattern.compile("^You have ([\\d,]{1,15}) items? to claim!$");
     static final Pattern CLAIM_COINS = Pattern.compile("^You have ([\\d,.]{1,20}) coins? to claim!$");
     static final Pattern PRICE = Pattern.compile("^Price per unit: ([\\d,.]{1,20}) coins?$");
-    static final Pattern OWNER = Pattern.compile("^By: (?:\\[[A-Za-z+]{1,10}\\] )?([A-Za-z0-9_]{1,16})$");
     static final Pattern EXPIRES = Pattern.compile("^Expires in (.{1,24})$");
     static final Pattern COLOR = Pattern.compile("§.");
 
@@ -92,8 +92,8 @@ public final class BazaarOrderParser {
                 claimCoins = parseDouble(m.group(1));
             } else if ((m = PRICE.matcher(line)).matches()) {
                 price = parseDouble(m.group(1));
-            } else if ((m = OWNER.matcher(line)).matches()) {
-                owner = m.group(1);
+            } else if (line.startsWith("By: ")) {
+                owner = line.substring(line.lastIndexOf(' ') + 1);
             } else if ((m = EXPIRES.matcher(line)).matches()) {
                 expires = m.group(1);
             } else if (line.equals("Expired!")) {

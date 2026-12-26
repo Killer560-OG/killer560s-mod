@@ -53,9 +53,15 @@ public final class FlipAutopilot {
     /** The stop reason when every order slot holds an order the session did not place. */
     public static final String STOP_SLOTS_TAKEN = "every Bazaar order slot is taken by orders it did not place";
 
-    /** What still runs while Hypixel's order cooldown refuses new orders: nothing that places or buys. */
+    /** What still runs while Hypixel's order cooldown refuses new orders: all that places none. */
     public static boolean runsOnCooldown(FlipAction a) {
-        return a instanceof FlipAction.Collect || a instanceof FlipAction.Cancel || a instanceof FlipAction.SellToNpc;
+        return a instanceof FlipAction.Collect || a instanceof FlipAction.Cancel || a instanceof FlipAction.SellToNpc
+                || instant(a);
+    }
+
+    /** An Insta Buy or Insta Sell: a trade against the book that places no order. */
+    public static boolean instant(FlipAction a) {
+        return a instanceof FlipAction.InstaBuy || a instanceof FlipAction.InstaSell;
     }
 
     /** A buy order this old (since placed or relisted) with under {@link #STALE_FILL_FRACTION} filled is canceled. */
@@ -222,6 +228,12 @@ public final class FlipAutopilot {
     }
 
     public static FlipAction decide(Situation s) {
+        return decide(s, false);
+    }
+
+    /** {@code cooling}: Hypixel's order cooldown is on, so whatever would place an order is passed over and the next best
+     *  thing that {@link #runsOnCooldown} is chosen; its Wait or Stop only says there is none. */
+    public static FlipAction decide(Situation s, boolean cooling) {
         Map<String, BazaarProduct> byId = new HashMap<>();
         for (BazaarProduct p : s.products()) {
             byId.put(p.productId(), p);
@@ -230,15 +242,15 @@ public final class FlipAutopilot {
         if (a != null) {
             return a;
         }
-        a = sellHoldings(s, byId);
+        a = sellHoldings(s, byId, cooling);
         if (a != null) {
             return a;
         }
-        a = relistOrCancel(s, byId);
+        a = relistOrCancel(s, byId, cooling);
         if (a != null) {
             return a;
         }
-        a = open(s, byId);
+        a = open(s, byId, cooling);
         if (a != null) {
             return a;
         }
@@ -280,14 +292,8 @@ public final class FlipAutopilot {
 
     private static FlipAction collect(Situation s) {
         for (FlipOrder o : s.orders()) {
-            if (!o.ours() || !(o.claimable() || o.claimableItems() > 0 || o.claimableCoins() > 0)) {
-                continue;
-            }
-            // Every claim is a trip to Manage Orders: wait for a full fill or a worthwhile part of one.
-            long waiting = o.buy() ? o.claimableItems()
-                    : o.claimableCoins() >= 0 && o.price() > 0 ? (long) Math.floor(o.claimableCoins() / o.price()) : -1;
-            boolean full = o.filled() >= o.amount();
-            if (!full && waiting >= 0 && waiting < Math.ceil(o.amount() * s.limits().collectMinFraction())) {
+            if (!o.ours() || !(o.claimable() || o.claimableItems() > 0 || o.claimableCoins() > 0)
+                    || !worthATrip(o, s.limits())) {
                 continue;
             }
             if (o.buy() && o.claimableItems() != 0) {
@@ -302,8 +308,28 @@ public final class FlipAutopilot {
         return null;
     }
 
+    /** Every claim is a trip to Manage Orders: worth one after a full fill, or once a good part of the order waits. */
+    private static boolean worthATrip(FlipOrder o, Limits limits) {
+        long waiting = o.buy() ? o.claimableItems()
+                : o.claimableCoins() >= 0 && o.price() > 0 ? (long) Math.floor(o.claimableCoins() / o.price()) : -1;
+        return o.filled() >= o.amount() || waiting < 0 || waiting >= Math.ceil(o.amount() * limits.collectMinFraction());
+    }
 
-    private static FlipAction sellHoldings(Situation s, Map<String, BazaarProduct> byId) {
+    /**
+     * Whether an order is a sell offer Claim My Sell Offers looks after: one the session did not place. Not an expired
+     * one with items left, whose claim would hand them back into the stock the session counts.
+     */
+    public static boolean hisOffer(FlipOrder o) {
+        return !o.buy() && !o.ours() && (!o.expired() || o.unfilled() == 0);
+    }
+
+    /** Whether the coins waiting on such an offer are worth a claim now. */
+    public static boolean claimsHis(FlipOrder o, Limits limits) {
+        return hisOffer(o) && o.claimableCoins() > 0 && worthATrip(o, limits);
+    }
+
+
+    private static FlipAction sellHoldings(Situation s, Map<String, BazaarProduct> byId, boolean cooling) {
         FlipPricing.Answers ans = s.answers();
         for (Map.Entry<String, Long> e : s.holdings().entrySet()) {
             long units = e.getValue() == null ? 0 : e.getValue();
@@ -362,7 +388,7 @@ public final class FlipAutopilot {
                         noSlot ? "every order slot is taken" : "an offer would take more than a day to fill"));
             }
             double price = Math.max(round1(p.topSellOfferPrice() - FlipPricing.TICK), f.price());
-            if (price > 0 && !noSlot) {
+            if (price > 0 && !noSlot && !cooling) {
                 double net = price * (1 - FlipPricing.SELL_TAX);
                 String why = price > p.topSellOfferPrice() - FlipPricing.TICK + PRICE_EPS && !f.belowCost()
                         ? String.format(Locale.US, "held at what it cost: listed at %.1f, the cheapest offer is %.1f",
@@ -385,15 +411,21 @@ public final class FlipAutopilot {
     public record Floor(double price, boolean belowCost, double daysAtCost) {
     }
 
+    /** The lowest offer price that pays back {@code cost} after tax (0 when it is unknown). */
+    public static double atCost(Double cost) {
+        return cost == null || cost <= 0 ? 0
+                : round1(Math.ceil(cost / (1 - FlipPricing.SELL_TAX) / FlipPricing.TICK - 1e-6) * FlipPricing.TICK);
+    }
+
     static Floor floor(Situation s, BazaarProduct p, Double cost, long units) {
-        if (cost == null || cost <= 0) {
+        double atCost = atCost(cost);
+        if (atCost <= 0) {
             return new Floor(0, false, 0);
         }
-        double atCost = Math.ceil(cost / (1 - FlipPricing.SELL_TAX) / FlipPricing.TICK - 1e-6) * FlipPricing.TICK;
         double days = daysToSell(p, atCost, units);
         double limit = s.limits().cutLossDays();
         if (days <= limit) {
-            return new Floor(round1(atCost), false, days);
+            return new Floor(atCost, false, days);
         }
         double perDay = FlipPricing.soldPerDay(p, false);
         double best = 0;
@@ -402,7 +434,7 @@ public final class FlipAutopilot {
             if (perDay <= 0 || (ahead + units) / perDay > limit) {
                 break;
             }
-            best = Math.min(round1(l.pricePerUnit() - FlipPricing.TICK), round1(atCost));
+            best = Math.min(round1(l.pricePerUnit() - FlipPricing.TICK), atCost);
             ahead += l.amount();
         }
         return new Floor(Math.max(0, best), true, days);
@@ -439,7 +471,7 @@ public final class FlipAutopilot {
     }
 
 
-    private static FlipAction relistOrCancel(Situation s, Map<String, BazaarProduct> byId) {
+    private static FlipAction relistOrCancel(Situation s, Map<String, BazaarProduct> byId, boolean cooling) {
         Limits lim = s.limits();
         for (FlipOrder o : s.orders()) {
             if (!o.ours() || o.unfilled() < 1) {
@@ -497,9 +529,12 @@ public final class FlipAutopilot {
                 if (newNet <= instaNet && (cost == null || instaNet >= cost || f.belowCost())) {
                     return new FlipAction.Cancel(o, "undercut below what Insta Sell pays - cancel and Insta Sell");
                 }
-                if (cost != null && newNet < cost) {
+                if (cost != null && newNet < cost && !cooling) {
                     return new FlipAction.Relist(o, newPrice, lossWhy(f, cost, newNet, o.unfilled(), "outbid"));
                 }
+            }
+            if (cooling) {
+                continue; // canceled now, it could not be placed again before the pause is over
             }
             return new FlipAction.Relist(o, newPrice, o.expired() ? "expired" : String.format(Locale.US,
                     "outbid (%.1f against the best %.1f)", o.price(), best));
@@ -533,7 +568,7 @@ public final class FlipAutopilot {
     }
 
 
-    private static FlipAction open(Situation s, Map<String, BazaarProduct> byId) {
+    private static FlipAction open(Situation s, Map<String, BazaarProduct> byId, boolean cooling) {
         Limits lim = s.limits();
         FlipPricing.Answers ans = s.answers();
         boolean anythingOpen = !s.orders().isEmpty() && s.orders().stream().anyMatch(FlipOrder::ours);
@@ -547,8 +582,8 @@ public final class FlipAutopilot {
             return anythingOpen || anythingHeld ? null : new FlipAction.Stop(String.format(Locale.US,
                     "the purse (%,.0f) is at or under the reserve (%,.0f)", s.purse(), lim.reserve()));
         }
-        FlipAction a = openAs(s, byId, lim, ans, spendable);
-        if (a == null && ans.instaBuy()) {
+        FlipAction a = cooling && !ans.instaBuy() ? null : openAs(s, byId, lim, ans, spendable);
+        if (a == null && ans.instaBuy() && !cooling) {
             // No Insta Buy pays: bid with buy orders rather than end with nothing to do.
             a = openAs(s, byId, lim, new FlipPricing.Answers(ans.npc(), ans.percentGoal(), false, ans.instaSell()), spendable);
         }

@@ -19,6 +19,34 @@ paths:
 - `util/ChatObserver` used to drop any line identical to one in the last 250 ms to merge its two sources, which also ate real repeats from the server: one 'You sold X x64 for N Coins!' per stack counted once, so `BazaarFlipNpcLimit` read 213m of 306m sold and the autopilot bought 33m of stock with no NPC room left. Since bzsmall-1215 a line from a Fabric event is never a duplicate; only its ChatComponent copy is dropped. A chat counter must not assume lines are unique. Testkit 1215-menu-bzflip-npc-count-repeat.
 - AH Auto Relist's queue (`AhRelistMacro.TO_LIST`) is keyed by item, so it carries a per-key owed count (`OWED`): without it seven bought Lantern Helmets were one listing (bzsmall-1215, testkit 1215-menu-ah-relist-same-item).
 - Hypixel's Auction House main menu (9x4) names its bids button 'Manage Bids' (slot 13, golden carrot; 15 = Manage Auctions), not 'View Bids'; 'Your Bids' (9x3) has 'Claim All' at slot 21, which closes the menu and prints one 'You claimed X from [RANK] Y's auction!' line per item (his logger session 12-15). Auto Relist matched only 'View Bids', so it claimed and listed nothing (ahclaim-1216, testkit 1216-menu-ahclaim-managebids). Match a menu button by every label seen, and record the real menu before writing a fixture.
+- Hypixel's "[Bazaar] Placing orders is on cooldown for up to 1 minute!" refuses buy orders, sell offers and relists only: an Insta Buy went through
+  19 s after it (flipcooldown-1222, his 07-09 log). `FlipAutopilot.decide(s, true)` passes over whatever places an order.
+- The daily NPC cap answers "You've reached the daily limit of coins you may earn from NPC shops.", closes Trades in the same tick and sends the refused
+  stack back about 4 ticks later (his 12-15 log). Until then neither the clicks nor the inventory say what was sold, only the "You sold" lines do.
+- `BazaarFlipAutopilot.hisScreen` (chat, his inventory, a menu of the mod) makes the flipper wait; anything else that judges an open screen, such as
+  `BazaarFlipFeature.swallowPress`, asks it too, or his keys are dead in his own inventory.
+- /viewauction of an auction that is gone opens nothing and says "This auction wasn't found!" (his 12-15 log).
+- Hypixel's "Your Sell Offer ... was filled!" line is in none of his logs: that an offer has sold is only seen in Manage Orders. A click on an
+  order there is predicted by the client (the item goes onto the cursor), so the page "changes" at once: only the next read of the orders says
+  whether the claim went through (flipsettings-1223, `BazaarFlipAutopilot.hisClaims`).
+- `FlipOrder` is built by position in the testkit (`Flip1101LogicCases.record`): a new component breaks its logic cases.
+- An auction that sold while he was away gives only "You collected N coins from selling NAME to X in an auction!", never the "[Auction] X bought
+  NAME" line, and he sells flips reforged (his 12-15 logs): look for the bought name inside the sold one (`AhUnsold.find`).
+- Manage Orders in a co-op lists every member's orders (a "By: [RANK] Name" line, none outside a co-op) and `BazaarOrderParser.Order.key()` has no
+  owner in it: whatever adopts, claims, cancels or finds an order by key looks at `owner()` first (flipfollow-1223, testkit
+  1223-menu-bzflip-coop-order).
+- `FlipSpeed` reads its history on first use, with Hold Time Scoring off only when a flipper reports. A sale can be a game's first report (it sold
+  while he was away), so what ends a clock waits for the read (`finished`, `whenRead`). An AH flip's clock ends by the copy's key
+  (`AhUnsold.holdEnds`), never by the sale line's name alone.
+- The two price pages say "Unit price: N coins", the two confirm pages "Price per unit: N coins" (fixtures reskin-bazaar-offer-price and
+  -confirm-sell): `BazaarFlipAutopilot.lorePerUnit` reads both.
+- "Best Offer -0.1" lists at the live best offer, whatever the core decided. The driver holds the floor (`leastOffer`: cost after tax, or the
+  decided price when Max Hold Time already sent it under cost) on the price page, by Custom Price, and again on Confirm Sell Offer. The words on
+  the Custom Price sign are not known (`isPriceSign` takes any caret prompt but the amount one): his log's "is not Hypixel's price prompt" names
+  them if it fails (flipolder-1223, testkit 1223-menu-bzflip-offer-*).
+- A step counter with a cap ("clicked the order 3 times") goes up only when `click(...)` returned true. The gate refuses every
+  click in the tick of a server position packet and for 6 ticks after a jump, and a cap that counted those tries ended the
+  session with nothing sent (flipolder-1223, testkit 1224-menu-bzflip-moved and 1224-menu-ahbids-moved).
 
 ## Moved from CLAUDE.md, 2026-12-22 (claudemd-condense-1222)
 

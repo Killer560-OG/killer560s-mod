@@ -60,6 +60,9 @@ public final class ModBoot implements ClientModInitializer {
         LOGGER.info("Killer560's Mod starting: {} variant, {} build",
                 BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit",
                 BuildVariant.DEV_TOOLS ? "dev" : "release");
+        // From here on one thread writes latest.log and the console, until the game closes.
+        com.killer560.hub.util.LogQueue.install();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(c -> com.killer560.hub.util.LogQueue.close());
 
         // util/ChatColors carries the 16 legacy color RGB values by hand, because 26.2 removed
         // ChatFormatting.getColor(). On the version that still has it, check the table against it and log loudly on a

@@ -74,9 +74,20 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
             y += 22;
             // One stop past MAX_BUYS is Infinite (saved as 0).
             int max = AhFlipConfig.MAX_BUYS;
-            w.add(steppedSlider(contentX, y, contentWidth, 18, maxBuysText(cfg), 1, max + 1,
+            w.add(steppedSlider(contentX, y, half, 18, maxBuysText(cfg), 1, max + 1,
                     cfg.getMacroMaxBuys() == 0 ? max + 1 : cfg.getMacroMaxBuys(), 1,
                     v -> cfg.setMacroMaxBuys(v > max ? 0 : (int) v), () -> maxBuysText(cfg), cfg::save));
+            int most = AhFlipConfig.MAX_UNSOLD;
+            w.add(steppedSlider(contentX + half + 8, y, half, 18, maxUnsoldText(cfg), 1, most + 1,
+                    cfg.getMaxUnsold() == 0 ? most + 1 : cfg.getMaxUnsold(), 1,
+                    v -> cfg.setMaxUnsold(v > most ? 0 : (int) v), () -> maxUnsoldText(cfg), cfg::save));
+            y += 22;
+            int unsold = isSearchScan() ? 0 : com.killer560.hub.ahflip.AhUnsold.total();
+            w.add(SettingsButtonWidget.builder(Component.literal("Forget Unsold Copies" + (unsold > 0 ? ": " + unsold : "")),
+                    btn -> {
+                        com.killer560.hub.ahflip.AhUnsold.forget();
+                        btn.setMessage(Component.literal("Forget Unsold Copies"));
+                    }).bounds(contentX, y, contentWidth, 18).build());
             y += 22;
         }
         w.add(onOffButton("Auto Relist", cfg::isAutoRelist, cfg::setAutoRelist, cfg::save, requestRebuild,
@@ -104,6 +115,11 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
         int h = cfg.getRelistHours();
         return Component.literal("Relist Duration: §6" + (h == 0 ? "Unchanged" : h < 48 ? h + (h == 1 ? " Hour" : " Hours")
                 : h / 24 + " Days"));
+    }
+
+    private static Component maxUnsoldText(AhFlipConfig cfg) {
+        int n = cfg.getMaxUnsold();
+        return Component.literal("Max Unsold Per Item: §6" + (n == 0 ? "No Limit" : n));
     }
 
     private static Component maxBuysText(AhFlipConfig cfg) {
