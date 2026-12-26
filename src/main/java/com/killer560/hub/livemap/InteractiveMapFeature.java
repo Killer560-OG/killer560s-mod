@@ -205,8 +205,10 @@ public final class InteractiveMapFeature {
         int gid = cell < 0 ? -1 : LiveMapFeature.groupIdAt(cell);
         if (gid < 0) {
             lastPressCell = -1;
-            if (cell >= 0 && MapPainter.isDoorCell(cell)) {
-                queue(cell, (l, room, doorCell) -> AutoClearUtils.pathToDoor(l, doorCell, cfg.isFaceDoorOnArrival()));
+            // The Blood Room drawn before it is scanned has no floor to land on yet: its press goes to its door.
+            int door = cell >= 0 && cell == MapInference.bloodTile(false) ? layout.bloodDoor() : cell;
+            if (door >= 0 && MapPainter.isDoorCell(door)) {
+                queue(door, (l, room, doorCell) -> AutoClearUtils.pathToDoor(l, doorCell, cfg.isFaceDoorOnArrival()));
             } else {
                 // Cursor is off the map entirely: the key keeps its old "start the room I am in" meaning.
                 if (forceStartNode) {

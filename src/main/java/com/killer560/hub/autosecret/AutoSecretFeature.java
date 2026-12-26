@@ -14,7 +14,9 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
 import com.killer560.hub.livemap.DoorPredictor;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.HeldMap;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.livemap.MapInference;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
@@ -1553,26 +1555,19 @@ public final class AutoSecretFeature {
 
     /**
      * The room on the near side of the blood door (the room "before blood"), or -1 while the blood door is not on the map
-     * or neither side of it reads as the blood room. A door cell sits between the two room cells it joins: across x when
-     * its x is odd, across z when its z is odd.
+     * or neither side of it is known to be the blood room (known by its door before anything has scanned it).
      */
     static int preBloodRoom(DungeonLayout layout, List<RoomStatus.Room> rooms) {
         int door = layout.bloodDoor();
         if (door < 0) {
             return -1;
         }
-        int gx = door % DungeonLayout.GRID;
-        int a;
-        int b;
-        if (gx % 2 == 1) {
-            a = layout.roomOfCell(door - 1);
-            b = layout.roomOfCell(door + 1);
-        } else {
-            a = layout.roomOfCell(door - DungeonLayout.GRID);
-            b = layout.roomOfCell(door + DungeonLayout.GRID);
-        }
-        boolean aBlood = isBloodRoom(layout, rooms, a);
-        boolean bBlood = isBloodRoom(layout, rooms, b);
+        int[] sides = HeldMap.sides(door);
+        int a = layout.roomOfCell(sides[0]);
+        int b = layout.roomOfCell(sides[1]);
+        int blood = MapInference.bloodTile(false);
+        boolean aBlood = sides[0] == blood || isBloodRoom(layout, rooms, a);
+        boolean bBlood = sides[1] == blood || isBloodRoom(layout, rooms, b);
         if (aBlood == bBlood) {
             return -1;
         }

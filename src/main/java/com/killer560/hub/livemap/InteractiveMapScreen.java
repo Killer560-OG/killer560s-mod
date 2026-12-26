@@ -200,10 +200,10 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
 
         List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
         int hoveredCell = inside(p, mouseX, mouseY) ? cellAt(mouseX, mouseY) : -1;
-        int hoveredGroup = hoveredCell >= 0 ? LiveMapFeature.groupIdAt(hoveredCell) : -1;
-        int hoveredDoor = hoveredCell >= 0 && hoveredGroup < 0 && MapPainter.isDoorCell(hoveredCell) ? hoveredCell : -1;
-        // A reported room only occupies a cell local scanning has no claim on, so it never disagrees with hoveredGroup/hoveredDoor.
-        PartyMapIntel.ReportedRoom hoveredReported = hoveredCell >= 0 && hoveredGroup < 0 && hoveredDoor < 0
+        LiveMapFeature.RoomGroup hoveredRoom = MapInference.roomAt(hoveredCell);
+        int hoveredDoor = hoveredCell >= 0 && hoveredRoom == null && MapPainter.isDoorCell(hoveredCell) ? hoveredCell : -1;
+        // A reported room only occupies a cell local scanning has no claim on, so it never disagrees with hoveredRoom/hoveredDoor.
+        PartyMapIntel.ReportedRoom hoveredReported = hoveredCell >= 0 && hoveredRoom == null && hoveredDoor < 0
                 ? PartyMapIntel.reportedRoomAt(hoveredCell) : null;
         DungeonLayout layout = DungeonLayout.current();
 
@@ -220,8 +220,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             roomRects.submit();
             MapInference.draw(graphics, cfg, ox, oy, ppu);
             PredictedLayout.draw(graphics, cfg, ox, oy, ppu);
-            if (hoveredGroup >= 0) {
-                drawHoveredTile(graphics, groups.get(hoveredGroup), hoveredCell, cfg, ox, oy, ppu);
+            if (hoveredRoom != null) {
+                drawHoveredTile(graphics, hoveredRoom, hoveredCell, cfg, ox, oy, ppu);
             }
             // Teammate-reported rooms this client has not scanned: display only, not a click/teleport/hover-route target (unverified).
             for (PartyMapIntel.ReportedRoom rr : PartyMapIntel.reportedRoomsView()) {
@@ -252,8 +252,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
                     lines.add(Component.literal(hoveredPlayer.dungeonClass().displayName()).withColor(DIM & 0xFFFFFF));
                 }
                 graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
-            } else if (hoveredGroup >= 0) {
-                graphics.setComponentTooltipForNextFrame(font, roomTooltip(groups.get(hoveredGroup)), mouseX, mouseY);
+            } else if (hoveredRoom != null) {
+                graphics.setComponentTooltipForNextFrame(font, roomTooltip(hoveredRoom), mouseX, mouseY);
             } else if (hoveredDoor >= 0) {
                 graphics.setComponentTooltipForNextFrame(font, doorTooltip(layout, hoveredDoor), mouseX, mouseY);
             } else if (hoveredReported != null) {
@@ -283,7 +283,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         int tile = gx % 2 == 0 && gz % 2 == 0 ? cell : group.mainIdx;
         int tx = tile % g;
         int tz = tile / g;
-        int gid = LiveMapFeature.groupIdAt(tile);
+        // The Blood Room drawn before it is known has no cells of its own: -1 would match every unknown cell around it.
+        int gid = group.entry == MapInference.BLOOD ? -2 : LiveMapFeature.groupIdAt(tile);
         // The strip joining this tile to the room's next one is real floor, so the hovered tile takes the half of each such
         // strip on its side (and the quarter of a 2x2's middle when both its strips are the room's); the next tile's hover
         // takes the other half. The white edge goes only along the room's outside, never across its floor.

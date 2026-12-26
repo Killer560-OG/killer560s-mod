@@ -648,17 +648,21 @@ public final class BloodRushHelperFeature {
             }
             int a = layout.roomOfCell(s[0]);
             int b = layout.roomOfCell(s[1]);
-            if (a < 0 || b < 0 || a == b) {
+            if (a == b) {
                 continue;
             }
-            links.get(a).add(new int[]{b, idx});
-            links.get(b).add(new int[]{a, idx});
+            if (a >= 0 && b >= 0) {
+                links.get(a).add(new int[]{b, idx});
+                links.get(b).add(new int[]{a, idx});
+            }
             if (type == DungeonLayout.DOOR_WITHER || type == DungeonLayout.DOOR_BLOOD) {
-                ends.add(a);
-                ends.add(b);
                 Vec3 w = DungeonLayout.doorCentre(idx);
-                EXITS.put(a, new double[]{w.x, w.z});
-                EXITS.put(b, new double[]{w.x, w.z});
+                for (int r : new int[]{a, b}) {
+                    if (r >= 0) { // the room behind the door is often not known yet
+                        ends.add(r);
+                        EXITS.put(r, new double[]{w.x, w.z});
+                    }
+                }
             }
         }
         Map<Integer, double[]> out = new HashMap<>();

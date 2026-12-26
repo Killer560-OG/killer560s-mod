@@ -2,6 +2,7 @@ package com.killer560.hub.livemap;
 
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.roomdatabase.RoomDatabase;
+import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -24,12 +25,14 @@ import java.util.function.IntUnaryOperator;
  * <li><b>Forced door.</b> A room whose whole shape is known, with no seen door and exactly one side that could still hold
  * one (an unknown gap, or a seen join to another room the scan may have misread, never towards a slot seen empty), has
  * its door there.</li>
+ * <li><b>Blood Room.</b> A blood door joins the Blood Room to one other room, so once that other room is known the tile
+ * across the door is the Blood Room, scanned or not ({@link #bloodSide}).</li>
  * </ol>
  * Drawn in the room's (or door's) own color, as if seen, and only on cells nothing was seen on; real data replaces it at
  * once. Worked out again only when the map data changes ({@link LiveMapFeature#mapVersion}, the map item's version, the
  * floor), never per frame. Display only: {@link DungeonLayout}, the pathfinders and every automation read the real data.
  */
-final class MapInference {
+public final class MapInference {
 
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-livemap");
     private static final int G = DungeonLayout.GRID;
@@ -50,6 +53,15 @@ final class MapInference {
     }
 
     private static final Result NONE = new Result(new int[0], new boolean[0], 0);
+
+    /** The room drawn on {@link Slot#blood} while nothing is known there; no room of the map itself ever has this entry. */
+    static final RoomEntry BLOOD = new RoomEntry();
+
+    static {
+        BLOOD.name = "Blood";
+        BLOOD.type = "BLOOD";
+        BLOOD.shape = "1x1";
+    }
 
     private MapInference() {
     }
@@ -336,6 +348,10 @@ final class MapInference {
      *  frame, and a single slot would work the floor out again on every frame. */
     private static final class Slot {
         Result res = NONE;
+        /** The room tile its blood door proves to be the Blood Room, whether or not a room is known on it yet; -1 for none. */
+        int blood = -1;
+        /** The map's rooms by id and, last, the {@link #BLOOD} drawn on that tile while no room is known there. */
+        List<LiveMapFeature.RoomGroup> rooms = List.of();
         int mapVersion = Integer.MIN_VALUE;
         int scannerVersion;
         String floor;
@@ -349,11 +365,32 @@ final class MapInference {
 
     /** The inference for the map as it stands, worked out again only when its inputs changed. Client thread. */
     static Result current() {
+        return slot(MapPainter.hideUnrevealed()).res;
+    }
+
+    /** The rooms of the map being drawn, {@link Result#cell}'s ids: its own and the Blood Room proven but not known yet. */
+    static List<LiveMapFeature.RoomGroup> rooms() {
+        return slot(MapPainter.hideUnrevealed()).rooms;
+    }
+
+    /** The room the map being drawn has on this tile, the proven Blood Room included; null for none. */
+    static LiveMapFeature.RoomGroup roomAt(int idx) {
+        int gid = LiveMapFeature.groupIdAt(idx);
+        List<LiveMapFeature.RoomGroup> rooms = rooms();
+        return gid >= 0 ? rooms.get(gid)
+                : idx >= 0 && idx == bloodTile(MapPainter.hideUnrevealed()) ? rooms.get(rooms.size() - 1) : null;
+    }
+
+    /** {@link Slot#blood}. {@code held}: from what the hotbar map shows alone; else also from the world scan. */
+    public static int bloodTile(boolean held) {
+        return slot(held).blood;
+    }
+
+    private static Slot slot(boolean hide) {
         int mv = LiveMapFeature.mapVersion();
         int sv = DungeonMapScanner.version();
         String floor = testFloor != null ? testFloor : com.killer560.hub.secrets.DungeonState.getFloor();
         boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
-        boolean hide = MapPainter.hideUnrevealed();
         Slot slot = SLOTS[hide ? 1 : 0];
         if (mv != slot.mapVersion || sv != slot.scannerVersion || sim != slot.sim
                 || !java.util.Objects.equals(floor, slot.floor)) {
@@ -361,22 +398,24 @@ final class MapInference {
             slot.scannerVersion = sv;
             slot.sim = sim;
             slot.floor = floor;
-            slot.res = fromLiveMap(floor, sim, hide);
-            String described = describe(slot.res, null);
+            slot.blood = -1;
+            slot.rooms = LiveMapFeature.groupsView();
+            slot.res = fromLiveMap(slot, floor, sim, hide);
+            String described = describe(slot);
             if (!described.equals(slot.logged)) {
                 slot.logged = described;
                 LOGGER.info("[MapInference] {}{}", hide ? "map item map: " : "",
                         described.isEmpty() ? "nothing inferred" : described);
             }
         }
-        return slot.res;
+        return slot;
     }
 
     /** {@code hide}: the map item map, which draws only what the map item shows, so only that goes in: a room it does
      *  not show is unseen, a name it does not show gives no shape, and a gap beside an unseen tile is read off the map
      *  item (a tile the world scan found empty is unseen there too). */
-    private static Result fromLiveMap(String floor, boolean sim, boolean hide) {
-        List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
+    private static Result fromLiveMap(Slot slot, String floor, boolean sim, boolean hide) {
+        List<LiveMapFeature.RoomGroup> groups = slot.rooms;
         if (groups.isEmpty()) {
             return NONE;
         }
@@ -388,8 +427,8 @@ final class MapInference {
             return NONE; // no map item read yet: the map item map shows nothing to reason from
         }
         boolean[] shown = new boolean[groups.size()];
-        String[] shapes = new String[groups.size()];
-        for (int gid = 0; gid < shapes.length; gid++) {
+        String[] shapes = new String[groups.size() + 1]; // and the Blood Room's, below
+        for (int gid = 0; gid < shown.length; gid++) {
             LiveMapFeature.RoomGroup g = groups.get(gid);
             shown[gid] = !hide || MapPainter.isRevealed(g);
             shapes[gid] = g.entry != null && (!hide || MapPainter.identityRevealed(g)) ? g.entry.shape : null;
@@ -404,12 +443,16 @@ final class MapInference {
                         : !hide && LiveMapFeature.seenEmpty(idx) ? EMPTY : UNSEEN;
             }
         }
+        int bloodDoor = -1;
         for (int gz = 0; gz < 2 * rows - 1; gz++) {
             for (int gx = 0; gx < 2 * cols - 1; gx++) {
                 if (gx % 2 == gz % 2) {
                     continue; // a tile or a 2x2 center
                 }
                 int idx = gx + gz * G;
+                if ((hide ? DungeonMapScanner.doorTileAt(idx) : LiveMapFeature.effectiveTile(idx)) == LiveMapFeature.Tile.DOOR_BLOOD) {
+                    bloodDoor = bloodDoor == -1 ? idx : -2; // a floor has one: two are a misread and prove nothing
+                }
                 int a = gx % 2 == 1 ? idx - 1 : idx - G;
                 int b = gx % 2 == 1 ? idx + 1 : idx + G;
                 if (hide && (tile[a] < 0 || tile[b] < 0)) {
@@ -428,7 +471,44 @@ final class MapInference {
                 };
             }
         }
-        return infer(cols, rows, tile, gap, shapes);
+        slot.blood = bloodDoor < 0 ? -1 : bloodSide(bloodDoor, tile, groups, hide);
+        if (slot.blood < 0 || tile[slot.blood] >= 0) {
+            return infer(cols, rows, tile, gap, shapes);
+        }
+        // In as the scanned room it will be, so nothing else claims its tile and nothing changes when it is read.
+        int id = groups.size();
+        tile[slot.blood] = id;
+        shapes[id] = BLOOD.shape;
+        slot.rooms = new ArrayList<>(groups);
+        slot.rooms.add(new LiveMapFeature.RoomGroup(slot.blood, new int[]{slot.blood}, new int[]{slot.blood}, BLOOD));
+        Result res = infer(cols, rows, tile, gap, shapes);
+        res.cell()[slot.blood] = id;
+        return new Result(res.cell(), res.door(), res.count() + 1);
+    }
+
+    /**
+     * The side of the floor's blood door that is the Blood Room, or -1 when the map cannot tell: the side across from a room
+     * known to be another one. A tile read empty there is no counterproof, only a chunk still being filled in.
+     */
+    private static int bloodSide(int door, int[] tile, List<LiveMapFeature.RoomGroup> groups, boolean hide) {
+        int[] sides = HeldMap.sides(door);
+        boolean first = anotherRoom(sides[0], tile, groups, hide);
+        boolean second = anotherRoom(sides[1], tile, groups, hide);
+        return first == second ? -1 : first ? sides[1] : sides[0];
+    }
+
+    /** Whether the room on this side of a blood door is known, and known not to be the Blood Room. */
+    private static boolean anotherRoom(int idx, int[] tile, List<LiveMapFeature.RoomGroup> groups, boolean hide) {
+        if (tile[idx] < 0) {
+            return false;
+        }
+        if (hide) {
+            String type = HeldMap.roomType(idx); // null while the map item shows it unopened: it may be either
+            return type != null && !type.equals("BLOOD");
+        }
+        LiveMapFeature.RoomGroup room = groups.get(tile[idx]);
+        return room.entry != null && room.entry.type != null ? !room.entry.type.equalsIgnoreCase("BLOOD")
+                : !MapPainter.deadEndAtBloodDoor(room);
     }
 
 
@@ -438,9 +518,9 @@ final class MapInference {
         if (res.count() == 0) {
             return;
         }
-        List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
-        paint(graphics, res, gid -> gid < groups.size() && MapPainter.isRevealed(groups.get(gid))
-                ? MapPainter.roomColor(groups.get(gid), cfg) : 0, idx -> MapPainter.connectorColor(idx, cfg), ox, oy, ppu);
+        List<LiveMapFeature.RoomGroup> rooms = rooms();
+        paint(graphics, res, gid -> gid < rooms.size() && MapPainter.isRevealed(rooms.get(gid))
+                ? MapPainter.roomColor(rooms.get(gid), cfg) : 0, idx -> MapPainter.connectorColor(idx, cfg), ox, oy, ppu);
     }
 
     /** {@code roomColor}: a room's own fill by id (0 = not drawn); the inferred parts are drawn in it, as if seen. */
@@ -505,13 +585,11 @@ final class MapInference {
         for (Slot slot : SLOTS) {
             slot.mapVersion = Integer.MIN_VALUE;
         }
-        Result res = current();
-        List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
-        String[] names = new String[groups.size()];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = groups.get(i).entry != null ? groups.get(i).entry.name : "?";
-        }
-        return describe(res, names);
+        return describe(slot(MapPainter.hideUnrevealed()));
+    }
+
+    private static String describe(Slot slot) {
+        return describe(slot.res, slot.rooms.stream().map(g -> g.entry != null ? g.entry.name : "?").toArray(String[]::new));
     }
 
     private static Result inferText(String[] rows, String[] shapes) {

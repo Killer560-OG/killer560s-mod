@@ -336,6 +336,12 @@ public final class PredictedLayout {
                     v.addRoom(typeOf(g.entry.type), shape, shape < 0 || free.length >= SHAPE_TILES[shape], free);
                 }
             }
+            // The Blood Room its door proves is a fact too, even while its chunk reads empty.
+            int blood = MapInference.bloodTile(false);
+            int[] proven = blood < 0 ? null : freeTiles(v, new int[]{blood});
+            if (proven != null) {
+                v.addRoom(typeOf("BLOOD"), shapeOf("1x1"), true, proven);
+            }
             for (int t = 0; t < T; t++) {
                 if (v.room[t] == LayoutGuesser.UNKNOWN) {
                     v.room[t] = LiveMapFeature.effectiveTile(cell(t)) == LiveMapFeature.Tile.ROOM ? LayoutGuesser.STUB

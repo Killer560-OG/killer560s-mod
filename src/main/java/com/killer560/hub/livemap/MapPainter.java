@@ -277,6 +277,10 @@ public final class MapPainter {
     /** Map state of a whole room: the most progressed of its tiles, the way the reference merges a {@code UniqueRoom}.
      *  {@code STATE_UNDISCOVERED} means "do not draw this room". */
     static int visibleState(LiveMapFeature.RoomGroup group) {
+        if (group.entry == MapInference.BLOOD) {
+            // No scan or map item has it yet: it stands for the shut room the map would show there.
+            return hideUnrevealed() ? DungeonMapScanner.STATE_UNOPENED : DungeonMapScanner.STATE_DISCOVERED;
+        }
         // The sim has no map item for the scanner to read, so a failed sim puzzle could never turn its room
         // red the way a failed real one does. The sim says so directly instead - see SimRoomState. Checked
         // first because it is an answer about THIS room, not a fallback for a missing map.
@@ -497,6 +501,9 @@ public final class MapPainter {
         if (group.entry != null && group.entry.type != null) {
             return group.entry.type.toUpperCase(Locale.ROOT);
         }
+        if (group.mainIdx == MapInference.bloodTile(hideUnrevealed())) {
+            return "BLOOD"; // scanned and not identified yet
+        }
         // A room not in the database is drawn as an ordinary room, never in the unopened gray.
         String mapType = LiveMapFeature.mapColorType(group.mainIdx);
         return mapType != null ? mapType : "NORMAL";
@@ -517,7 +524,17 @@ public final class MapPainter {
             // Its type is already shown: that answers it, whichever doors are next to it.
             return group.entry.type.equalsIgnoreCase("BLOOD");
         }
-        // A blood door has a room on BOTH sides and the near one is often still unopened too; the Blood Room is the dead end: the blood door is its only door.
+        return deadEndAtBloodDoor(group);
+    }
+
+    /**
+     * Whether an unidentified room beside the blood door can be the Blood Room: one tile whose only known door is the blood
+     * door. A blood door has a room on BOTH sides and the near one is often still unopened too; the Blood Room is the dead end.
+     */
+    static boolean deadEndAtBloodDoor(LiveMapFeature.RoomGroup group) {
+        if (group.tiles.length > 1) {
+            return false;
+        }
         boolean bloodDoor = false;
         int g = LiveMapFeature.GRID;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -594,7 +611,7 @@ public final class MapPainter {
         String tiles = java.util.Arrays.toString(group.tiles);
         if (BLOOD_LOGGED.add(tiles)) {
             LOGGER.info("[LiveMap] Blood Room colored red at tiles {} (funnyMap={}, opened={}, identified={})", tiles,
-                    LiveMapConfig.getInstance().isFunnyMap(), !unexplored(group), group.entry != null);
+                    LiveMapConfig.getInstance().isFunnyMap(), !unexplored(group), group.entry != null && group.entry != MapInference.BLOOD);
         }
     }
 
@@ -888,12 +905,8 @@ public final class MapPainter {
             if (nx == gx && nz == gz || nx < 0 || nz < 0 || nx >= g || nz >= g) {
                 continue;
             }
-            int gid = LiveMapFeature.groupIdAt(nx + nz * g);
-            if (gid < 0) {
-                continue;
-            }
-            LiveMapFeature.RoomGroup group = LiveMapFeature.groupsView().get(gid);
-            if (!isRevealed(group)) {
+            LiveMapFeature.RoomGroup group = MapInference.roomAt(nx + nz * g);
+            if (group == null || !isRevealed(group)) {
                 continue;
             }
             int prio = typePriority(roomType(group));
@@ -1373,7 +1386,7 @@ public final class MapPainter {
         labelStyle = style;
         labelHide = hide;
         LABEL_CACHE.clear();
-        for (LiveMapFeature.RoomGroup group : LiveMapFeature.groupsView()) {
+        for (LiveMapFeature.RoomGroup group : MapInference.rooms()) {
             RoomEntry entry = group.entry;
             List<String> lines;
             if (style >= 3 && bloodLabelled(group)) {
@@ -1534,7 +1547,7 @@ public final class MapPainter {
             return;
         }
         // Rooms with no database entry can only ever show a mark, whatever the style is.
-        for (LiveMapFeature.RoomGroup group : LiveMapFeature.groupsView()) {
+        for (LiveMapFeature.RoomGroup group : MapInference.rooms()) {
             if (style != 1 && identityRevealed(group) && group.entry != null) {
                 continue;
             }

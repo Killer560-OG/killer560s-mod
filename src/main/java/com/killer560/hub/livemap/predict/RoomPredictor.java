@@ -2,6 +2,7 @@ package com.killer560.hub.livemap.predict;
 
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.HeldMap;
+import com.killer560.hub.livemap.MapInference;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -252,8 +253,16 @@ public final class RoomPredictor {
     /** The opened tiles as last decided on (bit tz * TILES + tx), with bit 63 = a held map was there. */
     private static long openedSeen = Long.MIN_VALUE + 1;
 
-    /** Re-decides every prediction when the opened tiles change (the held map arriving at the start of the run above all), since {@link #decide} only ran when something new was seen or compared. */
+    /** The tile the map proves to be the Blood Room ({@link MapInference#bloodTile}) as last decided on: no other room covers it. */
+    private static int bloodTile = -1;
+
+    /** Re-decides every prediction when the opened tiles (the held map arriving at the start of the run above all) or the Blood Room's tile change, since {@link #decide} only ran when something new was seen or compared. */
     private static void noteOpenedChange() {
+        int blood = MapInference.bloodTile(true);
+        if (blood != bloodTile) {
+            bloodTile = blood;
+            dirty = true;
+        }
         long mask = HeldMap.available() ? 1L << 63 : 0L;
         for (int t = 0; t < TILES * TILES; t++) {
             if (opened((t / TILES) * 2 * DungeonLayout.GRID + (t % TILES) * 2)) {
@@ -1115,7 +1124,7 @@ public final class RoomPredictor {
             }
             List<Candidate> standing = new ArrayList<>();
             for (Candidate c : list) {
-                if (!c.dead && c.cursor >= obsCount && !touchesOpened(c)) {
+                if (!c.dead && c.cursor >= obsCount && !coversTaken(c)) {
                     standing.add(c);
                 }
             }
@@ -1201,9 +1210,11 @@ public final class RoomPredictor {
         return true;
     }
 
-    private static boolean touchesOpened(Candidate c) {
+    /** Whether a placement covers an opened tile, or the Blood Room's with another room. */
+    private static boolean coversTaken(Candidate c) {
         for (int t = 0; t < TILES * TILES; t++) {
-            if ((c.tiles & (1L << t)) != 0 && opened((t / TILES) * 2 * DungeonLayout.GRID + (t % TILES) * 2)) {
+            int idx = (t / TILES) * 2 * DungeonLayout.GRID + (t % TILES) * 2;
+            if ((c.tiles & (1L << t)) != 0 && (opened(idx) || idx == bloodTile && !c.room.name.equals("Blood"))) {
                 return true;
             }
         }

@@ -123,7 +123,7 @@ public final class PredictedRoomsPainter {
 
     /** Whether the map already names the room on any of these tiles, a tile Map Inference completed its room onto included (such a tile is drawn as the room and its name is centered on the whole of it). */
     public static boolean alreadyNamed(int[] tiles) {
-        List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
+        List<LiveMapFeature.RoomGroup> groups = MapInference.rooms();
         for (int t : tiles) {
             int gid = MapPainter.drawnGroupAt(t);
             if (gid < 0 || gid >= groups.size()) {

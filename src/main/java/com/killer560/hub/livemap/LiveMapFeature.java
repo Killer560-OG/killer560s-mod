@@ -1650,7 +1650,7 @@ public final class LiveMapFeature {
             for (int gx = 0; gx < rows[gz].length(); gx++) {
                 char ch = rows[gz].charAt(gx);
                 int idx = gx + gz * GRID;
-                if (ch >= 'a' && ch <= 'z') {
+                if (ch >= 'a' && ch <= 'z' && (ch != 'x' || entries.length > 'x' - 'a')) {
                     grid[idx] = Tile.ROOM;
                     roomEntryGrid[idx] = entries[ch - 'a'];
                 } else if (ch == '=') {
