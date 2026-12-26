@@ -368,10 +368,13 @@ public final class AutoClearUtils {
             // the tile holds no standable block at all, which is a room the map should not have offered.
             BlockPos centre = DungeonLayout.cellCenter(tileIdx);
             goal = TeleportUtils.etherwarpableInTile(centre, client.player.position());
+            if (goal == null && client.level != null
+                    && !com.killer560.hub.util.ClientChunks.isLoadedAt(client.level, centre.getX(), centre.getZ())) {
+                goal = TeleportUtils.nearestEtherwarpablePlanned(centre);   // its chunk is not here: the planner's view, as overrideGoal
+            }
+            wholeTile = goal != null;
             if (goal == null) {
                 goal = TeleportUtils.nearestEtherwarpable(centre);
-            } else {
-                wholeTile = true;
             }
         }
         if (goal == null) {

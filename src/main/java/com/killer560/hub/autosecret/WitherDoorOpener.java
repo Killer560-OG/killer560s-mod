@@ -223,6 +223,7 @@ final class WitherDoorOpener {
             step = Step.IDLE;
             return;
         }
+        com.killer560.hub.util.ActionGate.holdHisUse(client);
         if (client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit) == net.minecraft.world.InteractionResult.FAIL) {
             fail("refused client-side before sending (outside the world border)");
             return;

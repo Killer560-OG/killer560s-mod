@@ -539,6 +539,12 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
 
 ## Standing at an opening wither door (acrev-door-1122)
 
+- Those 14 ticks are only waited for when the next work is BEHIND the door (doorwait-1225): in the tick the barriers show,
+  `AutoSecretFeature.leaveOpeningDoor` picks again with the rooms behind the falling door as ordinary candidates, their trip
+  dearer by `Autopilot.doorFallLeft`. A pick on this side goes at once and the door stands open for later; a pick behind it
+  keeps him at the door and is made again as the blocks go. A second shut door on the way (his Boulder behind 71 AND 69) leaves
+  the room in `later`, so the door opened for it no longer holds him. Auto Clear alone and Blood Rush open a door only when
+  nothing else is reachable, so they still wait. Testkit 1225-sim-ap-doorleave (and -far), 1225-hx-witherdoor-same-*.
 - Problem (his 26.3 runs, 11-22 morning: 22 doors at 18-23 ticks each): the time at a door is mostly Hypixel's. From his
   logger session (Skull door, client ticks): our left click t2117, "opened a WITHER door!" and every door block turned
   to BARRIER t2120 (the 3-tick round trip), the barriers turned to AIR t2134 (Hypixel's 14-tick opening, the same on the

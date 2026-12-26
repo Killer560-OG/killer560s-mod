@@ -166,6 +166,7 @@ final class Autopilot {
         laterRooms = List.of();
         laterTravel = Map.of();
         laterSites = Map.of();
+        fallingTo.clear();
         openedFor = null;
         current = null;
         currentFailed = false;
@@ -648,11 +649,17 @@ final class Autopilot {
         if (openedFor != null && c != null && hereSecrets == null && cands.stream().anyMatch(k -> k.room().equals(openedFor))) {
             AutopilotPlanner.Choice of = AutopilotPlanner.roomFirst(c, cands, openedFor, "the wither door was opened for "
                     + openedFor);
-            openedFor = null;
+            openedFor = fallingTo.containsKey(openedFor) ? openedFor : null;   // picked again once that door is gone
             if (of != c) {
                 LOGGER.info("[Autopilot] {} {}: {}", of.pick().kind(), of.pick().room(), of.why());
                 c = of;
             }
+        }
+        Order falling = c == null ? null : fallingDoor(c.pick());
+        if (falling != null) {
+            LOGGER.info("[Autopilot] tour: {} | {}", tourNames(c), c.why());
+            LOGGER.info("{} | pick DOOR cell {} (wither) - {}", head, falling.door(), falling.why());
+            return falling;
         }
         // Solo 300: a mob room is cleared before its secrets are taken, then secreted next (AutopilotPlanner.clearFirst).
         // Party keeps routes first (its clears are the team's, after every route); the fixed orders keep theirs.
@@ -745,6 +752,9 @@ final class Autopilot {
                         + " (wither)" : "KEY", way.why());
                 return way;
             }
+        }
+        if (doorFalling(layout)) {
+            return WAIT_KEY;   // no end of the plan while a door is on its way out: what is behind it shows once it is gone
         }
         if (!party && !AutopilotScore.sweeping() && s.currentTotal() >= 0) {
             // The plan goes on behind a shut wither door and the room just cleared may still be dropping its key: wait for
@@ -1238,7 +1248,8 @@ final class Autopilot {
             return null;
         }
         lastDist = dist;
-        if (!WitherDoorOpener.haveKey(Minecraft.getInstance().player)) {
+        // Every shut door on the way is already falling: it wants no key any more.
+        if (!WitherDoorOpener.haveKey(Minecraft.getInstance().player) && !wayFalling(layout, room)) {
             DungeonKeys.Dropped lying = reachableKey(layout, false);
             return lying == null ? null : keyOrder(lying, label + ": the wither door on the way wants a key and one is"
                     + " lying there");
@@ -1298,8 +1309,8 @@ final class Autopilot {
         return null;
     }
 
-    /** Room steps to {@code room} from here when every shut door on the way is a wither door; null otherwise. */
-    private static Integer stepsPastWitherDoors(DungeonLayout layout, int room) {
+    /** The way to {@code room} from here when every shut door on it is a wither door; null otherwise. */
+    private static List<DungeonMapPathfinder.RoomStep> pathPastWitherDoors(DungeonLayout layout, int room) {
         int here = layout.currentRoom();
         List<DungeonMapPathfinder.RoomStep> path = here < 0 || room == here ? null
                 : DungeonMapPathfinder.findPath(layout, here, room, true);
@@ -1311,7 +1322,72 @@ final class Autopilot {
                 return null;
             }
         }
-        return path.size();
+        return path;
+    }
+
+    /** Rooms of this decision behind a wither door that is already falling and no other shut door: room key to door cell. */
+    private static final Map<String, Integer> fallingTo = new java.util.HashMap<>();
+
+    /** Ticks a wither door's blocks stand as barriers before they go. */
+    private static final int DOOR_FALL_TICKS = 14;
+
+    /** Ticks until a door the server is taking away is gone (at least 1), or 0 while it is shut or open. */
+    static int doorFallLeft(int door) {
+        return !DungeonLayout.doorOpening(door) ? 0
+                : Math.max(1, DOOR_FALL_TICKS - com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateAge(DungeonLayout.doorBlock(door)));
+    }
+
+    /** The first shut door on {@code path} when every shut one on it is already falling, or -1. */
+    private static int fallingDoorOn(DungeonLayout layout, List<DungeonMapPathfinder.RoomStep> path) {
+        int door = -1;
+        for (DungeonMapPathfinder.RoomStep step : path) {
+            if (step.door() >= 0 && layout.isLocked(step.door())) {
+                if (!DungeonLayout.doorOpening(step.door())) {
+                    return -1;
+                }
+                door = door < 0 ? step.door() : door;
+            }
+        }
+        return door;
+    }
+
+    /** Whether nothing but wither doors that are already falling is shut on the way to {@code room}. */
+    private static boolean wayFalling(DungeonLayout layout, int room) {
+        List<DungeonMapPathfinder.RoomStep> path = pathPastWitherDoors(layout, room);
+        return path != null && fallingDoorOn(layout, path) >= 0;
+    }
+
+    /** {@code dist} with the rooms behind a falling wither door as well: what he can reach once it is gone. */
+    static Map<Integer, Integer> distOnceOpen(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
+        if (!doorFalling(layout)) {
+            return dist;
+        }
+        Map<Integer, Integer> out = new java.util.HashMap<>(dist);
+        for (RoomStatus.Room r : rooms) {
+            List<DungeonMapPathfinder.RoomStep> path = dist.containsKey(r.room()) ? null : pathPastWitherDoors(layout, r.room());
+            if (path != null && fallingDoorOn(layout, path) >= 0) {
+                out.put(r.room(), path.size() - 1);
+            }
+        }
+        return out;
+    }
+
+    /** A wither door he can get to is on its way out. */
+    private static boolean doorFalling(DungeonLayout layout) {
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+            if (layout.doorType(idx) == DungeonLayout.DOOR_WITHER && layout.isLocked(idx) && DungeonLayout.doorOpening(idx)
+                    && DungeonMapPathfinder.getDistToDoor(layout, layout.currentRoom(), idx, false) != Integer.MAX_VALUE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code pick} lies behind a falling wither door: to that door, where the pick is made again as it clears; else null. */
+    private static Order fallingDoor(AutopilotPlanner.Candidate pick) {
+        Integer door = fallingTo.get(pick.room());
+        return door == null ? null : new Order(Type.DOOR, null, door, false, false, false, pick.kind() + " " + pick.room()
+                + " is next, behind it, and it is gone in " + doorFallLeft(door) + " tick(s)", null);
     }
 
     /**
@@ -1415,6 +1491,12 @@ final class Autopilot {
         }
         c = ir;
         AutopilotPlanner.Candidate p = c.pick();
+        Order falling = fallingDoor(p);
+        if (falling != null) {
+            clearedFirst = null;   // nothing was begun
+            LOGGER.info("{} | pick DOOR cell {} (wither) - {}", head, falling.door(), falling.why());
+            return falling;
+        }
         List<String> ranked = new ArrayList<>();
         for (AutopilotPlanner.Candidate k : c.ranked()) {
             ranked.add(k.describe());
@@ -1693,6 +1775,7 @@ final class Autopilot {
         trapModes.clear();
         trapRoomPart.clear();
         secretsIn.clear();
+        fallingTo.clear();
         heldBack = null;
         lastHere = hereKey(layout, rooms);
         chestWait = 0;
@@ -1721,18 +1804,28 @@ final class Autopilot {
         for (RoomStatus.Room r : rooms) {
             Integer steps = dist.get(r.room());
             List<AutopilotPlanner.Candidate> into = out;
+            double doorSeconds = 0;
             if (steps == null) {
                 // Behind a shut wither door: listed and timed for the plan (later), never picked from here.
-                steps = stepsPastWitherDoors(layout, r.room());
-                if (steps == null) {
+                List<DungeonMapPathfinder.RoomStep> path = pathPastWitherDoors(layout, r.room());
+                if (path == null) {
                     continue;   // no way on the map, or only through the blood door
                 }
-                into = later;
+                steps = path.size();
+                int falling = rushOwed() ? -1 : fallingDoorOn(layout, path);
+                if (falling >= 0) {
+                    // That door is already on its way out: a room like any other, once it is gone.
+                    fallingTo.put(keyOf(r), falling);
+                    doorSeconds = doorFallLeft(falling) / 20.0;
+                } else {
+                    into = later;
+                    // The door in it, as tourTravel has it: without it the planner took the door off the room's work.
+                    doorSeconds = FRONTIER_DOOR_SECONDS;
+                }
             }
             Double real = into == out ? realTravel.get(keyOf(r)) : null;
             double trip = real != null ? real : travelSeconds(layout, r, steps);
-            // Behind a shut wither door with the door in it, as tourTravel has it: without it the planner took the door off the room's work.
-            double travel = into == out ? trip : trip + FRONTIER_DOOR_SECONDS;
+            double travel = trip + doorSeconds;
             boolean mate = teammateInside(r);
             int rushIndex = rush == null ? -1 : rush.indexOf(r.room());
             String key = keyOf(r);
@@ -1743,6 +1836,8 @@ final class Autopilot {
                 travelByKey.put(key, travel);
             } else if (!party) {
                 pastTravel.put(key, trip);
+            }
+            if (doorSeconds > 0 && !party) {
                 RoomTour.Site site = "Unknown".equals(r.name()) ? null : tileSite(r);
                 if (site != null) {
                     pastSites.put(key, site);

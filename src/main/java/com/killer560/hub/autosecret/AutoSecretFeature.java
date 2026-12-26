@@ -1834,6 +1834,10 @@ public final class AutoSecretFeature {
         Autopilot.Order o = Autopilot.doorToward(layout, to.room(), dist, label);
         if (o == null) {
             int door = Autopilot.witherDoorToward(layout, to.room());
+            if (door >= 0 && DungeonLayout.doorOpening(door)) {
+                goToDoor(layout, door, false, label + ": the way to " + name + " is opening");
+                return true;
+            }
             if (door >= 0 && !secreted.contains(doorName(door)) && clearForKey(layout, rooms, dist, to, door, label)) {
                 return true;
             }
@@ -1852,6 +1856,9 @@ public final class AutoSecretFeature {
         }
         if (o.type() != Autopilot.Type.DOOR) {
             return false;
+        }
+        if (o.door() == openingDoor) {
+            return true;
         }
         if (secreted.contains(doorName(o.door())) || o.door() == doorCell && doorClicks >= DOOR_CLICKS) {
             if (quiz) {
@@ -3864,9 +3871,12 @@ public final class AutoSecretFeature {
         Autopilot.rushAgain(layout, dist, secreted);
         // A priority trip (Quiz First's walk-in, Ice Fill First) that would show a room worth an insta clear on the map
         // clears that room first (autopilot-instaclear-roomcost-1126); then the trip goes as before.
-        RoomStatus.Room prio = priorityTrip(layout, rooms, dist);
+        RoomStatus.Room prio = priorityTrip(layout, rooms, Autopilot.distOnceOpen(layout, rooms, dist));
         Autopilot.Order o = prio == null ? null : Autopilot.instaOnTheWay(layout, rooms, dist, secreted, clearsDone,
                 puzzlesDone, prio, prio.name() + " first");
+        if (o == null && prio != null && !dist.containsKey(prio.room())) {
+            o = Autopilot.doorToward(layout, prio.room(), dist, prio.name() + " first");   // behind a door already falling
+        }
         if (o == null) {
             if (decideQuiz(layout, rooms, dist)) {
                 Autopilot.setHud(status, "Quiz first");
@@ -3893,7 +3903,7 @@ public final class AutoSecretFeature {
             }
             o = Autopilot.beginDeferred();
         }
-        if (o.type() == Autopilot.Type.FINISH && Autopilot.holdFinishForKey(Minecraft.getInstance())) {
+        if (o.type() == Autopilot.Type.FINISH && (openingDoor >= 0 || Autopilot.holdFinishForKey(Minecraft.getInstance()))) {
             setPhase(Phase.SETTLE);
             return;
         }
@@ -4966,6 +4976,9 @@ public final class AutoSecretFeature {
                 }
             }
             int score = unfound + others;
+            if (score > 0 && DungeonLayout.doorOpening(idx)) {
+                score += 1000;   // already on its way out: no key to spend, nothing to wait for
+            }
             if (score > bestScore || score == bestScore && score > 0 && near[2] < bestDist) {
                 best = idx;
                 bestScore = score;
@@ -4991,7 +5004,7 @@ public final class AutoSecretFeature {
         // the client, and Auto Secret then waited at the door it opens for the rest of the run, 12 minutes).
         Minecraft client = Minecraft.getInstance();
         witherKeyGone = null;
-        if (WitherDoorOpener.haveKey(client.player)) {
+        if (WitherDoorOpener.haveKey(client.player) || DungeonLayout.doorOpening(best)) {
             keyGoneSaid = false;
         } else {
             com.killer560.hub.doorkeys.DungeonKeys.Dropped lying = lyingWitherKey(client, layout, dist);
@@ -5128,6 +5141,9 @@ public final class AutoSecretFeature {
      * back from it) and then opens it in {@link Phase#DOOR}. {@code blood}: the blood door (Dungeon Autopilot only).
      */
     private static void goToDoor(DungeonLayout layout, int cell, boolean blood, String why) {
+        if (cell == openingDoor) {
+            return;   // the next work is behind the door he stands at: leaveOpeningDoor goes on waiting for it
+        }
         int here = layout.currentRoom();
         BlockPos goal = here < 0 ? null : DungeonMapPathfinder.getDoorPos(layout, here, cell);
         if (cell != doorCell || blood != doorBlood) {
@@ -5277,7 +5293,7 @@ public final class AutoSecretFeature {
             return;
         }
         String kind = doorBlood ? "blood" : "wither";
-        if (doorBlood && doorClicks > 0 && phaseTicks - doorLastClickTick < doorGapTicks() && !clickComing(client)) {
+        if ((doorBlood || pilot) && doorClicks > 0 && phaseTicks - doorLastClickTick < doorGapTicks() && !clickComing(client)) {
             ClearExecutor.primeNextWarp();   // the next trip goes on the server's answer to this click
         }
         if (opening && (doorClicks > 0 ? phaseTicks - doorLastClickTick : phaseTicks) < DOOR_OPENING_TICKS) {
@@ -5290,6 +5306,9 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] the {} door at cell {} is opening ({}) - the next warp goes the tick it clears",
                         kind, doorCell, doorClicks > 0 ? (phaseTicks - doorLastClickTick) + " tick(s) after our click"
                                 : "opened before he got there");
+                if (leaveOpeningDoor(client)) {
+                    return;
+                }
             }
             status = "Opening the " + kind + " door";
             if (!clickComing(client)) {
@@ -5378,6 +5397,45 @@ public final class AutoSecretFeature {
             // Something else may have become useful (a teammate opened another way, the map showed more).
             setPhase(Phase.DECIDE);
         }
+    }
+
+    /** The wither door he stands at while {@link #leaveOpeningDoor} picks the next work, or -1. */
+    private static int openingDoor = -1;
+
+    /**
+     * The wither door he stands at is on its way out: the server took the key and the blocks stand ~14 ticks more. The next
+     * work is picked now, a room behind the door priced from the tick it is gone ({@link Autopilot}): work on this side
+     * starts at once, work behind it is waited for here and picked again as it clears. Only the Autopilot opens a door with
+     * work left on this side, and not while Blood First owes the blood door (its way on is this door).
+     * @return true when he is off to work on this side
+     */
+    private static boolean leaveOpeningDoor(Minecraft client) {
+        if (!pilot || AutoSecretConfig.getInstance().isBloodRushOn() && !Autopilot.bloodOpened()) {
+            return false;
+        }
+        int cell = doorCell;
+        int ticksAt = phaseTicks;
+        if (!clickComing(client)) {
+            ClearExecutor.primeNextWarp();
+        }
+        openingDoor = cell;
+        setPhase(Phase.DECIDE);
+        decide(client);
+        openingDoor = -1;
+        if (doorCell == cell && (phase == Phase.DECIDE || phase == Phase.SETTLE)) {
+            setPhase(Phase.DOOR);
+            phaseTicks = ticksAt;
+            target = doorName(cell);
+            targetRoomId = -1;
+            return false;
+        }
+        LOGGER.info("[AutoSecret] the wither door at cell {} stands {} tick(s) more, the next work is on this side of it -"
+                + " not waiting for it", cell, Autopilot.doorFallLeft(cell));
+        lastDoorSaid = null;
+        if (doorCell == cell) {
+            resetDoor();
+        }
+        return true;
     }
 
     /** The Blood Rush does not stand at a door it cannot open: decided again at once, and the rest runs until it can. */

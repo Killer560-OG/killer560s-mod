@@ -421,6 +421,12 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return false;
     }
 
+    /** Ticks since the block at {@code pos} turned to barrier; 0 when that was not seen. */
+    public static int gateAge(BlockPos pos) {
+        Long since = GATE.get(pos.asLong());
+        return since == null ? 0 : (int) (com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong() - since);
+    }
+
     /** Goes up with every block and chunk the server changes (client thread). */
     private static int changes;
 
