@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-26",
+  "summary": "Auto Clear, Auto Secret and Dungeon Autopilot leave a room f",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear, Auto Secret and Dungeon Autopilot leave a room from the air: after the last Creeper Beams hit the first etherwarp out goes right away whatever comes next, and a warp trip no longer waits for you to land."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-25",
   "summary": "Dungeons Autopilot no longer goes back to a Quiz whose quest",
   "sections": [

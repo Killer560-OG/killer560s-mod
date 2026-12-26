@@ -358,9 +358,9 @@ public final class InteractiveMapFeature {
             return;
         }
         DungeonLayout layout = DungeonLayout.capture();
-        // canPath is what every other entry point checks anyway; here it also covers the airborne tick or two
-        // right after the canceled path's last warp, which is exactly when a retarget tends to be pressed.
-        if (!ClearExecutor.isBusy() && AutoClearUtils.canPath(layout)) {
+        // On the ground: the airborne tick or two right after the canceled path's last warp, when a retarget tends to be
+        // pressed, are when its landing is still on the way.
+        if (!ClearExecutor.isBusy() && client.player.onGround() && AutoClearUtils.canPath(layout)) {
             MapGoal goal = pendingGoal;
             int cell = pendingGoalCell;
             clearPendingGoal();

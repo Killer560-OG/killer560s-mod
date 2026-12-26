@@ -177,6 +177,12 @@ public final class ClearExecutor {
     private static int replans = 0;
     private static boolean replanPending = false;
     private static int replanWaitTicks = 0;
+    /** The goal is planned again only once he stands: nothing was found from where he was in the air. */
+    private static boolean replanStanding;
+    /** Not planned again before this many position packets have come, or this tick: warps already sent still move him, and
+     *  one sent ahead of their landings starts from a spot he is moved off, as does each plan after it. */
+    private static int replanPackets;
+    private static long replanBy;
     private static int pathPendingTicks = 0;
     /** The generation of the search that set {@link #pathPending}. */
     private static int pendingGen = -1;
@@ -656,6 +662,7 @@ public final class ClearExecutor {
         // A trip that stays in the green room (GreenRoomStart's warps to the gate) plans in the world as it is.
         java.util.List<BlockPos> gate = nextInRoom ? null : closedEntranceGate(client, DungeonLayout.current());
         nextInRoom = false;
+        boolean air = gate == null && !AutoClearUtils.standing(player);
         if (gate != null && gateBricksUnderMap) {
             // The start's own tick (autopilot-prerun-1126): the map is in hand and the bricks still stand. Hypixel turns
             // them into barriers next tick for ~15 more (then this plans through them and holds), the sim into air (then
@@ -784,14 +791,14 @@ public final class ClearExecutor {
                     searchMovedGen = Integer.MIN_VALUE;
                     LOGGER.info("[Path] the plan from {} is stale (the server moved you) - planning again from {}",
                             fmt(from), now == null ? "?" : fmt(now.position()));
-                    goalTo = to;
-                    goalTile = tileIdx;
-                    goalComplete = complete;
-                    replanPending = true;
-                    replanWaitTicks = 0;
+                    replanGoal(to, tileIdx, complete, false);
                     return;
                 }
-                if (result != null && !result.isEmpty() && gate == null && now != null && fellWhilePlanning(now.position(), from)) {
+                boolean fell = result != null && !result.isEmpty() && gate == null && now != null
+                        && fellWhilePlanning(now.position(), from);
+                // Its first warp still has a look from where he has fallen to: it goes from there.
+                ClearNode.EtherNode first = fell ? aimedFrom(now.position(), ClearNode.toEther(result.get(0))) : null;
+                if (fell && first == null) {
                     // tl1127-sneak-after-impact: searched from the air as he came down onto the block below (Auto Clear
                     // leaves while he settles) and handed back ticks later: he is under the plan's first spot, which stood
                     // OFF_START_TICKS and then counted as a failed try (14 ticks for a 6 tick trip, 1127-sim-ac-tripfirstuse
@@ -799,11 +806,14 @@ public final class ClearExecutor {
                     fellReplans++;
                     LOGGER.info("[Path] the plan from {} is stale (he came down to {} while it was searched) - planning again",
                             fmt(from), fmt(now.position()));
-                    goalTo = to;
-                    goalTile = tileIdx;
-                    goalComplete = complete;
-                    replanPending = true;
-                    replanWaitTicks = 0;
+                    replanGoal(to, tileIdx, complete, false);
+                    return;
+                }
+                if (result == null && air) {
+                    // Nothing from where he was in the air says nothing about the block he comes down on.
+                    LOGGER.info("[Path] no plan to {} from {} in the air - planning again once he stands", to.toShortString(),
+                            fmt(from));
+                    replanGoal(to, tileIdx, complete, true);
                     return;
                 }
                 if (result != null && result.isEmpty()) {
@@ -850,9 +860,14 @@ public final class ClearExecutor {
                 for (EtherwarpPathfinder.Node n : result) {
                     list.add(ClearNode.toEther(n));
                 }
+                if (first != null) {
+                    LOGGER.info("[Path] he came down from {} to {} while the plan was searched - its first warp goes from there",
+                            fmt(from), fmt(now.position()));
+                    list.set(0, first);
+                }
                 // A plan through the shut gate is checked when the gate opens (tickGate): checked now, its first warp
                 // stops on the gate's own blocks and it would be refused every time.
-                String impossible = gate != null ? null : implausible(from, list, hopRange);
+                String impossible = gate != null ? null : implausible(first != null ? first.pos : from, list, hopRange);
                 if (impossible != null) {
                     // Never run a plan that cannot happen: plan again from here, or stop and say why.
                     LOGGER.warn("[Path] refused an impossible plan of {} warp(s) from {} to {}: {}", list.size(),
@@ -1447,24 +1462,14 @@ public final class ClearExecutor {
         }
         boolean reaimed = false;
         if (at.distanceTo(from) > 0.3) {
-            ClearNode first = list.get(0);
-            Vec3 eye0 = new Vec3(first.pos.x, first.pos.y + TeleportUtils.eyeHeight(true), first.pos.z);
-            TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye0, first.yaw, first.pitch, 61.0);
-            if (!hit.succeeded() || hit.pos() == null) {
-                plannedRefusal = "its first warp lands nowhere from its own start";
-                LOGGER.info("[Path] the path {} lands nowhere from its own start - searching", source);
-                return false;
-            }
-            Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
-            TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, hit.pos(), hopRange() + 1.0);
-            if (rot == null) {
+            ClearNode.EtherNode first = aimedFrom(at, ClearNode.toEther(path.get(0)));
+            if (first == null) {
                 plannedRefusal = "its first landing cannot be seen from where he stands";
-                LOGGER.info("[Path] the path {} started {} blocks from where you are and its first landing {}"
-                        + " cannot be seen from here - searching", source, String.format(java.util.Locale.ROOT, "%.1f",
-                        at.distanceTo(from)), hit.pos().toShortString());
+                LOGGER.info("[Path] the path {} started {} blocks from where you are and its first landing cannot be seen"
+                        + " from here - searching", source, String.format(java.util.Locale.ROOT, "%.1f", at.distanceTo(from)));
                 return false;
             }
-            list.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, Vec3.atLowerCornerOf(hit.pos()))));
+            list.set(0, first);
             reaimed = true;
         }
         String impossible = implausible(at, list, hopRange());
@@ -1592,32 +1597,41 @@ public final class ClearExecutor {
      * there (2026-10-15, 144: "Failed from ..." and a fresh search) - as a route's own warp fired on its landing tick
      * re-aims (LESSONS-AUTOMATION, chain timing). So, about to send its first warp: that warp aimed again from exactly
      * where he is now at the landing block it was planned for (a look planned from a spot a few hundredths off can miss).
+     * @return false when he has fallen from the plan's first spot to where that block is out of sight
      */
-    private static void reaimFirstHop(Minecraft client) {
+    private static boolean reaimFirstHop(Minecraft client) {
         List<ClearNode> current = nodes;
         if (current == null || current.isEmpty() || !(current.get(0) instanceof ClearNode.EtherNode first)
                 || client.player == null) {
-            return;
+            return true;
         }
         Vec3 at = client.player.position();
         if (at.distanceTo(first.pos) < 0.001) {
-            return;
+            return true;
         }
+        position = null;   // aimed again or not, the hop is judged from where he is now (firstHopOffPlan)
+        ClearNode.EtherNode aimed = aimedFrom(at, first);
+        if (aimed == null) {
+            return !fellWhilePlanning(at, first.pos);
+        }
+        List<ClearNode> swapped = new ArrayList<>(current);
+        swapped.set(0, aimed);
+        nodes = swapped;
+        return true;
+    }
+
+    /** A plan's first warp aimed from {@code at} at the block it was planned for; null when he cannot see it from there. */
+    private static ClearNode.EtherNode aimedFrom(Vec3 at, ClearNode.EtherNode first) {
         Vec3 eye0 = new Vec3(first.pos.x, first.pos.y + TeleportUtils.eyeHeight(true), first.pos.z);
         TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye0, first.yaw, first.pitch, 61.0);
         if (!hit.succeeded() || hit.pos() == null) {
-            return;
+            return null;
         }
         Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
         TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, hit.pos(), hopRange() + 1.0);
-        if (rot == null) {
-            return;
-        }
-        List<ClearNode> swapped = new ArrayList<>(current);
         // points[1] is the landing: hopHeld judges the way-out hold by its room.
-        swapped.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, Vec3.atLowerCornerOf(hit.pos()))));
-        nodes = swapped;
-        position = null;
+        return rot == null ? null : new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500,
+                List.of(eye, Vec3.atLowerCornerOf(hit.pos())));
     }
 
     /**
@@ -1992,13 +2006,23 @@ public final class ClearExecutor {
         int tile = goalTile;
         Runnable complete = goalComplete;
         dropQueue();
+        replanGoal(to, tile, complete, false);
+        return true;
+    }
+
+    /** Keeps a goal for {@link #tickReplan}, the sneak down meanwhile; {@code standing}: not before he stands. */
+    private static void replanGoal(BlockPos to, int tile, Runnable complete, boolean standing) {
         goalTo = to;
         goalTile = tile;
         goalComplete = complete;
         replanPending = true;
         replanWaitTicks = 0;
-        return true;
+        replanStanding = standing;
+        replanPackets = positionPackets + (strayDue() ? strayWarps : 0);
+        replanBy = lastHopTick() + WarpPace.slowestRecentLanding() + 1;
+        searchSneak = true;
     }
+
     /** Ticks the queued hop has waited for the server to hear its look (util/RightClick). */
     private static int pendingHeldTicks;
     private static long pendingQueuedTick;
@@ -2138,7 +2162,11 @@ public final class ClearExecutor {
 
     /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
     private static boolean hopWentThisTick() {
-        return !hopSends.isEmpty() && hopSends.get(hopSends.size() - 1).tick() == clientTicks;
+        return lastHopTick() == clientTicks;
+    }
+
+    private static long lastHopTick() {
+        return hopSends.isEmpty() ? -1 : hopSends.get(hopSends.size() - 1).tick();
     }
 
     /** The unanswered warps of a queue being dropped: their landings are ours, not corrections, for a couple of s. */
@@ -2381,7 +2409,7 @@ public final class ClearExecutor {
         } else if ((primedTick >= clientTicks - 1 || castPrimedTick == clientTicks) && screenTick < clientTicks - 1) {
             return true;
         }
-        if (pathPending && searchSneak && (!hold || holdSneak)
+        if ((pathPending || replanPending) && searchSneak && (!hold || holdSneak)
                 && (screen == null || com.killer560.hub.util.ModScreens.walkInventory.test(screen))) {
             // tl1127-trip-firstuse: an etherwarp trip is being searched; its first warp waits for the server to hear the
             // sneak, so the sneak goes down while the planner works rather than on the tick the plan comes in. Up while a
@@ -2435,14 +2463,18 @@ public final class ClearExecutor {
         BODY.tick(client.player, aiming());
         tickHandBack(client, client.player);
         tickEatenHop();
+        if (pendingInteract != null) {
+            checkLandingsOnce(client);   // a landing off the plan drops the hop still held, before it goes from there
+        }
         doInteract(client);
         updateDelays();
         applySneakFallback(client);
         tickPathSearch();
+        checkLandingsOnce(client);
+        // Behind the landings: a goal kept to be planned again is planned, and its first warp sent, in this tick.
         tickReplan(client);
-        if (!checkLandingsOnce(client)) {
-            return;
-        }
+        awaitSearch();
+        hasSwappedThisTick = swappedOnTick == clientTicks;
         if (tickGate(client)) {
             return;
         }
@@ -2456,8 +2488,8 @@ public final class ClearExecutor {
             waitReason = "the server did not answer " + (issued.size() - confirmed) + " warp(s)";
             return;
         }
-        if (sendNow && issued.isEmpty()) {
-            reaimFirstHop(client);
+        if (sendNow && issued.isEmpty() && !reaimFirstHop(client) && planGoalAgain()) {
+            return;
         }
         if (position == null) {
             Vec3 p = client.player.position();
@@ -2881,6 +2913,7 @@ public final class ClearExecutor {
             return true;
         }
         if (packets != positionPacketsSeen) {
+            int arrived = packets - positionPacketsSeen;
             positionPacketsSeen = packets;
             int match = -1;
             for (int i = confirmed; i < issued.size(); i++) {
@@ -2911,9 +2944,15 @@ public final class ClearExecutor {
                 }
                 serverCorrections++;
                 Vec3 want = confirmed < issued.size() ? issued.get(confirmed) : null;
+                int late = Math.max(0, sentHops() - confirmed - arrived);
+                int hop = hopSends.size() - sentHops() + confirmed;
+                if (hop >= 0 && hop < hopSends.size()) {   // how long the ones behind it are waited for
+                    WarpPace.noteLandingTicks((int) (clientTicks - hopSends.get(hop).tick()));
+                }
                 offPath(want == null ? "the server moved you off the path"
                         : String.format(java.util.Locale.US, "warp %d put you %.1f blocks from where it was aimed",
                         confirmed + 1, horizontal(at, want)), null, true);
+                replanPackets = packets + late;   // the strays count this landing too
                 return false;
             }
         }
@@ -3051,11 +3090,7 @@ public final class ClearExecutor {
             if (!correction) {
                 replans++;
             }
-            goalTo = to;
-            goalTile = tile;
-            goalComplete = complete;
-            replanPending = true;
-            replanWaitTicks = 0;
+            replanGoal(to, tile, complete, false);
             // A re-plan that is not a correction is logged above and never said (killer560, 2026-10-16).
             return;
         }
@@ -3084,7 +3119,7 @@ public final class ClearExecutor {
         externalOwner = false;
     }
 
-    /** Plans a goal {@link #offPath} kept again, once he stands somewhere a path can start from. */
+    /** Plans a goal {@link #replanGoal} kept again, as soon as a path can start from where he is. */
     private static void tickReplan(Minecraft client) {
         if (!replanPending) {
             return;
@@ -3093,7 +3128,11 @@ public final class ClearExecutor {
             replanPending = false;
             return;
         }
-        if (client.player.onGround() && !pathPending && AutoClearUtils.canPath(DungeonLayout.capture())) {
+        if (positionPackets < replanPackets && clientTicks < replanBy) {
+            return;
+        }
+        if (!pathPending && (!replanStanding || AutoClearUtils.standing(client.player))
+                && AutoClearUtils.canPath(DungeonLayout.capture())) {
             replanPending = false;
             BlockPos to = goalTo;
             if (to != null) {
@@ -3106,7 +3145,7 @@ public final class ClearExecutor {
             goalTo = null;
             goalComplete = null;
             lastPathFailed = true;
-            LOGGER.warn("[Path] could not plan again: not on the ground, or in a room a path cannot start from");
+            LOGGER.warn("[Path] could not plan again: a room a path cannot start from, or no plan and not on the ground");
             ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text("could not plan again from here"));
         }
     }
@@ -3401,11 +3440,6 @@ public final class ClearExecutor {
         // movement packet reported: he may have fallen, or settled the 0.05 under the landing the hop was planned from, and a
         // flat ray then clips a block early. Aimed again from there, no tick spent; with no look that lands, planned again.
         if (pendingBlock != null && pendingFrom != null && confirmed == issued.size() - 1) {
-            if (positionPackets != positionPacketsSeen && !strayDue()) {
-                // A server teleport before the first use is a correction: the use waits for this tick's checkLandings,
-                // which reports it and plans again (re-aimed quietly it was never reported, testkit 131 'correction').
-                return;
-            }
             Vec3 heard = com.killer560.hub.util.RightClick.heardFeet(player);
             double off = heard.distanceTo(pendingFrom);
             if (off > 0.01) {

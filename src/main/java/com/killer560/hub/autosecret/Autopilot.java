@@ -209,6 +209,22 @@ final class Autopilot {
         return out;
     }
 
+    /** The last decision's {@link RoomTour.Site} of {@code room} (a candidate's key), or null. */
+    static RoomTour.Site siteOf(String room) {
+        return RoomTour.byKey(lastSites).get(room);
+    }
+
+    /** What the last decision's tour has right after the action under way, or null. */
+    static AutopilotPlanner.Candidate nextInTour() {
+        AutopilotPlanner.Candidate now = current;
+        for (AutopilotPlanner.Candidate k : lastTour) {
+            if (now != null && (k.kind() != now.kind() || !k.room().equals(now.room()))) {
+                return k;
+            }
+        }
+        return null;
+    }
+
     /** {@link RoomTour#keepPriced} for every room the last decision priced. */
     static void keepPriced(net.minecraft.world.entity.player.Player p) {
         RoomTour.keepPriced(p.position(), p.onGround() && p.getX() == p.xo && p.getZ() == p.zo, siteList);

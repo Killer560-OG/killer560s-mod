@@ -94,32 +94,13 @@ public final class AutoClearUtils {
     }
 
     /**
-     * The reference {@code canPath}: on ground, not in a maze or boulder room, never inside a trap room. Boulder and trap rooms
-     * always refuse. A maze refuses by room NAME while the puzzle is being done, and stops refusing once it is done: cleared
+     * The reference {@code canPath}: not in a maze or boulder room, never inside a trap room. Boulder and trap rooms always
+     * refuse. A maze refuses by room NAME while the puzzle is being done, and stops refusing once it is done: cleared
      * on the map, finished or failed on the tab list, or a {@link #permitLeave} for it (the puzzle that took him in there has
-     * ended) - without that the Teleport Maze's end pad stranded Dungeon Autopilot.
+     * ended) - without that the Teleport Maze's end pad stranded Dungeon Autopilot. In the air too: an etherwarp goes from
+     * wherever the server has him (ClearExecutor aims the first hop from there).
      */
     public static boolean canPath(DungeonLayout layout) {
-        return canPath(layout, false);
-    }
-
-    /**
-     * {@link #canPath}, with {@code landing}: also while he is settling onto the block an etherwarp just put him on - an
-     * etherwarp lands him 0.05 above the block and he is "on the ground" only a tick or two later. A planned-ahead trip
-     * the tick a route ends on its own landing (Auto Secret) need not wait for that; its first warp is aimed again from
-     * exactly where he is (ClearExecutor.reaimFirstHop).
-     */
-    public static boolean canPath(DungeonLayout layout, boolean landing) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && (player.onGround() || landing && settlingOnLanding(player)) && roomAllowsPath(layout);
-    }
-
-    /**
-     * {@link #canPath} without the standing check, for a trip that may start in the air: the etherwarp goes from wherever
-     * the server has him (ClearExecutor aims the first hop from there), as after Creeper Beams' last hit from an Aspect of
-     * the Void landing high in the room (beams-exit-1129: 13 ticks of falling waited out before the next trip).
-     */
-    public static boolean roomAllowsPath(DungeonLayout layout) {
         if (etherwarpRefusedHere()) {
             return false;   // by position: the live map may still file him in the room he was pulled back from
         }
@@ -143,15 +124,11 @@ public final class AutoClearUtils {
         return true;
     }
 
-    /** At most 0.1 above a block he can stand on and not rising: an etherwarp landing he has not dropped onto yet. */
-    private static boolean settlingOnLanding(LocalPlayer player) {
-        if (player.getDeltaMovement().y > 0.01) {
-            return false;
-        }
-        net.minecraft.core.BlockPos below = net.minecraft.core.BlockPos.containing(player.getX(), player.getY() - 0.1,
-                player.getZ());
-        double top = below.getY() + 1.0;
-        return player.getY() - top >= -0.001 && player.getY() - top <= 0.1 && TeleportUtils.landable(below);
+    /** Not rising, and something to stand on at most 0.1 under his feet: an etherwarp lands him 0.05 above its block. Not
+     *  onGround(), which still tells of the spot he left on the tick a teleport is read. */
+    public static boolean standing(LocalPlayer player) {
+        return player.getDeltaMovement().y <= 0.01
+                && !player.level().noCollision(player, player.getBoundingBox().move(0.0, -0.1, 0.0));
     }
 
     /** A room the server refuses every ability in: a trap room or the Teleport Maze, solved or not. */
@@ -216,7 +193,7 @@ public final class AutoClearUtils {
 
     /** The reference {@code pathToDoor}. @return false when pathing couldn't start. */
     public static boolean pathToDoor(DungeonLayout layout, int door, boolean faceOnArrival) {
-        if (!canPath(layout, true)) {
+        if (!canPath(layout)) {
             return false;
         }
         // An open door's goal is the doorway itself (its floor block); a locked one's the spot in front of it on his side.
@@ -378,16 +355,7 @@ public final class AutoClearUtils {
      * else the etherwarpable block nearest the tile center. Type 1 (route start ring) falls back to type 0.
      */
     public static boolean pathToRoom(DungeonLayout layout, int room, int tileIdx, int type) {
-        return pathToRoom(layout, room, tileIdx, type, false);
-    }
-
-    /**
-     * {@link #pathToRoom(DungeonLayout, int, int, int)}; {@code air}: the trip may start in the air ({@link #roomAllowsPath}),
-     * as Auto Secret's after a puzzle auto's own end (trap-beams-again-1129: Creeper Beams' AOTV last hit at y 82 picked a
-     * clear two rooms away, this refused it off the ground and the fall to the floor was waited out).
-     */
-    public static boolean pathToRoom(DungeonLayout layout, int room, int tileIdx, int type, boolean air) {
-        if (!(air ? roomAllowsPath(layout) : canPath(layout, true)) || (type != 0 && type != 1) || room < 0) {
+        if (!canPath(layout) || (type != 0 && type != 1) || room < 0) {
             return false;
         }
         Minecraft client = Minecraft.getInstance();

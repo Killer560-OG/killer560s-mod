@@ -522,6 +522,20 @@ public final class AutoClearFeature {
         return true;
     }
 
+    /** A trip onto {@code goal}, its way-out check still running, of two or more warps: it goes now ({@link #holdLastWarps}). */
+    private static boolean onlyLastWarpsWait(Vec3 feet, BlockPos goal) {
+        return !noExitStands.contains(goal) && warpsTo(feet, goal) >= 2;
+    }
+
+    /** The trip just started onto {@code goal}: its warps into the goal's room wait for the way-out check ({@link #hopWaits}). */
+    private static void holdLastWarps(BlockPos goal) {
+        ClearExecutor.holdHops(land -> hopWaits(goal, land));
+        hopWaitLogged = false;
+        lastWarpWaitTrips++;
+        LOGGER.info("[AutoClear] trip onto {} goes before its way-out check is in: only its warps into that room wait for it",
+                goal.toShortString());
+    }
+
     private static boolean hopWaitLogged;
     private static long hopWaitTick = -1;
     private static int lastWarpWaitTrips = 0;
@@ -747,18 +761,6 @@ public final class AutoClearFeature {
      * step.
      */
     public static void clearRoom(String roomName, Runnable onDone, Consumer<String> onGiveUp) {
-        clearRoom(roomName, false, onDone, onGiveUp);
-    }
-
-    /** The trip into the room may start in the air ({@code air}): Auto Secret's after a puzzle auto ended mid-air. */
-    private static boolean airStart;
-
-    /**
-     * {@link #clearRoom(String, Runnable, Consumer)}; {@code air}: its first trip to the room may start in the air
-     * (trap-beams-again-1129: Creeper Beams' AOTV last hit at y 82 with the clear next door waited out the fall).
-     */
-    public static void clearRoom(String roomName, boolean air, Runnable onDone, Consumer<String> onGiveUp) {
-        airStart = false;
         if (!isAvailable()) {
             if (onGiveUp != null) {
                 onGiveUp.accept("Auto Clear is not available (switched off, not in a dungeon, or in the boss)");
@@ -772,7 +774,58 @@ public final class AutoClearFeature {
         AutoClearFeature.onDone = onDone;
         AutoClearFeature.onGiveUp = onGiveUp;
         begin("room " + roomName);
-        airStart = air;
+    }
+
+    /** The room {@link #planAhead} asked a plan for, which its clear begins with; null for none. */
+    private static String aheadRoom = null;
+
+    /**
+     * For Dungeon Autopilot, while the last step of what it does now has yet to go: the kill plan of {@code room}, the clear
+     * that comes next, from {@code spot}, where he will be then (in the air too), over its mobs in sight or else its spawn
+     * spots. Asked for by the clear's own first step instead, it came a tick or two after the old choice's trip had to go.
+     * @return false when there is nothing to plan (another weapon, a room with no mob in sight and no known spot)
+     */
+    public static boolean planAhead(String room, Vec3 spot) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        DungeonLayout layout = DungeonLayout.capture();
+        int r = AutoClearTargets.roomByName(layout, room);
+        if (running || player == null || !isAvailable() || r < 0) {
+            return false;
+        }
+        weaponNow = AutoClearConfig.Weapon.HYPERION;
+        choosing = false;
+        resolveWeapon(player, true);
+        if (weaponNow != AutoClearConfig.Weapon.HYPERION) {
+            return false;
+        }
+        hopsOffFor = -1;
+        forgetRoomTargets();
+        roomMobs = starredIn(client, layout, r);
+        noteSpawnSpots(client, layout, r, roomMobs);
+        boolean seen = !roomMobs.isEmpty();
+        long alive = seen ? aliveTargets(player) : unseenSpots();
+        roomMobs = List.of();   // no entity is kept while nothing runs
+        if (alive == 0) {
+            return false;
+        }
+        if (seen) {
+            askPlan(client, player, AutoClearConfig.getInstance(), spot, alive);
+        } else {
+            askSpawnPlan(client, player, spot, alive);
+        }
+        aheadRoom = room;
+        LOGGER.info("[AutoClear] {}: planning its clear ahead from {}, {} {}", room, fmt(spot), Long.bitCount(alive),
+                seen ? "mob(s)" : "spawn spot(s), no mob in sight");
+        return true;
+    }
+
+    /** The room's spawn spots, mobs and plans of an earlier clear are gone. */
+    private static void forgetRoomTargets() {
+        spotsKey = null;
+        roomSpots = List.of();
+        spotsSeen.clear();
+        resetRoomTargets(List.of());
     }
 
     /** A hop in flight, or a cast or click made standing that this tick turns for or sends. */
@@ -962,10 +1015,10 @@ public final class AutoClearFeature {
         blockedDoor = -1;
         hopsOffFor = -1;
         roomMobs = List.of();
-        spotsKey = null;
-        roomSpots = List.of();
-        spotsSeen.clear();
-        resetRoomTargets(List.of());
+        if (singleRoom == null || !singleRoom.equals(aheadRoom)) {
+            forgetRoomTargets();
+        }
+        aheadRoom = null;
         walkOffFor = -1;
         walkDecisionKey = null;
         walkDecisionPlan = null;
@@ -1031,7 +1084,6 @@ public final class AutoClearFeature {
         coverGen++;
         oneWarpFrom = null;
         refined = null;
-        resetRoomTargets(List.of());
         planKey = Long.MIN_VALUE;
         positionPacketsSeen = positionPackets;
         executorCorrectionsSeen = ClearExecutor.serverCorrections();
@@ -1111,6 +1163,7 @@ public final class AutoClearFeature {
     private static void tick(Minecraft client) {
         if (client.level != lastLevel) {
             lastLevel = client.level;
+            aheadRoom = null;
             homeRooms.clear();
             handedBack.clear();
             exitProbes.clear();
@@ -1331,7 +1384,7 @@ public final class AutoClearFeature {
         if (a.startsWith("looking for starred mobs")) {
             return "looking";
         }
-        if (a.startsWith("landing") || a.startsWith("waiting to land")) {
+        if (a.startsWith("landing")) {
             return "landing";
         }
         return a.startsWith("roaming") ? "roam trips" : "other";
@@ -2022,7 +2075,7 @@ public final class AutoClearFeature {
             return true;
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to a Fel";
+            action = "waiting for a way out before the trip to a Fel";
             return true;
         }
         BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(at, reach - 0.5, player.position());
@@ -2032,6 +2085,9 @@ public final class AutoClearFeature {
         if (stand == null) {
             LOGGER.info("[AutoClear] Fel #{}: no block to stand on near it - skipping it", fel.getId());
             skippedMobs.add(fel.getId());
+            return true;
+        }
+        if (trips >= 1 && landingFirst(player)) {
             return true;
         }
         felTrips.put(fel.getId(), trips + 1);
@@ -2932,7 +2988,7 @@ public final class AutoClearFeature {
             }
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to the Quiz";
+            action = "waiting for a way out before the trip to the Quiz";
             return;
         }
         if (quizTripFails >= MAX_PATH_FAILURES) {
@@ -3369,8 +3425,8 @@ public final class AutoClearFeature {
                     return;
                 }
             }
-            if (!AutoClearUtils.canPath(layout, true)) {
-                action = "waiting to land before the trip to the wither door";
+            if (!AutoClearUtils.canPath(layout)) {
+                action = "waiting for a way out before the trip to the wither door";
                 return;
             }
             BlockPos goal = doorStand(client, approach, door);
@@ -3746,6 +3802,9 @@ public final class AutoClearFeature {
         }
         if ((keyTripDone || keyStandsFailed.size() >= KEY_STAND_TRIES) && !keyWalkTried) {
             // The etherwarps get no closer (a key on a ledge the warp graph cannot land on, doc-sim-1101): walk to it once.
+            if (landingFirst(player)) {
+                return true;
+            }
             keyWalkTried = true;
             BlockPos walkTo = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position());
             final double keyReach = reach;
@@ -3767,7 +3826,7 @@ public final class AutoClearFeature {
             return false;
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to the " + keyKind(keyBlood);
+            action = "waiting for a way out before the trip to the " + keyKind(keyBlood);
             return true;
         }
         BlockPos goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position(), keyStandsFailed);
@@ -4267,7 +4326,7 @@ public final class AutoClearFeature {
         }
         if (now - roamStartMs <= ROAM_TIME_LIMIT_MS && !known.isEmpty()) {
             if (!AutoClearUtils.canPath(layout)) {
-                action = "waiting to land before going to a mob of " + roomName;
+                action = "waiting for a way out before going to a mob of " + roomName;
                 return true;
             }
             if (roamToKnown(client, player, layout, room, known)) {
@@ -4292,7 +4351,7 @@ public final class AutoClearFeature {
             return false;
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before roaming " + roomName;
+            action = "waiting for a way out before roaming " + roomName;
             return true;
         }
         if (roamSpots == null) {
@@ -4432,6 +4491,9 @@ public final class AutoClearFeature {
             if (!noLand && exitPending(spot)) {
                 action = WAITING_EXIT;
                 primedWaitTicks += primeTrip() ? 1 : 0;
+                return true;
+            }
+            if (noLand && landingFirst(player)) {
                 return true;
             }
             action = "roaming " + roomName + " to " + k.name() + " (" + k.why() + ")";
@@ -4790,8 +4852,7 @@ public final class AutoClearFeature {
         double reach = player.blockInteractionRange();
         net.minecraft.world.phys.BlockHitResult hit = altarHit(client, player, player.getEyePosition(), reach);
         if (hit == null) {
-            if (!player.onGround()) {
-                action = "landing";
+            if (landingFirst(player)) {
                 return true;
             }
             BlockPos spot = altarStandSpot(client, player, reach - 0.5);
@@ -5238,13 +5299,17 @@ public final class AutoClearFeature {
         // (Also while the cast in place before it is still held: the old chain and trip go from there too, and a plan
         // step not taken there is a plan left - k7, most of 59 plans left were the trip after a held cast.)
         if (ks != null && weapon == AutoClearConfig.Weapon.HYPERION) {
+            if (ks.kind() == KillPlanner.CAST && !player.onGround()) {
+                action = "landing";   // the plan has the fall in its price
+                return;
+            }
             if (ks.kind() == KillPlanner.CAST) {
                 Vec3 land = null;
                 float yaw = ks.yaw();
                 float pitch = ks.pitch();
                 // The planned look first; where he stands a little off the planned spot, the nearest look a few degrees
                 // off that still lands within a block of it with the step's mobs in its blast (k8: 5 of 29 casts).
-                for (int v = 0; player.onGround() && v < PLAN_CAST_NUDGES.length; v++) {
+                for (int v = 0; v < PLAN_CAST_NUDGES.length; v++) {
                     float y = ks.yaw() + PLAN_CAST_NUDGES[v][0];
                     float p = Mth.clamp(ks.pitch() + PLAN_CAST_NUDGES[v][1], -89f, 89f);
                     Vec3 l = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet,
@@ -5271,14 +5336,12 @@ public final class AutoClearFeature {
                     }
                     return;
                 }
-                if (player.onGround()) {
-                    LOGGER.info("[AutoClear] the room plan's cast no longer lands as planned ({}) - {}",
-                            land == null ? "no dash" : land.distanceTo(ks.at()) >= 1.0 ? "lands elsewhere" : "its mobs moved",
-                            leavePlan());
-                    activePlan = null;
-                    killStep = null;
-                    ks = null;
-                }
+                LOGGER.info("[AutoClear] the room plan's cast no longer lands as planned ({}) - {}",
+                        land == null ? "no dash" : land.distanceTo(ks.at()) >= 1.0 ? "lands elsewhere" : "its mobs moved",
+                        leavePlan());
+                activePlan = null;
+                killStep = null;
+                ks = null;
             } else if (ks.kind() == KillPlanner.IN_PLACE && preTurnNextCast(client, player, feet)) {
                 return;
             } else if (ks.kind() == KillPlanner.ETHER && !noLandStands.contains(ks.stand())
@@ -5348,15 +5411,18 @@ public final class AutoClearFeature {
         // ---- a move is needed (or, with the Hyperion, a Spirit Sceptre bat from here) ----
         boolean canHop = cfg.isHyperionHops() && hopsOffFor != targetId
                 && ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId()) >= 0;
+        // In the air a cast to elsewhere is counted from the ground under him, the fall in its price: a dash aimed from up
+        // here lands somewhere else once he stands.
+        boolean air = !player.onGround();
+        Vec3 from = air && canHop ? settledFeet(player, feet) : feet;
+        int down = !air ? 0 : from == feet ? 99 : WeaponReach.fallTicks(feet.y - from.y, player.getDeltaMovement().y);
         if (cachedHops == -2) {
-            // Coming down onto a block, counted from where he will stand: from the air the dash lands elsewhere, so a hop
-            // was chosen, waited 3 ticks to land, and the trip went then anyway (4 a run on 1020-sim-ac-speed).
-            Vec3 from = canHop ? settledFeet(player, feet) : feet;
             WeaponReach.Chain chain = canHop ? WeaponReach.hyperionHopChain(client.level, player, from, box, MAX_HOPS) : null;
             cachedHops = chain == null ? -1 : chain.hops();
             cachedHopFall = chain == null ? 0 : chain.fall();
             cachedHopEnd = chain == null ? null : chain.end();
-            if (from != feet && cachedHops != WeaponReach.hyperionHopsNeeded(client.level, player, feet, box, MAX_HOPS)) {
+            if (from != feet && down < 5
+                    && cachedHops != WeaponReach.hyperionHopsNeeded(client.level, player, feet, box, MAX_HOPS)) {
                 settledHopCounts++;   // the count from the air would have been another
             }
         }
@@ -5370,7 +5436,9 @@ public final class AutoClearFeature {
         // A cast that moves him: a turn tick and the learned use-to-standing. The tick a hop takes beyond that is worth the
         // etherwarp's mana the first one saves.
         int castTicks = (int) Math.round(1 + linkMean);
-        int hypeTicks = cachedHops > 0 ? cachedHops * (castTicks + 1) - 1 + cachedHopFall : Integer.MAX_VALUE;
+        // (No hop at all where the block he comes down onto has the mob in reach.)
+        int hypeTicks = cachedHops > 0 ? down + cachedHops * (castTicks + 1) - 1 + cachedHopFall
+                : cachedHops == 0 && from != feet ? down + ESTIMATE_USE_TICKS : Integer.MAX_VALUE;
         // Clear Weapon Both also weighs the bat against a room plan's trip that is for this one mob alone.
         boolean planForOne = choosing && killStand != null && Long.bitCount(killTargets) == 1;
         int batEther = planForOne ? TripPrice.guess(warpsTo(feet, killStand), feet.distanceTo(new Vec3(killStand.getX() + 0.5,
@@ -5390,18 +5458,12 @@ public final class AutoClearFeature {
             return;
         }
         releaseUse(client);
-        // Coming down a short way onto a block (the half block onto a slab or carpet after a 1.05 etherwarp landing or a
-        // Wither Impact in place) a trip goes now: ClearExecutor.doInteract aims its first warp again from where the
-        // server has him. Waiting to stand cost 3-4 ticks on 25 of 1020-sim-ac-speed's kill-to-warp gaps (acoptimal-1126).
-        // A hop or chain cast is aimed from where it is chosen and turns a tick first, so those still wait to stand.
-        boolean settling = !player.onGround();
-        if (settling && !settlingOnto(player)) {
-            action = "landing";
-            return;
-        }
+        // From the air, however high, a trip goes now: ClearExecutor.doInteract aims its first warp again from where the
+        // server has him. A hop or chain cast is aimed from where it is chosen and turns a tick first, so it waits to stand,
+        // and only where the fall and the cast are together no dearer than the trip.
         // A hop's own landing blast is the kill; a trip still needs the weapon back and the cast after it.
         int etherKill = etherTicks + HYPERION_KILL_TICKS;
-        if (killStand == null && canHop && hypeTicks <= etherKill && settling) {
+        if (killStand == null && canHop && hypeTicks <= etherKill && air) {
             action = "landing";
             return;
         }
@@ -5462,12 +5524,12 @@ public final class AutoClearFeature {
         // cost, and the fall after a dash that ends in the air (new5 priced a link a flat 2 ticks; it really cost a turn,
         // ~3 ticks to see the landing and up to 8 falling, so 22 chains made the floor 8% slower).
         WeaponReach.Cast one = killStand == null && canHop && weapon == AutoClearConfig.Weapon.HYPERION
-                ? bestCast(client, player, feet, target) : null;
+                ? bestCast(client, player, from, target) : null;
         if (one != null && landingKeepsPlan(client, one.aim().expectFeet(), target) && !castTraps(client, player, one.aim())) {
-            int link = castTicks + one.fall();
+            int link = down + castTicks + one.fall();
             // A tie goes to the chain: the trip's price leaves out its own swap ticks, and in the same layout a tied trip
             // (1 warp ~3 + 2 vs link 5) cleared 2 ticks later (last death 9 vs 7, 26.2 Quad Lava / 26.3 Museum).
-            if (link <= etherKill && settling) {
+            if (link <= etherKill && air) {
                 action = "landing";
                 return;
             }
@@ -5485,6 +5547,10 @@ public final class AutoClearFeature {
         }
         BlockPos planned = killStand != null ? killStand : coverSpotFor(target);
         BlockPos spot = planned != null ? planned : WeaponReach.standSpot(client.level, player, box, weaponNow);
+        if (air && spot != null && TeleportUtils.standBlock(feet).equals(spot)) {
+            action = "landing";   // onto that very block, in a tick or two
+            return;
+        }
         if (killStand == null && planned != null && TeleportUtils.standBlock(feet).equals(planned)) {
             // The room's plan is rebuilt at most every COVER_REPLAN_TICKS while a mob walks, so on the tick he lands on
             // the planned block it can still name that block for a mob that has walked out of its reach. Skipping the mob
@@ -5528,6 +5594,9 @@ public final class AutoClearFeature {
                 ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, target.getBoundingBox(), usefulBatRange())
                 : feetAt -> reaches(weaponNow, standing(feetAt), target.getBoundingBox());
         boolean noLand = noLandHere(spot);
+        if (noLand && landingFirst(player)) {
+            return;
+        }
         if (walkInsteadOfTrip(client, player, spot, inReach, targetName + " at " + target.blockPosition().toShortString(),
                 false, noLand)) {
             if (weapon == AutoClearConfig.Weapon.HYPERION) {
@@ -5570,7 +5639,7 @@ public final class AutoClearFeature {
         // A trip of two or more warps goes now and only its warps into the goal's room wait for the check (the check back
         // to an anchor in the room he is leaving takes ~5-10 ms, a tick lost on every first trip into a room).
         boolean pendingExit = exitPending(spot);
-        final boolean lastWaits = pendingExit && !noExitStands.contains(spot) && warpsTo(feet, spot) >= 2;
+        boolean lastWaits = pendingExit && onlyLastWarpsWait(feet, spot);
         if (pendingExit && !lastWaits) {
             if (!spot.equals(exitHeld) && !noExitStands.contains(spot)) {   // refused just now: nothing to wait for
                 LOGGER.info("[AutoClear] trip onto {} waits for its way-out check", spot.toShortString());
@@ -5600,8 +5669,6 @@ public final class AutoClearFeature {
                 + (cachedHops < 0 ? "none" : "~" + hypeTicks) + ")";
         startTrip(client, player, () -> {
             tripTo(goal);
-            ClearExecutor.holdHops(lastWaits ? land -> hopWaits(goal, land) : null);
-            hopWaitLogged = false;
             return true;
         });
         if (phase == Phase.TRAVEL) {
@@ -5609,11 +5676,9 @@ public final class AutoClearFeature {
             // through here again next tick, and used to log the same etherwarp twice.
             repositions++;
             if (lastWaits) {
-                lastWarpWaitTrips++;
-                LOGGER.info("[AutoClear] trip onto {} goes before its way-out check is in: only its warps into that room wait for it",
-                        goal.toShortString());
+                holdLastWarps(goal);
             }
-            if (settling) {
+            if (air) {
                 settlingTrips++;
             }
             if (killStand != null) {
@@ -5626,7 +5691,7 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] etherwarp toward {} at {}: stand {} (~{} ticks; hops {}){}", targetName,
                     target.blockPosition().toShortString(), goal.toShortString(), etherTicks, cachedHops,
                     (planned != null ? " - the plan's block reaching " + coverCountFor(target) + " mob(s)"
-                            : " - nearest block to it") + (settling ? " (leaving while he settles onto the block below)" : ""));
+                            : " - nearest block to it") + (air ? " (leaving from the air at " + fmt(feet) + ")" : ""));
             double toGoal = feet.distanceTo(new Vec3(goal.getX() + 0.5, goal.getY() + 1.0, goal.getZ() + 0.5));
             int goalWarps = warpsTo(feet, goal);
             String whyNoBat;
@@ -6519,6 +6584,15 @@ public final class AutoClearFeature {
     private static int walkWarps = 1;
     private static int walks = 0;
 
+    /** Where only a walk helps: it starts from the ground, so while he comes down the tick waits for that. */
+    private static boolean landingFirst(LocalPlayer player) {
+        if (player.onGround()) {
+            return false;
+        }
+        action = "landing";
+        return true;
+    }
+
     /** For the testkit: walks Auto Clear chose over an etherwarp, ever (only goes up). */
     public static int walks() {
         return walks;
@@ -6760,7 +6834,7 @@ public final class AutoClearFeature {
     }
 
     /**
-     * He stands in a room {@link AutoClearUtils#roomAllowsPath} refuses (a trap room, an unsolved Teleport Maze or
+     * He stands in a room {@link AutoClearUtils#canPath} refuses (a trap room, an unsolved Teleport Maze or
      * Boulder): no trip starts there, so one that waited to "land" never ended. The way a player gets out: on foot
      * through the door toward {@code target}, ended the tick his feet are in the next room (the key room walk's end).
      * @return true when a walk is running or was tried this tick
@@ -6774,7 +6848,7 @@ public final class AutoClearFeature {
 
     private static boolean walkOutOfTrap(Minecraft client, LocalPlayer player, DungeonLayout layout, int target) {
         int here = layout.currentRoom();
-        if (here < 0 || here == target || AutoClearUtils.roomAllowsPath(layout) || !player.onGround()
+        if (here < 0 || here == target || AutoClearUtils.canPath(layout) || !player.onGround()
                 || !ShortWalk.mixinApplied()) {
             return false;
         }
@@ -6834,12 +6908,9 @@ public final class AutoClearFeature {
 
     private static void travelToRoom(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
         releaseUse(client);
-        airStart &= !player.onGround();   // once he stands, the trip is an ordinary one
-        boolean air = airStart;
-        if (!(air ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout))) {
+        if (!AutoClearUtils.canPath(layout)) {
             if (!walkOutOfTrap(client, player, layout, room)) {
-                action = "waiting to land before the trip to " + roomName;
-                primedWaitTicks += primeTrip() ? 1 : 0;
+                action = "waiting for a way out before the trip to " + roomName;
             }
             return;
         }
@@ -6862,7 +6933,9 @@ public final class AutoClearFeature {
             }
             if (stand != null && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) == room
                     && !noLandHere(stand) && !noExit(client, player, stand)) {
-                if (exitPending(stand)) {
+                boolean pendingExit = exitPending(stand);
+                boolean lastWaits = pendingExit && onlyLastWarpsWait(player.position(), stand);
+                if (pendingExit && !lastWaits) {
                     action = WAITING_EXIT;
                     primedWaitTicks += primeTrip() ? 1 : 0;
                     return;
@@ -6875,7 +6948,9 @@ public final class AutoClearFeature {
                     return true;
                 });
                 if (phase == Phase.TRAVEL) {
-                    airStart = false;
+                    if (lastWaits) {
+                        holdLastWarps(goal);
+                    }
                     LOGGER.info(String.format(Locale.US, "[AutoClear] trip to room %s: to %s's last known spot %s, standing"
                                     + " on %s (%.1f blocks away)", roomName, k.name(), BlockPos.containing(p).toShortString(),
                             goal.toShortString(), player.position().distanceTo(Vec3.atCenterOf(goal))));
@@ -6900,8 +6975,7 @@ public final class AutoClearFeature {
         final int chosen = tile;
         action = "etherwarp to " + roomName;
         LOGGER.info("[AutoClear] trip to room {} (tile {})", roomName, chosen);
-        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0, air));
-        airStart &= phase != Phase.TRAVEL;
+        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0));
     }
 
     /** The room (by {@link #targetsRoom}) its spawn spots were tried for: one trip a room, then the tile trip. */
@@ -6944,19 +7018,10 @@ public final class AutoClearFeature {
         if (spawnTripRoom == targetsRoom) {
             return false;
         }
-        long unseen = 0;
-        for (int i = 0; i < Math.min(targetCount, roomSpots.size()); i++) {
-            if (targetMob[i] == 0 && !spotsSeen.contains(roomSpots.get(i))) {
-                unseen |= 1L << i;
-            }
-        }
+        long unseen = unseenSpots();
         long now = ClearExecutor.clientTick();
         if (unseen != 0 && spawnJob < 0) {
-            keepNextAsk = true;   // no margin to win: the old choice has no mob to go to
-            askPlan(client, player, AutoClearConfig.getInstance(), player.position(), unseen);
-            spawnJob = keepJob;
-            keepJob = -1;
-            spawnAskTick = now;
+            askSpawnPlan(client, player, player.position(), unseen);
         }
         KillPlanner.Plan p = KillPlanner.latest();
         boolean in = p != null && spawnJob >= 0 && p.job() >= spawnJob && p.room() == targetsRoom;
@@ -6965,25 +7030,31 @@ public final class AutoClearFeature {
             primedWaitTicks += primeTrip() ? 1 : 0;
             return true;
         }
-        spawnJob = -1;
         BlockPos stand = in && !p.steps().isEmpty() && p.steps().get(0).kind() == KillPlanner.ETHER
                 ? p.steps().get(0).stand() : null;
         if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room
                 || noLandHere(stand) || noExit(client, player, stand)) {
+            spawnJob = -1;
             spawnTripRoom = targetsRoom;
             return false;
         }
-        if (exitPending(stand)) {
-            action = WAITING_EXIT;
+        boolean pendingExit = exitPending(stand);
+        boolean lastWaits = pendingExit && onlyLastWarpsWait(player.position(), stand);
+        if (pendingExit && !lastWaits) {
+            action = WAITING_EXIT;   // this plan's trip goes the tick the answer is in
             primedWaitTicks += primeTrip() ? 1 : 0;
             return true;
         }
+        spawnJob = -1;
         final BlockPos goal = stand;
         startTrip(client, player, () -> {
             ClearExecutor.etherPathFast(goal, null, NO_EXIT_NEAR);
             return true;
         });
         if (phase == Phase.TRAVEL) {
+            if (lastWaits) {
+                holdLastWarps(goal);
+            }
             spawnTripRoom = targetsRoom;
             spawnTrips++;
             action = "etherwarp to " + roomName + "'s spawn spots";
@@ -6994,6 +7065,25 @@ public final class AutoClearFeature {
                     player.position().distanceTo(Vec3.atCenterOf(goal)), p.ms()));
         }
         return true;
+    }
+
+    /** The room's targets that are spawn spots no mob has been seen at yet. */
+    private static long unseenSpots() {
+        long unseen = 0;
+        for (int i = 0; i < Math.min(targetCount, roomSpots.size()); i++) {
+            if (targetMob[i] == 0 && !spotsSeen.contains(roomSpots.get(i))) {
+                unseen |= 1L << i;
+            }
+        }
+        return unseen;
+    }
+
+    private static void askSpawnPlan(Minecraft client, LocalPlayer player, Vec3 feet, long unseen) {
+        keepNextAsk = true;   // no margin to win: the old choice has no mob to go to
+        askPlan(client, player, AutoClearConfig.getInstance(), feet, unseen);
+        spawnJob = keepJob;
+        keepJob = -1;
+        spawnAskTick = ClearExecutor.clientTick();
     }
 
     // ---- key rooms (killer560, 2026-10-20: "for any auto clear it needs to be very careful about etherwarping into the
@@ -7086,7 +7176,10 @@ public final class AutoClearFeature {
         releaseUse(client);
         long at = player.blockPosition().asLong();
         boolean noWalkHere = at == keyNoWalkAt && player.tickCount - keyNoWalkTick < 20;
-        if (toDoor <= KEY_WALK_FROM && player.onGround() && ShortWalk.mixinApplied() && !noWalkHere) {
+        if (toDoor <= KEY_WALK_FROM && ShortWalk.mixinApplied() && !noWalkHere) {
+            if (landingFirst(player)) {
+                return true;
+            }
             BlockPos goal = keyStand(layout, room, true, gap.offset(dx * KEY_GOAL_IN, 0, dz * KEY_GOAL_IN));
             if (goal == null) {
                 return keyEntryFailed(name, "no floor to walk to past door " + door);
@@ -7130,8 +7223,7 @@ public final class AutoClearFeature {
             return true;
         }
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to " + name + "'s door";
-            primedWaitTicks += primeTrip() ? 1 : 0;
+            action = "waiting for a way out before the trip to " + name + "'s door";
             return true;
         }
         BlockPos back = gap.offset(-dx * KEY_STAND_BACK, 0, -dz * KEY_STAND_BACK);
@@ -7569,7 +7661,7 @@ public final class AutoClearFeature {
      */
     private static boolean preTurnForHop(Minecraft client, LocalPlayer player, Vec3 feet) {
         if (activePlan != null || lastPressTick != ClearExecutor.clientTick() - 1 || castFrom == null
-                || castFrom.distanceToSqr(feet) > 0.01 || !player.onGround() && !settlingOnto(player)
+                || castFrom.distanceToSqr(feet) > 0.01 || feet.y - settledFeet(player, feet).y > 1.25
                 || hisUseClicksQueued(client) > 0) {
             return false;
         }
@@ -7630,9 +7722,7 @@ public final class AutoClearFeature {
         return new WeaponReach.Aim(yaw, pitch, land, "Wither Impact hop onto the mob");
     }
 
-    /** Below his feet, this far down, a block he comes down onto counts as a short fall a trip need not wait for. */
-    static final double SETTLE_FALL = 1.25;
-    /** Trips started while he was still coming down onto a block, ever - for the testkit. */
+    /** Trips to a mob started while he was in the air, ever - for the testkit. */
     private static int settlingTrips = 0;
 
     public static int settlingTrips() {
@@ -7646,20 +7736,10 @@ public final class AutoClearFeature {
         return settledHopCounts;
     }
 
-    /** Where he will stand once he has come down ({@link #settlingOnto}): the block top under his feet; else {@code feet}. */
+    /** Where he will stand once he has come down: the ground under him; {@code feet} on it, or with none in 24 blocks. */
     private static Vec3 settledFeet(LocalPlayer player, Vec3 feet) {
-        if (player.onGround() || !settlingOnto(player)) {
-            return feet;
-        }
-        HitResult hit = player.level().clip(new ClipContext(feet.add(0, 0.01, 0), feet.add(0, -SETTLE_FALL - 0.01, 0),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : feet;
-    }
-
-    /** Off the ground, not rising, with a block to land on within {@link #SETTLE_FALL} below his feet. */
-    private static boolean settlingOnto(LocalPlayer player) {
-        return player.getDeltaMovement().y <= 0.0
-                && !player.level().noCollision(player, player.getBoundingBox().move(0.0, -SETTLE_FALL, 0.0));
+        double top = player.onGround() ? Double.NEGATIVE_INFINITY : WeaponReach.groundUnder(player.level(), player, feet);
+        return top == Double.NEGATIVE_INFINITY ? feet : new Vec3(feet.x, top, feet.z);
     }
 
     private static void primeWarpAfterCast(Vec3 feet) {
@@ -8874,7 +8954,7 @@ public final class AutoClearFeature {
         long alive = aliveTargets(player);
         KillPlanner.Plan p = KillPlanner.latest();
         if (activePlan == null && p != null && p != lastTaken && p.room() == targetsRoom
-                && (alive & ~p.alive0()) == 0 && p.start().distanceToSqr(feet) < 2.25) {
+                && (alive & ~p.alive0()) == 0 && startsHere(player, p.start(), 2.25)) {
             if (p.steps().isEmpty()) {
                 if (p.job() != killPlanLogged) {
                     killPlanLogged = p.job();
@@ -8897,8 +8977,8 @@ public final class AutoClearFeature {
             }
             // An etherwarp step goes from anywhere near its start at about the same price (k10: Golden Oasis left its
             // plan three times at 1.6-1.8 blocks); a cast needs its start, and the nudged looks check its landing anyway.
-            if (planAt < st.size() && st.get(planAt).from().distanceToSqr(feet)
-                    < (st.get(planAt).kind() == KillPlanner.ETHER ? 9.0 : 2.25)) {
+            if (planAt < st.size() && startsHere(player, st.get(planAt).from(),
+                    st.get(planAt).kind() == KillPlanner.ETHER ? 9.0 : 2.25)) {
                 killTargets = stepKills(st, planAt);
                 return st.get(planAt);
             }
@@ -8911,6 +8991,13 @@ public final class AutoClearFeature {
         }
         askPlan(client, player, cfg, feet, alive);
         return null;
+    }
+
+    /** Within {@code reachSq} of a plan's or a step's start; off the ground only level distance counts, since he falls away
+     *  from the start of a trip and down onto the start of a cast. */
+    private static boolean startsHere(LocalPlayer player, Vec3 start, double reachSq) {
+        Vec3 feet = player.position();
+        return (player.onGround() ? start : new Vec3(start.x, feet.y, start.z)).distanceToSqr(feet) < reachSq;
     }
 
     /**

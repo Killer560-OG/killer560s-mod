@@ -216,6 +216,7 @@ public final class AutoSecretFeature {
         com.killer560.hub.autopuzzles.AutoPuzzleActivity.onEnded(AutoSecretFeature::onPuzzleEnded);
         com.killer560.hub.util.AfterStartup.run(FinishPlan::warmUpAsync);
         com.killer560.hub.autopuzzles.AutoPuzzleActivity.onLastClick(AutoSecretFeature::sneakForNextTrip);
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.onLastStep(AutoSecretFeature::planFromLastStep);
         WitherDoorOpener.register();
         AutoStatusHud.register();
     }
@@ -533,8 +534,6 @@ public final class AutoSecretFeature {
 
     /** The puzzle left on its auto's SENT last step (Creeper Beams' last hit), until that step is answered or not. */
     private static String leftOnSentStep;
-    /** This DECIDE follows a puzzle auto's own end: the trip may start in the air (AutoClearUtils.roomAllowsPath). */
-    private static boolean airStart;
 
     /**
      * {@link com.killer560.hub.autopuzzles.AutoPuzzleActivity#ended}'s listener, in the tick the auto ended (its START, before
@@ -555,7 +554,6 @@ public final class AutoSecretFeature {
             }
         }
         if (phase == Phase.DECIDE) {
-            airStart = true;
             sameTickDecides++;
             decide(client);
         }
@@ -874,7 +872,7 @@ public final class AutoSecretFeature {
             sameTickDecides++;
             decide(client);
         }
-        if (phase == Phase.SETTLE || phase == Phase.DECIDE && !client.player.onGround()) {
+        if (phase == Phase.SETTLE) {
             sneakAhead(client);
         }
         AutoClearFeature.stepIfJustBegun(client);
@@ -895,6 +893,33 @@ public final class AutoSecretFeature {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && !HideWhenLow.holding() && leavesNext(client)) {
             ClearExecutor.primeSneak();
+            planFromLastStep(client.player.position());
+        }
+    }
+
+    /** The puzzle ({@link #puzzleSince}) and the spot {@link #planFromLastStep} last planned for. */
+    private static int plannedPuzzle = -1;
+    private static net.minecraft.world.phys.Vec3 plannedSpot;
+
+    /**
+     * The puzzle's last step goes from {@code spot} in a tick or two, or only its answer is still out there: what the tour has
+     * next is planned from that spot now, so its first warp leaves the tick after that step on a finished plan.
+     */
+    private static void planFromLastStep(net.minecraft.world.phys.Vec3 spot) {
+        AutopilotPlanner.Candidate next = pilot && phase == Phase.PUZZLE_WAIT && !QuizPlan.running() ? Autopilot.nextInTour() : null;
+        if (next == null || plannedPuzzle == puzzleSince && plannedSpot.distanceToSqr(spot) < 1.0) {
+            return;
+        }
+        plannedPuzzle = puzzleSince;
+        plannedSpot = spot;
+        if (next.kind() == AutopilotPlanner.Kind.CLEAR && AutoClearFeature.planAhead(next.room(), spot)) {
+            return;
+        }
+        RoomTour.Site site = Autopilot.siteOf(next.room());
+        if (site != null) {
+            LOGGER.info(String.format(Locale.US, "[AutoSecret] planning ahead from %s's last step (%.1f %.1f %.1f): %s",
+                    target, spot.x, spot.y, spot.z, next.describe()));
+            RoomTour.request(spot, List.of(site), true, false, "before " + target + "'s last step");
         }
     }
 
@@ -1234,9 +1259,6 @@ public final class AutoSecretFeature {
                 && (phase == Phase.PUZZLE_WAIT || phase == Phase.ICE_FILL)) {
             if (puzzleHoldSaid != null && !Activities.isRunning("autopuzzles")) {
                 LOGGER.info("[AutoSecret] {} is done - carrying on ({})", puzzleHoldSaid, phase);
-                // A DECIDE held through the puzzle's run decides from where its end left him, in the air too, as
-                // onPuzzleEnded's (an air last hit waited 2 more ticks for the ground, 1129-sim-beams-exit-air).
-                airStart |= phase == Phase.DECIDE;
                 if (leftOnSentStep == null) {   // held outside the puzzle wait: still come back if the step misses
                     leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.pendingRoom();
                 }
@@ -1465,7 +1487,7 @@ public final class AutoSecretFeature {
         int here = layout.currentRoom();
         if (here >= 0) {
             lastRoomName = layout.name(here);
-        } else if (lastRoomName != null && client.player != null && client.player.onGround()) {
+        } else if (lastRoomName != null) {
             // Standing in a doorway's connector cell (the spot two blocks back from a door it just opened, in
             // 142-sim-autopilot2) reads as no room, and it waited there for good. The warp planner works from where he
             // really stands; the room graph only needs the room he was in a moment ago.
@@ -1505,12 +1527,11 @@ public final class AutoSecretFeature {
             }
             return;
         }
-        if (here < 0 || !(airStart ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout, true))) {
+        if (here < 0 || !AutoClearUtils.canPath(layout)) {
             status = "Waiting to be able to path from here";
             if (phaseTicks == 100) {
-                LOGGER.info("[AutoSecret] can't path from here: room {} ({}), on ground {}", here, here >= 0 ? layout.name(here)
-                        : "none", client.player != null && client.player.onGround());
-                say(ModChat.dim("Can't start a path from here yet (in the air, a maze, Boulder or past a trap's start)."));
+                LOGGER.info("[AutoSecret] can't path from here: room {} ({})", here, here >= 0 ? layout.name(here) : "none");
+                say(ModChat.dim("Can't start a path from here yet (a maze, Boulder or past a trap's start)."));
             }
             return;
         }
@@ -5286,7 +5307,7 @@ public final class AutoSecretFeature {
         trip = t;   // a map path that fails at once is this trip's failure, not the last one's (tripFailed0)
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         ClearExecutor.setExternalOwner(true);
-        if (!AutoClearUtils.pathToRoom(layout, r.room(), r.mainTile(), 0, airStart)) {
+        if (!AutoClearUtils.pathToRoom(layout, r.room(), r.mainTile(), 0)) {
             ClearExecutor.setExternalOwner(false);
             tripFailed("the map would not path to " + r.name());
             return false;
@@ -6203,7 +6224,6 @@ public final class AutoSecretFeature {
         // later (Redstone Key, sim 2026-10-20: the clear then waited 13 minutes behind it). As before any map trip: stop
         // a running route and let only a START node arm until he has been through one.
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
-        boolean air = airStart;   // setPhase drops it: a clear next door after a puzzle's air end starts from the air too
         setPhase(Phase.AUTO_CLEAR);
         if (leaveWaitRoom != null) {
             // The last-node wait holds this clear as it holds a map trip's first warp: a running Auto Clear stops Secret
@@ -6215,7 +6235,11 @@ public final class AutoSecretFeature {
             sneakAhead(Minecraft.getInstance());
             return;
         }
-        startClear(room, air);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && !AutoClearUtils.standing(client.player)) {
+            sneakAhead(client);   // on the ground it may open with a cast or a hop, which go standing; in a fall it warps
+        }
+        startClear(room);
     }
 
     /** Ticks after he stands in a bad room that an insta clear is still unread before its mobs are called loaded (the flip
@@ -6231,14 +6255,10 @@ public final class AutoSecretFeature {
     }
 
     private static void startClear(String room) {
-        startClear(room, false);
-    }
-
-    private static void startClear(String room, boolean air) {
         int id = runId;
         int pickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
-        LOGGER.info("[AutoSecret] handing {} to Auto Clear{}", room, air ? " (its trip may start in the air)" : "");
-        AutoClearFeature.clearRoom(room, air, () -> Minecraft.getInstance().execute(() -> {
+        LOGGER.info("[AutoSecret] handing {} to Auto Clear", room);
+        AutoClearFeature.clearRoom(room, () -> Minecraft.getInstance().execute(() -> {
             if (id == runId && phase == Phase.AUTO_CLEAR) {
                 LOGGER.info("[AutoSecret] Auto Clear cleared {} - back to secrets (tick {})", room, ClearExecutor.clientTick());
                 note(ModChat.good("Cleared "), ModChat.value(room), ModChat.dim(" - back to secrets"));
@@ -6292,7 +6312,6 @@ public final class AutoSecretFeature {
             permitLeaveHere();
         }
         settleNoWay = false;
-        airStart &= p == Phase.DECIDE;
         phase = p;
         phaseTicks = 0;
     }

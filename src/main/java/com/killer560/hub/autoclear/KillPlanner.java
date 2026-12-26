@@ -190,6 +190,10 @@ final class KillPlanner {
         final long[] standMasks;
         final long goal;
         final int minStep;
+        /** The job starts in the air: a cast to elsewhere waits {@code down} ticks and goes from {@code ground}, the spot
+         *  under it (its look is aimed standing, a tick before the use); a trip or a cast straight down goes at once. */
+        final Vec3 ground;
+        final int down;
         final long t0 = System.nanoTime();
         final Map<Long, Integer> seen = new HashMap<>();
         int nodes;
@@ -204,6 +208,9 @@ final class KillPlanner {
             this.standMasks = stands[1];
             this.goal = goal;
             this.minStep = minStep;
+            double top = WeaponReach.groundUnder(job.level, job.player, job.feet);
+            down = WeaponReach.fallTicks(job.feet.y - top, 0);
+            ground = down == 0 || top == Double.NEGATIVE_INFINITY ? job.feet : new Vec3(job.feet.x, top, job.feet.z);
         }
 
         boolean out() {
@@ -316,6 +323,7 @@ final class KillPlanner {
         int g = 0;
         boolean lastCast = false;
         int lastDash = 0;
+        int down = s.down;
         for (int guard = 0; alive != 0 && guard < 64; guard++) {
             long here = blast(pos, j.boxes) & alive;
             if (here != 0) {
@@ -362,12 +370,15 @@ final class KillPlanner {
             BlockPos stand = BlockPos.of(s.stands[swap >= 0 ? swap : next]);
             int trip = tripAt(j, w, pos, stand) + j.killTicks;
             if (j.casts) {
-                // The old hop goes first wherever its landing's blast reaches the block's whole group (hopKeepsPlan).
-                WeaponReach.Aim hop = WeaponReach.hyperionHop(j.level, j.player, pos, j.boxes[t]);
+                Vec3 castFrom = down > 0 ? s.ground : pos;
+                // The old hop goes first wherever its landing's blast reaches the block's whole group (hopKeepsPlan) - in the
+                // air only where the fall before it leaves it cheaper than the trip.
+                WeaponReach.Aim hop = WeaponReach.hyperionHop(j.level, j.player, castFrom, j.boxes[t]);
                 long hk = hop == null ? 0 : blast(hop.expectFeet(), j.boxes) & alive;
-                if ((hk & need) == need && (hk & tb) != 0) {
+                if ((hk & need) == need && (hk & tb) != 0 && (down == 0 || down + j.link <= trip)) {
                     int t2 = j.link + Math.min(20, WeaponReach.fallTicks(j.level, j.player, hop.expectFeet()));
-                    g += t2;
+                    g += down + t2;
+                    down = 0;
                     alive &= ~hk;
                     pos = hop.expectFeet();
                     lastCast = true;
@@ -375,7 +386,7 @@ final class KillPlanner {
                     continue;
                 }
                 Step chain = null;
-                for (Step c : casts(s, pos, alive)) {
+                for (Step c : casts(s, castFrom, alive, down)) {
                     if ((c.kills() & need) == need && (chain == null || c.ticks() < chain.ticks())) {
                         chain = c;
                     }
@@ -385,11 +396,13 @@ final class KillPlanner {
                     alive &= ~chain.kills();
                     pos = chain.at();
                     lastCast = true;
-                    lastDash = Math.max(0, chain.ticks() - CAST_KILL_AT);
+                    lastDash = Math.max(0, chain.ticks() - CAST_KILL_AT - down);
+                    down = 0;
                     continue;
                 }
             }
             g += trip;
+            down = 0;
             alive &= ~(blast(new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5), j.boxes) & alive);
             pos = new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5);
             lastCast = false;
@@ -403,7 +416,7 @@ final class KillPlanner {
             // The room is done at its last death, not when he stands again after it: the last cast's dash and fall
             // after its blast cost nothing.
             Step last = path.get(path.size() - 1);
-            int v = g - (last.kind() == CAST ? Math.max(0, last.ticks() - CAST_KILL_AT) : 0);
+            int v = g - (last.kind() == CAST ? Math.max(0, last.ticks() - CAST_KILL_AT - (path.size() == 1 ? s.down : 0)) : 0);
             if (v < s.best) {
                 s.best = v;
                 s.bestPath = new ArrayList<>(path);
@@ -454,7 +467,7 @@ final class KillPlanner {
             out.add(new Step[]{new Step(IN_PLACE, 0f, 90f, pos, pos, null, alive, here, j.inPlaceTicks, 0)});
         }
         if (j.casts) {
-            List<Step> casts = casts(s, pos, alive);
+            List<Step> casts = casts(s, root ? s.ground : pos, alive, root ? s.down : 0);
             for (int i = 0; i < casts.size() && i < CAST_KEEP; i++) {
                 out.add(new Step[]{casts.get(i)});
             }
@@ -584,8 +597,9 @@ final class KillPlanner {
         return d;
     }
 
-    /** The casts across from {@code pos} (the fan and the aimed looks), the cheapest per set of kills, most kills first. */
-    private static List<Step> casts(Search s, Vec3 pos, long alive) {
+    /** The casts across from {@code pos} (the fan and the aimed looks) after {@code down} ticks of falling onto it, the
+     *  cheapest per set of kills, most kills first. */
+    private static List<Step> casts(Search s, Vec3 pos, long alive, int down) {
         Job j = s.job;
         List<Land> lands = new ArrayList<>(aimed(s, pos, alive));
         Land[] fan = fan(s, pos);
@@ -601,7 +615,7 @@ final class KillPlanner {
             if (l.fall < 0) {
                 l.fall = Math.min(20, WeaponReach.fallTicks(j.level, j.player, l.at));
             }
-            int t = j.link + l.fall;
+            int t = down + j.link + l.fall;
             Step had = byMask.get(k);
             if (had == null || t < had.ticks()) {
                 byMask.put(k, new Step(CAST, l.yaw, l.pitch, pos, l.at, null, alive, k, t, l.fall));

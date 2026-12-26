@@ -762,6 +762,7 @@ public final class AutoBeams {
                 // hit's answer: the body onto a point of it he sees from where he will stand.
                 AutoReposition.releaseSneak(client);
                 aimAtVisible(client, player, lantern, landed ? AutoPuzzleUtil.settledEye(player) : eye);
+                hitsFrom(lantern, player.position());
                 say("melee: in reach of " + AutoPuzzleUtil.fmt(lantern) + " - the hit waits for "
                         + (waiting ? "the last one's answer" : sneaking ? "the sneak to be let go" : "the tick after the landing"));
                 return;
@@ -794,6 +795,9 @@ public final class AutoBeams {
                 say("melee: warping to " + AutoPuzzleUtil.fmt(spot) + " for " + AutoPuzzleUtil.fmt(lantern));
                 boolean hop = !meleeSpots(client, lantern).contains(spot);
                 if (warp(client, spot, hop, hop ? null : lantern)) {
+                    if (!hop) {
+                        hitsFrom(lantern, Vec3.atBottomCenterOf(spot.above()));
+                    }
                     meleeWarps++;
                     lastSaid = null;
                     LOGGER.info("[AutoPuzzles] Beams (melee): etherwarp {} onto {} for {} (stage {}, tick {})", meleeWarps,
@@ -899,6 +903,18 @@ public final class AutoBeams {
                 AutoPuzzleUtil.fmt(lantern), n + 1, MELEE_MAX_BACKS);
     }
 
+    /** The hit on {@code lantern} goes from {@code feet}: when it is the last one, what comes after the puzzle is planned from there. */
+    private static void hitsFrom(BlockPos lantern, Vec3 feet) {
+        if (isLast(lantern)) {
+            AutoPuzzleActivity.lastStepFrom(feet);
+        }
+    }
+
+    /** Whether {@code lantern}, the second of the fourth pair, is the puzzle's last hit (the first one's answer may still be on its way). */
+    private static boolean isLast(BlockPos lantern) {
+        return MELEE_DONE.size() == 6 && activePair != null && lantern.equals(activePair.second);
+    }
+
     /** The hit itself, from where he is (standing, or in the air after a teleport). */
     private static void hitNow(Minecraft client, LocalPlayer player, LanternPair pair, BlockPos lantern, BlockPos standing,
                                Vec3 eye, long now) {
@@ -922,6 +938,7 @@ public final class AutoBeams {
         CAMERA.engage(player); // before any turn, so the held view is where he was looking
         // A turn now means the hit goes next tick, from where he will have settled by then.
         if (aimAtVisible(client, player, lantern, AutoReposition.landedThisTick() ? AutoPuzzleUtil.settledEye(player) : eye)) {
+            hitsFrom(lantern, player.position());
             say("melee: turning onto " + AutoPuzzleUtil.fmt(lantern) + " - the hit goes next tick");
             return; // the body turned onto a point of it he sees; the hit goes next tick, on that reported look
         }
@@ -950,7 +967,7 @@ public final class AutoBeams {
                 player.getMainHandItem().getHoverName().getString(), meleeHits, meleeTries + 1,
                 com.killer560.hub.util.SessionRecorderSink.tick());
         airPlan = null;
-        if (pair.stage == 1 && MELEE_DONE.size() == 6) {
+        if (isLast(lantern)) {
             finalHit(client, player, lantern);
         }
     }
@@ -1075,6 +1092,7 @@ public final class AutoBeams {
         dashPlan = new AotvPlan(plan.from(), plan.yaw(), plan.pitch(), land);
         dashLantern = lantern;
         meleeMovedOn = true;
+        hitsFrom(lantern, land);
         meleeDashes++;
         lastSaid = null;
         LOGGER.info("[AutoPuzzles] Beams (melee): AOTV teleport toward {} from {} (yaw {} pitch {}), landing planned at {},"

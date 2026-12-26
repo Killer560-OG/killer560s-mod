@@ -87,6 +87,17 @@ public final class AutoPuzzleActivity {
         return ticks <= answerDueUntil;
     }
 
+    private static java.util.function.Consumer<net.minecraft.world.phys.Vec3> lastStepListener = spot -> { };
+
+    /** Told where he will be as the auto's last step goes, a few ticks before it (Auto Secret: plan the trip after it). */
+    public static void onLastStep(java.util.function.Consumer<net.minecraft.world.phys.Vec3> listener) {
+        lastStepListener = listener;
+    }
+
+    static void lastStepFrom(net.minecraft.world.phys.Vec3 spot) {
+        lastStepListener.accept(spot);
+    }
+
     /** The listener {@link #ended} tells, in the same tick (Auto Secret: leave the puzzle in this tick's input). */
     private static Runnable endListener = () -> { };
 

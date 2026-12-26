@@ -298,7 +298,7 @@ public final class AutoStatusHud {
         if (a.startsWith("looking for starred")) {
             return "finding mobs";
         }
-        if (a.startsWith("etherwarp to ") || a.startsWith("waiting to land")) {
+        if (a.startsWith("etherwarp to ") || a.startsWith("waiting for a way out")) {
             return failures > 0 ? "stuck - retrying" : "traveling";
         }
         if (a.startsWith("etherwarp toward")) {

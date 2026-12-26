@@ -149,13 +149,13 @@ public final class WeaponReach {
      * blocks; 99 with none.
      */
     static int fallTicks(Level level, Player player, Vec3 at) {
-        double top = groundUnder(level, player, at);
-        if (top == Double.NEGATIVE_INFINITY) {
-            return 99;
-        }
-        double drop = at.y - top;
+        return fallTicks(at.y - groundUnder(level, player, at), 0);
+    }
+
+    /** Ticks a fall of {@code drop} blocks takes from a vertical speed of {@code v}; 99 for one that never ends. */
+    static int fallTicks(double drop, double v) {
         int t = 0;
-        for (double v = 0, fallen = 0; fallen < drop - 1e-3 && t < 99; t++) {
+        for (double fallen = 0; fallen < drop - 1e-3 && t < 99; t++) {
             v = (v - 0.08) * 0.98;
             fallen -= v;
         }

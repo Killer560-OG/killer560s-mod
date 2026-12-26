@@ -92,8 +92,8 @@ there); Auto Routes is in [LESSONS-ROUTES.md](LESSONS-ROUTES.md); the sim's side
   trip's last warp (146, every room). A start-node warp (`ClearExecutor.etherPathArrive`) ends on the tick the server's
   packet confirms its last landing (`finishArrivalEarly`, asked by Auto Routes at the top of its tick): 2 ticks in the sim.
   Two things the settle had hidden: he is still 0.05 above the block on that tick, so a planned-ahead first warp is aimed
-  again from where he is ("Failed from ..."), and `canPath`'s on-ground rule held the next trip a tick or two
-  (`canPath(layout, true)` accepts that settling). And the map's body turn must be handed back before the route turns the
+  again from where he is ("Failed from ..."), and `canPath`'s on-ground rule held the next trip a tick or two (gone since
+  aclt-airstart-1223, below). And the map's body turn must be handed back before the route turns the
   body for its first action that same tick: left to `ClearExecutor`'s own tick, later in START, it undid the route's turn
   and the warp drew GrimAC BadPacketsJ (62-argrim-imwarp-run).
 - **A map trip that sends every hop on the tick it is worked out (`ClearExecutor.sendNow`) loses hops under an unpaired
@@ -839,11 +839,34 @@ on every straight line from his eye to the floor by the gate, so a one-warp look
 then plans warps (`ClearExecutor.etherPathArriveInRoom`). That trip stays in the green room, so it must not get the shut-gate hold
 every pre-start plan gets (`closedEntranceGate`); with the hold it waited for the start. Once the warp is out, GreenRoomStart gives
 his hotbar slot back (never behind a use in one server tick), or his next right clicks ride the AOTV as Instant Transmissions.
+## A trip starts, and is planned again, from the air (aclt-airstart-1223, 2026-12-23)
+- Hypixel takes an etherwarp from the air (37 of 41 uses in a real fall on his 19 runs of 12-23 were answered by a landing),
+  so `AutoClearUtils.canPath` asks only about the room, never the ground. `ClearExecutor` aims the first warp from where he
+  is as it goes (`aimedFrom`: at START, for a plan handed back while he fell, in `doInteract`); with no line from there a
+  block down, the goal is planned again. A search from the air that finds nothing says nothing about the block he comes
+  down on: it is planned once more when he stands (`replanStanding`), so a failed trip is always judged standing.
+- A WALK still needs the ground: `AutoClearFeature.landingFirst` spends the tick where only a walk helps (a Fel's second
+  try, the Wither Key walk, a spot no warp lands on, the walk into a key room). Without it a key walk asked on an etherwarp
+  landing (0.05 up) failed for good.
+- With the room's mobs already in sight a clear starts in `attack()`, never in `travelToRoom`: that path had its own
+  ground rule and its own plan (beamsair-1225, his 12-25 10:38 AM Creeper Beams: last hit in the air at y 82, Pipes next with
+  its mobs in view, 17 ticks of falling before the first warp; the kill plan was dropped twice at 3 blocks below its start).
+  Now a trip leaves from any height, a hop or chain cast waits to stand only where fall + cast cost no more than the trip
+  (`down` in `attack`, `Search.down` in `KillPlanner`: a cast from the air starts on the ground under it), and off the ground
+  a plan's start is compared by level distance only (`startsHere`).
+- What comes after a puzzle is planned BEFORE its last step (`AutoPuzzleActivity.lastStepFrom`, from the AOTV landing Auto
+  Beams already knows, or from a last click's spot while its answer is out): `AutoSecretFeature.planFromLastStep` takes the
+  tour's next entry, a clear gets its kill plan (`AutoClearFeature.planAhead`, kept by the `begin` of that room), anything else
+  its path (`RoomTour.request` with that one site). A kill plan takes 5-40 ms, so asked for in the clear's own first tick it
+  was always too late for the first trip.
+- `ClearExecutor`'s START reads the landings BEFORE the hop it still holds, then plans a kept goal and sends its first warp
+  in the same tick. After a wrong landing the warps sent behind it still move him: the new plan waits for that many position
+  packets, or as many ticks as lay between their sends and one (a Multi Warp burst leaves in one tick).
 ## Settling onto a slab, and the turn before the deaths (acoptimal-1126, 2026-11-26)
 - Every kill-to-warp gap of 3-4 ticks on 1020-sim-ac-speed's 6 floors (25 of ~270) was a FALL: an etherwarp lands 1.05 above
   its block, so onto a slab or carpet he still drops 0.5-1 block (3-4 ticks), and a Wither Impact in place there leaves him
   in the air too. AutoClearFeature.attack waited for `onGround` before any move. A TRIP now goes while he is coming down onto
-  a block within `SETTLE_FALL` (1.25) below and not rising (`settlingOnto`): ClearExecutor.doInteract already aims a queue's
+  a block within 1.25 below and not rising (any height now, see "from the air" below): ClearExecutor.doInteract already aims a queue's
   first warp again from `RightClick.heardFeet`, and Hypixel casts airborne etherwarps. A hop or chain cast is aimed where it
   is chosen and turns a tick first, so those still wait to stand. Counter `settlingTrips`; testkit 1126-sim-ac-settletrip.
 - A room plan's cast across after its cast in place turned on the deaths' tick and cast the tick after (24-27 a run): the
@@ -1340,3 +1363,4 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `WarpGraph.stale` means some edges are from before a change: `warmDone()` and the fields do not hold until it clears, and any
   read of a node's edges goes through `edges(node)`. A background plan that gave way (`gaveWay`) has no answer: ask again,
   never store its null as "no way".
+- The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.
