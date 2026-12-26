@@ -5,7 +5,7 @@
  "tooltips": {
   "item pickup log": "A HUD of what came into and went out of your inventory in the last few seconds (+5 Enchanted Coal, -1 Aspect of the End). Display only.",
   "item pickup log/<- back": "Goes back one step in the DVD setup.",
-  "item pickup log/background": "Draws a dark box behind the DVD text.",
+  "item pickup log/background": "Draws a dark box behind the pickup log.",
   "item pickup log/clear pickup log": "Clears every line and looks at your inventory afresh.",
   "item pickup log/columns": "How many storages are shown side by side in the grid, 1-5.",
   "item pickup log/count menu moves": "Also counts items moved while a menu or your inventory is open (taking from a chest). Off, only changes with no menu open count.",

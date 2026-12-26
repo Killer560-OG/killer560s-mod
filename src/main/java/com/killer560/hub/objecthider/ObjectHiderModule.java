@@ -24,7 +24,7 @@ public final class ObjectHiderModule implements ModModule {
         ctx.tooltip("f3/m3 keep guardians", "Keeps guardians visible on F3/M3 while you sneak, even with Clean End on.");
         ctx.tooltip("wither shield hearts", "Hides the heart particles from Wither Shield healing.");
         ctx.tooltip("explosions (wither impact)", "Hides the explosion effect of Wither Impact.");
-        ctx.tooltip("fix crimson isle fog", "Corrects the fog on the Crimson Isle.");
+        ctx.tooltip("fix crimson isle fog", "Draws no fog on the Crimson Isle while you have Night Vision.");
         ctx.tooltip("container text shadow", "Turns off the shadow behind text in containers.");
         ctx.tooltip("dying dragons", "Hides M7 dragons once they start dying so P5 stays readable.");
         ctx.tooltip("hide shortbow swing", "Stops the shortbow's swing animation.");

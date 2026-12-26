@@ -10,7 +10,7 @@
   "blood rush helper/fill opacity": "How solid the boxes' faces are. The next spot of yours is filled in more.",
   "blood rush helper/filled boxes": "Fills the boxes' faces in at the Fill Opacity, the next spot of yours more. Off draws outlines only.",
   "blood rush helper/killers": "How many of you kill on the rush (the door runner not counted). Above Just Me each room is split into one area a killer, as seen from the door you came in by. Party chat (!3br 2) overrides it for a run.",
-  "blood rush helper/my role": "Your role, numbered as other blood rush tools numbers them: role 1 takes the area farthest from the door (in master mode the biggest area). Door kills nothing. In master mode your class picks it (Archer 1, Mage 2, Berserk 3, Tank 4, Healer the door). Party chat (!br 2, !br d) overrides it for a run.",
+  "blood rush helper/my role": "Your role, numbered as other blood rush tools number them: role 1 takes the area farthest from the door (in master mode the biggest area). Door kills nothing. In master mode your class picks it (Archer 1, Mage 2, Berserk 3, Tank 4, Healer the door). Party chat (!br 2, !br d) overrides it for a run.",
   "blood rush helper/my spots color": "The color of your spots.",
   "blood rush helper/others' spots color": "The color of the other killers' spots.",
   "blood rush helper/outline width": "How thick the boxes' outlines are, 1-10.",

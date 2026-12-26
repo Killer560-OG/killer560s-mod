@@ -189,7 +189,7 @@ public final class AhPriceButtons {
             long coins = Math.max(1, Math.round(avg * count));
             out.add(new Quote(Kind.AVERAGE, coins, tip(Kind.AVERAGE, coins,
                     days + "-day average lowest BIN (the hysky.de",
-                    "price list, the Price Tooltip's Average Days): " + DungeonChestValuer.formatCoins(Math.round(avg)) + times),
+                    "price list, the Price Tooltip's Average Over): " + DungeonChestValuer.formatCoins(Math.round(avg)) + times),
                     days + "-day average lowest BIN"));
         } else if (!pricesLoaded) {
             out.add(off(Kind.AVERAGE, "The price lists are still loading."));

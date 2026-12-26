@@ -105,7 +105,7 @@ public final class ThornFeature {
         if (!active) return;
         ThornConfig cfg = ThornConfig.getInstance();
         // Runs only while the HUD or chat reads it; turning one back on mid-fight re-baselines on the first tick.
-        if (cfg.isBearHudEnabled() || cfg.isOverkillChatEnabled()) {
+        if (cfg.isBearHudEnabled() || cfg.isOverkillChatEnabled() || cfg.isOverkillToPartyEnabled()) {
             SpiritBearTracker.tick(client);
         } else {
             SpiritBearTracker.reset("counter turned off");

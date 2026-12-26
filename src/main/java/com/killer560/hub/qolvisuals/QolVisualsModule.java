@@ -21,7 +21,7 @@ public final class QolVisualsModule implements ModModule {
         ctx.searchAlias("particles", "qol visuals");
         ctx.searchAlias("underwater", "qol visuals");
         ctx.tooltip("qol visuals", "Draws less to save frames and clear the view: range limits for name tags and armor stands and switches for some particles and screen effects. Only changes how the game draws; nothing is sent.");
-        ctx.tooltip("name tag range", "Stops drawing name tags farther than this many blocks, measured to the nearest edge of the mob or player. The right end is no limit. Features that read the mob itself, such as Mob ESP, still work.");
+        ctx.tooltip("name tag range", "Stops drawing name tags farther than this many blocks, measured to the nearest edge of the mob or player. The right end is no limit. Features that read the mob itself, such as Dungeon Mob Highlight, still work.");
         ctx.tooltip("armor stand range", "Stops drawing armor stands farther than this many blocks, measured to the nearest edge. SkyBlock mob names ride on invisible armor stands, so this also removes those names. The right end is no limit.");
         ctx.tooltip("hide explosions", "Hides explosion and explosion emitter particles.");
         ctx.tooltip("hide potion swirls", "Hides the swirls from potion effects and witch magic.");

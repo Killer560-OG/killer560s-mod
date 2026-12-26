@@ -5,7 +5,7 @@
  "tooltips": {
   "push to talk": "ON sends your mic only while the key is held; OFF sends it all the time.",
   "push-to-talk key": "Key to hold while speaking; releasing it sends the message.",
-  "voice to text": "Turns your speech into text and sends it to party or guild chat, by Push To Talk or Open Mic.",
+  "voice to text": "Turns your speech into text and sends it to the chat you pick (party, all, guild, co-op or Mod Chat), by Push To Talk or Open Mic.",
   "voice to text/microphone": "Which microphone Voice To Text records from.",
   "voice to text/mode": "Open Mic listens all the time and sends what you said once you stop talking; Push To Talk only listens while the key is held.",
   "voice to text/send to": "Where transcribed speech is sent: Party, All, Guild, Co-op / plain chat or Mod Chat. Right-click goes back.",

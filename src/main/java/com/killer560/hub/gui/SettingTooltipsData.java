@@ -50,7 +50,7 @@ final class SettingTooltipsData {
         d.put("only in green room", "In a dungeon, shows the Creation Cooldown only while you are in the green Entrance room.");
         d.put("chat when over", "Says in chat when the dungeon creation cooldown is over.");
         d.put("block instance creation", "Holds back /joininstance (and the /f7-style shortcuts) while the creation cooldown runs.");
-        d.put("hud popup", "Shows a movable warning on screen with a sound for a few seconds. Move it in the HUD editor.");
+        d.put("hud popup", "Shows a movable warning on screen for 6 seconds. Move it in the HUD editor.");
         d.put("terror loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Terror set (default 1). Choosing a spot the Thermodynamic set sits in swaps the two. Left click forward, right click back. Saved.");
         d.put("thermodynamic loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Thermodynamic set (default 2). Choosing a spot the Terror set sits in swaps the two. Left click forward, right click back. Saved.");
         d.put("death (i4)", "Dungeon Sim F7 Boss: puts you on the i4 plate with your items. Storm dies 5 seconds later and Goldor comes about 3 seconds after that, as in the whole fight, so you can practice the Goldor stun. Same as /start i4.");
@@ -59,7 +59,7 @@ final class SettingTooltipsData {
         d.put("requeue same floor", "Sends /joininstance for the floor you are on once the 30 s creation cooldown and Auto Requeue's Requeue Delay have passed. Once a run.");
         d.put("party message", "Sends the text below to party chat. Leave it empty for the default line.");
         d.put("gyro color", "The overlay's color and how see-through it is.");
-        d.put("order helper", "In Hypixel's Manage Orders menu, colors each order: green when it is filled or has something to claim, red when another player's order is better (outbid or undercut). The order's tooltip says which, against what price, and how old the Bazaar prices are. Draw only: nothing is clicked.");
+        d.put("order helper", "In Hypixel's Manage Orders menu, colors each order: green when it is filled or has something to claim, yellow when another player's order is better (outbid or undercut), red when it has expired. The order's tooltip says which, against what price, and how old the Bazaar prices are. Draw only: nothing is clicked.");
         d.put("order helper/highlight outbid", "Yellow slot for a buy order below the best buy order, or a sell offer above the cheapest sell offer, by the mod's Bazaar prices. Prices older than 15 minutes are not used.");
         d.put("order helper/highlight expired", "Red slot for an order that has expired.");
         d.put("order helper/highlight filled", "Green slot for an order that is 100% filled or has items or coins to claim.");
@@ -137,12 +137,12 @@ final class SettingTooltipsData {
     private static void clickSounds(Map<String, String> d) {
         // killer560, 2026-10-15: the menu click sound and the Descriptions switches (clicksound/, gui/tab/ClickSoundsTab, DescriptionsTab).
         d.put("click sounds", "The sound every button click makes. Default is Minecraft's own click; the presets are short original sounds; Import adds your own .ogg.");
-        d.put("click sounds/click sound", "Default (Minecraft's click), a preset (Soft Tap, Tick, Pop, Wood Knock, Chime, Bleep) or a sound you imported. Left click goes to the next and plays it, right click back.");
+        d.put("click sounds/click sound", "Default (Minecraft's click), a preset (Soft Tap, Tick, Pop, Wood Knock, Chime, Bleep, Water Drop, Coin Clink, Marimba, Deep Thud, Zap or Sparkle) or a sound you imported. Left click goes to the next and plays it, right click back.");
         d.put("click sounds/click volume", "How loud the chosen click is, 100% to 500%. Above 100% the click plays in layers, so 300% is three copies together. It is also scaled by your Minecraft master volume.");
         d.put("click sounds/preview", "Plays the chosen click once.");
         d.put("click sounds/open sound folder", "Opens the folder your imported sounds live in. Drop an .ogg, .wav or .mp3 in (under 1 MB, up to 10 seconds), then step Click Sound to it.");
         d.put("click sounds/import from clipboard", "Copy a sound or video file's path (Shift + right click, Copy as path), then press this. The file is imported and chosen; a video or long sound is cut to 3 seconds by ffmpeg.");
-        d.put("sound effects", "Replaces game sounds with the sound you choose: an arrow hitting, every left click that hits a mob or a block, a mob dying, a block breaking. Each row is a switch and its sound. Off by default; Default keeps the game's own sound.");
+        d.put("sound effects", "Replaces game sounds with the sound you choose: an arrow hitting, every left click that hits a mob or a block, a mob dying, a block breaking. Each row picks its sound; Default keeps the game's own. Off by default.");
         d.put("sound effects/arrow hit", "An arrow hitting a mob or a player: the game's arrow-hit sound is replaced by the sound you choose here.");
         d.put("sound effects/attack hit", "Every left click that hits a mob: Minecraft's attack sound is replaced. Heard from where the mob is, like the original.");
         d.put("sound effects/block hit", "Every left click on a block: the hit sound you hear while mining is replaced. Heard from the block, like the original.");
@@ -155,8 +155,8 @@ final class SettingTooltipsData {
 
     private static void menuTheme(Map<String, String> d) {
         // Option A menu, 2026-10-12: the menu's color presets and Custom colors (gui/tab/MenuThemeTab).
-        d.put("menu theme/menu theme", "Amber, Dark, Light, Ocean, Green or Custom. Left click goes to the next, right click back.");
-        d.put("theme", "This screen's own colors. Theme Default follows the mod menu's theme; Amber, Dark, Light, Ocean, Green or Custom (the menu's Custom colors) apply to this screen only. Left click goes to the next, right click back.");
+        d.put("menu theme/menu theme", "Amber, Dark, Light, Ocean, Viridian or Custom. Left click goes to the next, right click back.");
+        d.put("theme", "This screen's own colors. Theme Default follows the mod menu's theme; Amber, Dark, Light, Ocean, Viridian or Custom (the menu's Custom colors) apply to this screen only. Left click goes to the next, right click back.");
         d.put("menu theme/animations", "How the mod menu moves: Smooth eases hovers, switches, the drawer, scrolling and opening; Reduced keeps only short color fades (nothing slides or grows); Off changes everything at once. Left click goes to the next, right click back.");
         d.put("menu theme/animation speed", "How fast the mod menu's animations run: Slow, Normal, Fast (the default) or Extra Fast. Drag or click the slider; it stops on each speed.");
         d.put("menu theme/accent", "Custom: the color of titles, selections, outlines and buttons. Changing any color switches the menu to Custom, started from the theme you were on.");
@@ -170,7 +170,7 @@ final class SettingTooltipsData {
         d.put("menu theme/confirm", "Click again to delete this saved theme.");
         d.put("menu theme/text", "Custom: the color of names, labels and descriptions.");
         d.put("menu theme/switch on", "Custom: the color of a switch that is on.");
-        for (String preset : new String[]{"Amber", "Dark", "Light"}) {
+        for (String preset : new String[]{"Amber", "Dark", "Light", "Ocean", GreenTheme.NAME}) {
             d.put("menu theme/reset custom to " + preset.toLowerCase(java.util.Locale.ROOT), "Puts Custom's five colors"
                     + " back to the " + preset + " preset it was started from.");
         }
@@ -202,7 +202,7 @@ final class SettingTooltipsData {
         d.put("numbers", "Changes how numbers are shown for this feature.");
         d.put("starts with", "Highlights every item starting with the requested letter in the What Starts With terminal.");
         d.put("select", "Highlights every item of the requested color in the Select All terminal.");
-        d.put("melody", "Detects the Melody terminal so Custom GUI and Auto Terminals can handle it.");
+        d.put("melody", "Detects the Melody terminal so Custom GUI (and Auto Terminals, cheat build) can handle it.");
         d.put("numbers 3-tier reveal", "Also highlights the 3rd upcoming click in the Numbers terminal, not just the next two.");
         d.put("open termism", "Opens Termism, a practice screen with fake F7 terminals; same as /termism.");
         d.put("show highlights", "Draws boxes on the Simon Says buttons you still need to click.");
@@ -228,7 +228,6 @@ final class SettingTooltipsData {
         d.put("dungeon/trigger bot delay", "How long (0-500 ms) your crosshair must stay on the button before clicking (cheat build only). Clicks go out on the game tick, so it rounds up to whole 50 ms ticks.");
         d.put("trigger bot delay", "How many milliseconds Trigger Bot waits before clicking (cheat build only).");
         d.put("dungeon/mode", "Auto Solve click style: Rotate aims your camera at each button, No Rotate does not (cheat build only).");
-        d.put("helpers/mode", "Solver Only highlights slots; Autonomous also clicks, opens games and claims rewards (cheat build only).");
         d.put("mode", "Left click cycles how this feature behaves, right click goes back.");
         d.put("pacing", "How Auto Solve times its clicks: fixed delay or a target total time (cheat build only).");
         d.put("dungeon/click delay", "Milliseconds (0-3000) Auto Solve waits between clicks (cheat build only).");
@@ -266,16 +265,16 @@ final class SettingTooltipsData {
         d.put("melody skip mode", "Edges: the Lookahead's extra rows are clicked only when the target is the first or last slot of the row; a target on a middle slot is played one row at a time, whatever the Lookahead. All: every remaining row is clicked after any proper click (cheat build only).");
         d.put("melody lookahead", "Extra rows clicked right after a proper Melody click, 0-2: 0 clicks only that row, 2 clicks all 3. With Skip Mode Edges only when the target is the first or last slot (cheat build only).");
         d.put("experiment solver enabled", "Turns on the Experimentation Table solver for Chronomatron, Ultrasequencer and Superpairs.");
-        d.put("auto-solve superpairs", "Lets the bot play Superpairs too (cheat build, Autonomous mode). Off also hides the Superpairs highlights.");
-        d.put("superpairs pairs", "Every Pair matches all revealed pairs; Skip Plain XP saves clicks for other rewards (cheat build, Autonomous mode).");
-        d.put("adaptive timeout", "While the server lags, the bot waits that much longer for a Superpairs click to land (cheat build, Autonomous mode).");
-        d.put("block input in menu", "Ignores your own clicks and keys in container menus while the bot runs (cheat build, Autonomous mode).");
-        d.put("skip metaphysical serums", "Superpairs leaves Metaphysical Serums for the very end, only if clicks remain (cheat build, Autonomous mode).");
-        d.put("t7 drops first", "Superpairs claims a T7 book before anything but the Nadeshiko Dye, and nothing else until it has it (off by default; cheat build, Autonomous mode).");
-        d.put("explore before claiming", "Superpairs leaves rewards worth up to Hold Back Up To until the board is known, then goes back for them; with few clicks left it risks its smallest known XP pair on one more exploring turn when that is likely to pay (off by default; cheat build, Autonomous mode).");
+        d.put("auto-solve superpairs", "Lets the bot play Superpairs too (cheat build). Off also hides the Superpairs highlights.");
+        d.put("superpairs pairs", "Every Pair matches all revealed pairs; Skip Plain XP saves clicks for other rewards (cheat build).");
+        d.put("adaptive timeout", "While the server lags, the bot waits that much longer for a Superpairs click to land (cheat build).");
+        d.put("block input in menu", "Ignores your own clicks and keys in container menus while the bot runs (cheat build).");
+        d.put("skip metaphysical serums", "Superpairs leaves Metaphysical Serums for the very end, only if clicks remain (cheat build).");
+        d.put("t7 drops first", "Superpairs claims a T7 book before anything but the Nadeshiko Dye, and nothing else until it has it (off by default; cheat build).");
+        d.put("explore before claiming", "Superpairs leaves rewards worth up to Hold Back Up To until the board is known, then goes back for them; with few clicks left it risks its smallest known XP pair on one more exploring turn when that is likely to pay (off by default; cheat build).");
         d.put("hold back up to", "With Explore Before Claiming: rewards worth this many coins or less wait until the board is known. 0-3,000,000 in 100,000 steps, 1,000,000 by default.");
-        d.put("auto-swap to guardian pet", "Before a run, equips your best Guardian pet via /pets (cheat build, Autonomous mode).");
-        d.put("stop at", "When to leave Chronomatron and Ultrasequencer: Max Clicks or Max XP (cheat build, Autonomous mode).");
+        d.put("auto-swap to guardian pet", "Before a run, equips your best Guardian pet via /pets (cheat build).");
+        d.put("stop at", "When to leave Chronomatron and Ultrasequencer: Max Clicks or Max XP (cheat build).");
         d.put("auto experimentation table/click delay", "Least time between two of the bot's clicks, 150-1000 ms in 50 ms steps, 400 by default (cheat build only).");
         d.put("first click delay", "Wait before the first click of each Chronomatron or Ultrasequencer round, 150-3000 ms, 600 by default (cheat build).");
         d.put("random delay (max)", "Cheat build: max random extra delay added to every bot click, 0-1000 ms in 50 ms steps, 50 by default. It only adds time.");
@@ -441,7 +440,7 @@ final class SettingTooltipsData {
         d.put("re-place last chain node key", "Keybind that moves the last node in this section's chain to where you stand and look.");
         d.put("invert scroll", "Flips the wheel direction for scrolling and nudging tooltips.");
         d.put("lines per scroll", "How many tooltip lines one wheel notch moves (1-10).");
-        d.put("show enchants below max level", "Also lists the enchants the item has below their highest level (name, level -> max) while Shift is held. Ultimates are left out.");
+        d.put("show enchants below max level", "Also lists the enchants the item has below their highest level (name, level -> max) while the Show Key is held. Ultimates are left out.");
         d.put("hide enchant descriptions", "Removes the gray description lines under each enchant in item tooltips, leaving only the enchant names. Enchanted Books keep theirs unless the next switch is on.");
         d.put("also on enchanted books", "Also hides the description on an Enchanted Book.");
         d.put("border thickness", "How thick the waypoint's ring is drawn.");
@@ -582,16 +581,16 @@ final class SettingTooltipsData {
                 + "(WASD or jump). Reads the keys, not your velocity, so walking into a wall still counts and "
                 + "being knocked about does not. Sneak is not one of them.");
         d.put("leap delay time", "Cheat build: how long Terminal Aura waits after a leap, 0.1-5.0 seconds.");
-        d.put("through walls", "Cheat build: draws starred mob and bat boxes through blocks.");
+        d.put("etherwarp waypoints/through walls", "Draws your /ew waypoint boxes through blocks. Off: you see a box only where nothing is in front of it.");
         d.put("diagnostic logging", "Logs held-map changes to the log file, for map research only.");
         d.put("dump held map now", "Saves the raw data of the map you are holding to a dump folder.");
         d.put("funny map", "Cheat build: the Dungeon Map draws every room the mod has scanned, not just what your hotbar map shows. Rooms you have not been in are darkened by Darken Unexplored. Off, it is the normal map.");
         d.put("show mimic room", "Cheat build, Funny Map: tints the room the mimic's trapped chest is in before anyone opens it. Without it a room still turns red once you kill the mimic there.");
         d.put("mimic room color", "Cheat build: the mimic room's tint. Its alpha is how strongly it is blended over the room's own color (20% red by default).");
         d.put("extra info overlay", "Shows two rows under the Dungeon Map: score, secrets for S+ and crypts, then deaths and the bonus kills - M Mimic, P Prince, B Murkbat bat. Works with Score Calculator off.");
-        d.put("extra info scale", "Size of the Extra Info text under the Dungeon Map, 0.5x to 2x. 1x is the largest size that still fits two rows at the default Room Size. A row too wide for the map at that size moves its last fields onto another row.");
+        d.put("extra info scale", "Size of the Extra Info text under the Dungeon Map, 0.5x to 2x. 1x is the largest size that still fits two rows at the map's default size. A row too wide for the map at that size moves its last fields onto another row.");
         d.put("wither door outline", "Draws an outline round each locked wither door on the map, in the color and thickness below. Off by default: wither doors are plain black.");
-        d.put("wither door outline color", "Color of the outline round a locked wither door on the map. Amber by default.");
+        d.put("wither door outline color", "Color of the outline round a locked wither door on the map. It follows the menu theme until you pick one.");
         d.put("wither door outline thickness", "How thick the wither door outline is, 1 to 4 px (2 by default).");
         d.put("etherwarp waypoints/import odin from clipboard", "Adds an Odin waypoint export to your own waypoints: copy the export, its JSON or the file's path first.");
         d.put("etherwarp waypoints/etherwarp waypoints", "Use /ew waypoint add [name] to mark the block you stand on with a box.");
@@ -631,7 +630,7 @@ final class SettingTooltipsData {
         d.put("include account name and linked discord", "Adds your Minecraft name and the Discord you linked to your uploads, so we can ask you about them. Off (default): uploads carry the random id, never your name. Never sent with Streamer Mode on.");
         d.put("delete my uploaded data", "Asks the relay to delete everything this PC's random id has uploaded, and drops what is waiting here. Works with the switch off too.");
         d.put("include my discord", "With your Minecraft name on, also names the Discord you linked in Discord Link (no ping). Not linked: nothing is added."); 
-        d.put("home/skyblock only", "Pauses every feature while you're not on Hypixel Skyblock or p3sim.");
+        d.put("home/skyblock only", "Pauses the Skyblock features while you're not on Hypixel Skyblock or p3sim. General ones such as the chat features, Zoom, Freecam and the Profile Viewer keep working.");
         d.put("skyblock only", "Limits this feature to Hypixel Skyblock and p3sim.");
         d.put("video browser", "Shows YouTube Shorts in a small window pinned over Minecraft (Windows only).");
         d.put("play/pause", "Keybind that plays or pauses the current Short.");
@@ -721,7 +720,7 @@ final class SettingTooltipsData {
         d.put("prediction color", "Color of the i4 Solver's aim dots.");
         d.put("auto i4", "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.");
         d.put("auto swap to bow", "Cheat build: swaps your hotbar to the selected weapon while on the i4 device.");
-        d.put("auto mask", "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies.");
+        d.put("auto mask", "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies. Uses the Auto Mask tab's Phoenix Route and Swap Step Delay.");
         d.put("only my head", "Draws only your own marker as a head; teammates are arrows, on the Dungeon Map, the Interactive Map and the leap menu's map.");
         d.put("show teammates", "Draws each teammate on the map where they stand: an arrow, or their head with Player Heads on.");
         d.put("recolor by class", "Colors teammate arrows by their class, and puts a faint ring of their class color around a teammate's Player Heads face; off, arrows are white and heads have no ring.");
@@ -805,7 +804,7 @@ final class SettingTooltipsData {
         d.put("show health", "Includes current/max health (HP) in the Stat Bars HUD line.");
         d.put("show mana", "Includes current/max mana (MP) in the Stat Bars HUD line.");
         d.put("show defense", "Includes your defense (DEF) in the Stat Bars HUD line.");
-        d.put("bind key", "Key to create or delete a bind: hover a slot and press it, then hover a second slot and press it again.");
+        d.put("slot binds/bind key", "Press it over a slot, then over a second one, to bind the two; press it over a bound slot to remove its binds. While you hold it, click slots to link or unlink several, or drag from one slot to another to swap them once (one of the two on the hotbar).");
         d.put("remove", "Deletes this slot bind pair.");
         d.put("chat commands", "Auto-replies to ! commands like !coords and !ping in the chat channels enabled below.");
         d.put("party", "Answers ! commands posted in party chat, replying in party chat.");
@@ -814,7 +813,7 @@ final class SettingTooltipsData {
         d.put("co-op", "Answers ! commands posted in co-op chat, replying in co-op chat.");
         d.put("wither key", "Highlights dropped Wither Keys (dark outline).");
         d.put("blood key", "Highlights dropped Blood Keys (red outline).");
-        d.put("ender pearls", "Includes Ender Pearls for this feature.");
+        d.put("auto gfs/ender pearls", "Lets Auto GFS refill Ender Pearls (up to 16).");
         d.put("simulated ticks", "How far ahead the path is drawn, in ticks (5-120).");
         d.put("next page", "Key that goes to the next Loadout page.");
         d.put("previous page", "Key that goes to the previous Loadout page.");
@@ -841,7 +840,7 @@ final class SettingTooltipsData {
         d.put("/k560", "Also opens the mod menu and every /killer560 subcommand as /k560. Off by default; skipped if another mod already owns /k560.");
         d.put("alternate prefix", "Lets a chat line that starts with the chosen character run a client command, like .pv Bob for /pv Bob. A first word that is not a mod command goes out as normal chat. Nothing is sent to the server.");
         d.put("character", "The character that stands in for the slash: . , ! - or #.");
-        d.put("custom open command", "Typing exactly this in chat opens the mod menu, like .hi or /menu. It also takes mod commands (.hi bugreport), and a symbol at its start works as a prefix (.bugreport). Not sent to the server. Press Set or Enter to save.");
+        d.put("custom open command", "Typing exactly this in chat opens the mod menu, like .hi or /menu. It also takes mod commands (.hi bugreport), and a symbol at its start works as a prefix (.bugreport). Not sent to the server.");
         d.put("open loadouts key", "A key (or mouse button) that runs /loadouts from anywhere with no menu open. Needs Loadout Keybinds on. Esc while binding clears it.");
         d.put("ability key", "Key or mouse button that uses your class Ability.");
         d.put("ultimate key", "Key or mouse button that uses your class Ultimate.");
@@ -935,7 +934,7 @@ final class SettingTooltipsData {
         d.put("left click opens secrets", "In a dungeon, a left click on a chest, lever, Wither Essence or Redstone Key right-clicks it instead of mining it, whatever you hold (cheat build only).");
         d.put("swap to slot", "Switches to a chosen hotbar slot right before clicking a secret.");
         d.put("swap slot", "Hotbar slot (1-9) to switch to before clicking a secret.");
-        d.put("notify me of updates", "Tells you when you join a world if a newer release of the mod exists.");
+        d.put("notify me of updates", "Tells you once per launch, when you join a world, if a newer release of the mod exists.");
         d.put("auto update", "Installs new versions for you, on by default. It follows its Channel: Full Release or Beta (the newest dev build).");
         d.put("ban reports", "Opt-in, off by default. If you get banned on Hypixel, sends one report to killer560's staff so they can tell whether the mod was the cause.");
         d.put("ban reports/auto report bans", "Off by default. If you're ever banned, sends the Discord admins: the features you had on and their settings, this session's mod log, the ban message and mod version. Never: tokens, passwords, session IDs, other players' names or chat, your IP or API keys. Once per ban.");
@@ -948,7 +947,7 @@ final class SettingTooltipsData {
         d.put("superpairs overview", "A panel beside the Superpairs board: every reward found (green once claimed, gray with only one tile seen), the powerups turned over, the pairs still to find (half-found ones plus up to how many wholly unseen) and the powerups still covered (exact when the board allows, otherwise an upper bound). Needs the solver or Auto E-Table on. Move it in Edit HUD Positions.");
         d.put("emergency cancel key", "Stops everything automatic at once: every macro, Auto Routes, AP3, Mimic Killer, the Interactive Map's warps, and holds every aura, triggerbot, Auto Terminals, the auto puzzles and Auto I4 until you press it again, change worlds or start a macro yourself (your Slot Binds, Pet Wheel and Loadout Keybinds still work). Click macros (Auto E-Table, Bazaar Flip, Auto Croesus, Auto Sell, Auto Anvil, Inventory Sorter, Storage Scan All) otherwise stop only on Escape; movement macros (Auto Fairy Souls, Dungeons Autopilot) also on a movement key or opening chat. Not counted while you type in chat or a menu. A key or a mouse button; click, then press it; Backspace unbinds.");
         d.put("edit hud keybind", "Key that opens the HUD editor, over any screen (a chest, Croesus, this menu) so its overlays can be placed where they sit. It does nothing while you are typing: chat, a rename, a sign or book, any search box.");
-        d.put("hud scale", "Scales everything this mod draws at once, 5% to 300%: HUD elements, this menu and the mod's other screens.");
+        d.put("hud scale", "Scales the HUD elements this mod draws, 5% to 300%. This menu and the mod's other screens follow it only from 50% up, and never past what fits your window.");
         d.put("edit bars", "Opens the bar editor: drag, resize and scale Health and Mana Bars' bars and texts (and in the Predefined layout, drop them on the areas round the hotbar). Edit HUD Positions does not show them.");
         d.put("mod & hud/snapping", "While dragging in Edit HUD or Edit Bars, boxes snap to line up with the things switched on below. Hold Alt while dragging to place freely.");
         d.put("mod & hud/show unseen", "Edit HUD also lists elements that are on but have not been on screen in the last 10 seconds (to arrange the P5 dragon timers from the hub, say). A switched-off element is never listed.");
@@ -962,11 +961,13 @@ final class SettingTooltipsData {
         d.put("confine mouse in menus", "In borderless fullscreen, keeps the mouse inside the game window while a menu or chest is open. Chat, alt-tab and closing the menu let it go. Only in game: never on the title screen or other menus outside a world. Off by default.");
         d.put("display options/only in dungeons", "Confine Mouse In Menus acts only during a dungeon run.");
         d.put("fullbright", "Renders the world at full brightness in any light.");
-        d.put("auto update/theme", "The colors of the \"updated to\" popup. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for it alone.");
-        d.put("window layout/theme", "The colors of the Window Layout picker. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for it alone.");
-        d.put("croesus/theme", "The colors the Dungeon Profit screen (/croesus) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("profit tracker/theme", "The colors /profit and the Experimentation Table profit screen draw in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors.");
+        d.put("auto update/theme", "The colors of the \"updated to\" popup. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for it alone.");
+        d.put("auto update/change features", "Your jar holds only the features you picked. Opens the list: tick the ones to keep or add, press Apply, and the next start runs a jar of exactly those.");
+        d.put("auto update/tell me about new features", "When an update has features your pick does not, a list of them opens on the title screen so you can add some; what you leave unticked is not offered again. Off: they are never offered.");
+        d.put("window layout/theme", "The colors of the Window Layout picker. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for it alone.");
+        d.put("croesus/theme", "The colors the Dungeon Profit screen (/croesus) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for this screen alone.");
+        d.put("profit tracker/theme", "The colors /profit and the Experimentation Table profit screen draw in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for this screen alone.");
+        d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors.");
         d.put("hide pause menu icons", "Removes the row of small icon buttons (Report Bugs, Give Feedback, Friends, Player Reporting) from the pause menu and closes the gap. Turn it off to get them back.");
         d.put("mods screen", "Lists every mod you have loaded, like Mod Menu: icon, name, version, authors, description and links, with a search box and Configure for mods that have a settings screen.");
         d.put("profile name", "Name for a new settings profile.");
@@ -1090,7 +1091,7 @@ final class SettingTooltipsData {
         d.put("auto fairy souls/auto walk", "Walks you from soul to soul. Off: you walk, it still clicks each soul you reach.");
         d.put("auto fairy souls/auto click", "Right-clicks each soul when it is in reach.");
         d.put("auto fairy souls/sprint", "Sprints where the path is clear; it still slows for corners and the soul at any speed.");
-        d.put("auto fairy souls/free camera", "On: your camera stays where you point it while your character walks and turns. Off: you see the walk turning. Either way any key or click stops it.");
+        d.put("auto fairy souls/free camera", "On: your camera stays where you point it while your character walks and turns. Off: you see the walk turning. Either way a movement key, Escape, the chat key or the Emergency Cancel Key stops it.");
         d.put("auto fairy souls/warp when stuck", "When it cannot get out on foot (or with a pearl or etherwarp it is allowed), it warps to this island's spawn and walks back to the soul once before skipping it.");
         d.put("start/stop key", "Starts or stops Auto Fairy Souls (it has no button).");
 
@@ -1212,8 +1213,8 @@ final class SettingTooltipsData {
         // killer560, 2026-09-27: Look At Door (its own camera-turn feature, and the now-stale "In Menus"/"On Key
         // Pickup" entries that went with it) is gone; "make it so triggerbot and aura only click the door the
         // second the key is grabbed ... rename it to auto door opener".
-        d.put("auto door opener", "Cheat build: right-clicks a locked Wither or Blood door once when you or a teammate picks up its key.");
-        d.put("retry delay", "Cheat build: how often Auto Door Opener retries after a key pickup, 100-2000 ms.");
+        d.put("auto door opener", "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens.");
+        d.put("retry delay", "Cheat build: the wait between two clicks on a door that has not opened yet, 100-2000 ms.");
         d.put("triggerbot delay", "Cheat build: how long your crosshair must stay on the door before Auto Door Opener's Triggerbot clicks it, 0-1000 ms (0 = at once).");
 
         d.put("hud", "Options for what the Score Calculator HUD shows.");
@@ -1225,7 +1226,7 @@ final class SettingTooltipsData {
 
         d.put("secret waypoints/show names", "Writes each secret's name above its waypoint in the waypoint's color.");
         d.put("scan all", "Opens every Ender Chest, backpack, wardrobe and pet page one by one so Storage Search remembers them.");
-        d.put("show prediction", "On the computer's turn, outlines in yellow a square that is safe to click now: your best move whatever the computer replies. If the computer takes it, your best move is shown instead.");
+        d.put("show prediction", "On the computer's turn, outlines a square that is safe to click now (yellow by default): your best move whatever the computer replies. If the computer takes it, your best move is shown instead.");
         d.put("outline next stop", "Outlines where the silverfish should stop next on the ice path.");
         d.put("silverfish hitbox style", "Draws the silverfish hitbox as an outline, a see-through fill or both.");
         d.put("hide silverfish", "Stops drawing the silverfish itself so only its hitbox shows. Needs Show Silverfish Hitbox; the silverfish is still there.");
@@ -1239,7 +1240,7 @@ final class SettingTooltipsData {
         d.put("spirit mob", "Color of the spirit mob highlights.");
         d.put("spirit bow", "Color of the Spirit Bow drop highlight.");
 
-        d.put("menu theme", "Default keeps this overlay's own look. Or draw it in one of the menu's themes: Amber, Dark, Light, Ocean, Green, Custom, or any theme you saved. Left click goes forward, right click back.");
+        d.put("menu theme", "Default keeps this overlay's own look. Or draw it in one of the menu's themes: Amber, Dark, Light, Ocean, Viridian, Custom, or any theme you saved. Left click goes forward, right click back.");
         d.put("start button menu theme", "Default keeps the Start buttons' own look. Or draw them in one of the menu's themes, including any you saved.");
         // ---- Levers in the boss (Secret Aura tab) ----
         d.put("section levers", "Also flicks the levers that open each P3 section (cheat build only).");
@@ -1402,7 +1403,7 @@ final class SettingTooltipsData {
         d.put("croesus", "Shows what each dungeon reward chest is worth and logs your claims. Auto Croesus is its own tab (cheat build).");
         d.put("auto croesus/min delay", "Cheat build only. Shortest random wait between Auto Croesus's clicks, 100-2000 ms.");
         d.put("auto croesus/max delay", "Cheat build only. Longest random wait between Auto Croesus's clicks, 100-2000 ms.");
-        d.put("display options", "Borderless fullscreen, fullbright, Pack Disabler and the Amber main menu theme.");
+        d.put("display options", "Borderless fullscreen, keeping the mouse in menus, Fullbright, the pause menu's icons and the Swap Accounts colors.");
         d.put("pack disabler/paper menu buttons", "Minecraft 26.3 redrew maps as folded maps. With Pack Disabler on, Hypixel's map buttons (Create Sell Offer, Create Buy Order) are drawn as paper again, close to the old flat sheet. 26.2 already draws the old sheet, so it changes nothing there. On by default.");
         d.put("24h skyblock time", "Shows the SkyBlock clock as 13:40 instead of 1:40pm.");
         d.put("auto routes/color", "The color every Auto Routes node marker uses while Uniform Color is ON.");
@@ -1519,8 +1520,8 @@ final class SettingTooltipsData {
         d.put("sure? reset every island", "Click once more to clear the found-soul log for every island on this profile.");
         d.put("m7 wither king line lead", "How early this prompt fires, in milliseconds, before the moment it aims at.");
         d.put("m7 dragon spawns lead", "How many milliseconds before a dragon spawns to prompt.");
-        d.put("m7 necron drop-down lead", "How early to prompt, in milliseconds, after Necron's entry line.");
-        d.put("m7 storm (p2) lead", "How early to prompt, in milliseconds, after Storm's entry line.");
+        d.put("m7 necron drop-down lead", "How many milliseconds before Necron lands, about 8 seconds after his first line, to prompt. 3000 by default.");
+        d.put("m7 storm (p2) lead", "How many milliseconds before Storm's fight starts, about 5 seconds after his first line, to prompt. 3000 by default.");
         d.put("f5/m5 livid lead", "How early to prompt, in milliseconds, before Livid's opening invulnerability ends.");
         d.put("refreshing...", "A price refresh is already running and can take a while.");
         d.put("secret aura/delay", "Cheat build: how long (0-500 ms) you must aim at a secret before it is clicked.");
@@ -1538,7 +1539,7 @@ final class SettingTooltipsData {
         d.put("secret aura/trigger levers in boss", "Cheat build: lets Secret Triggerbot flip the F7/M7 P3 levers in the boss. Off: it does nothing in boss.");
         d.put("left click opens secrets/levers in boss", "Cheat build: a left click on a lever in the boss flips it. Off: it mines as usual.");
         d.put("secret aura/swap back", "Cheat build: switches back to your previous hotbar slot after the click.");
-        d.put("secret waypoints/style", "FILL is a solid box, OUTLINE is just the wireframe, FILL_OUTLINE is both.");
+        d.put("secret waypoints/style", "Fill draws a solid box, Outline only its edges, Fill + Outline both.");
         d.put("full block/levers", "Cheat build: makes levers easier to click by enlarging their hitbox.");
         d.put("full block/buttons", "Cheat build: makes buttons easier to click by enlarging their hitbox.");
         d.put("full block/chests", "Cheat build: makes chests and trapped chests easier to click by enlarging their hitbox.");
@@ -1569,7 +1570,7 @@ final class SettingTooltipsData {
         d.put("color rooms by type", "Paints each room its real color by type; off uses the Normal color for every room.");
         d.put("custom checkmark sprite", "Off: the map's checks, crosses and question marks are Hypixel's own, copied off your hotbar map. On: the mod's outlined marks, or your own pictures.");
         d.put("open sprite folder", "Opens the folder for your own marks: put green.png, cleared.png, failed.png and unopened.png in it (small pixel art, up to 64x64). A missing one uses the mod's mark.");
-        d.put("darken unexplored", "How much darker unopened rooms are drawn, 0 to 0.9 (0 by default). On Funny Map, every room your hotbar map has not opened yet; at 0 Funny Map draws them in their own color, the same before and after the run starts.");
+        d.put("darken unexplored", "How much darker unopened rooms are drawn, 0 to 0.9 (0 by default). On Funny Map (cheat build), every room your hotbar map has not opened yet; at 0 Funny Map draws them in their own color, the same before and after the run starts.");
         d.put("edit scheme", "Opens this scheme on a sample map: rename it, change each room and door color, reset it or delete it.");
         d.put("new custom scheme", "Makes a new Custom scheme from the colors on the map now, switches to it and opens it to edit. Every scheme is saved.");
         d.put("map background", "Color behind the map; the alpha slider sets how see-through it is.");
@@ -1591,7 +1592,7 @@ final class SettingTooltipsData {
         d.put("solver highlight", "Whether this solver draws its boxes, waypoints and lines in the world. Off, it still solves (and its chat and HUD lines stay); only the world drawing stops.");
         d.put("solver highlight through walls", "Draws this solver's highlights through blocks so you can see answers early.");
         d.put("solver precise outline", "ON traces the exact shape of each block this solver highlights, such as a chest or a lever; OFF draws a plain box.");
-        d.put("solver highlight style", "Draws this solver's waypoints as an outline or a see-through fill.");
+        d.put("solver highlight style", "Draws this solver's waypoints as an outline, a see-through fill, or both.");
         d.put("solver highlight line width", "Thickness of this solver's outlines and lines. Left alone, each box and line keeps the width it always had.");
         d.put("solver highlight color", "The color of this solver's highlight.");
         d.put("solver answer color", "The color of the correct answer's box.");
@@ -1607,7 +1608,7 @@ final class SettingTooltipsData {
         d.put("solver third blaze color", "The color of the blaze to kill third.");
         d.put("solver other blazes color", "The color of every blaze after the third.");
         d.put("solver best move color", "The color of the cell to play.");
-        d.put("solver predicted move color", "The color of the cell the opponent is predicted to play next.");
+        d.put("solver predicted move color", "Color of the square Show Prediction outlines on the computer's turn.");
         d.put("solver misaligned pair color", "The color of a pair of beam blocks that is not lined up yet. Aligned pairs keep their own different colors.");
         d.put("chest esp color", "The color of the box drawn on a chest your search found. Unset, it follows the menu theme.");
         d.put("pattern color a", "The first color of the Stripes, Gradient and Center Band cape patterns.");
@@ -1689,7 +1690,7 @@ final class SettingTooltipsData {
             d.put("auto blood camp", "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.");
         }
         d.put("auto fairy souls/auto mode", "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).");
-        d.put("croesus/highlight runs", "Marks each run in the Croesus menu by what is left in it: solid orange unclaimed, solid magenta worth a Dungeon Chest Key, outlines for runs with nothing to do.");
+        d.put("croesus/highlight runs", "Marks each run in the Croesus menu by what is left in it: orange unclaimed, magenta with a key mark worth a Dungeon Chest Key, a teal outline not looked at yet, a gray-blue outline nothing left worth a key, a dark fill key already used.");
         d.put("croesus/unclaimed run color", "The tint and border color of a run you have not claimed anything from yet.");
         d.put("croesus/not looked at color", "A run you claimed one chest from whose chests have not been looked at since; drawn as a muted teal outline, no fill. Open the run once and it resolves. Never hidden.");
         d.put("croesus/color legend", "Adds a line to the Croesus info box showing what each run color means.");
@@ -1713,7 +1714,8 @@ final class SettingTooltipsData {
         d.put("auto croesus/use key based on", "What a key chest's profit must clear before a key is spent: your own number or the key's live price (cheat build only).");
         d.put("auto croesus/chest key min profit", "Minimum profit, after the key's price, for a key chest to be opened: 0 to 2,000,000 in 20k steps (cheat build only).");
         d.put("auto croesus/use kismets", "Lets Auto Croesus spend a Kismet Feather to reroll a poor Bedrock chest (cheat build only).");
-        d.put("auto croesus/reroll below", "A Bedrock chest worth less than this is rerolled with a Kismet Feather before any chest of the run is opened, then the run is judged again (cheat build only).");
+        d.put("auto croesus/reroll below", "A Bedrock chest whose profit is less than this is rerolled with a Kismet Feather before any chest of the run is opened, then the run is judged again (cheat build only).");
+        d.put("auto croesus/reroll by expected value", "Your own claims decide a Bedrock reroll instead of Reroll Below: it rerolls when your claimed Bedrock chests of that floor were worth more on average than this chest plus the Kismet Feather's price. With fewer than 10 claims of the floor, Reroll Below still decides (cheat build only).");
         d.put("auto croesus/f1", "Lets Auto Croesus spend a Kismet Feather on Floor 1 runs: green on, red off (cheat build only).");
         d.put("auto croesus/f2", "Lets Auto Croesus spend a Kismet Feather on Floor 2 runs: green on, red off (cheat build only).");
         d.put("auto croesus/f3", "Lets Auto Croesus spend a Kismet Feather on Floor 3 runs: green on, red off (cheat build only).");
@@ -1787,7 +1789,7 @@ final class SettingTooltipsData {
         d.put("wither boss triggerbot/hit goldor", "The triggerbot clicks Goldor in P3 (F7/M7) while your crosshair is on him. Never a boss that is dead or dying.");
         d.put("wither boss triggerbot/hit necron", "The triggerbot clicks Necron in P4 (F7/M7) while your crosshair is on him. Never a boss that is dead or dying.");
         d.put("wither boss triggerbot/wither aimbot", "Cheat build: in the F7/M7 boss, smoothly turns your view onto the boss wither of the phases picked below, from any range. Moving your mouse pauses it for half a second. Off by default.");
-        d.put("wither boss triggerbot/auto hit", "The aimbot also clicks the boss while your crosshair is on him, at the Delay and Click Type set below. Off: it only aims.");
+        d.put("wither boss triggerbot/auto hit", "The aimbot also clicks the boss while your crosshair is on him, at this card's Delay and Click Type. Off: it only aims.");
         d.put("wither boss triggerbot/hold left click", "The aimbot only turns while you hold your attack key; let go and your view is yours again.");
         d.put("wither boss triggerbot/maxor", "The aimbot works on Maxor (Phase 1).");
         d.put("wither boss triggerbot/storm", "The aimbot works on Storm (Phase 2).");
@@ -1824,8 +1826,9 @@ final class SettingTooltipsData {
         d.put("party interop/share dungeon data with party", "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay. At the end of a run it also sends your own secret count, only the number, to party members running this mod.");
         d.put("party interop/cross-mod bridge", "Shares dungeon data both ways with users of Devonian and Odin.");
         d.put("party interop/devonian bridge", "Shares room secret counts with Devonian users in your dungeon party.");
-        d.put("party interop/odin bridge", "Shows Odin users' Melody progress in F7/M7 P3 (and shares yours if Share My Progress is on), and swaps found secrets and room places with Odin users' map sync for the whole run, yours only if Party Dungeon Data sharing is on.");
+        d.put("party interop/odin bridge", "Shows Odin users' Melody progress in F7/M7 P3 (and shares yours if Share My Progress is on), and swaps found secrets and room places with Odin users' map sync for the whole run, yours only if Share Dungeon Data With Party is on.");
         d.put("full block/width", "How wide the hitbox is; far left is normal, far right is a full block.");
+        d.put("full block/lights device", "On F7 and M7, only the Lights device levers that solve it get the bigger hitbox; the others keep their normal shape. Off by default.");
         d.put("full block/height", "How tall the hitbox is; far left is normal, far right is a full block.");
         d.put("full block/length", "How far the hitbox reaches; far left is normal, far right is a full block.");
         d.put("full block/button shape", "Flat covers the face the button sits on, Full is the whole block, Custom lets you set the size.");
@@ -1913,7 +1916,7 @@ final class SettingTooltipsData {
         d.put("stream safe/auto routes hud", "The Auto Routes progress list goes to the hidden window.");
         d.put("stream safe/blink", "The Blink position boxes go to the hidden window.");
         d.put("stream safe/blink hud", "The Blink bars and text go to the hidden window.");
-        d.put("stream safe/blood rush", "While Through Walls or Whole Path is on, the Blood Rush boxes and labels go to the hidden window. The current and next room's legit boxes stay in the game.");
+        d.put("stream safe/blood rush", "While Through Walls or Whole Rush Path is on, the Blood Rush boxes and labels go to the hidden window. The current and next room's legit boxes stay in the game.");
         d.put("stream safe/breaker aura", "Breaker Aura's block boxes go to the hidden window.");
         d.put("stream safe/door keys", "While Through Walls is on, the key highlight goes to the hidden window. The legit highlight stays in the game.");
         d.put("stream safe/egg esp", "Egg ESP boxes go to the hidden window.");
@@ -2000,7 +2003,7 @@ final class SettingTooltipsData {
         d.put("add jump node key", "Keybind for /ar add jump <n>: a node that jumps once.");
         d.put("breaker aura/edit mode", "ON: Breaker Aura breaks nothing, so you can change its picked blocks without it swinging (cheat build only).");
         d.put("breaker aura/triggerbot", "Breaks a picked block only while your crosshair is on it. Picked blocks in reach that you are not looking at are left alone, and Breaker Aura never turns your view to reach them. Cheat build only. OFF: every picked block in reach is broken, turning the body toward it when needed.");
-        d.put("breaker aura/legit multi break", "Every picked block in reach is broken back to back, one each tick with no gap and no cooldown between them, each on a look the server already has, and Auto Routes breaker nodes do the same. Flags no GrimAC check. OFF: one block per break cycle (Cooldown, or the Interact Delay in legit mode). Turning it on turns Burst Multi Break off.");
+        d.put("breaker aura/legit multi break", "Every picked block in reach is broken back to back, one each tick with no gap and no cooldown between them, each on a look the server already has, and Auto Routes breaker nodes do the same. Flags no GrimAC check. OFF: one block per break cycle (Cooldown). Turning it on turns Burst Multi Break off.");
         d.put("breaker aura/burst multi break (flags grim)", "Breaks every block in reach in the same tick on whatever look you have, exactly like the old Multi Break; the Cooldown waits after each burst. Flags GrimAC's experimental checks (MultiBreak, and RotationBreak on a block you are not looking at); Hypixel is not known to check it. Turning it on turns Legit Multi Break off.");
         d.put("breaker aura/pick block key", "Look at a block and press this key to pick it, or unpick it if it is already picked. Default ; (semicolon).");
         d.put("breaker aura/clear picked", "Unpicks every block in the active Breaker Aura config (the number is how many are picked).");
@@ -2008,9 +2011,9 @@ final class SettingTooltipsData {
         d.put("timing precision", "How far off its time each lever click may be, 0-0.4 seconds. 0.4 is the same as Optimized Solutions off. The lower it is, the faster the solutions: less room for an early or late click and quicker walks between levers. New clicks after a mistake follow it, and a click off by more than this counts as a mistake. Auto Water Board clicks the same solutions.");
         d.put("replan reaction time", "How long after a mistake the first new click is due once the new clicks appear, 0-3 seconds. The solver works out where the water will be by then and starts from there, with a countdown over every lever right away.");
         d.put("line color", "Color of the Ice Fill route line. Click to pick a color.");
-        d.put("auto e-table", "Cheat build: the autonomous Experimentation Table macro - opens Chronomatron or Ultrasequencer, plays, claims and buys renews. Escape or the Emergency Cancel Key (Home) stops a run, and no other key or click does; you can finish the board by hand and the solver follows. Off by default.");
-        d.put("skip grand xp bottles", "Superpairs skips Grand Experience Bottles only; Titanic bottles are still paired (cheat build, Autonomous mode).");
-        d.put("skip guardian pets", "Superpairs skips Guardian pets of every rarity (cheat build, Autonomous mode).");
+        d.put("auto e-table", "Cheat build: plays the Experimentation Table for you - opens Chronomatron or Ultrasequencer, plays, claims and buys renews. Escape or the Emergency Cancel Key (Home) stops a run, and no other key or click does; you can finish the board by hand and the solver follows. Off by default.");
+        d.put("skip grand xp bottles", "Superpairs skips Grand Experience Bottles only; Titanic bottles are still paired (cheat build).");
+        d.put("skip guardian pets", "Superpairs skips Guardian pets of every rarity (cheat build).");
         d.put("interactive map/class colors", "Outlines each player's map marker in their dungeon class color.");
         d.put("go + secret key", "Cheat build: while the map is open, paths you to the room under your cursor and runs its secret route.");
         d.put("secret waypoints/wither essence color", "Color of the wither essence waypoints.");
@@ -2020,6 +2023,7 @@ final class SettingTooltipsData {
         d.put("open bazaar", "Opens the Bazaar browser now. Without an active Booster Cookie it says why it cannot.");
         d.put("max new orders", "Caps the new orders and Insta Buys the Bazaar Flipper places in a session: 1 to 10, or Infinite at the far right for no cap. Stock it already bought is always sold first. Stop At Max Orders says what happens when the cap is reached.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
+        d.put("hide players/object hider is off", "Hide Players works through Object Hider's own switch, and that is off, so nobody is hidden yet. Click to turn it on.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");
         d.put("hide players/only in chosen phases", "Only hides players during the clear or the Floor 7 and Master 7 boss phases you pick below. With none picked, nothing is hidden.");
@@ -2042,10 +2046,12 @@ final class SettingTooltipsData {
         d.put("duplicate class sound", "Plays a pling with the duplicate class warning. Off keeps it silent.");
         d.put("dimensional slash sound", "Plays a pling when the Dimensional Slash alert shows. Off keeps the alert silent.");
         d.put("mask invincibility/proc sound", "Plays a pling when a mask's invincibility pops. Off by default.");
+        d.put("mask invincibility/sound", "Which sound Proc Sound plays. Left click forward, right click back.");
         d.put("mask invincibility/pitch", "How high or low the proc sound plays; 1.0 is normal.");
         d.put("mask invincibility/test", "Plays the proc sound once with the sound, volume and pitch set here.");
         d.put("secret routes", "Draws a route through each room you stand in: your own waypoints from /route add where you have them, else the community route downloaded once a day. Never your Auto Routes. Works without Secret Waypoints.");
-        d.put("shortbow auto clicker", "Cheat build: while you hold a shortbow and keep the use key down, sends a left click swing at a random rate between the two Clicks Per Second values. Nothing is attacked or dug.");
+        d.put("shortbow auto clicker", "Cheat build: while you hold a shortbow and keep the use key down, sends a left click swing at a random pace inside the Delay range. Nothing is attacked or dug.");
+        d.put("shortbow auto clicker/delay", "The time between two clicks, 67-333 ms. Every gap is a random time between the two ends; drag them together for a steady pace.");
         d.put("shortbow auto clicker/clicks per second", "Lowest and highest swings per second, 3-15; each click picks a new rate in between.");
     }
 }

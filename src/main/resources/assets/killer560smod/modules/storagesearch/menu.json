@@ -26,6 +26,6 @@
   "storage search/search lore": "Also matches the text in an item's lore, not just its name.",
   "storage search/search wardrobe & pets": "Also searches your wardrobe, equipment and pets menus once you have opened them.",
   "storage search/storage search": "Run /search to find items across all your cached storages, chests and menus.",
-  "storage search/theme": "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone."
+  "storage search/theme": "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for this screen alone."
  }
 }

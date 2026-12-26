@@ -184,7 +184,7 @@ public class MenuThemeTab extends BaseTab {
         return Component.literal("Menu Theme: §6" + shown);
     }
 
-    /** The next (dir +1) or previous (-1) theme, Amber - Dark - Light - Ocean - Green - Custom, wrapping; saved. */
+    /** The next (dir +1) or previous (-1) theme, Amber - Dark - Light - Ocean - Viridian - Custom, wrapping; saved. */
     public static void step(int dir) {
         MenuConfig cfg = MenuConfig.getInstance();
         cfg.setTheme(SettingsButtonWidget.step(cfg.getTheme(), dir));
@@ -203,10 +203,5 @@ public class MenuThemeTab extends BaseTab {
         MenuConfig cfg = MenuConfig.getInstance();
         cfg.resetCustom();
         cfg.save();
-    }
-
-    @Override
-    public String cardDescription() {
-        return "Amber, Dark, Light, Ocean, Green or Custom.";
     }
 }

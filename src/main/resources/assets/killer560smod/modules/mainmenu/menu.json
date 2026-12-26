@@ -11,7 +11,7 @@
   "menu theme/main menu style": "Match Menu Theme: the main menu uses the mod menu's theme and its background. Separate Theme: a theme of its own. Custom: a theme of its own plus the background, particles, speed and button panel below.",
   "menu theme/main menu scene": "Fancy: each theme's painted scene. Simple: floating particles in the theme's colors. Left click goes to the next, right click back.",
   "menu theme/themed vanilla menus": "Draws Minecraft's own menus (Singleplayer, Multiplayer, Options, pause, loading) in the main menu's theme. Nothing is moved or removed.",
-  "menu theme/main menu theme": "The main menu's own theme (Separate Theme and Custom). Custom uses the mod menu's Custom colors. Each theme has its own background: Amber embers, Ocean a waterfall, Dark a starfield, Light soft light, Green fireflies in a forest, Custom an aurora.",
+  "menu theme/main menu theme": "The main menu's own theme (Separate Theme and Custom). Custom uses the mod menu's Custom colors. Each theme has its own background: Amber embers, Ocean a waterfall, Dark a starfield, Light soft light, Viridian fireflies in a forest, Custom an aurora.",
   "menu theme/background": "Custom: the main menu's animated background. Theme Default is the theme's own.",
   "menu theme/particles": "Custom: how many embers, drops, stars or lights the background draws. Off draws none.",
   "menu theme/background speed": "Custom: how fast the background moves.",

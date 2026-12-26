@@ -2,7 +2,7 @@ package com.killer560.hub.gui;
 
 /**
  * The mod menu's color presets: Amber (the orange look, the default), Dark (neutral grays),
- * Light (light panels, dark text), Ocean (teal on navy), Green (forest green) and Custom (five colors of their own, started from a preset). Every color the menu
+ * Light (light panels, dark text), Ocean (teal on navy), Viridian (forest green) and Custom (five colors of their own, started from a preset). Every color the menu
  * draws is derived from five base colors - accent, panel background, card background, text and the on-switch - by
  * {@link MenuStyle#use}, so a custom set gets the same bevels, wells, shadows and hover shades as a preset; a panel
  * lighter than mid gray gets the light treatment (gray outlines, soft shadows, no text shadow).

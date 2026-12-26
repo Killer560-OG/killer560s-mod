@@ -19,7 +19,7 @@
   "chat hider/hide empty chat messages": "Hides chat lines that are blank.",
   "chat hider/hide kill combo messages": "Hides every Grandma Wolf pet Kill Combo line: the '+5 Kill Combo ...' gains and 'Your Kill Combo has expired!'.",
   "chat hider/hide microsoft warnings": "Hides Hypixel's standing warning about Microsoft account phishing.",
-  "chat hider/hide mining reminders": "Hides the Breaking Power reminder (\"You need a tool with a Breaking Power of N to mine ...\") the unspent Tokens of the Mountain reminder, the \"SERENDIPITOUS! ...\" Crystal Serendipity line and the \"COMPACT! You found ...\" line. Mining alerts still see them.",
+  "chat hider/hide mining reminders": "Hides the Breaking Power reminder (\"You need a tool with a Breaking Power of N to mine ...\"), the unspent Tokens of the Mountain reminder, the \"SERENDIPITOUS! ...\" Crystal Serendipity line and the \"COMPACT! You found ...\" line.",
   "chat hider/hide mort": "In dungeons: hides Mort's [NPC] lines at the start of a run.",
   "chat hider/hide non-rank invites": "Hides party invites from players without a rank.",
   "chat hider/hide others' pickups": "In dungeons: hides other players' 'has obtained Wither Key!', Superboom, Revive Stone and other pickup lines. Yours stay.",
@@ -28,7 +28,7 @@
   "chat hider/hide useless messages": "Hides 'There are blocks in the way!' and the 'Profile ID: ...' line.",
   "chat hider/mute melody messages": "In dungeons: hides every party Melody callout, the finished one too. Your Team Melody HUD still reads them.",
   "chat hider/stack duplicate messages": "A message repeated within 60 seconds replaces its earlier copy with one line ending in a gray (x2), (x3)...",
-  "copy chat": "Shift or Ctrl + left-click copies a whole chat message; right-click copies one line. A plain click works as before.",
+  "copy chat": "Hold Shift or Ctrl and left-click to copy a whole chat message, or right-click to copy one line. A plain click works as before.",
   "custom hide list": "Words or whole lines to hide from chat, separated by |. Any chat line containing one of them (any capitals) is hidden while Chat Hider is on."
  }
 }

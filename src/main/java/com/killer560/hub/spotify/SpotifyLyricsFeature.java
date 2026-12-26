@@ -279,13 +279,12 @@ public final class SpotifyLyricsFeature {
             client.execute(() -> com.killer560.hub.modchat.ModChatChannel.sendLine(message));
             return;
         }
-        String full = chatDestination.prefix + message;
-        client.execute(() -> {
-            // client.player was read on the poll thread; it may be gone by the time this runs on the main thread.
-            if (client.player != null) {
-                client.player.connection.sendChat(full);
-            }
-        });
+        // "/pc words" must go out as the /pc command: a plain chat packet with that text is not one.
+        if (chatDestination.prefix.isEmpty()) {
+            com.killer560.hub.util.OutgoingChat.chat(message);
+        } else {
+            com.killer560.hub.util.OutgoingChat.command(chatDestination.prefix.substring(1) + message);
+        }
     }
 
 

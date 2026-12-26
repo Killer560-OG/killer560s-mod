@@ -22,7 +22,7 @@ public final class FreecamModule implements ModModule {
         ctx.searchAlias("detached camera", "freecam");
         ctx.searchAlias("spectator camera", "freecam");
         ctx.tooltip("freecam", "Detaches the camera: the movement keys and the mouse fly it around while your character stands still. Nothing about your real position or look changes, and attacks and item use are blocked while it is on.");
-        ctx.tooltip("speed", "How fast the Freecam camera flies, 1 to 100. 25 is vanilla spectator speed (10.9 blocks per second), 100 is 43.6.");
+        ctx.tooltip("freecam/speed", "How fast the Freecam camera flies, 1 to 100. 25 is vanilla spectator speed (10.9 blocks per second), 100 is 43.6.");
         ctx.tooltip("smooth freecam", "On: the camera glides to a stop. Off: it stops as soon as you let go of the keys.");
         ctx.tooltip("pass through blocks", "On: the camera flies through blocks. Off: it stops at them.");
         ctx.tooltip("start at player", "On: Freecam always starts at your eyes. Off: it starts again where you left it.");

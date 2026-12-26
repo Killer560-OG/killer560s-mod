@@ -14,7 +14,7 @@
   "dungeon mob highlight/room margin": "How far outside the room's walls, in blocks, still counts as in the room.",
   "dungeon mob highlight/room scoped": "Highlights every secret bat in the room you are in, however far away, instead of using Range. Starred mobs have no room or range limit.",
   "dungeon mob highlight/storm": "Highlights Storm while its boss phase is on. Off: no highlight and no tracer for him.",
-  "dungeon mob highlight/style": "How starred mobs and bats are highlighted: Outline Box, Filled Box, or Glow.",
+  "dungeon mob highlight/style": "How starred mobs and bats are highlighted: Outline, Fill, Fill + Outline or Glow.",
   "dungeon mob highlight/tracer": "Draws a line from you to each wither boss: only to one you can see with the Wither Boss Highlight, to every one through walls while ESP is on.",
   "dungeon mob highlight/tracer thickness": "How thick the wither boss tracer line is drawn, 1.0-10.0.",
   "dungeon mob highlight/wither boss highlight": "Highlights the F7/M7 wither bosses at any range while you can see them.",
