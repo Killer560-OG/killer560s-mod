@@ -183,7 +183,7 @@ Route nodes, the align planners and their measured physics. Split out of the pro
   terminal stand) is his accepted exception, and nothing else is (CLAUDE.md safety rules). Frames (Arrow Align) always
   click with no look (a frame is never judged by Reach). `util/PacketLook` writes the aim at the head of `sendPosition`
   (Ap3RotationSendMixin, after AP3's own swaps; never while `TurnFirst.bodyOwned()`, never in a tick his own use_item
-  went: BadPacketsJ) and the RETURN puts the live look back; the click goes at the next tick's START. Measured (testkit
+  went: BadPacketsJ, never right behind an attack when the packet before it was aimed too: Hitboxes on what was attacked) and the RETURN puts the live look back; the click goes at the next tick's START. Measured (testkit
   1116-movingclick-probe, default and experimental Grim, sprinting): pitch-only clean on the ground and in the air for a
   lever and a stand ahead, and the clicks act; the look the walk already has is clean; a yaw change with keys held is
   Simulation (Grim walks the input along the packet yaw); the references' same-spot PosRot form while sprinting gets the

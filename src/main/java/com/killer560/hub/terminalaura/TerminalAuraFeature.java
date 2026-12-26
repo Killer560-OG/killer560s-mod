@@ -27,7 +27,8 @@ import com.killer560.hub.compat.McCompat;
  * Terminal Aura (cheat only): right-clicks the "Inactive Terminal" armor stand in range to open it; solving is Auto Terminals' job.
  * <p>
  * The CAMERA never moves. A terminal the look misses draws GrimAC {@code Hitboxes}, so with Turn To Terminal on the
- * aura turns the BODY to it with {@link BodyAim} on one tick, clicks on the next, and gives the body back the tick after.
+ * aura turns the BODY to it with {@link BodyAim} on one tick, clicks on the next, and gives the body back the tick after;
+ * with it off the aim rides one movement packet ({@link com.killer560.hub.util.PacketLook}) and the click goes the tick after.
  */
 public final class TerminalAuraFeature {
 
@@ -45,6 +46,8 @@ public final class TerminalAuraFeature {
     /** The stand the body was turned to last tick, clicked this tick; null when nothing is pending. */
     private static ArmorStand pendingStand;
     private static int pendingTicks;
+    /** Clicks the gate refused after a one-packet look, since the last one sent or the last look left out. */
+    private static int refusedLooks;
     /** Clicks on {@link #lastStandId} with no screen opened since; past {@link #RETRY_FREE} they go once a second. */
     private static int unanswered;
     private static int lastStandId = -1;
@@ -134,18 +137,23 @@ public final class TerminalAuraFeature {
         logGate(null);
         boolean keys = com.killer560.hub.util.PacketLook.keysHeld(player);
         String how = t.lookHits() ? "its own look" : "a one-packet look";
-        if (!t.lookHits() && (keys || Activities.isRunning("ap3"))) {
-            // An AP3 route or the player walks by this body: no turn. The aim rides one movement packet
+        if (!t.lookHits() && (keys || !cfg.isTurnToTerminal() || Activities.isRunning("ap3"))) {
+            // An AP3 route, the player walking or Turn To Terminal off: no body turn. The aim rides one movement packet
             // (util/PacketLook) and the click goes the tick after; a full aim must be grounded (airborne drew Hitboxes).
             net.minecraft.world.phys.AABB box = t.stand().getBoundingBox();
             java.util.function.BiPredicate<net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3> ray =
                     (a, b) -> box.contains(a) || box.clip(a, b).isPresent();
             if (!com.killer560.hub.util.PacketLook.struck(player, ray, cfg.getRange() + 1.0)
                     || !com.killer560.hub.util.PacketLook.standSafe()) {
+                if (refusedLooks >= 2) {
+                    // He clicks every other tick and each of ours met one of his: a tick without a look moves ours between them.
+                    refusedLooks = 0;
+                    return;
+                }
                 if (!keys) {
                     float[] aim = aimAt(player, t.stand());
                     com.killer560.hub.util.PacketLook.request(player, aim[0], aim[1]);
-                    logGate("AP3 route runs: no turn, look misses " + TerminalStands.describe(t.stand()));
+                    logGate("no turn: one-packet look at " + TerminalStands.describe(t.stand()));
                     return;
                 }
                 // Keys held: a pitch-only look, else the click goes with no look (accepted Hitboxes exception).
@@ -179,7 +187,9 @@ public final class TerminalAuraFeature {
             interact(client, player, t.stand(), t.hit());
             LOGGER.info("[TerminalAura] click sent with {}: {} dist={} onGround={} tick={}", how, TerminalStands.describe(t.stand()), fmt(player.getEyePosition().distanceTo(t.hit())), player.onGround(), ActionGate.currentTick());
             lastClickMs = now;
+            refusedLooks = 0;
         } else {
+            if (!t.lookHits()) refusedLooks++; // the look is not sent again here: his attack would lie between two aimed packets
             logGate("ActionGate refused (target " + TerminalStands.describe(t.stand()) + ")");
         }
     }

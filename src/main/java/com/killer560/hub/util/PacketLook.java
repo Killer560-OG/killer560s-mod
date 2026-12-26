@@ -177,8 +177,11 @@ public final class PacketLook {
         if (Float.isNaN(yaw) && aim == null || self.tickCount - wantTick > 1 || TurnFirst.bodyOwned()) { // AP3 aiming
             return false;
         }
-        String sent = HotbarSelect.orderConflict(); // a use_item ahead of this packet carried the live look: BadPacketsJ
-        if (sent != null && sent.startsWith("use_item") || aim == null && keysHeld(self)) {
+        // A use_item ahead of this packet carried the live look (BadPacketsJ). An attack ahead of it is judged by this
+        // packet's look and the last one's: two aimed packets in a row leave it none of his own (Hitboxes).
+        String sent = HotbarSelect.orderConflict();
+        if (sent != null && (sent.startsWith("use_item") || sent.equals("attack") && self.tickCount - sentTick == 1)
+                || aim == null && keysHeld(self)) {
             return false;
         }
         float pitch = aim == null ? wantPitch : pitchAlongYaw(self.getEyePosition(), self.getYRot(), aim);
