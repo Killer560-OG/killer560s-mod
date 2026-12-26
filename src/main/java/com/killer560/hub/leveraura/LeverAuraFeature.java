@@ -343,6 +343,7 @@ public final class LeverAuraFeature {
         sentFlicks.put(pos.asLong(), new long[]{ActionGate.currentTick(),
                 before.getBlock() == Blocks.LEVER && before.getValue(net.minecraft.world.level.block.LeverBlock.POWERED) ? 1 : 0,
                 prev == null ? 0 : prev[2]});
+        ActionGate.holdHisUse(client);
         client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         LOGGER.info("[LeverAura] flick sent: lever {} ({}) face={} dist={} entry={} box={} powered={} swing={} tick={}",
                 pos.toShortString(), reason, hit.getDirection(), String.format(java.util.Locale.ROOT, "%.3f",

@@ -42,6 +42,42 @@ public final class TurnFirst {
     /** The one owner with a turn out, mod-wide: a second aura waits for it rather than turning the body under it. */
     private static TurnFirst current;
 
+    /**
+     * What a clicking aura asked for on the last tick free of his left click. Ten clicks a second and more leave single free
+     * ticks, and a turn taken on one is given back to his next click before the aura's own: the look then rides the movement
+     * packet of his last click before a free tick, and the aura clicks on that free tick ({@link #tick}).
+     */
+    private record Ask(TurnFirst owner, int tick, Vec3 aim, java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target, double reach) { }
+    private static Ask ask;
+
+    /** His left clicks as runs of ticks with ({@link #clicked}) and without one: the run going on, and the last two of each, older first. */
+    private static int rhythmTick;
+    private static boolean clicked;
+    private static int run;
+    private static final int[] CLICK_RUNS = new int[2];
+    private static final int[] FREE_RUNS = new int[2];
+
+    private static void rhythm(LocalPlayer player) {
+        if (rhythmTick == player.tickCount) return; // every owner calls it
+        rhythmTick = player.tickCount;
+        if (clicked == hisAttackThisTick()) {
+            run++;
+            return;
+        }
+        if (run <= 10) { // longer is a break between his clicks, not their rhythm
+            int[] runs = clicked ? CLICK_RUNS : FREE_RUNS;
+            runs[0] = runs[1];
+            runs[1] = run;
+        }
+        clicked = !clicked;
+        run = 1;
+    }
+
+    /** Whether the next tick should be free of his left click: a steady hand repeats its runs each time (10 or 13 clicks a second) or every other time (12). */
+    private static boolean freeNext() {
+        return clicked ? run >= CLICK_RUNS[0] : run != FREE_RUNS[0];
+    }
+
     /** Something steering the body itself right now (AP3 aligning or aiming a Boom / Use / Block): an aura asked to turn
      *  while any answers true waits and asks again next tick. */
     private static final java.util.List<java.util.function.BooleanSupplier> BODY_OWNERS =
@@ -167,6 +203,18 @@ public final class TurnFirst {
      */
     public void tick(LocalPlayer player) {
         boolean hisUse = hisUseThisTick();   // asked every tick: a free one ends the row it counts
+        if (player != null) {
+            rhythm(player);
+        }
+        if (ask != null && ask.owner == this) {
+            if (player == null || !clicked) {
+                ask = null; // asked again this tick when it is still wanted
+            } else if (!turned && freeNext() && player.tickCount - ask.tick <= MAX_WAIT && !PacketLook.sentLast(player)
+                    && !HandDigAim.offBody(player)) {
+                // The packet before this one carried his own look: GrimAC judges his hit by either.
+                packetLook(player, ask.aim, ask.keysRay, ask.target, ask.reach, null);
+            }
+        }
         if (pending && ++pendingAge > MAX_WAIT) {
             pending = false;
         }
@@ -316,12 +364,17 @@ public final class TurnFirst {
         if ((current != null && current != this) || hisAttackThisTick()) {
             return;
         }
+        AABB cube = new AABB(pos);
+        packetLook(player, aimPoint, cubeRay(cube, clickRange(player.blockInteractionRange())), cube, reach, eyeNext);
+    }
+
+    /** Asks this tick's movement packet for the look at {@code aim} (pitch-only with keys held), from {@code eyeNext} or (null) the eye now. */
+    private void packetLook(LocalPlayer player, Vec3 aim, java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target, double reach, Vec3 eyeNext) {
         if (aura && PacketLook.keysHeld(player)) {
-            AABB cube = new AABB(pos);
-            PacketLook.whileMoving(player, aimPoint, cubeRay(cube, clickRange(player.blockInteractionRange())), reach, cube, eyeNext);
+            PacketLook.whileMoving(player, aim, keysRay, reach, target, eyeNext);
             return;
         }
-        Vec3 d = aimPoint.subtract(eyeNext);
+        Vec3 d = aim.subtract(eyeNext == null ? player.getEyePosition() : eyeNext);
         PacketLook.request(player, (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
                 (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
     }
@@ -365,30 +418,41 @@ public final class TurnFirst {
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
         boolean keys = aura && PacketLook.keysHeld(player);
-        if (keys || Activities.isRunning("ap3")) {
-            // An AP3 route walks this body, or he does: never turn it. The look rides one movement packet
-            // (util/PacketLook); with keys held an aura uses a pitch-only look or no look.
-            if (keys && keysRay != ray && heardHits(player, keysRay, reach)) {
-                pending = false;
-                foreignWait = 0;
-                placeHeld = false;
-                LOGGER.info("[TurnFirst] click on {} with the look he already had (its block, keys held)", what);
-                return true;
-            }
-            if (PacketLook.struck(player, keys ? keysRay : ray, reach)) {
-                pending = false;
-                foreignWait = 0;
-                placeHeld = false;
-                LOGGER.info("[TurnFirst] click on {} with a one-packet look (body untouched)", what);
-                return true;
-            }
+        // An AP3 route walks this body, or he does: never turn it. The look rides one movement packet (util/PacketLook);
+        // with keys held an aura uses a pitch-only look or no look.
+        boolean packet = keys || Activities.isRunning("ap3");
+        if (keys && keysRay != ray && heardHits(player, keysRay, reach)) {
+            pending = false;
+            foreignWait = 0;
+            placeHeld = false;
+            LOGGER.info("[TurnFirst] click on {} with the look he already had (its block, keys held)", what);
+            return true;
+        }
+        if ((packet || aura && aheadEye == null) && PacketLook.struck(player, keys ? keysRay : ray, reach)) {
+            pending = false;
+            foreignWait = 0;
+            placeHeld = false;
+            LOGGER.info("[TurnFirst] click on {} with a one-packet look (body untouched)", what);
+            return true;
+        }
+        if (aura) {
+            ask = new Ask(this, player.tickCount, aimPoint, keysRay, target, reach);
+        }
+        // His next left click would take a look asked for now: this packet stays his, his click's own carries it.
+        boolean hisClickNext = aura && !turned && !freeNext() && !HandDigAim.offBody(player);
+        if (packet) {
             if (!keys) {
-                PacketLook.request(player, yaw, pitch);
+                if (!hisClickNext) {
+                    PacketLook.request(player, yaw, pitch);
+                }
                 method = "deferred";
                 return false;
             }
             PacketLook.Moving m = PacketLook.whileMoving(player, aimPoint, keysRay, reach, target);
             if (m == PacketLook.Moving.WAIT) {
+                if (hisClickNext) {
+                    PacketLook.drop();
+                }
                 method = "deferred";
                 return false;
             }
@@ -405,10 +469,13 @@ public final class TurnFirst {
             }
             placeHeld = false;
             pending = false;
-            foreignWait = 0;
             LOGGER.info("[TurnFirst] click on {} with {} (keys held, body untouched)", what,
                     m == PacketLook.Moving.CLICK ? "a pitch-only look" : "no look");
             return true;
+        }
+        if (hisClickNext) {
+            method = "deferred";
+            return false;
         }
         if (hisUseThisTick()) {
             if (aheadEye == null && heardHits(player, ray, reach)) {

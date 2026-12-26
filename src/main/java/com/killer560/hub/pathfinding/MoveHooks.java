@@ -44,8 +44,6 @@ public final class MoveHooks {
     public static LongSupplier lastLeapMs = () -> 0L;
     /** Inventory Walk: clicks it holds back this tick. */
     public static IntSupplier invWalkHeld = () -> 0;
-    /** Secret Aura's click has this tick: his own right click waits. */
-    public static BooleanSupplier auraHoldsUse = () -> false;
     /** Left Click Secrets takes this left click / holds the attack while its key is down (leftDown). */
     public static Predicate<Minecraft> leftClickSecret = client -> false;
     public static BiPredicate<Minecraft, Boolean> leftClickSecretHeld = (client, leftDown) -> false;

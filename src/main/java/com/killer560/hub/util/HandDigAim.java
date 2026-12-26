@@ -56,7 +56,7 @@ public final class HandDigAim {
                 || beforeDig(mc);
     }
 
-    private static boolean offBody(LocalPlayer p) { return p.getViewYRot(1f) != p.getYRot() || p.getViewXRot(1f) != p.getXRot(); }
+    static boolean offBody(LocalPlayer p) { return p.getViewYRot(1f) != p.getYRot() || p.getViewXRot(1f) != p.getXRot(); }
 
     /** HEAD of his dig: turns the body onto his block when its look misses it, and holds the dig's flush to the move.
      *  False: the dig waits this tick (a held walk has no walk-keyed yaw on his block). */

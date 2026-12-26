@@ -39,7 +39,8 @@
      "Auto puzzles: the first click is no longer held for a moment after Auto Secret or Dungeons Autopilot brought you into the room.",
      "Auto Creeper Beams (Melee) solves the room in far fewer ticks: the first warp goes the moment you land in the room, each lantern is hit as you land on its spot, and the next warp leaves right after the hit instead of waiting for the answer",
      "Interactive Map: a click on a room no longer takes one Etherwarp more than it needs just to land nearer the middle of the tile.",
-     "Automatic warps (Auto Clear, Auto Secret, Autopilot, the Interactive Map, Auto Puzzles) no longer land on top of a door or between two rooms, and Auto Clear and Autopilot warp back in when you are outside the rooms instead of giving up on every mob."
+     "Automatic warps (Auto Clear, Auto Secret, Autopilot, the Interactive Map, Auto Puzzles) no longer land on top of a door or between two rooms, and Auto Clear and Autopilot warp back in when you are outside the rooms instead of giving up on every mob.",
+     "Lever Aura, Secret Aura and Lights Aura keep clicking while you left click ten or more times a second: each of your clicks took back the aura's turn before its own click. Your right click on a mob in the same tick as one of their clicks no longer draws an anticheat flag."
     ]
    }
   ]

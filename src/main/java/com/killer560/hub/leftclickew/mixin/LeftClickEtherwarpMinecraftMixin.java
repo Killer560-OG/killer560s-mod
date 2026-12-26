@@ -54,10 +54,10 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
         }
     }
 
-    /** His held or clicked right click waits while AP3's held-back act has this tick. */
+    /** His held or clicked right click waits while AP3's held-back act or an aura's block click has this tick. */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void killer560smod$ap3HoldsUse(CallbackInfo ci) {
-        if (MoveHooks.ap3.holdsHand() || MoveHooks.auraHoldsUse.getAsBoolean()) {
+        if (MoveHooks.ap3.holdsHand() || com.killer560.hub.util.ActionGate.holdsHisUse()) {
             ci.cancel();
             return;
         }

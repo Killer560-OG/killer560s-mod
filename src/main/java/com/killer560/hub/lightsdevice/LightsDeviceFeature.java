@@ -343,6 +343,7 @@ public final class LightsDeviceFeature {
         if (ACTIVATION_REASON.equals(reason)) {
             activationClicked = true;
         }
+        ActionGate.holdHisUse(client);
         client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         if (swing) {
             com.killer560.hub.compat.McCompat.swingUse(client.player);

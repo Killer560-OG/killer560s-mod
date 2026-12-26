@@ -617,7 +617,7 @@ Etherwarp reads `ItemIdentity`).
 Hooks in `pathfinding/MoveHooks`: set by the `blink` module: `blinkHolding` (Blink's hold: the frame stats line, the bug
 report, `BlinkCharge`), `invWalkHeld` and `invWalkResync` (Auto Routes' held-close check, Smooth Teleport's resync test),
 and core's `AutoHooks.serverStill` (Inventory Walk; the Inventory Sorter reads it too). Set by `LegacyMovementHooks`:
-`auraHoldsUse` (Secret Aura's click has this tick), `leftClickSecret` and `leftClickSecretHeld` (Left Click Secrets),
+`leftClickSecret` and `leftClickSecretHeld` (Left Click Secrets),
 `sneakIsOurs` and `menuStoodUp` (the Interactive Map's trip runner, which Inventory Walk's stand-up for a menu asks).
 AP3's held-back act is `MoveHooks.ap3.holdsHand()`. `blink` requires lib-inventory (storage page titles) and loads at its
 old place in the boot, as does `etherwarpoverlay`. Without the module or feature each hook answers "not holding, nothing

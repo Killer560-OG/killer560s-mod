@@ -468,6 +468,22 @@ public final class ActionGate {
         return was;
     }
 
+    /** His right-click presses moved off a tick an aura clicked a block in ({@link #holdHisUse}); queued again next tick. */
+    private static int heldUse;
+    private static long heldUseTick = -1L;
+
+    /** An aura clicks a block now: his own right click on a block (GrimAC MultiPlace) or an entity (MultiActionsF) waits one tick. */
+    public static void holdHisUse(Minecraft client) {
+        if (hisUseGoesThisTick(client) && client.hitResult != null
+                && client.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+            heldUse += setClicks(client.options.keyUse, 0);
+            heldUseTick = tick;
+        }
+    }
+
+    /** His own use must not go now ({@code LeftClickEtherwarpMinecraftMixin}). */
+    public static boolean holdsHisUse() { return heldUseTick == tick; }
+
     /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
      *  a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
     public static boolean hisAttackOrSwapQueued(Minecraft client) {
@@ -524,6 +540,10 @@ public final class ActionGate {
     public static void onClientTick(Minecraft client) {
         armed = true;
         tick++;
+        if (heldUse > 0) {
+            setClicks(client.options.keyUse, setClicks(client.options.keyUse, 0) + heldUse);
+            heldUse = 0;
+        }
         System.arraycopy(WANTED_THIS_TICK, 0, WANTED_LAST_TICK, 0, COUNT);
         Arrays.fill(WANTED_THIS_TICK, false);
 

@@ -33,7 +33,6 @@ final class FeatureMovementHooks {
         MoveHooks.plannerRan = com.killer560.hub.livemap.autoclear.ClearExecutor::plannerRan;
         MoveHooks.blocksChanged = com.killer560.hub.livemap.autoclear.TripCache::blocksChanged;
         MoveHooks.lastLeapMs = com.killer560.hub.fastleap.LeapManager::lastLeapMs;
-        MoveHooks.auraHoldsUse = com.killer560.hub.cheatutils.SecretAuraFeature::holdsHisUse;
         MoveHooks.sneakIsOurs = com.killer560.hub.livemap.autoclear.ClearExecutor::sneakIsOurs;
         MoveHooks.menuStoodUp = com.killer560.hub.livemap.autoclear.ClearExecutor::menuStoodUp;
     }

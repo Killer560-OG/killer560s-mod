@@ -2431,6 +2431,7 @@ public final class SimonSaysFeature {
         // Lets onRealBlockInteractAttempt ignore this as the mod's own click.
         syntheticClickInProgress = true;
         try {
+            ActionGate.holdHisUse(client);
             client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hitResult);
         } finally {
             syntheticClickInProgress = false;

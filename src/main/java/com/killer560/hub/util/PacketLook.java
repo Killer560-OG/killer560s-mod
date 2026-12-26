@@ -46,12 +46,25 @@ public final class PacketLook {
         wantTick = player.tickCount;
     }
 
-    /** True when last tick's packet carried a requested look whose ray from that packet's eye meets the target. */
+    /** Takes back a look asked for this tick. */
+    static void drop() {
+        wantYaw = Float.NaN;
+        wantAim = null;
+    }
+
+    /** Whether last tick's packet carried a requested look. */
+    static boolean sentLast(LocalPlayer player) {
+        return !Float.isNaN(sentYaw) && sentTick == player.tickCount;
+    }
+
+    /** True when last tick's packet carried a requested look and the look the server has now meets the target from that eye. */
     public static boolean struck(LocalPlayer player, BiPredicate<Vec3, Vec3> ray, double reach) {
-        if (Float.isNaN(sentYaw) || sentTick != player.tickCount || player.getEyePosition().distanceToSqr(sentEye) > 1.0e-6) {
+        if (!sentLast(player) || player.getEyePosition().distanceToSqr(sentEye) > 1.0e-6) {
             return false;
         }
-        return ray.test(sentEye, sentEye.add(Vec3.directionFromRotation(sentPitch, sentYaw).scale(reach)));
+        // A teleport answered since carried his own look over the sent one (RotationPlace); Blink can still owe it.
+        float[] heard = RightClick.heardLook();
+        return heard != null && ray.test(sentEye, sentEye.add(Vec3.directionFromRotation(heard[1], heard[0]).scale(reach)));
     }
 
     /** Whether the aimed packet {@link #struck} judged suits a stand: a full aim on the ground, or a pitch-only aim. */
@@ -88,7 +101,13 @@ public final class PacketLook {
     public static Moving whileMoving(LocalPlayer player, Vec3 aim, BiPredicate<Vec3, Vec3> ray, double reach, AABB target,
                                      Vec3 eyeAhead) {
         if (eyeAhead == null && sentPitchOnly && sentTick == player.tickCount) {
-            return struck(player, ray, reach) ? Moving.CLICK : Moving.NO_LOOK;
+            if (struck(player, ray, reach)) {
+                return Moving.CLICK;
+            }
+            float[] heard = RightClick.heardLook();
+            if (heard != null && heard[0] == sentYaw && heard[1] == sentPitch) {
+                return Moving.NO_LOOK; // overwritten since: ask again below instead
+            }
         }
         Vec3 v = player.getDeltaMovement(); // judged from the eye this tick's packet will carry
         Vec3 eye = eyeAhead != null ? eyeAhead : player.getEyePosition().add(v.x, player.onGround() ? 0.0 : v.y, v.z);
