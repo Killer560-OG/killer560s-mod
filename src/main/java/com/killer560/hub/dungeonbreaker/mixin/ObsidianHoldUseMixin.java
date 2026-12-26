@@ -17,6 +17,7 @@ public abstract class ObsidianHoldUseMixin {
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void killer560smod$noUseWhileObsidianDig(CallbackInfo ci) {
         if (ObsidianDig.holdingDig()) {
+            ObsidianDig.hisUseHeld();
             ci.cancel();
         }
     }

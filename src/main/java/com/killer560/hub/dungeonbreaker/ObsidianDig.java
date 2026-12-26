@@ -91,10 +91,20 @@ public final class ObsidianDig {
     /** Digs held right now (any owner). */
     private static volatile int live;
 
+    /** The player's tickCount as a dig was let go: his keys of that tick come after the ABORT. */
+    private static int letGoAt = -1;
+    private static boolean hisUseWaits;
+
     /** True while any obsidian dig is held: vanilla ignores a right click during its own hand dig and this dig does not,
-     *  so a player click mid-dig would draw GrimAC's experimental PacketOrderI. */
+     *  so a player click mid-dig would draw GrimAC's experimental PacketOrderI, as would one behind the ABORT in its tick. */
     public static boolean holdingDig() {
-        return live > 0;
+        LocalPlayer player = Minecraft.getInstance().player;
+        return live > 0 || player != null && player.tickCount == letGoAt;
+    }
+
+    /** From {@code ObsidianHoldUseMixin}: a right click of his was held back. One in the ABORT's tick goes the tick after. */
+    public static void hisUseHeld() {
+        hisUseWaits |= live == 0;
     }
 
     /**
@@ -263,6 +273,13 @@ public final class ObsidianDig {
             // What vanilla's stopDestroyBlock sends when the button comes up mid-dig.
             client.player.connection.send(new ServerboundPlayerActionPacket(
                     ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, Direction.DOWN));
+            letGoAt = client.player.tickCount;
+            hisUseWaits = false;
+            com.killer560.hub.util.BeforeMove.atMove(() -> { // behind this tick's keys
+                if (hisUseWaits) {
+                    com.killer560.hub.util.ActionGate.setClicks(client.options.keyUse, 1);
+                }
+            });
             sentAbort = true;
         }
         log.info("{} Obsidian dig ABANDONED {} after {} tick(s) (started game tick {}): {} | client progress {} | {} |"

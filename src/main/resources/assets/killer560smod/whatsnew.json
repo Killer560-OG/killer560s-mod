@@ -57,7 +57,8 @@
      "Auto Routes: a boom or use that waits for a secret starts waiting the moment a warp puts you over its slab or hopper, a few ticks sooner, and still acts once you have landed.",
      "With the Chunk Cache off and the map not keeping chunks, Dungeons Autopilot and Auto Secret now go back for a Wither or Blood Key they saw earlier, room by room toward it, instead of failing on it over and over",
      "Interactive Map, Auto Clear, Auto Secrets and Auto Routes: a trip asked for while every core of the PC is busy no longer stands up to 2.6 seconds before its first warp, and the Water Board solver's new clicks come in time then too.",
-     "The texts of Spotify Lyrics, Video Captions, Song Tag, Share Extra Data, Share My IP, Denicker, the Cross-Mod Bridge and Bug Report now say exactly what is sent and to whom."
+     "The texts of Spotify Lyrics, Video Captions, Song Tag, Share Extra Data, Share My IP, Denicker, the Cross-Mod Bridge and Bug Report now say exactly what is sent and to whom.",
+     "A right click made as Breaker Aura or a breaker node lets go of an obsidian block now reaches the server the tick after, instead of in the same tick"
     ]
    }
   ]
