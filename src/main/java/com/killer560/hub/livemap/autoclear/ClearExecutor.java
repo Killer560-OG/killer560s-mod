@@ -3524,7 +3524,7 @@ public final class ClearExecutor {
             yaw1 = both[0];
             pitch1 = both[1];
         }
-        final float yaw = com.killer560.hub.util.PlaceRotationGuard.steer(yaw1);
+        final float yaw = com.killer560.hub.util.PlaceRotationGuard.steer(com.killer560.hub.util.PlaceRotationGuard.shortWay(yaw1));
         final float pitch = pitch1;
         // A block click with the item this warp uses went under two ticks ago: Hypixel drops a warp one tick after such a
         // click (45 of 69 on 2026-10-19), so the hop waits, as Auto Routes' click-gap hold does.

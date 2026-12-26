@@ -704,29 +704,23 @@ public final class AutoClearFeature {
 
     /**
      * Hypixel refused the Hyperion hop in flight ("There are blocks in the way!", Auto Beams' matcher): the Implosion went
-     * off, the teleport will not come. Only while a hop is held, and from its second tick on when a use went out just
-     * before it, so the answer to the cast before (a tick or two late) does not end a fresh hop.
+     * off, the teleport will not come. A cast straight down gets the same line, so while one sent before the hop is not
+     * answered yet the line is that cast's.
      */
     private static void onChat(net.minecraft.network.chat.Component message) {
-        if (!running) {
+        if (!running && !ImpactAnswer.waiting()) {
             return;
         }
         String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
-        ImpactAnswer.onChat(line);
-        if (phase != Phase.HOP || hopTicks < hopRefusalFrom || hopRefused) {
-            return;
-        }
-        if (com.killer560.hub.autopuzzles.AutoBeams.isBlocksInTheWay(line)) {
+        // (a room's last cast is answered after its clear has ended, too)
+        ImpactAnswer.onChat(line, MobEspFeature.isMinibossName(targetName));
+        if (running && phase == Phase.HOP && com.killer560.hub.autopuzzles.AutoBeams.isBlocksInTheWay(line)
+                && !ImpactAnswer.unanswered()) {
             hopRefused = true;
         }
     }
 
-    /** A hop's refusal is its own from this tick of the hop on (the use, then a server round trip). */
-    static final int HOP_REFUSAL_MIN_TICKS = 2;
-    /** A use sent this many ticks before a hop can still be answered during it. */
-    static final int HOP_STALE_ANSWER_TICKS = 6;
     private static boolean hopRefused = false;
-    private static int hopRefusalFrom = 0;
     /** The last refused hop: the server can say "blocks in the way" and still move him along it. */
     private static Vec3 refusedFrom = null;
     private static Vec3 refusedLook = null;
@@ -1010,7 +1004,7 @@ public final class AutoClearFeature {
         }
         seenMobs.clear();
         edgeLogged.clear();
-        doomed.clear();
+        doomed.values().removeIf(f -> f.bats() > 0);   // one left to a cast is still answered for
         unseen.clear();
         batLogs.clear();
         missedAims.clear();
@@ -1120,6 +1114,9 @@ public final class AutoClearFeature {
             homeRooms.clear();
             handedBack.clear();
             exitProbes.clear();
+            doomed.clear();
+            castLived.clear();
+            ImpactAnswer.clear();
             if (running) {
                 stop("the world changed");
             }
@@ -1132,6 +1129,7 @@ public final class AutoClearFeature {
         DefendMelee.handBack(client);
         // Every tick, running or not (Auto Secret reads it too): the rooms he has stood in, for the key-room rule.
         KeyRooms.observe(client);
+        takeBackFromCasts(client);
         exitProbeTick();
         // Held while the last decision aimed (a turn waiting for its use, a held use, a hop in flight).
         BODY.tick(player, running && bodyWanted);
@@ -1507,8 +1505,11 @@ public final class AutoClearFeature {
         Entity target = land == null || land == castAheadOn || client.level == null ? null : client.level.getEntity(targetId);
         if (!alive(target) || now - lastPressTick < FAST_REPEAT_TICKS
                 || !WeaponReach.hyperionHits(land, target.getBoundingBox())
-                || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())
-                || !ClearExecutor.useAhead(client, player, player.getYRot(), 90f)) {
+                || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())) {
+            return;
+        }
+        boolean sure = castSure(client, player, land);   // before the use: its own mana is not missing yet
+        if (!ClearExecutor.useAhead(client, player, player.getYRot(), 90f)) {
             return;
         }
         castAheadOn = land;
@@ -1516,7 +1517,7 @@ public final class AutoClearFeature {
         lastPressTick = now;
         castFrom = land;
         castLook = DOWN;
-        ImpactAnswer.sent(land, roomMobs, AutoClearFeature::castHealth);
+        ImpactAnswer.sent(land, com.killer560.hub.util.RightClick.lastUseSequence(), sure, roomMobs, AutoClearFeature::castHealth);
         castsAhead++;
         tickKind = "firing";
         LOGGER.info("[AutoClear] Wither Impact in place sent ahead of the landing {} ({} in its blast from there)",
@@ -1795,6 +1796,7 @@ public final class AutoClearFeature {
         }
 
         countTargetKill(client);
+        leaveToCast(client, player);
         if (oneTapStep(client, player)) {
             return;
         }
@@ -1815,7 +1817,13 @@ public final class AutoClearFeature {
                     return;
                 }
                 releaseUse(client);
-                action = "waiting for the bat at " + waitingOn;
+                if (ImpactAnswer.waiting()) {
+                    action = "waiting for the last cast's deaths at " + waitingOn;
+                    tickKind = "firing";
+                    primedWaitTicks += primeTrip() ? 1 : 0;
+                } else {
+                    action = "waiting for the bat at " + waitingOn;
+                }
                 noMobTicks = 0;
                 return;
             }
@@ -2174,11 +2182,19 @@ public final class AutoClearFeature {
             return heldAtLastDeath("a tile of the room never came within " + (int) LAST_DEATH_SIGHT + " blocks");
         }
         int leftToBats = 0;
+        int leftToCasts = 0;
         for (var e : seenMobs.entrySet()) {
             if (!roomName.equals(e.getValue().room())) {
                 continue;
             }
             Flight f = doomed.get(e.getKey());
+            if (f != null && f.bats() == 0) {
+                if (ImpactAnswer.overdue(e.getKey())) {
+                    return heldAtLastDeath(f.name() + " still stands past the deaths of the cast it was left to");
+                }
+                leftToCasts++;
+                continue;
+            }
             if (f != null && f.bats() == 1 && !e.getValue().lost() && (e.getValue().vel() == null
                     || e.getValue().vel().horizontalDistance() < WeaponReach.LEAD_MIN_SPEED)) {
                 // (Nor a walking one: if its bat misses it may walk out of the room, and the room then cannot be cleared
@@ -2191,7 +2207,7 @@ public final class AutoClearFeature {
             // one alive somewhere (in view without its tag, or lost from view)
             return heldAtLastDeath(e.getValue().name() + " seen here is still alive" + (e.getValue().lost() ? " (out of view)" : ""));
         }
-        if (deathsInRoom == 0 && leftToBats == 0 || singleRoom != null && (leftToBats > 0 || deathsInRoom == 0)) {
+        if (deathsInRoom + leftToBats + leftToCasts == 0 || singleRoom != null && leftToBats > 0) {
             return false;
         }
         if (!knownMobs(client, layout, room).isEmpty()) {
@@ -2209,6 +2225,14 @@ public final class AutoClearFeature {
         }
         if (!inSightNow) {
             sightSeenLeaves++;
+        }
+        if (leftToCasts > 0) {   // counted now: their deaths show once the room is no longer his
+            mobsKilled += leftToCasts;
+            for (int i = 0; i < leftToCasts; i++) {
+                RoomClock.kill();
+            }
+            LOGGER.info("[AutoClear] {}: {} mob(s) left to the last cast count as dead ({} starred kill(s) this run)",
+                    roomName, leftToCasts, mobsKilled);
         }
         if (singleRoom != null) {
             return handBack();
@@ -2259,9 +2283,10 @@ public final class AutoClearFeature {
         return true;
     }
 
-    /** Why the room was not left at a death, once a visit (after a death here): the "looking" ticks' cause in the log. */
+    /** Why the room was not left at a death, once a visit (after a death here, or with a mob left to its last hit): the
+     *  "looking" ticks' cause in the log. */
     private static boolean heldAtLastDeath(String why) {
-        if (deathsInRoom > 0 && !why.equals(lastDeathHeldWhy)) {
+        if ((deathsInRoom > 0 || !doomed.isEmpty()) && !why.equals(lastDeathHeldWhy)) {
             lastDeathHeldWhy = why;
             LOGGER.info("[AutoClear] {}: not left at a death yet - {}", roomName, why);
         }
@@ -5303,7 +5328,7 @@ public final class AutoClearFeature {
                         && preTurnForHop(client, player, feet)) {
                     return;
                 }
-                if (weapon == AutoClearConfig.Weapon.HYPERION && ImpactAnswer.pending(feet, roomMobs)) {
+                if (weapon == AutoClearConfig.Weapon.HYPERION && ImpactAnswer.pending(feet, roomMobs, AutoClearFeature::castHealth, manaLow())) {
                     bodyWanted = true;
                     tickKind = "firing";
                     if (player.getXRot() > 89f) {   // not a look turned for the cast after this one: that stays, and goes standing
@@ -5883,9 +5908,14 @@ public final class AutoClearFeature {
         leaveToBat(Minecraft.getInstance());
     }
 
-    /** The target is left to its bat: the use goes up and the next decision is a fresh one, for another mob. */
+    /** The target is left to its bat. */
     private static void leaveToBat(Minecraft client) {
         oneTapMoves++;
+        dropTarget(client);
+    }
+
+    /** The use goes up and the next decision is a fresh one, for another mob. */
+    private static void dropTarget(Minecraft client) {
         releaseUse(client);
         targetId = -1;
         targetName = "";
@@ -5893,6 +5923,81 @@ public final class AutoClearFeature {
         if (phase == Phase.ATTACK) {
             phase = Phase.IDLE;
         }
+    }
+
+    // ---- mobs left to a Wither Impact, in {@link #doomed} with no bats: its deaths show a round trip after it, and he
+    // stood 1 to 3 ticks for them after nearly every one ----
+
+    /** Those that lived through the cast they were left to: not left to one again. */
+    private static final Set<Integer> castLived = new HashSet<>();
+    /** A cast from a floor no further than this under him goes off there: from the air the server may set him down first. */
+    private static final double CAST_DROP = 0.3;
+    private static int castLeaves = 0;
+    private static int castSurvivors = 0;
+
+    /** For the testkit: mobs left to a cast, ever (only goes up). */
+    public static int castLeaves() {
+        return castLeaves;
+    }
+
+    /** For the testkit: those still standing once it was answered, ever (only goes up). */
+    public static int castSurvivors() {
+        return castSurvivors;
+    }
+
+    private static boolean leftToCast(int id) {
+        Flight f = doomed.get(id);
+        return f != null && f.bats() == 0;
+    }
+
+    /** What the cast that just went off where he stands should have killed is left to it, and the next mob is taken. */
+    private static void leaveToCast(Minecraft client, LocalPlayer player) {
+        int left = 0;
+        for (int id : ImpactAnswer.take(player.position())) {
+            Entity e = client.level.getEntity(id);
+            Seen s = seenMobs.get(id);
+            if (!alive(e) || s == null || castLived.contains(id)) {
+                continue;
+            }
+            doomed.put(id, new Flight(ClearExecutor.clientTick(), 0, Long.MIN_VALUE, s.health(),
+                    com.killer560.hub.util.ServerLag.mark(), s.name(), 0));
+            left++;
+            if (id == targetId) {
+                dropTarget(client);
+            }
+        }
+        if (left > 0) {
+            castLeaves += left;
+            LOGGER.info("[AutoClear] {} mob(s) left to the Wither Impact just sent - going on", left);
+        }
+    }
+
+    /** What still stands of the mobs left to a cast once it is answered is a target again, also in a room come back to. */
+    private static void takeBackFromCasts(Minecraft client) {
+        for (int id : ImpactAnswer.judged()) {
+            Entity e = client.level.getEntity(id);
+            if (leftToCast(id) && alive(e)) {   // (a dead one is counted by mobDied)
+                Flight f = doomed.remove(id);
+                castLived.add(id);
+                castSurvivors++;
+                LOGGER.info("[AutoClear] {} still stands {} tick(s) after it was left to a Wither Impact - a target again",
+                        f.name(), ClearExecutor.clientTick() - f.sent());
+            }
+        }
+    }
+
+    /** Whether a Wither Impact straight down from {@code feet} is sure to go off there: he has the mana and stands on a floor. */
+    private static boolean castSure(Minecraft client, LocalPlayer player, Vec3 feet) {
+        if (com.killer560.hub.modules.Modules.installed("playerstats")) {
+            net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+            long mana = com.killer560.hub.playerstats.PlayerStatsFeature.manaNow();
+            if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(held)
+                    || mana >= 0 && mana < com.killer560.hub.playerstats.PlayerStatsFeature.abilityCost(held, false)) {
+                return false;
+            }
+        }
+        return !client.level.noCollision(player, player.getBoundingBox().move(feet.subtract(player.position()))
+                .move(0, -CAST_DROP, 0));
     }
 
     /**
@@ -5934,6 +6039,9 @@ public final class AutoClearFeature {
             if (!alive(e)) {
                 it.remove();   // died (counted by mobDied) or left the view (remembered by observeMobs)
                 continue;
+            }
+            if (f.bats() == 0) {
+                continue;   // a cast's: takeBackFromCasts
             }
             long due = f.sent() + f.flight() + BAT_HIT_GRACE_TICKS + DOOM_CONFIRM_TICKS
                     + com.killer560.hub.util.ServerLag.ticksSince(f.lag());
@@ -6000,7 +6108,8 @@ public final class AutoClearFeature {
      */
     private static void mobDied(int id, Seen s) {
         RoomClock.death(s.room());
-        if (s.room() != null && s.room().equals(roomName)) {
+        boolean here = s.room() != null && s.room().equals(roomName);
+        if (here) {
             deathsInRoom++;
         }
         BatLog b = batLogs.remove(id);
@@ -6020,11 +6129,16 @@ public final class AutoClearFeature {
                     b.health(), learnedBatFloor() < 0 ? "the second such kill"
                             : String.format(Locale.US, "%.0f", learnedBatFloor()), oneBatKills.size()));
         }
-        if (f != null && id != targetId) {
+        if (f != null && id != targetId && (here || f.bats() > 0)) {   // (a cast's in a room already left was counted then)
             mobsKilled++;
-            if (s.room() != null && s.room().equals(roomName)) {
+            if (here) {
                 killsInRoom++;
                 RoomClock.kill();
+            }
+            if (f.bats() == 0) {
+                LOGGER.info("[AutoClear] {} died {} tick(s) after it was left to a Wither Impact ({} starred kill(s) this run)",
+                        f.name(), now - f.sent(), mobsKilled);
+                return;
             }
             LOGGER.info("[AutoClear] one-tap: {} died {} ticks after its bat (flight ~{}) ({} starred kill(s) this run)",
                     f.name(), now - f.sent(), f.flight(), mobsKilled);
@@ -6084,12 +6198,11 @@ public final class AutoClearFeature {
      * @return true while it waits this tick
      */
     private static boolean waitForBatInFlight(Minecraft client) {
-        boolean bars = com.killer560.hub.modules.Modules.installed("playerstats");
-        long mana = bars ? com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() : -1;
-        long max = bars ? com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() : -1;
-        if (mana < 0 || max <= 0 || mana >= max * LOW_MANA_SHARE || batTarget != targetId) {
+        if (batTarget != targetId || !manaLow()) {
             return false;
         }
+        long mana = com.killer560.hub.playerstats.PlayerStatsFeature.manaNow();
+        long max = com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow();
         long since = ClearExecutor.clientTick() - batSentTick;
         if (since > batFlight + BAT_HIT_GRACE_TICKS) {
             return false;
@@ -6105,6 +6218,14 @@ public final class AutoClearFeature {
                     batFlight + BAT_HIT_GRACE_TICKS));
         }
         return true;
+    }
+
+    /** The action bar's last figure is under {@link #LOW_MANA_SHARE} of his maximum mana. */
+    private static boolean manaLow() {
+        return com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() >= 0
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaNow()
+                < com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() * LOW_MANA_SHARE;
     }
 
     // ---- bat travel against etherwarping (killer560, 2026-10-19) ----
@@ -7663,15 +7784,15 @@ public final class AutoClearFeature {
             castFrom = p.position();
             castLook = TeleportUtils.getLook(p.getYRot(), p.getXRot());
             if (!sceptre && p.getXRot() > 89f) {
-                ImpactAnswer.sent(castFrom, roomMobs, AutoClearFeature::castHealth);
+                ImpactAnswer.sent(castFrom, -1, castSure(client, p, castFrom), roomMobs, AutoClearFeature::castHealth);
             }
         }
     }
 
-    /** A mob's health off its tag for {@link ImpactAnswer}: negative when unread, or a miniboss's (a cast takes little of it). */
+    /** A mob's health off its tag for {@link ImpactAnswer}: -1 while unread, {@link ImpactAnswer#MORE} for a miniboss. */
     private static double castHealth(Entity mob) {
         Seen s = seenMobs.get(mob.getId());
-        return s == null || MobEspFeature.isMinibossName(s.name()) ? -1 : s.health();
+        return s == null ? -1 : MobEspFeature.isMinibossName(s.name()) ? ImpactAnswer.MORE : s.health();
     }
 
     /** For the testkit: ticks a Wither Impact in place waited for the answer to the one before, ever (only goes up). */
@@ -8011,10 +8132,7 @@ public final class AutoClearFeature {
 
     /** Starts one Hyperion cast along {@code hop}, held until its landing is seen (Phase.HOP). */
     private static void castHop(Minecraft client, LocalPlayer player, Vec3 feet, WeaponReach.Aim hop, boolean across) {
-        long pressBefore = lastPressTick;
         if (aimAndHold(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), "Hyperion", hop, Phase.HOP)) {
-            // a use sent just before this cast may still be answered: its refusal is not this hop's
-            hopRefusalFrom = ClearExecutor.clientTick() - pressBefore <= HOP_STALE_ANSWER_TICKS ? HOP_REFUSAL_MIN_TICKS : 0;
             linkTicks = 0;
             linkFall = hop.expectFeet() == null ? 0 : Math.min(20, WeaponReach.fallTicks(client.level, player, hop.expectFeet()));
             hopTicks = 0;

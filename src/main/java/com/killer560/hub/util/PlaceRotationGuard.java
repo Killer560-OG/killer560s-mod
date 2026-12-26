@@ -104,6 +104,22 @@ public final class PlaceRotationGuard {
     }
 
     /**
+     * The same look at most half a turn from the one on the wire, for a body a feature turns: a hand-back and the next turn
+     * in one tick can add up to nearly a whole turn the long way round (GrimAC AimModulo360, over 320).
+     */
+    public static float shortWay(float yaw) {
+        float[] heard = RightClick.heardLook();
+        return heard == null ? yaw : yaw - 360f * Math.round((yaw - heard[0]) / 360f);
+    }
+
+    /** {@link #shortWay} for the look about to go out; with no view held it is his own mouse's, which stays as it is. */
+    private static void turnShortWay(LocalPlayer self) {
+        if (!useSinceMove && ViewFreeze.isHeld() && shortWay(self.getYRot()) != self.getYRot()) {
+            self.setYRot(shortWay(self.getYRot()));
+        }
+    }
+
+    /**
      * Whether {@code turn} could repeat the turn GrimAC compares the next click with: any click back to the newest one
      * that is surely judged (four back, older than the teleport window, met no teleport accept).
      */
@@ -132,6 +148,7 @@ public final class PlaceRotationGuard {
             useUnNudged = Float.NaN;
             return yaw;
         }
+        turnShortWay(self);
         if (clicks == 0 || useSinceMove) {
             // An item use carries this tick's look and BadPacketsJ wants the movement packet to report exactly it.
             return Float.NaN;
@@ -148,6 +165,7 @@ public final class PlaceRotationGuard {
      * through this tick's sendPosition.
      */
     public static void beforeUse(LocalPlayer self) {
+        turnShortWay(self);
         if (useSinceMove || !Float.isNaN(useUnNudged) || clicks == 0
                 || !(self instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor a)) {
             return;

@@ -1250,12 +1250,49 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   does not end. `ImpactAnswer` holds a repeat while every mob it would reach should be dead from the cast on its way:
   tag health at most half the damage per mob of the last "Your Implosion hit N enemies for D damage." line. Minibosses
   (their tag health is not what a cast takes) and a mob hurt but alive are cast at as before.
-- The answer to look for is the use's own block-changed ack (`ChestWindows.acked(RightClick.lastUseSequence())`): in 47 of
-  47 lone casts the hit line came before it, and about 85% of the deaths show by the first START after it, the rest one
-  tick later. An ack with no hit line means the cast hit nothing: the next goes at once.
+- The answer to look for is the use's own block-changed ack (`RightClick.lastUseSequence()`), read with
+  `ChestWindows.ran`, not `acked`: the network thread notes the ack before the client thread has applied the hit line and
+  the deaths sent ahead of it. In 47 of 47 lone casts the hit line came before it, and about 85% of the deaths show by the
+  first START after it, the rest one tick later. An ack with no hit line means the cast hit nothing: the next goes at once.
 - A look already turned for the cast after this one (`preTurnNextCast`, `preTurnForHop`) stays through the wait. Given
   back and turned again it cost a tick each time (17 in the 13 runs).
 - The sim says Hypixel's hit line for a Wither Impact since then; before, only its log did.
+- Two days later (mana-spend-1225, his runs of 12-24 and 12-25) 119 of 227 repeats on one spot still hit nothing. A miniboss's
+  damage line (about 2M) was taken as what every mob takes, so the next mobs were not trusted to be dead, and a mob with no
+  health read counted as one that takes more. Both wait now. At a miniboss a cast still goes every two ticks (55 of 86 were
+  needed), except under a quarter of the maximum mana: there the mana of a wasted one takes 6 to 9 ticks to come back.
+  A miniboss's tag does not tell when it dies: a Shadow Assassin's read 10M through 26.6M of damage, a Lost Adventurer's rose.
+- Where the mana of a run goes (his seven F7 runs of 12-25, about 35k each): trips between rooms 39%, route warps 26%, trips
+  inside a room 11%, Wither Impacts that hit 13% and that hit nothing 5%. One pulse every 20 ticks gives 2.2% of the maximum the
+  bar shows, which is 1.39 times as high with the Hyperion in hand as with the AOTV (a swap counts 5 or 6 ticks later). On an
+  empty bar a warp costs 4 to 5 ticks and a cast 6 to 9, so the order of the rooms and the item in an idle hand decide the wait.
+
+## What a Wither Impact should have killed is left to it (castleave-1223, his 12-23 F7 runs)
+
+- After a cast that killed everything in reach he stood 1 to 3 ticks until the client saw the deaths, about 30 ticks a run
+  over 18 runs. At the first decision after a cast in place, or the landing it went ahead of, `leaveToCast` puts every mob
+  the hit line trusts (the rule above; no miniboss, none that lived through one) into `doomed` with `bats() == 0`: the next
+  mob, or the way out of the room, is taken in that tick.
+- On his recording 282 casts with a hit line left no such mob alive; 4 of the 31 without one did, three of them casts ahead
+  that his mana did not cover. So only a cast that is `castSure` counts: the mana is there and a floor is right under his
+  feet. In the air the server may set him down before it runs the use (5 of 267 casts).
+- `ImpactAnswer.judged` names the mobs of a cast once it is answered: at its ack without a hit line, 3 ticks after it with
+  one (all deaths but 2 had shown by then). One that still stands is a target again and is not left to a cast a second time.
+  A room already left is come back to by the 60 tick rule, as for a mob never seen.
+- The kills are counted when the room is left, since their deaths show after its clear has ended.
+
+## Whose "There are blocks in the way!" it is (ac-hoprefusal-1223)
+
+- A Wither Impact straight down gets that line too, every one that goes off: in his 12-23 runs all 537 lone casts that hit
+  something had it, just before their hit line and their ack, and the 156 without it hit nothing. A hop was told apart by
+  ticks alone, wrong both ways. A cast answered 4 or more ticks late (11 of 860) ended the hop after it: he planned an
+  etherwarp from the old spot and the hop landed all the same ("Server correction: moved you 10.05 blocks"). And a hop's own
+  refusal in its first 2 ticks was dropped when a press went out just before, so it was held for the line of its repeat, 4
+  ticks later. Two of three answers come within a tick.
+- So the line is the hop's only when every cast straight down before it is answered (`ImpactAnswer.unanswered`, by the ack
+  of its use). When the server runs the cast and the hop in one tick, one ack answers both and the hop's repeat tells.
+- The room is not left while such a mob still stands in a tick after its cast's answer (`ImpactAnswer.overdue`): with two casts 2 ticks
+  apart the second one's kills show a tick before the first cast is judged, and the room ended with the first one's survivor alive.
 - The tomb step (tombstep-1223, his 19 runs of 12-23): a tomb's mob comes 0 to 3 ticks after the blast (82 of 84 in four days) and
   stands at the tomb, so the step takes the mobs it let out by their place and age (`CryptMobs.outOfTomb`; one blast can open two
   crypts) and is over when THOSE are dead. The tag cannot be relied on: a prince reads `Prince Alexander 60,000❤`, the Admin room's crypts carry a staff member's name,

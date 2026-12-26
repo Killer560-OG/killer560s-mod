@@ -125,7 +125,7 @@ public final class ViewFreeze {
     /** {@link #giveBackBody} to a given view (yaw in any wrapping; pitch clamped to +-90). */
     public static void giveBackBody(LocalPlayer player, float viewYaw, float viewPitch) {
         if (player == null || Float.isNaN(viewYaw)) return;
-        float y = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
+        float y = PlaceRotationGuard.shortWay(player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot()));
         float x = Mth.clamp(viewPitch, -90f, 90f);
         player.setYRot(y);
         player.setYHeadRot(y);

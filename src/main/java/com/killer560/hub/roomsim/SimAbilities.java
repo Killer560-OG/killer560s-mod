@@ -519,6 +519,7 @@ public final class SimAbilities {
                         e -> e.isAlive() && e != sp)) {
             // The query box's corners reach 1.7x further than the sphere; same check as the Spirit Sceptre.
             if (target.getBoundingBox().distanceToSqr(centre) > WITHER_BLAST_RADIUS * WITHER_BLAST_RADIUS) continue;
+            if (target.isInvulnerable()) continue;   // the tag stands over the mobs are, and Hypixel's line counts no such
             target.hurtServer(level, source, WITHER_BLAST_DAMAGE);
             hit++;
         }

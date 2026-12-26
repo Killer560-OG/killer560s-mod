@@ -50,7 +50,8 @@
      "Quiz First and Ice Fill First now go and get the wither keys on the way: with that room behind shut wither doors, the room that holds the key is cleared first and its door opened, door after door, before anything else (Auto Secret, Dungeons Autopilot and Auto Clear alone). A key found while you are away from the Tic Tac Toe board opens the door before you go back to it.",
      "Auto Clear and Auto Routes no longer leave a room with a secret still in reach, and the dungeon map no longer shows a secret count Hypixel does not agree with.",
      "Multi Warps' Auto Charge no longer loses its bank every time something moves within 20 blocks, and on Hypixel it rests while Auto Clear, Dungeons Autopilot, an auto puzzle or Auto Routes runs, because its held answers made the whole dungeon up to a second late. The lag HUD no longer counts that lateness, and the log says why banked ticks were lost.",
-     "Dungeons Autopilot menu: Auto Enable On Dungeon Entry and Warp to Door Before Start now sit under Mode, and Hide When Low sits under Clearing."
+     "Dungeons Autopilot menu: Auto Enable On Dungeon Entry and Warp to Door Before Start now sit under Mode, and Hide When Low sits under Clearing.",
+     "Auto Clear sends fewer Wither Impacts at mobs that are already dead: a repeat on one spot also waits for the last cast's answer when a mob's health is not read yet and right after a miniboss, and at a miniboss while under a quarter of your mana is left"
     ]
    }
   ]

@@ -134,6 +134,7 @@ public final class RightClick {
         if (impactFrom != null) {
             if (ActionGate.currentTick() - impactTick <= 2L * eatenRetryTicks() && player.position().distanceTo(impactFrom) <= 11.0) {
                 impactTo = player.position();
+                impactToTick = ActionGate.currentTick();
             }
             impactFrom = null;
         }
@@ -143,10 +144,12 @@ public final class RightClick {
     private static Vec3 impactFrom;
     private static long impactTick;
     private static Vec3 impactTo;
+    private static long impactToTick;
 
-    /** True once when {@code at} is where a Wither Impact's own teleport put him. */
+    /** True once, just after it came in, when {@code at} is where a Wither Impact's own teleport put him. (An older one says
+     *  nothing about this teleport: a correction may put him back on the very spot.) */
     public static boolean impactLandedAt(Vec3 at) {
-        if (impactTo == null || at.distanceTo(impactTo) > 0.1) {
+        if (impactTo == null || ActionGate.currentTick() - impactToTick > 1 || at.distanceTo(impactTo) > 0.1) {
             return false;
         }
         impactTo = null;

@@ -8452,7 +8452,8 @@ public final class RouteExecutor {
         }
         // Same direction as the target, expressed relative to the running (unwrapped) yaw - never a wrapped absolute.
         float pitch = Mth.clamp(targetPitch, -90f, 90f);
-        float yaw = steeredUseYaw(player, player.getYRot() + Mth.wrapDegrees(targetYaw - player.getYRot()), pitch);
+        float yaw = steeredUseYaw(player, com.killer560.hub.util.PlaceRotationGuard.shortWay(
+                player.getYRot() + Mth.wrapDegrees(targetYaw - player.getYRot())), pitch);
         // The BODY turns to the use's rotation and stays there for this tick's movement packet; only the camera is
         // held still (ViewFreeze). A use packet whose rotation the client never reports is not something a vanilla
         // client can send: GrimAC's BadPacketsJ flagged every obvious-mode etherwarp and path warp for exactly that

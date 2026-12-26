@@ -56,7 +56,9 @@ public final class ChestWindows {
      * with no window since is one the server took and did not open. Sequences restart with a new connection, so a lower
      * one is taken as is.
      */
-    public static void noteAck(int sequence) { ackedUpTo = sequence; }
+    public static void noteAck(int sequence) {
+        ackedUpTo = sequence;
+    }
 
     /** {@link #ackedUpTo} is set as the packet arrives; this one once the client has handled it, and every packet before it. */
     private static int appliedUpTo = -1;
@@ -75,6 +77,17 @@ public final class ChestWindows {
 
     /** Whether the server has acked the block click with this sequence. */
     public static boolean acked(int sequence) { return sequence >= 0 && ackedUpTo >= sequence; }
+
+    /**
+     * Whether the server has run the use with this sequence and all it sent before saying so has been applied here. A warp's
+     * teleport is sent before the ack of its use, so a warp whose use ran with no teleport since was refused. A use taken as
+     * a block click's second half, or dropped, gets no ack of its own: callers keep a time limit. Never on p3sim: what
+     * answers there for a 1.8 server may ack a use before the server has run it.
+     */
+    public static boolean ran(int sequence) {
+        return applied(sequence) && !(com.killer560.hub.modules.Modules.installed("lib-dungeon")
+                && com.killer560.hub.fastleap.Floor7Tracker.isOnP3Sim());
+    }
 
     /** Chest windows the server has opened for us so far this session. */
     public static int count() { return count; }
