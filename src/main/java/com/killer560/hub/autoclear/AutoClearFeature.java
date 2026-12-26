@@ -1098,7 +1098,6 @@ public final class AutoClearFeature {
         if (singleRoom == null) {
             princeTried.clear();   // a room handed over is one visit of a run: its tombs keep their one try
         }
-        seenMobs.clear();
         edgeLogged.clear();
         doomed.values().removeIf(f -> f.bats() > 0);   // one left to a cast is still answered for
         unseen.clear();
@@ -1206,6 +1205,8 @@ public final class AutoClearFeature {
     private static void tick(Minecraft client) {
         if (client.level != lastLevel) {
             lastLevel = client.level;
+            watchedRun = Integer.MIN_VALUE;   // (watchMobs starts anew)
+            seenMobs.clear();
             aheadRoom = null;
             homeRooms.clear();
             handedBack.clear();
@@ -1231,6 +1232,10 @@ public final class AutoClearFeature {
         BODY.tick(player, running && bodyWanted);
         if (running) {
             run(client, player);
+        } else if ((ClearExecutor.clientTick() & 1) == 0 && Activities.isRunning("autosecret") && DungeonState.isInDungeon()
+                && !DungeonModel.isInBoss()) {
+            // Every other tick of a secret route, so a mob seen on it is known when its room is handed over.
+            watchMobs(client, player);
         }
     }
 
@@ -1271,12 +1276,7 @@ public final class AutoClearFeature {
             stop("you pressed " + pressed);
             return;
         }
-        try {
-            // Every running tick, waits and trips included, so a mob that dies meanwhile is seen dying, not lost.
-            observeMobs(client, player);
-        } catch (RuntimeException e) {
-            LOGGER.warn("[AutoClear] watching the room's mobs failed", e);
-        }
+        watchMobs(client, player);
         if (com.killer560.hub.util.ModScreens.blocksRoute(client) || Activities.isRunning("autoroutes")) {
             // A screen (chat, a chest) or an Auto Routes route: wait, holding nothing.
             releaseUse(client);
@@ -1904,6 +1904,11 @@ public final class AutoClearFeature {
         if (mobs.isEmpty()) {
             targetId = -1;
             targetName = "";
+            if ((deathsInRoom > 0 || layout.currentRoom() == room)
+                    && adoptStrays(client, layout, room, leftUndone.contains(roomName)) > 0) {
+                decideOnceMore(client, player);
+                return;
+            }
             String waitingOn = doomedIn(client, layout, room);
             if (waitingOn != null) {
                 // Every mob left here is one a bat is on its way to: its death (or the bat being late) is the signal -
@@ -1934,9 +1939,6 @@ public final class AutoClearFeature {
                     noMobTicks = 0;
                     return;
                 }
-                if (adoptStrays(client, layout, room) > 0) {
-                    return;   // targeted from the next tick (starredIn)
-                }
                 action = "looking for starred mobs";
                 if (deathsInRoom > 0) {
                     primedWaitTicks += primeTrip() ? 1 : 0;   // the room is most likely left by etherwarp once the wait ends
@@ -1952,28 +1954,39 @@ public final class AutoClearFeature {
                 if (known.isEmpty() && !roamDone) {
                     known = noReactionMobs(client, layout, room);
                 }
-                // A mob known to be in the room (lost from view, or skipped from where he stood) is gone for at once;
-                // with none known the room is looked at a while first, as before.
                 // A tile of the room never within sight this visit can hold mobs his client has not loaded: waiting shows
-                // nothing there, so the roam goes as soon as for a known mob (playtest-1127am: Quartz Knight and Mossy
-                // stood 43-47 ticks with the mobs 106-110 blocks off).
+                // nothing there (playtest-1127am: Quartz Knight and Mossy stood 43-47 ticks with the mobs 106-110 blocks off).
                 int[] roomTiles = layout.tiles(room);
                 boolean unseenTile = (roomSightMask & allTiles(roomTiles)) != allTiles(roomTiles);
-                boolean tagless = false;   // one in view without its tag is there now: no look waits for it
+                boolean mobKnown = false;
+                boolean tagDue = false;   // in view this near, its tag may only be late
+                boolean mobDue = lastDeathTick <= hereSince[0];   // nothing died since he came here: its mobs may still be on their way
                 for (Known k : known) {
-                    tagless |= k.lostId() == TAGLESS;
+                    double d2 = k.pos().distanceToSqr(player.position());
+                    mobKnown |= k.lostId() != SPAWN_SPOT;
+                    tagDue |= k.lostId() == TAGLESS && d2 < TAG_RANGE * TAG_RANGE;
+                    mobDue |= k.lostId() >= 0 && d2 < MOB_RANGE * MOB_RANGE;   // lost, and in sight from here if it still is there
                 }
-                int roamAfter = tagless ? ROAM_TAGLESS_AFTER_TICKS
-                        : !known.isEmpty() || unseenTile ? ROAM_KNOWN_AFTER_TICKS
+                // A known mob is gone for at once. A spot or tile that only may hold one waits for the map's clear after a
+                // death. With none of these the room is looked at a while first.
+                int roamAfter = tagDue ? ROAM_TAGLESS_AFTER_TICKS : mobKnown ? 0
+                        : !known.isEmpty() || unseenTile ? deathsInRoom > 0 ? ROAM_KNOWN_AFTER_TICKS : 0
                         : roamedAny ? ROAM_LOOK_TICKS : ROAM_AFTER_TICKS;
-                if (!roamDone && !doneWithoutMap && noMobTicks + 2 > roamAfter + lag) {
+                // Nowhere is worth a trip before the room's mobs exist: from here they are seen the tick they are made.
+                boolean mayRoam = !roamDone && !doneWithoutMap && (mobKnown || roomMade(layout, room));
+                if (mayRoam && noMobTicks + 2 > roamAfter + lag) {
                     // The roam's trip goes within two ticks: its sneak goes down now, heard by its first warp.
                     primedWaitTicks += primeTrip() ? 1 : 0;
                 }
-                // Not cleared and nothing in sight: walk the room before giving up on it (killer560, 2026-10-19).
-                if (!roamDone && !doneWithoutMap && noMobTicks > roamAfter + lag
-                        && roam(client, player, layout, room, known)) {
-                    return;
+                if (mayRoam && noMobTicks > roamAfter + lag && (mobKnown && !mobDue || allSent())) {
+                    if (known.isEmpty() && !unseenTile && adoptStrays(client, layout, room, true) > 0) {
+                        decideOnceMore(client, player);
+                        return;
+                    }
+                    // Not cleared and nothing in sight: walk the room before giving up on it (killer560, 2026-10-19).
+                    if (roam(client, player, layout, room, known)) {
+                        return;
+                    }
                 }
                 if (emptySince < 0) {
                     emptySince = ClearExecutor.clientTick();
@@ -2168,6 +2181,7 @@ public final class AutoClearFeature {
     private static final java.util.Map<String, long[]> pendingClears = new java.util.LinkedHashMap<>();
     /** Starred deaths seen this room (any cause: the target, a doomed one, a splash). */
     private static int deathsInRoom = 0;
+    private static long lastDeathTick = -1;
     /** The tick nothing of the room was first in sight (with a ServerLag mark), -1 while something is. */
     private static long emptySince = -1;
     private static long emptyLag = 0L;
@@ -2178,6 +2192,16 @@ public final class AutoClearFeature {
      * {@link #PENDING_CLEAR_TICKS}, so a mob never seen is gone back for. Emptied on a world change.
      */
     private static final java.util.Map<String, long[]> handedBack = new java.util.LinkedHashMap<>();
+
+    /** Rooms left at their last death that the map then never cleared: a mob standing next door may be the missing one. */
+    private static final Set<String> leftUndone = new HashSet<>();
+
+    /** Whether {@code room} was left at its last death and the map still has its time to clear it. */
+    static boolean awaitsClear(String room) {
+        long[] left = handedBack.getOrDefault(room, pendingClears.get(room));
+        return left != null && ClearExecutor.clientTick() - left[0]
+                <= PENDING_CLEAR_TICKS + com.killer560.hub.util.ServerLag.ticksSince(left[1]);
+    }
 
     /**
      * Rooms a handed-over clear ended at their last death that the map still does not show cleared
@@ -2198,6 +2222,7 @@ public final class AutoClearFeature {
                 it.remove();
             } else if (waited > PENDING_CLEAR_TICKS + com.killer560.hub.util.ServerLag.ticksSince(e.getValue()[1])) {
                 it.remove();
+                leftUndone.add(e.getKey());
                 out.add(e.getKey());
             }
         }
@@ -2260,7 +2285,7 @@ public final class AutoClearFeature {
      */
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
         boolean keyTaken = singleRoom != null && roomName != null && roomName.equals(keyTakenRoom);
-        if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
+        if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName) && !midasDead()
                 || princeHolds(client, layout, room)
                 || keyRoomHolds(singleRoom != null, KeyRooms.guardOf(layout, room) != null, keyTaken)) {
             return false;
@@ -2315,12 +2340,8 @@ public final class AutoClearFeature {
         if (singleRoom != null && !noReactionMobs(client, layout, room).isEmpty()) {
             return heldAtLastDeath("a mob that did not react gets one more cast first");   // a whole run comes back by itself
         }
-        if (!spotEmptySince.isEmpty()) {
-            // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way)
+        if (!spotsWaiting.isEmpty()) {
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
-        }
-        if (adoptStrays(client, layout, room) > 0) {
-            return heldAtLastDeath("a starred mob of the room stands in a neighbor");
         }
         if (!inSightNow) {
             sightSeenLeaves++;
@@ -2411,6 +2432,7 @@ public final class AutoClearFeature {
                 LOGGER.info("[AutoClear] {} is still not cleared on the map {} ticks after its last death - it goes back in"
                         + " the order", e.getKey(), ClearExecutor.clientTick() - e.getValue()[0]);
                 it.remove();
+                leftUndone.add(e.getKey());
                 continue;
             }
             out.add(e.getKey());
@@ -3973,21 +3995,27 @@ public final class AutoClearFeature {
     /** Gone from the client while alive and at least this far away: it left the entity view, it did not die. A death is
      *  seen first as the mob no longer alive (its death animation), on a tick this class looks at. */
     static final double LOST_MIN_DISTANCE = 20.0;
-    /** With a known mob to go to, the roam starts after this long with nothing in sight (instead of ROAM_AFTER_TICKS):
-     *  long enough for the server's entity packets after a landing, no longer. */
+    /** With only a spawn spot or a tile never in sight to go to after a death, the roam waits this long: the map clears a
+     *  finished room 2-9 ticks after its last death. */
     static final int ROAM_KNOWN_AFTER_TICKS = 5;
+    /** The server sends the mobs in range within 3 ticks of its own teleport packet, whatever the ping; one more to be sure. */
+    static final int SENT_TICKS = 4;
+    /** A mob this near him sideways is in his client's world, and one walks no faster than this a tick. */
+    static final double MOB_RANGE = 48.0, MOB_SPEED = 0.4;
+    /** A star tag is sent only this near (its mob from 48 blocks). */
+    static final double TAG_RANGE = 24.0;
     /** Trips to known mobs per room (each lost mob is gone for once, so this only bounds a room that keeps losing them). */
     static final int ROAM_KNOWN_MAX = 6;
     /** Within this of the block a known mob is reached from, and it is not in sight: it is not there any more. */
     private static final double KNOWN_THERE = 3.0;
 
     /**
-     * A starred mob as last seen: where, how far from him, whether it has since left the view alive ({@code lost}), the
-     * room it counts for ({@code room}, by name - the edge rule below can keep it there a little past the room's edge),
-     * its velocity in blocks a tick (smoothed over consecutive sightings, for the bat lead), the health its name tag
-     * read (-1 none), and the ClearExecutor tick it was seen.
+     * A starred mob as last seen: the entity itself, where, how far from him, whether it has since left the view alive
+     * ({@code lost}), the room it counts for ({@code room}, by name - the edge rule below can keep it there a little past
+     * the room's edge), its velocity in blocks a tick (smoothed over consecutive sightings, for the bat lead), the health
+     * its name tag read (-1 none), and the ClearExecutor tick it was seen.
      */
-    private record Seen(String name, Vec3 pos, double dist, boolean lost, String room, Vec3 vel, double health,
+    private record Seen(Entity mob, String name, Vec3 pos, double dist, boolean lost, String room, Vec3 vel, double health,
                         long tick) {
     }
 
@@ -4020,7 +4048,7 @@ public final class AutoClearFeature {
     private static final int TAGLESS = -3;
     /** Untagged mobs of this room already gone to (or stood by): not gone to again this visit. */
     private static final Set<Integer> taglessGone = new HashSet<>();
-    /** With an untagged mob known, the roam goes after this long with nothing in sight: it is there, loaded. */
+    /** With an untagged mob known within {@link #TAG_RANGE}, the roam goes after this long with nothing in sight. */
     static final int ROAM_TAGLESS_AFTER_TICKS = 2;
 
     /** How far (blocks, horizontally) {@code x, z} lies outside {@code room}'s tiles; 0 inside them. */
@@ -4057,7 +4085,15 @@ public final class AutoClearFeature {
         String home = homeRooms.get(mob.getId());
         if (home != null && !homeable(layout, AutoClearTargets.roomByName(layout, home))) {
             homeRooms.remove(mob.getId());
+            if (clearedMobRoom(layout, AutoClearTargets.roomByName(layout, home))) {
+                outlived.add(mob.getId());
+                if (!tombMobIds.contains(mob.getId())) {   // (a tomb's own mob may outlive a clear he earned)
+                    foughtRooms.remove(home);   // (an insta clear, whoever died in it before)
+                }
+            }
             home = null;
+        } else if (before == null && home == null && clearedMobRoom(layout, under) && !foughtRooms.contains(here)) {
+            outlived.add(mob.getId());
         }
         if (home == null && homeable(layout, under) && (before == null || before.lost() || before.room() == null
                 || !homeable(layout, AutoClearTargets.roomByName(layout, before.room())))) {
@@ -4081,15 +4117,28 @@ public final class AutoClearFeature {
         return here;
     }
 
-    /** Whether {@code mob} counts for {@code room}: under it, or kept there by the edge rule ({@link #mobRoom}). */
     /** Each starred mob's room by entity id: where it was first seen (mobRoom). For the run. */
     private static final java.util.Map<Integer, String> homeRooms = new java.util.HashMap<>();
+    /** Rooms cleared by kills (a starred mob was seen dying there before the clear): what still stands in one is another room's. */
+    private static final Set<String> foughtRooms = new HashSet<>();
+    /** Mobs whose own room the map cleared with them alive (an insta clear leaves them all standing): no neighbor's strays. */
+    private static final Set<Integer> outlived = new HashSet<>();
+    /** The run {@link #seenMobs} is of, the tick it was last kept up, and since when he has stood about here (+ lag mark). */
+    private static int watchedRun = Integer.MIN_VALUE;
+    private static long watchedTick = Long.MIN_VALUE / 2;
+    private static Vec3 watchedFrom = Vec3.ZERO;
+    private static final long[] hereSince = new long[2];
 
     /** A room a starred mob may be pinned to ({@link #mobRoom}): a mob room not yet cleared on the map. */
     private static boolean homeable(DungeonLayout layout, int room) {
         return room >= 0 && AutoClearTargets.isMobRoom(layout, room) && !AutoClearTargets.isClearedOnMap(layout, room);
     }
 
+    private static boolean clearedMobRoom(DungeonLayout layout, int room) {
+        return room >= 0 && AutoClearTargets.isMobRoom(layout, room) && AutoClearTargets.isClearedOnMap(layout, room);
+    }
+
+    /** Whether {@code mob} counts for {@code room}: under it, or kept there by the edge rule ({@link #mobRoom}). */
     private static boolean inRoom(DungeonLayout layout, int room, Entity mob) {
         if (tombOpen() && tombMobIds.contains(mob.getId())) {
             return princeFor.equals(layout.name(room));   // also out of a tomb beside a room already cleared
@@ -4106,24 +4155,68 @@ public final class AutoClearFeature {
                 && outsideRoom(layout, room, mob.getX(), mob.getZ()) <= EDGE_MARGIN;
     }
 
-    /** Every running tick (trips included, so a mob dying under a bat in flight is seen dying, not lost). */
-    private static void observeMobs(Minecraft client, LocalPlayer player) {
-        if (client.level == null) {
-            seenMobs.clear();
-            return;
-        }
-        DungeonLayout layout = DungeonLayout.capture();
+    /**
+     * Every running tick (waits and trips included, so a mob dying under a bat in flight is seen dying, not lost), and while
+     * Auto Secret runs.
+     */
+    private static void watchMobs(Minecraft client, LocalPlayer player) {
         long tick = ClearExecutor.clientTick();
+        int run = DungeonModel.resetGeneration();
+        boolean gap = tick - watchedTick > 2;
+        if (run != watchedRun) {
+            watchedRun = run;
+            homeRooms.clear();
+            foughtRooms.clear();
+            outlived.clear();
+            leftUndone.clear();
+            gap = true;
+        }
+        if (gap) {   // any of them may have died or walked off meanwhile
+            seenMobs.clear();
+            spotNearSince.clear();
+        }
+        watchedTick = tick;
+        Vec3 at = player.position();
+        if (gap || at.distanceToSqr(watchedFrom) > 4.0) {
+            hereSince[0] = tick;
+            hereSince[1] = com.killer560.hub.util.ServerLag.mark();
+        }
+        watchedFrom = at;
+        try {
+            observeMobs(client, player);
+            trackSpots(at);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[AutoClear] watching the room's mobs failed", e);
+        }
+    }
+
+    /** Whether the room's mobs exist by now (a look this long says so too, wherever he stood). */
+    private static boolean roomMade(DungeonLayout layout, int room) {
+        return deathsInRoom > 0 || noMobTicks > ROAM_AFTER_TICKS || KeyRooms.made(layout, room);
+    }
+
+    /** Whether everything in range of where he stands has had the time to reach his client. */
+    private static boolean allSent() {
+        return sentSince(hereSince);
+    }
+
+    private static boolean sentSince(long[] since) {
+        return ClearExecutor.clientTick() - since[0] >= SENT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(since[1]);
+    }
+
+    private static void observeMobs(Minecraft client, LocalPlayer player) {
+        DungeonLayout layout = DungeonLayout.capture();
+        long tick = watchedTick;
         java.util.Map<Integer, String> tags = new java.util.HashMap<>();
         Set<Integer> now = new HashSet<>();
-        for (Entity mob : starredAndPrince(client, tags)) {
+        for (Entity mob : running ? starredAndPrince(client, tags) : MobEspFeature.starredMobs(client, tags)) {
             Seen before = seenMobs.get(mob.getId());
             String room = mobRoom(layout, mob, before);
             if (room == null) {
                 continue;
             }
             now.add(mob.getId());
-            if (before != null && before.lost()) {
+            if (running && before != null && before.lost()) {
                 LOGGER.info(String.format(Locale.US, "[AutoClear] %s is in view again at %s, %.1f blocks away",
                         before.name(), mob.blockPosition().toShortString(), mob.distanceTo(player)));
             }
@@ -4138,37 +4231,47 @@ public final class AutoClearFeature {
             if (hp < 0 && before != null) {
                 hp = before.health();
             }
-            if (before != null && before.health() > 0 && hp >= 0 && hp < before.health() && batLogs.containsKey(mob.getId())) {
+            if (running && before != null && before.health() > 0 && hp >= 0 && hp < before.health()
+                    && batLogs.containsKey(mob.getId())) {
                 noteDrop(before.health() - hp);
             }
-            seenMobs.put(mob.getId(), new Seen(mob.getName().getString(), pos, mob.distanceTo(player), false, room, vel,
-                    hp, tick));
+            seenMobs.put(mob.getId(), new Seen(mob, mob.getName().getString(), pos, mob.distanceTo(player), false, room,
+                    vel, hp, tick));
         }
         for (var it = seenMobs.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
             Seen s = entry.getValue();
-            if (now.contains(entry.getKey()) || s.lost()) {
+            if (now.contains(entry.getKey())) {
                 continue;
             }
             Entity e = client.level.getEntity(entry.getKey());
-            if (e != null) {
-                if (!alive(e) || e.isRemoved()) {
-                    it.remove();   // dead
-                    mobDied(entry.getKey(), s);
-                    if (GhostMobs.noHitFrom(e) != null && noReaction.putIfAbsent(entry.getKey(), false) == null) {
-                        lookAgain.add(s.room());
-                    }
+            double off = player.position().distanceTo(s.pos());
+            // (killed and out of range in one tick: only the entity as it was still says that it died)
+            if (e != null ? !alive(e) || e.isRemoved() : !s.lost() && s.mob() instanceof LivingEntity m && m.isDeadOrDying()) {
+                it.remove();
+                mobDied(layout, entry.getKey(), s);
+                if (GhostMobs.noHitFrom(s.mob()) != null && noReaction.putIfAbsent(entry.getKey(), false) == null) {
+                    lookAgain.add(s.room());
                 }
-                continue;          // still there without its star tag: kept as last seen
-            }
-            if (s.dist() >= LOST_MIN_DISTANCE) {
-                entry.setValue(new Seen(s.name(), s.pos(), s.dist(), true, s.room(), Vec3.ZERO, s.health(), s.tick()));
-                LOGGER.info(String.format(Locale.US, "[AutoClear] %s of %s left the client's view alive at %s, %.1f blocks"
-                                + " away - its spot remembered", s.name(), s.room(),
-                        BlockPos.containing(s.pos()).toShortString(), s.dist()));
+            } else if (e != null) {   // too far off for its star tag; how far off it is tells a way out of view from a death
+                entry.setValue(new Seen(e, s.name(), e.position(), e.distanceTo(player), false, s.room(),
+                        s.lost() ? Vec3.ZERO : s.vel(), s.health(), tick));
+            } else if (s.lost()) {
+                if (off + (tick - s.tick()) * MOB_SPEED < MOB_RANGE && allSent()) {   // it cannot have walked out of range
+                    it.remove();
+                    LOGGER.info("[AutoClear] {} of {} is no longer at {}, {} blocks away - forgotten", s.name(), s.room(),
+                            BlockPos.containing(s.pos()).toShortString(), Math.round(off));
+                }
+            } else if (s.dist() >= LOST_MIN_DISTANCE || off > SPOT_LOADED) {   // (a warp out of its range: no death)
+                entry.setValue(new Seen(s.mob(), s.name(), s.pos(), s.dist(), true, s.room(), Vec3.ZERO, s.health(), s.tick()));
+                if (running) {
+                    LOGGER.info(String.format(Locale.US, "[AutoClear] %s of %s left the client's view alive at %s, %.1f blocks"
+                                    + " away - its spot remembered", s.name(), s.room(),
+                            BlockPos.containing(s.pos()).toShortString(), s.dist()));
+                }
             } else {
                 it.remove();       // gone this near: killed
-                mobDied(entry.getKey(), s);
+                mobDied(layout, entry.getKey(), s);
             }
         }
     }
@@ -4207,8 +4310,7 @@ public final class AutoClearFeature {
         // those are gone to after the short known-mob look, not after the 40-tick blind look and the quadrant spots.
         noteSpawnSpots(client, layout, room, List.of());
         for (Vec3 s : roomSpots) {
-            // (one in loaded range with nothing on it is being timed out below: not worth a trip, nor a hold)
-            if (!spotsSeen.contains(s) && !spotEmptySince.containsKey(s)) {
+            if (!spotsSeen.contains(s) && !spotsWaiting.contains(s)) {
                 out.add(new Known("spawn spot", s, SPAWN_SPOT, "no mob seen there yet", -1));
             }
         }
@@ -4251,16 +4353,18 @@ public final class AutoClearFeature {
      * within {@link #STRAY_DOOR_RANGE} of it, is made this room's (its home, {@link #mobRoom}) when nothing else can own
      * it - the neighbor is cleared on the map or no mob room (a puzzle, the Quiz), it has no home in another uncleared
      * room, and no other uncleared mob room's door into that neighbor is nearer it. An uncleared neighbor's mobs stay its
-     * own (never taken: the map would not credit this room for them). Reads only {@link #seenMobs}, no entity scan.
+     * own (never taken: the map would not credit this room for them). One that {@link #outlived} its own room's clear is
+     * taken only as the {@code last} resort: nothing else of the room is known, or it is {@link #leftUndone}. Reads only
+     * {@link #seenMobs}, no entity scan.
      * @return how many were taken
      */
-    private static int adoptStrays(Minecraft client, DungeonLayout layout, int room) {
+    private static int adoptStrays(Minecraft client, DungeonLayout layout, int room, boolean last) {
         List<double[]> doors = null;
         int taken = 0;
         for (var entry : seenMobs.entrySet()) {
             Seen s = entry.getValue();
             if (s.lost() || roomName.equals(s.room()) || doomed.containsKey(entry.getKey())
-                    || skippedMobs.contains(entry.getKey())) {
+                    || skippedMobs.contains(entry.getKey()) || !last && outlived.contains(entry.getKey())) {
                 continue;
             }
             Entity e = client.level.getEntity(entry.getKey());
@@ -4688,6 +4792,8 @@ public final class AutoClearFeature {
     private static List<BlockPos> midasLid = null;
     private static boolean midasSaidNone = false;
     private static boolean midasOpened = false;
+    /** {@link #deathsInRoom} when the altar opened: the next one is his. */
+    private static int midasDeathsBefore = 0;
     private static int midasBooms = 0;
     /** Etherwarp trips and ticks spent on the tomb or altar in hand: both capped, so no step can repeat with no progress. */
     private static int tombTicks = 0;
@@ -4756,6 +4862,11 @@ public final class AutoClearFeature {
         return tombBoom(client, player, "the King Midas altar", "the altar", "King Midas", AutoClearFeature::giveUpRoom);
     }
 
+    /** The room's one mob came out of its altar and died: nothing is left to wait for. */
+    private static boolean midasDead() {
+        return midasOpened && roomName.equals(midasFor) && deathsInRoom > midasDeathsBefore;
+    }
+
     /**
      * Whether the altar this room's step found has opened: the structure breaking is the signal, and from then on the
      * room is an ordinary mob room. Said once. Also asked while the spawned mob is already in sight (it can be the very
@@ -4770,6 +4881,7 @@ public final class AutoClearFeature {
             return false;
         }
         midasOpened = true;
+        midasDeathsBefore = deathsInRoom;
         LOGGER.info("[AutoClear] King Midas: altar opened ({} of {} lid slabs gone{}) - clearing the mob",
                 midasLid.size() - standing, midasLid.size(), midasBooms > 0 ? ", " + midasWait
                         + " tick(s) after Superboom " + midasBooms : ", not by Auto Clear");
@@ -6284,11 +6396,18 @@ public final class AutoClearFeature {
      * A mob seen dying (observeMobs): a death after exactly one of our bats, inside its flight, proves the bat's damage
      * (its tag health then); a doomed mob's death is counted here, since the target had already moved on from it.
      */
-    private static void mobDied(int id, Seen s) {
+    private static void mobDied(DungeonLayout layout, int id, Seen s) {
+        if (homeable(layout, AutoClearTargets.roomByName(layout, s.room()))) {
+            foughtRooms.add(s.room());
+        }
+        if (!running) {
+            return;
+        }
         RoomClock.death(s.room());
         boolean here = s.room() != null && s.room().equals(roomName);
         if (here) {
             deathsInRoom++;
+            lastDeathTick = watchedTick;
         }
         BatLog b = batLogs.remove(id);
         Flight f = doomed.remove(id);
@@ -7025,6 +7144,10 @@ public final class AutoClearFeature {
             if (!walkOutOfTrap(client, player, layout, room)) {
                 action = "waiting for a way out before the trip to " + roomName;
             }
+            return;
+        }
+        // A handed-over room is entered where the most of its spots are in reach, also when a route saw one of its mobs.
+        if (singleRoom != null && deathsInRoom == 0 && spawnTrip(client, player, layout, room)) {
             return;
         }
         // A mob of the room last seen somewhere (it left the view while he was elsewhere): go where it was, not to the
@@ -8190,7 +8313,7 @@ public final class AutoClearFeature {
         if (key == null ? spotsKey != null : !key.equals(spotsKey)) {
             spotsKey = key;
             spotsSeen.clear();
-            spotEmptySince.clear();
+            spotNearSince.clear();
             roomSpots = new java.util.ArrayList<>();
             List<AABB> boxes = key == null ? List.of() : com.killer560.hub.bloodrush.BloodRushData.worldBoxes(name,
                     new com.killer560.hub.autoroutes.RouteCoords.Frame(name, cr[0], cr[1], cr[2]));
@@ -8198,7 +8321,10 @@ public final class AutoClearFeature {
                 roomSpots.add(new Vec3((box.minX + box.maxX) / 2, box.minY, (box.minZ + box.maxZ) / 2));
             }
             resetRoomTargets(boxes);
+            trackSpots(client.player.position());
         }
+        spotsWaiting.clear();
+        boolean made = roomMade(layout, room);
         for (Vec3 s : roomSpots) {
             if (spotsSeen.contains(s)) {
                 continue;
@@ -8210,47 +8336,44 @@ public final class AutoClearFeature {
                 }
             }
             if (!spotsSeen.contains(s)) {
-                timeEmptySpot(client, s, name);
+                checkEmptySpot(client, s, name, made);
             }
         }
     }
 
-    /**
-     * A spawn spot this near him is in his client's entity range (mobs leave it alive at 45-55 blocks), so with no living
-     * mob within 3 blocks of it for {@link #SPOT_EMPTY_TICKS} its mob is elsewhere (seen) or dead: spent
-     * (tl1127-roam-looking: unspent spots in plain range held the leave at the last death in seven rooms and sent roams to
-     * empty spots in six rooms already done).
-     */
+    /** A spawn spot this near him is in his client's entity range (mobs leave it alive at 48 blocks). */
     static final double SPOT_LOADED = 40.0;
-    /** Longer than the server takes to send a room's mobs after a landing (3-6 ticks in the 11-27 session). */
-    static final int SPOT_EMPTY_TICKS = 8;
-    /** Unspent spots in loaded range with nothing on them: {first empty tick, last tick checked}. */
-    private static final java.util.Map<Vec3, long[]> spotEmptySince = new java.util.HashMap<>();
+    /** Since when (tick, lag mark) each spot of {@link #roomSpots} has been that near without a break. */
+    private static final java.util.Map<Vec3, long[]> spotNearSince = new java.util.HashMap<>();
+    /** Spots in range with nothing on them whose mob may still be on its way: worth no trip, but the room is not left yet. */
+    private static final Set<Vec3> spotsWaiting = new HashSet<>();
 
-    private static void timeEmptySpot(Minecraft client, Vec3 s, String room) {
-        LocalPlayer player = client.player;
-        if (player == null || client.level == null || player.position().distanceToSqr(s) > SPOT_LOADED * SPOT_LOADED) {
-            spotEmptySince.remove(s);
+    /** (One walked up to has been in the server's range since before it was this near.) */
+    private static void trackSpots(Vec3 at) {
+        for (Vec3 s : roomSpots) {
+            if (at.distanceToSqr(s) > SPOT_LOADED * SPOT_LOADED) {
+                spotNearSince.remove(s);
+            } else if (!spotNearSince.containsKey(s)) {
+                spotNearSince.put(s, hereSince.clone());
+            }
+        }
+    }
+
+    /** A spot in range with no living mob within 3 blocks: its mob is elsewhere (seen) or dead once it would have been sent. */
+    private static void checkEmptySpot(Minecraft client, Vec3 s, String room, boolean made) {
+        long[] near = spotNearSince.get(s);
+        if (near == null || !client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new AABB(s, s).inflate(3.0), e -> e != client.player && alive(e)
+                        && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand)).isEmpty()) {
             return;
         }
-        boolean occupied = !client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                new AABB(s, s).inflate(3.0), e -> e != player && alive(e)
-                        && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand)).isEmpty();
-        long now = ClearExecutor.clientTick();
-        long[] t = spotEmptySince.get(s);
-        if (occupied) {
-            spotEmptySince.remove(s);
-        } else if (t == null || now - t[1] > 2) {
-            spotEmptySince.put(s, new long[]{now, now});   // first empty look (or the first after a gap)
-        } else if (now - t[0] >= SPOT_EMPTY_TICKS) {
-            spotEmptySince.remove(s);
-            spotsSeen.add(s);
-            LOGGER.info(String.format(Locale.US, "[AutoClear] %s: spawn spot %s has had no mob on it for %d ticks %.1f"
-                    + " blocks from him - spent", room, BlockPos.containing(s).toShortString(), now - t[0],
-                    player.position().distanceTo(s)));
-        } else {
-            t[1] = now;
+        if (!made || !sentSince(near)) {
+            spotsWaiting.add(s);
+            return;
         }
+        spotsSeen.add(s);
+        LOGGER.info("[AutoClear] {}: spawn spot {} has been in range for {} ticks with no mob on it - spent", room,
+                BlockPos.containing(s).toShortString(), ClearExecutor.clientTick() - near[0]);
     }
 
     /**

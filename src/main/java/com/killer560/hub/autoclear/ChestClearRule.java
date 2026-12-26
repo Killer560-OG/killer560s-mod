@@ -272,8 +272,9 @@ public final class ChestClearRule {
         long lag = com.killer560.hub.util.ServerLag.ticksSince(e.lag);
         long since = ClearExecutor.clientTick() - e.tick;
         if (since >= RETURN_TICKS + lag) {
-            if (AutoClearTargets.isClearedOnMap(layout, room)) {
-                return;   // the map says it now: the rule has nothing left to decide
+            if (AutoClearTargets.isClearedOnMap(layout, room)
+                    || com.killer560.hub.modules.Modules.installed("autoclear") && AutoClearFeature.awaitsClear(name)) {
+                return;   // the map says it now, or has the time after the room's last death to say it
             }
             e.state = State.RETURNED;
             returnsDue.add(name);

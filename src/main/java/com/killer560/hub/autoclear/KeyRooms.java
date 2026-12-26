@@ -355,6 +355,39 @@ public final class KeyRooms {
                 && (room < 0 || !BlockInstaClear.mobBehind(client, layout, room));
     }
 
+    /**
+     * Whether {@code room}'s mobs exist by now, seen or not: someone has stood long enough in one of its tiles or in a tile
+     * next to one. The sim's mobs stand there from the start, except an armed key room's.
+     */
+    static boolean made(DungeonLayout layout, int room) {
+        if (!countsInSim && com.killer560.hub.dungeon.SimHooks.isActive()) {
+            return !Boolean.FALSE.equals(com.killer560.hub.dungeon.SimHooks.keyRoomMade(layout.name(room)));
+        }
+        if (!com.killer560.hub.modules.Modules.installed("instaclearwarning")) {
+            return true;
+        }
+        int g = DungeonLayout.GRID;
+        for (int t : layout.tiles(room)) {
+            int x = t % g, z = t / g;
+            if (stood(t) || x > 1 && stood(t - 2) || x < g - 2 && stood(t + 2) || z > 1 && stood(t - 2 * g)
+                    || z < g - 2 && stood(t + 2 * g)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean stood(int cell) {
+        return BlockInstaClear.stood(cell, MADE_TICKS + 1);   // (one tick for the packets)
+    }
+
+    /** For the testkit: {@link #made} by who stood where, in the sim too. */
+    private static volatile boolean countsInSim = false;
+
+    public static void testCountsInSim(boolean on) {
+        countsInSim = on;
+    }
+
     /** A room whose mobs can drop a key: not the Entrance, a puzzle, the Blood or Fairy room (an unknown one may). */
     public static boolean mayHoldKey(DungeonLayout layout, int room) {
         RoomEntry e = layout.entry(room);

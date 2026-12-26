@@ -11,8 +11,10 @@ Part of the sim docs: [SIM.md](SIM.md).
 - **Room clears, star tags and blast radii.** `SimScore.roomCleared()` once had no caller and `SimRoomState` only knew
   FAILED. `SimMobs` records each starred mob's spawn spot (`STARRED_AT`) and a CONFIRMED death (`STARRED_DEAD`: the entity
   is there and dead, or its section is entity-ticking and it is gone - missing is never killed); a room whose recorded
-  starred mobs are all dead is `SimRoomState.markCleared` (the map's white check) and counted. `LiveMapFeature.isRoomCleared`
-  reads it in the sim. Generated floors spawn no starred mobs of their own; tests place them (`SimMobs.spawnStarred`), and
+  starred mobs are all dead is `SimRoomState.markCleared` (the map's white check) and counted, 2 ticks after his client shows
+  the last death at the soonest: on Hypixel the clear comes 2-9 ticks after it, and a clear seen first made the room's own
+  dying mob look like one an insta clear leaves alive. `LiveMapFeature.isRoomCleared` reads it in the sim. Generated floors
+  spawn no starred mobs of their own; tests place them (`SimMobs.spawnStarred`), and
   `SimRoomState.clearRoom(name)` un-clears a room. A star tag is discarded on the confirmed death (Hypixel's goes with
   its mob). Wither Impact and the Guided Bat blast radius are both 6 (hypixelskyblock.minecraft.wiki; they were 5 and 3).
   The wiki gives no bat range; the sim's ~29.6 blocks is unmeasured on Hypixel. Testkit 131-sim-auto-clear (only when named).

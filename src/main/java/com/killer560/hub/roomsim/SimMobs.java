@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.network.chat.Component;
@@ -151,7 +152,7 @@ public final class SimMobs {
             List<SimCoop.Spot> guests = SimCoop.guestSpots();
             if (client.player != null) markEnteredRoomCleared(client.player.getX(), client.player.getZ());
             for (SimCoop.Spot g : guests) markEnteredRoomCleared(g.x(), g.z());
-            markClearedRooms();
+            markClearedRooms(client);
             if (client.player != null) countOtherRooms(client.player.getX(), client.player.getZ());
             for (SimCoop.Spot g : guests) countOtherRooms(g.x(), g.z());
         }
@@ -226,8 +227,11 @@ public final class SimMobs {
 
     private static void recordStarred(UUID id, double x, double y, double z) { STARRED_AT.put(id, new double[]{x, y, z}); }
 
+    /** Ticks his client shows a room's last death before the map clears the room (Hypixel's clear comes 2-9 ticks after it, never before). */
+    private static final int CLEAR_AFTER_DEATH = 2;
+
     /** Marks every room whose recorded starred mobs are all confirmed dead as cleared and scores it. Client thread. */
-    private static void markClearedRooms() {
+    private static void markClearedRooms(Minecraft client) {
         if (STARRED_AT.isEmpty()) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
         java.util.Map<String, Boolean> allDead = new java.util.HashMap<>();
@@ -239,6 +243,10 @@ public final class SimMobs {
             String name = layout.name(room);
             if (name == null || "Unknown".equals(name)) continue;
             boolean dead = STARRED_DEAD.contains(e.getKey());
+            if (dead && client.level.getEntity(e.getKey()) instanceof LivingEntity shown && shown.deathTime < CLEAR_AFTER_DEATH) {
+                dead = false;
+                roomClearTicks = 9;   // asked again next tick
+            }
             allDead.merge(name, dead, Boolean::logicalAnd);
             // The key drops where the room's last starred mob died, not at whichever mob the map iterates last.
             long order = DEATH_ORDER.getOrDefault(e.getKey(), 0L);

@@ -648,7 +648,7 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   puzzle, so it counted there and Leaves' `m=` stayed empty. Now `adoptStrays`: with none of the room's mobs in sight, a seen mob
   within 16 blocks of one of the room's open doors in a neighbor that is cleared on the map or no mob room, with no home in another
   uncleared room and no other uncleared mob room's door into that neighbor nearer it, is homed to the room; an uncleared
-  neighbor's own mobs are never taken. Door-side roam spots (4 inside each open door) come on top of the 4 quadrant spots, and the
+  neighbor's own mobs are never taken (nor, since starsearch-1223, those of a neighbor cleared with them alive). Door-side roam spots (4 inside each open door) come on top of the 4 quadrant spots, and the
   give-up line ends "a mob may have left the room". Testkit 1126-sim-ac-wandered (cleared / known / guard).
 - Back at the Quiz early (same runs, 5 of 12 countdowns with 68-111 ticks left, 2.4-4.1 s standing): every one was "none fits"
   - no secret route fitted there + route + back, and a cut-short mob clear needs `QUIZ_GAP_PART_MIN_LEFT` (100) ticks left. At
@@ -1119,8 +1119,8 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   (`compileGametestJava FROM-CACHE` with 459 of 622 classes: every run died in 30 s with ClassNotFoundException and no
   summary). Submit one at a time; the way out was a new testkit commit (a new cache key), not deleting the checkout.
 ## Where the 11-27 "looking" and "before the first action" ticks went (tl1127-roam-looking, his 11-27 session)
-- A starred mob still loaded on his client but with no star tag it can read (Hypixel drops tag stands nearer than the mobs: a Redstone Warrior zombie 28 blocks off) stayed in `seenMobs` as not lost, so `knownMobs` left it out and the room looked 40 ticks before a blind roam (Redstone Warrior 41, Mage 43/56, Atlas, Ritual, Withermancer, Layers). It is now a known mob at its current position (`TAGLESS`), gone to after 2 ticks, once a visit. Testkit 1127-sim-ac-tagless.
-- A Blood Rush spawn spot was spent only by a seen mob within 3 blocks or by standing by it, so empty spots in plain entity range held the leave at the last death ("a mob of the room is still known", 7 rooms) and drew roams in rooms already done (6). A spot within 40 blocks with no living mob within 3 for 8 ticks is now spent (`timeEmptySpot`); while timed it is not a roam target and holds the leave only until then. Testkit 1127-sim-ac-spotspent.
+- A starred mob still loaded on his client but with no star tag it can read (Hypixel drops tag stands nearer than the mobs: a Redstone Warrior zombie 28 blocks off) stayed in `seenMobs` as not lost, so `knownMobs` left it out and the room looked 40 ticks before a blind roam (Redstone Warrior 41, Mage 43/56, Atlas, Ritual, Withermancer, Layers). It is now a known mob at its current position (`TAGLESS`), gone to at once, or after 2 ticks when it stands within 24 blocks (its tag may only be late), once a visit. Testkit 1127-sim-ac-tagless.
+- A Blood Rush spawn spot was spent only by a seen mob within 3 blocks or by standing by it, so empty spots in plain entity range held the leave at the last death ("a mob of the room is still known", 7 rooms) and drew roams in rooms already done (6). A spot within 40 blocks with no living mob within 3 is now spent (`checkEmptySpot`) once the room's mobs are made and it has been in range for `SENT_TICKS`, counted from before the look; until then it is not a roam target and holds the leave. Testkit 1127-sim-ac-spotspent.
 - The rest of the ledger's "before the first action" ticks were not Auto Clear's: Auto Secret's last-secret waits labeled AUTO_CLEAR (~46), way-out search holds (~75), the Entrance gate (~54, forced), the server not having sent a room's mobs after the landing (~40, forced), and 21 one-tick rows that are only Auto Clear ticking at START and Auto Secret at END of the client tick.
 ## The 11-29 ledger: where 16 Autopilot runs spent 29,691 ticks (ac-ledger-1129)
 - Read a run from the logger's per-tick records (`~/.killer560smod/logger/acruns/ac-*.log`, one T line a tick with the Auto Secret phase, Auto Clear state, route step and his position), not from the game log: `killer560s-mod-logs/acledger1129/tickbudget.py` and `analysis2.py` bucket every tick, list every stand of 5+ ticks with its game-log line, and split route steps, puzzle visits and map trips. Measured shares: route steps waiting to confirm 24.9% (1,677 steps, mean 4.31 ticks), puzzles 21.1%, travel between actions 11.6%, doors 4.6%.
@@ -1282,6 +1282,35 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - A handed-over key room whose own key was picked up must hand back at once: the key drops at its last starred death, so a remembered mob or spawn spot of it is stale (flake1020-1208; 6eaa588389 exempted only the spawn-spot hold and 1020-sim-ac-keyroom handover-far still waited 8-36 ticks on "a mob of the room is still known").
 - A key pickup belongs to the room he stood in when its chat line came (`DungeonKeys.ownPickupAt`), not to the room he is in when `decide()` next runs: nothing is decided on a trip, so the last room's key, coming with the trip to the next room under way, was taken for that room's own and the room left with all its mobs. Not judged by deaths: on Hypixel a room is rightly left with 0 counted deaths, its last mob dying in the tick the key is picked up (8 of his 167 pickups).
 - `KeyRooms` counts a room entered only while he STANDS in it: a map trip that hops through an unentered key room in the air is not an entry (the sim, like Hypixel, insta clears it on the next teleport in), and counting it let Auto Clear etherwarp in and lose the key (1020-sim-ac-keyroom "nothing ran").
+## Looking for starred mobs where there are none (starsearch-1223, his 19 runs of 12-23)
+- 401 "looking" ticks in 120 looks: 52 after a landing (213 ticks), 59 after a death (164), 9 others (24). The list and the
+  scripts that made it: C:/kmtest/jars/starsearch-1223 (`ctx.py` the list, `made.py` and `burst.py` when mobs are made, `range.py`
+  how far they are sent, `adopt.py` the false strays, `roams.py` every roam and what it found).
+- When mobs come, from the packets: Hypixel makes a room's mobs at a check every 10 server ticks once a player stands in one of its
+  tiles or a tile next to one (175 of 190 rooms), all in one burst 0-570 ms after the landing. Their entity ids are newer than
+  anything sent before it, so before the burst there is nothing to hit or to see from anywhere. A mob that exists is sent at most
+  3 ticks after his teleport packet (median 35-40 ms, p99 150 ms), within 48 blocks; the star tag of one that already stood there
+  only within about 24. Both are counted from the server's own packet, so his ping adds nothing.
+- So: no roam to a spot or an unseen tile before the room is made (`KeyRooms.made`, `BlockInstaClear.stood`): 11 roams left 1-6
+  ticks before the mobs came. Once made, a mob known out of sight is gone to with no look (20 looks, 56 ticks; within 4 ticks of a
+  landing only once a mob has died there, and not while a lost one may still come into sight from there), and an empty spot
+  is spent at once when it has been in range long enough (11 holds, 40 ticks: the old 8-tick count began only at the look).
+- The largest cause, about 200 ticks: `adoptStrays` took the living mobs of a neighbor that was insta cleared (cleared on the map
+  with every mob alive) as this room's own, 36 times, 2 of them right. A mob whose own room was cleared with it alive, or first
+  seen standing in a cleared mob room nobody fought in (`foughtRooms`), is `outlived`: it is taken only when nothing else of the
+  room is known, or on the visit after the map did not clear the room (`leftUndone`).
+- King Midas is left at his own death (17 ticks), a stray is taken in the tick of the last death instead of the next one, and the
+  chest rule's come-back never falls inside the wait for the map after a last death (`awaitsClear`: two rooms were handed back
+  2-5 ticks before their checkmark).
+- `seenMobs` is kept over hand-overs and kept up while a secret route runs (every other tick), so a mob passed on the route is known
+  when its room is handed over. A gap of more than 2 ticks forgets them all: any of them may have died meanwhile.
+- No leave at a last death in these runs was wrong, so the holds that stay are the proven ones only: a known mob, a spot not yet
+  judged, a tile never in sight, a key room, the prince.
+- Gone from the client is not dead: `observeMobs` took a mob last seen with its tag within 20 blocks for killed, also when his own
+  warp had put it out of range, and left the room with it alive. The death event goes out in the tick of the kill, before any
+  removal, so the entity as it was last says which it is; over 40 blocks off with no death it is remembered and gone back to.
+- Testkit 1223-sim-ac-outlived, 1223-sim-ac-unmade, 1223-sim-ac-watch, 1223-sim-ac-warpedoff, 1020-sim-chestclear,
+  1127-sim-ac-spotspent, 1127-sim-ac-tagless, 131-sim-midas-1020, 1206-sim-ac-stray-neighbor, 1223-hx-roam-same-*.
 
 ## A Wither Impact in place waits for the answer to the one before (mana-nohit-1223, his 12-23 F7 runs)
 
