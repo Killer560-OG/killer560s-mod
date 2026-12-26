@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Auto Clear, Auto Secret and Dungeon Autopilot leave a room from the air: after the last Creeper Beams hit the first etherwarp out goes right away whatever comes next, and a warp trip no longer waits for you to land.",
-     "Dungeons Autopilot at Solo 300 plans the room order with your mana: work that needs none goes first when the bar is low, a sure puzzle close by and the trap are done on the way instead of last, and a wait at the Quiz or Tic Tac Toe goes to whatever nearby room saves the most time, short puzzles included. The secrets of a room it has just cleared are taken before it leaves unless that is really slower, and Auto Clear no longer leaves a room it has just begun when the last room's key is picked up on the way in."
+     "Dungeons Autopilot at Solo 300 plans the room order with your mana: work that needs none goes first when the bar is low, a sure puzzle close by and the trap are done on the way instead of last, and a wait at the Quiz or Tic Tac Toe goes to whatever nearby room saves the most time, short puzzles included. The secrets of a room it has just cleared are taken before it leaves unless that is really slower, and Auto Clear no longer leaves a room it has just begun when the last room's key is picked up on the way in.",
+     "Auto Routes keeps sneak down through a secret wait that Secret Aura's click meets, so the next warp no longer waits for the sneak again. An automatic block click made while your inventory click is still waiting to go out now waits for it, so it never reaches the server after you have turned away."
     ]
    }
   ]

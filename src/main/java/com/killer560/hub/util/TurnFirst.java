@@ -183,7 +183,7 @@ public final class TurnFirst {
     private int gaveWay;
     /** A no-look click is being held for GrimAC RotationPlace's buffer (logged once per hold). */
     private boolean placeHeld;
-    /** This ask (not an earlier one) held a no-look click and moved no look. */
+    /** This ask (not an earlier one) held its click back with nothing sent. */
     private boolean heldNow;
 
     public TurnFirst() { this(() -> { }); }
@@ -312,7 +312,7 @@ public final class TurnFirst {
 
     public boolean isTurned() { return turned; }
 
-    /** The last ask held a no-look click (GrimAC's place buffer is up) and moved no look: nothing went out for it. */
+    /** The last ask held its click back (GrimAC's place buffer is up, or his menu packets go first): nothing went out for it. */
     public boolean clickHeld() { return heldNow; }
 
     /** The turned-for action will not go out (its target left reach): the next {@link #tick} gives the body back. */
@@ -389,9 +389,27 @@ public final class TurnFirst {
                 box.getCenter().x, box.getCenter().y, box.getCenter().z));
     }
 
+    /**
+     * {@link #lookReady}, but not while Inventory Walk would queue the click behind his held menu packets: it would reach
+     * the server ticks later, after the body has been given back (GrimAC RotationPlace). The turn is kept for it.
+     */
     private boolean settle(LocalPlayer player, boolean hits, Vec3 aimPoint, java.util.function.BiPredicate<Vec3, Vec3> ray,
                            java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target,
                            double reach, String what) {
+        boolean ready = lookReady(player, hits, aimPoint, ray, keysRay, target, reach, what);
+        if (!ready || aheadEye != null || !AutoHooks.usesWait.getAsBoolean()) {
+            return ready;
+        }
+        LOGGER.info("[TurnFirst] click on {} held: his menu packets go first", what);
+        pending = turned;
+        pendingAge = 0;
+        heldNow = true;
+        return false;
+    }
+
+    private boolean lookReady(LocalPlayer player, boolean hits, Vec3 aimPoint, java.util.function.BiPredicate<Vec3, Vec3> ray,
+                              java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target,
+                              double reach, String what) {
         heldNow = false;
         if (hits && aheadEye != null) {
             return true;

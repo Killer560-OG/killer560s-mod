@@ -316,20 +316,6 @@ public final class InventoryWalkFeature {
         boolean isClick = packet instanceof ServerboundContainerClickPacket;
         boolean isClose = packet instanceof ServerboundContainerClosePacket;
         boolean isButton = packet instanceof ServerboundContainerButtonClickPacket;
-        if (!heldClicks.isEmpty() && (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
-                || packet instanceof ServerboundInteractPacket)) {
-            // A use can open a new menu: a close still held must not reach the server after it (it would close that one).
-            // While he still moves the held clicks cannot go (MultiActionsC), so the use waits behind them.
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.isSameThread() && mc.player != null && !readyToSend(mc.player)) {
-                heldClicks.addLast(packet);
-                return true;
-            }
-            if (mc.isSameThread()) {
-                flushClicks(mc, "a use is going out");
-            }
-            return false;
-        }
         if (!isClick && !isClose && !isButton) {
             return false;
         }
@@ -598,6 +584,12 @@ public final class InventoryWalkFeature {
 
     private static boolean moving(Input in) {
         return in != null && (in.forward() || in.backward() || in.left() || in.right() || in.jump() || in.shift());
+    }
+
+    /** A use or interact sent now would wait behind the held clicks and reach the server under a later look. */
+    public static boolean usesWait() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return !heldClicks.isEmpty() && player != null && !readyToSend(player);
     }
 
     /** {@code mixin/InventoryWalkInputMixin}: this tick's input is all keys up while a click or close is held. */

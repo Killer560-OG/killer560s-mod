@@ -95,6 +95,8 @@ public final class AutoHooks {
     public static BooleanSupplier cheatsDisabled = () -> false;
     /** The last input and sprint state that left the connection hold no movement. */
     public static BooleanSupplier serverStill = () -> true;
+    /** Inventory Walk: a use or interact sent now would be held behind his menu packets. */
+    public static BooleanSupplier usesWait = () -> false;
     public static Blink blink = new Blink() {
     };
     /** Null without an etherwarp engine: no look is re-aimed. */

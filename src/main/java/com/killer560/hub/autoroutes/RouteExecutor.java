@@ -3149,7 +3149,10 @@ public final class RouteExecutor {
             // No sneak while it waits: he is collecting the secrets it waits for, and a sneaking right click with an
             // item in hand USES the item instead of opening the chest - with the etherwarp item the route just held,
             // that is a warp out of the room (found 2026-10-05, 96-ar-path). The sneak comes back with the action.
-            wantSneak = false;
+            // Except for an aura click the block takes crouched: standing him up for it costs the warp behind it a tick.
+            // Bounded, so a click that has not gone by then is made standing.
+            wantSneak = forceSneak && actionAge <= AWAIT_CROUCH_TICKS && warpsFirst(node) && awaitsSecretClick()
+                    && com.killer560.hub.cheatutils.SecretAuraFeature.keepsCrouch(client);
             // The node's own action (etherwarp, use, boom, ...) doesn't start until this clears - see
             // tickAwait, which is this gate for any node now that AWAIT isn't its own type any more. Once it
             // clears, the action starts in this same tick.
@@ -3566,10 +3569,18 @@ public final class RouteExecutor {
     private static boolean sneakAheadOfMetAwait() {
         RouteNode n = activeNode;
         return n != null && n.awaitEnabled && !awaitPhaseDone && n.awaitCondition != RouteNode.AwaitCondition.DELAY
-                && (n.type == RouteNode.Type.ETHERWARP || n.type == RouteNode.Type.PATH && !n.pathHops.isEmpty())
+                && warpsFirst(n)
                 && "use_item_on".equals(com.killer560.hub.util.HotbarSelect.orderConflict())
                 && AwaitEvents.secrets() + awaitRemembered.size() >= Math.max(1, n.awaitAmount);
     }
+
+    /** The node's action starts with an etherwarp. */
+    private static boolean warpsFirst(RouteNode n) {
+        return n.type == RouteNode.Type.ETHERWARP || n.type == RouteNode.Type.PATH && !n.pathHops.isEmpty();
+    }
+
+    /** Ticks into an await that the sneak is kept for an aura click. */
+    private static final int AWAIT_CROUCH_TICKS = 6;
 
     private static void tickAwait(Minecraft client, LocalPlayer player, RouteNode node) {
         boolean delay = node.awaitCondition == RouteNode.AwaitCondition.DELAY;

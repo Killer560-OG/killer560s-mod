@@ -251,10 +251,12 @@ public final class SecretAuraFeature {
     /**
      * {@link #turnAhead} with the landing warp's sneak still the last input sent: this tick's input lets it up (nothing of
      * ours holds it under a click that is due), so the next tick's click is an unsneaked one from the standing eye. False
-     * with his own sneak key down.
+     * with his own sneak key down, or when a route's await keeps the sneak for this click.
      */
     private static boolean sneakEnds(Minecraft client) {
-        return lookOnly && client.player.isShiftKeyDown() && !client.options.keyShift.isDown();
+        return lookOnly && client.player.isShiftKeyDown() && !client.options.keyShift.isDown()
+                && !(com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
     }
 
     static void tick(Minecraft client) {
@@ -897,15 +899,35 @@ public final class SecretAuraFeature {
 
     /** The sneak he has now is our own automation's and the item in hand lets the click through it. */
     private static boolean crouchClicks(Minecraft client) {
-        var held = client.player.getMainHandItem();
-        String id = com.killer560.hub.util.ItemNbt.skyblockId(held);
-        return (held.isEmpty() || id != null && CROUCH_ITEMS.contains(id))
+        return (crouchItem(client) || swapsForClick(client))
                 && (com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
                 || com.killer560.hub.modules.Modules.installed("autoroutes")
                 && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
     }
 
-    private enum Taking { ANY, DUE }
+    /** A route's await click leaves the safe slot (a tool or an empty hand), so what he holds now does not matter. */
+    private static boolean swapsForClick(Minecraft client) {
+        return com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick() && safeClickSlot(client.player) >= 0
+                && !com.killer560.hub.util.HotbarSelect.swapWouldFlag();
+    }
+
+    private static boolean crouchItem(Minecraft client) {
+        var held = client.player.getMainHandItem();
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(held);
+        return held.isEmpty() || id != null && CROUCH_ITEMS.contains(id);
+    }
+
+    /**
+     * For a route's await: the sneak the server already has can stay down, because a secret not clicked yet is in reach of
+     * the crouched eye and the block takes a crouched click with the held item. A re-try is made standing.
+     */
+    public static boolean keepsCrouch(Minecraft client) {
+        return client.player.getLastSentInput().shift() && (crouchItem(client) || swapsForClick(client))
+                && scanTaking(client, Taking.FIRST, false, false) != null;
+    }
+
+    private enum Taking { ANY, DUE, FIRST }
 
     /** How long before a re-try {@link #clickDue} counts it as coming: two ticks for the sneak to be let up first. */
     private static final long RETRY_SOON_MS = 150;
@@ -951,6 +973,9 @@ public final class SecretAuraFeature {
             }
             long key = pos.asLong();
             Attempt a = attempts.get(key);
+            if (mode == Taking.FIRST && a != null) {
+                continue;
+            }
             if (a != null && a.count() >= MAX_ATTEMPTS && now - a.lastMs() >= RETRY_AFTER_MS) {
                 continue;   // given up on (updateDone marks it so on its next tick)
             }
