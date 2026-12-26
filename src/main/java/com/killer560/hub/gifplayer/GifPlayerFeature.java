@@ -245,7 +245,7 @@ public final class GifPlayerFeature {
         entry.displayHeight = Math.max(1, (int) Math.round(decoded.height() * scale));
 
         NativeImage image = new NativeImage(decoded.width(), decoded.height(), false);
-        GifTextureUtil.writeFrame(image, decoded.frames().get(0).argb());
+        GifTextureUtil.writeFrame(image, decoded.frames().get(0).pixels());
         // DynamicTexture's own (Supplier, NativeImage) constructor already creates the GPU texture
         // and calls upload() internally - no need to upload again here.
         entry.texture = new DynamicTexture(() -> "killer560smod gif player: " + name, image);
@@ -398,7 +398,7 @@ public final class GifPlayerFeature {
         }
         entry.frameIndex = index;
         // Writing and uploading every skipped frame in turn would cost up to a full loop's worth after closing a chest.
-        GifTextureUtil.writeFrame(entry.texture.getPixels(), frames.get(index).argb());
+        GifTextureUtil.writeFrame(entry.texture.getPixels(), frames.get(index).pixels());
         entry.texture.upload();
     }
 

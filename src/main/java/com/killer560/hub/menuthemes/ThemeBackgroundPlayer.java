@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 
 import javax.imageio.ImageIO;
@@ -181,7 +180,7 @@ public final class ThemeBackgroundPlayer {
         int[] delays = new int[frames.length];
         long total = 0;
         for (int i = 0; i < frames.length; i++) {
-            frames[i] = toTexture(gif.frames().get(i).argb(), w, h);
+            frames[i] = gif.frames().get(i).pixels();
             delays[i] = gif.frames().get(i).delayMs();
             total += delays[i];
         }
@@ -228,7 +227,7 @@ public final class ThemeBackgroundPlayer {
         } else if (l.width != w || l.height != h) {
             throw new IOException("frame " + file.getFileName() + " is " + w + "x" + h + ", not " + l.width + "x" + l.height);
         }
-        return toTexture(img.getRGB(0, 0, w, h, null, 0, w), w, h);
+        return GifTextureUtil.toTexture(img.getRGB(0, 0, w, h, null, 0, w), w, h);
     }
 
     /** Asks the decode thread for the frame after {@code want} (or {@code want} itself, if it is not ready). One at a time. */
@@ -251,31 +250,17 @@ public final class ThemeBackgroundPlayer {
         });
     }
 
-    /** ARGB rows top-down into the texture's ABGR, rows bottom-up: exactly what {@link GifTextureUtil#writeFrame} writes. */
-    static int[] toTexture(int[] argb, int w, int h) {
-        int[] out = new int[w * h];
-        for (int y = 0; y < h; y++) {
-            int src = y * w;
-            int dst = (h - 1 - y) * w;
-            for (int x = 0; x < w; x++) {
-                int px = argb[src + x];
-                out[dst + x] = (px & 0xFF00FF00) | ((px & 0xFF) << 16) | ((px >>> 16) & 0xFF);
-            }
-        }
-        return out;
-    }
-
     /** Render thread: one bulk copy into the texture's pixels and one upload. */
     private static void upload(Loaded l, int[] px) {
         if (l.texture == null) {
             NativeImage image = new NativeImage(l.width, l.height, false);
-            MemoryUtil.memIntBuffer(image.getPointer(), px.length).put(px);
+            GifTextureUtil.writeFrame(image, px);
             l.texture = new DynamicTexture(() -> "killer560smod theme background " + l.id, image); // uploads it
             Minecraft.getInstance().getTextureManager().register(l.textureId, l.texture);
         } else {
             NativeImage image = l.texture.getPixels();
             if (image == null || image.getWidth() * image.getHeight() != px.length) return;
-            MemoryUtil.memIntBuffer(image.getPointer(), px.length).put(px);
+            GifTextureUtil.writeFrame(image, px);
             l.texture.upload();
         }
         uploads++;

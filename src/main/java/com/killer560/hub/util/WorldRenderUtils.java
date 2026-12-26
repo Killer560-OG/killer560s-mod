@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.AABB;
@@ -13,6 +14,19 @@ import com.killer560.hub.compat.McRender;
 
 /** World-space (3D) box, line, cylinder and sphere rendering for highlights. */
 public final class WorldRenderUtils {
+
+    /** How far a shape is grown before the {@link #cullFrustum} test, in blocks: more than the 4 px a thickest line sticks out, at any room distance. */
+    public static final double CULL_MARGIN = 1.0;
+
+    /** The frustum vanilla culled this frame's entities and chunks with (world coordinates), or null. */
+    public static Frustum cullFrustum(LevelRenderContext ctx) {
+        try {
+            var state = ctx.levelState();
+            return state == null || state.cameraRenderState == null ? null : state.cameraRenderState.cullFrustum;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 
     /** False for a removed or dying (health 0, death animation) entity: its outline must not be drawn, it flashes one frame at the corpse. */
     public static boolean boxable(net.minecraft.world.entity.Entity e) {

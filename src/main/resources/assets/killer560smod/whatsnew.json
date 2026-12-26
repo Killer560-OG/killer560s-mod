@@ -65,7 +65,9 @@
      "Favorite pets in the Pets menu: the Pet Wheel shows their name and level, the price tooltip prices them at their level and Wiki Lookup opens the right page",
      "Leap Counter: a teammate who leapt to you and then died no longer counts, so the all leaped alert waits for everyone still alive",
      "Interactive Map: Double-Press Secrets works with Retarget Mid-Path off instead of saying a path is already running",
-     "Auto Secret: Skip Unneeded Secrets works again in a run started after an Auto Clear run"
+     "Auto Secret: Skip Unneeded Secrets works again in a run started after an Auto Clear run",
+     "Dungeon sim: PUZZLE SOLVED! is said only for Tic Tac Toe and Three Weirdos, as on the server.",
+     "Shorter freezes: saved inventory layouts are read after start-up instead of at the first menu search, route and breaker block boxes that are out of view are no longer built, and a GIF frame goes to its texture in one copy."
     ]
    }
   ]

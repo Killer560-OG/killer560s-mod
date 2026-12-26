@@ -28,8 +28,6 @@ public final class AutoRoutesRenderer {
     private static final float PATH_ALPHA = 0.35f;
     /** AP3's label stacking: each later node of a tile's stack ({@link RouteNode#sameTile}) lifts its label this much. */
     private static final double STACK_STEP = 0.3;
-    /** How far a node's drawing is grown before the frustum test, in blocks: more than the 4 px a thickest line sticks out, at any room distance. */
-    private static final double CULL_MARGIN = 1.0;
     /** The largest label scale {@link #renderLabel} uses (0.025 x 8), for the label's cull box. */
     private static final double MAX_LABEL_SCALE = 0.2;
 
@@ -58,7 +56,7 @@ public final class AutoRoutesRenderer {
         int activeArgb = cfg.getActiveColorArgb();
         m.updatePalette(activeNode, activeArgb);
 
-        Frustum frustum = cullFrustum(ctx);
+        Frustum frustum = WorldRenderUtils.cullFrustum(ctx);
         int n = m.count;
         int drawn = 0;
         for (int i = 0; i < n; i++) {
@@ -143,15 +141,6 @@ public final class AutoRoutesRenderer {
         }
     }
 
-    /** The frustum vanilla culled this frame's entities and chunks with (world coordinates), or null. */
-    private static Frustum cullFrustum(LevelRenderContext ctx) {
-        try {
-            var state = ctx.levelState();
-            return state == null || state.cameraRenderState == null ? null : state.cameraRenderState.cullFrustum;
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
 
     /** Render thread only. */
     private static Mesh mesh;
@@ -453,7 +442,7 @@ public final class AutoRoutesRenderer {
                 m.lineEnd[i] = segSlot.size;
                 m.fillEnd[i] = fillSlot.size;
                 m.bounds[i] = bounds(seg, m.lineStart[i], m.lineEnd[i], fill, m.fillStart[i], m.fillEnd[i], real)
-                        .inflate(CULL_MARGIN);
+                        .inflate(WorldRenderUtils.CULL_MARGIN);
 
                 // AP3's numbering: 1-based position in the room's own list (what /ar list prints and /ar delete takes). Shown while Show Node
                 // Numbers is on, or in edit mode; node.modifierTag() appends the same tag /ar list shows.
@@ -464,7 +453,7 @@ public final class AutoRoutesRenderer {
                 // the lowest label fires first.
                 double lift = stackIndex(route, node) * STACK_STEP;
                 m.labelY[i] = real.y + height + 0.35 + lift;
-                double half = Math.max(McRender.textWidth(font, text), font.lineHeight) * MAX_LABEL_SCALE + CULL_MARGIN;
+                double half = Math.max(McRender.textWidth(font, text), font.lineHeight) * MAX_LABEL_SCALE + WorldRenderUtils.CULL_MARGIN;
                 m.labelBounds[i] = new AABB(real.x - half, m.labelY[i] - half, real.z - half,
                         real.x + half, m.labelY[i] + half, real.z + half);
             }
@@ -900,6 +889,8 @@ public final class AutoRoutesRenderer {
     private static int breakerKeyShift;
     private static BlockPos[] breakerReal = new BlockPos[0];
     private static AABB[] breakerBoxes = new AABB[0];
+    /** Each of {@link #breakerBoxes} grown for the frustum test. */
+    private static AABB[] breakerCull = new AABB[0];
     /** Reused per frame where the draw runs inside the call (26.1.2); fresh per frame where it runs later (26.2). */
     private static AABB[] breakerScratchBoxes = new AABB[0];
     private static float[] breakerScratchRgba = new float[0];
@@ -942,7 +933,11 @@ public final class AutoRoutesRenderer {
         int count = 0;
         BlockPos[] precise = com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraPrecise()
                 ? new BlockPos[total] : null;
+        Frustum view = WorldRenderUtils.cullFrustum(ctx);
         for (int j = 0; j < total; j++) {
+            if (view != null && !view.isVisible(breakerCull[j])) {
+                continue;
+            }
             BlockPos real = breakerReal[j];
             if (waypoint) {
                 double dx = real.getX() + 0.5 - cam.x;
@@ -998,6 +993,7 @@ public final class AutoRoutesRenderer {
         long[] key = new long[total];
         BlockPos[] real = new BlockPos[total];
         AABB[] boxes = new AABB[total];
+        AABB[] cull = new AABB[total];
         int j = 0;
         for (RouteNode node : route.nodes()) {
             if (node.type != RouteNode.Type.DUNGEON_BREAKER) {
@@ -1008,12 +1004,14 @@ public final class AutoRoutesRenderer {
                 key[j] = rel.asLong();
                 real[j] = r;
                 boxes[j] = new AABB(r.getX(), r.getY(), r.getZ(), r.getX() + 1, r.getY() + 1, r.getZ() + 1);
+                cull[j] = boxes[j].inflate(WorldRenderUtils.CULL_MARGIN);
                 j++;
             }
         }
         breakerKey = key;
         breakerReal = real;
         breakerBoxes = boxes;
+        breakerCull = cull;
         breakerKeyFrame = frame;
         breakerKeyShift = shift;
     }

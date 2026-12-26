@@ -67,9 +67,9 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   that leaves its room as its last step (Auto Teleport Maze's end pad sends him out and the leave-reset never did: 2 s in
   the rerun, 64 s on one floor of acplan-1020, cause of the extra length not found). On Hypixel PUZZLE_WAIT (and Autopilot's
   `puzzleFinished`) also read the map or the tab list, a refresh behind; Hypixel's `PUZZLE SOLVED! <name> ... ! Good job!`
-  line, anchored with a real name group, counts the tick it arrives (`AutoPuzzleActivity.solvedByHim`), and the sim sends it
-  (`roomsim/SimPuzzleSolvedLine`; only Tic Tac Toe's wording, "tied Tic Tac Toe", is from a real log, Three Weirdos' is "wasn't fooled by <NPC>"; Blaze has NO line on Hypixel, so the sim sends none) and Oruo's
-  final-answer line.
+  line, anchored with a real name group, counts the tick it arrives (`AutoPuzzleActivity.solvedByHim`). Hypixel says it for
+  Tic Tac Toe ("tied Tic Tac Toe") and Three Weirdos ("wasn't fooled by <NPC>") ONLY (his logs: 233 and 230 lines, none for any
+  other puzzle), so the sim sends it for those two alone (`roomsim/SimPuzzleSolvedLine`), and Oruo's final-answer line.
 - **An auto that stops for good says so too: `AutoPuzzleActivity.gaveUp(ROOM)`** (puzzle-ended-room-1223, his 12-23 run: Boulder
   gave up, walked out, and Autopilot stood outside until he pressed a key; its timeout was 75 s). Boulder's end was filed
   under the room he stood in by then, and the give-ups of Teleport Maze, Ice Fill, Three Weirdos and Water Board told nobody. An

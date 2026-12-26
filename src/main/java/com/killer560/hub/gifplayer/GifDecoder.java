@@ -30,7 +30,8 @@ public final class GifDecoder {
     /** Upper bound on all decoded frames of one GIF together. */
     private static final long MAX_DECODED_BYTES = 768L * 1024 * 1024;
 
-    public record Frame(int[] argb, int delayMs) {
+    /** {@code pixels}: {@link GifTextureUtil#toTexture}'s order, so showing a frame is one bulk copy. */
+    public record Frame(int[] pixels, int delayMs) {
     }
 
     public record GifImage(int width, int height, List<Frame> frames) {
@@ -85,7 +86,8 @@ public final class GifDecoder {
                     img = scaled(img, cw, ch);
                 }
                 img = scaled(img, tw, th);
-                return new GifImage(tw, th, List.of(new Frame(img.getRGB(0, 0, tw, th, null, 0, tw), 1000)));
+                return new GifImage(tw, th, List.of(new Frame(
+                        GifTextureUtil.toTexture(img.getRGB(0, 0, tw, th, null, 0, tw), tw, th), 1000)));
             } finally {
                 reader.dispose();
             }
@@ -186,7 +188,8 @@ public final class GifDecoder {
                 if (delayMs <= 10) {
                     delayMs = 100;
                 }
-                frames.add(new Frame(canvas.getRGB(0, 0, screenWidth, screenHeight, null, 0, screenWidth), delayMs));
+                frames.add(new Frame(GifTextureUtil.toTexture(canvas.getRGB(0, 0, screenWidth, screenHeight, null, 0,
+                        screenWidth), screenWidth, screenHeight), delayMs));
 
                 pendingDisposal = disposalMethod;
                 pendingRect = new Rectangle(ix, iy, frameImage.getWidth(), frameImage.getHeight());

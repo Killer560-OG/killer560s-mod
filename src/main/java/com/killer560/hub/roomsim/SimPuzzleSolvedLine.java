@@ -13,14 +13,13 @@ import java.util.UUID;
 
 /**
  * Hypixel's "PUZZLE SOLVED!" chat line, sent the tick a sim puzzle is solved; the mod reacts to it
- * ({@code AutoPuzzleActivity.solvedByHim}), so the sim must say it. Only Tic Tac Toe ("tied Tic Tac Toe") and Three Weirdos
- * ("wasn't fooled by <NPC>") wordings are verified; every other puzzle's middle part ("completed Ice Path") is a stand-in,
- * and the mod matches the shape alone (anchored prefix, a real name, "! Good job!"). Blaze gets no line: Hypixel sends none.
+ * ({@code AutoPuzzleActivity.solvedByHim}), so the sim must say it, and only where Hypixel does: Tic Tac Toe ("tied Tic Tac
+ * Toe") and Three Weirdos ("wasn't fooled by <NPC>"). Of any other puzzle Hypixel says nothing, and a line here would let
+ * the sim's runs carry on sooner than real ones.
  */
 public final class SimPuzzleSolvedLine {
 
-    private static final List<String> ROOMS = List.of("Tic Tac Toe", "Ice Path", "Ice Fill", "Creeper Beams",
-            "Three Weirdos", "Quiz", "Water Board", "Teleport Maze", "Boulder");
+    private static final List<String> ROOMS = List.of("Tic Tac Toe", "Three Weirdos");
 
     private static final Set<String> said = new HashSet<>();
     private static Object level;
@@ -47,9 +46,8 @@ public final class SimPuzzleSolvedLine {
             if (!said.add(room)) continue;
             UUID who = client.player.getUUID();
             String name = solverName(room, client.player.getGameProfile().name());
-            String what = "Tic Tac Toe".equals(room) ? "tied Tic Tac Toe" : "Three Weirdos".equals(room)
-                    ? "wasn't fooled by " + com.killer560.hub.roomsim.puzzles.SimQuizPuzzle.correctWeirdoName()
-                    : "completed " + room;
+            String what = "Tic Tac Toe".equals(room) ? "tied Tic Tac Toe"
+                    : "wasn't fooled by " + com.killer560.hub.roomsim.puzzles.SimQuizPuzzle.correctWeirdoName();
             String line = "PUZZLE SOLVED! " + name + " " + what + "! Good job!";
             server.execute(() -> {
                 if (!com.killer560.hub.roomsim.SimCoop.guestSpots().isEmpty()) {

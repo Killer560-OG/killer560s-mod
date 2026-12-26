@@ -5,7 +5,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.killer560.hub.util.AfterStartup;
 import com.killer560.hub.util.ConfigJson;
+import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Every saved inventory layout, ONE FILE PER LAYOUT so a single one can be shared on its own; every layout in the folder
@@ -44,7 +47,7 @@ public final class InventoryLayoutStore {
     /** Proportionate cap for a friend's file, not a network input - one entry per managed inventory slot. */
     public static final int MAX_SLOTS = 36;
 
-    private static InventoryLayoutStore instance;
+    private static volatile InventoryLayoutStore instance;
 
     private final Map<String, InventoryLayout> layouts = new LinkedHashMap<>();
 
@@ -53,9 +56,18 @@ public final class InventoryLayoutStore {
 
     public static InventoryLayoutStore getInstance() {
         if (instance == null) {
-            load();
+            synchronized (InventoryLayoutStore.class) {
+                if (instance == null) {
+                    load();
+                }
+            }
         }
         return instance;
+    }
+
+    /** Reads the folder off the render thread once the game has started: the first menu search asks for every layout name. */
+    static void preload() {
+        AfterStartup.run(() -> Util.ioPool().execute(InventoryLayoutStore::getInstance));
     }
 
     /** The folder every layout file lives in; created if missing. */
@@ -68,10 +80,11 @@ public final class InventoryLayoutStore {
         return dir;
     }
 
-    /** Re-reads every file in the folder, replacing what is in memory. */
-    public static void load() {
+    /** Re-reads every file in the folder, replacing what is in memory. Reading alone never makes the folder. */
+    public static synchronized void load() {
         InventoryLayoutStore store = new InventoryLayoutStore();
-        try (var stream = Files.list(directory())) {
+        Path dir = ModPaths.config(FOLDER_NAME);
+        try (var stream = Files.isDirectory(dir) ? Files.list(dir) : Stream.<Path>empty()) {
             for (Path file : stream.filter(Files::isRegularFile).toList()) {
                 String fileName = file.getFileName().toString();
                 if (!fileName.toLowerCase(Locale.ROOT).endsWith(JSON)) {
@@ -97,9 +110,11 @@ public final class InventoryLayoutStore {
                 }
             }
         } catch (Exception e) {
-            LOGGER.warn("[InvSort] Could not list {}", directory(), e);
+            LOGGER.warn("[InvSort] Could not list {}", dir, e);
         }
-        LOGGER.info("[InvSort] Loaded {} layout(s) from {}", store.layouts.size(), directory());
+        if (!store.layouts.isEmpty()) {
+            LOGGER.info("[InvSort] Loaded {} layout(s) from {}", store.layouts.size(), dir);
+        }
         instance = store;
     }
 

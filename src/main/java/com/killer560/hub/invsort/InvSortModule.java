@@ -13,6 +13,7 @@ public final class InvSortModule implements ModModule {
         ctx.menuFile();
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Items", InventorySorterTab::new);
+            InventoryLayoutStore.preload();
         }
         ctx.config(com.killer560.hub.invsort.InventorySorterConfig::load);
         InventorySorterExecutor.register();

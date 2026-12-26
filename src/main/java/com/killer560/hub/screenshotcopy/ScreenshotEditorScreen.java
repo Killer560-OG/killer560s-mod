@@ -448,7 +448,7 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
             try {
                 Picture r = ScreenshotEdit.render(p.argb(), p.w(), p.h(), snap);
                 NativeImage img = new NativeImage(r.w(), r.h(), false);
-                GifTextureUtil.writeFrame(img, r.argb());
+                GifTextureUtil.writeFrame(img, GifTextureUtil.toTexture(r.argb(), r.w(), r.h()));
                 Minecraft.getInstance().execute(() -> show(gen, img));
             } catch (RuntimeException e) {
                 LOGGER.warn("Screenshot editor: preview failed", e);

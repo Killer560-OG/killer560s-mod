@@ -239,7 +239,7 @@ public final class DvdFeature {
             DvdConfig.getInstance().save();
         }
         NativeImage image = new NativeImage(decoded.width(), decoded.height(), false);
-        GifTextureUtil.writeFrame(image, decoded.frames().get(0).argb());
+        GifTextureUtil.writeFrame(image, decoded.frames().get(0).pixels());
         rt.texture = new DynamicTexture(() -> "killer560smod dvd: " + e.id, image);
         rt.textureId = Identifier.fromNamespaceAndPath("killer560smod", "dvd_" + Integer.toHexString(e.id.hashCode()));
         Minecraft.getInstance().getTextureManager().register(rt.textureId, rt.texture);
@@ -418,7 +418,7 @@ public final class DvdFeature {
         }
         // One write and one upload per draw however many frames were due.
         if (changed) {
-            GifTextureUtil.writeFrame(rt.texture.getPixels(), frames.get(rt.frameIndex).argb());
+            GifTextureUtil.writeFrame(rt.texture.getPixels(), frames.get(rt.frameIndex).pixels());
             rt.texture.upload();
         }
     }

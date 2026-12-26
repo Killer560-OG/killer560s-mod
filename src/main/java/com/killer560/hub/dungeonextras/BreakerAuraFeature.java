@@ -412,16 +412,18 @@ public final class BreakerAuraFeature {
         }
         double reachSq = cfg.getBreakerAuraReach() * cfg.getBreakerAuraReach();
         Vec3 eye = client.player.getEyePosition();
-        // HIGHLIGHT is depth-tested, every loaded pick. WAYPOINT draws through walls and is culled to the render
-        // distance (horizontal, from the camera) BEFORE any world lookup, so a far 4000-pick config costs arithmetic only.
+        // HIGHLIGHT is depth-tested, every loaded pick. WAYPOINT draws through walls and is culled to the render distance
+        // (horizontal, from the camera). Both culls come BEFORE any world lookup or copy: a config holds up to MAX_PICKED.
         boolean waypoint = cfg.getBreakerAuraDisplay() == DungeonExtrasConfig.BreakerDisplay.WAYPOINT;
         DungeonExtrasConfig.BreakerStyle style = cfg.getBreakerAuraStyle();
         List<BlockPos> picks = selectedBlocks();
         AABB[] allBoxes = selectedBoxesCache;
-        int n = Math.min(picks.size(), allBoxes.length);
+        AABB[] cull = selectedCullCache;
+        int n = picks.size();
         if (n == 0) {
             return;
         }
+        net.minecraft.client.renderer.culling.Frustum view = WorldRenderUtils.cullFrustum(context);
         Vec3 cam = com.killer560.hub.compat.McRender.cameraPos(context);
         double maxH = client.options.getEffectiveRenderDistance() * 16.0;
         double maxHSq = maxH * maxH;
@@ -431,6 +433,9 @@ public final class BreakerAuraFeature {
         int[] vis = renderScratch;
         int count = 0;
         for (int i = 0; i < n; i++) {
+            if (view != null && !view.isVisible(cull[i])) {
+                continue;
+            }
             BlockPos pos = picks.get(i);
             if (waypoint) {
                 double dx = pos.getX() + 0.5 - cam.x;
@@ -545,6 +550,8 @@ public final class BreakerAuraFeature {
     private static List<BlockPos> selectedBlocksCache = List.of();
     /** The drawn box of each pick, same order as {@link #selectedBlocksCache}, built with it. Immutable once published, so a draw callback may hold them. */
     private static AABB[] selectedBoxesCache = new AABB[0];
+    /** Each of {@link #selectedBoxesCache} grown for the frustum test, built with it. */
+    private static AABB[] selectedCullCache = new AABB[0];
 
     /** Every picked block IN THE ACTIVE CONFIG, for the renderer and the planner. */
     public static List<BlockPos> selectedBlocks() {
@@ -558,11 +565,13 @@ public final class BreakerAuraFeature {
                 }
             }
             AABB[] boxes = new AABB[out.size()];
+            AABB[] cull = new AABB[boxes.length];
             for (int i = 0; i < boxes.length; i++) {
                 boxes[i] = new AABB(out.get(i)).inflate(0.002);
+                cull[i] = boxes[i].inflate(WorldRenderUtils.CULL_MARGIN);
             }
-            // Boxes first: the renderer reads both and takes the shorter length, so a half-updated pair is harmless.
             selectedBoxesCache = boxes;
+            selectedCullCache = cull;
             selectedBlocksCache = out;
             selectedBlocksCacheVersion = v;
         }
