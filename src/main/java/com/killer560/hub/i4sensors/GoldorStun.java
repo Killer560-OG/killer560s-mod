@@ -72,7 +72,7 @@ public final class GoldorStun {
             return;
         }
         PingTracker.register();
-        PingTracker.addDemand(() -> I4SensorsConfig.getInstance().isStunGoldor());
+        PingTracker.addDemand(() -> I4SensorsConfig.getInstance().isAutoI4Enabled() && I4SensorsConfig.getInstance().isStunGoldor());
         MacroStop.register("Auto Stun Goldor", MacroStop.Kind.EMERGENCY, GoldorStun::busy,
                 why -> finish(Minecraft.getInstance(), Step.DONE, why));
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("GoldorStun", GoldorStun::tick));

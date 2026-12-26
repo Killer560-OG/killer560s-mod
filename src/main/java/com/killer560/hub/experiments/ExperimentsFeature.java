@@ -338,8 +338,9 @@ public final class ExperimentsFeature {
                 if (following >= 0) highlightSlot(graphics, menu, following, left, top, HIGHLIGHT_FOLLOWING_CLICK_COLOR, null);
             }
             case SUPERPAIRS -> {
-                // Follows Auto E-Table's "Auto-Solve Superpairs" switch (cheat build only; a legit build always shows them).
-                if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !cfg.isSuperpairsEnabled()) {
+                // Follows Auto E-Table's "Auto-Solve Superpairs" switch, but only while Auto E-Table is on: with it off that
+                // row is not shown, so it must not act. A legit build has neither and always shows them.
+                if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isAutonomousMode() && !cfg.isSuperpairsEnabled()) {
                     superpairsHighlightsHiddenFrames++;
                     return;
                 }

@@ -304,6 +304,8 @@ public final class WaterSolverFeature {
         boolean bZero = tb == 0.0;
         if (aZero != bZero) return aZero ? -1 : 1;
         if (!aZero) return Double.compare(ta, tb);
+        // A replan's anchor may be any lever: it goes after every gate it must follow.
+        if ((a == anchor) != (b == anchor)) return a == anchor ? 1 : -1;
         return Integer.compare(a.ordinal(), b.ordinal());
     }
 
@@ -403,7 +405,7 @@ public final class WaterSolverFeature {
         }
     }
 
-    /** Every remaining click in {@link #CLICK_ORDER}, rebuilt only when a click, scan or reset changes it. The returned list is shared: do not modify. */
+    /** Every remaining click in {@link #compareClick} order, rebuilt only when a click, scan or reset changes it. The returned list is shared: do not modify. */
     private static List<Map.Entry<LeverBlock, Double>> remainingClicks() {
         List<Map.Entry<LeverBlock, Double>> cached = remainingCache;
         if (cached != null) return cached;
@@ -415,7 +417,7 @@ public final class WaterSolverFeature {
                 flat.add(Map.entry(lever, times.get(i)));
             }
         }
-        flat.sort(WaterBoards.CLICK_ORDER);
+        flat.sort((x, y) -> compareClick(x.getKey(), x.getValue(), y.getKey(), y.getValue()));
         remainingCache = flat;
         return flat;
     }

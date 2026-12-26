@@ -41,7 +41,8 @@ public final class AutoSellToggleKey {
             return false;
         }
         AutoSellConfig cfg = AutoSellConfig.getInstance();
-        if (key == KeyUtil.NONE || cfg.getToggleKeyCode() != key || !(screen instanceof AbstractContainerScreen<?> container)) {
+        if (key == KeyUtil.NONE || cfg.getToggleKeyCode() != key || !(screen instanceof AbstractContainerScreen<?> container)
+                || !cfg.isEnabled() && !cfg.isQuickDropEnabled()) { // Quick Drop throws the same list
             return false;
         }
         var hovered = ((AbstractContainerScreenAccessor) container).killer560smod$getHoveredSlot();

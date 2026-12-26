@@ -283,7 +283,7 @@ public final class AhRelistMacro {
 
     /** Hours a bought flip is held at what it cost before it may go under it: Max Hold Time, else three days. */
     static double cutLossHours() {
-        int h = com.killer560.hub.fliphub.FlipHubConfig.getInstance().getMaxHoldHours();
+        int h = com.killer560.hub.fliphub.FlipHubConfig.getInstance().cutLossHours();
         return h > 0 ? h : 72;
     }
 

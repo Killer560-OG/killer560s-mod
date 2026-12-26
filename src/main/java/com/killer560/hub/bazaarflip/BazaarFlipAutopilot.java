@@ -242,7 +242,7 @@ final class BazaarFlipAutopilot {
         purseSettleUntilMs = 0L;
         limits = FlipAutopilot.Limits.defaults().withReserve(reserve).withMaxOrdersPerSession(orderCap)
                 .withMinCycleProfit(cfg.getMinProfitPerCycle());
-        int maxHold = com.killer560.hub.fliphub.FlipHubConfig.getInstance().getMaxHoldHours();
+        int maxHold = com.killer560.hub.fliphub.FlipHubConfig.getInstance().cutLossHours();
         if (maxHold > 0) {
             limits = limits.withCutLossDays(maxHold / 24.0); // Max Hold Time is also how long stock is held at cost
         }

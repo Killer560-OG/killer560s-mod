@@ -49,7 +49,9 @@
      "Dungeon sim: rebuilding a floor in the same world now clears mask, ability and leap cooldowns, a pending Tactical Insertion and the Watcher's blood camp, and Sim Teammates move to the new floor.",
      "Menu search now finds the settings under a feature that is switched off.",
      "A friends sync that stops part-way no longer deletes the friends it had not reached, and /fl accept and other subcommands reach Hypixel again with the custom Friends List on.",
-     "Auto Tic Tac Toe, Auto Three Weirdos and Auto Teleport Maze's finishing chest click about 4 ticks sooner after a landing they did not cause themselves (an Auto Clear warp into the room, a leap, the maze's last pad): they wait the one tick after the server moved you instead of the full 6-tick teleport settle, as Auto Quiz already does."
+     "Auto Tic Tac Toe, Auto Three Weirdos and Auto Teleport Maze's finishing chest click about 4 ticks sooner after a landing they did not cause themselves (an Auto Clear warp into the room, a leap, the maze's last pad): they wait the one tick after the server moved you instead of the full 6-tick teleport settle, as Auto Quiz already does.",
+     "Water Board solver: after a replan the lever the timed clicks count from is always named after the levers that must be set first, so Auto Water no longer clicks it early.",
+     "Settings hidden under a switch that is off no longer act: with How Lucky Are You off your luck is not shared, Auto Stun Goldor stops asking for pings with Auto i4 off, Auto Sell's item key does nothing with Auto Sell and Quick Drop off, Superpairs highlights show while Auto E-Table is off, and the Flipper's Max Hold Time counts only with Hold Time Scoring on."
     ]
    }
   ]

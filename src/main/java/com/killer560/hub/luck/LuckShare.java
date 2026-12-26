@@ -87,7 +87,11 @@ public final class LuckShare {
 
     /** Why your luck is not being sent, or null when it is allowed. */
     public static String blockReason() {
-        if (!LuckConfig.getInstance().isShareMyLuck()) {
+        LuckConfig cfg = LuckConfig.getInstance();
+        if (!cfg.isEnabled()) {
+            return "How Lucky Are You is off";
+        }
+        if (!cfg.isShareMyLuck()) {
             return "Share My Luck is off";
         }
         return com.killer560.hub.modules.Modules.installed("modusers") && !ModUserConfig.getInstance().isShare() ? "Show Me As A Mod User is off" : null;

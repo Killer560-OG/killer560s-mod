@@ -132,7 +132,6 @@ public class RunSummaryTab extends BaseTab {
 
         if (runs.isEmpty()) {
             widgets.add(label(contentX, y, contentWidth, "§7No runs stored yet - finish a dungeon with this on."));
-            dependents(widgets, requestRebuild, "Announce Personal Bests", cfg.isAnnouncePersonalBests(), "PB Minimum Score");
             return widgets;
         }
 
@@ -151,7 +150,6 @@ public class RunSummaryTab extends BaseTab {
             widgets.add(label(contentX, y, contentWidth,
                     "§7... and " + (runs.size() - shown) + " older run(s) in history.json"));
         }
-        dependents(widgets, requestRebuild, "Announce Personal Bests", cfg.isAnnouncePersonalBests(), "PB Minimum Score");
         return widgets;
     }
 

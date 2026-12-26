@@ -12,6 +12,6 @@
   "auto sell/open sell list": "Opens the sell list and the never-sell list. The never-sell list always wins.",
   "auto sell/quick drop": "Cheat build. While your own inventory is open and you have not clicked, pressed a key or scrolled for the Quick Drop Delay, throws every stack on the Quick Drop list out of it, one per tick. Never armor, the crafting grid or the off hand. Off by default.",
   "auto sell/quick drop delay": "How long you must do nothing (no click, key or scroll; moving the mouse is fine) with your inventory open before Quick Drop starts, 0 to 5 seconds. 0 starts as soon as it opens. Any action of yours stops it.",
-  "auto sell/toggle item key": "Press it over an item in any container to add that item to the sell list, or take it off. Backspace clears it."
+  "auto sell/toggle item key": "Press it over an item in any container to add that item to the sell list, or take it off. Works while Auto Sell or Quick Drop is on. Backspace clears it."
  }
 }

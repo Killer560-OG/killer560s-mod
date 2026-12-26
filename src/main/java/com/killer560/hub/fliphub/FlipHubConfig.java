@@ -124,6 +124,11 @@ public final class FlipHubConfig {
         return maxHoldHours;
     }
 
+    /** Hours both flippers hold what they bought at its cost before selling it lower (0: their own three days). */
+    public int cutLossHours() {
+        return holdScoring ? maxHoldHours : 0;
+    }
+
     public void setMaxHoldHours(int hours) {
         this.maxHoldHours = Math.max(0, Math.min(336, hours));
     }
