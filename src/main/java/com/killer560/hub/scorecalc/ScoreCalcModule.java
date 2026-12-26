@@ -16,6 +16,7 @@ public final class ScoreCalcModule implements ModModule {
         ctx.card("Dungeons", ScoreWarningTab::new);
         ctx.config(ScoreCalculatorConfig::load);
         com.killer560.hub.scorecalc.ScoreCalculatorFeature.register();
+        com.killer560.hub.util.ReaderHooks.SOUND.add(EarlyCounts::onSound);
         HudElementRegistry.register(com.killer560.hub.scorecalc.ScoreCalculatorFeature.ScoreHudElement.INSTANCE);
     }
 }

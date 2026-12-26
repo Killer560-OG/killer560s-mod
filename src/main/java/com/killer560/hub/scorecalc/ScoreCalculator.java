@@ -50,6 +50,18 @@ public final class ScoreCalculator {
         }
 
         public boolean batKilled() { return batBonus > 0; }
+
+        /** What Hypixel will send once it counts that many more, by the totals {@code now} gives and its own rounding: secrets to a tenth of a percent, cleared to a whole one. */
+        Inputs ahead(Result now, int moreSecrets, int moreCrypts, int moreRooms) {
+            int found = secretsFound + moreSecrets;
+            int rooms = completedRooms + moreRooms;
+            double percent = moreSecrets == 0 || now.totalSecrets() <= 0 ? secretsPercent
+                    : Math.min(100.0, Math.round(1000.0 * found / now.totalSecrets()) / 10.0);
+            int cleared = moreRooms == 0 ? clearedPercent
+                    : (int) Math.min(100, Math.round(100.0 * rooms / (now.totalRooms() > 0 ? now.totalRooms() : 36)));
+            return new Inputs(floor, percent, found, crypts + moreCrypts, rooms, cleared, deaths, puzzleCount, puzzlesCompleted, puzzlesFailed,
+                    secondsElapsed, bloodDone, inBoss, mimicKilled, princeKilled, batBonus, paul, assumeSpiritPet);
+        }
     }
 
     /**

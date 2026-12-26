@@ -819,7 +819,8 @@ public final class MobEspFeature {
         return tag != null && starredName(tag) == null;
     }
 
-    private static ArmorStand tagAfter(Minecraft client, Entity mob) {
+    /** The name tag Hypixel spawned right after {@code mob}, or null. */
+    public static ArmorStand tagAfter(Minecraft client, Entity mob) {
         return client.level.getEntity(mob.getId() + (mob instanceof WitherSkeleton ? 3 : 1)) instanceof ArmorStand s
                 && s.getCustomName() != null && s.getCustomName().getString().contains(HEART) ? s : null;
     }

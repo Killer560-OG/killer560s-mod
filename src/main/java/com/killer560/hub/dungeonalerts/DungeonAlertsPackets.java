@@ -62,6 +62,9 @@ public final class DungeonAlertsPackets {
         if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
             guard("takeItem", SecretSound::onTakeItem, packet, level);
         }
+        if (com.killer560.hub.modules.Modules.installed("scorecalc")) {
+            guard("takeItem/score", com.killer560.hub.scorecalc.EarlyCounts::onTakeItem, packet, level);
+        }
         // Secret Waypoints rides the same hook: an item picked up next to an ITEM waypoint takes that waypoint down.
         guard("takeItem/waypoints", com.killer560.hub.secretwaypoints.SecretWaypointsFeature::onItemTaken, packet, level);
     }

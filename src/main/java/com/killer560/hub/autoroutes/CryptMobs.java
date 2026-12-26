@@ -52,7 +52,7 @@ public final class CryptMobs {
     /**
      * A death sound (util/ReaderHooks): the server plays it where the mob dies, in the tick it dies, long before the body
      * goes or the tab list counts it. The nearest mob of the kind that makes that sound is the one that died, a dying one or
-     * a teammate too, so a mob that falls beside a crypt's undead is not taken for it.
+     * a teammate too, so a mob that falls beside a crypt's undead is not taken for it, nor one inside its name tag.
      */
     static void onSound(ClientboundSoundPacket packet) {
         Minecraft client = Minecraft.getInstance();
@@ -73,11 +73,21 @@ public final class CryptMobs {
                 died = e;
             }
         }
-        if (died != null && tagged(client, died, false)) {
+        if (died != null && !(died instanceof Bat) && !otherTag(client, died) && tagged(client, died, false)) {
+            if (com.killer560.hub.modules.Modules.installed("scorecalc")) {
+                com.killer560.hub.scorecalc.EarlyCounts.cryptDied();
+            }
             heardDead.add(died.getId());
             // A prince too: only the run's first one gets a chat line, the rest would wait for the tab list.
             AwaitEvents.onCryptHeard(tagged(client, died, true));
         }
+    }
+
+    /** The mob has a name tag of its own, and it is no crypt mob's: the crypt tag it stands in is another mob's. */
+    private static boolean otherTag(Minecraft client, LivingEntity mob) {
+        ArmorStand own = com.killer560.hub.modules.Modules.installed("mobesp")
+                ? com.killer560.hub.mobesp.MobEspFeature.tagAfter(client, mob) : null;
+        return own != null && !isCryptName(own.getCustomName().getString());
     }
 
     /** The server said this mob of his world died ({@link #onSound}), whatever the client still shows. */

@@ -234,7 +234,7 @@ public final class ScoreWarnings {
         }
     }
 
-    /** After every recalculation with real tab data (every half second, and at once on the Watcher's line). */
+    /** After every recalculation with real tab data (every half second at least, on each tab list refresh, and at once on the Watcher's line). */
     static void check(ScoreCalculatorConfig cfg, ScoreCalculator.Inputs in, ScoreCalculator.Result result, int runTicks) {
         if (in == null || result == null || in.inBoss()) {
             portalColor = 0;
@@ -304,7 +304,7 @@ public final class ScoreWarnings {
         return com.killer560.hub.leapmenu.PartyTracker.selfClass() == com.killer560.hub.dungeonclass.DungeonClass.MAGE;
     }
 
-    /** A title that stays up while it is refreshed (every check, half a second apart): one second each time, no fade
+    /** A title that stays up while it is refreshed (every check, half a second apart at most): one second each time, no fade
      *  in, so a refresh never blinks. Counted as a new warning only when its text changes. */
     private static void hold(String title, String subtitle, boolean sound) {
         Minecraft client = Minecraft.getInstance();

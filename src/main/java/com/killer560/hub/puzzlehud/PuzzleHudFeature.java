@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 /**
  * Puzzle HUD: the dungeon's puzzles with state, who solved or failed each and how long it took. State is the tab list's puzzle rows,
- * polled twice a second inside a dungeon with the switch on; who comes from Hypixel's PUZZLE SOLVED! / PUZZLE FAIL! lines.
+ * read when a row changes, and twice a second for the running times; who comes from Hypixel's PUZZLE SOLVED! / PUZZLE FAIL! lines.
  * Drawn rows are rebuilt on each poll and cached.
  */
 public final class PuzzleHudFeature {
@@ -81,6 +81,7 @@ public final class PuzzleHudFeature {
     private static final ArrayDeque<Recent> SOLVES = new ArrayDeque<>();
     private static Recent lastFail;
     private static int total;
+    private static final TabText.Watch TAB = new TabText.Watch();
     private static int ticks;
     private static final DungeonRun.Tracker RUN = new DungeonRun.Tracker();
     private static volatile Block current;
@@ -106,7 +107,12 @@ public final class PuzzleHudFeature {
             }
             return;
         }
-        if (++ticks % 10 != 0 || client.getConnection() == null) {
+        if (TAB.changed()) {
+            ticks = 0;
+        } else if (++ticks % 10 != 0) {
+            return;
+        }
+        if (client.getConnection() == null) {
             return;
         }
         List<String> lines = new ArrayList<>();

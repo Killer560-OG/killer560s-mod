@@ -85,6 +85,31 @@ public final class SecretDrops {
         }
     }
 
+    /**
+     * Why a picked-up item is no item secret, or null when it is one: an item that is none of the dungeon's secret drops, or one that came out of
+     * a chest he opened. An item already gone from his world cannot be told from a Journal or a head, so it is no secret.
+     */
+    public static String notASecretItem(Entity item) {
+        if (item == null) {
+            return "its entity is already gone, so it cannot be told from a Journal or a head";
+        }
+        if (!(item instanceof ItemEntity ie)) {
+            return null;
+        }
+        String name = net.minecraft.ChatFormatting.stripFormatting(ie.getItem().getHoverName().getString());
+        if (!isDungeonItemDrop(name)) {
+            return "'" + name + "' is not a dungeon secret item";
+        }
+        BlockPos chest = chestOf(item.getId());
+        return chest == null ? null : "'" + name + "' came out of the chest at " + chest.toShortString();
+    }
+
+    /** Hypixel's secret bats carry Skyblock health (100/200/400/800); a vanilla bat - and a Spirit Sceptre's - has 6. */
+    public static boolean isSecretBat(net.minecraft.world.entity.ambient.Bat bat) {
+        float max = bat.getMaxHealth();
+        return max == 100f || max == 200f || max == 400f || max == 800f;
+    }
+
     /** Whether an item with this (formatting-stripped) name is one of the dungeon secret item drops. */
     public static boolean isDungeonItemDrop(String name) {
         return name != null && NAMES.contains(name);

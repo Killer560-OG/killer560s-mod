@@ -20,6 +20,40 @@ public final class LiveMapRooms implements DungeonModel.Rooms {
     @Override public String roomNameAt(double x, double z) { return LiveMapFeature.roomNameAt(x, z); }
     @Override public String currentRoomType() { return LiveMapFeature.currentRoomType(); }
 
+    private int scan = -1;
+    private int done;
+    private int doneBlood;
+
+    /** Hypixel counts every tile of a cleared room, Fairy and Blood too, but not the Entrance; its map puts the mark on one of them. Counted again only when the map changed. */
+    @Override public int clearedTiles(boolean withBlood) {
+        if (!DungeonMapScanner.isCalibratedInThisWorld()) {
+            return 0;
+        }
+        if (scan != DungeonMapScanner.version()) {
+            scan = DungeonMapScanner.version();
+            done = 0;
+            doneBlood = 0;
+            for (LiveMapFeature.RoomGroup g : LiveMapFeature.groupsView()) {
+                String type = LiveMapFeature.roomTypeOfIndex(g.mainIdx);
+                if ("ENTRANCE".equals(type)) {
+                    continue;
+                }
+                for (int t : g.tiles) {
+                    int state = DungeonMapScanner.stateAt(t);
+                    if (state == DungeonMapScanner.STATE_GREEN || state == DungeonMapScanner.STATE_CLEARED) {
+                        if ("BLOOD".equals(type)) {
+                            doneBlood += g.tiles.length;
+                        } else {
+                            done += g.tiles.length;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return withBlood ? done + doneBlood : done;
+    }
+
     /**
      * The floor's secret total from the room database, or 0 while any of it is unknown: a room with no database entry,
      * one the map has not revealed to the player ({@link MapPainter#identityRevealed}, so a legit map leaks nothing), or

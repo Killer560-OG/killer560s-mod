@@ -1507,7 +1507,8 @@ public final class LiveMapFeature {
         return "FAIRY".equals(type) || "ENTRANCE".equals(type);
     }
 
-    private static String roomTypeOfIndex(int idx) {
+    /** The type of the room over a cell as {@link #currentRoomType} gives it, or null when the map does not know. */
+    public static String roomTypeOfIndex(int idx) {
         if (idx < 0) {
             return null;
         }

@@ -26,7 +26,31 @@ public final class TabText {
     /** PlayerInfo does not override equals/hashCode, so this is an identity map that forgets departed entries. */
     private static final Map<PlayerInfo, Memo> MEMO = new WeakHashMap<>();
 
+    /** Grows each time a row's text is set ({@code util.mixin.TabRowMixin}, client thread). */
+    private static int changes;
+
     private TabText() {
+    }
+
+    public static void rowSet() {
+        changes++;
+    }
+
+    /** One feature's place in the tab list's changes: ask once a tick, and read the list when it answers true. */
+    public static final class Watch {
+        /** A row can also come or go without its text being set, so the list is read this often whatever happened. */
+        private static final int FALLBACK_TICKS = 40;
+        private int seen = -1;
+        private int idle;
+
+        public boolean changed() {
+            if (seen == changes && ++idle < FALLBACK_TICKS) {
+                return false;
+            }
+            seen = changes;
+            idle = 0;
+            return true;
+        }
     }
 
     /** {@code getTabListDisplayName().getString()}, or null when the entry has no display name. */

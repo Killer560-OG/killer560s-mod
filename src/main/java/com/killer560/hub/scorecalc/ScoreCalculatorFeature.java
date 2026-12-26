@@ -21,6 +21,7 @@ import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.TabText;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -135,6 +136,19 @@ public final class ScoreCalculatorFeature {
     private static boolean loggedTabMiss = false;
     private static ScoreCalculator.Result lastResult = null;
     private static ScoreCalculator.Inputs lastInputs = null;
+    private static final TabText.Watch TAB = new TabText.Watch();
+    /** Read on the next tick, changed or not: half of a refresh waits for the rest, a new run began, or a puzzle counted from chat is open again. */
+    private static boolean refreshHeld;
+    /** The tab list's " Time: " row and its text, and the sidebar's "Time Elapsed" line, as last read: they close a refresh. */
+    private static PlayerInfo clockRow;
+    private static String clockText;
+    private static String sidebarClock = "";
+    /** {@link #lastResult} with what {@link EarlyCounts} and the map have seen since, for drawing only; null while nothing is ahead of Hypixel's figures. */
+    private static ScoreCalculator.Result ahead;
+    private static ScoreCalculator.Inputs aheadOf;
+    private static int aheadBy;
+    private static int mapTiles;
+    private static long mapRoseAt;
     /** Each named puzzle row of the tab list ("Ice Fill: [✔]"), lower-case name -> ✔ ✖ or ✦. Replaced whole each poll. */
     private static volatile Map<String, Character> puzzleStates = Map.of();
     /** Hypixel's "PUZZLE SOLVED!" line, any solver: the puzzle's own words after the name (chat-done switch). */
@@ -208,19 +222,71 @@ public final class ScoreCalculatorFeature {
             if (!mimicKilled && !inBoss) {
                 checkMimic(client);
             }
-            if (++pollCounter >= 10) {
-                pollCounter = 0;
+            boolean refreshed = refreshArrived();
+            if (refreshed) {
                 readTabList(client);
                 readSidebar(client);
+            }
+            // Twice a second without one too: the warnings, a mate's mimic and the map's secret total do not come with it.
+            if (refreshed || ++pollCounter >= 10) {
+                pollCounter = 0;
                 // The election fetch is a network request; only the Score Calculator itself makes it.
                 if (cfg.isEnabled() && cfg.getPaulMode() == ScoreCalculatorConfig.PaulMode.AUTO) {
                     maybeFetchElection();
                 }
                 recalculate(cfg);
             }
+            EarlyCounts.tick(client);
+            lookAhead();
         } catch (RuntimeException e) {
             LOGGER.warn("[ScoreCalc] Tick failed: {}", e.toString());
         }
+    }
+
+    /**
+     * Whether a tab list refresh is in and unread. Hypixel sends the changed rows once a second, the clock last, and the sidebar beside them. Now and then it
+     * ends up in two ticks, and half of one would pair new rooms with the old cleared percentage: it gets one tick for the rest.
+     */
+    private static boolean refreshArrived() {
+        if (!TAB.changed() && !refreshHeld) {
+            return false;
+        }
+        String side = sidebarClockNow();
+        refreshHeld = !refreshHeld && (clockRow != null && TabText.plain(clockRow) == clockText || !side.isEmpty() && side.equals(sidebarClock));
+        return !refreshHeld;
+    }
+
+    /** The sidebar's "Time Elapsed" line, or "" when it has none. */
+    private static String sidebarClockNow() {
+        String text = DungeonState.sidebarNow();
+        int at = text.indexOf("Time Elapsed");
+        int end = at < 0 ? -1 : text.indexOf('\n', at);
+        return end < 0 ? "" : text.substring(at, end);
+    }
+
+    private static void lookAhead() {
+        int secrets = EarlyCounts.SECRETS.waiting();
+        int kills = EarlyCounts.CRYPTS.waiting();
+        int rooms = earlyRooms();
+        int by = (secrets << 16) + (kills << 8) + rooms;
+        if (by == 0 || lastInputs == null || !tabDataSeen) {
+            ahead = null;
+        } else if (ahead == null || aheadOf != lastInputs || aheadBy != by) {
+            aheadOf = lastInputs;
+            aheadBy = by;
+            ahead = estimate(lastInputs.ahead(lastResult, secrets, kills, rooms));
+        }
+    }
+
+    /** Room tiles the dungeon's map shows cleared before the tab list counts them, for a moment only: one read wrong is never confirmed. */
+    private static int earlyRooms() {
+        int tiles = inBoss ? 0 : DungeonModel.clearedTiles(bloodDone);
+        long now = System.currentTimeMillis();
+        if (tiles > mapTiles) {
+            mapRoseAt = now;
+        }
+        mapTiles = tiles;
+        return now - mapRoseAt < EarlyCounts.WAIT_MS ? Math.max(0, tiles - completedRooms) : 0;
     }
 
     private static void resetRun() {
@@ -250,6 +316,13 @@ public final class ScoreCalculatorFeature {
         loggedTabMiss = false;
         lastResult = null;
         lastInputs = null;
+        refreshHeld = true; // whatever is on the tab list already is unread
+        clockRow = null;
+        clockText = null;
+        sidebarClock = "";
+        ahead = null;
+        mapTiles = 0;
+        EarlyCounts.reset();
         puzzleStates = Map.of();
         chatDone.clear();
         blazeFailed = false;
@@ -337,10 +410,19 @@ public final class ScoreCalculatorFeature {
         int failedPuzzles = 0;
         boolean sawPuzzleHeader = false;
         boolean matchedAny = false;
+        boolean whole = false;
+        int hadSecrets = secretsFound;
+        int hadCrypts = crypts;
         Map<String, Character> states = new HashMap<>();
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
-            String plain = com.killer560.hub.util.TabText.plain(info);
-            if (plain == null || plain.isBlank()) continue;
+            String plain = TabText.plain(info);
+            if (plain == null || plain.indexOf(':') < 0) continue;
+            if (plain.startsWith(" Time: ")) {
+                whole = plain != clockText;
+                clockRow = info;
+                clockText = plain;
+                continue;
+            }
             Matcher m;
             if ((m = TAB_SECRETS_PERCENT.matcher(plain)).matches()) {
                 secretsPercent = parseDouble(m.group(1), secretsPercent);
@@ -391,6 +473,7 @@ public final class ScoreCalculatorFeature {
             puzzleStates = Map.copyOf(states);
         }
         if (matchedAny) {
+            EarlyCounts.settle(secretsFound - hadSecrets, crypts - hadCrypts, whole);
             // The tab list is identical for everyone in the run, so these are SELF facts; shared so Party Interop has one place to read.
             PartyInteropState.offerCounter(PartyInteropState.Counter.SECRETS_FOUND, secretsFound, InteropSource.SELF, null);
             PartyInteropState.offerCounter(PartyInteropState.Counter.CRYPTS, crypts, InteropSource.SELF, null);
@@ -410,6 +493,7 @@ public final class ScoreCalculatorFeature {
         Scoreboard scoreboard = client.level.getScoreboard();
         Objective sidebar = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (sidebar == null) return;
+        sidebarClock = sidebarClockNow();
         for (PlayerScoreEntry entry : scoreboard.listPlayerScores(sidebar)) {
             String text = sidebarLine(scoreboard, entry);
             String plain = com.killer560.hub.util.ChatObserver.stripCodes(text);
@@ -490,15 +574,15 @@ public final class ScoreCalculatorFeature {
             }
             if (plain.startsWith("PUZZLE FAIL! ")) {
                 if (plain.contains("Tic Tac Toe")) {
-                    chatDone.remove(TTT_KEY);
+                    refreshHeld |= chatDone.remove(TTT_KEY);
                 } else if (plain.contains("Blaze")) {
-                    chatDone.remove(BLAZE_KEY);
+                    refreshHeld |= chatDone.remove(BLAZE_KEY);
                     blazeFailed = true;
                 }
                 return;
             }
             if (plain.contains("to reset Higher Or Lower") && !ChatObserver.isPlayerChat(plain)) {
-                chatDone.remove(BLAZE_KEY);
+                refreshHeld |= chatDone.remove(BLAZE_KEY);
                 blazeFailed = false;
                 return;
             }
@@ -508,7 +592,7 @@ public final class ScoreCalculatorFeature {
             return;
         }
         if (WATCHER_DONE.matcher(plain).find()) {
-            // The Pre-Boss Warning shows on this line, not the next half-second poll: read the tab list and sidebar first (the last poll can be stale),
+            // The Pre-Boss Warning shows on this line, not at the next refresh: read the tab list and sidebar first (what came with this line is unread),
             // and BEFORE expectingBloodUpdate is set, or a "Cleared" change from before the line reads as blood's own clear.
             Minecraft mc = Minecraft.getInstance();
             if (tabDataSeen && mc.level != null && mc.player != null) {
@@ -573,6 +657,19 @@ public final class ScoreCalculatorFeature {
     }
 
 
+    private static ScoreCalculator.Result estimate(ScoreCalculator.Inputs in) {
+        // Hypixel's total only shows once a secret is found; until then a fully known map gives it.
+        ScoreCalculator.Result result = ScoreCalculator.calculate(in,
+                in.secretsFound() > 0 && in.secretsPercent() > 0 || !DungeonState.isInDungeon() ? 0 : DungeonModel.knownSecretTotal());
+        if (inBoss && clearedPercent >= 100 && sidebarScore > 0 && sidebarScore != result.total()) {
+            // In the boss Hypixel shows its exact live score in the sidebar; the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
+            result = new ScoreCalculator.Result(sidebarScore, result.skill(), result.explore(), result.roomScore(),
+                    result.secretScore(), result.speed(), result.bonus() + sidebarScore - result.total(), result.totalRooms(),
+                    result.totalSecrets(), result.secretsNeeded(), result.secretsRemaining(), ScoreCalculator.rank(sidebarScore));
+        }
+        return result;
+    }
+
     private static void recalculate(ScoreCalculatorConfig cfg) {
         // A mimic killed in a room this client never entered is the one bonus point a lone client cannot see; Party Interop supplies it from a mate's announcement.
         if (!mimicKilled && InteropFeature.mimicKilled()) {
@@ -584,15 +681,7 @@ public final class ScoreCalculatorFeature {
         ScoreCalculator.Inputs inputs = new ScoreCalculator.Inputs(floor, secretsPercent, secretsFound, crypts,
                 completedRooms, clearedPercent, deaths, puzzleCount, puzzlesCompleted, puzzlesFailed, seconds,
                 bloodDone, inBoss, mimicKilled, princeKilled, batKillers.size(), isPaul(cfg), cfg.isAssumeSpiritPet());
-        // Hypixel's total only shows once a secret is found; until then a fully known map gives it.
-        ScoreCalculator.Result result = ScoreCalculator.calculate(inputs,
-                secretsFound > 0 && secretsPercent > 0 || !DungeonState.isInDungeon() ? 0 : DungeonModel.knownSecretTotal());
-        if (inBoss && clearedPercent >= 100 && sidebarScore > 0 && sidebarScore != result.total()) {
-            // In the boss Hypixel shows its exact live score in the sidebar; the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
-            result = new ScoreCalculator.Result(sidebarScore, result.skill(), result.explore(), result.roomScore(),
-                    result.secretScore(), result.speed(), result.bonus() + sidebarScore - result.total(), result.totalRooms(),
-                    result.totalSecrets(), result.secretsNeeded(), result.secretsRemaining(), ScoreCalculator.rank(sidebarScore));
-        }
+        ScoreCalculator.Result result = estimate(inputs);
         lastInputs = inputs;
         lastResult = result;
         if (!tabDataSeen) {
@@ -755,7 +844,7 @@ public final class ScoreCalculatorFeature {
     }
 
 
-    /** Latest estimate for the current run, or null before the first poll / outside a tracked run. */
+    /** Latest estimate for the current run by Hypixel's own figures, or null before the first read / outside a tracked run. */
     public static ScoreCalculator.Result currentResult() { return DungeonState.isInDungeon() ? lastResult : null; }
 
     /** The inputs behind {@link #currentResult()}, or null. */
@@ -787,16 +876,24 @@ public final class ScoreCalculatorFeature {
         return DungeonState.isInDungeon() ? Math.min(ScoreCalculator.BAT_BONUS_CAP, batKillers.size()) : 0;
     }
 
-    public static int getCrypts() { return DungeonState.isInDungeon() ? crypts : 0; }
+    // What is drawn, a refresh ahead of Hypixel's figures where this client already knows more.
+
+    private static ScoreCalculator.Result shownResult() { return ahead != null ? ahead : lastResult; }
+
+    private static int shownSecrets() { return secretsFound + EarlyCounts.SECRETS.waiting(); }
+
+    private static int shownCrypts() { return crypts + EarlyCounts.CRYPTS.waiting(); }
+
+    public static int getCrypts() { return DungeonState.isInDungeon() ? shownCrypts() : 0; }
 
     /** Same "S+ Secrets" readout as {@link #buildLines} shows on this feature's own HUD, for the Dungeon Map's Extra Info panel:
      *  {@link ScoreCalculator#calculate} assumes every room/puzzle ends up done while keeping the CURRENT bonus and speed. */
     public static String secretsNeededSummary() {
-        ScoreCalculator.Result r = currentResult();
+        ScoreCalculator.Result r = currentResult() == null ? null : shownResult();
         if (r == null || r.secretsNeeded() < 0) return "?";
         if (r.secretsNeeded() == Integer.MAX_VALUE) return "not reachable";
-        if (r.secretsRemaining() <= 0) return "done (" + secretsFound + "/" + r.secretsNeeded() + ")";
-        return "§b" + r.secretsRemaining() + " §7more (" + secretsFound + "/" + r.secretsNeeded() + ")";
+        if (r.secretsRemaining() <= 0) return "done (" + shownSecrets() + "/" + r.secretsNeeded() + ")";
+        return "§b" + r.secretsRemaining() + " §7more (" + shownSecrets() + "/" + r.secretsNeeded() + ")";
     }
 
     /**
@@ -806,10 +903,10 @@ public final class ScoreCalculatorFeature {
      */
     public static List<String> mapInfoLines(boolean demo) {
         ScoreCalculator.Result r = demo ? new ScoreCalculator.Result(302, 100, 100, 60, 40, 100, 2, 36, 60, 57, 3, "S+")
-                : currentResult();
+                : currentResult() == null ? null : shownResult();
         String score;
         String secrets;
-        int found = demo ? 54 : secretsFound;
+        int found = demo ? 54 : shownSecrets();
         if (r == null) {
             score = "§6Score: §7?";
             secrets = "§6Secrets: §f" + found + "§7/?";
@@ -878,7 +975,7 @@ public final class ScoreCalculatorFeature {
     private static final ScoreCalculator.Result DEMO_RESULT =
             new ScoreCalculator.Result(302, 100, 100, 60, 40, 100, 2, 36, 60, 57, 3, "S+");
 
-    // The HUD's lines as last built, and every input they were built from (render thread only); the score changes every 10 ticks at most, so a rebuild per frame is skipped.
+    // The HUD's lines as last built, and every input they were built from (render thread only); they change a few times a second at most, so a rebuild per frame is skipped.
     private static List<List<Segment>> cachedLines = List.of();
     private static int[][] cachedSegmentX = new int[0][];
     private static net.minecraft.client.gui.Font cachedWidthFont;
@@ -903,12 +1000,14 @@ public final class ScoreCalculatorFeature {
     /** {@link #buildLines}, reused while none of its inputs changed. Off the render thread it just builds. */
     private static List<List<Segment>> lines(ScoreCalculatorConfig cfg, boolean demo) {
         if (!Minecraft.getInstance().isSameThread()) return buildLines(cfg, demo);
-        ScoreCalculator.Result r = demo ? DEMO_RESULT : lastResult;
+        ScoreCalculator.Result r = demo ? DEMO_RESULT : shownResult();
         boolean paul = !demo && lastInputs != null && lastInputs.paul();
         String floor = DungeonState.getFloor();
         int bats = batKillers.size();
+        int found = shownSecrets();
+        int kills = shownCrypts();
         if (cacheValid && cDemo == demo && java.util.Objects.equals(cResult, r) && cPaul == paul
-                && cFound == secretsFound && cCrypts == crypts && cDeaths == deaths
+                && cFound == found && cCrypts == kills && cDeaths == deaths
                 && java.util.Objects.equals(cFloor, floor) && cMimic == mimicKilled && cPrince == princeKilled
                 && cBats == bats && cBreakdown == cfg.isShowBreakdown() && cSecretsNeeded == cfg.isShowSecretsNeeded()
                 && cShowCrypts == cfg.isShowCrypts() && cDeaths2 == cfg.isShowDeaths() && cColors == cfg.colorsKey() && cMimicPrince == cfg.isShowMimicPrince()) {
@@ -920,8 +1019,8 @@ public final class ScoreCalculatorFeature {
         cDemo = demo;
         cResult = r;
         cPaul = paul;
-        cFound = secretsFound;
-        cCrypts = crypts;
+        cFound = found;
+        cCrypts = kills;
         cDeaths = deaths;
         cFloor = floor;
         cMimic = mimicKilled;
@@ -961,7 +1060,7 @@ public final class ScoreCalculatorFeature {
 
     private static List<List<Segment>> buildLines(ScoreCalculatorConfig cfg, boolean demo) {
         List<List<Segment>> lines = new ArrayList<>();
-        ScoreCalculator.Result r = demo ? DEMO_RESULT : lastResult;
+        ScoreCalculator.Result r = demo ? DEMO_RESULT : shownResult();
         if (r == null) return lines;
         int sc = scoreColor(r.total(), cfg);
         final int LABEL = cfg.getLabelColor();
@@ -987,7 +1086,7 @@ public final class ScoreCalculatorFeature {
         if (cfg.isShowSecretsNeeded()) {
             List<Segment> line = new ArrayList<>();
             line.add(new Segment("S+ Secrets: ", LABEL));
-            int found = demo ? 54 : secretsFound;
+            int found = demo ? 54 : shownSecrets();
             if (r.secretsNeeded() < 0) {
                 line.add(new Segment("?", ModChat.DIM));
             } else if (r.secretsNeeded() == Integer.MAX_VALUE) {
@@ -1002,7 +1101,7 @@ public final class ScoreCalculatorFeature {
             lines.add(line);
         }
         if (cfg.isShowCrypts() || cfg.isShowDeaths()) {
-            int c = demo ? 5 : crypts;
+            int c = demo ? 5 : shownCrypts();
             int d = demo ? 0 : deaths;
             List<Segment> line = new ArrayList<>();
             if (cfg.isShowCrypts()) {

@@ -50,6 +50,9 @@ public final class DungeonModel {
 
         /** The floor's secret total from the room database, or 0 until every room is identified and revealed. */
         default int knownSecretTotal() { return 0; }
+
+        /** Room tiles the dungeon's own map shows cleared, counted as Hypixel's "Completed Rooms" counts them (Blood's only when asked for); 0 without that map. */
+        default int clearedTiles(boolean withBlood) { return 0; }
     }
 
     private static final Rooms NONE = new Rooms() {
@@ -84,6 +87,8 @@ public final class DungeonModel {
     public static boolean isInBoss() { return rooms.isInBoss(); }
 
     public static int knownSecretTotal() { return rooms.knownSecretTotal(); }
+
+    public static int clearedTiles(boolean withBlood) { return rooms.clearedTiles(withBlood); }
 
     /** His grid cell, or -1 in the boss or outside the grid. */
     public static int currentRoomIndex() { return rooms.currentRoomIndex(); }

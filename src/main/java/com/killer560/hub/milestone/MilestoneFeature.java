@@ -39,7 +39,7 @@ public final class MilestoneFeature {
     private static String total;
     private static String time;
     private static Object world;
-    private static int ticks;
+    private static final TabText.Watch TAB = new TabText.Watch();
 
     private MilestoneFeature() {
     }
@@ -60,10 +60,9 @@ public final class MilestoneFeature {
         }
     }
 
-    /** The tab list, twice a second while a dungeon is on; TabText hands back the same String until an entry changes. */
+    /** The tab list, when one of its rows changes while a dungeon is on. */
     private static void tick(Minecraft client) {
-        if (client.getConnection() == null || ++ticks % 10 != 0 || !MilestoneConfig.getInstance().isEnabled()
-                || !DungeonState.isInDungeon()) {
+        if (client.getConnection() == null || !MilestoneConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || !TAB.changed()) {
             return;
         }
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {

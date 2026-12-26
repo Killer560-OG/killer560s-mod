@@ -344,6 +344,11 @@ public final class DungeonState {
         return null;
     }
 
+    /** The sidebar as this tick's own read left it, color codes and all; the same String until a line changes. */
+    public static String sidebarNow() {
+        return sidebarText;
+    }
+
     static String readSidebarText() {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.level == null) return "";

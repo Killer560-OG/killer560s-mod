@@ -765,25 +765,9 @@ public final class AwaitEvents {
     /** "That chest is locked!" further than this after the click answers no click of ours. */
     private static final long LOCKED_WINDOW_MS = 1500L;
 
-    /**
-     * Why a picked-up item is no item secret, or null when it is one (killer560, 2026-11-01, Secret Counter HUD: "I think an
-     * item came out of a chest and it counted that dropped item as an item secret"): an item that is none of the dungeon's
-     * secret drops (as Secret Sound), or one that came out of a chest he opened. An item already gone from his world cannot
-     * be told from a Journal or a head, so it is no secret (acrun-1204-secrets-rest: Flags counted 7/7 from one such pickup while the map read 6/7).
-     */
+    /** {@link com.killer560.hub.dungeon.SecretDrops#notASecretItem}. */
     static String notASecretItem(Entity item) {
-        if (item == null) {
-            return "its entity is already gone, so it cannot be told from a Journal or a head";
-        }
-        if (!(item instanceof net.minecraft.world.entity.item.ItemEntity ie)) {
-            return null;
-        }
-        String name = net.minecraft.ChatFormatting.stripFormatting(ie.getItem().getHoverName().getString());
-        if (!com.killer560.hub.dungeon.SecretDrops.isDungeonItemDrop(name)) {
-            return "'" + name + "' is not a dungeon secret item";
-        }
-        BlockPos chest = com.killer560.hub.dungeon.SecretDrops.chestOf(item.getId());
-        return chest == null ? null : "'" + name + "' came out of the chest at " + chest.toShortString();
+        return com.killer560.hub.dungeon.SecretDrops.notASecretItem(item);
     }
 
     /** "That chest is locked!": his last chest click (within {@link #LOCKED_WINDOW_MS}) was no secret - taken back from
@@ -1063,10 +1047,8 @@ public final class AwaitEvents {
         return ticks;
     }
 
-    /** Hypixel's secret bats carry Skyblock health (100/200/400/800); a vanilla bat - and a
-     *  Spirit Sceptre's - has 6. */
+    /** {@link com.killer560.hub.dungeon.SecretDrops#isSecretBat}. */
     public static boolean isSecretBat(Bat bat) {
-        float max = bat.getMaxHealth();
-        return max == 100f || max == 200f || max == 400f || max == 800f;
+        return com.killer560.hub.dungeon.SecretDrops.isSecretBat(bat);
     }
 }
