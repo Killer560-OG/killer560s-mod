@@ -472,15 +472,32 @@ public final class BlinkCharge {
     }
 
     private static void dropStash() {
-        if (stash != null && stash.packet() instanceof ServerboundMovePlayerPacket m && m.hasRotation()) {
-            rotationOwed = true;
-            owedYaw = m.getYRot(0f);
-            owedPitch = m.getXRot(0f);
+        boolean position = false;
+        if (stash != null && stash.packet() instanceof ServerboundMovePlayerPacket m) {
+            position = m.hasPosition();
+            if (m.hasRotation()) {
+                rotationOwed = true;
+                owedYaw = m.getYRot(0f);
+                owedPitch = m.getXRot(0f);
+            }
         }
         stash = null;
         if (Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r) {
-            r.killer560$setPositionReminder(Math.max(0, r.killer560$positionReminder() - 1));
+            if (position) {
+                // Vanilla restarted its count for a position that never left: the next tick has to carry one.
+                r.killer560$setPositionReminder(19);
+                positionOwed = true;
+            } else {
+                r.killer560$setPositionReminder(Math.max(0, r.killer560$positionReminder() - 1));
+            }
         }
+    }
+
+    /** A dropped position has not been resent yet. */
+    private static volatile boolean positionOwed;
+
+    public static boolean positionOwed() {
+        return positionOwed;
     }
 
     private static String shotPauseReason(Minecraft client) {
@@ -2365,6 +2382,7 @@ public final class BlinkCharge {
             }
             if (move.hasPosition()) {
                 positionWireMs = System.currentTimeMillis();
+                positionOwed = false;
             }
         }
     }

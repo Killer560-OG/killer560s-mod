@@ -233,7 +233,8 @@ public final class ShortWalk {
             teleportHolds++;
             return Status.WALKING;
         }
-        if (!pressed && reminderWait && ((com.killer560.hub.util.mixin.BlinkReminderAccessor) player).killer560$positionReminder() >= 19) {
+        if (!pressed && reminderWait && ((com.killer560.hub.util.mixin.BlinkReminderAccessor) player).killer560$positionReminder() >= 19
+                && !com.killer560.hub.blink.BlinkCharge.positionOwed()) { // owed by Charge: it stays 19 while banking
             return Status.WALKING;
         }
         pressed = true;
