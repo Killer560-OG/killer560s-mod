@@ -5,6 +5,7 @@ import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.world.entity.PositionMoveRotation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Read-only look at every server position packet, for Smooth Teleport's glide-or-snap decision.
+ * Read-only look at every server position packet and use acknowledgement, for Smooth Teleport's glide-or-snap decision.
  *
  * <p>Same injection point as {@code ap3/mixin/Ap3PositionPacketMixin}: right after
  * {@code PacketUtils.ensureRunningOnSameThread} in {@code handleMovePlayer}, on the client thread before vanilla
@@ -42,8 +43,18 @@ public abstract class SmoothTpPositionMixin {
         }
     }
 
+    /** Client thread only: the network thread's pass ends in the hand-over to it. */
+    @Inject(method = "handleBlockChangedAck", at = @At("TAIL"))
+    private void killer560smod$smoothTpAnswered(ClientboundBlockChangedAckPacket packet, CallbackInfo ci) {
+        try {
+            SmoothTeleport.onUsesAnswered(packet.sequence());
+        } catch (RuntimeException e) {
+            killer560smod$smoothTp$threw(e);
+        }
+    }
+
     @Unique
     private static void killer560smod$smoothTp$threw(RuntimeException e) {
-        ModLog.get("killer560smod-smoothtp").error("[SmoothTeleport] position packet hook threw", e);
+        ModLog.get("killer560smod-smoothtp").error("[SmoothTeleport] packet hook threw", e);
     }
 }
