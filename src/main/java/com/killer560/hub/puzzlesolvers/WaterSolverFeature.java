@@ -51,7 +51,7 @@ public final class WaterSolverFeature {
     /** The board is kept through the next room change away from it and the one back ({@link #keepBoardWhileAway}). */
     private static boolean boardKept = false;
 
-    /** Dungeons Autopilot leaves the board for a room during a lever wait (Leave Puzzle Waits): keep it until he is back. */
+    /** Dungeons Autopilot leaves the board for a room during a lever wait (Leave Rooms Early): keep it until he is back. */
     public static void keepBoardWhileAway() {
         boardKept = true;
     }
@@ -112,7 +112,7 @@ public final class WaterSolverFeature {
         if (current != lastRoomEntry) {
             boolean back = current != null && "Water Board".equals(current.name);
             if (boardKept && patternIdentifier != -1) {
-                // Left on a Leave Puzzle Waits gap: the levers stay as clicked and the water keeps flowing, so the board,
+                // Left on a lever wait: the levers stay as clicked and the water keeps flowing, so the board,
                 // its counts and the water's tick (the clock runs on) are kept until he is back.
                 LOGGER.info("[WaterSolver] room changed ({}): keeping board {} ({} clicks counted, water opened at tick {})",
                         back ? "back on the board" : "left on a puzzle wait", patternIdentifier, getCountedClicks(),

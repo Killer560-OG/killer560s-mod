@@ -22,7 +22,6 @@ final class SettingTooltipsAudit {
         d.put("custom crosshair/valorant", preset + "a short cyan cross with a gap, a center dot and a dark outline.");
         d.put("custom crosshair/preset name", "A name for your own preset (letters, digits, space, - and _; up to 32 characters). Save Preset or Enter stores the crosshair you have now under it.");
         d.put("dungeons autopilot/learned room costs", "Plans with how long each room really took you to clear, once you have 3 or more clears of it, instead of one guess for every room. Times are kept on this PC.");
-        d.put("dungeons autopilot/party inner loop", "Shares what the pilot is doing with party members who have this on and plans around theirs: a door or room another member owns is left to them.");
         d.put("dungeons autopilot/predict doors", "When nothing is left to clear and 300 is not reached, goes to a door the rooms seen so far prove exists but whose chunk never loaded. Once per door per run; a wrong guess costs one trip.");
         d.put("hide armor/hide armor", "Stops drawing the armor pieces you pick on the players you pick. Only changes what you see; nothing is sent.");
         d.put("inventory walk/inventory walk", "Cheat build only. Keeps your movement keys working while your own inventory is open, so you keep walking. Chests and server menus are not walked in. Whole key presses only; sneak is never held.");

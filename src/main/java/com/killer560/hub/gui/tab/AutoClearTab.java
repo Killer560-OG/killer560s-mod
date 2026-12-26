@@ -84,21 +84,23 @@ public class AutoClearTab extends BaseTab {
         toggle(w, colB, y[0], right, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], half, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
-        toggle(w, colB, y[0], right, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
+        toggle(w, colB, y[0], right, "Predict Doors", cfg::isPredictDoors, cfg::setPredictDoors, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Predict Doors", cfg::isPredictDoors, cfg::setPredictDoors, save);
-        toggle(w, colB, y[0], right, "Auto Crypt", cfg::isAutoCrypt, cfg::setAutoCrypt, save);
+        toggle(w, contentX, y[0], half, "Auto Crypt", cfg::isAutoCrypt, cfg::setAutoCrypt, save);
+        toggle(w, colB, y[0], right, "Save Room Before Blood", cfg::isSaveRoomBeforeBlood, cfg::setSaveRoomBeforeBlood, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], contentWidth, "Leave Puzzle Waits", cfg::isLeavePuzzleWaits, cfg::setLeavePuzzleWaits, save);
+        w.add(onOffButton("Leave Rooms Early", cfg::isLeaveRoomsEarly, cfg::setLeaveRoomsEarly, save, requestRebuild, contentX, y[0],
+                contentWidth, 20));
         y[0] += ROW;
-        w.add(SettingsButtonWidget.cycleEnum(() -> value("Secret Room Before Blood", cfg.getRoomBeforeBlood().label()),
-                cfg::getRoomBeforeBlood, cfg::setRoomBeforeBlood, save).bounds(contentX, y[0], contentWidth, 20).build());
-        y[0] += ROW;
-        w.add(SettingsButtonWidget.cycleEnum(() -> value("Room Order", cfg.getSecretOrder().label()), cfg::getSecretOrder,
-                cfg::setSecretOrder, save).bounds(contentX, y[0], contentWidth, 20).build());
-        y[0] += ROW;
+        if (cfg.isLeaveRoomsEarly() || isSearchScan()) {
+            int step = (contentWidth + GAP) / 3;
+            toggle(w, contentX, y[0], step - GAP, "Tic Tac Toe", cfg::isLeaveTicTacToe, cfg::setLeaveTicTacToe, save);
+            toggle(w, contentX + step, y[0], step - GAP, "Water Board", cfg::isLeaveWaterBoard, cfg::setLeaveWaterBoard, save);
+            toggle(w, contentX + 2 * step, y[0], contentWidth - 2 * step, "Quiz", cfg::isLeaveQuiz, cfg::setLeaveQuiz, save);
+            y[0] += ROW;
+        }
 
         header(w, contentX, y, contentWidth, "Timing");
         int pSpan = AutoSecretConfig.MAX_PUZZLE_WAIT_S - AutoSecretConfig.MIN_PUZZLE_WAIT_S;
@@ -155,16 +157,12 @@ public class AutoClearTab extends BaseTab {
             y[0] += ROW;
         }
 
-        header(w, contentX, y, contentWidth, "Party");
-        // Share this pilot's state with mod teammates who have it on, and plan around theirs.
-        toggle(w, contentX, y[0], contentWidth, "Party Inner Loop", cfg::isPartyInnerLoop, cfg::setPartyInnerLoop, save);
-        y[0] += ROW;
-
         header(w, contentX, y, contentWidth, "Display");
         toggle(w, contentX, y[0], half, "Status HUD", cfg::isStatusHud, cfg::setStatusHud, save);
         toggle(w, colB, y[0], right, "Chat Feedback", cfg::isChatFeedback, cfg::setChatFeedback, save);
         y[0] += ROW;
         dependents(w, requestRebuild, "Hide When Low", "Hide Below", "Wait Until");
+        dependents(w, requestRebuild, "Leave Rooms Early", "Tic Tac Toe", "Water Board", "Quiz");
         dependents(w, requestRebuild, "Do Puzzles", "Puzzle Stall Timeout");
         return w;
     }

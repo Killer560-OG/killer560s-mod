@@ -7,16 +7,13 @@ import com.killer560.hub.util.SessionRecorderSink;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Leave Puzzle Waits (ac-puzzle-interleave-1129, killer560 11-29: "you can look into things like leaving mid puzzles to do
- * other things"). His 11-29 runs stood at Water Board 45-116 ticks nine times in three visits and at Tic Tac Toe 63-65
- * ticks six times: waits the mod can measure, with nobody needed in the room. With the switch on, Dungeons Autopilot spends
- * such a wait on a nearby room whose visit, trip back and {@link #MARGIN_TICKS} fit inside it, so the puzzle's next step goes
- * on the tick it would have anyway, and a visit that runs long is cut short in time ({@link #late}). Water Board's wait is
- * the next lever's due tick (after the water opened; {@link AutoWater#leverDueIn}), Tic Tac Toe's the computer's reply.
- * After Water Board's last lever only its chest is left, locked until the water is through: he goes on with the run and
- * comes back for it ({@link AutoSecretFeature#leaveForChest}).
+ * Leave Rooms Early: Water Board. The next lever's due tick is known once the water is open ({@link AutoWater#leverDueIn}) and
+ * nobody is needed until then, so Dungeons Autopilot spends the wait on a nearby room whose visit, trip back and
+ * {@link #MARGIN_TICKS} fit inside it: the lever goes on the tick it would have anyway, and a visit that runs long is cut
+ * short in time ({@link #late}). After the last lever only the chest is left, locked until the water is through: he goes on
+ * with the run and comes back for it ({@link AutoSecretFeature#leaveForChest}).
  * Ice Fill is never left (leaving resets it); Ice Path, Blaze and Boulder have no window long enough. The visit itself is
- * {@link AutoSecretFeature}'s puzzle gap (shared with Tic Tac Toe Gaps).
+ * {@link AutoSecretFeature}'s puzzle gap, shared with Tic Tac Toe.
  */
 final class PuzzleWaits {
     /** Ticks kept spare over the visit and the trip back: the trip's search and landing, and the warp onto the lever spot. */
@@ -35,7 +32,7 @@ final class PuzzleWaits {
     }
 
     static boolean on() {
-        return AutoSecretConfig.getInstance().isLeavePuzzleWaits();
+        return AutoSecretConfig.getInstance().leavesWaterBoard();
     }
 
     /** Ticks to Water Board's next lever when that wait may be left now (weighed once per lever), else -1. */

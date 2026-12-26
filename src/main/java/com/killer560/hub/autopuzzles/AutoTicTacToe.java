@@ -72,7 +72,7 @@ public final class AutoTicTacToe {
     private static boolean wasInRoom = false;
     private static boolean roomSpotAttempted = false;
     private static int totalPlaced = 0;
-    /** The client tick of the last square clicked this visit, -1 before any (Tic Tac Toe Gaps, {@link #replyWaitTicks}). */
+    /** The client tick of the last square clicked this visit, -1 before any ({@link #replyWaitTicks}). */
     private static long lastClickTick = -1L;
     /** The room's secret chest trip is over on this floor: a visit after leaving mid-game does not walk to it again. */
     private static boolean chestDoneThisFloor = false;
@@ -794,7 +794,7 @@ public final class AutoTicTacToe {
 
     /**
      * Ticks since his last square while the computer's reply is still due and nothing of the auto's own is under way, else
-     * -1: the wait Dungeons Autopilot's Tic Tac Toe Gaps may spend elsewhere. Nothing times his own move.
+     * -1: the wait Dungeons Autopilot's Leave Rooms Early may spend elsewhere. Nothing times his own move.
      */
     public static long replyWaitTicks() {
         if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive()

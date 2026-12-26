@@ -3049,8 +3049,8 @@ public final class AutoClearFeature {
      * {@link com.killer560.hub.autosecret.AutoSecretFeature#QUIZ_GAP_CLEAR_SPARE_TICKS} in hand) saves the most; failing
      * that, the one back least late, if within {@link #QUIZ_GAP_LATE_TICKS} - the room is work the floor needs anyway, so a
      * small late return costs less than the wait. With none through open doors and a Wither Key in hand, a room behind one
-     * wither door by the same rule. False: no answer spot yet, the answer (nearly) open, or no room in reach; he goes back
-     * and waits. Asked at a pick, and with the Quiz as the goal once per {@link #quizGapState}.
+     * wither door by the same rule. False: Leave Rooms Early keeps him in the Quiz, no answer spot yet, the answer (nearly) open,
+     * or no room in reach; he goes back and waits. Asked at a pick, and with the Quiz as the goal once per {@link #quizGapState}.
      *
      * @return whether {@link #quizGapNext} is set
      */
@@ -3058,7 +3058,7 @@ public final class AutoClearFeature {
         long left = com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable();
         BlockPos spot = com.killer560.hub.autopuzzles.AutoPuzzlesFeature.quizAnswerSpot();
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || spot == null) {
+        if (player == null || spot == null || !com.killer560.hub.autosecret.AutoSecretConfig.getInstance().leavesQuiz()) {
             return false;
         }
         quizGapCheckedFor = quizGapState();

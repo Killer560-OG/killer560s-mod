@@ -128,6 +128,7 @@ public final class PartyDataFeature {
         }
         loopSentMs = 0;
         loopSentTasks = "";
+        loopOpen = false;
     }
 
     private static void tick() {
@@ -152,13 +153,16 @@ public final class PartyDataFeature {
         publishLoop();
     }
 
-    /** Party Inner Loop's own switch and a party room, whatever the other sharing switches say (its own opt-in). */
+    /** The party loop: Dungeons Autopilot is on (or its last "done" is still to go out) and a party room, whatever the other
+     *  sharing switches say. */
     private static boolean loopPublishActive() {
-        return LOOP && ClearHooks.partyLoopOn.getAsBoolean() && inPartyRoom();
+        return LOOP && (loopOpen || ClearHooks.partyLoopOn.getAsBoolean()) && inPartyRoom();
     }
 
     private static long loopSentMs;
     private static String loopSentTasks = "";
+    /** The last state sent was a running Autopilot's: once it is switched off, one "done" gives its rooms back. */
+    private static boolean loopOpen;
 
     /** His pilot state: a new task or phase at once, a step into another map cell at most every 2 s (each one took a token
      *  from the facts behind it), and at least every 5 s (a member not heard from for 12 s is dropped). */
@@ -184,7 +188,7 @@ public final class PartyDataFeature {
         }
     }
 
-    /** Whether a queued packet may still go out: the loop only on its own switch, Team Melody on its own, the rest on all. */
+    /** Whether a queued packet may still go out: the loop only with the Autopilot, Team Melody on its own switch, the rest on all. */
     private static boolean mayPublish(String key, boolean all) {
         if (KEY_LOOP.equals(key)) {
             return loopPublishActive();
@@ -201,7 +205,7 @@ public final class PartyDataFeature {
     }
 
     private static final boolean MELODY = com.killer560.hub.modules.Modules.installed("melody");
-    /** Party Inner Loop's hooks are the automation library's. */
+    /** The party loop's hooks are the automation library's. */
     private static final boolean LOOP = com.killer560.hub.modules.Modules.installed("lib-auto");
 
     /** Team Melody shares by default whatever the other sharing settings say (killer560, 2026-11-01: "by default make sure
@@ -431,6 +435,9 @@ public final class PartyDataFeature {
                 com.killer560.hub.util.EventRing.party(1, key, QUEUE.size(), System.currentTimeMillis() - packet.get("at").getAsLong());
                 tokens -= 1.0;
                 count(PACKETS_OUT, key);
+                if (KEY_LOOP.equals(key)) {
+                    loopOpen = !PartyLoopPlan.DONE.equals(payload.getAsJsonObject().get("phase").getAsString());
+                }
             } else {
                 // Not actually connected after all (e.g. dropped between the gate check and here) - stop
                 // for this tick rather than spin through the rest of the queue failing the same way.
@@ -461,7 +468,7 @@ public final class PartyDataFeature {
         InteropConfig cfg = InteropConfig.getInstance();
         // Team Melody is received whatever the relay data switches say, like it is sent (2026-11-01).
         boolean melody = PartyDataProtocol.KEY_MELODY.equals(key);
-        // Party Inner Loop is received on its own switch only (PartyLoop.offer checks it), like it is sent.
+        // The party loop is received only while the Autopilot is on (PartyLoop.offer checks it), like it is sent.
         boolean own = melody || PartyDataProtocol.KEY_LOOP.equals(key);
         if ((!own && (!cfg.isEnabled() || !cfg.isRelayData())) || !DungeonState.isInDungeon()) {
             packetsRejected++;

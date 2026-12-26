@@ -483,8 +483,7 @@ final class RoomTour {
                             + " order %s | %s%s", from.x, from.y, from.z, next.key(), next.arriveKey(),
                     path == null ? "no" : String.valueOf(path.size()), describe(sites, order),
                     compare(m, order, byWeight(m), "most unfound first"), choice == null ? ""
-                            : String.format(Locale.US, " | %s, travel %.0f ticks, %s: %s", choice.mode().label(),
-                            choice.travel(), choice.proven() ? "proven optimal" : "not proven yet", choice.method())));
+                            : String.format(Locale.US, " | travel %.0f ticks, %s: %s", choice.travel(), choice.proven() ? "proven optimal" : "not proven yet", choice.method())));
             Minecraft.getInstance().execute(() -> {
                 if (gen != generation) {
                     ClearExecutor.preplanFailed();
@@ -515,42 +514,20 @@ final class RoomTour {
     }
 
     /**
-     * Auto Secret's own order for these sites, by its Room Order setting: Largest To Smallest is {@link #byWeight}, Least Etherwarps is {@link LeastWarpSearch#order} (an order at once, improved in the background until proven).
-     * When every room left has {@link AutoSecretConfig#SMALL_ROOM_SECRETS} unfound or fewer it is Least Etherwarps whatever the setting says. The choice now and the pick planned ahead both come through here.
+     * Auto Secret's own order for these sites, the least travel through them all ({@link LeastWarpSearch#order}: an order at
+     * once, improved in the background until proven). The choice now and the pick planned ahead both come through here.
      */
     static Choice secretOrder(Matrix m, List<Site> sites) {
-        return secretOrder(m, sites, AutoSecretConfig.getInstance().getSecretOrder());
-    }
-
-    static Choice secretOrder(Matrix m, List<Site> sites, AutoSecretConfig.SecretOrder setting) {
-        AutoSecretConfig.SecretOrder mode = effectiveOrder(m.weight(), setting);
-        if (mode == AutoSecretConfig.SecretOrder.LARGEST_TO_SMALLEST) {
-            int[] o = byWeight(m);
-            return new Choice(o, mode, "most unfound first", false, TourPlanner.travel(o, m.fromHere(), m.between()));
-        }
         List<String> keys = new ArrayList<>(sites.size());
         for (Site s : sites) {
             keys.add(s.key());
         }
         LeastWarpSearch.Snapshot s = LeastWarpSearch.order(keys, m.fromHere(), m.between());
-        return new Choice(s.order(), mode, s.method(), s.proven(), s.travel());
+        return new Choice(s.order(), s.method(), s.proven(), s.travel());
     }
 
     /** An order for the sites and how it was found ({@code proven}: no order has less travel). */
-    record Choice(int[] order, AutoSecretConfig.SecretOrder mode, String method, boolean proven, double travel) {
-    }
-
-    /** The order actually used for rooms worth {@code weights} (unfound secrets) under {@code setting}. */
-    static AutoSecretConfig.SecretOrder effectiveOrder(double[] weights, AutoSecretConfig.SecretOrder setting) {
-        if (setting != AutoSecretConfig.SecretOrder.LARGEST_TO_SMALLEST) {
-            return AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS;
-        }
-        for (double w : weights) {
-            if (w > AutoSecretConfig.SMALL_ROOM_SECRETS) {
-                return AutoSecretConfig.SecretOrder.LARGEST_TO_SMALLEST;
-            }
-        }
-        return AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS;
+    record Choice(int[] order, String method, boolean proven, double travel) {
     }
 
     /** Indices in descending weight (ties: nearer first) - the old "most unfound first" order, for comparison. */

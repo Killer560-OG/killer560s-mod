@@ -162,6 +162,11 @@ public final class ClearExecutor {
     private static volatile int positionPackets = 0;
     private static int positionPacketsSeen = 0;
     private static int ticksSinceProgress = 0;
+    /** This tick runs in the same frame as the last one: after a frozen frame up to ten do, with no packet handled between
+     *  them, so a landing cannot be seen and the wait for one does not count them. */
+    private static boolean catchUpTick;
+    /** {@code Minecraft.getFrameTimeNs} at the last tick: set anew by every frame drawn. */
+    private static long tickFrame;
     /** {@link ServerLag#mark()} when the queue last made progress (and when the arrival sync began): a server stall
      *  since then extends {@link #STALL_TICKS} (and the sync fallback) by its length, so a lagging server is never
      *  read as "warp N never landed" (killer560, 2026-10-15). */
@@ -234,6 +239,8 @@ public final class ClearExecutor {
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(TICK_COUNT_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(TICK_COUNT_PHASE, client -> {
             clientTicks++;
+            catchUpTick = client.getFrameTimeNs() == tickFrame;
+            tickFrame = client.getFrameTimeNs();
             itemUsesAtTickStart = com.killer560.hub.util.RightClick.itemUsesSent();
             boolean sneakSent = client.player != null && client.player.getLastSentInput().shift();
             if (!sneakSent) {
@@ -2956,8 +2963,11 @@ public final class ClearExecutor {
                 return false;
             }
         }
-        if (ticksSinceProgress++ == 0) {
+        if (ticksSinceProgress == 0) {
             progressLag = ServerLag.mark();
+        }
+        if (ticksSinceProgress == 0 || !catchUpTick) {
+            ticksSinceProgress++;
         }
         // Not on the path's first spot, or (rlf1127-swallow) every warp sent has landed and he stands on no spot of the
         // path: no landing is on its way that could put him on one, so a wait of STALL_TICKS only stands there.

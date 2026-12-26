@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Auto Secret's "Least Etherwarps" room order: the order through every room with the least travel, no time limit. Pure, so the background search may run on its own thread.
+ * Auto Secret's room order: the order through every room with the least travel, no time limit. Pure, so the background search may run on its own thread.
  * Up to {@link #SYNC_HELD_KARP_MAX} rooms it is solved exactly at once (Held-Karp); past that {@link #order} answers at once with an improved nearest-room order and a worker keeps searching
  * (Held-Karp, else iterated local search, then branch and bound with a Lagrangian bound; running out is a proof). Each better order is published as found.
  */

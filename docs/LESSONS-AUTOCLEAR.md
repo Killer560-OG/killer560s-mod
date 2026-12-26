@@ -124,13 +124,13 @@ there); Auto Routes is in [LESSONS-ROUTES.md](LESSONS-ROUTES.md); the sim's side
 
 ## Auto Secret
 
-- **Auto Secret's Room Order** is Least Etherwarps (`TourPlanner.shortest`, exact branch and bound over the travel alone,
-  then nearest-next improved by moving single rooms) or Largest To Smallest (`RoomTour.byWeight`), and only those two; with
-  every room left at 3 unfound or fewer it is Least Etherwarps whatever is set (`RoomTour.effectiveOrder`, one place for the
-  choice and the plan-ahead). The value-weighted `TourPlanner.plan` is Dungeon Autopilot's alone. The room on the near side
-  of the blood door (`AutoSecretFeature.preBloodRoom`: the door cell's two neighbors, the one that is not the blood room) is
-  held out of every order while any other room with secrets is left, open or behind a door; the endgame takes it just
-  before it would wait on a teammate's door. Testkit 1018-logic-room-order, 1018-sim-autosecret-preblood.
+- **Auto Secret's room order** is the least travel through every room (`LeastWarpSearch`, one place for the choice and the
+  plan-ahead); there is no setting for it. The value-weighted `TourPlanner.plan` is Dungeon Autopilot's alone. The room on the near side
+  of the blood door (`AutoSecretFeature.preBloodRoom`: the door cell's two neighbors, the one that is not the blood room) is,
+  with Save Room Before Blood on (`savedRoom`), held out of every order while any other room with secrets is left, open or behind a
+  door; the endgame takes it just before it would wait on a teammate's door. Dungeon Autopilot holds it for clears, puzzles and
+  traps too (`Autopilot.otherWork`) and takes it (`goHeldBack`) before it waits at a door with no key in reach. Off, no order knows
+  the room. Testkit 1018-logic-room-order, 1018-sim-autosecret-preblood.
 - **The last-node wait** (killer560, 2026-10-15: "it will leave a room before a secret is grabbed and registered"; his Gold,
   Basement and Scaffolding cases). The wait holds the next trip as a queued `ClearExecutor` path, and Secret Aura stood down
   while `ClearExecutor.isBusy()`; the hold also kept the sneak down, and a sneaking right click with the AOTV in hand is the
@@ -1192,7 +1192,7 @@ ticks summed (~1.7 a run). A split pays one more trip (~6.9 ticks mean) and one 
 wins; the tour's "B first, through A" order already covers the rest. Not built.
 Puzzles, left mid-way: Tic Tac Toe's computer replies about 62 ticks after each square on Hypixel (18 replies, 64-67
 click to click), the server keeps the board and moves while you are away (his 10-20 log: left at 6 marks, back at 7 and
-his turn), and nothing times your move, so Tic Tac Toe Gaps spends those windows on a near room (~54-86 ticks a visit).
+his turn), and nothing times your move, so Leave Rooms Early spends those windows on a near room (~54-86 ticks a visit).
 Water Board's lever waits are long but a late flip fails the puzzle; Ice Path stands are shorter than a round trip;
 the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 62 now.
 
@@ -1214,7 +1214,7 @@ stands in for it in 1223-sim-tttgaps-last.
 
 WaterSolverFeature reset everything (lever click counts, the water-open tick, the pattern) on ANY room change, so leaving
 Water Board for a gap and coming back started the solver from zero clicks with the levers already flipped: the puzzle was
-lost, which is why the 11-29 TTT gap job left it out. Leave Puzzle Waits calls `WaterSolverFeature.keepBoardWhileAway()`
+lost, which is why the 11-29 TTT gap job left it out. Leave Rooms Early calls `WaterSolverFeature.keepBoardWhileAway()`
 before it leaves; the board then survives the change away and the one back (its clock runs on in the dungeon). The wait
 is exact (`AutoWater.leverDueIn()`: opened + time*20 - now), so the gap is strict: visit + trip back + 20 ticks must fit,
 and `gapRecall` cuts a visit that runs long (`stopStep`) so the lever is never late.
@@ -1363,7 +1363,6 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `WarpGraph.stale` means some edges are from before a change: `warmDone()` and the fields do not hold until it clears, and any
   read of a node's edges goes through `edges(node)`. A background plan that gave way (`gaveWay`) has no answer: ask again,
   never store its null as "no way".
-- The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.
 
 ## The room order is planned with mana (ac-roomorder-1225, Dungeons Autopilot at Solo 300)
 - Measured on 17 of his runs: the bar gives back 2.2% of max a second; a clear spends about 33 mana a tick, a route 17, a puzzle 2, a trap or
@@ -1383,3 +1382,8 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   route that costs next to nothing won the tie (1225-logic-ap-stay, 1223-sim-ap-secretshere).
 - A key picked up on the way into a room is the last room's. Auto Clear took it for the key of the room it had just begun, called that room
   done with every mob alive and came back 20 s later: `keyTakenRoom` is the room the key lay in (`keyRoom`), not the one being cleared.
+- After a frozen frame the client runs up to ten ticks in one frame with no packet handled between them. A wait for a landing
+  counted in client ticks ran out inside that frame, about 60 ms after the warp went, and the warp was banned and sent again.
+  `ClearExecutor.catchUpTick` leaves those ticks out of the count. The gametest draws one frame per tick, so a case runs the
+  START handlers several times in one client task instead (1225-sim-ac-hitchlanding).
+- The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.

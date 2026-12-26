@@ -118,7 +118,7 @@ public final class TourPlanner {
     }
 
     /**
-     * The order with the least travel through EVERY room, whatever they hold: Auto Secret's "Least Etherwarps". Trips are a warp count times a constant, so least travel is fewest warps.
+     * The order with the least travel through EVERY room, whatever they hold. Trips are a warp count times a constant, so least travel is fewest warps.
      * Always exact, on the calling thread; {@code budgetNanos} is ignored and kept only for callers. Auto Secret itself uses {@link LeastWarpSearch#order}.
      */
     public static Result shortest(double[] fromHere, double[][] between, long budgetNanos) {

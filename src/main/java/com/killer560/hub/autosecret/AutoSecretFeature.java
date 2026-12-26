@@ -931,7 +931,8 @@ public final class AutoSecretFeature {
     private static boolean leavesNext(Minecraft client) {
         boolean next = switch (phase) {
             case PUZZLE_WAIT, ICE_FILL -> com.killer560.hub.autopuzzles.AutoPuzzleActivity.onlyAnswerLeft();
-            case QUIZ -> !quizWaitStarted || com.killer560.hub.autopuzzles.AutoPuzzleActivity.onlyAnswerLeft();
+            case QUIZ -> (AutoSecretConfig.getInstance().leavesQuiz() || com.killer560.hub.puzzlesolvers.QuizState.answeredCount() > 1)
+                    && (!quizWaitStarted || com.killer560.hub.autopuzzles.AutoPuzzleActivity.onlyAnswerLeft());
             case ROUTE -> RouteExecutor.awaitingWalk() && client.player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4
                     && !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom());
             default -> false;
@@ -1578,6 +1579,11 @@ public final class AutoSecretFeature {
         return aBlood ? b : a;
     }
 
+    /** Save Room Before Blood: the room whose secrets wait for every other room, or -1 (off, or not on the map yet). */
+    static int savedRoom(DungeonLayout layout, List<RoomStatus.Room> rooms) {
+        return AutoSecretConfig.getInstance().isSaveRoomBeforeBlood() ? preBloodRoom(layout, rooms) : -1;
+    }
+
     private static boolean isBloodRoom(DungeonLayout layout, List<RoomStatus.Room> rooms, int room) {
         if (room < 0) {
             return false;
@@ -1733,21 +1739,22 @@ public final class AutoSecretFeature {
             return false; // a teammate is answering it: Auto Quiz will not click there
         }
         long left = com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable();
+        boolean leave = AutoSecretConfig.getInstance().leavesQuiz();   // off: he stays for every question
         // Ice Fill while the first question's long cooldown runs (it is done whatever the estimate: his order).
-        if (com.killer560.hub.puzzlesolvers.QuizState.question() == 1
+        if (leave && com.killer560.hub.puzzlesolvers.QuizState.question() == 1
                 && com.killer560.hub.puzzlesolvers.QuizState.awaitingAnswer() && left > 0
                 && decideIceFill(layout, rooms, dist)) {
             LOGGER.info("[AutoSecret] Quiz: question 1 opens in {} tick(s) - Ice Fill meanwhile", left);
             return true;
         }
         boolean plans = pilot && Autopilot.plansWaits();
-        if (plans && (left > 0 || !here) && quizGapPlan(layout, rooms, dist, quiz, left)) {
+        if (leave && plans && (left > 0 || !here) && quizGapPlan(layout, rooms, dist, quiz, left)) {
             return true;
         }
-        if (left > 0 && (plans ? quizGapDoor(layout, rooms, dist, left) : quizGapClearHere(layout, rooms, quiz, left))) {
+        if (leave && left > 0 && (plans ? quizGapDoor(layout, rooms, dist, left) : quizGapClearHere(layout, rooms, quiz, left))) {
             return true;
         }
-        if (left > 0 && !plans) {
+        if (leave && left > 0 && !plans) {
             if (pilot) {
                 PartyLoop.plan(layout, rooms);
             }
@@ -1782,11 +1789,13 @@ public final class AutoSecretFeature {
             }
         }
         quizWorkLeft = false;
+        int saved = savedRoom(layout, rooms);
         for (RoomStatus.Room r : rooms) {
             quizWorkLeft |= r.room() != quiz.room() && dist.containsKey(r.room())
-                    && (needsClear(layout, r) || eligibleForSecrets(r) && r.unfound() > 0);
+                    && (needsClear(layout, r) || eligibleForSecrets(r) && r.unfound() > 0 && r.room() != saved);
         }
         quizWorkLeft |= WitherDoorOpener.haveKey(Minecraft.getInstance().player) && witherDoorPick(layout, rooms, dist, 0) != null;
+        quizWorkLeft &= leave;
         tellParty("PUZZLE:Quiz");
         target = quiz.name();
         targetRoomId = quiz.room();
@@ -1795,7 +1804,7 @@ public final class AutoSecretFeature {
             beginQuizWait();
             return true;
         }
-        if (quizTripSparesInsta(left - quizTripBackTicks()) && instaOnTheWay(layout, rooms, dist, quiz, "the trip back to the Quiz")) {
+        if (leave && quizTripSparesInsta(left - quizTripBackTicks()) && instaOnTheWay(layout, rooms, dist, quiz, "the trip back to the Quiz")) {
             return true;
         }
         LOGGER.info("[AutoSecret] Quiz: question {} opens in {} tick(s) - back to the Quiz (the trip back ~{}, work left {})",
@@ -1918,12 +1927,12 @@ public final class AutoSecretFeature {
         return false;
     }
 
-    /** Another Autopilot in the Party Inner Loop has {@code r}: a Quiz gap leaves it to them, as the decisions between do. */
+    /** A party member's Autopilot has {@code r}: a Quiz gap leaves it to them, as the decisions between do. */
     private static boolean gapTheirs(String kind, RoomStatus.Room r) {
         return pilot && PartyLoop.takenByOther(kind + Autopilot.keyOf(r));
     }
 
-    /** What a Quiz gap does now, for the Party Inner Loop; the Quiz stays his next task. */
+    /** What a Quiz gap does now, for the party's Autopilots; the Quiz stays his next task. */
     private static void tellParty(String task) {
         if (pilot) {
             PartyLoop.setTask(task, "PUZZLE:Quiz".equals(task) ? List.of() : List.of("PUZZLE:Quiz"));
@@ -2128,8 +2137,10 @@ public final class AutoSecretFeature {
         }
         List<RoomTour.Site> sites = new ArrayList<>();
         List<RoomStatus.Room> cands = new ArrayList<>();
+        int saved = savedRoom(layout, rooms);   // the Quiz is still to come, so the saved room waits
         for (RoomStatus.Room r : rooms) {
-            if (!eligibleForSecrets(r) || trapsOnly && !trapLeft(r) || !dist.containsKey(r.room()) || gapTheirs("SECRET:", r)) {
+            if (!eligibleForSecrets(r) || trapsOnly && !trapLeft(r) || !dist.containsKey(r.room()) || r.room() == saved
+                    || gapTheirs("SECRET:", r)) {
                 continue;
             }
             Route route = RouteStore.getInstance().forRoom(r.name());
@@ -2504,7 +2515,8 @@ public final class AutoSecretFeature {
             quizIdleTicks++;
             QUIZ_IDLE_BY_QUESTION[Math.min(2, com.killer560.hub.puzzlesolvers.QuizState.answeredCount())]++;
         }
-        if (quizWaitStarted && com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable() > QUIZ_RECHECK_MIN_LEFT
+        if (quizWaitStarted && AutoSecretConfig.getInstance().leavesQuiz()
+                && com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable() > QUIZ_RECHECK_MIN_LEFT
                 && (phaseTicks >= QUIZ_RECHECK_TICKS
                 || phaseTicks >= QUIZ_RECHECK_SOONEST && RoomTour.finished() != quizWaitSearches)) {
             setPhase(Phase.DECIDE);
@@ -2616,7 +2628,7 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> open = new ArrayList<>();
         List<RoomStatus.Room> blocked = new ArrayList<>();
         heldPreBlood = null;
-        int preBlood = preBloodRoom(layout, rooms);
+        int preBlood = savedRoom(layout, rooms);
         RoomStatus.Room preBloodRoom = null;
         for (RoomStatus.Room r : rooms) {
             if (!eligibleForSecrets(r)) {
@@ -2628,14 +2640,9 @@ public final class AutoSecretFeature {
             }
             (dist.containsKey(r.room()) ? open : blocked).add(r);
         }
-        // The room in front of the blood door is ALWAYS the last room secreted (killer560, 2026-10-18: "never have it
-        // secret the room before blood until very last under any circumstance"). It joins the lists only when no other
-        // room with secrets is left, open or behind a door; until then it is held, and the endgame takes it only when the
-        // one thing left would be waiting on a teammate for a door (decideEndgame). Room Before Blood: Skip leaves its
-        // secrets out altogether (apmenu-1121).
-        if (preBloodRoom != null && skipPreBlood()) {
-            saySkipped(preBloodRoom.name());
-        } else if (preBloodRoom != null) {
+        // The saved room joins the lists only once no other room with secrets is left, open or behind a door. Until then the
+        // endgame alone takes it, when nothing but a wait at a door is left (decideEndgame).
+        if (preBloodRoom != null) {
             if (open.isEmpty() && blocked.isEmpty()) {
                 (dist.containsKey(preBloodRoom.room()) ? open : blocked).add(preBloodRoom);
             } else {
@@ -2831,18 +2838,14 @@ public final class AutoSecretFeature {
         }
         tourWaitTicks = 0;
         RoomTour.Matrix m = RoomTour.matrix(from, sites, true, layout);
-        // The Room Order setting (killer560, 2026-10-18): Largest To Smallest, or Least Etherwarps through the whole floor;
-        // with only rooms of 3 unfound or fewer left it is Least Etherwarps whatever the setting says.
-        // Least Etherwarps (killer560, 2026-10-19): the best order its search has found so far - at the first decision the
-        // nearest room next improved by moves, while the search (no time limit) goes on in the background; every later
-        // decision, the room boundary, takes whatever better order it has found by then.
+        // The best order the search has found so far: at the first decision the nearest room next improved by moves, while the
+        // search (no time limit) goes on in the background; every later decision takes whatever better order it has found by then.
         RoomTour.Choice choice = RoomTour.secretOrder(m, sites);
-        AutoSecretConfig.SecretOrder mode = choice.mode();
         int[] idx = choice.order().clone();
         String aheadNote = "";
         if (ahead != null) {
-            // Planned ahead from here with every trip searched: that pick's trip is already waiting. Least Etherwarps
-            // leaves it only for an order the search has since found with strictly less travel.
+            // Planned ahead from here with every trip searched: that pick's trip is already waiting. It is left
+            // only for an order the search has since found with strictly less travel.
             for (int k = 0; k < idx.length; k++) {
                 if (sites.get(idx[k]).key().equals(ahead) && k > 0) {
                     int[] aheadFirst = idx.clone();
@@ -2851,7 +2854,7 @@ public final class AutoSecretFeature {
                     aheadFirst[0] = v;
                     double tBest = TourPlanner.travel(idx, m.fromHere(), m.between());
                     double tAhead = TourPlanner.travel(aheadFirst, m.fromHere(), m.between());
-                    if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && tBest < tAhead - 1e-9) {
+                    if (tBest < tAhead - 1e-9) {
                         aheadNote = String.format(Locale.US, " | planned ahead: %s, left for the search's better order"
                                 + " (%.0f ticks against %.0f)", ahead, tBest, tAhead);
                     } else {
@@ -2864,7 +2867,7 @@ public final class AutoSecretFeature {
                 aheadNote = " | planned ahead: " + ahead;
             }
         }
-        LOGGER.info("[AutoSecret] room order ({}): {} | travel {} ticks, {} ({}); {}{}", mode.label(),
+        LOGGER.info("[AutoSecret] room order (least travel): {} | travel {} ticks, {} ({}); {}{}",
                 RoomTour.describe(sites, idx), Math.round(TourPlanner.travel(idx, m.fromHere(), m.between())),
                 choice.proven() ? "proven optimal" : "not proven yet", choice.method(),
                 RoomTour.compare(m, idx, RoomTour.byWeight(m), "most unfound first"), aheadNote);
@@ -3375,26 +3378,12 @@ public final class AutoSecretFeature {
                 out.add(r);
             }
         }
-        // The room before blood is never planned ahead for while another room is left (decideSecrets holds it last).
-        int preBlood = preBloodRoom(DungeonLayout.capture(), rooms);
-        if (out.size() > 1 || skipPreBlood()) {
-            out.removeIf(r -> r.room() == preBlood);
+        // The saved room is not planned ahead for while another room is left.
+        int saved = savedRoom(DungeonLayout.capture(), rooms);
+        if (out.size() > 1) {
+            out.removeIf(r -> r.room() == saved);
         }
         return out;
-    }
-
-    /** Room Before Blood is Skip: the room in front of the blood door gets no secrets. */
-    static boolean skipPreBlood() {
-        return AutoSecretConfig.getInstance().getRoomBeforeBlood() == AutoSecretConfig.RoomBeforeBlood.SKIP;
-    }
-
-    /** Says once per room that Room Before Blood: Skip leaves its secrets out. */
-    static void saySkipped(String room) {
-        if (!room.equals(preBloodSaid)) {
-            preBloodSaid = room;
-            LOGGER.info("[AutoSecret] {} is the room in front of the blood door - its secrets are skipped (Room Before"
-                    + " Blood: Skip)", room);
-        }
     }
 
     /** Ticks a route takes, travel excluded. */
@@ -3442,7 +3431,7 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * Tic Tac Toe Gaps: client ticks from his square to the computer's reply on Hypixel (11-29, 18 replies: 64-67 ticks
+     * Client ticks from his square to the computer's reply on Hypixel (18 replies measured: 64-67 ticks
      * click to click, the auto clicking 1-3 ticks after the reply shows).
      */
     static final int TTT_REPLY_TICKS = 62;
@@ -3451,7 +3440,7 @@ public final class AutoSecretFeature {
     /** The room a puzzle's gap left for; its visit goes by {@link #tttGapStage}: 0 clear, 1 route, 2 a puzzle near it, 3 back. */
     private static String tttGapRoom;
 
-    /** A puzzle gap (Tic Tac Toe, or Water Board under Leave Puzzle Waits) has the Autopilot out on a room, or it comes back
+    /** A puzzle gap (Tic Tac Toe or Water Board) has the Autopilot out on a room, or it comes back
      *  for Water Board's chest later ({@link #leaveForChest}): the puzzle's auto holds still. */
     public static boolean gapAway() {
         boolean atWater = "Water Board".equals(target);
@@ -3460,7 +3449,7 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * Leave Puzzle Waits at Water Board's last lever: only the chest is left, locked until the water is through with nobody
+     * Water Board's last lever is clicked: only the chest is left, locked until the water is through with nobody
      * needed there, so the next step is decided now with the chest as one more pick ({@link Autopilot}). {@code letGo} frees
      * his keys and view for the trip. False keeps him there for the chest.
      */
@@ -3491,7 +3480,7 @@ public final class AutoSecretFeature {
         return false;
     }
     private static int tttGapStage;
-    /** The puzzle a gap left (Tic Tac Toe, or Water Board under Leave Puzzle Waits), and where he stood at it. */
+    /** The puzzle a gap left (Tic Tac Toe or Water Board), and where he stood at it. */
     private static String gapPuzzle = "Tic Tac Toe";
     private static net.minecraft.world.phys.Vec3 gapBoard;
     /** The square whose reply wait was last weighed (its client tick), so each wait is weighed once. */
@@ -3500,16 +3489,14 @@ public final class AutoSecretFeature {
     private static int tttSquares;
 
     /**
-     * Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid puzzle and coming
-     * back for puzzles"): the computer takes about 3 s after each of his squares and nothing times his own, so while it
+     * Leave Rooms Early: Tic Tac Toe. The computer takes about 3 s after each of his squares and nothing times his own, so while it
      * thinks he does work the tour still has (a room's clear and secret route, a trap, another puzzle) and comes back.
      * It saves min(its visit, the ticks left - the trip back): the visit is no longer paid later in the tour, and any
      * time over the reply is the only cost. Weighed once per square; false keeps him at the board.
      */
     private static boolean tttGapLeave() {
         long waited = com.killer560.hub.autopuzzles.AutoTicTacToe.replyWaitTicks();
-        boolean loose = AutoSecretConfig.getInstance().isTicTacToeGaps();
-        if (waited < 0 || !"Tic Tac Toe".equals(target) || !loose && !PuzzleWaits.on() || QuizPlan.running()) {
+        if (waited < 0 || !"Tic Tac Toe".equals(target) || !AutoSecretConfig.getInstance().leavesTicTacToe() || QuizPlan.running()) {
             return false;
         }
         long click = com.killer560.hub.util.SessionRecorderSink.tick() - waited;
@@ -3527,17 +3514,17 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
         long left = TTT_REPLY_TICKS - waited;
         RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
-                "the computer's reply", left, !loose, client.player.position());
-        return pick != null && startGap("Tic Tac Toe", pick, left, !loose, client.player.position());
+                "the computer's reply", left, false, client.player.position());
+        return pick != null && startGap("Tic Tac Toe", pick, left, false, client.player.position());
     }
 
-    /** A puzzle wait he may leave now (Tic Tac Toe's reply, or Water Board's next lever under Leave Puzzle Waits). */
+    /** A puzzle wait he may leave now (Tic Tac Toe's reply or Water Board's next lever). */
     private static boolean gapLeave() {
         return tttGapRoom == null && (tttGapLeave() || waterGapLeave());
     }
 
     /**
-     * Leave Puzzle Waits on Water Board ({@link PuzzleWaits}): the water is open and the next lever is due in a known number
+     * Leave Rooms Early: Water Board ({@link PuzzleWaits}). The water is open and the next lever is due in a known number
      * of ticks; a room whose visit and trip back fit in them is done meanwhile. Weighed once per lever.
      */
     private static boolean waterGapLeave() {
@@ -3574,7 +3561,7 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * Out on a Leave Puzzle Waits gap and the trip back would only just make the puzzle's next step: the clear or route
+     * Out on a timed gap (Water Board) and the trip back would only just make the puzzle's next step: the clear or route
      * under way stops now and he goes back (an estimate that ran long must never make the puzzle late).
      */
     private static void gapRecall() {
@@ -3653,7 +3640,7 @@ public final class AutoSecretFeature {
                 end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
             }
             if (clear && strict) {
-                // Leave Puzzle Waits never trusts a one-spot plan or a guess for the whole room: the trip in plus the room's
+                // A timed wait never trusts a one-spot plan or a guess for the whole room: the trip in plus the room's
                 // own clear cost as the Autopilot prices it (its tiles or spawn shape, this run's learned clear time, the
                 // room's learned median), whichever is longer (1129-sim-leavewaits-water priced Hallway ~25, it took 120+).
                 net.minecraft.world.phys.Vec3 in = net.minecraft.world.phys.Vec3.atBottomCenterOf(
@@ -3667,7 +3654,7 @@ public final class AutoSecretFeature {
             }
             // The trip back pays the runner's fixed cost twice over (search and settle), as the Quiz gaps found trips run long.
             double backTicks = AutoClearFeature.etherTicks(end, back) + AutoClearFeature.ETHER_FIXED_TICKS;
-            // Strict (Leave Puzzle Waits): the whole visit and the trip back fit with a margin, so the puzzle is never late.
+            // Strict: the whole visit and the trip back fit with a margin, so the puzzle is never late.
             double gain = !strict ? Math.min(work, left - backTicks)
                     : work * PuzzleWaits.WORK_PAD + backTicks + PuzzleWaits.MARGIN_TICKS <= left ? work : 0;
             nearest = Math.min(nearest, backTicks);
@@ -3816,7 +3803,7 @@ public final class AutoSecretFeature {
         if (tttVisit(layout, x, dist)) {
             return true;
         }
-        if ("Tic Tac Toe".equals(gapPuzzle) && AutoSecretConfig.getInstance().isTicTacToeGaps() && Autopilot.plansWaits()) {
+        if ("Tic Tac Toe".equals(gapPuzzle) && AutoSecretConfig.getInstance().leavesTicTacToe() && Autopilot.plansWaits()) {
             RoomStatus.Room next = tttPlanned(layout, RoomStatus.rooms(), dist, ttt.room(), TTT_REPLY_TICKS
                     - (com.killer560.hub.util.SessionRecorderSink.tick() - tttGapWeighed));
             if (next != null) {
@@ -4013,8 +4000,7 @@ public final class AutoSecretFeature {
                                      String pick) {
         int want = Autopilot.wantsBehindDoor();
         String what = want == Autopilot.DOOR_FOR_CLEARS ? "mob clears" : "secrets";
-        Minecraft mc = Minecraft.getInstance();
-        if (!WitherDoorOpener.haveKey(mc.player) && lyingWitherKey(mc, layout, dist) == null) {
+        if (!witherKeyNear(layout, dist)) {
             if (Autopilot.deferredKind() == AutopilotPlanner.Kind.CLEAR) {
                 LOGGER.info("[AutoSecret] autopilot: no Wither Key for the door to the {} left - {} first (its room may"
                         + " drop one)", what, pick);
@@ -4038,6 +4024,19 @@ public final class AutoSecretFeature {
         return false;
     }
 
+    /** Goes to the room Save Room Before Blood still holds back, when nothing else can be done first; false: none, or it cannot. */
+    private static boolean goHeldBack(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
+        Autopilot.Order o = pilot ? Autopilot.beginHeldBack(layout, rooms) : null;
+        return o != null && (o.type() == Autopilot.Type.SECRET ? goSecret(layout, o.room(), dist, "-", "-")
+                : o.type() == Autopilot.Type.GO_BACK && goBack(layout, o.room(), dist, "autopilot", o.why()));
+    }
+
+    /** A Wither Key is in his hands or lies where he can reach it. */
+    static boolean witherKeyNear(DungeonLayout layout, Map<Integer, Integer> dist) {
+        Minecraft client = Minecraft.getInstance();
+        return WitherDoorOpener.haveKey(client.player) || lyingWitherKey(client, layout, dist) != null;
+    }
+
     /** Nothing left the planner wants: a wither door with something behind it, then (Solo) the blood door, then hand back. */
     private static void finishPilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                     Autopilot.Order o) {
@@ -4054,11 +4053,14 @@ public final class AutoSecretFeature {
             if (goPredictedDoor(layout, dist, s)) {
                 return;
             }
-            if (witherKeyGone != null) {
-                // The only way on is a wither door no key can open any more: stop now, not after a stand at it.
-                stop(o.why() + " - no wither key left to get for the wither door, over to you", false);
-                return;
-            }
+        }
+        if (goHeldBack(layout, rooms, dist)) {
+            return;
+        }
+        if (o.tryWither() && witherKeyGone != null) {
+            // The only way on is a wither door no key can open any more: stop now, not after a stand at it.
+            stop(o.why() + " - no wither key left to get for the wither door, over to you", false);
+            return;
         }
         if (o.tryWither() && reviveDoors(layout) || goPredictedDoor(layout, dist, s)) {
             return;
@@ -5024,6 +5026,9 @@ public final class AutoSecretFeature {
                     setPhase(Phase.DECIDE);
                     return true;
                 }
+            }
+            if (want == 0 && goHeldBack(layout, rooms, dist)) {
+                return true;   // a door nobody can open yet never costs him the saved room
             }
             // No key, none lying and no room left on this side that could drop one (ac-keyroom-1129: his 11-29 runs 7 and
             // 11 stood at the door "No wither key" until he stopped them, the key room insta cleared): said once, and the

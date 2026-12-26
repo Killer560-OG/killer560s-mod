@@ -9,8 +9,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Party Inner Loop's roles (party-inner-loop-1129, killer560 2026-11-29: "It should assign roles more based off of
- * something fixed than something that each player has to decide ... It should never change their settings"). Pure, no
+ * The party loop's roles, assigned from something fixed, never from what a member asks for first or by changing anyone's settings. Pure, no
  * Minecraft state: every client in the party feeds it the same member states and gets the same owner for every task, so
  * nobody has to agree on anything at run time. A member's own settings are law: this only says which TASKS a member
  * leaves to someone else, never what order, phase or switch they run with.

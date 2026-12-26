@@ -14,10 +14,9 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Party Inner Loop - CHEAT BUILD ONLY, off by default (party-inner-loop-1129, killer560 2026-11-29: "automatically change
- * your pathfinding if you have other teammates also using my mod and auto clearing"). With the Dungeons Autopilot card's
- * switch on, this player's pilot state goes to party members over the party data channel
- * ({@code partydata.PartyDataFeature}, key {@code dg.v1.loop}) and theirs comes back here; every decide then asks
+ * The party loop - CHEAT BUILD ONLY, on whenever Dungeons Autopilot is. In a party this player's pilot state goes to the
+ * other members over the party data channel ({@code partydata.PartyDataFeature}, key {@code dg.v1.loop}) and the state of
+ * theirs comes back here; every decide then asks
  * {@link PartyLoopPlan} which tasks are another member's and leaves them out. Nothing here changes a setting.
  * <p>
  * Bounded: at most {@link #MAX_PEERS} members, each dropped {@link #STALE_MS} after its last state, all cleared when the
@@ -43,9 +42,9 @@ public final class PartyLoop {
     private PartyLoop() {
     }
 
-    /** The switch (cheat build only). */
+    /** Dungeons Autopilot is on (cheat build only): nothing is sent or planned around without it. */
     public static boolean on() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && AutoSecretConfig.getInstance().isPartyInnerLoop();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && DungeonsAutopilot.isOn();
     }
 
     public static void reset() {
@@ -56,9 +55,10 @@ public final class PartyLoop {
         next = List.of();
     }
 
-    /** A party member's state, already checked by the protocol and from a verified teammate. Client thread. */
+    /** A party member's state, already checked by the protocol and from a verified teammate. Client thread. Kept with the
+     *  Autopilot off too, so its first pick after a start knows what the others are on. */
     public static void offer(PartyLoopPlan.Member m) {
-        if (!on() || m == null) {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || m == null) {
             return;
         }
         String key = m.name().toLowerCase(Locale.ROOT);

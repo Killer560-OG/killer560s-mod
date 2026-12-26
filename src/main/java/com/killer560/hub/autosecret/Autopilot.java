@@ -302,7 +302,7 @@ final class Autopilot {
             return null;
         }
         if (PartyLoop.takenByOther("DOOR:" + o.door())) {
-            // Party Inner Loop: one opener per door; the member it goes to opens it.
+            // One opener per door in a party: the member it goes to opens it.
             rushWaits("the door at cell " + o.door() + " is another member's to open");
             return null;
         }
@@ -752,6 +752,14 @@ final class Autopilot {
             if (!laterWork.isEmpty() && finishHoldUntilMs != 0 && System.currentTimeMillis() <= finishHoldUntilMs
                     && DungeonKeys.pickups() == pickupsAtClear && !keyStandShows(Minecraft.getInstance())) {
                 return WAIT_KEY;
+            }
+            // The plan still has the saved room and all else it has is behind doors with no key in reach: the saved room now,
+            // before the sweep below puts rooms the plan left out in front of it.
+            Order saved = heldBack == null || AutoSecretFeature.witherKeyNear(layout, dist)
+                    || !(skipPlan == null ? AutopilotScore.usefulSecrets(s) > 0 : skipPlan.contains(heldBack.room()))
+                    ? null : beginHeldBack(layout, rooms);
+            if (saved != null) {
+                return saved;
             }
             // Short of 300 with the plan used up: its need formula assumed work that is not there. Every secret left now
             // counts (rooms skipped or left partly done, never a trap again), then the finish.
@@ -1542,7 +1550,7 @@ final class Autopilot {
         currentFailed = false;
         double took = (System.currentTimeMillis() - currentStartMs) / 1000.0;
         if (currentPaused) {
-            // Left mid-way for other work (Tic Tac Toe Gaps): the action resumes later, so its time so far is no estimate.
+            // Left mid-way for other work (Leave Rooms Early): the action resumes later, so its time so far is no estimate.
             currentPaused = false;
             LOGGER.info(String.format(Locale.US, "[Autopilot] left mid-way: %s %s after %.1f s - not done, not learned from",
                     current.kind(), current.room(), took));
@@ -1605,7 +1613,7 @@ final class Autopilot {
         return c != null && c.kind() == AutopilotPlanner.Kind.SECRET && !trapModes.containsKey(c.room());
     }
 
-    /** The action is left before it is over and taken up again later (Tic Tac Toe Gaps). */
+    /** The action is left before it is over and taken up again later (Leave Rooms Early). */
     static void notePaused() {
         currentPaused = current != null;
     }
@@ -1700,14 +1708,12 @@ final class Autopilot {
         }
         List<Integer> rush = AutoClearFeature.bloodRushRooms(layout);
         realTravel = realTravel(layout, rooms, dist);
-        // Party Inner Loop: who owns which task this decide (nobody, with it off or alone).
+        // Who in the party owns which task this decide (nobody, alone).
         PartyLoop.plan(layout, rooms);
         boolean leaveRush = PartyLoop.leaveRush();
         boolean bigRoom = rooms.stream().anyMatch(x -> x.unfound() >= 3 && dist.containsKey(x.room())
                 && !secreted.contains(x.name()));
         Set<String> loopSkipped = new java.util.TreeSet<>();
-        // Room Before Blood: Skip leaves the secrets of the room in front of the blood door out.
-        int skipSecrets = AutoSecretFeature.skipPreBlood() ? AutoSecretFeature.preBloodRoom(layout, rooms) : -2;
         int useful = AutopilotScore.usefulSecrets(s);
         List<AutopilotPlanner.Candidate> later = new ArrayList<>();
         Map<String, Double> pastTravel = new java.util.HashMap<>();
@@ -1730,7 +1736,7 @@ final class Autopilot {
             boolean mate = teammateInside(r);
             int rushIndex = rush == null ? -1 : rush.indexOf(r.room());
             String key = keyOf(r);
-            // Party Inner Loop: a clear another member owns, or a rush room while another member rushes, is theirs.
+            // In a party a clear another member owns, or a rush room while another member rushes, is theirs.
             boolean clearTheirs = PartyLoop.takenByOther("CLEAR:" + key) || leaveRush && rushIndex >= 0;
             travelAll.put(key, travel);
             if (into == out) {
@@ -1759,14 +1765,11 @@ final class Autopilot {
                 trapCandidate(into, r, key, travel, s, party, routes, secreted, mate, rushIndex, offStart(layout, r));
                 continue;
             }
-            if (r.room() == skipSecrets && r.unfound() > 0) {
-                AutoSecretFeature.saySkipped(r.name());
-            }
             boolean secretTheirs = PartyLoop.takenByOther("SECRET:" + key) || PartyLoop.leaveSmall(key, r.unfound(), bigRoom);
             if (secretTheirs && r.unfound() > 0) {
                 loopSkipped.add("SECRET " + key);
             }
-            if (routes && !secretTheirs && r.unfound() > 0 && r.room() != skipSecrets && !secreted.contains(r.name())
+            if (routes && !secretTheirs && r.unfound() > 0 && !secreted.contains(r.name())
                     && !r.isType("PUZZLE") && !r.isType("BLOOD") && !r.isType("ENTRANCE")) {
                 Route route = RouteStore.getInstance().forRoom(r.name());
                 if (route != null && route.startNode() != null) {
@@ -1877,14 +1880,12 @@ final class Autopilot {
         // here, so the pick, the tour, the plan's time and the "done" line all read the same number.
         out.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
         later.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
-        // Secret Room Before Blood: Save For Last (acmodes-1202, his 12-02 run: "it should have come back and done Pirate as the
-        // very final room as far as secreting"): the room in front of the blood door is a secret visit only once no other
-        // secret is left, open or behind a door, in every mode; the tour and every other pick are planned without it until then.
-        int pre = AutoSecretFeature.preBloodRoom(layout, rooms);
-        if (pre >= 0 && cfg.getRoomBeforeBlood() == AutoSecretConfig.RoomBeforeBlood.SAVE_FOR_LAST) {
-            String preKey = rooms.stream().filter(r -> r.room() == pre).map(Autopilot::keyOf).findFirst().orElse(null);
-            if (preKey != null) {
-                heldBack = holdBackPreBlood(out, later, preKey);
+        // Save Room Before Blood: planned without that room's secrets until no other room has work left, open or behind a door.
+        int saved = AutoSecretFeature.savedRoom(layout, rooms);
+        if (saved >= 0) {
+            String key = rooms.stream().filter(r -> r.room() == saved).map(Autopilot::keyOf).findFirst().orElse(null);
+            if (key != null) {
+                heldBack = holdBackPreBlood(out, later, key);
             }
         }
         stcSecretsLeft = secretsLeft(party, cfg.getMode(), out, later);
@@ -2066,28 +2067,39 @@ final class Autopilot {
                 c.kind() == AutopilotPlanner.Kind.SECRET && c.gain() > 0 && !trapModes.containsKey(c.room()));
     }
 
+    /** Work left in another room than {@code room}: a secret route of {@code take} (null: any), a trap, a clear, a puzzle, a room to explore. */
+    private static boolean otherWork(List<AutopilotPlanner.Candidate> open, List<AutopilotPlanner.Candidate> behindDoors,
+                                     String room, Set<String> take) {
+        return java.util.stream.Stream.concat(open.stream(), behindDoors.stream()).anyMatch(k -> k.gain() > 0
+                && !k.room().equals(room) && k.kind() != AutopilotPlanner.Kind.KEY
+                && (k.kind() == AutopilotPlanner.Kind.SECRET && !trapModes.containsKey(k.room())
+                ? take == null || take.contains(k.room()) : !k.teammateInside()));
+    }
+
     /**
-     * Save For Last: {@code out} loses the secret visit of {@code preKey} while another secret (not a trap) is left, open or {@code later}.
+     * Save Room Before Blood: {@code out} loses the secret visit of {@code room} while another room has work left, open or {@code later}.
      * @return that visit, or null
      */
     static AutopilotPlanner.Candidate holdBackPreBlood(List<AutopilotPlanner.Candidate> out, List<AutopilotPlanner.Candidate> later,
-                                                       String preKey) {
-        java.util.function.Predicate<AutopilotPlanner.Candidate> other = k -> k.kind() == AutopilotPlanner.Kind.SECRET
-                && k.gain() > 0 && !k.room().equals(preKey) && !trapModes.containsKey(k.room());
-        if (out.stream().noneMatch(other) && later.stream().noneMatch(other)) {
-            return null;
-        }
-        AutopilotPlanner.Candidate pre = out.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.SECRET && k.room().equals(preKey))
-                .findFirst().orElse(null);
-        out.remove(pre);
-        return pre;
+                                                       String room) {
+        AutopilotPlanner.Candidate held = !otherWork(out, later, room, null) ? null : out.stream().filter(k ->
+                k.kind() == AutopilotPlanner.Kind.SECRET && k.room().equals(room)).findFirst().orElse(null);
+        out.remove(held);
+        return held;
     }
 
-    /** {@code cands} with the room Save For Last held back, once no other room of the work plan has secrets left. */
+    /** Nothing else can be done: the held-back visit begins now (null: none, or no way to it from here). */
+    static Order beginHeldBack(DungeonLayout layout, List<RoomStatus.Room> rooms) {
+        return heldBack == null || AutoSecretFeature.noPathFromHere(heldBack.room()) ? null
+                : begin(layout, "[Autopilot] nothing else it can do", new AutopilotPlanner.Choice(heldBack,
+                "the room before Blood, saved for last", List.of(heldBack)), rooms);
+    }
+
+    /** {@code cands} with the held-back visit, once the work plan wants it and nothing in another room. */
     private static List<AutopilotPlanner.Candidate> withLastRoom(List<AutopilotPlanner.Candidate> cands) {
-        if (skipPlan == null || heldBack == null || !cands.isEmpty() && AutoSecretFeature.noPathFromHere(heldBack.room())
-                || java.util.stream.Stream.concat(cands.stream(), laterWork.stream()).anyMatch(k -> k.gain() > 0
-                && k.kind() == AutopilotPlanner.Kind.SECRET && skipPlan.contains(k.room()) && !trapModes.containsKey(k.room()))) {
+        if (skipPlan == null || heldBack == null || !skipPlan.contains(heldBack.room())
+                || !cands.isEmpty() && AutoSecretFeature.noPathFromHere(heldBack.room())
+                || otherWork(cands, laterWork, heldBack.room(), skipPlan)) {
             return cands;
         }
         List<AutopilotPlanner.Candidate> out = new ArrayList<>(cands);
@@ -2204,7 +2216,7 @@ final class Autopilot {
         return g == null ? 2.0 : mc.player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(g.above()));
     }
 
-    // ---- Room Order, Allow Insta Clearing, Skip Unnecessary Secrets' floor plan (autopilot-menu-1126) ----
+    // ---- Allow Insta Clearing, Skip Unnecessary Secrets' floor plan ----
 
     /** Odds that an etherwarp into a room the map has not shown insta clears it: his insta-clear.json on 2026-11-26, 21 of
      *  24 decided etherwarps into an undiscovered room (into a discovered one 2 of 85). */
@@ -2259,20 +2271,13 @@ final class Autopilot {
     /** Secrets each route or go-back of the last decision would find, by {@link #keyOf}. */
     private static final Map<String, Integer> secretsIn = new java.util.HashMap<>();
 
-    /** What {@link AutopilotPlanner#visits} needs beyond the candidates: Room Order, the door graph, insta savings, the skip plan. */
+    /** What {@link AutopilotPlanner#visits} needs beyond the candidates: the door graph, insta savings, the skip plan. */
     private static AutopilotPlanner.Shape shape(DungeonLayout layout, List<RoomStatus.Room> rooms,
                                                 List<AutopilotPlanner.Candidate> cands, AutopilotScore.State s, boolean party,
                                                 Set<String> plan) {
-        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         Map<Integer, String> keyById = new java.util.HashMap<>();
-        Map<String, Integer> size = new java.util.HashMap<>();
-        String root = null;
         for (RoomStatus.Room r : rooms) {
             keyById.put(r.room(), keyOf(r));
-            size.put(keyOf(r), r.tiles().length);
-            if (r.isType("ENTRANCE")) {
-                root = keyOf(r);
-            }
         }
         Map<String, List<String>> neighbours = new java.util.HashMap<>();
         for (RoomStatus.Room r : rooms) {
@@ -2285,9 +2290,9 @@ final class Autopilot {
             }
             neighbours.put(keyOf(r), next);
         }
-        Map<String, Double> insta = cfg.isInstaClear() ? instaSavings(layout, rooms, cands) : Map.of();
+        Map<String, Double> insta = AutoSecretConfig.getInstance().isInstaClear() ? instaSavings(layout, rooms, cands) : Map.of();
         credited = insta;
-        return new AutopilotPlanner.Shape(cfg.getSecretOrder(), size, neighbours, root, insta, plan);
+        return new AutopilotPlanner.Shape(neighbours, insta, plan);
     }
 
     /**
@@ -2635,7 +2640,7 @@ final class Autopilot {
 
     /**
      * Quiz before Ice Fill (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): while the
-     * floor's Quiz is still to do by its auto and Oruo has not begun, Ice Fill is not begun, in every mode and Room Order,
+     * floor's Quiz is still to do by its auto and Oruo has not begun, Ice Fill is not begun, in every mode,
      * so Ice Fill fills the Quiz's first wait instead of the Quiz being stood through after it. Lifts once the Quiz has
      * started, is done or failed, or was given up.
      */

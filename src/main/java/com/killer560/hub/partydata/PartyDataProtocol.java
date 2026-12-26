@@ -27,7 +27,7 @@ final class PartyDataProtocol {
     static final String KEY_PLAYER_SECRETS = "dg.v1.playerSecrets";
     /** F7/M7 Melody terminal progress: the sender's own open terminal in the {@code type}/{@code slot} numbering of {@code BridgeTables}; {@code who} is the packet's {@code from}. */
     static final String KEY_MELODY = "dg.v1.melody";
-    /** Party Inner Loop (party-inner-loop-1129): one player's Autopilot state, see
+    /** The party loop: one player's Autopilot state, see
      *  {@link com.killer560.hub.autosecret.PartyLoopPlan.Member}. Lists travel as comma strings to keep the object flat. */
     static final String KEY_LOOP = "dg.v1.loop";
 

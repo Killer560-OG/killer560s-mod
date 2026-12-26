@@ -81,16 +81,15 @@ public final class SearchAliases {
             Map.entry("dungeon autopilot", "dungeons autopilot"),
             Map.entry("auto blood rush", "dungeons autopilot"),
             Map.entry("blood rush", "dungeons autopilot"),
-            // party-inner-loop-1129: the Party Inner Loop row.
-            Map.entry("party loop", "dungeons autopilot"),
-            Map.entry("inner loop", "dungeons autopilot"),
-            Map.entry("party", "dungeons autopilot"),
-            Map.entry("coop", "dungeons autopilot"),
-            Map.entry("co-op", "dungeons autopilot"),
             Map.entry("clear first", "dungeons autopilot"),
             // autopilot-menu-1126 renamed these rows.
             Map.entry("insta clear first", "dungeons autopilot"),
             Map.entry("puzzle wait", "dungeons autopilot"),
+            // Renamed again: Leave Rooms Early and its toggles, Save Room Before Blood.
+            Map.entry("tic tac toe gaps", "dungeons autopilot"),
+            Map.entry("leave puzzle waits", "dungeons autopilot"),
+            Map.entry("gaps", "dungeons autopilot"),
+            Map.entry("secret room before blood", "dungeons autopilot"),
             // espname-1118: Dungeon ESP / Mob ESP became Dungeon Mob Highlight.
             Map.entry("dungeon esp", "dungeon mob highlight"),
             Map.entry("mob esp", "dungeon mob highlight"),

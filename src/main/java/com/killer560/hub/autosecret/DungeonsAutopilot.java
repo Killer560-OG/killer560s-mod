@@ -53,7 +53,7 @@ public final class DungeonsAutopilot {
         return on;
     }
 
-    /** Party Inner Loop's phase from his own settings: blood while his Blood Rush or Blood First is still to do, done off. */
+    /** The party loop's phase from his own settings: blood while his Blood Rush or Blood First is still to do, done off. */
     static String loopPhase() {
         if (!on) {
             return PartyLoopPlan.DONE;

@@ -217,11 +217,11 @@ bonus lines (`ScoreCalculatorFeature`'s fields point at them).
 Hooks, set in `LegacySocialHooks.install()` (legacy, called from `LegacyHooks.install()`), each a no-op without it:
 `RelayClient.modUsers` / `modPresence` (Mod Tag's user table and presence), `RelayClient.uuidData` (a data packet that
 needs the relay-stamped uuid, Song Tag; true = taken), `RelayTap.hello` / `lobbyEvent` (the lobby socket's hello and its
-welcome/join/leave), `HypixelLocation.simGuest`, and in `ModChatFeature`: `partyRoomData` (Team Melody, Party Inner Loop; the lobby room question is core's `MiningHooks.wantsLobbyRoom`),
+welcome/join/leave), `HypixelLocation.simGuest`, and in `ModChatFeature`: `partyRoomData` (Team Melody, the Autopilot's party loop; the lobby room question is core's `MiningHooks.wantsLobbyRoom`),
 `songs` (Song Tag wants the relay) and `lineListeners` (Party Commands and Auto
 Meow read a Mod Chat line).
 
-Left in legacy on purpose: `partydata` (its payloads name Team Melody, Party Inner Loop and the map's rooms; the Party
+Left in legacy on purpose: `partydata` (its payloads name Team Melody, the Autopilot's party loop and the map's rooms; the Party
 Data feature), `Networth` (it prices through the Auction House market: lib-market) with `AccessoryBagView` (the Profile
 Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` (they name feature settings).
 `Networth.View` is now `profileviewer/data/NetworthView`. Testkit 1206-modules-libsocial, 1206-libsocial-only-boot
@@ -403,7 +403,7 @@ Two feature modules, both requiring core, the four libraries and legacy:
   Autopilot that runs them. It requires `autopuzzles`; the Auto Puzzles module never names it (its two reads go through
   `ClearHooks`). Other features ask through `autoclear/ClearHooks` (busy and stop for Activities, the report line, the
   Autopilot switch, Secret Aura's and the Secret Triggerbot's hold, the map trip's queued clicks and stands, the teleport
-  packet, the held use pick, Water Board's gap check, Party Inner Loop's four calls, the old toggle key).
+  packet, the held use pick, Water Board's gap check, the party loop's four calls, the old toggle key).
 
 Both register at their old place in the boot (`Modules.loadHere("autoclear")` and `("autopuzzles")` in
 `Killer560ModClient`), so every tick handler keeps its order; Defend Melee, registered after the auto puzzles' tick on

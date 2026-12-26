@@ -168,7 +168,7 @@ public final class AutoWater {
                 WaterSolverFeature.keepBoardWhileAway(); // every tick: he may also pass through on the way elsewhere
             }
             CAMERA.release(client.player);
-            return; // out on a Leave Puzzle Waits gap: marking the room's activity again would hold the clear
+            return; // out on a puzzle gap: marking the room's activity again would hold the clear
         }
         CAMERA.keep(client.player);
         int[] cr = DungeonModel.currentRoomClayAndRotation();
@@ -489,7 +489,7 @@ public final class AutoWater {
 
     /**
      * Ticks until the next lever is due while the auto stands on that lever's spot with the water open and nothing else to
-     * do (measured this tick or the last), else -1: the wait Dungeons Autopilot's Leave Puzzle Waits may spend elsewhere.
+     * do (measured this tick or the last), else -1: the wait Dungeons Autopilot's Leave Rooms Early may spend elsewhere.
      * Nobody needs to stand there while the water flows; the lever only has to be clicked on its tick.
      */
     public static long leverDueIn() {

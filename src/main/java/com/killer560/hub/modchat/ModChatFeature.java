@@ -25,7 +25,7 @@ public final class ModChatFeature {
 
     private static int tickCounter;
 
-    /** Set by legacy: other party data that needs the party room (Team Melody, Party Inner Loop),
+    /** Set by legacy: other party data that needs the party room (Team Melody, the Autopilot's party loop),
      *  Song Tag wanting the relay, and the features that read a Mod Chat line (Party Commands,
      *  Auto Meow). Each answers false or does nothing without them. */
     public static volatile java.util.function.BooleanSupplier partyRoomData = () -> false;

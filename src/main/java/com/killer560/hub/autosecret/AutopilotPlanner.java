@@ -206,7 +206,7 @@ public final class AutopilotPlanner {
         return chooseFastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, Shape.NONE);
     }
 
-    /** {@link #chooseFastest} with the visits ordered by Room Order and Allow Insta Clearing ({@link Shape}). */
+    /** {@link #chooseFastest} with Allow Insta Clearing and the skip plan ({@link Shape}). */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape) {
         return chooseFastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, shape, Map.of());
@@ -453,7 +453,7 @@ public final class AutopilotPlanner {
         return chooseOrdered(clearsFirst, all, travel, clearBeforeSecret, budgetNanos, Shape.NONE);
     }
 
-    /** {@link #chooseOrdered} with the visits ordered by Room Order and Allow Insta Clearing ({@link Shape}). */
+    /** {@link #chooseOrdered} with Allow Insta Clearing ({@link Shape}). */
     public static Choice chooseOrdered(boolean clearsFirst, List<Candidate> all, Travel travel, boolean clearBeforeSecret,
                                        long budgetNanos, Shape shape) {
         Choice byRate = choose(false, all);
@@ -508,18 +508,17 @@ public final class AutopilotPlanner {
     }
 
     /** A plan of room visits: candidates in visit order, rooms visited, seconds of travel and of work (insta savings
-     *  taken off), and a note for the decide line (Room Order, each insta clear counted). */
+     *  taken off), and a note for the decide line (each insta clear counted). */
     record Visits(List<Candidate> tour, int rooms, double travel, double work, String note) {
     }
 
     /**
-     * Room Order and Allow Insta Clearing for {@link #visits}. {@code order}: the Room Order setting; {@code size}: each room's tiles (missing counts 1); {@code neighbours}: rooms each has a door to;
-     * {@code root}: the Entrance's key; {@code instaSaving}: seconds a room's clear saves when its first entry is an etherwarp while the map has not shown it.
+     * What {@link #visits} needs beyond the candidates. {@code neighbours}: rooms each has a door to; {@code instaSaving}: seconds a
+     * room's clear saves when its first entry is an etherwarp while the map has not shown it; {@code skipPlan}: the rooms whose
+     * secrets Skip Unnecessary Secrets takes (null: no plan).
      */
-    public record Shape(AutoSecretConfig.SecretOrder order, Map<String, Integer> size, Map<String, List<String>> neighbours,
-                        String root, Map<String, Double> instaSaving, java.util.Set<String> skipPlan) {
-        public static final Shape NONE = new Shape(AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS, Map.of(), Map.of(), null,
-                Map.of(), null);
+    public record Shape(Map<String, List<String>> neighbours, Map<String, Double> instaSaving, java.util.Set<String> skipPlan) {
+        public static final Shape NONE = new Shape(Map.of(), Map.of(), null);
     }
 
     /**
@@ -800,13 +799,13 @@ public final class AutopilotPlanner {
         return visits(needed, travel, budgetNanos, Shape.NONE);
     }
 
-    /** Seconds of Tic Tac Toe's ten spent waiting for the computer's replies, which Tic Tac Toe Gaps puts to other work. */
+    /** Seconds of Tic Tac Toe's ten spent waiting for the computer's replies, which Leave Rooms Early puts to other work. */
     static final double TTT_WAIT_SECONDS = 8;
     /** The rooms one board's replies can take (each visit is out and back between two replies of about 2 s). */
     private static final int TTT_GAP_ROOMS = 2;
 
     /**
-     * Tic Tac Toe Gaps: the board's replies are time other rooms' work can run in. The board is tried at every place of {@code order};
+     * Tic Tac Toe left early: the board's replies are time other rooms' work can run in. The board is tried at every place of {@code order};
      * the next {@value #TTT_GAP_ROOMS} rooms are gap visits out and back, and the cheapest whole tour wins (least travel on a tie).
      */
     static int[] tttGapOrder(int[] order, List<String> keys, double[] fromHere, double[][] between,
@@ -873,7 +872,7 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Leave Puzzle Waits: after the last lever he goes on with the next rooms and comes back for the chest. Water Board is tried
+     * Water Board left early: after the last lever he goes on with the next rooms and comes back for the chest. Water Board is tried
      * at every place of {@code order} with the chest at every later one, and the soonest whole tour wins (ties keep the order).
      */
     static WaterOrder waterOrder(int[] order, List<String> keys, double[] fromHere, double[][] between,
@@ -933,7 +932,7 @@ public final class AutopilotPlanner {
         return new WaterOrder(seq.stream().mapToInt(Integer::intValue).toArray(), WATER_WAIT_SECONDS - (bestCost - bestTravel));
     }
 
-    /** One visit per room (its clear and puzzle, then its route), the visits in Room Order (Fastest Time: least travel). */
+    /** One visit per room (its clear and puzzle, then its route), the visits in the order of least travel. */
     static Visits visits(List<Candidate> needed, Travel travel, long budgetNanos, Shape shape) {
         java.util.Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
         for (Candidate c : needed) {
@@ -953,32 +952,19 @@ public final class AutopilotPlanner {
                 work += Math.max(0, c.seconds() - fromHere[i]);
             }
         }
-        AutoSecretConfig.SecretOrder mode = shape.order() == null ? AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS
-                : shape.order();
-        int[] order = switch (mode) {
-            case LARGEST_TO_SMALLEST, SMALLEST_TO_LARGEST -> byRank(keys, fromHere, k -> {
-                int size = shape.size().getOrDefault(k, 1);
-                return mode == AutoSecretConfig.SecretOrder.LARGEST_TO_SMALLEST ? -size : size;
-            });
-            case EDGES_IN -> {
-                List<String> rank = edgesIn(shape.neighbours(), shape.root());
-                yield byRank(keys, fromHere, k -> rank.contains(k) ? rank.indexOf(k) : Integer.MAX_VALUE);
-            }
-            default -> mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
-                    : soonest(keys, rooms, fromHere, between, mana(travel));
-        };
-        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && mana(travel) == null
-                && AutoSecretConfig.getInstance().isTicTacToeGaps()) {
+        int[] order = mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
+                : soonest(keys, rooms, fromHere, between, mana(travel));
+        if (mana(travel) == null && AutoSecretConfig.getInstance().leavesTicTacToe()) {
             order = tttGapOrder(order, keys, fromHere, between, rooms);
         }
         double saved = 0;
-        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && AutoSecretConfig.getInstance().isLeavePuzzleWaits()) {
+        if (AutoSecretConfig.getInstance().leavesWaterBoard()) {
             WaterOrder water = waterOrder(order, keys, fromHere, between, rooms);
             order = water.order();
             saved = water.saves();
         }
-        // Allow Insta Clearing: a clear whose room is still unshown costs its saving less; Fastest Time also moves such a
-        // room ahead of its first neighbour when that is sooner overall (the neighbour's visit would show it).
+        // Allow Insta Clearing: a clear whose room is still unshown costs its saving less, and such a room moves ahead of
+        // its first neighbor when that is sooner overall (the neighbor's visit would show it).
         java.util.Map<String, Double> saving = new java.util.HashMap<>();
         for (String k : keys) {
             double s = shape.instaSaving().getOrDefault(k, 0.0);
@@ -986,7 +972,7 @@ public final class AutopilotPlanner {
                 saving.put(k, s);
             }
         }
-        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && !saving.isEmpty()) {
+        if (!saving.isEmpty()) {
             order = instaOrder(order, keys, fromHere, between, saving, shape.neighbours());
         }
         List<String> held = heldInsta(order, keys, saving, shape.neighbours());
@@ -1000,9 +986,6 @@ public final class AutopilotPlanner {
             tour.addAll(here);
         }
         StringBuilder note = new StringBuilder();
-        if (mode != AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS) {
-            note.append(", room order ").append(mode.label());
-        }
         for (String k : held) {
             note.append(String.format(Locale.US, ", insta clear %s (-%.1f s)", k, saving.get(k)));
         }
@@ -1014,9 +997,9 @@ public final class AutopilotPlanner {
         return new Visits(tour, n, TourPlanner.travel(order, fromHere, between), Math.max(0, work - saved), note.toString());
     }
 
-    /** The order {@link RunPlan} ends soonest with; Tic Tac Toe with its waits, under Tic Tac Toe Gaps, so rooms are left near it to fill them. */
+    /** The order {@link RunPlan} ends soonest with; Tic Tac Toe with its waits when it may be left early, so rooms are left near it to fill them. */
     private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between, Mana mana) {
-        List<Candidate> ttt = AutoSecretConfig.getInstance().isTicTacToeGaps() ? rooms.get(TTT) : null;
+        List<Candidate> ttt = AutoSecretConfig.getInstance().leavesTicTacToe() ? rooms.get(TTT) : null;
         boolean board = ttt != null && ttt.stream().anyMatch(c -> c.kind() == Kind.PUZZLE);
         List<RunPlan.Stop> stops = !board ? stops(keys, rooms, fromHere, mana, null, new double[0], 0)
                 : stops(keys, rooms, fromHere, mana, TTT, TTT_WAITS, ttt.stream().mapToDouble(Candidate::gain).sum());
@@ -1103,78 +1086,6 @@ public final class AutopilotPlanner {
         RunPlan.Run run = plan.run(order);
         return new Choice(pick, String.format(Locale.US, "%s, all in %.1f s%s", String.join(" > ", names), run.end(), run.waited() < 0.05
                 ? "" : String.format(Locale.US, ", %.1f s of it waiting for mana", run.waited())), tour, planned);
-    }
-
-    /** {@code keys} by {@code rank} (lower first), then nearer first, then by name: the fixed Room Orders. */
-    private static int[] byRank(List<String> keys, double[] fromHere, java.util.function.ToIntFunction<String> rank) {
-        Integer[] idx = new Integer[keys.size()];
-        for (int i = 0; i < idx.length; i++) {
-            idx[i] = i;
-        }
-        java.util.Arrays.sort(idx, Comparator.comparingInt((Integer i) -> rank.applyAsInt(keys.get(i)))
-                .thenComparingDouble(i -> fromHere[i]).thenComparing(keys::get));
-        int[] out = new int[idx.length];
-        for (int i = 0; i < idx.length; i++) {
-            out[i] = idx[i];
-        }
-        return out;
-    }
-
-    /**
-     * Edges In: rooms in post-order of the breadth-first tree from {@code root} over the doors, deepest branch first, so each branch is taken from its far end toward the Entrance.
-     * Rooms the tree does not reach follow by name. Pure, for the testkit.
-     */
-    public static List<String> edgesIn(Map<String, List<String>> neighbours, String root) {
-        List<String> out = new ArrayList<>();
-        if (root == null || !neighbours.containsKey(root)) {
-            List<String> all = new ArrayList<>(neighbours.keySet());
-            all.sort(null);
-            return all;
-        }
-        Map<String, List<String>> children = new java.util.HashMap<>();
-        java.util.Set<String> seen = new java.util.HashSet<>(List.of(root));
-        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(List.of(root));
-        List<String> bfs = new ArrayList<>();
-        while (!queue.isEmpty()) {
-            String at = queue.poll();
-            bfs.add(at);
-            List<String> next = new ArrayList<>(neighbours.getOrDefault(at, List.of()));
-            next.sort(null);
-            for (String nb : next) {
-                if (seen.add(nb)) {
-                    children.computeIfAbsent(at, k -> new ArrayList<>()).add(nb);
-                    queue.add(nb);
-                }
-            }
-        }
-        Map<String, Integer> height = new java.util.HashMap<>();
-        for (int i = bfs.size() - 1; i >= 0; i--) {
-            int h = 0;
-            for (String c : children.getOrDefault(bfs.get(i), List.of())) {
-                h = Math.max(h, height.get(c) + 1);
-            }
-            height.put(bfs.get(i), h);
-        }
-        postOrder(root, children, height, out);
-        List<String> rest = new ArrayList<>();
-        for (String k : neighbours.keySet()) {
-            if (!seen.contains(k)) {
-                rest.add(k);
-            }
-        }
-        rest.sort(null);
-        out.addAll(rest);
-        return out;
-    }
-
-    private static void postOrder(String at, Map<String, List<String>> children, Map<String, Integer> height,
-                                  List<String> out) {
-        List<String> kids = new ArrayList<>(children.getOrDefault(at, List.of()));
-        kids.sort(Comparator.comparingInt((String k) -> -height.get(k)).thenComparing(k -> k));
-        for (String k : kids) {
-            postOrder(k, children, height, out);
-        }
-        out.add(at);
     }
 
     /** The insta rooms whose saving holds in {@code order}: none of their neighbours is visited before them. */
