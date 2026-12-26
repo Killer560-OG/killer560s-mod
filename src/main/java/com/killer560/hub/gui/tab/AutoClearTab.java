@@ -60,8 +60,6 @@ public class AutoClearTab extends BaseTab {
         w.add(onOffButton("Dungeons Autopilot", DungeonsAutopilot::isOn, DungeonsAutopilot::setOn, () -> { },
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += ROW;
-        toggle(w, contentX, y[0], contentWidth, "Auto Enable On Dungeon Entry", cfg::isAutoEnable, cfg::setAutoEnable, save);
-        y[0] += ROW;
         header(w, contentX, y, contentWidth, "Mode");
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Mode", cfg.getMode().label()), cfg::getMode, cfg::setMode, save)
                 .bounds(contentX, y[0], contentWidth, 20).build());
@@ -69,6 +67,9 @@ public class AutoClearTab extends BaseTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Blood Rush", cfg.getBloodRush().label()), cfg::getBloodRush,
                 cfg::setBloodRush, save).bounds(contentX, y[0], half, 20).build());
         toggle(w, colB, y[0], right, "Disable After Blood Rush", cfg::isDisableAfterBloodRush, cfg::setDisableAfterBloodRush, save);
+        y[0] += ROW;
+        toggle(w, contentX, y[0], half, "Auto Enable On Dungeon Entry", cfg::isAutoEnable, cfg::setAutoEnable, save);
+        toggle(w, colB, y[0], right, "Warp to Door Before Start", cfg::isGreenRoomWarp, cfg::setGreenRoomWarp, save);
         y[0] += ROW;
 
         header(w, contentX, y, contentWidth, "Order");
@@ -131,17 +132,13 @@ public class AutoClearTab extends BaseTab {
         toggle(w, colB, y[0], right, "Predictive Bats", clear::isPredictiveBats, clear::setPredictiveBats, saveClear);
         y[0] += ROW;
         toggle(w, contentX, y[0], half, "Learned Room Costs", clear::isLearnedRoomCosts, clear::setLearnedRoomCosts, saveClear);
-        toggle(w, colB, y[0], right, "Warp to Door Before Start", cfg::isGreenRoomWarp, cfg::setGreenRoomWarp, save);
-        y[0] += ROW;
-        toggle(w, contentX, y[0], contentWidth, "Clear Yellow Room", clear::isClearYellowRoom, clear::setClearYellowRoom, saveClear);
+        toggle(w, colB, y[0], right, "Clear Yellow Room", clear::isClearYellowRoom, clear::setClearYellowRoom, saveClear);
         y[0] += ROW;
         int mSpan = AutoClearConfig.MAX_MOB_TIMEOUT_TICKS - AutoClearConfig.MIN_MOB_TIMEOUT_TICKS;
         slider(w, contentX, y[0], contentWidth, () -> String.format(Locale.US, "Mob Timeout: %.1fs", clear.getMobTimeoutTicks() / 20.0),
                 (clear.getMobTimeoutTicks() - AutoClearConfig.MIN_MOB_TIMEOUT_TICKS) / (double) mSpan,
                 v -> clear.setMobTimeoutTicks((int) Math.round(AutoClearConfig.MIN_MOB_TIMEOUT_TICKS + v * mSpan)), saveClear);
         y[0] += ROW;
-
-        header(w, contentX, y, contentWidth, "Hide When Low");
         // ac-hide-low-1129: the switch, then its two sliders only while it is on (rebuilt on a flip; kept while off).
         w.add(onOffButton("Hide When Low", cfg::isHideWhenLow, cfg::setHideWhenLow, save, requestRebuild, contentX, y[0],
                 contentWidth, 20));
@@ -157,6 +154,7 @@ public class AutoClearTab extends BaseTab {
                     v -> cfg.setHideUntilPercent((int) Math.round(AutoSecretConfig.MIN_HIDE_UNTIL + v * uSpan)), save);
             y[0] += ROW;
         }
+
         header(w, contentX, y, contentWidth, "Party");
         // Share this pilot's state with mod teammates who have it on, and plan around theirs.
         toggle(w, contentX, y[0], contentWidth, "Party Inner Loop", cfg::isPartyInnerLoop, cfg::setPartyInnerLoop, save);
