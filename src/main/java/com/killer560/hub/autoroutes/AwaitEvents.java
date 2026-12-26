@@ -78,7 +78,7 @@ public final class AwaitEvents {
     /** Secret bats of his killed since the window opened - only a BAT node reads it (killer560, 2026-10-13). */
     private static int bats;
     private static final Set<String> counted = new HashSet<>();
-    /** Bats judged this window: not a secret bat's, or a secret bat in range and counted. */
+    /** Secret bats in range and counted this window. */
     private static final Set<Integer> seenBats = new HashSet<>();
     /** Secret bats seen beyond {@link #BAT_SPAWN_RANGE} (logged once; they are judged again each tick). */
     private static final Set<Integer> farBats = new HashSet<>();
@@ -328,10 +328,9 @@ public final class AwaitEvents {
                 continue;
             }
             if (!isSecretBat(bat)) {
-                seenBats.add(bat.getId());
-                LOGGER.debug("[AwaitEvents] bat {} at {} ignored: max health {} is not a secret bat's", bat.getId(),
-                        bat.blockPosition().toShortString(), bat.getMaxHealth());
-                continue; // a Spirit Sceptre's bats, or a vanilla one
+                // A Spirit Sceptre's bats, or a vanilla one. Judged again every tick: Hypixel sends a secret bat's
+                // health a tick or two after the bat itself.
+                continue;
             }
             double d = bat.distanceTo(player);
             BlockPos p = bat.blockPosition();
@@ -1011,17 +1010,24 @@ public final class AwaitEvents {
 
     /**
      * Secret bats near him last tick that are gone from the client now, alive: a use of ours (not a warp's) at most
-     * {@link #VANISH_WINDOW} ticks ago and no jump of his own is a kill. A bat out of range or removed after his warp is not.
+     * {@link #VANISH_WINDOW} ticks ago and no jump of his own is a kill. Otherwise (a warp, a teammate) one already counted is
+     * only remembered as dead, so no BAT node waits for it.
      */
     private static void tickVanished(Minecraft client, LocalPlayer player, Map<Integer, Vec3> nearNow) {
         boolean still = lastPlayerPos != null && lastPlayerPos.distanceToSqr(player.position()) < 6.25;
-        if (still && !lastUseWarp && ticks - lastWeaponUse <= VANISH_WINDOW) {
+        if (still) {
+            boolean ours = !lastUseWarp && ticks - lastWeaponUse <= VANISH_WINDOW;
             for (Map.Entry<Integer, Vec3> e : nearBats.entrySet()) {
                 Entity now = client.level.getEntity(e.getKey());
-                if (!nearNow.containsKey(e.getKey()) && (now == null || now.isRemoved())) {
+                if (nearNow.containsKey(e.getKey()) || now != null && !now.isRemoved()) {
+                    continue;
+                }
+                if (ours) {
                     LOGGER.info("[AwaitEvents] secret bat {} at {} vanished alive {} tick(s) after your use - counted as the kill",
                             e.getKey(), BlockPos.containing(e.getValue()).toShortString(), ticks - lastWeaponUse);
                     onBatKill(e.getKey(), e.getValue(), player);
+                } else if (RouteRunMemory.has("bat " + e.getKey())) {
+                    RouteRunMemory.batDied(e.getKey(), e.getValue());
                 }
             }
         }

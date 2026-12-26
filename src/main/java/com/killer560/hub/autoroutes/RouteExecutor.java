@@ -6595,7 +6595,9 @@ public final class RouteExecutor {
         }
         cryptBats.removeIf(id -> {
             Entity e = client.level.getEntity(id);
-            return e == null || e.isRemoved() || !e.isAlive();
+            // A secret bat whose health arrived after the bat is not one of the sceptre's.
+            return e == null || e.isRemoved() || !e.isAlive()
+                    || e instanceof net.minecraft.world.entity.ambient.Bat b && AwaitEvents.isSecretBat(b);
         });
         if (cryptShots.isEmpty()) {
             return CryptSeek.NONE;
