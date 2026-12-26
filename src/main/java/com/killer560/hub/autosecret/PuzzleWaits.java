@@ -59,9 +59,9 @@ final class PuzzleWaits {
         dueTick = -1L;
     }
 
-    /** Out on a gap under this switch, and the trip back from {@code pos} to {@code board} would only just make it. */
-    static boolean late(Vec3 pos, Vec3 board) {
-        return dueTick >= 0 && pos != null && board != null && SessionRecorderSink.tick() + AutoClearFeature.etherTicks(pos, board)
+    /** Out on a gap under this switch, and the trip back from {@code pos} to {@code board} would only just make it, set off {@code in} ticks from now. */
+    static boolean late(Vec3 pos, Vec3 board, double in) {
+        return dueTick >= 0 && pos != null && board != null && SessionRecorderSink.tick() + in + AutoClearFeature.etherTicks(pos, board)
                 + AutoClearFeature.ETHER_FIXED_TICKS + MARGIN_TICKS / 2 >= dueTick;
     }
 

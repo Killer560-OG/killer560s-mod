@@ -598,6 +598,9 @@ public final class AutoSecretFeature {
         if (pilot && endTicks % 5 == 0 && client.player != null) {
             Autopilot.keepPriced(client.player);
         }
+        if (pilot && AutoSecretConfig.getInstance().isAutoCrypt()) {
+            AutoCrypt.read(client.level, DungeonLayout.current());
+        }
         // Before the puzzle hold: Auto Ice Fill's own run holds everything here, so asked after it this never ran.
         if (iceFillYieldsToQuiz(false)) {
             return;
@@ -691,7 +694,7 @@ public final class AutoSecretFeature {
      * Solo: a secret route stops the tick the S+ needs no more of its secrets (ap-score-overshoot-1129, killer560 11-30:
      * "why does it keep finishing so far above 300 score?"). The calculator reads under 300 then (blood, a puzzle or a clear
      * still to come), so the route waited while the route took 3-6 spare secrets to its end. A route with a crypt
-     * node left that the bonus still pays for runs on; a trap room's Auto Trap route always does.
+     * node left that the bonus still pays for, or that opens the Prince's tomb, runs on; a trap room's Auto Trap route always does.
      */
     private static void stopAtSecretNeed() {
         if (!pilot || phase != Phase.ROUTE || !Activities.isRunning("autoroutes")
@@ -717,7 +720,8 @@ public final class AutoSecretFeature {
         }
         needCheckKey = key;
         AutopilotScore.State s = Autopilot.scoreState(DungeonLayout.current(), RoomStatus.rooms());
-        if (!AutopilotScore.routeDoneAtNeed(s, false, RouteExecutor.cryptNodesLeft())) {
+        if (!AutopilotScore.routeDoneAtNeed(s, false, RouteExecutor.cryptNodesLeft())
+                || AutoCrypt.routeAheadOfPrince(DungeonLayout.current(), target)) {
             return;
         }
         if (!routeMayStopHere("the S+ needs no more secrets")) {
@@ -3571,7 +3575,7 @@ public final class AutoSecretFeature {
             return;
         }
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !PuzzleWaits.late(client.player.position(), gapBoard)) {
+        if (client.player == null || !PuzzleWaits.late(client.player.position(), gapBoard, 0)) {
             return;
         }
         LOGGER.info("[AutoSecret] {} gap: {} cut short ({} {}) - back in time for the puzzle's next step", gapPuzzle,
@@ -3579,6 +3583,12 @@ public final class AutoSecretFeature {
         tttGapStage = 2;
         PuzzleWaits.back();
         stopStep("Auto Secret: back to " + gapPuzzle);
+    }
+
+    /** Out on a Leave Puzzle Waits gap that {@code ticks} more of work would make late for the puzzle's next step. */
+    static boolean gapTooShort(double ticks) {
+        Minecraft client = Minecraft.getInstance();
+        return tttGapRoom != null && client.player != null && PuzzleWaits.late(client.player.position(), gapBoard, ticks);
     }
 
     /** {@link #needsClear}, or only the chest rule counts it as cleared: its mobs can still go in a puzzle's wait. */
@@ -3640,6 +3650,9 @@ public final class AutoSecretFeature {
             if (clear) {
                 work = est[0];
                 end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
+                if (!strict && !route && AutoCrypt.princeWithClear(Autopilot.keyOf(r))) {
+                    work += AutoCrypt.PRINCE_SECONDS * 20;   // the visit kills him too: that is no longer paid later either
+                }
             }
             if (clear && strict) {
                 // A timed wait never trusts a one-spot plan or a guess for the whole room: the trip in plus the room's
@@ -4763,7 +4776,8 @@ public final class AutoSecretFeature {
      * after the stop), a shut secret chest or an essence skull Secret Aura has not seen taken - is gone to, a warp onto the
      * nearest stand in reach (the key trip's {@link com.killer560.hub.livemap.autoclear.TeleportUtils#standWithin}) or none when it is
      * already in reach, and the pickup or Secret Aura takes it ({@link Phase#FETCH_WAIT}). Each spot once a run, never a
-     * stand outside the room. False when nothing is left to fetch.
+     * stand outside the room. A chest a lever shuts away ({@link com.killer560.hub.secrets.TicTacToeSecret}) has its lever
+     * gone to first. False when nothing is left to fetch.
      */
     /** Real positions of the nodes of {@code room}'s route while he stands in it; empty with no route. */
     private static List<net.minecraft.world.phys.Vec3> routeNodesHere(String room) {
@@ -4807,8 +4821,9 @@ public final class AutoSecretFeature {
         List<net.minecraft.world.phys.Vec3> nodes = routeNodesHere(room);
         BlockPos best = null;
         net.minecraft.world.phys.Vec3 bestAt = null;
-        for (BlockPos at : spots) {
-            net.minecraft.world.phys.Vec3 lies = fetchTried.contains(at.asLong()) || !nearRoute(nodes, at) ? null
+        for (BlockPos spot : spots) {
+            BlockPos at = com.killer560.hub.secrets.TicTacToeSecret.step(spot);
+            net.minecraft.world.phys.Vec3 lies = fetchTried.contains(at.asLong()) || !nearRoute(nodes, spot) ? null
                     : leftAt(client, at, items.contains(at));
             if (lies != null && (bestAt == null || feet.distanceToSqr(lies) < feet.distanceToSqr(bestAt))) {
                 best = at;
@@ -4854,10 +4869,18 @@ public final class AutoSecretFeature {
                     net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(2.0));
             return lying.isEmpty() ? null : lying.get(0).position();
         }
-        if (!client.level.isLoaded(at) || com.killer560.hub.cheatutils.SecretAuraFeature.isDone(at)) {
+        if (!client.level.isLoaded(at)) {
             return null;
         }
         net.minecraft.world.level.block.state.BlockState s = client.level.getBlockState(at);
+        if (s.is(net.minecraft.world.level.block.Blocks.LEVER)) {
+            // Waited at until the chest it opens can be gone to, not only until it is down.
+            com.killer560.hub.secrets.TicTacToeSecret.Locked l = com.killer560.hub.secrets.TicTacToeSecret.locked();
+            return l != null && (l.shut() || !l.doorOpen()) ? c : null;
+        }
+        if (com.killer560.hub.cheatutils.SecretAuraFeature.isDone(at)) {
+            return null;
+        }
         boolean chest = s.is(net.minecraft.world.level.block.Blocks.CHEST)
                 || s.is(net.minecraft.world.level.block.Blocks.TRAPPED_CHEST);
         boolean skull = s.is(net.minecraft.world.level.block.Blocks.PLAYER_HEAD)

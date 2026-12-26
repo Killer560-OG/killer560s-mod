@@ -161,7 +161,7 @@ public final class IceFillSolverFeature {
     private static void onWorldRender(LevelRenderContext context) {
         if (!IceFillSolverConfig.getInstance().isEnabled() || currentPath.isEmpty()) return;
         RoomEntry current = DungeonModel.currentRoomEntry();
-        if (current == null || !"Ice Fill".equals(current.name)) return;
+        if (current == null || !"Ice Fill".equals(current.name) || PuzzleOver.in("Ice Fill")) return;
         int argb = IceFillSolverConfig.getInstance().getLineColorArgb();
         float a = ((argb >>> 24) & 0xFF) / 255f;
         SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_FILL, context, currentPath,

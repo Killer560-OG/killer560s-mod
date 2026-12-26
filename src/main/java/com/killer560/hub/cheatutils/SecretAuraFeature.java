@@ -7,6 +7,7 @@ import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.SecretSkulls;
 import com.killer560.hub.secrets.SecretsFeature;
+import com.killer560.hub.secrets.TicTacToeSecret;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -40,9 +41,10 @@ import com.killer560.hub.compat.McCompat;
  * clicks. One retry after 1s if the click didn't take, then the block is done for the run.
  * <li>Done detection: chest open-ness &gt; 0, lever POWERED changed (incl. by a teammate), skull removed. Everything resets
  * on world change, leaving the dungeon or a live map reset (a new run, including every sim rebuild).
- * <li>Room skips via LiveMap's current room: Three Weirdos entirely; no levers in Water Board / Tic Tac Toe; nothing in
+ * <li>Room skips via LiveMap's current room: Three Weirdos entirely; no levers in Water Board; nothing in
  * Water Board and no chest in Lower / Higher Blaze until the puzzle reads solved or failed on the tab list or its room is
  * cleared on the map. Ice Path / Ice Fill / Teleport Maze need room-relative coordinates, so they are skipped entirely.
+ * <li>Tic Tac Toe: only the lever that opens the secret chest, and that chest only once the lever is down ({@link TicTacToeSecret}).
  * <li>Boss: nothing, unless "In Boss" is on - then ONLY the hardcoded F7 P3 levers (with a "Not Activated" stand above).
  * Never the six S2 Lights levers ({@code lightsdevice.LightsDeviceFeature}'s own), whatever either switch says.
  * <li>Never while a screen is open, while he sneaks himself (optional), or while holding a configured item.
@@ -58,7 +60,7 @@ public final class SecretAuraFeature {
     private static final int MAX_ATTEMPTS = 2;
 
     private static final Set<String> SKIP_ROOMS = Set.of("Three Weirdos", "Teleport Maze", "Ice Path", "Ice Fill");
-    private static final Set<String> NO_LEVER_ROOMS = Set.of("Water Board", "Tic Tac Toe");
+    private static final Set<String> NO_LEVER_ROOMS = Set.of("Water Board");
     /** Puzzle rooms whose chest is the puzzle's reward: no chest is clicked there until the puzzle is over. */
     private static final Set<String> CHESTS_AFTER_SOLVE_ROOMS = Set.of("Water Board", "Lower Blaze", "Higher Blaze");
 
@@ -212,10 +214,10 @@ public final class SecretAuraFeature {
                     : "in boss: only P3 levers";
         }
         if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) {
-            return chestsAllowed ? "chest refused" : "chests not allowed (option off or puzzle still open)";
+            return chestsAllowed ? "chest shut away until its lever is flicked" : "chests not allowed (option off or puzzle still open)";
         }
         if (block == Blocks.LEVER) {
-            return leversAllowed ? "lights device or dummy lever" : "levers not allowed (option off or no-lever room)";
+            return leversAllowed ? "lights device or dummy lever, or opens no secret" : "levers not allowed (option off or no-lever room)";
         }
         return "skull is not essence or a loose Redstone Key (or that option is off)";
     }
@@ -299,14 +301,7 @@ public final class SecretAuraFeature {
         if (!locked.isEmpty() && client.player != null) {
             double far = CheatUtilsConfig.clickRange(cfg.getAuraRange()) + 2.0;
             Vec3 at = client.player.getEyePosition();
-            locked.removeIf(key -> {
-                if (at.distanceToSqr(Vec3.atCenterOf(BlockPos.of(key))) <= far * far) {
-                    return false;
-                }
-                attempts.remove(key);
-                done.remove(key);
-                return true;
-            });
+            locked.removeIf(key -> at.distanceToSqr(Vec3.atCenterOf(BlockPos.of(key))) > far * far && forget(key));
         }
         // In a dungeon only: whatever it found elsewhere is wiped by the reset entering a dungeon brings.
         if (inDungeon && client.level != null && client.player != null && cfg.isSecretAuraEnabled()) {
@@ -406,7 +401,7 @@ public final class SecretAuraFeature {
                 continue;
             }
             long key = pos.asLong();
-            String kind = classify(client, cfg, pos, state, inBoss, leversAllowed, chestsAllowed);
+            String kind = classify(client, cfg, pos, state, roomName, inBoss, leversAllowed, chestsAllowed);
             if (kind == null) {
                 if (state.getBlock() != Blocks.REDSTONE_BLOCK) {
                     double d2 = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
@@ -448,6 +443,10 @@ public final class SecretAuraFeature {
             if (a != null && now - a.lastMs() < RETRY_AFTER_MS) {
                 logCand(key, "retryWait" + a.count(), kind, pos, distSq, "attempts=" + a.count() + " sinceClickMs="
                         + (now - a.lastMs()) + " retryAfterMs=" + RETRY_AFTER_MS);
+                continue;
+            }
+            if (com.killer560.hub.util.RightClick.leverAnswerDue(pos, state)) {
+                logCand(key, "leverAnswerDue", kind, pos, distSq, "just clicked, not by this aura");
                 continue;
             }
             logCand(key, a == null ? "eligible" : "eligibleRetry" + a.count(), kind, pos, distSq,
@@ -717,7 +716,7 @@ public final class SecretAuraFeature {
     }
 
     /** @return "chest"/"lever"/"essence"/"redstoneKey"/"redstoneNode"/"bossLever" when the aura may click it, else null. */
-    private static String classify(Minecraft client, CheatUtilsConfig cfg, BlockPos pos, BlockState state,
+    private static String classify(Minecraft client, CheatUtilsConfig cfg, BlockPos pos, BlockState state, String roomName,
                                    boolean inBoss, boolean leversAllowed, boolean chestsAllowed) {
         Block block = state.getBlock();
         // The Lights Device's levers, in boss or not (a missed boss latch would read them as room levers).
@@ -728,11 +727,12 @@ public final class SecretAuraFeature {
             return block == Blocks.LEVER && isBossLeverClickable(client, pos, state) ? "bossLever" : null;
         }
         if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) {
-            return chestsAllowed ? "chest" : null;
+            return chestsAllowed && !TicTacToeSecret.isShut(pos) ? "chest" : null;
         }
         if (block == Blocks.LEVER) {
             // A dummy lever (Red Blue's two in the cage nook) is never a secret.
-            return leversAllowed && !com.killer560.hub.secrets.DummyLevers.isDummy(pos) ? "lever" : null;
+            return leversAllowed && !com.killer560.hub.secrets.DummyLevers.isDummy(pos) && TicTacToeSecret.mayFlick(roomName, pos)
+                    ? "lever" : null;
         }
         if (block instanceof AbstractSkullBlock) {
             // Hypixel's essence skull profile, in the sim too (SimSecrets places the same skull).
@@ -983,7 +983,7 @@ public final class SecretAuraFeature {
                     && (a.count() >= MAX_ATTEMPTS || now - a.lastMs() < RETRY_AFTER_MS - RETRY_SOON_MS)) {
                 continue;   // clicked, and no re-try coming soon
             }
-            String kind = classify(client, cfg, pos, state, false, leversAllowed, chestsAllowed);
+            String kind = classify(client, cfg, pos, state, roomName, false, leversAllowed, chestsAllowed);
             if (kind == null || leaving && a != null && ("essence".equals(kind) || now - a.lastMs() < RETRY_AFTER_MS)) {
                 continue;
             }
@@ -1047,6 +1047,16 @@ public final class SecretAuraFeature {
         if (lastClickKey != null && com.killer560.hub.blink.BlinkCharge.nowMs() - lastClickMs <= 1500L) {
             locked.add(lastClickKey);
         }
+    }
+
+    /** "You hear the sound of something opening..." (same listener): a chest that answered "locked" may be what opened, so it is clicked again from where he stands. */
+    public static void noteOpening() { locked.removeIf(SecretAuraFeature::forget); }
+
+    /** A block this aura is done with is a fresh one again. @return true */
+    private static boolean forget(long key) {
+        attempts.remove(key);
+        done.remove(key);
+        return true;
     }
 
     /** {@link #clickDue}, and from a crouch of ours that lets clicks through also a secret only his standing eye reaches. */
@@ -1165,15 +1175,24 @@ public final class SecretAuraFeature {
      * Sneaking is left out - it is momentary, and the run itself never sneaks.
      */
     public static String chestRefusal(Minecraft client, double minReach) {
+        String why = refusal(client, minReach);
+        return why != null || CheatUtilsConfig.getInstance().isAuraChests() ? why : "Secret Aura's Chests option is off";
+    }
+
+    /** {@link #chestRefusal} for the lever at {@code pos}, which this aura may also have given up on. */
+    public static String leverRefusal(Minecraft client, BlockPos pos, double minReach) {
+        String why = refusal(client, minReach);
+        return why != null ? why : isDone(pos) ? "Secret Aura is done with it"
+                : CheatUtilsConfig.getInstance().isAuraLevers() ? null : "Secret Aura's Levers option is off";
+    }
+
+    private static String refusal(Minecraft client, double minReach) {
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         if (!cfg.isSecretAuraEnabled()) {
             return "Secret Aura is off";
         }
-        if (!cfg.isAuraChests()) {
-            return "Secret Aura's Chests option is off";
-        }
         if (cfg.getAuraRange() < minReach) {
-            return String.format(Locale.ROOT, "Secret Aura's range %.1f is short of the %.1f the chest needs",
+            return String.format(Locale.ROOT, "Secret Aura's range %.1f is short of the %.1f this needs",
                     cfg.getAuraRange(), minReach);
         }
         if (client.player != null && heldItemPaused(cfg, client.player.getMainHandItem())) {

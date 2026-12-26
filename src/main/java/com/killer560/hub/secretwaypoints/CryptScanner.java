@@ -385,7 +385,7 @@ public final class CryptScanner {
     }
 
     /** {@link #scan} in pieces, for a caller on the tick: a room read cold can take tens of milliseconds. */
-    static final class Job {
+    public static final class Job {
         final Level level;
         final int[] bounds;
         private final Set<BlockPos> slabs = new HashSet<>();
@@ -396,7 +396,7 @@ public final class CryptScanner {
         private final List<BlockPos> lidPrinces = new ArrayList<>();
         private int cx, cz, section;
 
-        Job(Level level, int[] bounds) {
+        public Job(Level level, int[] bounds) {
             this.level = level;
             this.bounds = bounds;
             this.cx = bounds[0] >> 4;
@@ -404,7 +404,7 @@ public final class CryptScanner {
         }
 
         /** Reads for about {@code budgetNanos}; the finds once the whole room is read, else null (call again). */
-        List<Found> step(long budgetNanos) {
+        public List<Found> step(long budgetNanos) {
             long start = System.nanoTime();
             while (cx <= (bounds[2] >> 4)) {
                 if (cz > (bounds[3] >> 4)) {

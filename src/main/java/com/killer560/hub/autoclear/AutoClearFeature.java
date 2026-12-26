@@ -4694,6 +4694,9 @@ public final class AutoClearFeature {
     /** {@link ClearExecutor#failSeq} at the last tomb trip, and the locked doors while the tomb is left as shut off (null: not). */
     private static int tombFailSeq;
     private static java.util.BitSet tombShut;
+    /** The cracked-brick wall that shuts the tomb's chamber (Flags): boomed before any warp to the tomb. Null: none, or it is open. */
+    private static com.killer560.hub.livemap.autoclear.CrackedWall tombWall;
+    private static boolean tombWallAsked;
     /** The blocks those trips went to: one that failed, or gave no face to tap, is not gone to again. */
     private static final Set<BlockPos> tombTrips = new HashSet<>();
     private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600;
@@ -4718,6 +4721,7 @@ public final class AutoClearFeature {
         if (!roomName.equals(midasFor)) {
             midasFor = roomName;
             midasLid = null;
+            tombWall = null;
             midasSaidNone = false;
             midasOpened = false;
             midasBooms = 0;
@@ -4782,7 +4786,7 @@ public final class AutoClearFeature {
                                                                     double reach) {
         net.minecraft.world.phys.BlockHitResult best = null;
         double bestSq = reach * reach;
-        for (BlockPos p : midasLid) {
+        for (BlockPos p : tombWall != null ? tombWall.blocks() : midasLid) {
             double sq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, p);
             if (sq > bestSq) {
                 continue;
@@ -4849,6 +4853,43 @@ public final class AutoClearFeature {
         return best;
     }
 
+    /** The block beside {@link #tombWall} a Superboom reaches it from. */
+    private static BlockPos wallStandSpot(Minecraft client, LocalPlayer player, double reach) {
+        var stand = tombWall.stand(client.level, player, reach, feet -> tombTrips.contains(feet.below()));
+        return stand == null ? null : stand.feet().below();
+    }
+
+    /** Looks once, before the first trip, for a cracked-brick wall round the tomb, and again once a block of that wall is gone. */
+    private static void readTombWall(Minecraft client, LocalPlayer player) {
+        boolean broke = tombWall != null && tombWall.blocks().stream().anyMatch(b -> client.level.getBlockState(b).isAir());
+        if (tombWallAsked && !broke) {
+            return;
+        }
+        double reach = player.blockInteractionRange();
+        tombWall = null;
+        if (!tombWallAsked && altarHit(client, player, player.getEyePosition(), reach) != null) {
+            return;   // the tomb shows from here
+        }
+        if (!tombWallAsked && !player.onGround()) {
+            return;   // asked where he stands
+        }
+        tombWallAsked = true;
+        tombTrips.clear();
+        BlockPos stand = altarStandSpot(client, player, reach - 0.5);
+        tombWall = stand == null ? null
+                : com.killer560.hub.livemap.autoclear.CrackedWall.around(client.level, stand.above(), player.blockPosition());
+        if (broke) {
+            LOGGER.info("[AutoClear] Prince: the cracked wall round the tomb broke {} tick(s) after Superboom {}{}", midasWait,
+                    midasBooms, tombWall == null ? "" : " - still shut");
+            midasWait = -1;
+            midasBooms = 0;
+            tombTicks = 0;
+        } else if (tombWall != null) {
+            LOGGER.info("[AutoClear] Prince: the tomb is shut in by a cracked wall of {} block(s) - booming it first",
+                    tombWall.blocks().size());
+        }
+    }
+
     /**
      * The Superboom sequence both tomb steps share (King Midas's altar, a prince's tomb): a tap on the blocks in
      * {@link #midasLid} from where he stands or from a block one etherwarp away, then a wait on the structure breaking
@@ -4902,7 +4943,8 @@ public final class AutoClearFeature {
             if (landingFirst(player)) {
                 return true;
             }
-            BlockPos spot = altarStandSpot(client, player, reach - 0.5);
+            BlockPos spot = tombWall != null ? wallStandSpot(client, player, reach - 0.5)
+                    : altarStandSpot(client, player, reach - 0.5);
             if (spot == null) {
                 fail.accept("no block to Superboom " + what + " from");
                 return true;
@@ -4915,7 +4957,8 @@ public final class AutoClearFeature {
             tombFailSeq = ClearExecutor.failSeq();
             action = "etherwarp to " + what;
             startTrip(client, player, () -> {
-                ClearExecutor.etherPath(spot, null);
+                // Exact: a "near" landing leaves him on a wall top, "already there" from then on (Flags' brazier tombs).
+                ClearExecutor.etherPathExact(spot, null);
                 return true;
             });
             if (phase == Phase.TRAVEL) {
@@ -5073,18 +5116,32 @@ public final class AutoClearFeature {
     }
 
     /**
-     * Whether the score still wants the prince's or a crypt's point (with Auto Crypt on also from 300 on, while the tab counts
-     * under five) and Blood Rush Split is not what is running.
+     * Whether the score still wants the prince's or a crypt's point (with Auto Crypt on also from 300 on) and Blood Rush Split
+     * is not what is running (a room handed over by an Auto Crypt run is not that mode's, whatever is saved).
      */
     private static boolean princeNeeded() {
-        if (AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || doorOnly
+        boolean autoCrypt = com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isAutoCrypt();
+        if (AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT
+                && (singleRoom == null || !autoCrypt) || doorOnly
                 || !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE)
                 && !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.CRYPT)) {
             return false;
         }
         var res = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
-        return res == null || res.total() < 300
-                || com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isAutoCrypt() && cryptsShort();
+        return res == null || res.total() < 300 || autoCrypt;
+    }
+
+    /** What the tomb {@code f} is left for in this visit, or null to open it now. Dungeons Autopilot plans the Prince itself with Auto Crypt on. */
+    private static String tombWaits(com.killer560.hub.secretwaypoints.CryptScanner.Found f) {
+        return f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
+                && com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isAutoCrypt()
+                && com.killer560.hub.autosecret.AutoSecretFeature.isAutopilot()
+                ? com.killer560.hub.autosecret.AutoCrypt.princeWaits(f, roomName)
+                : princeLast ? "left for last, after every secret route and room" : null;
+    }
+
+    private static String tombWord(com.killer560.hub.secretwaypoints.CryptScanner.Type t) {
+        return t == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? "tomb" : "crypt";
     }
 
     /** The starred mobs, plus the prince while its tomb has been opened by this step (it carries no star). */
@@ -5142,6 +5199,8 @@ public final class AutoClearFeature {
         midasBooms = 0;
         tombTrips.clear();
         tombShut = null;
+        tombWall = null;
+        tombWallAsked = false;
         tombTicks = 0;
         midasWait = -1;
         if (!princeNeeded()) {
@@ -5149,6 +5208,7 @@ public final class AutoClearFeature {
         }
         com.killer560.hub.secretwaypoints.CryptScanner.Found best = null;
         double bestSq = Double.MAX_VALUE;
+        String waits = null;
         tombsHere = new java.util.HashMap<>();
         for (int tile : layout.tiles(room)) {
             int[] b = DungeonModel.roomWorldBounds(tile);
@@ -5162,25 +5222,29 @@ public final class AutoClearFeature {
                         + (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? 0 : 1.0e9);
                 if (tombWanted(f.type()) && !tombTried(f.anchor())
                         && princeStanding(client, f.type(), f.blocks()) == f.blocks().size()) {
-                    tombsHere.put(f.anchor().asLong(), f.type());
-                    best = sq < bestSq ? f : best;
-                    bestSq = Math.min(sq, bestSq);
+                    String left = tombWaits(f);
+                    if (tombsHere.put(f.anchor().asLong(), f.type()) == null && left != null) {
+                        String line = tombWord(f.type()) + " at " + f.anchor().toShortString() + " in or beside " + roomName + " - " + left;
+                        waits = waits == null || f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? line : waits;
+                    }
+                    if (left == null) {
+                        best = sq < bestSq ? f : best;
+                        bestSq = Math.min(sq, bestSq);
+                    }
                 }
             }
+        }
+        if (waits != null) {
+            princeLater.put(roomName, tombsHere);
+            LOGGER.info("[AutoClear] Prince: {}", waits);
         }
         if (best == null) {
             return;
         }
-        if (princeLast) {
-            princeLater.put(roomName, tombsHere);
-            LOGGER.info("[AutoClear] Prince: tomb at {} in or beside {} - left for last, after every secret route and room",
-                    best.anchor().toShortString(), roomName);
-            return;
-        }
         if (com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(client.player) < 0) {
             // Known now: found at the room's last death instead, it cost that tick.
-            LOGGER.info("[AutoClear] Prince: no Superboom in the hotbar to open the tomb at {} beside {} - leaving it",
-                    best.anchor().toShortString(), roomName);
+            LOGGER.info("[AutoClear] Prince: no Superboom in the hotbar to open the {} at {} beside {} - leaving it",
+                    tombWord(best.type()), best.anchor().toShortString(), roomName);
             return;
         }
         tombType = best.type();
@@ -5189,8 +5253,7 @@ public final class AutoClearFeature {
         midasLid = best.blocks();
         princeDone = false;
         LOGGER.info("[AutoClear] Prince: {} of {} blocks at {} in or beside {} - opening it (the bonus point is still wanted)",
-                tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? "tomb" : "crypt",
-                midasLid.size(), princeAnchor.toShortString(), roomName);
+                tombWord(tombType), midasLid.size(), princeAnchor.toShortString(), roomName);
     }
 
     private static int princeStanding(Minecraft client, com.killer560.hub.secretwaypoints.CryptScanner.Type type,
@@ -5227,6 +5290,7 @@ public final class AutoClearFeature {
             princeDone = true;
             return false;
         }
+        RoomClock.tombBegins();
         if (princeHunt) {
             // The tomb's own mobs are dead, not just seen. Only one it never told apart ends on the score, or with none in reach.
             boolean gone = !tombMobIds.isEmpty()
@@ -5277,7 +5341,9 @@ public final class AutoClearFeature {
             }
             tombShut = null;
         }
-        return tombBoom(client, player, "the prince's tomb", "the tomb", "Prince", why -> {
+        readTombWall(client, player);
+        return tombBoom(client, player, tombWall != null ? "the wall round the prince's tomb" : "the prince's tomb",
+                tombWall != null ? "the wall" : "the tomb", "Prince", why -> {
             LOGGER.info("[AutoClear] Prince: {} - leaving it", why);
             tombDone();
         });

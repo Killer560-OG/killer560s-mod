@@ -44,8 +44,8 @@ public final class TicTacToeSolverFeature {
     private static BlockPos bestMove = null;
     private static BlockPos predictedMove = null;
     /**
-     * The game on this board has ended since he walked in. Cleared only by a room change. Auto Tic Tac Toe's walk-out waits for THIS, not for
-     * "no best move": the computer answers seconds after his click, and the board in between has no move for him either.
+     * The game on this board has ended since he walked in. Cleared by a room change or a fresh board. Auto Tic Tac Toe's walk-out waits for THIS,
+     * not for "no best move": the computer answers seconds after his click, and the board in between has no move for him either.
      */
     private static boolean gameOver = false;
 
@@ -78,7 +78,7 @@ public final class TicTacToeSolverFeature {
     /** The cell to place in right now (player's turn), or null. */
     public static BlockPos getBestMove() { return bestMove; }
 
-    /** True once the game in this room has ended (win, loss or a full board), until he leaves the room. */
+    /** True once the game in this room has ended (win, loss or a full board), until he leaves the room or the board is reset. */
     public static boolean isGameOver() { return gameOver; }
 
     /** The move shown is his last: one square is left empty after it, which ends the game ({@link #isGameOver}). */
@@ -177,6 +177,15 @@ public final class TicTacToeSolverFeature {
             reset();
             return;
         }
+        // Every square of a board in play holds its button or its mark. One with neither is a mark still on its way, or there is no
+        // board any more: a few seconds after the game the whole wall goes, and what is left must not read as a new game.
+        for (int i = 0; i < 9; i++) {
+            if (board[i] == EMPTY && level.getBlockState(indexToPos(i, cr)).isAir()) {
+                if (gameOver || validFrames == 0) reset();
+                return;
+            }
+        }
+        gameOver = false;
         // Show Prediction is part of the key: switching it on during the computer's turn must compute the square now,
         // not at the next board change.
         int hash = Arrays.hashCode(board) * 2 + (TicTacToeSolverConfig.getInstance().isShowPrediction() ? 1 : 0);
@@ -421,7 +430,7 @@ public final class TicTacToeSolverFeature {
         return best;
     }
 
-    /** Only the clickable thing, like Simon Says: a button there -> its real shape; else the item frame's own thin box; never the whole block. */
+    /** Only the clickable thing, like Simon Says: a button there -> its real shape; else the item frame's own thin box; with neither, nothing. */
     private static void drawCell(LevelRenderContext context, int slot, BlockPos pos, float r, float g, float b, float thickness) {
         Minecraft client = Minecraft.getInstance();
         AABB box = null;
@@ -438,9 +447,7 @@ public final class TicTacToeSolverFeature {
                 }
             }
         }
-        if (box == null) {
-            box = new AABB(pos);
-        }
+        if (box == null) return;
         SolverEspRender.renderStyled(SolverEspConfig.Solver.TIC_TAC_TOE, slot, context, box, r, g, b, 0.5f, 0.9f, thickness);
     }
 

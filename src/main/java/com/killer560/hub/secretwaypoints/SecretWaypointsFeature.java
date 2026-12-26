@@ -516,7 +516,8 @@ public final class SecretWaypointsFeature {
                         sizeOf(entry.secretCoords.redstoneKey));
             }
             if (cfg.isEnabled()) {
-                addGroup(entry.secretCoords.chest, clayX, clayZ, rotation, cfg.getChestColor(), Kind.CHEST, "chest", cfg, seen);
+                addGroup(com.killer560.hub.secrets.TicTacToeSecret.chests(entry, clayX, clayZ, rotation), clayX, clayZ, rotation,
+                        cfg.getChestColor(), Kind.CHEST, "chest", cfg, seen);
                 addGroup(entry.secretCoords.item, clayX, clayZ, rotation, cfg.getItemColor(), Kind.ITEM, "item", cfg, seen);
                 addGroup(entry.secretCoords.wither, clayX, clayZ, rotation, cfg.getWitherColor(), Kind.WITHER, "wither", cfg, seen);
                 addGroup(entry.secretCoords.bat, clayX, clayZ, rotation, cfg.getBatColor(), Kind.BAT, "bat", cfg, seen);
@@ -803,30 +804,32 @@ public final class SecretWaypointsFeature {
      * for an item it stands by (an item secret appears only once he has been near it a moment, and is picked up a moment
      * after that). Client thread.
      */
-    public static List<BlockPos> currentRoomItemSecrets() { return currentRoomSecrets(c -> c.item, true); }
+    public static List<BlockPos> currentRoomItemSecrets() { return currentRoomSecrets((e, r) -> e.secretCoords.item, true); }
 
     /**
      * The room database's CHEST secrets of the room he stands in, as world blocks (the same rooms, corner and rotation as
      * {@link #currentRoomItemSecrets}). For Auto Secret's last-node wait: a secret chest is not there until he has been
      * near it a moment (chests spawn in like bats), so at a route's end one in reach can still be air. Client thread.
      */
-    public static List<BlockPos> currentRoomChestSecrets() { return currentRoomSecrets(c -> c.chest, false); }
+    public static List<BlockPos> currentRoomChestSecrets() {
+        return currentRoomSecrets((e, r) -> com.killer560.hub.secrets.TicTacToeSecret.chests(e, r[1], r[2], r[3]), false);
+    }
 
     /** The room database's wither essences of the room he stands in, as world blocks ({@link #currentRoomChestSecrets}). Client thread. */
-    public static List<BlockPos> currentRoomEssenceSecrets() { return currentRoomSecrets(c -> c.wither, false); }
+    public static List<BlockPos> currentRoomEssenceSecrets() { return currentRoomSecrets((e, r) -> e.secretCoords.wither, false); }
 
     /** Every chest, item, essence, bat and redstone key spot of the room he stands in, as world blocks. Client thread. */
     public static List<BlockPos> currentRoomSecretSpots() {
         List<BlockPos> out = currentRoomItemSecrets();
         out.addAll(currentRoomChestSecrets());
         out.addAll(currentRoomEssenceSecrets());
-        out.addAll(currentRoomSecrets(c -> c.bat, false));
-        out.addAll(currentRoomSecrets(c -> c.redstoneKey, false));
+        out.addAll(currentRoomSecrets((e, r) -> e.secretCoords.bat, false));
+        out.addAll(currentRoomSecrets((e, r) -> e.secretCoords.redstoneKey, false));
         return out;
     }
 
     private static List<BlockPos> currentRoomSecrets(
-            java.util.function.Function<RoomEntry.SecretCoords, List<RoomEntry.Pos>> kind, boolean items) {
+            java.util.function.BiFunction<RoomEntry, int[], List<RoomEntry.Pos>> kind, boolean items) {
         List<BlockPos> out = new ArrayList<>();
         int currentIdx = DungeonModel.currentRoomIndex();
         if (currentIdx < 0) return out;
@@ -843,7 +846,7 @@ public final class SecretWaypointsFeature {
                     ? com.killer560.hub.dungeon.SimHooks.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
             List<RoomEntry.Pos> list = entry == null || entry.secretCoords == null ? null
-                    : kind.apply(entry.secretCoords);
+                    : kind.apply(entry, room);
             if (list == null || !hasCell) continue;
             for (RoomEntry.Pos relative : list) {
                 BlockPos at = RoomDatabase.toRealCoord(relative, room[1], room[2], room[3]).above(shift);

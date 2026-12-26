@@ -35,6 +35,7 @@
       "livemap/DungeonMapScanner",
       "livemap/PartyMapIntel",
       "secrets/DummyLevers",
+      "secrets/TicTacToeSecret",
       "partydata/PartyRoomIntel",
       "autoroutes/RouteCoords",
       "runsummary/RunRecord",

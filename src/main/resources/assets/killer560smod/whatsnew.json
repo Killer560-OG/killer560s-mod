@@ -20,7 +20,9 @@
      "Dungeon Autopilot no longer waits at a wither door it opened while the blocks fall when its next room is on this side of the door: it warps off at once and comes back through the open door later",
      "Auto Routes now counts a secret bat whose health arrives a moment after the bat, and a BAT node no longer holds the Hyperion for a bat that is already gone",
      "Terminal Aura with Turn To Terminal off no longer draws an anticheat flag on a terminal you are not looking at: it aims first and clicks the tick after.",
-     "Auto Clear keeps sneak down around a Hyperion cast that lands the same crouched, so it no longer stands up and crouches again there."
+     "Auto Clear keeps sneak down around a Hyperion cast that lands the same crouched, so it no longer stands up and crouches again there.",
+     "Auto Crypt now kills the floor's Prince in every mode once it has found his tomb, normally while Dungeons Autopilot is already in his room, also after 300, and counts his point toward 300. Auto Clear now opens Prince tombs it used to give up on.",
+     "Secret Aura and Secret Triggerbot now flick the lever in Tic Tac Toe that opens the secret chest, and leave that chest alone until the lever is down. A lever just clicked, by you or by either of them, is not clicked again before the server has answered, so it no longer goes back up. Auto Tic Tac Toe's Grab Secret flicks it right after its first click and takes the chest while the computer thinks, wherever the chest stands in the room. The Tic Tac Toe highlight goes the moment the game is over, and the Three Weirdos, Ice Fill and Teleport Maze highlights go once the puzzle is solved or failed."
     ]
    }
   ]

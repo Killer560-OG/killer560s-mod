@@ -7,6 +7,7 @@ import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
+import com.killer560.hub.secrets.TicTacToeSecret;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -32,8 +33,8 @@ import com.killer560.hub.compat.McCompat;
  * <ul>
  * <li>Secret = chest / trapped chest / lever / Wither Essence or Redstone Key skull.
  * <li>Each type has its own switch. Never while a screen is open; in boss only the P3 levers, and only with Levers In
- * Boss on. Water Board skipped entirely, Three Weirdos and Tic Tac Toe levers too
- * ({@link SecretAuraFeature}'s room rules).
+ * Boss on. Water Board and Three Weirdos are skipped entirely; in Tic Tac Toe only the lever that opens the secret chest,
+ * and that chest only once the lever is down ({@link TicTacToeSecret}).
  * <li>Each position is clicked at most once per world; secrets {@link SecretAuraFeature} marked done are never
  * clicked, and a confirmed loot (by anyone) is shared back to it.
  * <li>If the crosshair left the block when the delay ends, the click is dropped without swapping.
@@ -42,7 +43,6 @@ import com.killer560.hub.compat.McCompat;
 public final class SecretTriggerbotFeature {
 
     private static final Set<String> SKIP_ROOMS = Set.of("Water Board", "Three Weirdos");
-    private static final Set<String> NO_LEVER_ROOMS = Set.of("Tic Tac Toe");
     private static final long CHEST_GUI_CONFIRM_MS = 2000;
 
     private static final Set<Long> clicked = new HashSet<>();
@@ -67,15 +67,26 @@ public final class SecretTriggerbotFeature {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("SecretTriggerbotFeature.tick", SecretTriggerbotFeature::tick));
         // Secret Aura has no chat listener of its own.
         com.killer560.hub.util.ChatObserver.subscribe(message -> {
-            if (com.killer560.hub.util.ChestWindows.LOCKED_LINE.equals(
-                    com.killer560.hub.util.ChatObserver.strip(message).trim())) {
+            String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
+            if (com.killer560.hub.util.ChestWindows.LOCKED_LINE.equals(line)) {
                 if (lastClickedChest != null && System.currentTimeMillis() - lastClickMs <= 1500L) {
                     lockedChest = lastClickedChest;
                     lastClickedChest = null;
                 }
                 SecretAuraFeature.noteChestLocked();
+            } else if (com.killer560.hub.util.ChestWindows.OPENING_LINE.equals(line)) {
+                releaseLocked();
+                SecretAuraFeature.noteOpening();
             }
         });
+    }
+
+    /** The chest that answered "locked" may be clicked again. */
+    private static void releaseLocked() {
+        if (lockedChest != null) {
+            clicked.remove(lockedChest.asLong());
+            lockedChest = null;
+        }
     }
 
     private static void tick(Minecraft client) {
@@ -201,20 +212,21 @@ public final class SecretTriggerbotFeature {
         }
     }
 
-    /** A secret of a type switched on, minus the room lever rules; in boss only a P3 lever still to be flicked. */
+    /** A secret of a type switched on, minus Tic Tac Toe's rules; in boss only a P3 lever still to be flicked. */
     private static boolean isSecret(Minecraft client, BlockPos pos, String roomName, boolean inBoss) {
         if (!SecretTriggerbotConfig.getInstance().types.allows(client.level, pos, inBoss)) return false;
         BlockState state = client.level.getBlockState(pos);
         boolean lever = state.getBlock() == Blocks.LEVER;
+        if (com.killer560.hub.util.RightClick.leverAnswerDue(pos, state)) return false;
         if (inBoss) return lever && SecretAuraFeature.isBossLeverClickable(client, pos, state);
         if (lever) {
             // The S2 Lights levers belong to the Lights Device's own Triggerbot.
             if (DungeonState.isF7OrM7() && com.killer560.hub.dungeon.LightsLevers.has(pos)) return false;
             // Dummy levers are no secret.
             if (com.killer560.hub.secrets.DummyLevers.isDummy(pos)) return false;
-            return roomName == null || !NO_LEVER_ROOMS.contains(roomName);
+            return TicTacToeSecret.mayFlick(roomName, pos);
         }
-        return true;
+        return !isChest(state.getBlock()) || !TicTacToeSecret.isShut(pos);
     }
 
     private static boolean isChest(Block block) { return block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST; }
@@ -224,9 +236,8 @@ public final class SecretTriggerbotFeature {
     /** Runs before the screen gate: an opened chest GUI means the looked-at or just-clicked chest was looted. */
     private static void updateDone(Minecraft client, long now) {
         BlockHitResult hit = crosshairBlock(client);
-        if (lockedChest != null && (hit == null || !hit.getBlockPos().equals(lockedChest))) {
-            clicked.remove(lockedChest.asLong());
-            lockedChest = null;
+        if (hit == null || !hit.getBlockPos().equals(lockedChest)) {
+            releaseLocked();
         }
         if (McCompat.screen(client) instanceof ContainerScreen) {
             if (lastClickedChest != null && now - lastClickMs < CHEST_GUI_CONFIRM_MS) {

@@ -57,8 +57,20 @@ public final class RoomClock {
         tripWarps = 0;
         weaponUses = 0;
         kills = 0;
+        tombTick = -1;
         usesSeen = com.killer560.hub.util.RightClick.itemUsesSent();
         tripStart = -1;
+    }
+
+    /** The tick (from the clock's start) the room's tomb step began, -1 for none, and the kills until then: the clear ended there. */
+    private static long tombTick = -1;
+    private static int killsAtTomb;
+
+    static void tombBegins() {
+        if (room != null && tombTick < 0) {
+            tombTick = ClearExecutor.clientTick() - startTick;
+            killsAtTomb = kills;
+        }
     }
 
     /**
@@ -144,6 +156,12 @@ public final class RoomClock {
 
     private static String endedRoom;
     private static int endedKills;
+    private static double endedTombSeconds;
+
+    /** Seconds the last room clock to end spent on a tomb after the clear, 0 when it was not {@code name}'s. */
+    public static double endedTombSeconds(String name) {
+        return name != null && name.equals(endedRoom) ? endedTombSeconds : 0;
+    }
 
     /** The last room clock to end was {@code name}'s and counted no kill: the map flipped it by itself. */
     public static boolean endedWithoutKill(String name) {
@@ -168,12 +186,14 @@ public final class RoomClock {
         LOGGER.info(String.format(Locale.US, "[AutoClear] room time: %s %d ticks (%s; last death %d): trips %d"
                         + " (%d ticks, %d warp use(s)), weapon uses %d, kills %d%s", room, total, how, lastDeath, trips,
                 tripTicks, tripWarps, weaponUses, kills, sb));
+        long clear = tombTick < 0 ? total : Math.min(total, tombTick);
+        endedKills = tombTick < 0 ? kills : killsAtTomb;
+        endedTombSeconds = (total - clear) / 20.0;
         // Cleared with no kill of ours is an insta clear, not what the room costs to clear.
-        if ("cleared".equals(how) && kills > 0) {
-            RoomCosts.record(room, total / 20.0);
+        if ("cleared".equals(how) && endedKills > 0) {
+            RoomCosts.record(room, clear / 20.0);
         }
         endedRoom = room;
-        endedKills = kills;
         room = null;
         lastDeath = -1;
         startTick = -1;

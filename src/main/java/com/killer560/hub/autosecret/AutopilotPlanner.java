@@ -15,8 +15,16 @@ public final class AutopilotPlanner {
     /** Below this an action is treated as this long, so a zero-travel estimate cannot divide to infinity. */
     public static final double MIN_SECONDS = 0.5;
 
-    /** CRYPT: Auto Crypt's trip to a room with a crypt or prince tomb the client has seen ({@link AutoCrypt}). */
-    public enum Kind { SECRET, CLEAR, PUZZLE, EXPLORE, KEY, CRYPT }
+    /**
+     * CRYPT: Auto Crypt's trip to a room with a crypt the client has seen ({@link AutoCrypt}), taken when it is the cheapest
+     * score. PRINCE: its trip for the floor's Prince, part of every plan, where it costs the least.
+     */
+    public enum Kind { SECRET, CLEAR, PUZZLE, EXPLORE, KEY, CRYPT, PRINCE }
+
+    /** What comes first of the work in one room: its clear or puzzle, then its route (its crypt node may take the Prince), then the Prince. */
+    private static int turn(Candidate c) {
+        return c.kind() == Kind.SECRET ? 1 : c.kind() == Kind.PRINCE ? 2 : 0;
+    }
 
     /**
      * One thing it could do next.
@@ -159,7 +167,7 @@ public final class AutopilotPlanner {
                 continue;
             }
             boolean secret = c.kind() == Kind.SECRET;
-            if (!party || secretTier == secret) {
+            if (!party || secretTier == secret || c.kind() == Kind.PRINCE) {
                 pool.add(c);
             }
         }
@@ -266,7 +274,7 @@ public final class AutopilotPlanner {
                 covered += Math.max(0, c.gain() - room);
             } else if (c.kind() == Kind.SECRET || c.kind() == Kind.CRYPT) {
                 secrets.add(c);   // a crypt trip is score to choose, as a route is; never a visit every plan needs
-            } else if (!party) {
+            } else if (!party || c.kind() == Kind.PRINCE) {
                 needed.add(c);
             }
         }
@@ -413,8 +421,7 @@ public final class AutopilotPlanner {
         }
         Candidate best = null;
         for (Candidate k : all) {
-            if (k.room().equals(room) && k.gain() > 0 && !k.teammateInside()
-                    && (best == null || best.kind() == Kind.SECRET && k.kind() != Kind.SECRET)) {
+            if (k.room().equals(room) && k.gain() > 0 && !k.teammateInside() && (best == null || turn(k) < turn(best))) {
                 best = k;
             }
         }
@@ -466,7 +473,9 @@ public final class AutopilotPlanner {
             if (c.gain() <= 0 || c.kind() == Kind.KEY) {
                 continue;
             }
-            if (c.kind() == Kind.SECRET) {
+            // The Prince of a room with a route to come waits for that visit; any other goes with the clears.
+            if (c.kind() == Kind.SECRET || c.kind() == Kind.PRINCE && byRate.ranked().stream().anyMatch(k
+                    -> k.kind() == Kind.SECRET && !k.goBack() && k.gain() > 0 && k.room().equals(c.room()))) {
                 secrets.add(c);
             } else if (!c.teammateInside()) {
                 clears.add(c);
@@ -982,7 +991,7 @@ public final class AutopilotPlanner {
         List<Candidate> tour = new ArrayList<>();
         for (int i : order) {
             List<Candidate> here = rooms.get(keys.get(i));
-            here.sort(Comparator.comparingInt((Candidate c) -> c.kind() == Kind.SECRET ? 1 : 0));
+            here.sort(Comparator.comparingInt(AutopilotPlanner::turn));
             tour.addAll(here);
         }
         StringBuilder note = new StringBuilder();
@@ -1184,7 +1193,7 @@ public final class AutopilotPlanner {
     }
 
     /** The trip to {@code c}'s room from here or from the nearest other room visited anyway. */
-    private static double nearest(Candidate c, java.util.Set<String> visited, Travel travel) {
+    static double nearest(Candidate c, java.util.Set<String> visited, Travel travel) {
         double near = Math.max(0, travel.fromHere(c.room()));
         for (String v : visited) {
             near = v.equals(c.room()) ? near : Math.min(near, Math.max(0, travel.between(v, c.room())));

@@ -298,7 +298,8 @@ public final class TeleportMazeSolverFeature {
     private static void onWorldRender(LevelRenderContext context) {
         TeleportMazeSolverConfig cfg = TeleportMazeSolverConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        if (!cfg.isEnabled() || tpPads.isEmpty() || client.level == null || client.player == null) return;
+        if (!cfg.isEnabled() || tpPads.isEmpty() || client.level == null || client.player == null
+                || PuzzleOver.in(ROOM)) return;
         for (BlockPos pad : padsToDraw(client.player.position())) {
             VoxelShape shape = client.level.getBlockState(pad).getShape(client.level, pad);
             AABB box = shape.isEmpty() ? new AABB(pad) : shape.bounds().move(pad);

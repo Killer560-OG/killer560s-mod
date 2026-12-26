@@ -21,13 +21,16 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Sends an item use the way a vanilla client's right click reaches Hypixel's 1.8 server, so that server never takes it
@@ -198,6 +201,22 @@ public final class RightClick {
         return feet.subtract(now).dot(look) > 0 && feet.subtract(itemUseFeet).dot(look) >= 0.5 && d.subtract(look.scale(d.dot(look))).lengthSqr() <= 9.0;
     }
 
+    /** A lever as it read when it was clicked from this client, and when (real time, like the answer). */
+    private record LeverClick(BlockState as, long atMs) {
+    }
+
+    private static final long LEVER_ANSWER_MS = 1000;
+    private static final Map<BlockPos, LeverClick> LEVER_CLICKS = new HashMap<>();
+
+    /**
+     * True while a lever clicked from this client less than a second ago, by him or by any feature, still reads as it did
+     * then. The client never flips a lever ahead of the server, so a second click before the answer would put it back.
+     */
+    public static boolean leverAnswerDue(BlockPos pos, BlockState now) {
+        LeverClick c = LEVER_CLICKS.get(pos);
+        return c != null && c.as() == now && System.currentTimeMillis() - c.atMs() < LEVER_ANSWER_MS;
+    }
+
     /** A right click on a block is leaving. */
     public static void onUseOn(LocalPlayer player, ServerboundUseItemOnPacket p) {
         checkLevel(player);
@@ -209,6 +228,13 @@ public final class RightClick {
         clickTick = ActionGate.currentTick();
         clickPos = McPackets.useItemOnHitResult(p).getBlockPos().immutable();
         clickTaken = takesClick(player.level(), clickPos);
+        BlockState clicked = player.level().getBlockState(clickPos);
+        // Sneaking with an item in hand uses the item, not the lever.
+        if (clicked.getBlock() instanceof LeverBlock && !(unpaired && player.getLastSentInput().shift())) {
+            long now = System.currentTimeMillis();
+            LEVER_CLICKS.values().removeIf(c -> now - c.atMs() >= LEVER_ANSWER_MS);
+            LEVER_CLICKS.put(clickPos, new LeverClick(clicked, now));
+        }
         clickItem = itemId(player, McPackets.useItemOnHand(p));
         lastUseOnSequence = McPackets.useItemOnSequence(p);
         LOGGER.info("[RightClick] block click seq {} at {} face {} with {} (slot {}) | server look {} | shift {} | screen {}{}",
@@ -692,6 +718,7 @@ public final class RightClick {
     public static int blockHalvesSent() { return blockHalvesSent; }
 
     public static void reset() {
+        LEVER_CLICKS.clear();
         unpaired = false;
         clickPos = null;
         clickTaken = false;

@@ -285,9 +285,9 @@ public final class WeirdosSolverFeature {
 
     private static void onWorldRender(LevelRenderContext context) {
         WeirdosSolverConfig cfg = WeirdosSolverConfig.getInstance();
-        if (!cfg.isEnabled()) return;
+        if (!cfg.isEnabled() || !hasState()) return;
         RoomEntry current = DungeonModel.currentRoomEntry();
-        if (current == null || !"Three Weirdos".equals(current.name)) return;
+        if (current == null || !"Three Weirdos".equals(current.name) || PuzzleOver.in("Three Weirdos")) return;
         if (correctPos != null) {
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WEIRDOS, 0, context, new AABB(correctPos), 0.2f, 1.0f, 0.3f, 2f);
         }

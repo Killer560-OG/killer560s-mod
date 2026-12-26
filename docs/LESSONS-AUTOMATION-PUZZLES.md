@@ -523,6 +523,17 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 - **Boulder cannot strafe while it turns**: the auto's own side or back keys trip its user-input stop ("you pressed
   back"), and its own chest click needs line of sight, which the bars in front of the chest block (Secret Aura clicks
   through them). Both tried and reverted in puzzle-audit-1130b.
+- **Tic Tac Toe's secret chest stands in one of two places, and only the room's blocks say which** (tttlever-1225, 90 recorded rooms).
+  Room-relative: at (9,69,25) behind brick, where the client sees AIR until he is some 7 blocks away; or at (15,70,29) behind an oak door
+  (14..16,69..73,25..26) with (9,69,25) solid stone bricks. The second one's lever is (7,69,13) beside the board: lever up, the chest only says
+  "That chest is locked!"; lever down, it opens at once and the door is gone about 25 ticks later. The first layout's lever, (13,73,25), is
+  behind bars and not needed. The reward chest comes at (2,70,16) about 58 ticks after the game. All of it is in `secrets/TicTacToeSecret`.
+- **A lever still reads up until the server answers** (the client never flips one itself), so whoever looks next, Secret Aura, Secret
+  Triggerbot or a new feature, clicks it a second time and puts it back: 2 of 8 rounds on a busy PC, more with ping. Ask
+  `RightClick.leverAnswerDue` before a lever click; it knows every click that left the client, his own too. Testkit
+  1225-same-tttlever-both.
+- **A solver's answer outlives its puzzle**: Three Weirdos, Ice Fill, Teleport Maze and Tic Tac Toe kept drawing after the solve, and an empty
+  Tic Tac Toe board (the frames are gone when he walks in again) read as a game in play. `PuzzleOver.in(room)` gates the drawing.
 - **A secret block with no chest on it is skipped** by Auto Tic Tac Toe (it clicked stone bricks 3 times, 12 ticks apart,
   in the sim on 11-30: the sim's Tic Tac Toe room had lost the secret's chest). 93-solve-tictactoe-1130-nochest. Ice Path
   calls the silverfish at rest after one still tick on the stop the solved path names next.

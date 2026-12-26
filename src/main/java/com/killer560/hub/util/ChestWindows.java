@@ -183,6 +183,8 @@ public final class ChestWindows {
 
     /** Hypixel's whole answer to a click on a chest it keeps shut (a puzzle's reward before the puzzle is done). */
     public static final String LOCKED_LINE = "That chest is locked!";
+    /** Hypixel's whole line as a lever opens a door or unlocks a chest. */
+    public static final String OPENING_LINE = "You hear the sound of something opening...";
     private static volatile int locked;
 
     /** From {@code AutoPuzzlesFeature}'s chat listener: {@link #LOCKED_LINE} arrived. */

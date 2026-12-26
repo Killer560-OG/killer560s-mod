@@ -8,6 +8,7 @@ import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature;
 import com.killer560.hub.roomdatabase.RoomEntry;
+import com.killer560.hub.secrets.TicTacToeSecret;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -24,9 +25,10 @@ import java.util.List;
  * waits 500 ms. It etherwarps onto the block in front of the board ({@link #boardSpot}) and ends when the game is over
  * ({@link TicTacToeSolverFeature#isGameOver}).
  * <p>
- * Optional "Grab Secret" ({@link AutoPuzzlesConfig#isTicTacToeAuraChestEnabled()}, default off): after the first
- * placement of a visit, one etherwarp next to the room's nearest secret ({@link RoomEntry#secretCoords}), Secret Aura's
- * click on a chest, one etherwarp back; clicking then resumes.
+ * Optional "Grab Secret" ({@link AutoPuzzlesConfig#isTicTacToeAuraChestEnabled()}, default off): after a placement, while
+ * the computer thinks, one etherwarp next to the room's secret chest, Secret Aura's click on it and one etherwarp back;
+ * clicking then resumes. Where a lever by the board shuts the chest away ({@link TicTacToeSecret}) the lever goes first
+ * and he plays on until its door is open. With the game over he leaves from the chest.
  */
 public final class AutoTicTacToe {
 
@@ -57,11 +59,25 @@ public final class AutoTicTacToe {
      * Range, capped at 4.5, no line-of-sight test), less a hair for where the landing settles.
      */
     private static double chestSpotReach() {
-        return Math.min(com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange(),
-                com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH) - 0.05;
+        double max = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
+        // The lever is in reach from the board: no trip nearer to it for the sake of a short Aura Range.
+        return (chestStage == ChestStage.LEVER ? max
+                : Math.min(com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange(), max)) - 0.05;
     }
-    /** Ticks Secret Aura gets to take the chest once he stands in reach of it, before the auto clicks it itself. */
+
+    private static double boxDistance(LocalPlayer player, BlockPos pos) {
+        return Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), pos));
+    }
+    /** Ticks Secret Aura gets for the lever or the chest once he stands in reach of it, before the auto clicks it itself; and a click of the auto's gets for its answer. */
     private static final int AURA_TICKS = 10;
+    /** The computer replies about 62 ticks after his square and the trip to the chest and back takes about 20: started later than this it would hold up his next one. */
+    private static final int TRIP_BY_TICKS = 36;
+    /** The door is gone some 25 ticks after its lever; not open by now, the chest is tried as it stands. */
+    private static final long DOOR_TIMEOUT_MS = 3_000L;
+    /** A chest that is only there while he is near it comes within a few ticks. */
+    private static final long CHEST_APPEARS_MS = 1_000L;
+    /** The chest's window shows within this of its packet. */
+    private static final long CHEST_WINDOW_MS = 500L;
 
     private static BlockPos attemptPos = null;
     private static int attempts = 0;
@@ -80,7 +96,8 @@ public final class AutoTicTacToe {
     /** {@link AutoPuzzleActivity#ended} has gone for this visit's finished game. */
     private static boolean endedSent = false;
 
-    private enum ChestStage { NONE, WALK_TO_CHEST, AURA, WALK_BACK, DONE }
+    /** LEVER: the lever that shuts the chest away. DOOR: it is down and its door still in the way, he plays on meanwhile. */
+    private enum ChestStage { NONE, LEVER, DOOR, WALK_TO_CHEST, AURA, WALK_BACK, DONE }
 
     private static ChestStage chestStage = ChestStage.NONE;
     private static BlockPos chestReal = null;
@@ -90,6 +107,16 @@ public final class AutoTicTacToe {
     private static boolean chestMapOffWarned = false;
 
     private AutoTicTacToe() {
+    }
+
+    /** The secret has him: the board waits. */
+    private static boolean onTrip() {
+        return chestStage != ChestStage.NONE && chestStage != ChestStage.DOOR && chestStage != ChestStage.DONE;
+    }
+
+    private static boolean gameOver() {
+        char tab = com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(ROOM);
+        return TicTacToeSolverFeature.isGameOver() || tab == '✔' || tab == '✖';
     }
 
     static void levelChanged() {
@@ -121,13 +148,16 @@ public final class AutoTicTacToe {
                     visitStartTick);
         }
         wasInRoom = true;
-        if (approaching || chestStage != ChestStage.NONE && chestStage != ChestStage.DONE) {
+        boolean gameOver = gameOver();
+        if (approaching || onTrip() || gameOver && chestStage == ChestStage.DOOR) {
             AutoPuzzleActivity.note("Tic Tac Toe");
         }
         int[] cr = DungeonModel.currentRoomClayAndRotation();
         CAMERA.keep(client.player);
-        // The grabbed secret's window, closed ahead of the warp back: it shows a tick after its packet was counted, and open it refuses every use.
-        if (chestStage == ChestStage.WALK_BACK && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
+        // The grabbed secret's window, closed ahead of the next warp: it shows a tick after its packet was counted, and open it refuses every use.
+        if ((chestStage == ChestStage.WALK_BACK || chestStage == ChestStage.DONE
+                && System.currentTimeMillis() - chestLegStartMs < CHEST_WINDOW_MS)
+                && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
             return;
         }
         if (WARP.isActive()) {
@@ -139,8 +169,7 @@ public final class AutoTicTacToe {
             // Landed this tick. Onto the board spot with a move to make: the body turns onto it now and the click goes next tick.
             // Anywhere else (by the secret, where Secret Aura turns on its own) the camera goes back now, so a hold of ours is not
             // read as somebody else turning him.
-            boolean onBoard = chestStage == ChestStage.NONE || chestStage == ChestStage.DONE
-                    || chestStage == ChestStage.WALK_BACK;
+            boolean onBoard = !onTrip() || chestStage == ChestStage.WALK_BACK;
             if (onBoard && best != null && com.killer560.hub.util.BlockHits.boxDistanceSq(new Vec3(client.player.getX(),
                     client.player.getY() + AutoPuzzleUtil.EYE_STANDING, client.player.getZ()), best) <= REACH_SQ) {
                 LOGGER.info("[AutoPuzzles] TicTacToe: warp landed at {} (stage {}) - turning the body onto move {}, click"
@@ -189,27 +218,35 @@ public final class AutoTicTacToe {
                 }
             }
         }
-        if (chestStage != ChestStage.NONE && chestStage != ChestStage.DONE) {
+        if (onTrip()) {
             stopApproach(client, "the chest trip");
             tickChest(client, client.player, cr);
-            return; // the click logic below waits its turn until the side trip is over
+            if (onTrip()) {
+                return; // the click logic below waits its turn until the side trip is over
+            }
         }
         if (Activities.isRunning("mapwarps")) {
             stopApproach(client, "the Interactive Map is moving him");
             return; // walking (room spot, or our own chest trip's ClearExecutor leg)
         }
-        char tab = com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(ROOM);
-        boolean gameOver = TicTacToeSolverFeature.isGameOver() || tab == '✔' || tab == '✖';
-        if (gameOver && totalPlaced > 0 && !endedSent && !WARP.isActive() && !approaching) {
+        if (gameOver && totalPlaced > 0 && !endedSent && chestStage != ChestStage.DOOR && !WARP.isActive() && !approaching) {
             // The game is over and nothing of ours is left (the secret trip is over - its stages return above): Auto Secret and Autopilot carry on now, not 40 ticks later.
             endedSent = true;
             CAMERA.release(client.player);
             AutoPuzzleActivity.ended();
             LOGGER.info("[AutoPuzzles] TicTacToe: game over ({}, tab '{}') - done after {} tick(s), {} placed",
-                    tab == '✔' || tab == '✖' ? "tab list" : "board", tab, sinceVisit(), totalPlaced);
+                    TicTacToeSolverFeature.isGameOver() ? "board" : "tab list",
+                    com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(ROOM), sinceVisit(), totalPlaced);
         }
         if (approaching && best == null) {
             stopApproach(client, "no move left");
+        }
+        if (chestStage == ChestStage.DOOR && best == null && (gameOver
+                || com.killer560.hub.util.SessionRecorderSink.tick() - lastClickTick <= TRIP_BY_TICKS)) {
+            grab(client, client.player, cr, "its door is open");
+            if (onTrip()) {
+                return;
+            }
         }
         if (!GUARD.solverOn(TicTacToeSolverConfig.getInstance().isEnabled()) || best == null || !GUARD.fresh()) {
             hold(!TicTacToeSolverConfig.getInstance().isEnabled() ? "Tic Tac Toe Solver is off"
@@ -294,15 +331,12 @@ public final class AutoTicTacToe {
                 totalPlaced, String.format(java.util.Locale.ROOT, "%.2f",
                         Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), best))),
                 AutoPuzzleUtil.fmt(player.blockPosition()), com.killer560.hub.util.SessionRecorderSink.tick(), sinceVisit());
-        if (TicTacToeSolverFeature.isLastMove()) {
-            AutoPuzzleActivity.lastClickSent(LAST_MOVE_ANSWER_TICKS);
-        }
-        if (totalPlaced == 1 && cfg.isTicTacToeAuraChestEnabled() && !chestDoneThisFloor) {
-            advanceChest(ChestStage.WALK_TO_CHEST, "first move placed");
-            chestAuraAttempts = 0;
+        if (cfg.isTicTacToeAuraChestEnabled() && !chestDoneThisFloor) {
             // In this same tick: the warp toward the secret turns him and puts sneak down now, after the click, and its use
             // goes as soon as util/ClickGap lets it (the click's own tick reports the new look, so it is not read as the click's tail).
-            tickChest(client, player, cr);
+            grab(client, player, cr, "a move is placed");
+        } else if (TicTacToeSolverFeature.isLastMove()) {
+            AutoPuzzleActivity.lastClickSent(LAST_MOVE_ANSWER_TICKS);
         }
         if (!WARP.isActive()) {
             CAMERA.release(player); // a body readied for this click under the camera goes back under his view
@@ -478,6 +512,23 @@ public final class AutoTicTacToe {
         }
     }
 
+    /** On to the next step to the secret as its room stands now: the lever that shuts it away, that lever's door, or the chest. */
+    private static void grab(Minecraft client, LocalPlayer player, int[] cr, String why) {
+        TicTacToeSecret.Locked l = TicTacToeSecret.locked();
+        boolean doorDue = chestStage != ChestStage.DOOR || System.currentTimeMillis() - chestLegStartMs <= DOOR_TIMEOUT_MS;
+        ChestStage next = l == null ? ChestStage.WALK_TO_CHEST : l.shut() ? ChestStage.LEVER
+                : !l.doorOpen() && doorDue ? ChestStage.DOOR : ChestStage.WALK_TO_CHEST;
+        if (next == chestStage) {
+            return;
+        }
+        advanceChest(next, why);
+        chestAuraAttempts = 0;
+        auraTicks = 0;
+        if (onTrip()) {
+            tickChest(client, player, cr);
+        }
+    }
+
     private static void tickChest(Minecraft client, LocalPlayer player, int[] cr) {
         AutoPuzzleActivity.note("Tic Tac Toe");
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
@@ -505,48 +556,36 @@ public final class AutoTicTacToe {
             return;
         }
         switch (chestStage) {
+            case LEVER -> {
+                TicTacToeSecret.Locked l = TicTacToeSecret.locked();
+                if (l == null || !l.shut()) {
+                    grab(client, player, cr, "the lever is down");
+                } else if (inReachOf(client, player, l.lever(), "the lever")) {
+                    auraClick(client, player, l.lever(), "lever", com.killer560.hub.cheatutils.SecretAuraFeature.leverRefusal(
+                            client, l.lever(), boxDistance(player, l.lever())));
+                }
+            }
             case WALK_TO_CHEST -> {
-                if (chestReal == null && !findChest(cr)) {
+                if (chestReal == null && !findChest(client, cr)) {
                     if (chestStage == ChestStage.WALK_TO_CHEST) {
                         chestHold(cr == null ? "the live map has no clay corner/rotation for this room"
                                 : "the room has no database entry yet");
                     }
                     return;
                 }
-                if (chestStage != ChestStage.WALK_TO_CHEST) {
-                    return;
-                }
-                if (chestWalking) {
-                    if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202
-                        chestWalking = false;
-                        client.options.keyUp.setDown(false);
-                        advanceChest(ChestStage.DONE, "he pressed a movement key");
-                        return;
-                    }
-                    if (com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal)
-                            > chestSpotReach() * chestSpotReach() && APPROACH.tick(client)) {
-                        return;
-                    }
-                    LOGGER.info("[AutoPuzzles] TicTacToe: walk to the secret ended at {} ({} from the chest's box)",
-                            AutoPuzzleUtil.fmt(player.blockPosition()), String.format(java.util.Locale.ROOT, "%.2f",
-                                    Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(),
-                                            chestReal))));
-                    chestWalking = false;
-                    client.options.keyUp.setDown(false);
-                }
-                if (com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal)
-                        <= chestSpotReach() * chestSpotReach() && player.onGround()) {
+                if (inReachOf(client, player, chestReal, "the secret")) {
                     auraTicks = 0;
                     advanceChest(ChestStage.AURA, "the secret is in reach ("
-                            + String.format(java.util.Locale.ROOT, "%.2f of %.2f from %s",
-                            Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal)),
+                            + String.format(java.util.Locale.ROOT, "%.2f of %.2f from %s", boxDistance(player, chestReal),
                             chestSpotReach(), AutoPuzzleUtil.fmt(player.blockPosition())) + ")");
-                    return;
                 }
-                warpNear(client, player, chestReal, "the secret");
             }
             case AURA -> auraChest(client, player);
             case WALK_BACK -> {
+                if (gameOver()) {
+                    advanceChest(ChestStage.DONE, "the game is over");
+                    return;
+                }
                 BlockPos spot = cr == null ? null : boardSpot(client, cr);
                 if (spot == null || (cr != null && allSquaresInReach(player.getEyePosition(), cr))) {
                     advanceChest(ChestStage.DONE, "back in front of the board");
@@ -580,6 +619,29 @@ public final class AutoTicTacToe {
             default -> {
             }
         }
+    }
+
+    /** Whether {@code target} is in reach with his feet on the ground; while it is not, the way there: a warp, or the last blocks on foot. */
+    private static boolean inReachOf(Minecraft client, LocalPlayer player, BlockPos target, String label) {
+        boolean near = boxDistance(player, target) <= chestSpotReach();
+        if (chestWalking) {
+            if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202
+                advanceChest(ChestStage.DONE, "he pressed a movement key");
+                return false;
+            }
+            if (!near && APPROACH.tick(client)) {
+                return false;
+            }
+            LOGGER.info("[AutoPuzzles] TicTacToe: walk to {} ended at {} ({} from its box)", label,
+                    AutoPuzzleUtil.fmt(player.blockPosition()),
+                    String.format(java.util.Locale.ROOT, "%.2f", boxDistance(player, target)));
+            chestWalking = false;
+            client.options.keyUp.setDown(false);
+        }
+        if (!near) {
+            warpNear(client, player, target, label);
+        }
+        return near && player.onGround();
     }
 
     /** One etherwarp onto the best block that has {@code target} in reach and in sight; the Interactive Map when none
@@ -667,12 +729,12 @@ public final class AutoTicTacToe {
     }
 
     /** @return false if it isn't resolved yet and the caller should just retry next tick. */
-    private static boolean findChest(int[] cr) {
+    private static boolean findChest(Minecraft client, int[] cr) {
         RoomEntry entry = DungeonModel.currentRoomEntry();
         if (entry == null || cr == null) {
             return false;
         }
-        List<RoomEntry.Pos> chests = entry.secretCoords == null ? null : entry.secretCoords.chest;
+        List<RoomEntry.Pos> chests = TicTacToeSecret.chests(entry, cr[0], cr[1], cr[2]);
         if (chests == null || chests.isEmpty()) {
             if (!noChestWarned) {
                 noChestWarned = true;
@@ -686,23 +748,23 @@ public final class AutoTicTacToe {
         // PuzzleCoords, not RoomDatabase - the raw call drops the sim's floor shift.
         chestReal = PuzzleCoords.real(chests.get(0), cr);
         LOGGER.info("[AutoPuzzles] TicTacToe: secret chest at {}", AutoPuzzleUtil.fmt(chestReal));
-        if (noChestAt(Minecraft.getInstance())) {
-            advanceChest(ChestStage.DONE, "no chest on the secret's block");
+        if (noChestAt(client) || chestTaken(client)) {
+            advanceChest(ChestStage.DONE, "no chest on the secret's block, or taken already");
             return false;
         }
         return true;
     }
 
     /**
-     * The secret's block is loaded and holds no chest, so no click can open it (puzzle-audit-1130b: three clicks 12 ticks
-     * apart on stone bricks, about 36 ticks each time on 11-30). The trip is skipped, or cut short.
+     * The secret's block is loaded and is something else, so no click can open a chest there: the trip is skipped, or cut
+     * short. Air is no such answer - on a real server the chest is there only once he has been some seven blocks from it.
      */
     private static boolean noChestAt(Minecraft client) {
         if (chestReal == null || client.level == null || !client.level.isLoaded(chestReal)) {
             return false;
         }
         net.minecraft.world.level.block.state.BlockState st = client.level.getBlockState(chestReal);
-        if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
+        if (st.isAir() || st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
             return false;
         }
         LOGGER.info("[AutoPuzzles] TicTacToe: no chest at {} ({}) - skipping the secret", AutoPuzzleUtil.fmt(chestReal),
@@ -743,7 +805,6 @@ public final class AutoTicTacToe {
                 || com.killer560.hub.util.ChestWindows.lidOpen(client.level, chestReal);
     }
 
-    /** Secret Aura takes it when it will; otherwise (or when it has not in {@link #AURA_TICKS}) the auto clicks it. */
     private static void auraChest(Minecraft client, LocalPlayer player) {
         if (chestTaken(client)) {
             advanceChest(ChestStage.WALK_BACK, "the chest is open");
@@ -754,40 +815,56 @@ public final class AutoTicTacToe {
             advanceChest(ChestStage.WALK_BACK, "no chest on the secret's block - nothing to open");
             return;
         }
-        double dist = Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal));
-        String refusal = com.killer560.hub.cheatutils.SecretAuraFeature.chestRefusal(client, dist);
-        boolean aura = refusal == null;
-        if (aura && auraTicks++ < AURA_TICKS) {
-            chestHold("leaving the chest at " + AutoPuzzleUtil.fmt(chestReal) + " to Secret Aura for up to " + AURA_TICKS
-                    + " tick(s) (" + String.format(java.util.Locale.ROOT, "%.2f", dist) + " from his eye)");
-            return; // Secret Aura clicks a chest in reach on its next tick
+        if (client.level.getBlockState(chestReal).isAir()) {
+            if (System.currentTimeMillis() - chestLegStartMs > CHEST_APPEARS_MS) {
+                advanceChest(ChestStage.WALK_BACK, "no chest came");
+            } else {
+                chestHold("the chest is not there yet");
+            }
+            return;
+        }
+        auraClick(client, player, chestReal, "secret chest", com.killer560.hub.cheatutils.SecretAuraFeature.chestRefusal(client,
+                boxDistance(player, chestReal)));
+    }
+
+    /**
+     * The click on the lever or the chest from where he stands: Secret Aura's when it will ({@code refusal} null), otherwise or when it has not
+     * in {@link #AURA_TICKS} the auto's own. Each click of its own gets as long to show, for a second one would put a lever back up.
+     */
+    private static void auraClick(Minecraft client, LocalPlayer player, BlockPos pos, String what, String refusal) {
+        double dist = boxDistance(player, pos);
+        if ((refusal == null || chestAuraAttempts > 0) && auraTicks++ < AURA_TICKS) {
+            chestHold(String.format(java.util.Locale.ROOT, "%s the %s at %s for up to %d tick(s) (%.2f from his eye)",
+                    chestAuraAttempts > 0 ? "waiting for" : "leaving Secret Aura", what, AutoPuzzleUtil.fmt(pos), AURA_TICKS, dist));
+            return; // Secret Aura clicks what is in reach on its next tick
         }
         if (chestAuraAttempts >= MAX_AURA_ATTEMPTS) {
-            advanceChest(ChestStage.WALK_BACK, "the chest did not open after " + chestAuraAttempts + " click(s)");
+            advanceChest(ChestStage.WALK_BACK, "the " + what + " did not open after " + chestAuraAttempts + " click(s)");
             return;
         }
         if (player.isShiftKeyDown() || dist > Math.sqrt(AURA_REACH_SQ)) {
             chestHold(player.isShiftKeyDown() ? "sneaking - letting go of sneak before the click"
-                    : "the chest is " + String.format(java.util.Locale.ROOT, "%.2f", dist) + " away, past "
+                    : "the " + what + " is " + String.format(java.util.Locale.ROOT, "%.2f", dist) + " away, past "
                     + String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(AURA_REACH_SQ)));
             AutoReposition.releaseSneak(client);
             return;
         }
-        if (!AutoPuzzleUtil.gateWorldClick(client, chestReal)) {
-            chestHold("the action gate held the chest click");
+        if (!AutoPuzzleUtil.gateWorldClick(client, pos)) {
+            chestHold("the action gate held the click on the " + what);
             return;
         }
         chestAuraAttempts++;
         auraTicks = 0;
-        if (!AutoPuzzleUtil.interactBlock(client, chestReal)) {
-            LOGGER.warn("[AutoPuzzles] TicTacToe: no clickable shape at {}", chestReal);
-            advanceChest(ChestStage.WALK_BACK, "no clickable chest");
+        int windowsBefore = com.killer560.hub.util.ChestWindows.count();
+        if (!AutoPuzzleUtil.interactBlock(client, pos)) {
+            LOGGER.warn("[AutoPuzzles] TicTacToe: no clickable shape at {}", pos);
+            advanceChest(ChestStage.WALK_BACK, "no clickable " + what);
             return;
         }
-        LOGGER.info("[AutoPuzzles] TicTacToe: clicked the secret chest at {} ({} from his eye{}), click {}/{}, holding {}"
-                        + " (tick {})",
-                AutoPuzzleUtil.fmt(chestReal), String.format(java.util.Locale.ROOT, "%.2f", dist),
-                aura ? ", Secret Aura had not" : ", Secret Aura will not take it: " + refusal, chestAuraAttempts,
+        com.killer560.hub.util.ChestWindows.armAutomation(client, pos, windowsBefore); // he may have left when it shows
+        LOGGER.info("[AutoPuzzles] TicTacToe: clicked the {} at {} ({} from his eye{}), click {}/{}, holding {} (tick {})",
+                what, AutoPuzzleUtil.fmt(pos), String.format(java.util.Locale.ROOT, "%.2f", dist),
+                refusal == null ? ", Secret Aura had not" : ", Secret Aura will not take it: " + refusal, chestAuraAttempts,
                 MAX_AURA_ATTEMPTS, player.getMainHandItem().getHoverName().getString(),
                 com.killer560.hub.util.SessionRecorderSink.tick());
     }
@@ -797,8 +874,7 @@ public final class AutoTicTacToe {
      * -1: the wait Dungeons Autopilot's Leave Rooms Early may spend elsewhere. Nothing times his own move.
      */
     public static long replyWaitTicks() {
-        if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive()
-                || chestStage != ChestStage.NONE && chestStage != ChestStage.DONE
+        if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive() || onTrip()
                 || TicTacToeSolverFeature.getBestMove() != null || TicTacToeSolverFeature.isGameOver()) {
             return -1L;
         }
