@@ -101,11 +101,9 @@ public final class IslandChestCache {
     /** Stores the contents only when they differ; the capture re-runs every tick while the screen is open. */
     public void put(String key, String world, BlockPos pos, String label, List<ItemStack> contents) {
         ChestEntry existing = chests.get(key);
-        if (existing != null && StorageSearchNbtCodec.sameContents(StorageSearchNbtCodec.decode(existing.blob()), contents)) {
-            return;
-        }
         String blob = StorageSearchNbtCodec.encode(contents);
-        if (blob == null) return;
+        // The blob holds every component, so a swapped item of the same type counts as a change.
+        if (blob == null || existing != null && existing.blob().equals(blob)) return;
         chests.remove(key);
         chests.put(key, new ChestEntry(key, world, pos, label, System.currentTimeMillis(), blob));
         while (chests.size() > MAX_CHESTS) {

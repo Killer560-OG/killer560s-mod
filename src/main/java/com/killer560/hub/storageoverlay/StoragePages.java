@@ -172,7 +172,7 @@ public final class StoragePages {
         }
     }
 
-    /** Persists {@code menu}'s top slots under {@code key} only if they differ from the cache (by item and count); cheap
+    /** Persists {@code menu}'s top slots under {@code key} only if they differ from the cache; cheap
      *  enough to call every frame. */
     public static void captureIfChanged(ChestMenu menu, String key) {
         // An entirely empty chrome row (slots 0-8) means the contents have not synced yet: skip, or a good page is overwritten.
@@ -207,14 +207,24 @@ public final class StoragePages {
     }
 
     /** Whether {@code cached} holds, in order, exactly the {@code count} live stacks of {@code menu}'s slots starting at
-     *  {@code first} (by emptiness, count and item). */
+     *  {@code first} (count and item; components too for a stack object not compared before). */
     private static boolean matchesSlots(List<ItemStack> cached, ChestMenu menu, int first, int count) {
         if (count < 0 || cached.size() != count || menu.slots.size() < first + count) return false;
+        boolean same = true;
         for (int i = 0; i < count; i++) {
-            if (!sameStack(cached.get(i), menu.slots.get(first + i).getItem())) return false;
+            ItemStack stored = cached.get(i);
+            ItemStack live = menu.slots.get(first + i).getItem();
+            same &= sameStack(stored, live);
+            // Once per stack object: one that does not survive the NBT round trip must not re-save every frame.
+            if (compared[i] != live) {
+                compared[i] = live;
+                same &= live.isEmpty() || ItemStack.matches(stored, live);
+            }
         }
-        return true;
+        return same;
     }
+
+    private static final ItemStack[] compared = new ItemStack[54];
 
     private static boolean sameStack(ItemStack sa, ItemStack sb) {
         boolean emptyA = sa == null || sa.isEmpty();

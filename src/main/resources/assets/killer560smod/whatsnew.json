@@ -44,7 +44,8 @@
      "New Class Reminders card in Dungeons (off by default): a title and a sound remind a Healer to use Wish and a Tank to use Castle of Stone, when it is ready again and at the boss moments it is for. It only reminds you, it never uses anything.",
      "New Lag Cost card in Dungeons (off by default): one chat line at the end of a run with the time lag cost you, split into the server, your own game freezing, and your connection.",
      "Long sessions: three small lists that only ever grew (Auto Kick's sent kicks, the Party Finder join links shown, player head lookups) are now capped",
-     "Testkit and lesson notes only: the Auto Routes empty-hand chest cases expect the window to be closed again, and each case forgets learned secret counts."
+     "Testkit and lesson notes only: the Auto Routes empty-hand chest cases expect the window to be closed again, and each case forgets learned secret counts.",
+     "Storage Overlay and Storage Search now update when an item is swapped for another of the same type and count, and the Inventory Sorter bind editor no longer draws armor-slot binds on hotbar squares."
     ]
    }
   ]

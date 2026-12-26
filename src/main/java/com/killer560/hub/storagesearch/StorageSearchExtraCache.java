@@ -79,11 +79,9 @@ public final class StorageSearchExtraCache {
     /** Only writes when the contents actually changed - this is called every tick while the menu is open. */
     public void put(String key, List<ItemStack> contents) {
         Page existing = pages.get(key);
-        if (existing != null && StorageSearchNbtCodec.sameContents(StorageSearchNbtCodec.decode(existing.blob()), contents)) {
-            return;
-        }
         String blob = StorageSearchNbtCodec.encode(contents);
-        if (blob == null) return;
+        // The blob holds every component, so a swapped item of the same type counts as a change.
+        if (blob == null || existing != null && existing.blob().equals(blob)) return;
         pages.put(key, new Page(blob, System.currentTimeMillis()));
         save();
     }

@@ -81,21 +81,6 @@ public final class StorageSearchNbtCodec {
         return result;
     }
 
-    /** Item id + count comparison, so a per-tick re-capture does not rewrite the file once stable. */
-    static boolean sameContents(List<ItemStack> a, List<ItemStack> b) {
-        if (a == null || b == null || a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) {
-            ItemStack sa = a.get(i);
-            ItemStack sb = b.get(i);
-            boolean emptyA = sa == null || sa.isEmpty();
-            boolean emptyB = sb == null || sb.isEmpty();
-            if (emptyA != emptyB) return false;
-            if (emptyA) continue;
-            if (sa.getCount() != sb.getCount() || !sa.getItem().equals(sb.getItem())) return false;
-        }
-        return true;
-    }
-
     private static RegistryAccess registryAccess() {
         Minecraft client = Minecraft.getInstance();
         if (client.level != null) return client.level.registryAccess();

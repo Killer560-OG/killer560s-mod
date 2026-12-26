@@ -941,6 +941,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             com.killer560.hub.slotbinds.SlotBindsConfig binds = com.killer560.hub.slotbinds.SlotBindsConfig.getInstance();
             List<int[]> pairs = binds.pairs();
             for (int k = 0; k < pairs.size(); k++) {
+                if (pairs.get(k)[0] < 9 || pairs.get(k)[1] < 9) continue; // an armor bind has no square on this grid
                 int[] a = slotPos(pairs.get(k)[0] % 36);
                 int[] b = slotPos(pairs.get(k)[1] % 36);
                 graphics.outline(a[0], a[1], SLOT, SLOT, binds.drawnOverlayColor());
