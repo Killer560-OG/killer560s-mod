@@ -1,5 +1,6 @@
 package com.killer560.hub.itemrarity;
 
+import com.killer560.hub.util.ItemNbt;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -357,7 +358,7 @@ public final class ItemRarityFeature {
     }
 
     private static ItemRarity fromPetName(Component hoverName) {
-        if (hoverName == null || !hoverName.getString().startsWith("[Lvl ")) {
+        if (hoverName == null || !ItemNbt.withoutStar(hoverName.getString()).startsWith("[Lvl ")) {
             return null;
         }
         boolean[] pastLevel = {false};

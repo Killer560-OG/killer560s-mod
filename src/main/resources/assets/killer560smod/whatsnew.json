@@ -61,7 +61,9 @@
      "A right click made as Breaker Aura or a breaker node lets go of an obsidian block now reaches the server the tick after, instead of in the same tick",
      "Menu tooltips and card lines corrected in every category: ranges, defaults, order and what each setting really does.",
      "Thorn: Overkill To Party now works with the Spirit Bear HUD and Overkill Chat both off, and turns the card on by itself",
-     "Send Lyrics To Chat now sends party, guild and all chat lines with the chat's own command"
+     "Send Lyrics To Chat now sends party, guild and all chat lines with the chat's own command",
+     "Favorite pets in the Pets menu: the Pet Wheel shows their name and level, the price tooltip prices them at their level and Wiki Lookup opens the right page",
+     "Leap Counter: a teammate who leapt to you and then died no longer counts, so the all leaped alert waits for everyone still alive"
     ]
    }
   ]

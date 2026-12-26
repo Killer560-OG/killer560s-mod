@@ -1,5 +1,6 @@
 package com.killer560.hub.ahflip;
 
+import com.killer560.hub.util.ItemNbt;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.component.DataComponents;
@@ -127,7 +128,7 @@ public final class AhItemKey {
             String tier = o.has("tier") ? o.get("tier").getAsString() : "";
             String level = "";
             if (plainName != null) {
-                Matcher m = PET_LEVEL.matcher(plainName.trim());
+                Matcher m = PET_LEVEL.matcher(ItemNbt.withoutStar(plainName.trim()));
                 if (m.find()) {
                     level = "_L" + m.group(1);
                 }

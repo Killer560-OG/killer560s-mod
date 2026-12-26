@@ -1,5 +1,6 @@
 package com.killer560.hub.pricetooltip;
 
+import com.killer560.hub.util.ItemNbt;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,9 +43,10 @@ public final class ItemKeys {
                 if (type == null || tier == null) return id;
                 int lvl = 1;
                 if (hoverName != null) {
-                    if (hoverName.startsWith("[Lvl 200]")) {
+                    String shown = ItemNbt.withoutStar(hoverName);
+                    if (shown.startsWith("[Lvl 200]")) {
                         lvl = 200;
-                    } else if (hoverName.startsWith("[Lvl 100]")) {
+                    } else if (shown.startsWith("[Lvl 100]")) {
                         lvl = 100;
                     }
                 }

@@ -107,9 +107,15 @@ public final class LeapTracker {
     }
 
 
-    /** Teammates counted as having leapt to you at the current spot. */
+    /** Teammates counted as having leapt to you at the current spot. One who died since is left out, as in {@link #target()}. */
     public static int count() {
-        return COUNTED.size();
+        int n = 0;
+        for (String name : COUNTED.keySet()) {
+            if (!PartyTracker.isDead(name)) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /** Leaps expected here: {@code min(alive teammates excluding you, configured count for this section)}, or 0
@@ -256,7 +262,7 @@ public final class LeapTracker {
             }
         }
 
-        if (!complete && target > 0 && COUNTED.size() >= target) {
+        if (!complete && target > 0 && count() >= target) {
             complete = true;
             completionPending = true;
             relicDone |= section == Section.RELIC;
@@ -319,7 +325,7 @@ public final class LeapTracker {
         if (why.isEmpty()) {
             COUNTED.put(key, nowMs);
             LOGGED.remove(id);
-            LOGGER.info("Leap counted: {} in {} ({}/{})", name, section, COUNTED.size(), target);
+            LOGGER.info("Leap counted: {} in {} ({}/{})", name, section, count(), target);
         } else if (LOGGED.size() < 32 && LOGGED.add(id)) {
             LOGGER.info("Leap not counted: {} arrived in {} ({}): {}", name, section, kind == NEW ? "tracked" : "jump", why);
         }

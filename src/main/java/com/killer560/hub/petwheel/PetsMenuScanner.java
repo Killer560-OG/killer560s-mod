@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.util.ItemNbt;
 
 /**
  * Passively reads the open real {@code /pets} page into {@link PetWheelConfig#recordSeenPet} so the edit mode has pets to
@@ -90,7 +91,7 @@ public final class PetsMenuScanner {
         String uuid = ItemProtect.itemUuid(stack);
         if (uuid == null || uuid.isBlank()) return null;
         String plain = ChatFormatting.stripFormatting(stack.getHoverName().getString());
-        String name = plain == null ? null : plain.trim();
+        String name = plain == null ? null : ItemNbt.withoutStar(plain.trim());
         int level = -1;
         if (name != null) {
             Matcher m = LEVEL_PREFIX.matcher(name);

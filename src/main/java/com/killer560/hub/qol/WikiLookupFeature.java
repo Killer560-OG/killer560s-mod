@@ -96,6 +96,7 @@ public final class WikiLookupFeature {
             }
         }
         String name = ChatObserver.stripCodes(stack.getHoverName().getString());
+        name = ItemNbt.withoutStar(name);
         boolean pet = id.equals("PET") || PET_LEVEL.matcher(name).find();
         name = PET_LEVEL.matcher(name).replaceFirst("");
         name = NOT_NAME.matcher(name).replaceAll(" ").replaceAll(" {2,}", " ").trim();

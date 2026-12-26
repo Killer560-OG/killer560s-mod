@@ -89,4 +89,9 @@ public final class ItemNbt {
         String s = net.minecraft.ChatFormatting.stripFormatting(stack.getHoverName().getString());
         return s == null ? "" : s;
     }
+
+    /** A pet's name without the star the Pets menu puts before a favorite ("⭐ [Lvl 100] Golden Dragon"). */
+    public static String withoutStar(String name) {
+        return name.startsWith("⭐") ? name.substring(1).stripLeading() : name;
+    }
 }
