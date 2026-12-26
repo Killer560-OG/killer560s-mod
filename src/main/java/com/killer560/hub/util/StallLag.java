@@ -22,14 +22,14 @@ public final class StallLag {
 
     private static final long NOMINAL_TICK_MS = 50L;
     /** A ping gap more than this over 50 ms is a stall (three ticks). */
-    static final long STALL_MS = 150L;
+    public static final long STALL_MS = 150L;
     /** The slow-server part compares the deficit's lowest point block by block, this long each (two time packets). */
     static final long BLOCK_MS = 2000L;
     /** A block low this far under the reference is a catch-up burst: the reference follows it down. */
     static final long DROP_MS = 100L;
     /** How long after a stall ends a burst of server ticks may still pay it back (a frozen client handles its queued
      *  packets in one go, a stalled connection delivers them in one go; a second covers a slow frame or two). */
-    static final long PAYBACK_MS = 1000L;
+    public static final long PAYBACK_MS = 1000L;
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-servertick");
 
     /** Wall minus 50 ms per tick since the first tick, without the stalls (they count on their own). */
@@ -50,7 +50,7 @@ public final class StallLag {
     private static long pendingLowMs;
     private static long pendingPaidMs;
     private static long pendingUntilMs;
-    /** Testkit: stalls seen and ms paid back since the last {@link #reset}, so a case can prove the gap was seen. */
+    /** Stalls seen (for the testkit) and ms paid back since the last {@link #reset}. */
     private static int stallsSeen;
     private static long paidBackMs;
 
@@ -157,7 +157,7 @@ public final class StallLag {
     /** Testkit: stalls seen since the last {@link #reset}. */
     public static synchronized int stallsSeen() { return stallsSeen; }
 
-    /** Testkit: ms of stalls paid back by a burst since the last {@link #reset}. */
+    /** Ms of stalls paid back by a burst since the last {@link #reset}. */
     public static synchronized long paidBackMs() { return paidBackMs; }
 
     /** Lag so far: stalls (one still running counts live) plus a slow server, climbing no faster than the wall clock,

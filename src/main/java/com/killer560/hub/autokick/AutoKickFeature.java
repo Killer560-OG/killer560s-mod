@@ -275,6 +275,7 @@ public final class AutoKickFeature {
             return;
         }
         lastKickAtMs = now;
+        if (kicksSent.size() >= 64) kicksSent.remove(0);
         kicksSent.add(name);
     }
 

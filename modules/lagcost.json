@@ -1,0 +1,26 @@
+{
+  "id": "lagcost",
+  "name": "Lag Cost",
+  "blurb": "Tells you after a dungeon run how much time lag cost you.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "lagcost"
+    ],
+    "classes": [
+      "gui/tab/LagCostTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/lagcost/**"
+  ],
+  "entry": "com.killer560.hub.lagcost.LagCostModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

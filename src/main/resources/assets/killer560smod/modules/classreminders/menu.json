@@ -1,0 +1,15 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "class reminders": "A title and a sound that remind a Healer of Wish and a Tank of Castle of Stone: when it comes off cooldown, and at the boss moments it is worth using. A boss reminder stays quiet while the ultimate is still on cooldown, and you only get the ones of the class you are playing. It only reminds: nothing is pressed for you.",
+  "class reminders/reminder sound": "Also plays a sound with every reminder.",
+  "class reminders/wish ready": "Reminds you when Wish comes off cooldown. Shown once per cooldown, while Hypixel repeats its own chat line every 30 seconds.",
+  "class reminders/wish for maxor (f7/m7 p1)": "Reminds you to use Wish when Maxor becomes enraged.",
+  "class reminders/wish for goldor (f7/m7 p3)": "Reminds you to use Wish when the terminals are done and the fight with Goldor begins.",
+  "class reminders/wish for livid (f5/m5)": "Reminds you to use Wish when the fight with Livid begins.",
+  "class reminders/wish for the giants (f6/m6)": "Reminds you to use Wish when Sadan sends out his giants.",
+  "class reminders/castle of stone ready": "Reminds you when Castle of Stone comes off cooldown. Shown once per cooldown, while Hypixel repeats its own chat line every 30 seconds.",
+  "class reminders/castle of stone for maxor (f7/m7 p1)": "Reminds you to use Castle of Stone when Maxor becomes enraged.",
+  "class reminders/castle of stone for the giants (f6/m6)": "Reminds you to use Castle of Stone when Sadan sends out his giants."
+ }
+}

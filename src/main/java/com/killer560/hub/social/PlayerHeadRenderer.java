@@ -72,6 +72,7 @@ public final class PlayerHeadRenderer {
     public static UUID resolveId(UUID id, String name) {
         if (id != null || name == null || name.isBlank()) return id;
         UUID known = PlayerNames.uuidFor(name);
+        if (known == null && NAME_LOOKUPS.size() >= 512) NAME_LOOKUPS.clear();   // a cleared name only asks PlayerNames again
         if (known == null && NAME_LOOKUPS.add(name.toLowerCase(Locale.US))) {
             PlayerNames.resolveAsync(name, resolved -> {
             });

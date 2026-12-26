@@ -85,6 +85,7 @@ public final class PvJoinLink {
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open " + name + "'s profile"))))
                 .append(Component.literal(name + " - click to open their profile").withStyle(st -> st.withBold(false)));
         synchronized (shown) {
+            if (shown.size() >= 64) shown.remove(0);
             shown.add(name);
         }
         client.execute(() -> {

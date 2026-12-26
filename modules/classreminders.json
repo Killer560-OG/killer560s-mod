@@ -1,0 +1,26 @@
+{
+  "id": "classreminders",
+  "name": "Class Reminders",
+  "blurb": "Reminds a Healer or Tank when to use their ultimate.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "classreminders"
+    ],
+    "classes": [
+      "gui/tab/ClassRemindersTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/classreminders/**"
+  ],
+  "entry": "com.killer560.hub.classreminders.ClassRemindersModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

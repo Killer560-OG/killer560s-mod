@@ -40,7 +40,10 @@
      "A slow disk no longer freezes the game while latest.log is written: the game's own lines and the mod's are written by one thread",
      "Bazaar Flipper: a sell offer is no longer listed under what the stock cost when someone undercuts the market (only once selling at cost would take longer than Max Hold Time); Insta Buy and Insta Sell go on while Hypixel's order cooldown is on; a session waits while you have chat, your inventory or a menu of the mod open instead of ending; it stops cleanly at the daily NPC sell limit; another co-op member's order is never claimed, canceled or relisted; it no longer stops when the server moves you while it is about to click one of its orders; and a new Claim My Sell Offers switch (off by default) also claims the sell offers you placed yourself. AH Flipper: a new Max Unsold Per Item slider (No Limit by default), and an auction that is already gone is skipped at once. Hold Time Scoring counts a flip's hold until its coins are back, also when it sold while you were away.",
      "Auto Clear and the Interactive Map: a trip no longer waits up to 0.6 seconds before its first warp because a trip worked out ahead of time was still being searched.",
-     "An error in one feature's tick no longer closes the game: the last 40 tick handlers without the guard have it now"
+     "An error in one feature's tick no longer closes the game: the last 40 tick handlers without the guard have it now",
+     "New Class Reminders card in Dungeons (off by default): a title and a sound remind a Healer to use Wish and a Tank to use Castle of Stone, when it is ready again and at the boss moments it is for. It only reminds you, it never uses anything.",
+     "New Lag Cost card in Dungeons (off by default): one chat line at the end of a run with the time lag cost you, split into the server, your own game freezing, and your connection.",
+     "Long sessions: three small lists that only ever grew (Auto Kick's sent kicks, the Party Finder join links shown, player head lookups) are now capped"
     ]
    }
   ]
