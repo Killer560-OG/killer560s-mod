@@ -447,7 +447,7 @@ public final class ClearExecutor {
         if (backSlot < 0) {
             return;
         }
-        if (player.getInventory().getSelectedSlot() == backSlot || !holdingAny(AOTV)) {
+        if (player.getInventory().getSelectedSlot() == backSlot || !holdingAny(AOTV) && !manaHeld(player)) {
             backSlot = -1;   // back already, or he scrolled himself
             return;
         }
@@ -2939,7 +2939,8 @@ public final class ClearExecutor {
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
         boolean stats = com.killer560.hub.modules.Modules.installed("playerstats");
         net.minecraft.world.item.ItemStack held = client.player == null ? net.minecraft.world.item.ItemStack.EMPTY : client.player.getMainHandItem();
-        boolean noMana = stats && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(held);
+        boolean noMana = stats
+                && (manaHeld(client.player) || com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(held));
         // With a sent warp still unanswered the server may have refused it, and every hop behind was planned from its
         // landing: none goes until it lands (manaHolds, doInteract) and the clock runs on it.
         manaDoubt = inFlight && (manaDoubt || noMana);
@@ -3340,6 +3341,12 @@ public final class ClearExecutor {
     private static long sneakHeldSince;
     private static boolean sneakHeldWarned;
 
+    /** The hop waits for mana with a sword in hand in place of its warp item. */
+    private static boolean manaHeld(LocalPlayer player) {
+        return player != null && com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.ManaHand.holds(player);
+    }
+
     private static void doInteract(Minecraft client) {
         float[] interact = pendingInteract;
         if (interact == null || client.player == null || client.level == null || client.gameMode == null) {
@@ -3361,7 +3368,8 @@ public final class ClearExecutor {
         // his use), and the hop's own swap goes with the hop next tick. Whatever else the hop waits for below: held for a
         // server teleport, it left his clicks on the warp item (1202-hx-hopclick-held-tp).
         int slot = handBefore;
-        if (slot >= 0 && slot != player.getInventory().getSelectedSlot() && pendingItems != null && holdingAny(pendingItems)
+        if (slot >= 0 && slot != player.getInventory().getSelectedSlot() && pendingItems != null
+                && (holdingAny(pendingItems) || manaHeld(player))
                 && com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0 && !hasSwappedThisTick
                 && com.killer560.hub.util.HotbarSelect.inTick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             com.killer560.hub.util.HotbarSelect.select(client, player, slot);
@@ -3520,8 +3528,8 @@ public final class ClearExecutor {
         final float pitch = pitch1;
         // A block click with the item this warp uses went under two ticks ago: Hypixel drops a warp one tick after such a
         // click (45 of 69 on 2026-10-19), so the hop waits, as Auto Routes' click-gap hold does.
-        if (manaDoubt && confirmed < sentHops() || com.killer560.hub.modules.Modules.installed("playerstats")
-                && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
+        if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaHand.waits(client, player)
+                || manaDoubt && confirmed < sentHops()) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;
             return;

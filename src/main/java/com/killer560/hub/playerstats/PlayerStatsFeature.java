@@ -229,17 +229,35 @@ public final class PlayerStatsFeature {
     /** Mana an Aspect of the Void costs (its lore in roomsim/SimItemLore). */
     public static final long AOTV_MANA = com.killer560.hub.pathfinding.MoveHooks.AOTV_MANA;
 
+    /** When NOT ENOUGH MANA first came: it hides the figure for about two seconds. */
+    private static long shortAt;
+    private static long shortLag;
+
+    /** Mana surely back since then: the server gives 2% of the maximum every second. */
+    private static long backSinceShort() {
+        return !manaShort || manaSeenMax <= 0 ? 0
+                : com.killer560.hub.util.ServerLag.serverMsSince(shortAt, shortLag) / 1000 * (manaSeenMax / 50);
+    }
+
     private static void noteManaShort(String raw) {
+        long now = System.currentTimeMillis();
         if (raw.contains("NOT ENOUGH MANA")) {
+            if (!manaShort) {
+                shortAt = now;
+                shortLag = com.killer560.hub.util.ServerLag.mark();
+                SPENT.clear();
+            }
             manaShort = true;
             manaSeen = 0;
-            manaOutAt = System.currentTimeMillis();
+            manaOutAt = now;
             return;
         }
         Matcher m = MANA_REGEX.matcher(raw);
         if (m.find()) {
             manaShort = false;
-            manaSpent = 0;
+            // A use the server had not heard when it sent this figure is not in it.
+            long heard = now - Math.max(50, com.killer560.hub.util.PingTracker.automationMs() + 15);
+            while (!SPENT.isEmpty() && SPENT.peekFirst()[0] <= heard) SPENT.pollFirst();
             manaSeen = num(m.group(1));
             manaSeenMax = num(m.group(2));
         }
@@ -303,25 +321,33 @@ public final class PlayerStatsFeature {
 
     public static void resetManaReading() {
         manaShort = false;
-        manaSpent = 0;
+        SPENT.clear();
         manaOutAt = 0;
         manaSeen = -1;
         manaSeenMax = -1;
     }
 
-    /** The mana the action bar last showed, HUD on or off: 0 while NOT ENOUGH MANA, -1 before any figure. */
-    public static long manaNow() { return manaSeen; }
+    /** The mana the action bar last showed, HUD on or off (while NOT ENOUGH MANA only what surely came back since), -1 before any figure. */
+    public static long manaNow() { return manaSeen < 0 ? -1 : manaSeen + backSinceShort(); }
 
-    /** True while the action bar reads NOT ENOUGH MANA. */
-    public static boolean manaShortNow() { return manaShort; }
+    /** True while the action bar reads NOT ENOUGH MANA and nothing can have come back since. */
+    public static boolean manaShortNow() { return manaShort && backSinceShort() == 0; }
 
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }
 
-    /** Mana our uses spent since the bar last printed a figure (it lags ~10 ticks behind a warp); counted only for {@link #SPENT_MS}. */
-    private static long manaSpent;
-    private static long manaSpentAt;
+    /** Our uses the bar's last figure does not hold, as {when sent, mana}, oldest first; each counts for {@link #SPENT_MS} at most. */
+    private static final java.util.ArrayDeque<long[]> SPENT = new java.util.ArrayDeque<>();
     private static final long SPENT_MS = 2000;
+
+    private static long spent() {
+        long since = System.currentTimeMillis() - SPENT_MS;
+        while (!SPENT.isEmpty() && SPENT.peekFirst()[0] < since) SPENT.pollFirst();
+        long sum = 0;
+        for (long[] use : SPENT) sum += use[1];
+        return sum;
+    }
+
     /** When a use last went out past the bar's figure, or the bar said NOT ENOUGH MANA. */
     private static volatile long manaOutAt;
     /** Hypixel prints its mana icon right after the number. */
@@ -333,9 +359,8 @@ public final class PlayerStatsFeature {
         if (cost <= 0 && sneak) cost = abilityCost(held, false); // no SNEAK ability: sneaking changes nothing
         if (cost <= 0) return;
         long now = System.currentTimeMillis();
-        manaSpent = (now - manaSpentAt > SPENT_MS ? 0 : manaSpent) + cost;
-        manaSpentAt = now;
-        if (manaSeen >= 0 && manaSpent > manaSeen) {
+        SPENT.addLast(new long[]{now, cost});
+        if (manaSeen >= 0 && spent() > manaNow()) {
             manaOutAt = now;
         }
     }
@@ -360,11 +385,10 @@ public final class PlayerStatsFeature {
 
     /** True while an etherwarp with {@code held} would fail for lack of mana (bar says so, or last figure minus spent is under the lore's cost, 50 if none). */
     public static boolean manaTooLowForAotv(net.minecraft.world.item.ItemStack held) {
-        if (manaShort) return true;
+        if (manaShortNow()) return true;
         if (manaSeen < 0) return false;
         long cost = abilityCost(held, true);
-        long spent = System.currentTimeMillis() - manaSpentAt > SPENT_MS ? 0 : manaSpent;
-        return manaSeen - spent < (cost > 0 ? cost : AOTV_MANA);
+        return manaNow() - spent() < (cost > 0 ? cost : AOTV_MANA);
     }
 
     /** True when a warp with {@code held} that never landed may just not have been paid for: mana is short now, or ran out in

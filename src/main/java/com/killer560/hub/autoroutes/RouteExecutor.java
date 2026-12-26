@@ -4826,7 +4826,10 @@ public final class RouteExecutor {
                 // goes back in hand now, and the use below goes with it in this same tick.
                 select(client, player, warpSpentFromSlot);
                 warpSpentFromSlot = -1;
-            } else if (!ItemIdentity.isEtherwarpItem(player.getMainHandItem())) {
+            } else if (!ItemIdentity.isEtherwarpItem(player.getMainHandItem())
+                    && !(com.killer560.hub.modules.Modules.installed("playerstats")
+                    && com.killer560.hub.playerstats.ManaHand.holds(player)
+                    && !com.killer560.hub.playerstats.ManaHand.hisClick(client))) {
                 // Back in AIM for a second send (refused, eaten, or his click) after he changed slots while it waited:
                 // PREP's select is behind it, so the resend went out with whatever he held - BAT_WAND and
                 // ITEM_SPIRIT_BOW on 2026-10-19 15:07:37 / 15:08:30, "sending it once more" with no warp at all.
@@ -5076,7 +5079,7 @@ public final class RouteExecutor {
                 return false;
             }
             if (com.killer560.hub.modules.Modules.installed("playerstats")
-                    && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
+                    && com.killer560.hub.playerstats.ManaHand.waits(client, player)) {
                 if (holdDue("mana:", traceIndex(node))) {
                     logHold("mana:", traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                             + "action bar says so); the use goes once mana is back", what);

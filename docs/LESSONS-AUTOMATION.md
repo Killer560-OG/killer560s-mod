@@ -1534,3 +1534,15 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
   fires depends on the clicks of the cases run before, so 63-ap3-use-swap passed alone and failed after 63-ap3-use-walk.
 - A crouched right click on a chest, lever or essence skull is taken by the block on Hypixel (logger sessions 12-23,
   AOTV and Dungeonbreaker; he tested it). Secret Aura clicks through our own automation's sneak; vanilla would not.
+
+## Mana between two action bar figures (mana-count-1223, his 12-23 F7 runs)
+
+- The server gives mana back in one pulse every 20 ticks, a share of the maximum the HELD item gives (his: 2.2% of ~9,300 with
+  the Aspect of the Void, ~40% more with the Hyperion in hand; it re-reads the hand within about 6 ticks of a swap).
+- NOT ENOUGH MANA hides the figure for 40 ticks, two pulses. `PlayerStatsFeature` counts 2% of the maximum back for each
+  full server second of it, so a held warp goes after one pulse instead of at the next figure.
+- A figure does not hold a use sent under a round trip before it (55 ms at his 40 ms ping). Wiping the count at every figure let one
+  more warp of a chain go than the mana covered: a refused use, a broken chain, and another 40 hidden ticks.
+- A warp held for mana waits with the hotbar's highest-Intelligence sword in hand (`playerstats/ManaHand`), and the warp item goes
+  back in the tick its use goes: slot, then use. Any new place that holds a warp for mana asks `ManaHand.waits`, not
+  `manaTooLowForAotv` with the hand's item, or it judges the sword.

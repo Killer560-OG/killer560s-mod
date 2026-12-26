@@ -45,7 +45,8 @@
      "Blink Charge: a position update that falls on a banked tick is now sent with the next tick instead of a second later.",
      "Auto Blaze, Auto Creeper Beams and Auto Ice Path shoot at your bow's real speed: a shot that killed its target at once was counted as refused, and each one slowed every later shot by a tick.",
      "With Multi Warps in Blink mode and Auto Charge on, automated clicks (auto puzzles, reward chests, Secret Aura and the rest) no longer wait seconds for their turn to reach the server.",
-     "Profiles keep your settings when a settings file is damaged: a file a crash cut off no longer replaces the profile's good copy, and at the next start that copy is put back"
+     "Profiles keep your settings when a settings file is damaged: a file a crash cut off no longer replaces the profile's good copy, and at the next start that copy is put back",
+     "Automated warps count your mana between two action bar figures: warps still on their way to the server stay counted, and a warp held on NOT ENOUGH MANA goes as soon as one second has given enough back. While an automated warp waits for mana, the sword with the most Intelligence in your hotbar is in hand, which brings mana back faster; the warp item is back in hand in the same tick the warp goes."
     ]
    }
   ]
