@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 /**
  * The path walker and aligner Auto Routes uses (AP3's planner drives it): this is its face in the movement library, answered
@@ -47,11 +48,12 @@ public final class TrapWalk {
     public interface Impl {
         /**
          * A walk from where he stands to {@code to}, arriving inside a gate of half sizes {@code halfX}/{@code halfZ};
-         * {@code saved} is a kept walk, {@code planned}/{@code refit} receive fresh plans. {@code passThrough} crosses the
-         * gate at speed; {@code viaReal} is crossings walked first, {x, y, z, half x, half z} each, or null.
+         * {@code saved} is a kept walk, {@code planned} receives a fresh one, {@code bySpeed} gives the pair's bundled walk for
+         * a movement speed (thousandths; null = none). {@code passThrough} crosses the gate at speed; {@code viaReal} is
+         * crossings walked first, {x, y, z, half x, half z} each, or null.
          */
         void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
-                   Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough, double[][] viaReal);
+                   Consumer<SavedWalk> planned, IntFunction<SavedWalk> bySpeed, boolean passThrough, double[][] viaReal);
 
         /** An align onto {@code to} with no walk before it; {@code rewalk} ends a route's own walk onto a node. */
         void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, boolean rewalk);
@@ -60,7 +62,7 @@ public final class TrapWalk {
 
         void onCorrection(Minecraft client, LocalPlayer player);
 
-        /** One tick of keys and body yaw; null = at rest or re-planning. */
+        /** One tick of keys and body yaw; null = at rest, or nothing known to walk along yet. */
         Drive tick(Minecraft client, LocalPlayer player);
 
         Phase phase();
@@ -68,6 +70,10 @@ public final class TrapWalk {
         String refusal();
 
         void runOut();
+
+        int ticksToOut();
+
+        boolean sneakOut();
 
         boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to);
 
@@ -80,7 +86,7 @@ public final class TrapWalk {
     public static Impl impl = new Impl() {
         @Override
         public void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
-                          Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough, double[][] viaReal) {
+                          Consumer<SavedWalk> planned, IntFunction<SavedWalk> bySpeed, boolean passThrough, double[][] viaReal) {
         }
 
         @Override
@@ -115,6 +121,16 @@ public final class TrapWalk {
         }
 
         @Override
+        public int ticksToOut() {
+            return -1;
+        }
+
+        @Override
+        public boolean sneakOut() {
+            return false;
+        }
+
+        @Override
         public boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {
             return false;
         }
@@ -137,14 +153,9 @@ public final class TrapWalk {
     }
 
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
-                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
-        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, false, null);
-    }
-
-    public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
-                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough,
-                             double[][] viaReal) {
-        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, passThrough, viaReal);
+                             SavedWalk saved, Consumer<SavedWalk> planned, IntFunction<SavedWalk> bySpeed,
+                             boolean passThrough, double[][] viaReal) {
+        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, bySpeed, passThrough, viaReal);
     }
 
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what) {
@@ -178,6 +189,16 @@ public final class TrapWalk {
 
     public static void runOut() {
         impl.runOut();
+    }
+
+    /** Ticks after this one until a walk out of the room is out (0 = this tick's keys take him out), -1 when none is under way. */
+    public static int ticksToOut() {
+        return impl.ticksToOut();
+    }
+
+    /** The next warp's sneak goes down with this tick's keys: he leaves the room with them, or with the next ones sneaking too. */
+    public static boolean sneakOut() {
+        return impl.sneakOut();
     }
 
     public static boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {

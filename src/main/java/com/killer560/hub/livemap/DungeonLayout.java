@@ -374,6 +374,23 @@ public final class DungeonLayout {
         return iz * 2 * GRID + ix * 2;
     }
 
+    /** Blocks from a room tile's low corner to where the server ends the room: its last block column's outer part and the gap before the next tile are outside. */
+    private static final double SERVER_ROOM = 30;
+
+    /** Whether the server has {@code x, z} (the last position it heard) inside its 1x1 room, not in the doorway: where a room that refuses abilities refuses them. */
+    public static boolean inServerRoom(double x, double z) {
+        return intoTile(x, LiveMapFeature.START_X) <= SERVER_ROOM && intoTile(z, LiveMapFeature.START_Z) <= SERVER_ROOM;
+    }
+
+    /** The server's edge of the 1x1 room {@code v} (a real x, else z) lies in, on its high or low side: past it he is out. */
+    public static double serverEdge(double v, boolean x, boolean high) {
+        return v - intoTile(v, x ? LiveMapFeature.START_X : LiveMapFeature.START_Z) + (high ? SERVER_ROOM : 0);
+    }
+
+    private static double intoTile(double v, int start) {
+        return net.minecraft.util.Mth.positiveModulo(v - (start - 15), 32.0);
+    }
+
     /** The reference {@code ScanUtils.getRoomFromPos}: clamped grid tile under a world position, or -1. */
     public int roomAtWorld(double x, double z) {
         // Math.floor, not a cast: (int) truncates toward zero, and the grid is anchored at -185, so the last block of each

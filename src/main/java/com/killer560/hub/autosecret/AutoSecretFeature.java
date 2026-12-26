@@ -901,7 +901,19 @@ public final class AutoSecretFeature {
     /** The next trip's sneak goes down in this tick's input, once nothing but that trip is next ({@link #leavesNext}). */
     private static void sneakForNextTrip() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player != null && !HideWhenLow.holding() && leavesNext(client)) {
+        if (client.player == null || HideWhenLow.holding()) {
+            return;
+        }
+        if (phase == Phase.ROUTE && !clickComing(client) && com.killer560.hub.pathfinding.TrapWalk.sneakOut()) {
+            // He leaves the trap room with this tick's keys or the next one's: the server takes the trip's first warp from the
+            // start of the tick after that on.
+            ClearExecutor.leavingTrap();
+            if (com.killer560.hub.pathfinding.TrapWalk.ticksToOut() == 0) {
+                ClearExecutor.primeNextWarp();
+            } else {
+                ClearExecutor.primeSneak();
+            }
+        } else if (leavesNext(client)) {
             ClearExecutor.primeSneak();
             planFromLastStep(client.player.position());
         }
@@ -1515,13 +1527,19 @@ public final class AutoSecretFeature {
             LOGGER.info("[AutoSecret] {}: open again after Auto Clear gave it up", e.getKey());
             return true;
         });
-        if (here >= 0 && layout.entry(here) != null && "TRAP".equalsIgnoreCase(layout.entry(here).type)) {
+        if (AutoClearUtils.isTrap(layout, here) && DungeonLayout.inServerRoom(client.player.getX(), client.player.getZ())) {
             // killer560 (docs/SIM.md "Trap rooms take your abilities"): no etherwarp, teleport or ability works in a trap
-            // room, so no trip can start here - waiting would be forever. His trap routes are meant to end outside it.
+            // room, so no trip can start here - waiting would be forever.
             String trapName = layout.name(here);
-            if (!secreted.contains(trapName) && AutoRoutesFeature.walkOntoTrapStart(layout, here)) {
-                // Off the trap route's start node inside the room (a start warp that landed short): the route walks onto
-                // it and runs (trap-runs-1130, his Old Trap 11-30 07:11:58).
+            if (!client.player.onGround() && phaseTicks < TRAP_LAND_TICKS) {
+                status = "Landing in " + trapName;
+                return;
+            }
+            // Off the trap route's start node inside the room (a start warp that landed short): the route walks onto it and
+            // runs (trap-runs-1130, his Old Trap 11-30 07:11:58). A route that is done with, or was given up, leaves him in
+            // here: he walks out by the door and the run goes on.
+            if (!secreted.contains(trapName) && AutoRoutesFeature.walkOntoTrapStart(layout, here)
+                    || trapWalkOuts++ < MAX_TRAP_WALK_OUTS && AutoRoutesFeature.walkOutOfTrap(layout, here)) {
                 target = trapName;
                 beginRoute();
                 return;
@@ -1530,6 +1548,7 @@ public final class AutoSecretFeature {
                     + " walk out and start it again (a trap route should end outside the room)", false);
             return;
         }
+        trapWalkOuts = 0;
         if (AutoClearUtils.etherwarpRefusedHere()) {
             int in = layout.roomAtWorld(client.player.getX(), client.player.getZ());
             status = "Walking out of " + layout.name(in);
@@ -6115,7 +6134,13 @@ public final class AutoSecretFeature {
         setPhase(Phase.ROUTE);
     }
 
+    /** Walks out of a trap room begun since he last left one, how many are tried, and the ticks a fall in one may take first. */
+    private static int trapWalkOuts;
+    private static final int MAX_TRAP_WALK_OUTS = 3;
+    private static final int TRAP_LAND_TICKS = 40;
+
     private static void tickRoute() {
+        com.killer560.hub.autotrap.AutoTrap.checkLeft();
         if (Activities.isRunning("autoroutes")) {
             int actions = RouteExecutor.actionsBegun();
             if (actions != routeActions) {

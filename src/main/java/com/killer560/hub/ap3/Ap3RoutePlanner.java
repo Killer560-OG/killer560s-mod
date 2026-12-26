@@ -256,6 +256,8 @@ final class Ap3RoutePlanner {
          * plan, which is the one that gets remembered; a re-plan mid-run has no time for it.
          */
         boolean portfolio;
+        /** Take the portfolio's first route that gets there: he stands and waits for this one. */
+        boolean firstComplete;
         /**
          * Cost per tick that touches a wall at all (minor grazes too), in ticks. 0 everywhere but the trap pre-plan
          * generator (trap-preplan-1130), which wants walks that keep clear of the walls when a clear one is about as quick.
@@ -277,6 +279,7 @@ final class Ap3RoutePlanner {
             c.preferRunning = preferRunning;
             c.allowWalking = allowWalking;
             c.portfolio = portfolio;
+            c.firstComplete = firstComplete;
             c.wallCost = wallCost;
             return c;
         }
@@ -481,7 +484,7 @@ final class Ap3RoutePlanner {
         Plan fallback = null;
         int membersLeft = configs.length;
         for (int[] cfg : configs) {
-            if (System.nanoTime() > deadline && best != null) {
+            if (best != null && (o.firstComplete || System.nanoTime() > deadline)) {
                 break;
             }
             Options c = o.copy();
@@ -1550,6 +1553,13 @@ final class Ap3RoutePlanner {
             }
             return (total + tail[last + 1]) / top;
         }
+    }
+
+    private static final Options CROSS_DEFAULTS = new Options();
+
+    /** As the search tests it: did a tick from {@code fromX, fromZ} to {@code to} get him through {@code g}? */
+    static boolean crosses(Gate g, double fromX, double fromZ, Ap3RouteMath.RouteState to) {
+        return crosses(g, fromX, fromZ, to, CROSS_DEFAULTS);
     }
 
     /** Did this tick's movement pass through the gate (and meet what it asks for)? */

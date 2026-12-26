@@ -137,9 +137,15 @@ public final class TrapPrePlans {
      * Ap3TrapPrePlanGen). Never south: that end has no door and the walkway to it runs through the live crushers.
      */
     public static double[][] crossings(String room, double dx, double dy, double dz) {
-        return room.equals("New Trap") && near(dx, 15.5) && near(dy, 69.0) && near(dz, -4.0)
-                ? new double[][]{{26.5, 69.0, 8.5, 2.5, 1.0}, {15.5, 69.0, 3.5, 1.0, 1.0}}
-                : null;
+        if (!near(dx, 15.5) || !near(dy, 69.0) || !near(dz, -4.0)) {
+            return null;
+        }
+        return switch (room) {
+            case "New Trap" -> new double[][]{{26.5, 69.0, 8.5, 2.5, 1.0}, {15.5, 69.0, 3.5, 1.0, 1.0}};
+            // Between the two pillars before the doorway (13 to 18), then into the doorway itself (14 to 17), half his width off each.
+            case "Old Trap" -> new double[][]{{15.5, 69.0, 3.6, 2.15, 0.25}, {15.5, 69.0, 2.1, 1.15, 0.25}};
+            default -> null;
+        };
     }
 
     /** {@link #crossings} in real coordinates for {@code f}: {x, y, z, half x, half z} each, or null. */
@@ -211,6 +217,19 @@ public final class TrapPrePlans {
             Vec3 corner = RouteCoords.toReal(f, p.dx + (alongX ? DOOR_HALF_ALONG : DOOR_HALF_ACROSS), p.dy,
                     p.dz + (alongX ? DOOR_HALF_ACROSS : DOOR_HALF_ALONG));
             return new WayOut(walk, to, Math.abs(corner.x - to.x), Math.abs(corner.z - to.z), crossingsReal(f, p.dx, p.dy, p.dz));
+        }
+        return null;
+    }
+
+    /** The bundled walk that leaves {@code f}'s room by its door, from wherever it starts, or null. */
+    public static TrapWalk.SavedWalk leaving(RouteCoords.Frame f, int speed) {
+        List<Pair> ps = pairs;
+        if (ps != null && !testOff) {
+            for (Pair p : ps) {
+                if (p.room.equals(f.roomName()) && isWayOut(p.dx, p.dz)) {
+                    return walk(f, p, speed);
+                }
+            }
         }
         return null;
     }

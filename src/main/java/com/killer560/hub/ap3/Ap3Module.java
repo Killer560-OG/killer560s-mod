@@ -12,6 +12,7 @@ import com.killer560.hub.pathfinding.MoveHooks;
 import com.killer560.hub.pathfinding.TrapWalk;
 import com.killer560.hub.profiles.ProfileManager;
 import com.killer560.hub.bugreport.ReportSnapshot;
+import com.killer560.hub.util.ChatObserver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 /**
  * AP3 and Freeze State as one module (cards in the cheat build only). ModBoot loads it at AP3's old place in the boot
@@ -39,6 +41,7 @@ public final class Ap3Module implements ModModule {
 
         Activities.register("ap3", Ap3Executor::isRunning, Ap3Executor::isDriving, () -> "AP3", Ap3Executor::stop);
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            ChatObserver.subscribe(line -> Ap3TrapWalk.onChat(ChatObserver.strip(line)));
             ReportSnapshot.line(61, "AP3 running", Ap3Executor::isRunning);
             ReportSnapshot.line(61, "AP3 active node", () -> {
                 var n = Ap3Executor.activeNode();
@@ -64,9 +67,9 @@ public final class Ap3Module implements ModModule {
     private static final class Walker implements TrapWalk.Impl {
         @Override
         public void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
-                          TrapWalk.SavedWalk saved, Consumer<TrapWalk.SavedWalk> planned, Consumer<TrapWalk.SavedWalk> refit,
-                          boolean passThrough, double[][] viaReal) {
-            Ap3TrapWalk.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, passThrough, viaReal);
+                          TrapWalk.SavedWalk saved, Consumer<TrapWalk.SavedWalk> planned,
+                          IntFunction<TrapWalk.SavedWalk> bySpeed, boolean passThrough, double[][] viaReal) {
+            Ap3TrapWalk.begin(client, player, to, halfX, halfZ, what, saved, planned, bySpeed, passThrough, viaReal);
         }
 
         @Override
@@ -102,6 +105,16 @@ public final class Ap3Module implements ModModule {
         @Override
         public void runOut() {
             Ap3TrapWalk.runOut();
+        }
+
+        @Override
+        public int ticksToOut() {
+            return Ap3TrapWalk.ticksToOut();
+        }
+
+        @Override
+        public boolean sneakOut() {
+            return Ap3TrapWalk.sneakOut();
         }
 
         @Override

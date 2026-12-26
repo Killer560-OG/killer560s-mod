@@ -216,9 +216,12 @@ public final class AutoTrap {
     }
 
     /**
-     * Every tick: the moment he is no longer in the trap room, a trap route of Auto Trap's still playing is stopped, the run's mode choice is dropped and Auto Routes' latches are cleared.
+     * The tick the server has him out of the trap room (its own edge of it, not the map's), a trap route of Auto Trap's still
+     * playing is stopped, the run's mode choice is dropped and Auto Routes' latches are cleared. At every tick's end; Auto
+     * Secret's own tick comes before this one and asks first, so its next trip is decided in that same tick.
      */
-    private static void tick(Minecraft client) {
+    public static void checkLeft() {
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {
             inTrap = null;
             return;
@@ -228,39 +231,47 @@ public final class AutoTrap {
             // Nothing to leave and nothing leaving would end: skip the layout snapshot (taken every tick in every world otherwise).
             return;
         }
+        double x = client.player.getX();
+        double z = client.player.getZ();
         DungeonLayout layout = DungeonLayout.current();
-        String now = trapWithin(layout, client.player.getX(), client.player.getZ(), inTrap == null ? 0 : LEAVE_MARGIN);
-        if (inTrap != null && !inTrap.equals(now)) {
-            String left = inTrap;
-            // A trap route of that room still playing (Auto Trap's, or his own while Auto Trap is on) ends here. Only that:
-            // walking through a trap by hand with nothing playing changes nothing in Auto Routes.
-            boolean ours = isEnabled() && left.equals(RouteExecutor.runningRoom());
-            if (ours) {
-                RouteExecutor.noteRouteEnd();
-                Activities.stop("autoroutes", LEFT);
-                RouteExecutor.clearJustFinished();
-                RouteExecutor.clearStoppedByUser();
-            }
-            runChoice.remove(left);
-            LOGGER.info("[AutoTrap] left {} - trap mode over{}", left, ours ? " (its route stopped)" : "");
-            if (ours && isEnabled()) {
-                ModChat.send("Auto Trap", ModChat.dim("Left " + left + " - trap done"));
-            }
+        int room = DungeonLayout.inServerRoom(x, z) ? layout.roomAtWorld(x, z) : -1;
+        String now = AutoClearUtils.isTrap(layout, room) ? layout.name(room) : null;
+        if (java.util.Objects.equals(inTrap, now)) {
+            return;
         }
-        if (inTrap == null || !inTrap.equals(now)) {
-            standTicks = 0;
-            standWalks = 0;
-        } else if (isEnabled() && client.player.onGround() && RouteExecutor.awaitingWalk()
-                && now.equals(RouteExecutor.runningRoom())) {
-            // The trap route stands short of its next node (a pearl's spread carried it beside): nothing warps in here, so the route walks itself onto the node.
-            if (++standTicks >= STAND_TICKS && standWalks < STAND_WALKS && RouteExecutor.walkGapInTrapRoom()) {
-                standWalks++;
-                standTicks = 0;
-            }
-        } else {
-            standTicks = 0;
-        }
+        String left = inTrap;
         inTrap = now;
+        standTicks = 0;
+        standWalks = 0;
+        if (left == null) {
+            return;
+        }
+        // A trap route of that room still playing (Auto Trap's, or his own while Auto Trap is on) ends here. Only that:
+        // walking through a trap by hand with nothing playing changes nothing in Auto Routes.
+        boolean ours = isEnabled() && left.equals(RouteExecutor.runningRoom());
+        if (ours) {
+            RouteExecutor.noteRouteEnd();
+            Activities.stop("autoroutes", LEFT);
+            RouteExecutor.clearJustFinished();
+            RouteExecutor.clearStoppedByUser();
+        }
+        runChoice.remove(left);
+        LOGGER.info("[AutoTrap] left {} - trap mode over{}", left, ours ? " (its route stopped)" : "");
+        if (ours) {
+            ModChat.send("Auto Trap", ModChat.dim("Left " + left + " - trap done"));
+        }
+    }
+
+    private static void tick(Minecraft client) {
+        checkLeft();
+        if (inTrap == null || !isEnabled() || !client.player.onGround() || !RouteExecutor.awaitingWalk()
+                || !inTrap.equals(RouteExecutor.runningRoom())) {
+            standTicks = 0;
+        } else if (++standTicks >= STAND_TICKS && standWalks < STAND_WALKS && RouteExecutor.walkGapInTrapRoom()) {
+            // The trap route stands short of its next node (a pearl's spread carried it beside): nothing warps in here, so the route walks itself onto the node.
+            standWalks++;
+            standTicks = 0;
+        }
     }
 
     /** Ticks the trap route has stood waiting for a walk, and the gap walks started for it in this trap room. */
@@ -269,26 +280,10 @@ public final class AutoTrap {
     private static final int STAND_TICKS = 6; // under Dungeon Autopilot's 10-tick walk-wait guard
     private static final int STAND_WALKS = 3;
 
-    /** Blocks past a trap room's edge he must be before he has left it: the map's room edge and the server's are not the same line. A trap route's walk carries him the extra blocks. */
-    static final double LEAVE_MARGIN = 2.5;
-
     /** Why a trap route stops once he is out: its normal end, not a failure. */
     public static final String LEFT = "left the trap room";
 
-    /** The trap room at {@code x, z}, or within {@code margin} blocks of it along either axis, or null. */
-    private static String trapWithin(DungeonLayout layout, double x, double z, double margin) {
-        double[][] probes = margin <= 0 ? new double[][]{{0, 0}}
-                : new double[][]{{0, 0}, {margin, 0}, {-margin, 0}, {0, margin}, {0, -margin}};
-        for (double[] d : probes) {
-            int room = layout.roomAtWorld(x + d[0], z + d[1]);
-            if (room >= 0 && AutoClearUtils.isTrap(layout, room)) {
-                return layout.name(room);
-            }
-        }
-        return null;
-    }
-
-    /** The trap room he stands in now, by the map, or null. */
+    /** The trap room the server has him in now, or null. */
     public static String inTrapRoom() {
         return inTrap;
     }

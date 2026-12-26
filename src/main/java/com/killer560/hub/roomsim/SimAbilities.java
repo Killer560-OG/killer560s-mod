@@ -568,15 +568,13 @@ public final class SimAbilities {
 
     /**
      * Abilities are off while the SERVER has him standing in a trap room (a warp that starts outside and lands inside
-     * is allowed). The room's database type decides; the name is only a fallback for an unknown room.
+     * is allowed, as is one from its doorway). The room's database type decides; the name is only a fallback for an unknown room.
      */
     private static boolean trapLocked(String skyblockId, String room, Player player) {
-        if (skyblockId == null || room == null) return false;
+        if (skyblockId == null || room == null
+                || !com.killer560.hub.livemap.DungeonLayout.inServerRoom(player.getX(), player.getZ())) return false;
         // Teleport Maze too, without the allow list: its chambers are sealed by bars and any teleport or pearl skips the puzzle.
-        // Not in its doorway: Hypixel takes a warp from there.
-        if (isTeleportMaze(room)) {
-            return !"SUPERBOOM_TNT".equals(skyblockId) && !SimState.betweenTiles(player.getBlockX(), player.getBlockZ());
-        }
+        if (isTeleportMaze(room)) return !"SUPERBOOM_TNT".equals(skyblockId);
         if (TRAP_ALLOWED.contains(skyblockId)) return false;
         var entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(room);
         String type = entry == null ? null : entry.type;

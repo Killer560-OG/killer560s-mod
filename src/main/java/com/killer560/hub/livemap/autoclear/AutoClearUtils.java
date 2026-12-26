@@ -105,8 +105,9 @@ public final class AutoClearUtils {
             return false;   // by position: the live map may still file him in the room he was pulled back from
         }
         int room = layout.currentRoom();
-        if (room < 0) {
-            return true;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (room < 0 || player != null && !DungeonLayout.inServerRoom(player.getX(), player.getZ())) {
+            return true;   // a doorway: no room refuses abilities there
         }
         String name = layout.name(room);
         // killer560 (2026-10-06): "it shouldn't be able to etherwarp in trap - just to enter it, but not once it is

@@ -115,6 +115,22 @@ final class Ap3DiscretePlanner {
         /** The live step height, {@code maxUpStep()} (1.0 with the Autostep Talisman, which sneaking turns off). */
         double maxUpStep = Ap3RouteCollide.MAX_UP_STEP;
 
+        /** This model at another movement speed. */
+        Model at(double speed) {
+            Model m = new Model();
+            m.baseSpeedAttr = speed;
+            m.blockFriction = blockFriction;
+            m.onGround = onGround;
+            m.sneakMul = sneakMul;
+            m.tolerance = tolerance;
+            m.trig = trig;
+            m.yawSteerable = yawSteerable;
+            m.yawStepCap = yawStepCap;
+            m.sprintKeyHeld = sprintKeyHeld;
+            m.maxUpStep = maxUpStep;
+            return m;
+        }
+
         double stepFor(boolean crouching) {
             return crouching ? Math.min(maxUpStep, Ap3RouteCollide.MAX_UP_STEP) : maxUpStep;
         }

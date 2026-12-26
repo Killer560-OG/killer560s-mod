@@ -55,6 +55,8 @@ final class Ap3RouteRunner {
     private static final double DRIFT_LIMIT = 0.35;
     /** Off by THIS much and the schedule is meaningless - hold still until the new one lands. */
     private static final double LOST_LIMIT = 1.5;
+    /** The plan's keys fit the speed they were made for: this far off (a part of it) a new plan is asked for. */
+    private static final double SPEED_FIT = 0.01;
     /**
      * A search takes longer than a tick, so a plan made "from here, now" is already stale when it lands. Every
      * re-plan therefore starts from the state the CURRENT plan says you will be in this many ticks from now, and is
@@ -109,6 +111,9 @@ final class Ap3RouteRunner {
     private static Ap3RouteMath.RouteState planStart;
     private static Ap3RouteMath.RouteState predicted;
     private static Ap3DiscretePlanner.Model planModel;
+    /** The movement speed attribute (no sprint) {@link #planModel} was read at, and a change of it no re-plan has answered yet. */
+    private static double planSpeed;
+    private static boolean speedMoved;
     /** The world the current plan was made against - the renderer draws the path at its heights. */
     private static volatile Ap3RoutePlanner.Terrain snapshot;
     /** Set by /ap3 dump: the next plan writes everything it was given to a file, for replaying offline. */
@@ -322,6 +327,18 @@ final class Ap3RouteRunner {
             }
             return finishLeg(client, player);
         }
+        if (predicted != null && planModel != null) {
+            // A blessing or a potion: the plan's keys go on at the new speed, and one made for it is asked for at once.
+            double speed = speedOf(player);
+            if (planSpeed > 0 && Math.abs(speed - planSpeed) > planSpeed * SPEED_FIT) {
+                LOGGER.info("[AP3 route] movement speed {} -> {} - re-planning", String.format(Locale.US, "%.4f", planSpeed),
+                        String.format(Locale.US, "%.4f", speed));
+                planModel = planModel.at(planModel.baseSpeedAttr * speed / planSpeed);
+                planSpeed = speed;
+                predicted = stateOf(player);
+                speedMoved = true;
+            }
+        }
         // Drift: the game and the plan disagree (a mob, a slab, a lag spike). Re-plan from where you really are.
         boolean drifted = false;
         boolean lost = false;
@@ -338,18 +355,26 @@ final class Ap3RouteRunner {
         // The routine re-sync is there to catch the world moving under a plan. When the plan is complete and the
         // game is following it to within a few hundredths, there is nothing to re-sync and a re-plan only risks
         // arriving late - so leave a route that is working alone.
-        boolean worthReplanning = drifted || !plan.complete
+        boolean worthReplanning = drifted || speedMoved || !plan.complete
                 || (predicted != null && Math.hypot(player.getX() - predicted.x, player.getZ() - predicted.z) > 0.05);
-        if (!planning && worthReplanning && (drifted || stepIndex - lastPlanStep >= REPLAN_EVERY)) {
-            lastPlanStep = stepIndex;
-            replanAhead(client, player);
-        }
         if (lost) {
-            // Properly lost (a correction, a wall, a leap): the schedule means nothing here, so hold still for the
-            // few ticks the re-plan takes rather than driving keys meant for somewhere else.
-            plan = null;
-            predicted = null;
-            return true;
+            // Properly lost (a correction, a wall, a leap): the schedule means nothing here. No keys for the few ticks a
+            // re-plan takes, and it goes on from where that lets him come to rest. (With no plan at all it would be a
+            // first plan, which searches for seconds.)
+            Ap3RoutePlanner.Plan rest = new Ap3RoutePlanner.Plan();
+            rest.steps = new Ap3RoutePlanner.Step[PLAN_LATENCY];
+            java.util.Arrays.fill(rest.steps, new Ap3RoutePlanner.Step(Ap3DiscretePlanner.NONE, player.getYRot(), false, false));
+            plan = rest;
+            stepIndex = 0;
+            predicted = stateOf(player);
+            planning = false;
+            pending = null;
+            acceptFrom = planSeq.get() + 1;
+        }
+        if (!planning && worthReplanning && (drifted || speedMoved || stepIndex - lastPlanStep >= REPLAN_EVERY)) {
+            lastPlanStep = stepIndex;
+            speedMoved = false;
+            replanAhead(client, player);
         }
         Ap3RoutePlanner.Step step = plan.steps[stepIndex++];
         if (Ap3Config.getInstance().isAlignTimerDev()) {
@@ -369,6 +394,12 @@ final class Ap3RouteRunner {
         }
         drive.accept(step);
         return true;
+    }
+
+    /** His movement speed attribute with sprinting's share out. */
+    private static double speedOf(LocalPlayer player) {
+        double v = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        return player.isSprinting() ? v / Ap3AlignMath.SPRINT_MULTIPLIER : v;
     }
 
     /**
@@ -644,6 +675,7 @@ final class Ap3RouteRunner {
         if (saved != null) {
             planStart = start;
             planModel = model;
+            planSpeed = speedOf(player);
             pendingAt = at;
             pendingSeq = planSeq.incrementAndGet();
             pending = saved;
@@ -687,6 +719,7 @@ final class Ap3RouteRunner {
         options.portfolio = firstPlan;
         planStart = start;
         planModel = model;
+        planSpeed = speedOf(player);
         pendingAt = at;
         planning = true;
         logProblem(start, gates, blocked, snap, options, firstPlan, model);
@@ -801,7 +834,9 @@ final class Ap3RouteRunner {
                 LOGGER.warn("[AP3 route] planning failed", t);
                 pending = null;
             } finally {
-                planning = false;
+                if (seq == planSeq.get()) {
+                    planning = false; // else a newer search runs, and that one ends it
+                }
             }
         }, "killer560smod-ap3-route");
         worker.setDaemon(true);
@@ -1236,10 +1271,20 @@ final class Ap3RouteRunner {
                 loz = Math.min(loz, g.z);
                 hiz = Math.max(hiz, g.z);
             }
-            double minX = Math.floor(lox) - snapPad();
-            double minZ = Math.floor(loz) - snapPad();
-            int w = (int) Math.ceil((Math.ceil(hix) + snapPad() - minX) / CELL) + 1;
-            int h = (int) Math.ceil((Math.ceil(hiz) + snapPad() - minZ) / CELL) + 1;
+            return read(level, gates, start, lox, hix, loz, hiz, snapPad());
+        }
+
+        /** The surface at {@code gate}, as a snapshot of the whole way from {@code start} would report it. */
+        static double floorAtGate(ClientLevel level, Ap3RoutePlanner.Gate gate, Ap3RouteMath.RouteState start) {
+            return read(level, List.of(gate), start, gate.x, gate.x, gate.z, gate.z, 2).floorAt(gate.x, gate.z);
+        }
+
+        private static Snap read(ClientLevel level, List<Ap3RoutePlanner.Gate> gates, Ap3RouteMath.RouteState start,
+                                 double lox, double hix, double loz, double hiz, int pad) {
+            double minX = Math.floor(lox) - pad;
+            double minZ = Math.floor(loz) - pad;
+            int w = (int) Math.ceil((Math.ceil(hix) + pad - minX) / CELL) + 1;
+            int h = (int) Math.ceil((Math.ceil(hiz) + pad - minZ) / CELL) + 1;
             Snap snap = new Snap(minX, minZ, w, h);
             // The band has to cover the NODES as well as his feet. A band fixed at 6 up and 8 down from the player's
             // feet leaves a node five or seven blocks above him out of the snapshot, and a route to it could not be planned through geometry nobody had read.
@@ -1783,17 +1828,18 @@ final class Ap3RouteRunner {
         Read at(BlockPos pos) {
             int x = pos.getX() - x0, y = pos.getY() - y0, z = pos.getZ() - z0;
             if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) {
-                return read(pos);
+                return read(level, pos, shapes);
             }
             int i = (x * nz + z) * ny + y;
             Read r = cache[i];
             if (r == null) {
-                cache[i] = r = read(pos);
+                cache[i] = r = read(level, pos, shapes);
             }
             return r;
         }
 
-        private Read read(BlockPos pos) {
+        static Read read(ClientLevel level, BlockPos pos,
+                         java.util.IdentityHashMap<net.minecraft.world.phys.shapes.VoxelShape, List<AABB>> shapes) {
             net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
             boolean fluid = !state.getFluidState().isEmpty();
             if (state.isAir()) {
@@ -1807,6 +1853,103 @@ final class Ap3RouteRunner {
                 }
             }
             return fluid || !boxes.isEmpty() ? new Read(fluid, boxes) : Read.AIR;
+        }
+    }
+
+    /**
+     * The collision boxes a walk touches, each block read when it is first asked for and kept as it was then. A saved
+     * walk's check and drift prediction ask about a few hundred blocks; a {@link Snap} reads the whole region, 50-80 ms
+     * on the client thread. Client thread only.
+     */
+    static final class TouchedBlocks implements Ap3RouteCollide.Shapes {
+        private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<List<Ap3RouteCollide.Box>> blocks =
+                new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+        private final java.util.IdentityHashMap<net.minecraft.world.phys.shapes.VoxelShape, List<AABB>> shapes =
+                new java.util.IdentityHashMap<>();
+
+        @Override
+        public void collect(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                            List<Ap3RouteCollide.Box> out) {
+            for (int x = Mth.floor(minX); x <= Mth.floor(maxX); x++) {
+                for (int z = Mth.floor(minZ); z <= Mth.floor(maxZ); z++) {
+                    // From one block lower: a fence's box stands half a block out of the top of its own block.
+                    for (int y = Mth.floor(minY) - 1; y <= Mth.floor(maxY); y++) {
+                        for (Ap3RouteCollide.Box b : at(x, y, z)) {
+                            if (b.maxY > minY && b.minY < maxY && b.maxX > minX && b.minX < maxX && b.maxZ > minZ
+                                    && b.minZ < maxZ) {
+                                out.add(b);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        /**
+         * The boxes around {@code spots} (x, y, z each), {@link #AROUND} blocks to every side, for a thread that cannot ask
+         * the world. The columns beyond are solid: no walk may lead through what was not looked at.
+         */
+        Ap3RouteCollide.BoxWorld around(List<double[]> spots) {
+            var columns = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<int[]>();
+            int bottom = Integer.MAX_VALUE;
+            int top = Integer.MIN_VALUE;
+            for (double[] p : spots) {
+                int y = Mth.floor(p[1]);
+                bottom = Math.min(bottom, y - 8);
+                top = Math.max(top, y + 12);
+                for (int dx = -AROUND - 1; dx <= AROUND + 1; dx++) {
+                    for (int dz = -AROUND - 1; dz <= AROUND + 1; dz++) {
+                        int[] span = columns.computeIfAbsent(BlockPos.asLong(Mth.floor(p[0]) + dx, 0, Mth.floor(p[2]) + dz),
+                                k -> new int[]{Integer.MAX_VALUE, Integer.MIN_VALUE});
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) <= AROUND) {
+                            span[0] = Math.min(span[0], y - 3);
+                            span[1] = Math.max(span[1], y + 4);
+                        }
+                    }
+                }
+            }
+            Ap3RouteCollide.BoxWorld out = new Ap3RouteCollide.BoxWorld();
+            for (var e : columns.long2ObjectEntrySet()) {
+                int x = BlockPos.getX(e.getLongKey());
+                int z = BlockPos.getZ(e.getLongKey());
+                int[] span = e.getValue();
+                if (span[0] > span[1]) {
+                    out.add(x, bottom, z, x + 1, top, z + 1);
+                }
+                for (int y = span[0]; y <= span[1]; y++) {
+                    at(x, y, z).forEach(out::add);
+                }
+            }
+            out.freeze();
+            return out;
+        }
+
+        private static final int AROUND = 3;
+
+        private List<Ap3RouteCollide.Box> at(int x, int y, int z) {
+            long key = BlockPos.asLong(x, y, z);
+            List<Ap3RouteCollide.Box> boxes = blocks.get(key);
+            if (boxes == null) {
+                boxes = read(x, y, z);
+                blocks.put(key, boxes);
+            }
+            return boxes;
+        }
+
+        private List<Ap3RouteCollide.Box> read(int x, int y, int z) {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null || level.isOutsideBuildHeight(y) || !com.killer560.hub.util.ClientChunks.isLoadedAt(level, x, z)) {
+                return List.of();
+            }
+            List<AABB> shape = Reads.read(level, new BlockPos(x, y, z), shapes).boxes();
+            if (shape.isEmpty()) {
+                return List.of();
+            }
+            List<Ap3RouteCollide.Box> boxes = new ArrayList<>(shape.size());
+            for (AABB b : shape) {
+                boxes.add(new Ap3RouteCollide.Box(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ));
+            }
+            return boxes;
         }
     }
 

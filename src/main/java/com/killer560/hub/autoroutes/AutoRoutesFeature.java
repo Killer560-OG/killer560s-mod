@@ -705,6 +705,28 @@ public final class AutoRoutesFeature {
         return RouteExecutor.startByWalk(rr.route(), rr.frame(), rr.start());
     }
 
+    /** He stands in TRAP room {@code room} with nothing left to do in it: walks out by its door, as a trap route's last pair does. @return true when the walk started */
+    public static boolean walkOutOfTrap(DungeonLayout layout, int room) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int[] clayRotation = layout.clayRotation(room);
+        String name = layout.name(room);
+        if (player == null || clayRotation == null || RouteExecutor.isRunning() || !com.killer560.hub.autotrap.AutoTrap.isEnabled()
+                || !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(name)) {
+            return false;
+        }
+        RouteCoords.Frame frame = new RouteCoords.Frame(name, clayRotation[0], clayRotation[1], clayRotation[2]);
+        Vec3 at = RouteCoords.toRelative(frame, player.position());
+        Route out = new Route(name);
+        out.nodes().add(new RouteNode(RouteNode.Type.PATH, at.x, at.y, at.z, 0, 0, 0));
+        out.nodes().add(new RouteNode(RouteNode.Type.PATH, RouteExecutor.TRAP_DOOR.x, RouteExecutor.TRAP_DOOR.y,
+                RouteExecutor.TRAP_DOOR.z, 0, 0, 0));
+        out.nodes().get(0).start = true;
+        RouteExecutor.clearStoppedByUser();
+        LOGGER.info("[AutoRoutes] {}: walking out by its door from ({}, {}, {})", name, String.format(java.util.Locale.US, "%.2f", at.x),
+                String.format(java.util.Locale.US, "%.2f", at.y), String.format(java.util.Locale.US, "%.2f", at.z));
+        return RouteExecutor.start(out, frame, out.nodes().get(0));
+    }
+
     public static boolean warpToStartNode(DungeonLayout layout, int room) {
         // Asking to be taken to the start node is as deliberate as /ar start: an earlier stop must not make the route refuse to arm.
         RouteExecutor.clearStoppedByUser();
@@ -1220,9 +1242,7 @@ public final class AutoRoutesFeature {
         }
         if (!frame.roomName().equals(lastRoom)) {
             RouteExecutor.clearBreakerLinger("room change");
-            // A trap route walking him out goes on past the map's edge: Auto Trap ends it once he is clear of the
-            // room by its margin (RouteExecutor.trapExitPending), where the server no longer has him in the trap.
-            if (lastRoom != null && RouteExecutor.isRunning() && !RouteExecutor.trapExitPending()) {
+            if (lastRoom != null && RouteExecutor.isRunning()) {
                 RouteExecutor.stop("left the room");
             }
             lastRoom = frame.roomName();

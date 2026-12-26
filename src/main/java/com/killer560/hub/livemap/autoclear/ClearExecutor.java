@@ -2419,6 +2419,11 @@ public final class ClearExecutor {
     /** The client tick {@link #primeSneak} last asked on: the sneak goes down in that tick's input only. */
     private static long castPrimedTick = Long.MIN_VALUE;
 
+    /** {@link #primeSneak} was asked in this tick: a route that still drives him holds the sneak too. */
+    public static boolean sneakPrimed() {
+        return castPrimedTick == clientTicks;
+    }
+
     private static boolean forceSneakNow() {
         // Not under a screen, nor in the tick it closed (his last click there may have gone this tick): a click while the
         // server hears the sneak is GrimAC MultiActionsC (testkit 1122-hx-doorprime-same-click).
@@ -3607,6 +3612,10 @@ public final class ClearExecutor {
         float[] both = pendingBlock == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2) ? null
                 : com.killer560.hub.util.RightClick.aimForBothEyes(client, player, serverFeet, aimFeet, pendingBlock,
                         hopRange(), yaw1, pitch1);
+        if (both == null && leavingTrapTick >= clientTicks - 3 && pendingHeldTicks == 0 && serverFeet == null
+                && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh()) {
+            both = nearerFirstLanding(client, player, aimFeet);
+        }
         // At sneak age 2 a standing-eye cast that lands far from the plan (his 12-04 Pit warp: 5 blocks past, a 24 block
         // correction) is worth the one tick; a near one still goes as planned (the 409 -> 437 cost above).
         boolean farStanding = both == null && pendingBlock != null && standingMissBlocks(aimFeet, yaw1, pitch1, pendingBlock) > 3.0;
@@ -3701,7 +3710,7 @@ public final class ClearExecutor {
         // to enter it"): a path may land him in one, but the next hop does not go out from there.
         DungeonLayout layout = DungeonLayout.current();
         int room = layout.roomAtWorld(player.getX(), player.getZ());
-        if (room >= 0 && AutoClearUtils.isTrap(layout, room)) {
+        if (AutoClearUtils.isTrap(layout, room) && DungeonLayout.inServerRoom(player.getX(), player.getZ())) {
             LOGGER.warn("[Path] not warping from inside {} - no etherwarp in a trap room", layout.name(room));
             cancel();
             lastPathFailed = true;
@@ -4030,6 +4039,91 @@ public final class ClearExecutor {
 
     private static String missingSaid;
     private static long missingSaidTick;
+
+    /** The tick {@link #leavingTrap} was last called on. */
+    private static long leavingTrapTick = Long.MIN_VALUE;
+    /** How far around him, and how far past the box between him and the planned landing, another first landing is looked for, in blocks. */
+    private static final int NEARER_REACH = 4;
+    private static final int NEARER_PAST = 8;
+    /** Blocks down per block across from which one look can meet the same floor block from both eyes (0.35 apart). */
+    private static final double BOTH_EYES_SLOPE = 0.36;
+    /** Landings tried with rays at most, on the one tick this is asked. */
+    private static final int NEARER_TRIES = 24;
+
+    /** He walks out of a trap room and the trip's first warp should go the tick the server takes one: see {@link #nearerFirstLanding}. */
+    public static void leavingTrap() {
+        leavingTrapTick = clientTicks;
+    }
+
+    /**
+     * The queue's first warp has no look that meets its block from both the standing and the crouched eye: another block
+     * of the same room, by him or on the way there, that has one and that the second warp still reaches its own landing from
+     * takes its place, so the trip keeps its number of warps and none waits a tick for the sneak to age.
+     * @return the look onto it, the queue already going on from there; null when there is none
+     */
+    private static float[] nearerFirstLanding(Minecraft client, LocalPlayer player, Vec3 feet) {
+        List<ClearNode> rest = nodes;
+        DungeonLayout layout = DungeonLayout.capture();
+        if (pendingBlock == null || issued.size() != 1 || confirmed != 0 || rest == null || layout == null || rest.isEmpty()
+                || !(rest.get(0) instanceof ClearNode.EtherNode next)) {
+            return null;
+        }
+        int room = layout.roomAtWorld(pendingBlock.getX() + 0.5, pendingBlock.getZ() + 0.5);
+        BlockPos at = BlockPos.containing(feet);
+        List<BlockPos> near = new ArrayList<>();
+        BlockPos to = pendingBlock;
+        BlockPos low = new BlockPos(Math.min(at.getX(), to.getX()) - NEARER_PAST, Math.min(at.getY() - 3, to.getY() - 1),
+                Math.min(at.getZ(), to.getZ()) - NEARER_PAST);
+        BlockPos high = new BlockPos(Math.max(at.getX(), to.getX()) + NEARER_PAST, at.getY() + 2,
+                Math.max(at.getZ(), to.getZ()) + NEARER_PAST);
+        for (BlockPos p : BlockPos.betweenClosed(low, high)) {
+            double x = p.getX() + 0.5;
+            double z = p.getZ() + 0.5;
+            boolean byHim = p.getY() >= at.getY() - 3 && Math.abs(p.getX() - at.getX()) <= NEARER_REACH
+                    && Math.abs(p.getZ() - at.getZ()) <= NEARER_REACH;
+            // Only a block's top takes a steep look; its side takes any: the edge of a raised floor shows right across the room.
+            double dx = feet.x - x;
+            double dz = feet.z - z;
+            BlockPos side = Math.abs(dx) > Math.abs(dz) ? p.offset(dx > 0 ? 1 : -1, 0, 0) : p.offset(0, 0, dz > 0 ? 1 : -1);
+            if ((byHim || feet.y + TeleportUtils.eyeHeight(true) - p.getY() - 1 >= BOTH_EYES_SLOPE * Math.hypot(dx, dz)
+                    || (TeleportUtils.flagsOf(client.level.getBlockState(side)) & TeleportUtils.PASSABLE) != 0)
+                    && TeleportUtils.landable(p) && layout.roomAtWorld(x, z) == room && DungeonLayout.inServerRoom(x, z)) {
+                near.add(p.immutable());
+            }
+        }
+        near.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(pendingBlock)));
+        Vec3 eye = feet.add(0, TeleportUtils.eyeHeight(true), 0);
+        int tries = 0;
+        for (BlockPos p : near) {
+            TeleportUtils.Rotation rot = TeleportUtils.oneHop(eye, p, hopRange())
+                    ? TeleportUtils.getEtherwarpDirection(eye, p, hopRange()) : null;
+            if (rot == null) {
+                continue;
+            }
+            if (++tries > NEARER_TRIES) {
+                break;
+            }
+            float[] look = com.killer560.hub.util.RightClick.aimForBothEyes(client, player, null, feet, p, hopRange(),
+                    player.getYRot() + Mth.wrapDegrees(rot.yaw() - player.getYRot()), rot.pitch());
+            Vec3 landing = new Vec3(p.getX() + 0.5, p.getY() + 1.05, p.getZ() + 0.5);
+            ClearNode.EtherNode second = look == null ? null : aimedFrom(landing, next);
+            if (second == null) {
+                continue;
+            }
+            LOGGER.info("[Path] Warp: no look lands on {} from both the standing and the crouched eye - by {} instead, the"
+                    + " next warp still lands where it was planned ({} tried)", pendingBlock.toShortString(), p.toShortString(), tries);
+            List<ClearNode> swapped = new ArrayList<>(rest);
+            swapped.set(0, second);
+            nodes = swapped;
+            issued.set(0, landing);
+            position = new double[]{landing.x, landing.y, landing.z};
+            pendingBlock = p;
+            pendingInteract = new float[]{Mth.wrapDegrees(look[0]), look[1]};
+            return look;
+        }
+        LOGGER.info("[Path] Warp: no other first landing has a look from both eyes and the same next warp ({} blocks, {} in sight)", near.size(), tries);
+        return null;
+    }
 
     /** Horizontal blocks between the planned block and where the standing eye (1.62) would land this look; 0 if unknown. */
     private static double standingMissBlocks(Vec3 feet, float yaw, float pitch, BlockPos block) {

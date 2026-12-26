@@ -722,6 +722,10 @@ public final class RouteExecutor {
     private static int walkAligns;
     /** Ticks the open walk align gave the body back for his attack; at {@link #WALK_ALIGN_YIELD_MAX} the node fires. */
     private static int walkAlignYields;
+    /** Ticks in a row a held walk stood in the next node's ring short of the wall it runs into. */
+    private static int walkStills;
+    /** A step up under the node stops him for a tick or two; stopped longer, he is held by something else. */
+    private static final int WALK_STILL_MAX = 3;
     /**
      * An attack queued every tick (an attack key on the keyboard held down repeats, an autoclicker) would hold the align
      * for good, so after this many given-back ticks the node fires from where he stands, as on a refusal.
@@ -883,20 +887,6 @@ public final class RouteExecutor {
     public static String runningRoom() {
         Route r = route;
         return running && r != null ? r.roomName() : null;
-    }
-
-    /**
-     * A trap room's route walking him out, which Auto Trap ends itself once he is past the room's edge by its margin
-     * ({@code AutoTrap.LEAVE_MARGIN}, AutoTrap.tick): the map's room change is not the end of it. The map gives the
-     * doorway's outer half-block to the next room while the server still has him in the trap, so a stop there left him
-     * standing in the doorway, every warp out refused ("No abilities in a trap room") and Dungeon Autopilot out of rooms
-     * it could reach (142-sim-autopilot2, 2026-10-20: stopped at -72.87 on the map's edge -72.5, the server's -73).
-     */
-    public static boolean trapExitPending() {
-        Route r = route;
-        return running && r != null && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(r.roomName())
-                && com.killer560.hub.autotrap.AutoTrap.isEnabled()
-                && r.roomName().equals(com.killer560.hub.autotrap.AutoTrap.inTrapRoom());
     }
 
     /** Stops playback and tells the user why (chat, when chat feedback is on). Safe to call when idle. */
@@ -1154,7 +1144,6 @@ public final class RouteExecutor {
         RouteRotation.clear();
         running = true;
         handsLatched = true;
-        trapExitSaid = false;
         RouteRunMemory.noteProgress(r.roomName(), nextNode, ordered.size());
         LOGGER.info("[AutoRoutes] Started \"{}\" from node {} ({}) at sample {} of {}, {} tick(s) after the last warp sent", r.roomName(),
                 r.indexOf(startNode), startNode.type, cursor, r.path().size(),
@@ -1202,6 +1191,9 @@ public final class RouteExecutor {
     public static Vec3 predictedEnd(Route r, RouteCoords.Frame f) {
         if (r == null || f == null) {
             return null;
+        }
+        if (com.killer560.hub.autotrap.AutoTrap.isEnabled() && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(f.roomName())) {
+            return trapDoor(f).at(); // Auto Trap ends it there
         }
         List<RouteNode> order = r.runOrder(r.startNode(), false);
         RoutePath path = r.path();
@@ -1412,12 +1404,12 @@ public final class RouteExecutor {
             loadHop(node, nearestHopOrigin(player, node));
             return;
         }
-        if (node != null && node.type == RouteNode.Type.PATH && trapWalk) {
+        if (node != null && (node.type == RouteNode.Type.PATH || node.type == RouteNode.Type.WALK) && trapWalk) {
             // A walked trap-room pair has no teleport of its own: this is the server putting him back. Honored, never
             // fought, never a stop - AP3's walk planner plans the walk again from where he now is. Checked BEFORE the
             // warp branches below, so a correction mid-walk can never re-fly a hop saved on the pair (killer560,
             // 2026-10-20: a trap-room re-plan only ever walks).
-            reportCorrection(String.format(Locale.US, "during path #%d's walk in a trap room - walking on from here",
+            reportCorrection(String.format(Locale.US, "during node #%d's walk in a trap room - walking on from here",
                     route.indexOf(node) + 1));
             TrapWalk.onCorrection(client, player);
             return;
@@ -1694,7 +1686,7 @@ public final class RouteExecutor {
             return false;
         }
         if (trapWalk && activeNode != null && (activeNode.type == RouteNode.Type.PATH
-                || activeNode.type == RouteNode.Type.ALIGN)) {
+                || activeNode.type == RouteNode.Type.WALK || activeNode.type == RouteNode.Type.ALIGN)) {
             // A trap-room path walk drives him for as long as the walk takes, like a recorded route: a fresh press is him
             // taking over, not something to override. An ALIGN is AP3's align, and AP3's rule is the same: a key held
             // since the route took over is overridden (handsLatched, above), a press after a release is "you moved".
@@ -1799,7 +1791,8 @@ public final class RouteExecutor {
             return new Input(false, false, false, false, false, false, false);
         }
         int bits = (wantForward ? 1 : 0) | (wantBackward ? 2 : 0) | (wantLeft ? 4 : 0) | (wantRight ? 8 : 0)
-                | (wantJump ? 16 : 0) | (wantSneak ? 32 : 0) | (wantSprint ? 64 : 0);
+                | (wantJump ? 16 : 0) | (wantSneak || com.killer560.hub.livemap.autoclear.ClearExecutor.sneakPrimed() ? 32 : 0)
+                | (wantSprint ? 64 : 0);
         if (bits != lastInputBits) {
             boolean sneakChanged = ((bits ^ lastInputBits) & 32) != 0 || lastInputBits < 0;
             lastInputBits = bits;
@@ -1813,7 +1806,7 @@ public final class RouteExecutor {
         if (wantSneak) {
             com.killer560.hub.livemap.autoclear.ClearExecutor.noteSneak();
         }
-        return new Input(wantForward, wantBackward, wantLeft, wantRight, wantJump, wantSneak, wantSprint);
+        return new Input(wantForward, wantBackward, wantLeft, wantRight, wantJump, (bits & 32) != 0, wantSprint);
     }
 
     /** The last input {@link #drivenInput} installed (logging only), -1 before any. */
@@ -1986,14 +1979,7 @@ public final class RouteExecutor {
         // driven route outright and skip an await on any route, so clicking the chest an await:2 was waiting on
         // fired the node early.
         RouteCoords.Frame now = RouteCoords.Frame.current();
-        if ((now == null || !now.sameRoom(frame)) && trapExitPending()) {
-            if (!trapExitSaid) {
-                trapExitSaid = true;
-                LOGGER.info("[AutoRoutes] the map has him in {} at {}, but Auto Trap still has him in {} - the trap route"
-                        + " goes on until Auto Trap sees him out", now == null ? "no room" : now.roomName(),
-                        fmt(player.position()), frame.roomName());
-            }
-        } else if (now == null || !now.sameRoom(frame)) {
+        if (now == null || !now.sameRoom(frame)) {
             LOGGER.info("[AutoRoutes] room check failed at tick {}: now {} vs the route's {} (player {})", execTicks,
                     now == null ? "no room" : now.roomName(), frame.roomName(), fmt(player.position()));
             stop("left the room");
@@ -2460,22 +2446,28 @@ public final class RouteExecutor {
                 // the align, as before). Within the ring, not only at the point: his own route's #6 is 0.2 short of that
                 // wall, so a probe from the point alone aligned there (trap-beams-again-1129).
                 if (!still) {
+                    walkStills = 0;
                     return true;
                 }
                 if (wallAhead(player, player.position(), 0.0, 0.0)
                         && node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player))) {
                     return false;
                 }
+                if (++walkStills <= WALK_STILL_MAX) {
+                    return true;
+                }
             }
+            walkStills = 0;
             walkAlignNode = node;
             walkAligns++;
             walkAlignYields = 0;
             trapWalk = true; // TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
             TrapWalk.beginAlign(client, player, nodeAt, hx, hz,
                     "Walk onto #" + (route.indexOf(node) + 1) + " in " + frame.roomName(), true);
-            LOGGER.info("[AutoRoutes] walk reached node #{} {} off its point - aligning onto it before it fires",
+            LOGGER.info("[AutoRoutes] walk reached node #{} {} off its point at speed {} - aligning onto it before it fires",
                     route.indexOf(node) + 1, String.format(Locale.US, "%.3f",
-                            Math.hypot(nodeAt.x - player.getX(), nodeAt.z - player.getZ())));
+                            Math.hypot(nodeAt.x - player.getX(), nodeAt.z - player.getZ())),
+                    String.format(Locale.US, "%.3f", v.horizontalDistance()));
         }
         if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
             // His attack goes out this tick, judged by the looks it reports: the body faces his view for it and no key is
@@ -2570,7 +2562,8 @@ public final class RouteExecutor {
         }
         RouteNode node = ordered.get(nextNode);
         Vec3 to = RouteCoords.toReal(frame, node.relativePos());
-        com.killer560.hub.autotrap.TrapPrePlans.WayOut out = bundledWayOut(route, ordered, frame, node, player);
+        com.killer560.hub.autotrap.TrapPrePlans.WayOut out = bundledWayOut(route, ordered, frame, node,
+                com.killer560.hub.autotrap.TrapPrePlans.speedOf(player));
         if (out != null) {
             to = new Vec3(out.walk().x(), to.y, out.walk().z()); // land where the walk out starts, not in the node's middle
         }
@@ -2898,8 +2891,6 @@ public final class RouteExecutor {
     /** Ticks a path-less route has stood with no node firing, and whether that gap was said. */
     private static int idleTicks;
     private static boolean idleSaid;
-    /** Whether this run already logged that a trap route goes on past the map's room edge (trapExitPending). */
-    private static boolean trapExitSaid;
     /** A path-less route idle this long (he stands in no next node's ring) says where the next node is, once. */
     private static final int IDLE_SAY_TICKS = 60;
     /** An await waiting this long says what it has counted, once (a WARN: the route has gone nowhere for 10 s). */
@@ -3200,11 +3191,25 @@ public final class RouteExecutor {
                 finishAction(); // a legacy AWAIT's wait already ran in tickAwait
             }
             case WALK -> {
+                if (trapWalk) {
+                    tickTrapWalk(client, player, node);
+                    return;
+                }
                 // The one node that ends a held etherwarp sneak (killer560: "It should only uncrouch if it hits a
                 // walk node"). Cleared before the player's tick, so this tick's input packet carries shift up.
                 boolean wasSneaking = forceSneak;
                 forceSneak = false;
                 wantSneak = false;
+                if (walksOut(player, node)) {
+                    // Round the doorway's corner instead of along the nodes' lines, one of which swings wide past it.
+                    trapWalk = true;
+                    trapExit = false;
+                    walkOutByDoor(client, player, "Walk #" + (route.indexOf(node) + 1) + " in " + frame.roomName());
+                    step = Step.DO;
+                    stepTicks = 0;
+                    tickTrapWalk(client, player, node);
+                    return;
+                }
                 // A recorded route's walking is the path's job, so there a walk node is just a marker. On a
                 // path-less (/ar add) route it is the sprint.
                 if (route.path().isEmpty()) {
@@ -3990,59 +3995,81 @@ public final class RouteExecutor {
                 trapWalk = true;
                 forceSneak = false;
                 wantSneak = false;
-                Vec3 to = RouteCoords.toReal(frame, dest.relativePos());
-                // Arrive with the feet well inside the second node's ring, so the walk step finds him in it and fires it.
-                // (A trap room's boxed node arrives inside its W x L box's narrower side; a ring node is the same as before.)
-                int destRot = frame == null ? 0 : frame.rotation();
-                double half = Math.min(dest.halfRealX(destRot), dest.halfRealZ(destRot)) * 0.8;
-                trapExit = leadsOutOnly(dest);
-                if (trapExit) {
-                    // The walk node after an exit pair runs on from wherever he is, so its plan ends in a gate wide only
-                    // ALONG the exit walk's heading: sideways it must stay in the doorway line.
-                    double yaw = Math.toRadians(RouteCoords.toRealYaw(frame, ordered.get(exitWalkAt(dest)).yaw));
-                    boolean alongX = Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw));
-                    exitHx = alongX ? Math.max(half, EXIT_GATE_HALF) : half;
-                    exitHz = alongX ? half : Math.max(half, EXIT_GATE_HALF);
-                }
-                // A second node past the room's edge is the way out (New Trap's pit exit): crossed in its W x L box at speed.
-                boolean wayOut = com.killer560.hub.autotrap.TrapPrePlans.isWayOut(dest);
                 final Route walkRoute = route;
                 final RouteCoords.Frame walkFrame = frame;
-                final double walkShift = RouteCoords.realY(0);
+                final List<RouteNode> order = ordered;
+                final boolean leads = leadsOutOnly(dest);
+                // A second node past the room's edge is the way out too (New Trap's pit exit).
+                final boolean wayOut = com.killer560.hub.autotrap.TrapPrePlans.isWayOut(dest);
                 String what = "Path #" + (route.indexOf(node) + 1) + " -> #" + (route.indexOf(dest) + 1) + " in "
                         + frame.roomName();
-                bundledExit = trapExit ? bundledWayOut(route, ordered, frame, node, player) : null;
-                if (bundledExit != null) {
-                    LOGGER.info("[AutoRoutes] {}: pre-planned walk out of the room, past its second node ({} ticks) - no search",
-                            what, bundledExit.walk().steps().size());
-                    TrapWalk.begin(client, player, bundledExit.to(), bundledExit.halfX(), bundledExit.halfZ(), what,
-                            bundledExit.walk(), null, null, true, bundledExit.crossings());
+                int speed = com.killer560.hub.autotrap.TrapPrePlans.speedOf(player);
+                com.killer560.hub.autotrap.TrapPrePlans.WayOut past = leads ? bundledWayOut(route, order, frame, node, speed) : null;
+                // Auto Trap ends the route once he is out: the walk ends on the first tick the server has him there. A pair that
+                // climbs out of the pit onto a tile round the corner from the door keeps its own walk; the walk node after it goes on.
+                Door door = com.killer560.hub.autotrap.AutoTrap.isEnabled()
+                        && (wayOut || past != null || leads && !dest.awaitEnabled
+                        && (levelWithDoor(node) || Math.abs(dest.x - TRAP_DOOR.x) <= 1)) ? trapDoor(frame) : null;
+                boolean through = wayOut || past != null || door != null;
+                trapExit = leads;
+                ranPast = leads && through;
+                if (door != null && past == null && !wayOut && levelWithDoor(node)) {
+                    // The pair's own walk goes onto its second node, a way round.
+                    walkOutByDoor(client, player, what);
                     step = Step.DO;
                     stepTicks = 0;
                     tickTrapWalk(client, player, node);
                     return;
                 }
-                // A bundled pair has a walk for every speed 100..700, planned offline - no search.
-                int speed = com.killer560.hub.autotrap.TrapPrePlans.speedOf(player);
-                TrapWalk.SavedWalk pre = com.killer560.hub.autotrap.TrapPrePlans.walk(frame, node, dest, speed);
+                // The pair's bundled walk, planned offline for every speed 100..700 - no search.
+                java.util.function.IntFunction<TrapWalk.SavedWalk> walks = v -> {
+                    com.killer560.hub.autotrap.TrapPrePlans.WayOut w = leads ? bundledWayOut(walkRoute, order, walkFrame, node, v) : null;
+                    TrapWalk.SavedWalk b = w != null ? w.walk() : com.killer560.hub.autotrap.TrapPrePlans.walk(walkFrame, node, dest, v);
+                    return b == null && wayOut ? com.killer560.hub.autotrap.TrapPrePlans.leaving(walkFrame, v) : b;
+                };
+                TrapWalk.SavedWalk pre = walks.apply(speed);
                 if (pre != null) {
-                    LOGGER.info("[AutoRoutes] {}: pre-planned walk for speed {} ({} ticks) - no search", what, speed,
-                            pre.steps().size());
+                    LOGGER.info("[AutoRoutes] {}: {} for speed {} ({} ticks) - no search", what, past == null ? "pre-planned walk"
+                            : "pre-planned walk out of the room, past its second node,", speed, pre.steps().size());
                 }
                 // A saved walk that still fits the pair is never replaced by a fresh plan from wherever he stood.
-                TrapWalk.SavedWalk saved = pre != null ? pre : wayOut ? null : savedWalk(frame, node, dest);
-                TrapWalk.begin(client, player, to, wayOut ? dest.halfRealX(destRot) : trapExit ? exitHx : half,
-                        wayOut ? dest.halfRealZ(destRot) : trapExit ? exitHz : half, what, saved,
-                        saved != null || wayOut ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w),
-                        pre != null ? null : w -> { // a bundled walk is never replaced: no refit search
-                            if (walkRoute.nodes().contains(node) && walkRoute.nodes().contains(dest)) {
-                                // The search can end after he left this world: keep the height of the world it was planned in.
-                                saveWalk(walkRoute, walkFrame, node, dest, new TrapWalk.SavedWalk(w.x(),
-                                        w.y() - walkShift + RouteCoords.realY(0), w.z(), w.vx(), w.vy(), w.vz(),
-                                        w.onGround(), w.speed(), w.steps()));
-                            }
-                        }, wayOut, com.killer560.hub.autotrap.TrapPrePlans.crossingsReal(frame, dest));
-                if (trapExit) {
+                TrapWalk.SavedWalk saved = pre != null || wayOut ? pre : savedWalk(frame, node, dest);
+                Vec3 to = RouteCoords.toReal(frame, dest.relativePos());
+                // Arrive with the feet well inside the second node's ring, so the walk step finds him in it and fires it.
+                // (A trap room's boxed node arrives inside its W x L box's narrower side; a ring node is the same as before.)
+                int destRot = frame.rotation();
+                double half = Math.min(dest.halfRealX(destRot), dest.halfRealZ(destRot)) * 0.8;
+                double hx = half;
+                double hz = half;
+                double[][] via = com.killer560.hub.autotrap.TrapPrePlans.crossingsReal(frame, dest);
+                if (door != null) {
+                    to = door.at().add(0, 0.5, 0); // half a block up: a jump's top is still in the gate
+                    hx = door.halfX();
+                    hz = door.halfZ();
+                    via = com.killer560.hub.autotrap.TrapPrePlans.crossingsReal(frame, TRAP_DOOR.x, TRAP_DOOR.y, TRAP_DOOR.z);
+                } else if (past != null) {
+                    to = past.to();
+                    hx = past.halfX();
+                    hz = past.halfZ();
+                    via = past.crossings();
+                } else if (wayOut) {
+                    hx = dest.halfRealX(destRot);
+                    hz = dest.halfRealZ(destRot);
+                } else if (leads) {
+                    // The walk node after an exit pair runs on from wherever he is, so its plan ends in a gate wide only
+                    // ALONG the exit walk's heading: sideways it must stay in the doorway line.
+                    double yaw = Math.toRadians(RouteCoords.toRealYaw(frame, order.get(exitWalkAt(dest)).yaw));
+                    if (Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw))) {
+                        hx = Math.max(half, EXIT_GATE_HALF);
+                        hz = Math.min(half, EXIT_GATE_SIDE);
+                    } else {
+                        hz = Math.max(half, EXIT_GATE_HALF);
+                        hx = Math.min(half, EXIT_GATE_SIDE);
+                    }
+                }
+                TrapWalk.begin(client, player, to, hx, hz, what, saved,
+                        saved != null || through ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w), walks, through, via);
+                if (leads && !through) {
                     TrapWalk.runOut();
                 }
                 step = Step.DO;
@@ -4237,7 +4264,8 @@ public final class RouteExecutor {
             RouteNode dest = r.pathDestination(n);
             if (dest == null || com.killer560.hub.autotrap.TrapPrePlans.isWayOut(dest)
                     || com.killer560.hub.autotrap.TrapPrePlans.covers(f.roomName(), n, dest,
-                    com.killer560.hub.autotrap.TrapPrePlans.speedOf(player)) || bundledWayOut(r, r.nodes(), f, n, player) != null
+                    com.killer560.hub.autotrap.TrapPrePlans.speedOf(player)) || bundledWayOut(r, r.nodes(), f, n,
+                    com.killer560.hub.autotrap.TrapPrePlans.speedOf(player)) != null
                     || hasWalk(n, dest) && !walkShort(player, f, n, dest)) {
                 continue; // a way out crosses at speed (planned live); a bundled pair has its walk for this speed
             }
@@ -4300,8 +4328,57 @@ public final class RouteExecutor {
     private static boolean trapExit;
     /** Half the side of the gate a trap exit pair's walk ends in (blocks around the second node's point). */
     private static final double EXIT_GATE_HALF = 1.5;
+    /** Its half size across the walk: a plan that ends wider coasts out of the doorway line, and TrapWalk aligns him first. */
+    private static final double EXIT_GATE_SIDE = 0.15;
 
-    private static double exitHx, exitHz;
+    /** The door of both trap rooms: the middle of their own north wall, room-relative, a step outside. */
+    static final Vec3 TRAP_DOOR = new Vec3(15.5, 69, -4);
+    /** Half the gate in {@link #trapDoor}: along the way out (a tick's whole travel counts), and across the 3-wide doorway. */
+    private static final double DOOR_DEEP = 0.499;
+    private static final double DOOR_WIDE = 1.2;
+
+    /** Where a walk out of a trap room ends (feet, real coordinates), crossed at speed. */
+    private record Door(Vec3 at, double halfX, double halfZ) {
+    }
+
+    /** The first spot outside trap room {@code f} where the server takes abilities again: just past its own edge of the room, in the doorway. */
+    private static Door trapDoor(RouteCoords.Frame f) {
+        Vec3 mid = RouteCoords.toReal(f, TRAP_DOOR.x, TRAP_DOOR.y, 15.5);
+        Vec3 out = RouteCoords.toReal(f, TRAP_DOOR.x, TRAP_DOOR.y, TRAP_DOOR.z);
+        boolean x = Math.abs(out.x - mid.x) > Math.abs(out.z - mid.z);
+        boolean high = x ? out.x > mid.x : out.z > mid.z;
+        double at = com.killer560.hub.livemap.DungeonLayout.serverEdge(x ? mid.x : mid.z, x, high)
+                + (high ? 1 : -1) * (DOOR_DEEP + 0.002);
+        return x ? new Door(new Vec3(at, mid.y, mid.z), DOOR_DEEP, DOOR_WIDE)
+                : new Door(new Vec3(mid.x, mid.y, at), DOOR_WIDE, DOOR_DEEP);
+    }
+
+    /** On the doorway's floor: open ground between the two, where New Trap's exit climbs out of the pit first. */
+    private static boolean levelWithDoor(RouteNode node) {
+        return Math.abs(node.y - TRAP_DOOR.y) < 0.5;
+    }
+
+    /** {@code node} and the walk nodes right after it only run him out of the trap room he is in: the last one's line goes through the doorway. */
+    private static boolean walksOut(LocalPlayer player, RouteNode node) {
+        if (!com.killer560.hub.autotrap.AutoTrap.isEnabled() || !route.path().isEmpty() || !inTrapRoom() || !levelWithDoor(node)
+                || !com.killer560.hub.livemap.DungeonLayout.inServerRoom(player.getX(), player.getZ())) {
+            return false;
+        }
+        int at = ordered.indexOf(node);
+        while (at + 1 < ordered.size() && ordered.get(at + 1).type == RouteNode.Type.WALK && !ordered.get(at + 1).awaitEnabled) {
+            at++;
+        }
+        RouteNode last = ordered.get(at);
+        double yaw = Math.toRadians(last.yaw);
+        return Math.cos(yaw) < -0.1 && Math.abs(last.x + last.z * Math.tan(yaw) - TRAP_DOOR.x) < 1.5;
+    }
+
+    /** Walks out of the trap room by its door from where he stands, ending on the first tick the server has him outside. */
+    private static void walkOutByDoor(Minecraft client, LocalPlayer player, String what) {
+        Door door = trapDoor(frame);
+        TrapWalk.begin(client, player, door.at().add(0, 0.5, 0), door.halfX(), door.halfZ(), what, null, null, null, true,
+                com.killer560.hub.autotrap.TrapPrePlans.crossingsReal(frame, TRAP_DOOR.x, TRAP_DOOR.y, TRAP_DOOR.z));
+    }
 
     /** Index of the first walk node after a trap exit pair's second node (the one that runs him out). */
     private static int exitWalkAt(RouteNode dest) {
@@ -4329,8 +4406,8 @@ public final class RouteExecutor {
         return true;
     }
 
-    /** The running trap exit pair leaves by this bundled walk, past its own second node; null = it walks onto that node. */
-    private static com.killer560.hub.autotrap.TrapPrePlans.WayOut bundledExit;
+    /** The running trap exit pair's walk leaves past its own second node, not onto it. */
+    private static boolean ranPast;
 
     /**
      * The bundled walk that runs him out of the room from {@code node}, for an exit pair of a route of its own: its second
@@ -4338,13 +4415,11 @@ public final class RouteExecutor {
      * second or walk node with an await keeps its stop.
      */
     private static com.killer560.hub.autotrap.TrapPrePlans.WayOut bundledWayOut(Route r, List<RouteNode> order,
-                                                                                RouteCoords.Frame f, RouteNode node,
-                                                                                LocalPlayer player) {
+                                                                                RouteCoords.Frame f, RouteNode node, int speed) {
         RouteNode dest = r.isPathSource(node) ? r.pathDestination(node) : null;
         RouteNode exit = dest == null || dest.awaitEnabled || !leadsOutOnly(r, order, dest) ? null
                 : order.get(order.indexOf(dest) + 1);
-        return exit == null || exit.awaitEnabled ? null : com.killer560.hub.autotrap.TrapPrePlans.wayOut(f, node, exit,
-                com.killer560.hub.autotrap.TrapPrePlans.speedOf(player));
+        return exit == null || exit.awaitEnabled ? null : com.killer560.hub.autotrap.TrapPrePlans.wayOut(f, node, exit, speed);
     }
 
     private static void tickTrapWalk(Minecraft client, LocalPlayer player, RouteNode node) {
@@ -4371,7 +4446,7 @@ public final class RouteExecutor {
                     nextNode = at;
                     LOGGER.info("[AutoRoutes] trap exit: ran on out from #{} - firing #{} without an align",
                             route.indexOf(node) + 1, route.indexOf(ordered.get(at)) + 1);
-                    if (bundledExit != null) {
+                    if (ranPast) {
                         // He is past the second node: as part of the walk node's stack its arrival would stop the route.
                         firedInRun.add(dest);
                         stackQueue.clear();
@@ -4383,6 +4458,14 @@ public final class RouteExecutor {
                     beginStack(ordered.get(at));
                     return;
                 }
+            }
+            if (running && node.type == RouteNode.Type.WALK) {
+                // Out of the room: straight on until the route ends.
+                walkHoldYaw = RouteCoords.toRealYaw(frame, 180);
+                walkHoldLastPos = null;
+                walkHoldStallTicks = 0;
+                walkHoldBody = true;
+                return;
             }
             if (running && route.path().isEmpty()) {
                 // The arrival fires the node he walked into, as a flown pair's landing re-fire does (nodeLandedIn).
