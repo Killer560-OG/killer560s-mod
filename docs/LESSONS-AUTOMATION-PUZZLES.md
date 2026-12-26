@@ -538,6 +538,28 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   death sound vs tag removal, `pa1130-bowcd.py` bow shots that fired). A slow puzzle is only a loss when nothing else
   useful runs meanwhile (killer560 2026-11-30: Quiz's timer filled with clearing is free).
 - **Hypixel blocks teleports in Teleport Maze** (killer560 2026-11-30: "you cannot tp in teleport maze"), so pads are always walked: a maze saving has to come from walking (tighter paths, sprinting, no stops between pads), never an etherwarp.
+- **Teleport Maze's pads fire on the server's own clock** (400 pad hops in his recorder logs, 2026-12-23): every 250 ms counted
+  from the last teleport, if his feet block is the pad's block then (y 69.x; not on the 70.0-high block behind the end pad), also
+  for somebody standing still in it, never for somebody beside it. So a hop takes 10 or 15 ticks and walking faster only counts
+  when it reaches an earlier check: that day 38 of 39 hops took 15, and at about 300% speed an adjacent pad comes to 10.
+- **Keys go down in a landing's own tick** (Auto Teleport Maze): a teleport leaves the client's `onGround` as it was, so that tick
+  still pushes off the ground, and the same key a tick later only gets the air's 0.026.
+- **GrimAC refuses a step up in the first position packet after any teleport** (`Collisions.disallowStepping`, `ticksComplete == 1`),
+  then sets him back and refuses the next one too, on and on while a key is held. Standing a tick with no key down does not spend it when
+  the teleport left him where his last position packet had him: vanilla sends no position at rest. So until one has gone out
+  (`RightClick.positionsSent`) `AutoTeleportMaze.afterServerMove` walks along the step instead of onto it. A relative teleport that keeps his speed right before a
+  step flags with any keys, with no mod too: a testkit correction is `tp @s @s`, not `tp @s ~ ~ ~`.
+- **A walk that turns back to its own look after a teleport kept that look from the server**: vanilla compares with the last look it
+  sent, not with the teleport's answer, so the same yaw as the tick before was not sent and GrimAC moved him by the answer's (Simulation
+  0.03-0.6, by the angle between the two). `RightClick.lookLostToTeleport` in `Ap3RotationSendMixin` sends it, for every automation.
+- **Teleport Maze's last cell** (25 ticks on Hypixel, 10 at best): the chest is clicked the tick after the landing (the maze's own
+  teleport, so `ActionGate.expectSelfTeleport` waives the settle, not the quiet landing tick), he waits right beside the end pad's
+  block (`AutoTeleportMaze.steer` holds the keys whose coast ends nearest that spot) and steps in when the chest has answered. The
+  pad sends him out for good, so before the answer no key may let him coast into its block.
+- **Braking onto a maze pad**: the start pad has open floor on three sides, so forward held at its middle ran over it and back from
+  about 400% speed on, off it at check after check until the walk timed out. `steer` rests him on it. Count the ticks a key's coast
+  spends on the block, not only where it rests: one push is 0.65 to 1.4 blocks there, and a rest 0.02 beside the block (or on a
+  block he had to leave) was the nearest one, for good. The pads between lie in corners, where the walls hold him on them.
 - **The 6-tick teleport settle after a room entry cannot be waived for puzzle clicks** (it held Tic Tac Toe 5-7 ticks
   after an Auto Clear warp on 2026-11-30). Waiving it for PUZZLE_WORLD lost clicks sent right after a teleport:
   1015-grim-puzzle-nowait flipped 4 of 5 levers (puzzle-audit-1130b, reverted). Any saving there needs a click that

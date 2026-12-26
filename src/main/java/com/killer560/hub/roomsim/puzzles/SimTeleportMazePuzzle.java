@@ -221,13 +221,16 @@ public final class SimTeleportMazePuzzle {
         // (12,69,13)), so the start pad at (15,69,12) must be indexed too, not only the 28 choice pads.
         indexPad(anchor.world(REAL_PADS[29]), ENTRY_CELL, 0);
         BlockPos[] pads = new BlockPos[REAL_PADS.length];
+        BlockPos[] spots = new BlockPos[REAL_PADS.length];
         BOUND_INDEX.clear();
         for (int i = 0; i < REAL_PADS.length; i++) {
-            pads[i] = anchor.world(REAL_PADS[i]).immutable();
+            int[] rel = REAL_PADS[i];
+            pads[i] = anchor.world(rel).immutable();
+            spots[i] = anchor.world(new int[]{rel[0] + inward(i, 0), rel[1], rel[2] + inward(i, 2)}).immutable();
             BOUND_INDEX.put(pads[i], i);
-            BOUND_INDEX.put(pads[i].above().immutable(), i);
         }
         boundPads = pads;
+        landings = spots;
         bindCentre(level, anchor);
         drawLinks();
         LOCKS.clear();
@@ -257,20 +260,33 @@ public final class SimTeleportMazePuzzle {
 
     /** World position of each of the 30 pads, indexed like {@link #REAL_PADS}. */
     private static volatile BlockPos[] boundPads = new BlockPos[0];
+    /** Where a teleport to that pad puts him: one block diagonally into the pad's room, on the slab. */
+    private static volatile BlockPos[] landings = new BlockPos[0];
     /** Pad id -> the pad it sends you to. The exit pad maps to {@link #END}. */
     private static volatile int[] link = new int[0];
     /** The one pad that leads to the end. */
     private static volatile int exitPad = -1;
-    /** Feet position -> pad id, at both heights a player can stand at on one (see {@link #PAD_INDEX}). */
+    /** Feet block -> pad id. Only the pad's own block fires it: not the higher block behind the end pad. */
     private static final Map<BlockPos, Integer> BOUND_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Hypixel looks at the pads every 250 ms, counted from his last teleport. */
+    private static final int PAD_CHECK_TICKS = 5;
     /**
-     * Per player in the bound maze (co-op): {pad he was just put on, inert until he has stepped off it;
-     * ticks before a pad can fire again - the server moves him a tick or two after the client asks}. Cleared with
-     * the maze, so it holds at most one entry per party member.
+     * Per player in the bound maze (co-op): {the pad that ignored him, inert until he has stepped off it; ticks since his last
+     * teleport}. Cleared with the maze, so it holds at most one entry per party member.
      */
     private static final Map<UUID, int[]> LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static int chamberOf(int pad) { return pad < END ? pad / PADS_PER_CELL : -1; }
+
+    /** The way (1 or -1) from a pad into its room along x ({@code axis} 0) or z (2). */
+    private static int inward(int pad, int axis) {
+        if (pad >= END) return pad == END ? 1 : -1;
+        int middle = 0;
+        for (int i = 0; i < PADS_PER_CELL; i++) {
+            middle += REAL_PADS[chamberOf(pad) * PADS_PER_CELL + i][axis];
+        }
+        return Integer.signum(middle - PADS_PER_CELL * REAL_PADS[pad][axis]);
+    }
 
     /**
      * Draws a fresh pairing: the start linked to one chamber pad, one exit pad to the center, every other pad linked two-way
@@ -315,7 +331,7 @@ public final class SimTeleportMazePuzzle {
                 }
                 return out;
             }
-            // From the landing he can walk to any OTHER pad of that chamber; the landing pad is inert until he steps off it.
+            // From the landing he can walk to any OTHER pad of that chamber; the one he landed beside leads back.
             int c = landed == START ? -1 : chamberOf(landed);
             List<Integer> next = new ArrayList<>();
             if (c < 0) {
@@ -354,8 +370,8 @@ public final class SimTeleportMazePuzzle {
     /** Database-relative interior of the center chamber (walls at x 11/19 and z 13/21), from its floor at 68 to four blocks of air. */
     private static final int[] CENTRE_REL_MIN = {12, 68, 14};
     private static final int[] CENTRE_REL_MAX = {18, 73, 20};
-    /** The reward chest, on the center chamber's floor three blocks in from the end pad; the capture holds none, so the sim places one. */
-    private static final int[] REWARD_CHEST_REL = {15, 69, 17};
+    /** The reward chest, on the raised block opposite the end pad; the capture holds none, so the sim places one. */
+    private static final int[] REWARD_CHEST_REL = {15, 70, 20};
 
     /** Feet block the center's pad sends him back to; null until bound. */
     private static volatile BlockPos returnSpot = null;
@@ -470,36 +486,28 @@ public final class SimTeleportMazePuzzle {
 
     private static void tickBound(Minecraft client, UUID who, BlockPos feet, float curYaw) {
         int[] lock = LOCKS.computeIfAbsent(who, k -> new int[]{-1, 0});
-        if (lock[1] > 0) {
-            lock[1]--;
-            return;
-        }
         Integer pad = BOUND_INDEX.get(feet);
         if (pad == null) {
-            lock[0] = -1;   // stepped off: the pad he landed on works again
-            return;
+            lock[0] = -1;   // stepped off: a pad that ignored him works again
         }
-        if (pad == lock[0] || link.length == 0) return;
+        if (++lock[1] % PAD_CHECK_TICKS != 0 || pad == null || pad == lock[0] || link.length == 0) return;
         if (pad == END) {
-            // The center's pad is the way out: landing on it from the exit pad locks it like any other landing, so it fires once he has stepped off and back on.
-            BlockPos back = returnSpot;
+            BlockPos back = returnSpot; // the center's pad is the way out
             if (endPadIgnore > 0) {
                 endPadIgnore--;
                 lock[0] = END;
                 return;
             }
             if (back != null) {
-                lock[0] = END;
-                lock[1] = 5;
+                lock[1] = 0;
                 teleport(client, who, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, curYaw);
             }
             return;
         }
         int dest = link[pad];
         if (dest < 0) return;
-        BlockPos to = boundPads[dest];
-        lock[0] = dest;
-        lock[1] = 5;
+        BlockPos to = landings[dest];
+        lock[1] = 0;
         if (dest == END && !complete) {
             complete = true;
             ModChat.send("Sim", ModChat.good("Teleport Maze crossed!"));
@@ -543,6 +551,7 @@ public final class SimTeleportMazePuzzle {
         centreMin = null;
         centreMax = null;
         boundPads = new BlockPos[0];
+        landings = new BlockPos[0];
         link = new int[0];
         exitPad = -1;
         BOUND_INDEX.clear();

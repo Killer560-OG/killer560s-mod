@@ -130,10 +130,9 @@ the auto runs the same there). The rooms themselves are in [SIM-PUZZLES.md](SIM-
 
 - Holds the free camera (`ViewFreeze`) every tick from the first maze teleport until it stops, from the view of the tick
   before (`rotateCamera`'s per-hop lease of 400 ms lapsed during walks of up to 3 s).
-- The center is walled from the start pad at z 13, so its Hypixel finish (walk to the start pad) cannot work in the sim;
-  there it steps off the end pad and back on. The start-pad walk also runs when he is in the maze before any teleport, on
-  the ground, no movement keys for 10 ticks, start pad within 24 blocks on foot - once per visit. 60 teleports without the
-  end stop it.
+- The finish is the same in the sim and on Hypixel: click the center's chest, step onto the end pad, walk out from where it
+  puts him. The start-pad walk also runs when he is in the maze before any teleport, on the ground, no movement keys for
+  10 ticks, start pad within 24 blocks on foot - once per visit. 60 teleports without the end stop it.
 - **The pick is `autopuzzles/MazeRoute`**: the exit pad when named and here; a way to its chamber over links seen this visit
   (breadth first); the exploring order; else a known way to the nearest chamber with an untried pad ("the diagonal
   again" is gone). `tools/mazecheck/route.sh` plays it offline: with a correct solver both picks reach the center every

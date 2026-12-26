@@ -102,10 +102,16 @@ public final class RightClick {
     }
 
 
+    private static int positionsSent;
+
+    /** Position packets sent, teleport answers not counted (only goes up). */
+    public static int positionsSent() { return positionsSent; }
+
     /** A movement packet is leaving: what the server will know of his position and look. */
     public static void onMove(LocalPlayer player, ServerboundMovePlayerPacket p) {
         checkLevel(player);
         if (p.hasPosition()) {
+            positionsSent++;
             sentX = p.getX(sentX);
             sentY = p.getY(sentY);
             sentZ = p.getZ(sentZ);
@@ -133,6 +139,7 @@ public final class RightClick {
         PlaceRotationGuard.onTeleportAnswered(sentYaw);
         sentPitch = player.getXRot();
         sentKnown = true;
+        lookAnswered = true;
         // Wither Impact moves him 10 blocks at most, and the server answers it before any later use.
         if (impactFrom != null) {
             if (ActionGate.currentTick() - impactTick <= 2L * eatenRetryTicks() && player.position().distanceTo(impactFrom) <= 11.0) {
@@ -141,6 +148,20 @@ public final class RightClick {
             }
             impactFrom = null;
         }
+    }
+
+    private static boolean lookAnswered;
+
+    /**
+     * From sendPosition: the look a teleport's answer gave the server, when vanilla would keep his from it; else null.
+     * Vanilla sends a look only when it differs from the last one it SENT, and an answer does not count as one: automation
+     * that turns back to exactly that look after a teleport would walk by one look while the server has another.
+     */
+    public static float[] lookLostToTeleport(LocalPlayer player, float lastYaw, float lastPitch) {
+        boolean answered = lookAnswered;
+        lookAnswered = false;
+        return answered && sentKnown && player.getYRot() == lastYaw && player.getXRot() == lastPitch
+                && (lastYaw != sentYaw || lastPitch != sentPitch) ? new float[]{sentYaw, sentPitch} : null;
     }
 
     /** The feet and tick of a Wither Impact still unanswered, and where the last one's teleport put him. */

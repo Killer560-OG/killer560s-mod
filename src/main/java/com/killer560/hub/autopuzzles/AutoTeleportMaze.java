@@ -7,10 +7,13 @@ import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.ServerCorrections;
 import com.killer560.hub.util.ViewFreeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -21,12 +24,13 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Teleport Maze: once the first maze teleport has happened (you step on the start pad yourself), one tick after
- * every teleport it picks the next pad ({@link MazeRoute}), turns the camera to it and holds forward until the next
+ * Auto Teleport Maze: once the first maze teleport has happened (you step on the start pad yourself), in the tick of
+ * every landing it picks the next pad ({@link MazeRoute}), turns the camera to it and holds forward until the next
  * teleport. Stops on a screen, at the end, when you leave the room, or after 3 s of walking without a teleport.
  * <p>
- * At the final correct pad ("end", relative 15,69,14) it walks to the center cell's chest, clicks it with its own
- * interact (not Secret Aura) until the server confirms, steps onto the end pad, then walks to the room's doorway-side
+ * At the final correct pad ("end", relative 15,69,14) it clicks the center cell's chest with its own interact (not
+ * Secret Aura) from the first spot in reach, waits beside the end pad until the server confirms, steps onto the pad and
+ * stands there until sent out, then walks to the room's doorway-side
  * spot ({@link AutoClearUtils#roomOverride}) so an etherwarp works again. No etherwarp or pathing: the maze's start
  * and end pads share a platform. See {@link #tickFinish}.
  */
@@ -40,11 +44,14 @@ final class AutoTeleportMaze {
     private static final int PAD_RETRY_AFTER = 30;
     /** The measured block reach, squared - was 36.0 (6.0 blocks) measured to the center. */
     private static final double AURA_REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
+    /** A rest this far inside the reach: a coast only closes on its end. */
+    private static final double REST_REACH_SQ = Math.pow(Math.sqrt(AURA_REACH_SQ) - 0.01, 2);
     private static final double ARRIVE_SQ = 2.25; // 1.5 blocks - "close enough", same feel own pad hops
     // Same fixed relative layout TeleportMazeSolverFeature's own PADS array carries ("end"/"start", the two pads
     // outside every cell) - copied, not re-derived, so this can never disagree with what that solver detected.
     private static final int[] END_PAD_RELATIVE = {15, 69, 14};
     private static final int[] START_PAD_RELATIVE = {15, 69, 12};
+    private static final int[] START_SIDE_RELATIVE = {15, 69, 11};
 
     private static final AutoGuard GUARD = new AutoGuard("Auto Teleport Maze", "Teleport Maze Solver");
 
@@ -52,7 +59,6 @@ final class AutoTeleportMaze {
     /** Teleports this visit; past {@link #MAX_HOPS} the auto gives up (re-taking diagonals must end somewhere). */
     private static int hops = 0;
     private static final int MAX_HOPS = 60;
-    private static int pendingTicks = -1;
     private static boolean walking = false;
     private static long walkStartMs = 0L;
     private static long walkTimeoutMs = WALK_TIMEOUT_MS;
@@ -86,8 +92,6 @@ final class AutoTeleportMaze {
     /** Between clicks at the chest while its answer has not come; and how many are sent at most. */
     private static final long CHEST_RECLICK_MS = 500L;
     private static final int MAX_CHEST_CLICKS = 4;
-    /** Horizontal distance (squared) inside which the walk stops pushing into the chest and only waits. */
-    private static final double CHEST_STOP_SQ = 1.69;
     /** The chest in the center cell, once found. */
     private static BlockPos finishChest = null;
     /** {@code ChestWindows.count} when the final step began: a chest window after it is this chest's answer. */
@@ -97,6 +101,23 @@ final class AutoTeleportMaze {
     /** Closes the window our own chest click opened, also with Auto Close Chest off (mazechest-1202). */
     private static final com.killer560.hub.util.ChestWindows.OwnClick OWN_CLICK = new com.killer560.hub.util.ChestWindows.OwnClick();
     private static boolean chestMissingLogged = false;
+    /** His feet have left the end pad's block since he came to the last cell: a pad he landed on does nothing until then. */
+    private static boolean offEndPad = false;
+    /** Where on the end pad he stands, from its middle into the cell: the block behind the pad is higher, and on it no pad fires. */
+    private static final double PAD_STAND = 0.15;
+    /** Further behind the middle than this his box is over that higher block, and he steps up out of the pad's. */
+    private static final double PAD_BEHIND = 0.18;
+    /** The same for a pad he has to leave first. */
+    private static final double PAD_LEAVE = 0.8;
+    /** While the chest has not answered no key may let him coast this near the end pad's block. */
+    private static final double PAD_MARGIN = 0.04;
+    private static final int[] KEY_WAYS = {0, 1, -1};
+    /** Where each tick of a coast has him, as a share of it: block friction leaves 0.546 of his speed every tick. */
+    private static final double[] COAST = {0.0, 0.454, 0.702, 0.837, 1.0};
+    /** This near the start pad (blocks, squared) the walk brakes onto it. */
+    private static final double BRAKE_SQ = 16.0;
+    /** The block before the start pad, on the side he comes from. */
+    private static BlockPos startSide = null;
 
     /**
      * Whether the auto is running, and so holding the free camera ({@link ViewFreeze} through {@link FreeCam}): held every
@@ -116,6 +137,17 @@ final class AutoTeleportMaze {
      *  pad's teleport out. */
     private static long finishStageLag = 0L;
     private static long walkLag = 0L;
+
+    /** {@code ServerCorrections.packetCount} and the solver's teleport count as of the last tick, and the position packets sent by the server's last move. */
+    private static int serverMoves = 0;
+    private static int movesSeq = 0;
+    private static int sentAtServerMove = -1;
+    /** Last tick's keys were {@link #afterServerMove}'s, not the walk's. */
+    private static boolean steppedAside = false;
+    /** Less than this (blocks, squared) in a tick is not sent as a move. */
+    private static final double MOVED_SQ = 1.0E-4;
+    /** A longer jump in the last cell or after it is the end pad sending him out, not a correction. */
+    private static final double CORRECTION_MAX = 1.5;
 
     // Logging only: tick stamps for elapsed-tick values, and the last reason a held state was logged.
     private static long walkStartTick = 0L;
@@ -180,10 +212,8 @@ final class AutoTeleportMaze {
     private static void takeOver(Minecraft client) {
         LOGGER.info("[AutoPuzzles] TeleportMaze: he took over with his own movement key - walk stopped (startWalking={}"
                 + " walking={} finishStage={}) tick={}", startWalking, walking, finishStage, nowTick());
-        client.options.keyDown.setDown(false);
-        client.options.keyJump.setDown(false);
         stop(client);
-        pendingTicks = -1;
+        net.minecraft.client.KeyMapping.setAll(); // the keys he really holds stay down
         if (finishStage != FinishStage.NONE) {
             entranceTried = true;
             finishStage = FinishStage.DONE;
@@ -204,6 +234,81 @@ final class AutoTeleportMaze {
     }
 
     static void tick(Minecraft client, String roomName) {
+        boolean wasWalking = walking;
+        FinishStage was = finishStage;
+        if (steppedAside) {
+            steppedAside = false;
+            hold(client, 0, 0); // the walk itself only ever presses forward
+        }
+        play(client, roomName);
+        afterServerMove(client, wasWalking, was);
+    }
+
+    /**
+     * A correction is reported and the walk goes on from where the server put him. GrimAC refuses a step up in the first
+     * position packet after any teleport, however many ticks later that goes out (at rest none does), and sets him back for it
+     * again and again: until one has gone, keys that would step up give way to the nearest ones that move him without a step.
+     */
+    private static void afterServerMove(Minecraft client, boolean wasWalking, FinishStage was) {
+        int seq = TeleportMazeSolverFeature.getTeleportSeq();
+        int sent = com.killer560.hub.util.RightClick.positionsSent();
+        if (serverMoves != ServerCorrections.packetCount()) {
+            serverMoves = ServerCorrections.packetCount();
+            sentAtServerMove = sent;
+            double moved = ServerCorrections.lastMoveDistance();
+            // A pad's own teleport counts a landing, and the end pad's jump is longer than any correction.
+            if (wasWalking && seq == movesSeq && moved >= ServerCorrections.MIN_MOVE_BLOCKS
+                    && (was == FinishStage.NONE || moved <= CORRECTION_MAX)) {
+                ServerCorrections.report("Auto Teleport Maze", "- carrying on from here", moved);
+            }
+        }
+        movesSeq = seq;
+        LocalPlayer player = client.player;
+        if (!walking || player == null || sent != sentAtServerMove) {
+            return;
+        }
+        int nowAhead = way(client.options.keyUp, client.options.keyDown);
+        int nowLeft = way(client.options.keyLeft, client.options.keyRight);
+        if (clearMove(client, player, nowAhead, nowLeft) != null) {
+            return;
+        }
+        Vec3 toward = push(player, nowAhead, nowLeft);
+        double best = -Double.MAX_VALUE;
+        int bestAhead = 0;
+        int bestLeft = 0;
+        for (int ahead : KEY_WAYS) {
+            for (int left : KEY_WAYS) {
+                Vec3 move = ahead == 0 && left == 0 ? null : clearMove(client, player, ahead, left);
+                if (move != null && move.horizontalDistanceSqr() > MOVED_SQ && move.dot(toward) > best + 1.0E-9) {
+                    best = move.dot(toward);
+                    bestAhead = ahead;
+                    bestLeft = left;
+                }
+            }
+        }
+        hold(client, bestAhead, bestLeft);
+        steppedAside = true;
+    }
+
+    /** Where these keys move him this tick along the floor; null when he would step up onto something. */
+    private static Vec3 clearMove(Minecraft client, LocalPlayer player, int ahead, int left) {
+        Vec3 speed = player.getDeltaMovement();
+        Vec3 move = push(player, ahead, left).add(speed.x, 0.0, speed.z);
+        net.minecraft.world.phys.AABB box = player.getBoundingBox();
+        Vec3 flat = Entity.collideBoundingBox(player, move, box, client.level, List.of());
+        if (flat.equals(move)) {
+            return flat;
+        }
+        Vec3 raised = Entity.collideBoundingBox(player, move, box.move(0.0, player.maxUpStep(), 0.0),
+                client.level, List.of());
+        return raised.horizontalDistanceSqr() > flat.horizontalDistanceSqr() + 1.0E-9 ? null : flat;
+    }
+
+    private static int way(net.minecraft.client.KeyMapping plus, net.minecraft.client.KeyMapping minus) {
+        return (plus.isDown() ? 1 : 0) - (minus.isDown() ? 1 : 0);
+    }
+
+    private static void play(Minecraft client, String roomName) {
         AutoPuzzlesConfig cfg = AutoPuzzlesConfig.getInstance();
         // A live view of the solver's set; only taken when something below can read it.
         Set<BlockPos> visited = GUARD.observing() || startWalking || cfg.isAutoTeleportMazeEnabled()
@@ -284,7 +389,7 @@ final class AutoTeleportMaze {
         if (!ready || visited.isEmpty()) {
             if (!ready) {
                 logChange("notReady", "solver not ready (solver off or its data predates this world) - not moving");
-            } else if (walking || pendingTicks > 0) {
+            } else if (walking) {
                 logHeld("noVisited", "the solver's visited set emptied while walking - stopped");
             }
             stop(client);
@@ -293,29 +398,26 @@ final class AutoTeleportMaze {
             return;
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-            if (walking || pendingTicks > 0) {
-                LOGGER.info("[AutoPuzzles] TeleportMaze: a screen opened ({}) - walk stopped, pending hop dropped:"
-                                + " walking={} pendingTicks={} elapsedTicks={}", McCompat.screen(client).getClass().getSimpleName(),
-                        walking, pendingTicks, nowTick() - walkStartTick);
+            if (walking) {
+                LOGGER.info("[AutoPuzzles] TeleportMaze: a screen opened ({}) - walk stopped: elapsedTicks={}",
+                        McCompat.screen(client).getClass().getSimpleName(), nowTick() - walkStartTick);
             }
             stop(client);
-            pendingTicks = -1;
             disengage();
             rememberView(client);
             return;
         }
         lastHeldKey = null;
+        LocalPlayer player = client.player;
         int seq = TeleportMazeSolverFeature.getTeleportSeq();
         if (seq != lastSeq) {
-            if (client.player != null) {
-                Vec3 landed = client.player.position();
-                LOGGER.info("[AutoPuzzles] TeleportMaze: teleport landed: seq={} (was {}) hop={} at {} nearestPad={}"
-                                + " target={} wasWalking={} elapsedTicks={}", seq, lastSeq, hops + 1,
-                        String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", landed.x, landed.y, landed.z),
-                        AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(landed)),
-                        walkTarget == null ? "none" : AutoPuzzleUtil.fmt(walkTarget), walking,
-                        nowTick() - walkStartTick);
-            }
+            Vec3 landed = player.position();
+            LOGGER.info("[AutoPuzzles] TeleportMaze: teleport landed: seq={} (was {}) hop={} at {} nearestPad={}"
+                            + " target={} wasWalking={} elapsedTicks={}", seq, lastSeq, hops + 1,
+                    String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", landed.x, landed.y, landed.z),
+                    AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(landed)),
+                    walkTarget == null ? "none" : AutoPuzzleUtil.fmt(walkTarget), walking,
+                    nowTick() - walkStartTick);
             lastSeq = seq;
             if (++hops > MAX_HOPS) {
                 LOGGER.info("[AutoPuzzles] TeleportMaze: {} teleports without reaching the end - stopped: visited={}"
@@ -325,45 +427,41 @@ final class AutoTeleportMaze {
                 giveUp(client, client.player);
                 return;
             }
-            LOGGER.info("[AutoPuzzles] TeleportMaze: next pad picked in 1 tick (hop {}) tick={}", hops, nowTick());
             stop(client);
-            pendingTicks = 1; // Scheduler.scheduleTask { nextMove = true }
             engage(client);
-            return;
-        }
-        LocalPlayer player = client.player;
-        if (pendingTicks > 0 && --pendingTicks == 0) {
-            pendingTicks = -1;
+            // The walk on starts in the landing tick: a teleport leaves him on the ground for one more tick, so a key down now
+            // gives a full push, and the same key a tick later only the air's.
             BlockPos target = getPad(player.position());
             if (target != null) {
                 startWalk(client, player, target, "pad " + AutoPuzzleUtil.fmt(target) + " (" + padReason + ", hop "
                         + hops + ")");
+            } else if (isAtEndPad(player.position())) {
+                LOGGER.info("[AutoPuzzles] TeleportMaze: final step reached - at the end pad {} after {} hop(s) tick={}",
+                        AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(player.position())), hops, nowTick());
+                finishStage = FinishStage.CHEST;
+                finishStageStartTick = nowTick();
+                finishStageStartMs = System.currentTimeMillis();
+                finishStageLag = com.killer560.hub.util.ServerLag.mark();
+                finishChest = null;
+                chestWindowMark = com.killer560.hub.util.ChestWindows.count();
+                lastChestClickMs = 0L;
+                chestClicks = 0;
+                chestMissingLogged = false;
+                offEndPad = false;
+                tickFinish(client);
+                // From the next tick on: the maze's own teleport is no leap that the click on the chest has to wait out.
+                com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD,
+                        com.killer560.hub.util.ActionGate.TELEPORT_SETTLE_TICKS);
             } else {
-                stop(client);
-                if (isAtEndPad(player.position())) {
-                    LOGGER.info("[AutoPuzzles] TeleportMaze: final step reached - on the end pad at {} after {} hop(s)"
-                                    + " tick={}", AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(player.position())),
-                            hops, nowTick());
-                    finishStage = FinishStage.CHEST;
-                    finishStageStartTick = nowTick();
-                    finishStageStartMs = System.currentTimeMillis();
-                    finishStageLag = com.killer560.hub.util.ServerLag.mark();
-                    finishChest = null;
-                    chestWindowMark = com.killer560.hub.util.ChestWindows.count();
-                    lastChestClickMs = 0L;
-                    chestClicks = 0;
-                    chestMissingLogged = false;
-                } else {
-                    LOGGER.info("[AutoPuzzles] TeleportMaze: no pad to walk to - stopped: at {} nearestPad={} hops={}"
-                                    + " knownPads={} visited={} exitCandidates={} best={} lastReason='{}' tick={}",
-                            AutoPuzzleUtil.fmt(player.blockPosition()),
-                            AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(player.position())), hops,
-                            TeleportMazeSolverFeature.getTpPads().size(), TeleportMazeSolverFeature.getVisited().size(),
-                            TeleportMazeSolverFeature.getCorrectPortals().size(),
-                            TeleportMazeSolverFeature.getBest() == null ? "none"
-                                    : AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.getBest()), padReason, nowTick());
-                    giveUp(client, player);
-                }
+                LOGGER.info("[AutoPuzzles] TeleportMaze: no pad to walk to - stopped: at {} nearestPad={} hops={}"
+                                + " knownPads={} visited={} exitCandidates={} best={} lastReason='{}' tick={}",
+                        AutoPuzzleUtil.fmt(player.blockPosition()),
+                        AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.nearestPad(player.position())), hops,
+                        TeleportMazeSolverFeature.getTpPads().size(), TeleportMazeSolverFeature.getVisited().size(),
+                        TeleportMazeSolverFeature.getCorrectPortals().size(),
+                        TeleportMazeSolverFeature.getBest() == null ? "none"
+                                : AutoPuzzleUtil.fmt(TeleportMazeSolverFeature.getBest()), padReason, nowTick());
+                giveUp(client, player);
             }
         } else if (walking) {
             tickWalk(client, player);
@@ -411,6 +509,12 @@ final class AutoTeleportMaze {
             } else {
                 giveUp(client, player);
             }
+            return;
+        }
+        if (startWalking && WALK.onLastLeg()
+                && player.position().distanceToSqr(Vec3.atBottomCenterOf(walkTarget)) < BRAKE_SQ) {
+            // Forward held at its middle runs over this pad and back, and its check can miss him every time: come to rest on it.
+            steer(client, player, walkTarget, startSide, true, false);
             return;
         }
         if (!walkStraight && WALK.tick(client)) {
@@ -476,6 +580,7 @@ final class AutoTeleportMaze {
                 GUARD.solverOn(TeleportMazeSolverConfig.getInstance().isEnabled());
                 return;
             }
+            startSide = roomBlock(START_SIDE_RELATIVE, cr);
             startWalking = true;
             startSeq = TeleportMazeSolverFeature.getTeleportSeq();
             engage(client);
@@ -562,6 +667,7 @@ final class AutoTeleportMaze {
             giveUp(client, player);
             return;
         }
+        startSide = PuzzleCoords.real(START_SIDE_RELATIVE[0], START_SIDE_RELATIVE[1], START_SIDE_RELATIVE[2], cr);
         startWalking = true;
         startSeq = TeleportMazeSolverFeature.getTeleportSeq();
         engage(client);
@@ -668,8 +774,8 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * The last cell: walk toward the chest (clicking it once in the center cell and in reach) until the server confirms,
-     * then to the only pad in that cell, the end pad, which sends him out, then walk out.
+     * The last cell: click the chest, wait for the server's answer beside the only pad in that cell, step onto that pad (the
+     * end pad), which sends him out, then walk out. A step starts in the tick the one before it ended.
      */
     private static void tickFinish(Minecraft client) {
         if (finishStage == FinishStage.CHEST) {
@@ -694,23 +800,23 @@ final class AutoTeleportMaze {
             return;
         }
         LocalPlayer player = client.player;
-        switch (finishStage) {
-            case CHEST -> tickChest(client, player);
-            case STEP_ON_END_PAD -> stepOnEndPad(client, player);
-            case WALK_OUT -> {
-                boolean done = walkFinishLeg(client, player, outside(DungeonModel.currentRoomClayAndRotation()),
-                        FinishStage.DONE, "the door");
-                if (done && leavingUndone) {
-                    finishStage = FinishStage.GAVE_UP;
-                    tellGaveUp();
-                } else if (done) {
-                    ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Teleport Maze: "), ModChat.good("done"),
-                            ModChat.text("."));
-                    mazeFinished = true;
-                    AutoPuzzleActivity.ended(ROOM); // walked out: the last step is over
-                }
-            }
-            default -> {
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        if (finishStage == FinishStage.CHEST) {
+            tickChest(client, player, cr);
+        }
+        if (finishStage == FinishStage.STEP_ON_END_PAD) {
+            stepOnEndPad(client, player, cr);
+        }
+        if (finishStage == FinishStage.WALK_OUT) {
+            boolean done = walkFinishLeg(client, player, outside(cr), FinishStage.DONE, "the door");
+            if (done && leavingUndone) {
+                finishStage = FinishStage.GAVE_UP;
+                tellGaveUp();
+            } else if (done) {
+                ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Teleport Maze: "), ModChat.good("done"),
+                        ModChat.text("."));
+                mazeFinished = true;
+                AutoPuzzleActivity.ended(ROOM); // walked out: the last step is over
             }
         }
     }
@@ -735,7 +841,7 @@ final class AutoTeleportMaze {
         return com.killer560.hub.util.ChestWindows.lidOpen(client.level, finishChest) ? "its lid opened" : null;
     }
 
-    /** The click is in: stop at the chest and start the walk to the only pad in the cell. */
+    /** The click is in: on to the only pad in the cell. */
     private static void chestConfirmed(Minecraft client, String how) {
         LOGGER.info("[AutoPuzzles] TeleportMaze: chest click confirmed - {} ({} click(s) of ours) chest={}"
                         + " elapsedTicks={} sinceLastClickMs={}", how, chestClicks, AutoPuzzleUtil.fmt(finishChest),
@@ -743,13 +849,7 @@ final class AutoTeleportMaze {
                 lastChestClickMs == 0L ? "none" : String.valueOf(System.currentTimeMillis() - lastChestClickMs));
         ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Teleport Maze: opened the "), ModChat.good("secret chest"),
                 ModChat.text("."));
-        forward(client, false);
-        walking = false;
-        int[] cr = DungeonModel.currentRoomClayAndRotation();
-        BlockPos pad = cr == null ? null
-                : PuzzleCoords.real(END_PAD_RELATIVE[0], END_PAD_RELATIVE[1], END_PAD_RELATIVE[2], cr);
-        LOGGER.info("[AutoPuzzles] TeleportMaze: walking to the only pad in the center cell, the end pad at {}",
-                pad == null ? "(room rotation not known)" : AutoPuzzleUtil.fmt(pad));
+        stop(client);
         finishStage = FinishStage.STEP_ON_END_PAD;
         finishLastPos = null;
         finishStageStartTick = nowTick();
@@ -765,10 +865,10 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * Walks toward the chest in the center cell, holding forward until beside it, and clicks it whenever he is in the cell
-     * and it is in reach, again every {@link #CHEST_RECLICK_MS}. Gives up, and says why, after {@link #CHEST_TIMEOUT_MS}.
+     * Clicks the chest in the center cell from the first spot in reach, again every {@link #CHEST_RECLICK_MS}, and waits for
+     * the answer beside the end pad ({@link #steer}). Gives up, and says why, after {@link #CHEST_TIMEOUT_MS}.
      */
-    private static void tickChest(Minecraft client, LocalPlayer player) {
+    private static void tickChest(Minecraft client, LocalPlayer player, int[] cr) {
         if (com.killer560.hub.util.ServerLag.serverMsSince(finishStageStartMs, finishStageLag) > CHEST_TIMEOUT_MS) {
             String why = finishChest == null ? "no chest was found in the center cell"
                     : chestClicks == 0 ? "the chest at " + AutoPuzzleUtil.fmt(finishChest) + " never came in reach"
@@ -783,7 +883,13 @@ final class AutoTeleportMaze {
             giveUp(client, player);
             return;
         }
-        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        if (cr != null && !inCentreCell(player, cr)) {
+            LOGGER.info("[AutoPuzzles] TeleportMaze: sent out before the chest answered {} click(s) - now at {}, walking out"
+                            + " elapsedTicks={}", chestClicks, AutoPuzzleUtil.fmt(player.blockPosition()),
+                    nowTick() - finishStageStartTick);
+            walkOut(client);
+            return;
+        }
         if (finishChest == null && cr != null) {
             List<BlockPos> chests = AutoPuzzleUtil.chestsInRoom(client.level, cr,
                     CENTRE_MIN_RELATIVE[0], CENTRE_MIN_RELATIVE[1], CENTRE_MIN_RELATIVE[2],
@@ -798,34 +904,28 @@ final class AutoTeleportMaze {
                     }
                 }
                 finishChest = nearest;
-                LOGGER.info("[AutoPuzzles] TeleportMaze: walking toward the chest at {} until a click is confirmed"
-                                + " ({} chest(s) in the center cell, nearest picked) from {} tick={}",
+                LOGGER.info("[AutoPuzzles] TeleportMaze: the chest is at {} ({} chest(s) in the center cell, nearest"
+                                + " picked), clicked from {} tick={}",
                         AutoPuzzleUtil.fmt(finishChest), chests.size(), AutoPuzzleUtil.fmt(player.blockPosition()),
                         nowTick());
             }
         }
-        if (finishChest == null) {
+        if (finishChest == null || cr == null) {
             if (!chestMissingLogged) {
                 chestMissingLogged = true;
                 LOGGER.info("[AutoPuzzles] TeleportMaze: no chest seen in the center cell yet - waiting ({}) tick={}",
                         cr == null ? "room rotation not known" : "scan found none or chunks not loaded", nowTick());
             }
-            forward(client, false);
-            walking = false;
+            stop(client);
             return;
         }
-        // Reach to the box, as everywhere else: the server's 4.5 is measured to it.
-        double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), finishChest);
+        double distSq = chestDistanceSq(player.getEyePosition());
         long now = System.currentTimeMillis();
         {
             // Logging only: why no click goes this tick (the gate's own refusal is logged by AutoPuzzleUtil).
-            String holdKey = cr == null ? "rotation" : !inCentreCell(player, cr) ? "outsideCell"
-                    : distSq > AURA_REACH_SQ ? "reach" : player.isShiftKeyDown() ? "sneaking"
+            String holdKey = distSq > AURA_REACH_SQ ? "reach" : player.isShiftKeyDown() ? "sneaking"
                     : chestClicks >= MAX_CHEST_CLICKS ? "clicksUsed" : null;
             String hold = holdKey == null ? null : switch (holdKey) {
-                case "rotation" -> "room rotation not known";
-                case "outsideCell" -> "not inside the center cell yet (rel "
-                        + AutoPuzzleUtil.fmt(PuzzleCoords.relative(player.blockPosition(), cr)) + ")";
                 case "reach" -> "out of reach";
                 case "sneaking" -> "sneaking";
                 default -> "all " + MAX_CHEST_CLICKS + " clicks used, waiting for the answer";
@@ -837,7 +937,7 @@ final class AutoTeleportMaze {
                         + chestClicks + " elapsedTicks=" + (nowTick() - finishStageStartTick));
             }
         }
-        if (cr != null && inCentreCell(player, cr) && distSq <= AURA_REACH_SQ && !player.isShiftKeyDown()
+        if (distSq <= AURA_REACH_SQ && !player.isShiftKeyDown()
                 && chestClicks < MAX_CHEST_CLICKS && now - lastChestClickMs >= CHEST_RECLICK_MS
                 && AutoPuzzleUtil.gateWorldClick(client, finishChest)) {
             int windowsBefore = com.killer560.hub.util.ChestWindows.count();
@@ -851,25 +951,122 @@ final class AutoTeleportMaze {
                 LOGGER.warn("[AutoPuzzles] TeleportMaze: no clickable shape at {}", AutoPuzzleUtil.fmt(finishChest));
             }
         }
-        Vec3 centre = Vec3.atCenterOf(finishChest);
-        double dx = centre.x - player.getX();
-        double dz = centre.z - player.getZ();
-        // mazeleft-1202: stop at the first spot the click reaches, not at the chest's middle (he stood past it, 12-02).
-        boolean inReach = cr != null && inCentreCell(player, cr) && distSq <= AURA_REACH_SQ;
-        if (!inReach && dx * dx + dz * dz > CHEST_STOP_SQ) {
-            float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), centre);
+        boolean due = chestClicks < MAX_CHEST_CLICKS && now - lastChestClickMs >= CHEST_RECLICK_MS;
+        if (due) {
+            // Never in a click's own tick: the movement packet after it has to report the look the click was made with.
+            float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(finishChest));
             AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
-            forward(client, true);
-            walking = true;
-        } else {
-            forward(client, false); // beside it: wait for the answer
-            walking = false;
         }
+        steerEndPad(client, player, cr, false, due);
     }
 
-    /** Walks back onto the end pad until it sends him out (a jump of more than six blocks), or times out. */
-    private static void stepOnEndPad(Minecraft client, LocalPlayer player) {
-        int[] cr = DungeonModel.currentRoomClayAndRotation();
+    private static void steerEndPad(Minecraft client, LocalPlayer player, int[] cr, boolean onto, boolean click) {
+        int[] rel = END_PAD_RELATIVE;
+        steer(client, player, PuzzleCoords.real(rel[0], rel[1], rel[2], cr), PuzzleCoords.real(rel[0], rel[1], rel[2] + 1, cr),
+                onto, click);
+    }
+
+    /**
+     * Holds the movement keys, the look left alone, that bring him to rest nearest to where he should stand at a pad: on its
+     * {@code block} ({@code onto}), or right beside it on {@code side}'s side and never coasting into it. {@code click}: a click
+     * on the chest is due, so being in its reach next tick comes before that spot.
+     */
+    private static void steer(Minecraft client, LocalPlayer player, BlockPos block, BlockPos side, boolean onto, boolean click) {
+        Vec3 pad = Vec3.atBottomCenterOf(block);
+        Vec3 in = Vec3.atBottomCenterOf(side).subtract(pad);
+        Vec3 at = player.position().subtract(pad);
+        Vec3 speed = player.getDeltaMovement();
+        boolean ground = player.onGround();
+        double best = Double.MAX_VALUE;
+        int bestAhead = 0;
+        int bestLeft = 0;
+        for (int ahead : KEY_WAYS) {
+            for (int left : KEY_WAYS) {
+                // Vanilla's own step: this tick's push on top of his speed, then 0.546 of it (block friction) every tick to rest.
+                Vec3 step = push(player, ahead, left).add(speed.x, 0.0, speed.z);
+                Vec3 end = at.add(step);
+                Vec3 coast = step.scale((ground ? 0.546 : 0.91) / (1.0 - 0.546));
+                Vec3 rest = end.add(coast);
+                // Its ticks on the block count for more than where it ends: a push is long at high speed, and a rest just beside
+                // the block he should be on, or just on the one he should leave, can be the nearest there is.
+                int on = 0;
+                for (double t : COAST) {
+                    Vec3 p = end.add(coast.scale(t));
+                    on += (onto ? offStand(p, in) <= 0.0 : offPad(p) <= PAD_MARGIN) ? 1 : 0;
+                }
+                double cost;
+                if (onto) {
+                    cost = rest.subtract(in.scale(PAD_STAND)).horizontalDistance() + COAST.length - on + offStand(at, in);
+                } else if (offPad(at) == 0.0) {
+                    cost = rest.subtract(in.scale(PAD_LEAVE)).horizontalDistance() + on;
+                } else if (on > 0) {
+                    cost = 20.0 - rest.dot(in);
+                } else {
+                    // The first click is urgent; a reclick is judged by where he comes to rest, so no sprint carries him away.
+                    boolean again = chestClicks > 0;
+                    double far = click ? chestDistanceSq(player.getEyePosition().add(again ? step.add(coast) : step)) : 0.0;
+                    cost = far > (again ? REST_REACH_SQ : AURA_REACH_SQ) ? 10.0 + Math.sqrt(far) : offPad(rest);
+                }
+                if (cost < best - 1.0E-9) {
+                    best = cost;
+                    bestAhead = ahead;
+                    bestLeft = left;
+                }
+            }
+        }
+        hold(client, bestAhead, bestLeft);
+        walking = true;
+    }
+
+    /**
+     * To the chest's box along the look at its middle, as the click's turn measures it. By its nearest corner he could come to
+     * rest where that counted as in reach and the turn never did: no click ever went.
+     */
+    private static double chestDistanceSq(Vec3 eye) {
+        double d = com.killer560.hub.util.BlockHits.entry(new net.minecraft.world.phys.AABB(finishChest), eye,
+                Vec3.atCenterOf(finishChest).subtract(eye).normalize());
+        return d * d;
+    }
+
+    /** What the keys (see {@link #hold}) add to his speed this tick. */
+    private static Vec3 push(LocalPlayer player, int ahead, int left) {
+        double walk = player.getAttributeValue(Attributes.MOVEMENT_SPEED) / (player.isSprinting() ? 1.3 : 1.0);
+        double yaw = Math.toRadians(player.getYRot());
+        double push = (player.onGround() ? walk * (ahead > 0 ? 1.3 : 1.0) : ahead > 0 ? 0.026 : 0.02)
+                * (ahead == 0 || left == 0 ? 0.98 : Math.sqrt(0.5));
+        return new Vec3(push * (left * Math.cos(yaw) - ahead * Math.sin(yaw)), 0.0,
+                push * (ahead * Math.cos(yaw) + left * Math.sin(yaw)));
+    }
+
+    /** {@link #offPad} for standing on the end pad: the strip against the higher block behind it counts as off too. */
+    private static double offStand(Vec3 at, Vec3 in) {
+        return offPad(at) + Math.max(-at.dot(in) - PAD_BEHIND, 0.0);
+    }
+
+    /** How far {@code at}, counted from a pad's middle, lies outside the pad's block; 0 inside it. */
+    private static double offPad(Vec3 at) {
+        return Math.hypot(Math.max(Math.abs(at.x) - 0.5, 0.0), Math.max(Math.abs(at.z) - 0.5, 0.0));
+    }
+
+    /** The movement keys: {@code ahead} 1 forward (sprinting) and -1 back, {@code left} 1 left and -1 right, 0 neither. */
+    private static void hold(Minecraft client, int ahead, int left) {
+        forward(client, ahead > 0);
+        client.options.keyDown.setDown(ahead < 0);
+        client.options.keyLeft.setDown(left > 0);
+        client.options.keyRight.setDown(left < 0);
+    }
+
+    /** Sent out of the last cell: on to the door. */
+    private static void walkOut(Minecraft client) {
+        stop(client);
+        finishStage = FinishStage.WALK_OUT;
+        finishStageStartTick = nowTick();
+        finishStageStartMs = System.currentTimeMillis();
+        finishStageLag = com.killer560.hub.util.ServerLag.mark();
+    }
+
+    /** Steps onto the end pad and stands there until it sends him out (the server checks four times a second). */
+    private static void stepOnEndPad(Minecraft client, LocalPlayer player, int[] cr) {
         BlockPos pad = cr == null ? null
                 : PuzzleCoords.real(END_PAD_RELATIVE[0], END_PAD_RELATIVE[1], END_PAD_RELATIVE[2], cr);
         // A jump of more than a block and a half in one tick is the pad's teleport, however near the pad it lands: the exit can
@@ -882,20 +1079,11 @@ final class AutoTeleportMaze {
             LOGGER.info("[AutoPuzzles] TeleportMaze: the end pad sent me out ({}) - now at {}, walking out"
                             + " elapsedTicks={}", pad == null ? "room rotation not known, assumed" : "teleported",
                     AutoPuzzleUtil.fmt(player.blockPosition()), nowTick() - finishStageStartTick);
-            client.options.keyDown.setDown(false);
-            client.options.keyJump.setDown(false);
-            forward(client, false);
-            walking = false;
-            finishStageStartTick = nowTick();
-            finishStage = FinishStage.WALK_OUT;
-            finishStageStartMs = System.currentTimeMillis();
-            finishStageLag = com.killer560.hub.util.ServerLag.mark();
+            walkOut(client);
             return;
         }
-        float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(pad));
-        AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
-        // The pad may not fire on the walk back: after PAD_RETRY_AFTER ticks with no teleport, cycle 6 ticks of back, then
-        // forward onto the pad's middle with a jump at its start, until a teleport is seen.
+        // The pad may not fire: after PAD_RETRY_AFTER ticks with no teleport, cycle 6 ticks off it, then on again, until a
+        // teleport is seen.
         long waited = nowTick() - finishStageStartTick;
         int phase = waited < PAD_RETRY_AFTER ? -1 : (int) ((waited - PAD_RETRY_AFTER) % 26);
         boolean back = phase >= 0 && phase < 6;
@@ -904,10 +1092,8 @@ final class AutoTeleportMaze {
                             + " (at {}, dist {})", waited, AutoPuzzleUtil.fmt(player.blockPosition()),
                     String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(player.position().distanceToSqr(Vec3.atCenterOf(pad)))));
         }
-        client.options.keyDown.setDown(back);
-        client.options.keyJump.setDown(phase >= 6 && phase < 9);
-        forward(client, !back);
-        walking = true;
+        offEndPad |= offPad(here.subtract(Vec3.atBottomCenterOf(pad))) > 0.0;
+        steerEndPad(client, player, cr, offEndPad && !back, false);
     }
 
     /** Rotates the camera toward {@code target} and holds forward until close, same primitive as the normal
@@ -1036,7 +1222,7 @@ final class AutoTeleportMaze {
     private static void stop(Minecraft client) {
         startWalking = false;
         if (walking) {
-            forward(client, false);
+            hold(client, 0, 0);
             walking = false;
         }
     }
@@ -1065,7 +1251,6 @@ final class AutoTeleportMaze {
         disengage();
         lastYaw = Float.NaN;
         lastPitch = Float.NaN;
-        pendingTicks = -1;
         lastSeq = -1;
         hops = 0;
         finishStage = FinishStage.NONE;

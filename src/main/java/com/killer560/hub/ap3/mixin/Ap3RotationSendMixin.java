@@ -64,6 +64,12 @@ public abstract class Ap3RotationSendMixin {
             killer560smod$livePitch = livePitch;
             killer560smod$swapped = true;
         }
+        boolean held = Float.isNaN(Ap3Executor.strafeServerYaw()) && Ap3Executor.isRotationSendSuppressed();
+        float[] answered = held ? null : com.killer560.hub.util.RightClick.lookLostToTeleport(self, this.yRotLast, this.xRotLast);
+        if (answered != null) { // vanilla compares with these: now it sends the look
+            this.yRotLast = answered[0];
+            this.xRotLast = answered[1];
+        }
         // Last, on whatever yaw is about to go out (AP3's swaps included): never repeat the turn before the last block
         // click (GrimAC DuplicateRotPlace, util/PlaceRotationGuard).
         killer560smod$unNudgedYaw = PlaceRotationGuard.beforeSend((LocalPlayer) (Object) this, this.yRotLast);

@@ -119,6 +119,11 @@ final class MazeWalk {
         return v == null ? "null" : String.format(java.util.Locale.ROOT, "%.2f,%.2f", v.x, v.z);
     }
 
+    /** Whether nothing is left but the straight leg to the goal. */
+    boolean onLastLeg() {
+        return next >= points.size() - 1;
+    }
+
     /** Whether the last plan ends on {@code feet}. */
     boolean leadsTo(BlockPos feet) {
         return feet.equals(goal) && !points.isEmpty();

@@ -29,7 +29,8 @@
      "Auto Trap runs out of New Trap and Old Trap at your current speed, also when a blessing makes you faster on the way, and always walks out before the next room; Old Trap goes straight out by the door; no jump outside, and the first etherwarp goes the tick after you are out",
      "Auto Clear's short hops now use a regular teleport instead of an etherwarp when it lands on the same block just as fast, for about a quarter of the mana.",
      "Reset to defaults on Auto Clear now puts Blood Rush back to None for players who once had the old Auto Blood Rush switch on; the reset used to take that old switch over again and leave Blood Rush at Door.",
-     "Split Timers: the new 300 Score On HUD switch adds a 300 Score row that counts until your score first reaches 300, then stays at that time."
+     "Split Timers: the new 300 Score On HUD switch adds a 300 Score row that counts until your score first reaches 300, then stays at that time.",
+     "Auto Teleport Maze is faster: it walks on in the same tick a pad lands you, stops on the start pad instead of running over it and back at high speed, opens the last chest one tick after you land and stands ready beside the exit pad until the chest answers. The simulated maze now lands you, checks its pads and places its chest the way Hypixel does. After a server teleport an automation that turns back to the look it had before now tells the server so, for every feature"
     ]
    }
   ]

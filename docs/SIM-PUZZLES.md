@@ -235,17 +235,22 @@ Part of the sim docs: [SIM.md](SIM.md).
 
 - **The start pad was the one pad nothing indexed.** The chambers are sealed (240 iron bars, a wall at `(12,69,13)`), so the
   start pad `(15,69,12)` is the only way in. `bindAt` indexed only `REAL_PADS[0..27]`.
-- **Landings at `y + 1.5`**: the solver only treats a position packet as a maze teleport when it lands on relative
-  `y 69.5`, and finds the exit from the yaw of exactly those packets. Every teleport turns you to face the exit pad.
+- **Landings at relative `y 69.5`**: the solver only treats a position packet as a maze teleport when it lands there, and
+  finds the exit from the yaw of exactly those packets. Every teleport turns you to face the exit pad.
 - **Paired like the real room**: each of the 28 pads links both ways to a pad in another chamber, the start pad to one,
-  one pad to the end; a landing puts you ON the destination pad, inert until you step off. `routeToCentre` walks each draw
-  pad by pad and keeps it only if it reaches the end pad (shortest route logged at bind); a fixed chamber chain is the
-  fallback, never an empty table. Abilities and the Dungeon Breaker are refused in the maze by room name;
-  abilities not from the doorway's own block, whichever side it is on (his warps from there land on Hypixel: 11-25, 11-28).
-- **The center has a chest and a way out.** The capture has no chest and the database no secret, so the sim places one at
-  relative `(15,69,17)` (center interior x 12..18, z 14..20, walls at 11/19 and 13/21); a click from outside that box is
-  refused with FAIL (registered before `SimMimic`). Stepping off the end pad `(15,69,14)` and back on sends him to the
-  Interactive Map's entry spot (`AutoClearUtils` `(15,68,-2)`), falling back into the doorway if not standable.
+  one pad to the end. `routeToCentre` walks each draw pad by pad and keeps it only if it reaches the end pad (shortest route
+  logged at bind); a fixed chamber chain is the fallback, never an empty table. Abilities and the Dungeon Breaker are
+  refused in the maze by room name; abilities not from the doorway's own block, whichever side it is on (his warps from there
+  land on Hypixel: 11-25, 11-28).
+- **Landing spot and pad clock are Hypixel's** (450 landings, 400 hops in his recorder logs, 2026-12-23): a landing is on
+  the slab one block diagonally into the room from the linked pad (end pad +1,+1; start pad -1,-1), and the pads look every
+  5 ticks, counted from his last teleport, whether his feet block is a pad's own block. It used to land him ON the pad,
+  inert until he stepped off, and fire the tick he arrived.
+- **The center has a chest and a way out.** The capture has no chest and the database no secret, so the sim places one
+  where Hypixel has it, relative `(15,70,20)` on the raised block opposite the end pad (center interior x 12..18, z 14..20,
+  walls at 11/19 and 13/21), 0.05 out of reach from the landing; a click from outside that box is refused with FAIL
+  (registered before `SimMimic`). The end pad `(15,69,14)` sends him to the Interactive Map's entry spot (`AutoClearUtils`
+  `(15,68,-2)`), falling back into the doorway if not standable.
 - **The solver read the wrong landing pad** (same pad layout on Hypixel, so the same fault there). The landing box
   x-0.5 .. x+2.5 took in the pad two blocks over in +x/+z, and the room has eleven such pairs across a wall
   ((4,12)/(4,14), (10,20)/(10,22), ...). The box is the landing's own block, a quarter block either way. **And it lost the
