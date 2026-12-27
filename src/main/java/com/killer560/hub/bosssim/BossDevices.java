@@ -196,6 +196,35 @@ public final class BossDevices {
                 arrowsDone ? "done" : "layout", targetDone ? "done" : "armed");
     }
 
+    /** A teammate did section {@code section}'s device: it shows solved and takes no more input. */
+    static void teammateDone(ServerLevel level, int section) {
+        switch (section) {
+            case 1 -> {
+                ssDone = true;
+                ssAccepting = false;
+                ssGen++;
+                ssJobs.clear();
+                ssAllOff(level);
+            }
+            case 2 -> lightsDone = true;
+            case 3 -> {
+                arrowsDone = true;
+                for (int i = 0; solution != null && i < 25; i++) {
+                    if (solution[i] >= 0 && frames[i] != null) {
+                        frames[i].setRotation(solution[i]);
+                    }
+                }
+            }
+            default -> {
+                targetDone = true;
+                if (lit != null) {
+                    BossBlocks.set(level, lit, BossBlocks.of("minecraft:blue_terracotta"));
+                    lit = null;
+                }
+            }
+        }
+    }
+
     /** Hangs the Arrows frames (a new layout; on its solution when {@code done}), replacing any already up. */
     static void arrows(ServerLevel level, boolean done) {
         takeDownFrames();

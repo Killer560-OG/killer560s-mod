@@ -146,6 +146,12 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             btn.setMessage(classLevelText());
         }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
+        w.add(onOffButton("Only My Class's Terminals", () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().myClassTerms, on -> {
+            com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
+            prefs.myClassTerms = on;
+            prefs.save();
+        }, () -> { }, null, contentX, y, contentWidth, 18));
+        y += 22;
         // Co-op Leaps: a co-op boss leap goes to the class's spot (Default) or to the player (Player).
         w.add(SettingsButtonWidget.cycling(coopLeapsText(), (btn, dir) -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();

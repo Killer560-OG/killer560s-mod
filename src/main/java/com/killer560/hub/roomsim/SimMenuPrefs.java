@@ -54,6 +54,8 @@ public final class SimMenuPrefs {
     public com.killer560.hub.dungeonclass.DungeonClass simClass = com.killer560.hub.dungeonclass.DungeonClass.MAGE;
     /** 1-50, scales the class numbers. */
     public int classLevel = SimClasses.MAX_LEVEL;
+    /** In the sim's P3 only his class's terminals, levers and device are his; teammates do the rest. */
+    public boolean myClassTerms = false;
     /** False = a boss leap goes to the class's spot, true = to where the other player stands (single-player always uses spots). */
     public boolean playerLeaps = false;
     /** The one-time "/help" chat hint has been shown. */
@@ -80,6 +82,7 @@ public final class SimMenuPrefs {
                 p.teammates = Math.max(0, Math.min(SimTeammates.MAX, ConfigJson.getInt(o, "teammates", p.teammates)));
                 p.simClass = ConfigJson.getEnum(o, "simClass", com.killer560.hub.dungeonclass.DungeonClass.class, p.simClass);
                 p.classLevel = Math.max(1, Math.min(SimClasses.MAX_LEVEL, ConfigJson.getInt(o, "classLevel", p.classLevel)));
+                p.myClassTerms = ConfigJson.getBool(o, "myClassTerms", p.myClassTerms);
                 p.playerLeaps = ConfigJson.getBool(o, "playerLeaps", p.playerLeaps);
                 p.helpHintShown = ConfigJson.getBool(o, "helpHintShown", p.helpHintShown);
             }
@@ -113,6 +116,7 @@ public final class SimMenuPrefs {
         o.addProperty("teammates", teammates);
         o.addProperty("simClass", simClass.name());
         o.addProperty("classLevel", classLevel);
+        o.addProperty("myClassTerms", myClassTerms);
         o.addProperty("playerLeaps", playerLeaps);
         o.addProperty("helpHintShown", helpHintShown);
         cached = this;

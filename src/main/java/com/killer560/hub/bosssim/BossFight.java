@@ -1600,6 +1600,7 @@ public final class BossFight {
             blowGate(section);
         }
         BossDevices.tick(level);
+        SimClassTerms.tick(level, section, t);
         if (goldor != null && goldorDeadAt < 0) {
             moveGoldor();
         }

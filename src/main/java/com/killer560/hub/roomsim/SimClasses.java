@@ -100,6 +100,9 @@ public final class SimClasses {
         return g != null ? g : of(sp.getGameProfile().name());
     }
 
+    /** A real player's class (the boss sim asks who owns a P3 entry). */
+    public static DungeonClass classOf(ServerPlayer sp) { return of(sp).cls(); }
+
     /** The class Sim Teammate {@code index} plays: the classes he does not, in {@link #TEAM_ORDER}. */
     static Pick teammate(int index) {
         DungeonClass own = self().cls();

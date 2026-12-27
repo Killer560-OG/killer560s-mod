@@ -121,6 +121,13 @@ in this fight's spawn order whose burst showed and that has not appeared (`drago
 burst, else the first to come; the stand height is `BossArena.standY` from the P5 floor up to the spawn point; the look
 is kept. **Estimated:** the lore line, and the wrong-leap line (the sim's own, Hypixel has no such thing).
 
+**Only My Class's Terminals** (Sim Settings, default off; `bosssim/SimClassTerms`): `owners(station)` is the table (the
+owner's own, 2026-12-27; S2 "bottom right" lever = low lever, S3 "furthest terminal" = T4). On each P3 tick the entries of
+the section in progress that no real player's class owns are completed by name ("Tank activated a terminal! (n/7)"), the
+first at tick 60 of the section and then every 30 (real P3 sections in his logs run 13-15 s), and all at once when the
+players' own entries are done; a class with none there never rushes it. A terminal someone has open waits. A teammate's
+device goes through `BossDevices.teammateDone` so it stops taking input.
+
 ## Dungeon classes (simclasses-1116)
 
 `SimClasses` holds each player's class and level (his own from `SimMenuPrefs.simClass` / `classLevel`; a co-op guest's

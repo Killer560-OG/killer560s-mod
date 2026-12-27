@@ -121,6 +121,7 @@ public final class BossStations {
 
     /** Spawns every station's stands (P3 begins). Stations of sections before {@code fromSection} start done. */
     static void spawn(ServerLevel level, int fromSection) {
+        SimClassTerms.reset();
         for (int i = 0; i < ALL.size(); i++) {
             Station s = ALL.get(i);
             done[i] = s.section() < fromSection;
@@ -225,6 +226,15 @@ public final class BossStations {
      * that section (its line carries that section's count), as on Hypixel. Returns false when it was already done.
      */
     static boolean complete(ServerLevel level, Station s, ServerPlayer by) {
+        return complete(level, s, name(by));
+    }
+
+    private static String name(ServerPlayer by) {
+        return by == null ? "Someone" : by.getGameProfile().name();
+    }
+
+    /** As above, for a teammate who is only a name ({@link SimClassTerms}). */
+    static boolean complete(ServerLevel level, Station s, String by) {
         int i = ALL.indexOf(s);
         if (done[i]) {
             return false;
@@ -241,13 +251,16 @@ public final class BossStations {
 
     /** Hypixel's completion line and subtitle for {@code s} as its section's {@code n}th. */
     static void announce(ServerLevel level, Station s, ServerPlayer by, int n) {
+        announce(level, s, name(by), n);
+    }
+
+    private static void announce(ServerLevel level, Station s, String name, int n) {
         String verb = switch (s.kind()) {
             case TERMINAL -> "activated a terminal!";
             case LEVER -> "activated a lever!";
             case DEVICE -> "completed a device!";
         };
         int total = total(s.section());
-        String name = by == null ? "Someone" : by.getGameProfile().name();
         String line = "§b" + name + "§r§a " + verb + " (§c" + n + "§r§a/" + total + ")";
         BossChat.chat(level.getServer(), line);
         // Hypixel shows each completion as a subtitle too: an empty title, the line without its resets, 0/40/0.
