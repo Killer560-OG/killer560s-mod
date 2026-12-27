@@ -1425,6 +1425,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - What a puzzle's wait goes to (the Quiz's countdown, Tic Tac Toe's replies) is the first room of the whole plan with the board's own steps
   in it (`AutopilotPlanner.inWait`), whatever it is: a clear, a route, a trap or a short puzzle. A list per kind of work misses the kinds
   nobody listed (a countdown never took a puzzle), and a trip judged by "it fits" goes to far rooms that lie on a later way anyway.
+- Breaker charges are a second stock of the same kind (`RunPlan.Stock`): 20 at most, one a block, 2 back a second solo (one pulse every 20
+  ticks) and about 6 in a party or the sim. The count is read off the breaker's own lore in the hotbar, which the server rewrites with any item
+  in hand. The order is first planned with charges never short; one that waits for them is planned again and changed only for more than 1 s
+  (`RunPlan.WORTH`), since the wait is a guess from estimated route times. Replayed on 72 recorded runs: 4 faster (3.4, 1.7, 0.4 and 0.1 s),
+  1 slower (0.3 s), 67 the same; with no margin more runs came out slower and none faster.
 - A room not open now (a shut door) comes after the board's first step in that plan, or he stands idle for a room he cannot enter.
 - A trap spends no mana and fills the bar while its secrets' worth in routes costs about 3,300 of it: with mana priced it is done on the way
   instead of last. The other modes keep the older order and gap rules.

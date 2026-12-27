@@ -1,5 +1,7 @@
 package com.killer560.hub.autosecret;
 
+import com.killer560.hub.autoroutes.RouteTimes.Dig;
+import com.killer560.hub.autosecret.AutopilotPlanner.Charges;
 import com.killer560.hub.autosecret.AutopilotPlanner.Kind;
 import com.killer560.hub.autosecret.AutopilotPlanner.Mana;
 
@@ -7,9 +9,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Orders the stops a run still has by when it ends, with mana as a stock that refills: a trip or a clear the stock cannot pay
- * waits for it, while a puzzle, a trap or a wait at a board fills it again. Among orders that end about as soon, points come
- * early. Pure: the tour ({@link AutopilotPlanner#visits}) and what a puzzle's wait goes to ({@link AutopilotPlanner#inWait}).
+ * Orders the stops a run still has by when it ends, with mana and the Dungeon Breaker's charges as stocks that refill: a trip or a
+ * clear the mana cannot pay waits for it, and so does a route's breaker node for its charges, while a puzzle, a trap or a wait at a
+ * board fills them again. Among orders that end about as soon, points come early. Pure: the tour
+ * ({@link AutopilotPlanner#visits}) and what a puzzle's wait goes to ({@link AutopilotPlanner#inWait}).
  */
 final class RunPlan {
     /** Share of his most mana that comes back a second (Hypixel: 2.2% in each 20-tick pulse). */
@@ -23,12 +26,49 @@ final class RunPlan {
     /** The longest trips measured took about this many warps (a tour's end is held by a trip of 1000 s). */
     private static final int MOST_WARPS = 14;
 
-    /** One stop at {@code site}: seconds of work, the mana it uses, the points it gives; not before {@code gap} seconds after stop {@code after} (-1: from now). */
-    record Stop(int site, double seconds, double mana, double points, int after, double gap) {
+    /**
+     * One stop at {@code site}: seconds of work, the mana it uses, its breaker nodes ({@link Dig#at}: seconds into the work), the points it
+     * gives; not before {@code gap} seconds after stop {@code after} (-1: from now).
+     */
+    record Stop(int site, double seconds, double mana, List<Dig> digs, double points, int after, double gap) {
     }
 
-    /** What an order comes to: when its last stop is done, the mean second its points come at, seconds waited for mana, mana used and left. */
-    record Run(double end, double mean, double waited, double used, double left) {
+    /** What an order comes to: when its last stop is done, the mean second its points come at, seconds waited for mana and for breaker charges, mana used. */
+    record Run(double end, double mean, double waited, double charging, double used) {
+    }
+
+    /** Seconds an order around the breaker's charges has to save (72 recorded runs: less made more of them slower). */
+    private static final double WORTH = 1.0;
+
+    /** What is left of something that comes back at {@code rate} a second, up to {@code max} (0: it never runs out). */
+    private static final class Stock {
+        final double now;
+        final double max;
+        final double rate;
+        double left;
+        double waited;
+
+        Stock(double now, double max, double rate) {
+            this.max = max;
+            this.now = Math.clamp(now, 0, max);
+            this.rate = rate;
+        }
+
+        void start() {
+            left = now;
+            waited = 0;
+        }
+
+        /** {@code seconds} go by that use {@code need} of it: the seconds more they take for what is missing. */
+        double use(double seconds, double need) {
+            if (max <= 0) {
+                return 0;
+            }
+            double dry = Math.max(0, (need - left) / rate - seconds);
+            waited += dry;
+            left = Math.min(max, left + (seconds + dry) * rate - need);
+            return dry;
+        }
     }
 
     private final List<Stop> stops;
@@ -36,20 +76,18 @@ final class RunPlan {
     private final double[][] between;
     private final double[] fromMana;
     private final double[][] betweenMana;
-    private final double mana;
-    private final double max;
-    private final double regen;
+    private final Stock mana;
+    private Stock charges;
     private final double points;
     private final double[] done;
 
-    /** {@code from}, {@code between}: seconds of the trips by site. {@code mana} null, or with no most known: it never runs out. */
-    RunPlan(List<Stop> stops, double[] from, double[][] between, Mana mana) {
+    /** {@code from}, {@code between}: seconds of the trips by site. {@code mana} or {@code charges} null, or with no most known: they never run out. */
+    RunPlan(List<Stop> stops, double[] from, double[][] between, Mana mana, Charges charges) {
         this.stops = stops;
         this.from = from;
         this.between = between;
-        this.max = mana == null ? 0 : mana.max();
-        this.mana = mana == null ? 0 : Math.clamp(mana.now(), 0, max);
-        this.regen = max * REGEN;
+        this.mana = mana == null ? new Stock(0, 0, 0) : new Stock(mana.now(), mana.max(), mana.max() * REGEN);
+        this.charges = charges == null ? new Stock(0, 0, 0) : new Stock(charges.now(), charges.max(), charges.perSecond());
         this.points = Math.max(1e-9, stops.stream().mapToDouble(Stop::points).sum());
         this.done = new double[stops.size()];
         double warp = mana == null ? 0 : mana.warp();
@@ -75,10 +113,10 @@ final class RunPlan {
     /** {@code order} run through, or null when a stop comes before the one it waits for. */
     Run run(int[] order) {
         Arrays.fill(done, -1);
+        mana.start();
+        charges.start();
         double t = 0;
-        double left = mana;
         double sum = 0;
-        double waited = 0;
         double used = 0;
         int at = -1;
         for (int i : order) {
@@ -94,27 +132,48 @@ final class RunPlan {
                 double seconds = part == 1 ? s.seconds() : at < 0 ? from[s.site()] : between[at][s.site()];
                 double need = part == 1 ? s.mana() : at < 0 ? fromMana[s.site()] : betweenMana[at][s.site()];
                 double wait = part == 1 ? Math.max(0, open - t) : 0;
-                if (max > 0) {
-                    left = Math.min(max, left + wait * regen);
-                    double dry = Math.max(0, (need - left) / regen - seconds);
-                    waited += dry;
-                    seconds += dry;
-                    left = Math.min(max, left + seconds * regen - need);
-                    used += need;
+                mana.use(wait, 0);
+                charges.use(wait, 0);
+                double past = 0;
+                double held = 0;
+                for (Dig d : part == 1 ? s.digs() : List.<Dig>of()) {
+                    charges.use(d.at() - past, 0);
+                    held += charges.use(0, Math.min(d.blocks(), charges.max));   // a node of more never waits for more than it can hold
+                    past = d.at();
                 }
-                t += wait + seconds;
+                charges.use(seconds - past, 0);
+                double dry = mana.use(seconds + held, need);
+                charges.use(dry, 0);
+                used += need;
+                t += wait + seconds + held + dry;
             }
             done[i] = t;
             sum += t * s.points();
             at = s.site();
         }
-        return new Run(t, sum / points, waited, used, left);
+        return new Run(t, sum / points, mana.waited, charges.waited, used);
     }
 
     /** What an order costs, in seconds. */
     double cost(int[] order) {
         Run r = run(order);
-        return r == null ? Double.MAX_VALUE : r.end() + EARLY * r.mean() + (max > 0 ? SPARE * r.used() / regen : 0);
+        return r == null ? Double.MAX_VALUE : r.end() + EARLY * r.mean() + (mana.max > 0 ? SPARE * r.used() / mana.rate : 0);
+    }
+
+    /**
+     * The order to go in: the best one with charges never short, unless it waits for them and another order is {@link #WORTH} it. A wait
+     * is a guess from estimated times, so a small one is no reason to go another way.
+     */
+    int[] best() {
+        Stock real = charges;
+        charges = new Stock(0, 0, 0);
+        int[] order = improve(nearest());
+        charges = real;
+        if (run(order).charging() <= 0) {
+            return order;
+        }
+        int[] other = improve(order);
+        return cost(order) - cost(other) > WORTH ? other : order;
     }
 
     /** The nearest stop next, each time: a start for {@link #improve} as good as the least travel search's, in a fraction of its time. */

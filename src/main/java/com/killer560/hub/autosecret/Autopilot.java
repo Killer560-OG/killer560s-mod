@@ -6,7 +6,9 @@ import com.killer560.hub.autopuzzles.AutoWater;
 import com.killer560.hub.autoroutes.AutoRoutesConfig;
 import com.killer560.hub.autoroutes.Route;
 import com.killer560.hub.autoroutes.RouteStore;
+import com.killer560.hub.autoroutes.RouteTimes;
 import com.killer560.hub.doorkeys.DungeonKeys;
+import com.killer560.hub.dungeonbreaker.BreakerCharges;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
@@ -1825,6 +1827,7 @@ final class Autopilot {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         List<AutopilotPlanner.Candidate> out = new ArrayList<>();
         Map<String, Double> travelAll = new java.util.HashMap<>();
+        digsIn.clear();
         travelByKey.clear();
         trapModes.clear();
         trapRoomPart.clear();
@@ -1931,6 +1934,7 @@ final class Autopilot {
                     // node to warp to, so go there once to load it - this pick is then a plain trip, the secret comes next.
                     AutopilotPlanner.Kind kind = secretKind(layout.clayRotation(r.room()) == null, explored.contains(r.mainTile()));
                     if (kind != null) {
+                        digsIn.put(key, RouteTimes.digs(route, route.nodes()));
                         secretsIn.put(key, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route, r.secrets(), r.unfound()));
                         into.add(new AutopilotPlanner.Candidate(kind, key,
                                 AutopilotScore.secretGain(s, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route,
@@ -1951,6 +1955,8 @@ final class Autopilot {
                     crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
                 }
                 secretsIn.put(key, gb.missing());
+                Route whole = RouteStore.getInstance().forRoom(r.name());
+                digsIn.put(key, whole == null ? List.of() : RouteTimes.digs(whole, gb.nodes()));
                 into.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
                         + AutopilotScore.cryptGain(s, crypts), travel, AutopilotEstimates.goBackWork(r.name(), gb.nodes()),
                         mate, rushIndex).withCrypts((int) AutopilotScore.cryptGain(s, crypts)));
@@ -2150,7 +2156,13 @@ final class Autopilot {
         Map<String, Double> past = laterTravel;
         Map<String, RoomTour.Site> pastSites = laterSites;
         AutopilotPlanner.Mana mana = mana();
+        AutopilotPlanner.Charges charges = charges();
         return new AutopilotPlanner.ManaTravel() {
+            @Override
+            public AutopilotPlanner.Charges charges() {
+                return charges;
+            }
+
             @Override
             public AutopilotPlanner.Mana mana() {
                 return mana;
@@ -2206,6 +2218,16 @@ final class Autopilot {
         return new AutopilotPlanner.Mana(Math.max(0, com.killer560.hub.playerstats.PlayerStatsFeature.manaNow()),
                 com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow(), warp > 0 ? warp : ETHERWARP_MANA,
                 Set.copyOf(trapModes.keySet()));
+    }
+
+    /** The Dungeon Breaker's charges, whatever he holds (its hotbar stack says them), and what each route breaks; null without one. */
+    private static AutopilotPlanner.Charges charges() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        int slot = player == null ? -1 : com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player,
+                com.killer560.hub.autoroutes.ItemIdentity.BREAKER_ID);
+        net.minecraft.world.item.ItemStack breaker = slot < 0 ? null : player.getInventory().getItem(slot);
+        return breaker == null || !BreakerCharges.hasCharges(breaker) ? null : new AutopilotPlanner.Charges(
+                BreakerCharges.charges(breaker), BreakerCharges.max(), BreakerCharges.perSecond(), Map.copyOf(digsIn));
     }
 
     /** Secret Then Clear (not Party) with a secret still to get in {@code open} or {@code behindDoors}; a trap's are not counted. */
@@ -2337,6 +2359,7 @@ final class Autopilot {
             return;
         }
         trapModes.put(key, m);
+        digsIn.put(key, RouteTimes.digs(e.route(), e.route().nodes()));
         if (!r.cleared()) {
             trapRoomPart.put(key, AutopilotScore.roomValue(s));
         }
@@ -2419,6 +2442,8 @@ final class Autopilot {
     private static double planValue;
     /** Secrets each route or go-back of the last decision would find, by {@link #keyOf}. */
     private static final Map<String, Integer> secretsIn = new java.util.HashMap<>();
+    /** The breaker nodes of each room's route in this decision. */
+    private static final Map<String, List<RouteTimes.Dig>> digsIn = new java.util.HashMap<>();
 
     /** What {@link AutopilotPlanner#visits} needs beyond the candidates: the door graph, insta savings, the skip plan. */
     private static AutopilotPlanner.Shape shape(DungeonLayout layout, List<RoomStatus.Room> rooms,

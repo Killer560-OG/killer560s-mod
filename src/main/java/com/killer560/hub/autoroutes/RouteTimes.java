@@ -92,12 +92,32 @@ public final class RouteTimes {
         RUNS.add(route.roomName(), hash(route), ticks / 20.0);
     }
 
+    /** A breaker node of a route: how far in it comes (a share of the route's time) and the blocks it breaks, a charge each. */
+    public record Dig(double at, int blocks) {
+    }
+
+    /** The breaker nodes among {@code only}, nodes of {@code route}. Every picked block counts: they stand again ten seconds after a dig. */
+    public static List<Dig> digs(Route route, List<RouteNode> only) {
+        List<Dig> out = new ArrayList<>();
+        double whole = nodeSeconds(route, only, out);
+        out.replaceAll(d -> new Dig(whole <= 0 ? 0 : d.at / whole, d.blocks));
+        return out;
+    }
+
     private static double nodeSeconds(Route route, List<RouteNode> only) {
+        return nodeSeconds(route, only, new ArrayList<>());
+    }
+
+    /** {@code digs} gets the breaker nodes, each at its second. */
+    private static double nodeSeconds(Route route, List<RouteNode> only, List<Dig> digs) {
         double t = 0;
         int paths = 0;
         for (RouteNode n : route.nodes()) {
             boolean source = n.type == RouteNode.Type.PATH && paths++ % 2 == 0;
             if (only == route.nodes() || only.contains(n)) {
+                if (n.type == RouteNode.Type.DUNGEON_BREAKER && !n.breakerBlocks.isEmpty()) {
+                    digs.add(new Dig(t / 20.0, n.breakerBlocks.size()));
+                }
                 Kind k = kind(n, source);
                 t += ticks(k.key) + k.extra;
             }

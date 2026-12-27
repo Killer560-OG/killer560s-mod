@@ -52,6 +52,11 @@ public final class BreakerCharges {
         return max;
     }
 
+    /** Charges that come back a second. */
+    public static double perSecond() {
+        return REGEN * 1000.0 / regenMs();
+    }
+
     /** True when this stack is a breaker whose lore carries a "Charges: N/M" line. */
     public static boolean hasCharges(ItemStack stack) {
         return sync(stack);
