@@ -1,6 +1,8 @@
 import com.killer560.hub.livemap.predict.LayoutGuesser;
 import com.killer560.hub.livemap.predict.LayoutGuesser.Result;
 import com.killer560.hub.livemap.predict.LayoutGuesser.View;
+import com.killer560.hub.livemap.predict.LayoutModel;
+import com.killer560.hub.livemap.predict.RoomDoorways;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,10 +18,10 @@ import java.util.TreeMap;
  * tab's puzzle rows are given the way Hypixel lists them: map order, column by column, opened ones named.
  *
  * <pre>
- * javac -d OUT src/main/java/com/killer560/hub/livemap/predict/LayoutGuesser.java tools/mapguess/GuessEval.java
+ * javac -d OUT src/main/java/com/killer560/hub/livemap/predict/{LayoutGuesser,LayoutModel,RoomDoorways}.java tools/mapguess/GuessEval.java
  * java -cp OUT GuessEval tools/mapguess/layouts.txt [H|T|A] [draws] [tries] [max floors of one kind]
  * </pre>
- * H scores the held-out fifth (the numbers to quote), T the floors the tables in LayoutGuesser were counted on.
+ * H scores the held-out fifth (the numbers to quote), T the floors the counts in LayoutModel come from (refit.py renews them).
  * layouts.txt: one floor a line, {@code floor|H or T|rooms|doors}; a room is its type letter and its tiles (column, row);
  * a door is its grid cell (0-a, 0-a) and kind.
  */
@@ -29,7 +31,7 @@ public final class GuessEval {
     private static final String LETTERS = "NPTCBFRE";
     private static final String[] LEVELS = {"start", "25%", "50%", "75%"};
 
-    private static final class Floor {
+    static final class Floor {
         String name;
         String line;
         boolean held;
@@ -78,6 +80,17 @@ public final class GuessEval {
         int picDoorHit;
         int picDoorDrawn;
         int picCountsOff;
+        // how surprised the chances are by the real floor: a finer measure than what one drawing gets right
+        double roomLoss;
+        double doorLoss;
+        int doorEdges;
+        int picSingle;
+        int picSingleHit;
+        int picSingleDrawn;
+        // pairs of touching unopened tiles that are one room
+        int join;
+        int joinHit;
+        int joinDrawn;
         int misfit;
         int changed;
         long planNanos;
@@ -88,6 +101,18 @@ public final class GuessEval {
         int draws = args.length > 2 ? Integer.parseInt(args[2]) : 300;
         int tries = args.length > 3 ? Integer.parseInt(args[3]) : 4000;
         int cap = args.length > 4 ? Integer.parseInt(args[4]) : Integer.MAX_VALUE;
+        // -Dseen=<file of floors>,<how many>: guess as the mod does after playing those
+        String[] seenFloors = System.getProperty("seen", "").split(",");
+        if (seenFloors.length == 2) {
+            Map<String, Long> played = new java.util.HashMap<>();
+            for (String line : Files.readAllLines(Path.of(seenFloors[0]))) {
+                String[] p = line.split("\\|");
+                if (played.size() < Integer.parseInt(seenFloors[1]) && p.length > 3 && p[1].equals("T")) {
+                    played.put((p[0].equals("E") ? "0" : p[0].substring(1)) + "|" + p[2] + "|" + p[3], Long.MAX_VALUE);
+                }
+            }
+            LayoutModel.learn(played);
+        }
         Map<String, Score[]> table = new TreeMap<>();
         Map<String, Integer> seen = new TreeMap<>();
         for (String line : Files.readAllLines(Path.of(args[0]))) {
@@ -95,7 +120,7 @@ public final class GuessEval {
                 continue;
             }
             Floor f = parse(line);
-            if (f == null || (!split.equals("A") && f.held != split.equals("H"))) {
+            if (f == null || !in(split, f)) {
                 continue;
             }
             String group = f.num == 0 ? "E" : "F" + f.num;
@@ -134,8 +159,27 @@ public final class GuessEval {
                         LEVELS[lv], pct(s.picShape, s.picTiles), pct(s.picType, s.picTiles), pct(s.picRoomHit, s.picRooms),
                         pct(s.picBigHit, s.picBig), (double) s.picBigDrawn / s.floors, (double) s.picBig / s.floors,
                         pct(s.picDoorHit, s.picDoors), pct(s.picDoorHit, s.picDoorDrawn), pct(s.picCountsOff, s.floors)));
+                // right rooms of the real ones alone rewards a drawing of nothing but squares: count what is drawn wrong too
+                System.out.println(String.format("%-3s %-5s fair | singles drawn that are right %.1f (real singles drawn %.1f; all-singles drawing %.1f, %.1f)"
+                        + " | big rooms F1 %.1f | joined tiles F1 %.1f | doors F1 %.1f | loss room %.4f door %.4f", en.getKey(), LEVELS[lv],
+                        pct(s.picSingleHit, s.picSingleDrawn), pct(s.picSingleHit, s.picSingle), pct(s.picSingle, s.picTiles), 100.0,
+                        pct(2 * s.picBigHit, s.picBig + s.picBigDrawn), pct(2 * s.joinHit, s.join + s.joinDrawn),
+                        pct(2 * s.picDoorHit, s.picDoors + s.picDoorDrawn), s.roomLoss / Math.max(1, s.tiles),
+                        s.doorLoss / Math.max(1, s.doorEdges)));
             }
         }
+    }
+
+    /** H held out, T tuned on; for choosing without the held-out floors, V is a fifth of T and U the rest of it. A all. */
+    static boolean in(String split, Floor f) {
+        boolean fifth = Math.floorMod(f.line.hashCode(), 5) == 0;
+        return switch (split) {
+            case "A" -> true;
+            case "H" -> f.held;
+            case "V" -> !f.held && fifth;
+            case "U" -> !f.held && !fifth;
+            default -> !f.held;
+        };
     }
 
     /** Scores one picture of the floor's unopened part: each tile's room and type, and the doors ({@code doors} null: none). */
@@ -151,7 +195,20 @@ public final class GuessEval {
             s.picType += type[t] == (id < 0 ? -1 : f.type[id]) ? 1 : 0;
             if (mask[t] != 0 && Long.numberOfTrailingZeros(mask[t]) == t) {
                 s.picBigDrawn += Long.bitCount(mask[t]) > 1 ? 1 : 0;
+                s.picSingleDrawn += Long.bitCount(mask[t]) == 1 ? 1 : 0;
                 counts[type[t]]++;
+            }
+            for (int d = 0; d < 2; d++) {
+                int o = sides(f, t)[d];
+                int other = o < 0 ? -1 : f.roomAt[o];
+                if (o < 0 || other >= 0 && open[other]) {
+                    continue;
+                }
+                boolean real = id >= 0 && other == id;
+                boolean drawn = mask[t] != 0 && mask[t] == mask[o];
+                s.join += real ? 1 : 0;
+                s.joinDrawn += drawn ? 1 : 0;
+                s.joinHit += real && drawn ? 1 : 0;
             }
         }
         for (int id = 0; id < f.n; id++) {
@@ -163,6 +220,8 @@ public final class GuessEval {
             counts[f.type[id]]--;
             s.picRooms++;
             s.picRoomHit += hit ? 1 : 0;
+            s.picSingle += big ? 0 : 1;
+            s.picSingleHit += !big && hit ? 1 : 0;
             s.picBig += big ? 1 : 0;
             s.picBigHit += big && hit ? 1 : 0;
         }
@@ -191,7 +250,7 @@ public final class GuessEval {
         return c <= '9' ? c - '0' : c - 'a' + 10;
     }
 
-    private static Floor parse(String line) {
+    static Floor parse(String line) {
         String[] p = line.split("\\|");
         Floor f = new Floor();
         f.name = p[0];
@@ -261,7 +320,7 @@ public final class GuessEval {
         return f;
     }
 
-    private static int[] sides(Floor f, int t) {
+    static int[] sides(Floor f, int t) {
         int c = t % W;
         int r = t / W;
         return new int[]{c + 1 < f.cols ? t + 1 : -1, r + 1 < f.rows ? t + W : -1, c > 0 ? t - 1 : -1, r > 0 ? t - W : -1};
@@ -296,6 +355,20 @@ public final class GuessEval {
             open[next.get(rnd.nextInt(next.size()))] = true;
             opened++;
         }
+    }
+
+    /** 1: the one-tile rooms beside the opened ones are named by sight; 2: and the names tell their doorways. */
+    private static final int NAMED = Integer.getInteger("named", 0);
+
+    private static int doorways(Floor f, int t) {
+        int[] o = sides(f, t);
+        int n = 0;
+        boolean[] at = new boolean[4];
+        for (int d = 0; d < 4; d++) {
+            at[d] = o[d] >= 0 && f.door[LayoutGuesser.edgeOf(t, o[d])];
+            n += at[d] ? 1 : 0;
+        }
+        return n == 2 && at[0] == at[2] ? RoomDoorways.STRAIGHT : n == 2 ? RoomDoorways.CORNER : n;
     }
 
     private static LayoutGuesser.Plan score(Floor f, boolean[] open, Score s, int draws, int tries, long seed,
@@ -335,6 +408,18 @@ public final class GuessEval {
             }
         }
         v.tab(tab.toString());
+        for (int id = 0; NAMED > 0 && id < f.n; id++) {
+            int t = Long.numberOfTrailingZeros(f.mask[id]);
+            boolean beside = false;
+            for (int o : sides(f, t)) {
+                beside |= o >= 0 && f.roomAt[o] >= 0 && open[f.roomAt[o]];
+            }
+            if (!open[id] && beside && f.type[id] == LayoutGuesser.NORMAL && Long.bitCount(f.mask[id]) == 1) {
+                int at = v.addRoom(LayoutGuesser.NORMAL, LayoutGuesser.S11, true, t);
+                stub[t] = false;
+                v.roomDoors[at] = NAMED > 1 ? doorways(f, t) : 0;
+            }
+        }
         for (int t = 0; t < T; t++) {
             if (stub[t]) {
                 v.room[t] = LayoutGuesser.STUB;
@@ -350,7 +435,7 @@ public final class GuessEval {
         }
         s.relaxed += res.relaxed && res.samples > 0 ? 1 : 0;
         t0 = System.nanoTime();
-        LayoutGuesser.Plan plan = LayoutGuesser.plan(v, res, seed, draws, tries, last);
+        LayoutGuesser.Plan plan = LayoutGuesser.plan(v, res, seed, Integer.getInteger("pdraws", draws), tries, last);
         s.planNanos += System.nanoTime() - t0;
         if (plan == null || Boolean.getBoolean("plan.off")) {
             picture(f, open, s, res.roomMask, res.guess, null);
@@ -378,6 +463,15 @@ public final class GuessEval {
             int id = f.roomAt[t];
             if (id >= 0 && open[id]) {
                 continue;
+            }
+            s.roomLoss -= Math.log(Math.max(0.002, id < 0 ? 1 - res.exists[t] : res.chanceOf(f.mask[id])));
+            for (int d = 0; d < 2; d++) {
+                int o = sides(f, t)[d];
+                int e = o < 0 ? -1 : LayoutGuesser.edgeOf(t, o);
+                if (o >= 0 && v.edge[e] == LayoutGuesser.E_UNKNOWN) {
+                    s.doorEdges++;
+                    s.doorLoss -= Math.log(Math.max(0.002, f.door[e] ? res.door[e] : 1 - res.door[e]));
+                }
             }
             int truth = id < 0 ? -1 : f.type[id];
             boolean hit = res.guess[t] == truth;

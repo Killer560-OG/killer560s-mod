@@ -5,6 +5,7 @@ import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.livemap.predict.LayoutGuesser;
 import com.killer560.hub.livemap.predict.PredictiveRoomsConfig;
+import com.killer560.hub.livemap.predict.RoomDoorways;
 import com.killer560.hub.livemap.predict.RoomPredictor;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -34,7 +35,6 @@ public final class PredictedLayout {
     private static final int G = DungeonLayout.GRID;
     private static final int W = LayoutGuesser.W;
     private static final int T = LayoutGuesser.T;
-    private static final int DRAWS = 1200;
     private static final int TRIES = 20000;
     private static final int[] SHAPE_TILES = LayoutGuesser.SHAPE_TILES;
     /** The special rooms a one-tile dead end can be, in {@link SpecialRoomGuess}'s order. */
@@ -154,7 +154,14 @@ public final class PredictedLayout {
                     });
                 }
                 int generation = lastGeneration;
-                worker.execute(() -> compute(view, key, generation));
+                boolean real = !com.killer560.hub.dungeon.SimHooks.isActive();
+                worker.execute(() -> {
+                    SeenFloors.load();
+                    compute(view, key, generation);
+                    if (real) {
+                        SeenFloors.seen(view);
+                    }
+                });
             }
         }
 
@@ -163,8 +170,8 @@ public final class PredictedLayout {
                 return; // the map moved on while this waited
             }
             long start = System.nanoTime();
-            LayoutGuesser.Result res = LayoutGuesser.guess(view, key, DRAWS, TRIES);
-            LayoutGuesser.Plan plan = LayoutGuesser.plan(view, res, key, DRAWS, TRIES,
+            LayoutGuesser.Result res = LayoutGuesser.guess(view, key, LayoutGuesser.DRAWS, TRIES);
+            LayoutGuesser.Plan plan = LayoutGuesser.plan(view, res, key, LayoutGuesser.PLAN_DRAWS, TRIES,
                     generation == drawnGeneration ? drawn : null);
             drawn = plan;
             drawnGeneration = generation;
@@ -345,7 +352,8 @@ public final class PredictedLayout {
                 int[] free = g.entry == null ? null : freeTiles(v, g.tiles);
                 if (free != null) {
                     int shape = shapeOf(g.entry.shape);
-                    v.addRoom(typeOf(g.entry.type), shape, shape < 0 || free.length >= SHAPE_TILES[shape], free);
+                    int id = v.addRoom(typeOf(g.entry.type), shape, shape < 0 || free.length >= SHAPE_TILES[shape], free);
+                    v.roomDoors[id] = RoomDoorways.of(g.entry.name);
                 }
             }
             // The Blood Room its door proves is a fact too, even while its chunk reads empty.
@@ -391,7 +399,8 @@ public final class PredictedLayout {
             int shape = entry == null ? -1 : shapeOf(entry.shape);
             int[] free = shape < 0 || !named.add(p.name()) ? null : freeTiles(v, p.certainTiles());
             if (free != null && free.length <= SHAPE_TILES[shape]) {
-                v.addRoom(typeOf(p.type()), shape, free.length == SHAPE_TILES[shape], free);
+                int id = v.addRoom(typeOf(p.type()), shape, free.length == SHAPE_TILES[shape], free);
+                v.roomDoors[id] = RoomDoorways.of(p.name());
             }
         }
         return v.rooms == 0 ? null : v;
@@ -661,7 +670,7 @@ public final class PredictedLayout {
      *  "c,r TYPE type% shape room%" per guessed tile, then the blood tile and the draw count. */
     public static String testGuess(int floor, String[] rows, int puzzles) {
         LayoutGuesser.View v = LayoutGuesser.View.parse(floor, rows, puzzles);
-        return describe(LayoutGuesser.guess(v, v.key() | 1, DRAWS, TRIES));
+        return describe(LayoutGuesser.guess(v, v.key() | 1, LayoutGuesser.DRAWS, TRIES));
     }
 
     /** Test hook: the live map's guess worked out at once, on {@code floor}, with or without the scanned rooms as facts
@@ -673,7 +682,7 @@ public final class PredictedLayout {
         if (v == null) {
             return "no map";
         }
-        LayoutGuesser.Result res = LayoutGuesser.guess(v, v.key() | 1, DRAWS, TRIES);
+        LayoutGuesser.Result res = LayoutGuesser.guess(v, v.key() | 1, LayoutGuesser.DRAWS, TRIES);
         StringBuilder sb = new StringBuilder(describe(res));
         for (int t = 0; t < T; t++) {
             if (res.known[t] && !HeldMap.roomOpened(cell(t))) {

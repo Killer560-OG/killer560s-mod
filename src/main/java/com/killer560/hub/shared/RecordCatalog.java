@@ -408,6 +408,21 @@ public final class RecordCatalog {
         }
     });
 
+    /** Whole dungeon floors seen (livemap/SeenFloors), what Predict Unseen Rooms learns from: "floors" = [{f: the floor as
+     *  text, t (ms)}], one a floor, newest 2,000 kept. No player and no room content is in it. */
+    public static final Kind DUNGEON_FLOORS = new Kind("killer560smod-dungeon-floors.json", null, "dungeon-floors.json",
+            Scope.GLOBAL, new JsonMerge.Policy() {
+        @Override
+        public Function<JsonElement, String> arrayKey(String path) {
+            return path.equals("floors") ? JsonMerge.fields("f") : null;
+        }
+
+        @Override
+        public void finish(JsonObject merged) {
+            keepNewest(merged, "floors", 2000);
+        }
+    });
+
     /** Max Unsold Per Item (ahflip/AhUnsold): "copies" = [{t (ms bought), key, name, sold}], one a flip bought and
      *  not collected for yet; the mod keeps 30 days, at most 500. */
     public static final Kind AH_UNSOLD = new Kind("killer560smod-ahflip-unsold.json", null, "ahflip-unsold.json",
@@ -421,7 +436,7 @@ public final class RecordCatalog {
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
             SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, MISSED_SECRETS,
-            SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG, AH_UNSOLD);
+            SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG, AH_UNSOLD, DUNGEON_FLOORS);
 
     /** Sorts the array {@code key} of {@code root} by its "t" and drops all but the newest {@code keep}. */
     static void keepNewest(JsonObject root, String key, int keep) {
