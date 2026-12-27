@@ -55,26 +55,30 @@ public final class EtherwarpPathfinder {
             if (path == null || path.isEmpty() || lastPlanNear && tileIdx < 0 && exact) {
                 return null;
             }
-            // Where the last hop lands, cast exactly as the plan was checked (the next hop's block for the others).
-            Level level = Minecraft.getInstance().level;
-            if (level == null) {
+            BlockPos last = lastLanding(path, dist);
+            if (last == null) {
                 return null;
             }
-            Node n = path.get(path.size() - 1);
-            EtherSearch es = new EtherSearch(new LevelEtherGrid(level));
-            double[] look = new double[3];
-            EtherSearch.look(n.yaw, n.pitch, look);
-            double ey = n.y + EtherSearch.SNEAK_EYE;
-            int r = es.cast(n.x, ey, n.z, n.x + look[0] * dist, ey + look[1] * dist, n.z + look[2] * dist);
-            if (r != EtherSearch.LANDS) {
-                return null;
-            }
-            BlockPos last = new BlockPos(es.hitX, es.hitY, es.hitZ);
             return new CachePlan(List.copyOf(path), lastPlanOnFull, !lastPlanNear && (tileIdx >= 0 || last.equals(to)),
                     last);
         } finally {
             flag[0] = false;
         }
+    }
+
+    /** The block the last hop of {@code path} lands on, cast exactly as the plan was checked, or null. */
+    static BlockPos lastLanding(List<Node> path, double dist) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || path == null || path.isEmpty()) {
+            return null;
+        }
+        Node n = path.get(path.size() - 1);
+        EtherSearch es = new EtherSearch(new LevelEtherGrid(level));
+        double[] look = new double[3];
+        EtherSearch.look(n.yaw, n.pitch, look);
+        double ey = n.y + EtherSearch.SNEAK_EYE;
+        int r = es.cast(n.x, ey, n.z, n.x + look[0] * dist, ey + look[1] * dist, n.z + look[2] * dist);
+        return r == EtherSearch.LANDS ? new BlockPos(es.hitX, es.hitY, es.hitZ) : null;
     }
 
     /** Planner thread, background work: applies the block changes waiting for the floor graph. False: a trip is waiting and some are left - give way and come back. */

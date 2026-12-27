@@ -1360,26 +1360,44 @@ public final class ClearExecutor {
         }
     }
 
-    /** Plans the exact trip to {@code to} ahead, from where he stands, for the one about to be asked for here. Client thread. */
-    public static void planAhead(BlockPos to) {
+    /**
+     * Plans the exact trip ahead, from where he stands, to the first of {@code goals} a plan really lands on: a near
+     * landing is no use to a caller with several blocks to choose from, and each found out by a trip costs a search and the
+     * ticks it takes. {@code chosen} gets that goal (the first when none is landed on) on the client thread.
+     */
+    public static void planAheadFirst(List<BlockPos> goals, java.util.function.Consumer<BlockPos> chosen) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || TripCache.pathFor(player.position(), to, -1, true) != null) {
+        if (player == null) {
+            chosen.accept(goals.get(0));
             return;
         }
         Vec3 from = player.position();
         DungeonLayout layout = DungeonLayout.capture();
         EtherwarpPathfinder.PathConfig cfg = pathConfig();
         double range = hopRange();
-        preplanStarted(from, to, -1, true);
         onPlanner(() -> {
-            List<EtherwarpPathfinder.Node> path = null;
+            BlockPos goal = goals.get(0);
+            List<EtherwarpPathfinder.Node> found = null;
             try {
-                path = EtherwarpPathfinder.findDungeonPath(from, to, cfg, range, layout, true);
+                for (BlockPos to : goals) {
+                    List<EtherwarpPathfinder.Node> path = EtherwarpPathfinder.findDungeonPath(from, to, cfg, range, layout, true);
+                    if (to.equals(EtherwarpPathfinder.lastLanding(path, range))) {
+                        goal = to;
+                        found = path;
+                        break;
+                    }
+                }
             } catch (RuntimeException e) {
                 LOGGER.warn("[InteractiveMap] Path search ahead failed: {}", e.toString());
             }
-            List<EtherwarpPathfinder.Node> found = path;
-            Minecraft.getInstance().execute(() -> offerPreplan(from, to, -1, true, found));
+            BlockPos to = goal;
+            List<EtherwarpPathfinder.Node> path = found;
+            Minecraft.getInstance().execute(() -> {
+                if (path != null) {
+                    offerPreplan(from, to, -1, true, path);
+                }
+                chosen.accept(to);
+            });
         });
     }
 

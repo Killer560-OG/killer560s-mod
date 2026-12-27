@@ -205,6 +205,10 @@ final class AutoBlaze {
     private static List<BlockPos> standSpots = List.of();
     private static int standIdx = 0;
     private static boolean walkIssued = false;
+    /** The spots and the block {@link #findStandSpot} last searched from, and whether that search is still out. */
+    private static List<BlockPos> askedSpots;
+    private static BlockPos askedFrom;
+    private static boolean spotPending;
     private static long auraWaitStartMs = 0L;
     /** How long to wait at the chest for it to appear, or for the landing sneak to let go. */
     private static final long CHEST_WAIT_MS = 6_000L;
@@ -581,7 +585,7 @@ final class AutoBlaze {
                 // The last shot goes from here, and the trip to the chest the tick after it: searched while the bow cools down.
                 plannedFrom = standing;
                 if (pickSecret(client, player) && secretIsChest) {
-                    AutoPuzzleUtil.planIfMapOn(standGoal());
+                    findStandSpot(player);
                 }
             }
             return;
@@ -1784,14 +1788,40 @@ final class AutoBlaze {
         }
         secretReal = bestReal;
         secretIsChest = bestIsChest;
-        standSpots = secretIsChest ? auraSpots(client, player, secretReal) : List.of();
-        standIdx = 0;
+        List<BlockPos> spots = secretIsChest ? auraSpots(client, player, secretReal) : List.of();
+        if (!spots.equals(standSpots)) {   // else the spot already found for them stands
+            standSpots = spots;
+            standIdx = 0;
+            spotPending = false;
+        }
         LOGGER.info("[AutoPuzzles] Blaze: secret {} at {} (nearest of {} known, {} blocks); {} standable block(s) within"
                         + " aura reach, walking to {} (visit tick {})",
                 secretIsChest ? "chest" : "item", AutoPuzzleUtil.fmt(secretReal), candidates.size(),
                 String.format(java.util.Locale.ROOT, "%.1f", Math.sqrt(bestDistSq)), standSpots.size(),
                 AutoPuzzleUtil.fmt(standGoal()), ticks);
         return true;
+    }
+
+    /**
+     * Moves {@link #standIdx} to the first spot a warp path really lands on, searched on the planner thread. From the
+     * foot of Lower Blaze's shaft the first three have none, and each tried by a walk cost 16 ticks (his 2026-12-26 runs).
+     */
+    private static void findStandSpot(LocalPlayer player) {
+        List<BlockPos> spots = standSpots;
+        if (spots.isEmpty() || spots == askedSpots && player.blockPosition().equals(askedFrom)) {
+            return;
+        }
+        askedSpots = spots;
+        askedFrom = player.blockPosition();
+        spotPending = true;
+        if (!AutoPuzzleUtil.planFirstIfMapOn(spots, goal -> {
+            if (standSpots == spots) {
+                standIdx = spots.indexOf(goal);
+                spotPending = false;
+            }
+        })) {
+            spotPending = false;
+        }
     }
 
     /** The block the walk is heading for: the best aura spot still in play, or the secret itself. */
@@ -1965,6 +1995,12 @@ final class AutoBlaze {
                 LOGGER.info("[AutoPuzzles] Blaze: secret warp onto {} refused to start - trying the next spot",
                         AutoPuzzleUtil.fmt(spot));
             }
+        }
+        if (!walkIssued) {
+            if (spotPending) {
+                return;   // the search begun on the last shot's cooldown is about to name the spot
+            }
+            goal = standGoal();
         }
         if (walkIssued && standIdx < standSpots.size()) {
             // The walk to that block is over and did not bring him within reach (no path, or the planner's "near"
@@ -2251,6 +2287,8 @@ final class AutoBlaze {
         standSpots = List.of();
         standIdx = 0;
         walkIssued = false;
+        askedSpots = null;
+        spotPending = false;
         auraWaitStartMs = 0L;
         SECRET_WARP.cancel(client);
         SECRET_CAM.release(client.player);

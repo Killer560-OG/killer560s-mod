@@ -13,7 +13,8 @@
      "Predict Unseen Rooms now draws one whole likely floor, with real room shapes and no stray squares, and shows predicted doors.",
      "/ew waypoint add now says why when it cannot add a waypoint instead of doing nothing",
      "Grab Blessing Chests In M7 (cheat build) now also takes the Tic Tac Toe chest once its button wall has dropped, and the sim drops that wall like a wither door.",
-     "Higher or Lower Blaze and Creeper Beams now count as cleared and scored the moment the last blaze or pair is done, on the score, dungeon map, Puzzle HUD and Autopilot, without waiting for the tab list."
+     "Higher or Lower Blaze and Creeper Beams now count as cleared and scored the moment the last blaze or pair is done, on the score, dungeon map, Puzzle HUD and Autopilot, without waiting for the tab list.",
+     "Auto Blaze gets to its secret chest up to 2 seconds sooner after finishing Lower Blaze from the bottom."
     ]
    }
   ]

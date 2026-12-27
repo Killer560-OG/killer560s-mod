@@ -611,12 +611,14 @@ public final class AutoPuzzleUtil {
         return true;
     }
 
-    /** Searches the exact walk to {@code target} from here now: the {@link #pathIfMapOn} soon to ask for it then starts without a search. */
-    static void planIfMapOn(BlockPos target) {
-        if (AutoPuzzlesConfig.getInstance().isAutoPuzzlePathingEnabled()
-                && com.killer560.hub.livemap.LiveMapConfig.getInstance().isInteractiveMapEnabled()) {
-            com.killer560.hub.livemap.autoclear.ClearExecutor.planAhead(target);
+    /** {@code ClearExecutor.planAheadFirst}, so the walk soon asked for starts without a search. False: pathing or the map is off. */
+    static boolean planFirstIfMapOn(java.util.List<BlockPos> goals, java.util.function.Consumer<BlockPos> chosen) {
+        if (!AutoPuzzlesConfig.getInstance().isAutoPuzzlePathingEnabled()
+                || !com.killer560.hub.livemap.LiveMapConfig.getInstance().isInteractiveMapEnabled()) {
+            return false;
         }
+        com.killer560.hub.livemap.autoclear.ClearExecutor.planAheadFirst(goals, chosen);
+        return true;
     }
 
     /** True from a puzzle auto's own Interactive Map trip ({@link #pathIfMapOn}) until it is over. */
