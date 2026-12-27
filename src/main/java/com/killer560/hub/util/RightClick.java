@@ -28,6 +28,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -140,14 +141,7 @@ public final class RightClick {
         sentPitch = player.getXRot();
         sentKnown = true;
         lookAnswered = true;
-        // Wither Impact moves him 10 blocks at most, and the server answers it before any later use.
-        if (impactFrom != null) {
-            if (ActionGate.currentTick() - impactTick <= 2L * eatenRetryTicks() && player.position().distanceTo(impactFrom) <= 11.0) {
-                impactTo = player.position();
-                impactToTick = ActionGate.currentTick();
-            }
-            impactFrom = null;
-        }
+        teleportAnswered(player.position());
     }
 
     private static boolean lookAnswered;
@@ -164,19 +158,42 @@ public final class RightClick {
                 && (lastYaw != sentYaw || lastPitch != sentPitch) ? new float[]{sentYaw, sentPitch} : null;
     }
 
-    /** The feet and tick of a Wither Impact still unanswered, and where the last one's teleport put him. */
-    private static Vec3 impactFrom;
-    private static long impactTick;
-    private static Vec3 impactTo;
-    private static long impactToTick;
+    /** A teleport item's use the server has not answered yet: the feet it left from, its tick, {@link #usesSent} and reach. */
+    private record Teleport(Vec3 from, long tick, int use, double reach) {
+    }
 
-    /** True once, just after it came in, when {@code at} is where a Wither Impact's own teleport put him. (An older one says
-     *  nothing about this teleport: a correction may put him back on the very spot.) */
-    public static boolean impactLandedAt(Vec3 at) {
-        if (impactTo == null || ActionGate.currentTick() - impactToTick > 1 || at.distanceTo(impactTo) > 0.1) {
+    /** Oldest first: the server answers them in order, and two can be in flight (two Wither Impacts a few ticks apart). */
+    private static final ArrayDeque<Teleport> teleports = new ArrayDeque<>();
+    private static Vec3 landedAt;
+    private static long landedTick;
+    private static int landedUse;
+
+    private static void teleportAnswered(Vec3 at) {
+        long now = ActionGate.currentTick();
+        // A refused or blocked use is never answered: it ages out.
+        while (!teleports.isEmpty() && now - teleports.peek().tick > 2L * eatenRetryTicks()) {
+            teleports.poll();
+        }
+        Teleport t = teleports.peek();
+        // The second of two casts leaves from the client's old spot but moves him on from the first one's landing.
+        if (t == null || at.distanceTo(t.from) > t.reach
+                && (landedAt == null || at.distanceTo(landedAt) > t.reach)) {
+            return;
+        }
+        teleports.poll();
+        landedAt = at;
+        landedTick = now;
+        landedUse = t.use;
+    }
+
+    /** True once, just after it came in, when {@code at} is where a teleport item used no later than use number
+     *  {@code use} put him. (An older one says nothing: a correction may put him back on the very spot.) */
+    public static boolean earlierTeleportLandedAt(Vec3 at, int use) {
+        if (landedAt == null || landedUse > use || ActionGate.currentTick() - landedTick > 1
+                || at.distanceTo(landedAt) > 0.1) {
             return false;
         }
-        impactTo = null;
+        landedUse = Integer.MAX_VALUE;
         return true;
     }
 
@@ -278,9 +295,14 @@ public final class RightClick {
         itemUseLook = Vec3.directionFromRotation(McPackets.useItemXRot(p), McPackets.useItemYRot(p));
         itemUseHeardLook = Vec3.directionFromRotation(sentPitch, sentYaw);
         String used = itemId(player, McPackets.useItemHand(p));
-        if (WITHER_BLADES.contains(used)) {
-            impactFrom = itemUseFeet;
-            impactTick = itemUseTick;
+        boolean blade = WITHER_BLADES.contains(used);
+        if (blade || "ASPECT_OF_THE_VOID".equals(used) || "ASPECT_OF_THE_END".equals(used)) {
+            // Wither Impact moves him 10 blocks, Instant Transmission 12, an etherwarp (sneaking) 61.
+            double reach = blade ? 11.0 : player.getLastSentInput().shift() ? 62.0 : 13.0;
+            if (teleports.size() >= 16) {
+                teleports.poll();
+            }
+            teleports.add(new Teleport(itemUseFeet, itemUseTick, usesSent, reach));
         }
         BlockHitResult ray = useRay(player, p);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
@@ -747,8 +769,8 @@ public final class RightClick {
         useTaken = false;
         clickItem = null;
         sentKnown = false;
-        impactFrom = null;
-        impactTo = null;
+        teleports.clear();
+        landedAt = null;
     }
 
 

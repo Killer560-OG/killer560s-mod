@@ -1957,6 +1957,7 @@ public final class ClearExecutor {
         pendingCompletion = null;
         issued.clear();
         confirmed = 0;
+        usesAtQueueStart = com.killer560.hub.util.RightClick.usesSent();
         LocalPlayer player = Minecraft.getInstance().player;
         lastGood = player == null ? null : player.position();
         positionPacketsSeen = positionPackets;
@@ -2038,6 +2039,9 @@ public final class ClearExecutor {
         }
         return planGoalAgain();
     }
+
+    /** {@code RightClick.usesSent} as the queue started: a teleport from a use up to this one is not its warp's. */
+    private static int usesAtQueueStart;
 
     /** Drops the queue and plans its goal again from where he is: no alarm, no chat line, not counted. False = no goal. */
     private static boolean planGoalAgain() {
@@ -2973,10 +2977,10 @@ public final class ClearExecutor {
                 if (confirmed == 0 && strayDue()) {
                     return strayLanding(at);
                 }
-                // The server answers in order: a Wither Impact sent before the path's first warp teleports him first, and
-                // that warp then casts from there. Not a correction, but the path is planned again from where he is.
-                if (confirmed == 0 && com.killer560.hub.util.RightClick.impactLandedAt(at) && planGoalAgain()) {
-                    LOGGER.info("[Path] a Wither Impact's teleport arrived as this path started - not a correction; planning "
+                // The server answers in order: a teleport use sent before the path (a Wither Impact, a route's own warp)
+                // moves him first, and the path's first warp then casts from there. Not a correction, but the path is planned again from where he is.
+                if (confirmed == 0 && com.killer560.hub.util.RightClick.earlierTeleportLandedAt(at, usesAtQueueStart) && planGoalAgain()) {
+                    LOGGER.info("[Path] an earlier use's teleport arrived as this path started - not a correction; planning "
                             + "again from {}", fmt(at));
                     foreignLandings++;
                     return false;

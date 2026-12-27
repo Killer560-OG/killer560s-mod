@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Auto Routes no longer draws its path nodes in the New Trap and Old Trap rooms.",
-     "Sim Settings has a new switch, Only My Class's Terminals (off by default): in the sim's F7 phase 3 you only have to do the terminals, levers and device your class normally does, and teammates of the other classes do the rest."
+     "Sim Settings has a new switch, Only My Class's Terminals (off by default): in the sim's F7 phase 3 you only have to do the terminals, levers and device your class normally does, and teammates of the other classes do the rest.",
+     "Map warps: a Hyperion cast or teleport still on its way when a trip starts no longer counts as the trip's warp missing, so there is no false server correction."
     ]
    }
   ]
