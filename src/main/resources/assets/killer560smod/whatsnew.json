@@ -67,7 +67,12 @@
      "Interactive Map: Double-Press Secrets works with Retarget Mid-Path off instead of saying a path is already running",
      "Auto Secret: Skip Unneeded Secrets works again in a run started after an Auto Clear run",
      "Dungeon sim: PUZZLE SOLVED! is said only for Tic Tac Toe and Three Weirdos, as on the server.",
-     "Shorter freezes: saved inventory layouts are read after start-up instead of at the first menu search, route and breaker block boxes that are out of view are no longer built, and a GIF frame goes to its texture in one copy."
+     "Shorter freezes: saved inventory layouts are read after start-up instead of at the first menu search, route and breaker block boxes that are out of view are no longer built, and a GIF frame goes to its texture in one copy.",
+     "Dungeon Autopilot: a step that was paused and then given up no longer marks the next one as left mid-way.",
+     "Auto Ult: On Goldor Factory Destroyed now fires on the line the server really sends, and a Wish that went out is recognized by its heal line.",
+     "Auto Routes: with Etherwarps Per Second below 20, a tick that only waits for a held menu close no longer uses up a warp's turn.",
+     "AP3: a Leap node no longer takes the tick of a waiting section lever click, so the lever is flipped before the leap (boss levers clicked by Secret Aura and by Lever Aura)",
+     "Custom Items: Twilight Dye is in the Hypixel Dyes list with both of its colors, and Copper Dye is now listed as Brass Dye, the name Hypixel gave it."
     ]
    }
   ]

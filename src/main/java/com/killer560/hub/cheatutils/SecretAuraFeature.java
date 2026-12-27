@@ -513,6 +513,9 @@ public final class SecretAuraFeature {
         if (!lookOnly && !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA)) {
             logHeld("actionGate", "ActionGate refused SECRET_AURA (another actor this tick or world-change settle) target="
                     + bestKind + "@" + xyz(bestPos));
+            if ("bossLever".equals(bestKind)) {
+                com.killer560.hub.leveraura.LeverAuraFeature.noteLeverHeld();
+            }
             return;
         }
         // A secret the look the server was told about does not reach is clicked with the BODY turned to it: turned this
@@ -560,6 +563,9 @@ public final class SecretAuraFeature {
             if (TURN.clickHeld()) {
                 // A held click moved no look and sent nothing: the tick goes to the next actor (Breaker Aura).
                 com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
+            }
+            if ("bossLever".equals(bestKind)) {
+                com.killer560.hub.leveraura.LeverAuraFeature.noteLeverHeld();
             }
             return;
         }

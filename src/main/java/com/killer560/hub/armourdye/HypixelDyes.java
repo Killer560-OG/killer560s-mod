@@ -25,6 +25,8 @@ public final class HypixelDyes {
             new Dye("DYE_BLACK_ICE", "Black Ice Dye", 0x0B2031, 0x091B2C),
             new Dye("DYE_BLACK_OPAL", "Black Opal Dye", 0x0B1C5D, 0x0E1B5C),
             new Dye("DYE_BONE", "Bone Dye", 0xE3DAC9, -1),
+            // Brass Dye: its Hypixel id still says copper.
+            new Dye("DYE_COPPER", "Brass Dye", 0xB87333, -1),
             new Dye("DYE_BRICK_RED", "Brick Red Dye", 0xCB4154, -1),
             new Dye("DYE_BYZANTIUM", "Byzantium Dye", 0x702963, -1),
             new Dye("DYE_CARMINE", "Carmine Dye", 0x960018, -1),
@@ -32,7 +34,6 @@ public final class HypixelDyes {
             new Dye("DYE_CELESTE", "Celeste Dye", 0xB2FFFF, -1),
             new Dye("DYE_CHARCOAL", "Charcoal Dye", 0x21262A, 0x202429),
             new Dye("DYE_CHOCOLATE", "Chocolate Dye", 0x7B3F00, -1),
-            new Dye("DYE_COPPER", "Copper Dye", 0xB87333, -1),
             new Dye("DYE_CYCLAMEN", "Cyclamen Dye", 0xF56FA1, -1),
             new Dye("DYE_DARK_PURPLE", "Dark Purple Dye", 0x301934, -1),
             new Dye("DYE_DUNG", "Dung Dye", 0x4F2A2A, -1),
@@ -82,13 +83,14 @@ public final class HypixelDyes {
             new Dye("DYE_SPOOKY", "Spooky Dye", 0x5118A5, 0x5219A8),
             new Dye("DYE_SUNFLOWER", "Sunflower Dye", 0xFFE507, 0xFFE107),
             new Dye("DYE_SUNSET", "Sunset Dye", 0xFFCC00, 0xFFC910),
+            new Dye("TENTACLE_DYE", "Tentacle Dye", 0x324D6C, -1),
             new Dye("DYE_TREASURE", "Treasure Dye", 0xFCD12A, -1),
+            new Dye("DYE_TWILIGHT", "Twilight Dye", 0x1B1F6C, 0x1D216F),
             new Dye("DYE_WARDEN", "Warden Dye", 0x034150, 0x009295),
-            new Dye("DYE_WILD_STRAWBERRY", "Wild Strawberry Dye", 0xFF43A4, -1),
-            new Dye("TENTACLE_DYE", "Tentacle Dye", 0x324D6C, -1)
+            new Dye("DYE_WILD_STRAWBERRY", "Wild Strawberry Dye", 0xFF43A4, -1)
     );
 
-    /** All 69 dyes, sorted by name. Every dye colors every armor piece, so there is nothing to filter by. */
+    /** All 70 dyes, sorted by name. Every dye colors every armor piece, so there is nothing to filter by. */
     public static List<Dye> all() {
         return ALL;
     }

@@ -171,6 +171,7 @@ final class Autopilot {
         openedFor = null;
         current = null;
         currentFailed = false;
+        currentPaused = false;
         actionsDone = 0;
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT);
         hudAction = "Starting";
@@ -1436,6 +1437,7 @@ final class Autopilot {
         }
         current = null;
         currentFailed = false;
+        currentPaused = false;
         badTry = null;
     }
 

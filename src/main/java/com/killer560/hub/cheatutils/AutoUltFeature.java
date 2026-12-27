@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * Auto Ult - uses the class Ultimate on specific F7/M7 boss lines:
  * <ul>
  * <li>Triggers (exact plain-text match, floor 7, Healer/Tank only): "⚠ Maxor is enraged! ⚠" and
- * "[BOSS] Goldor: You have done it, you destroyed the factory…".
+ * "[BOSS] Goldor: You have done it, you destroyed the factory...".
  * <li>Action: {@code ServerboundPlayerActionPacket(DROP_ITEM, BlockPos.ZERO, Direction.DOWN)}, the Drop (Q) key.
  * <li>Own class: {@link PartyTracker#selfClass} (tab list, else the Leap Order). Each trigger fires at most once per world.
  * </ul>
@@ -29,9 +29,10 @@ import java.util.regex.Pattern;
 public final class AutoUltFeature {
 
     private static final String MAXOR_ENRAGED = "⚠ Maxor is enraged! ⚠";
-    private static final String GOLDOR_FACTORY = "[BOSS] Goldor: You have done it, you destroyed the factory…";
-    /** Hypixel's Wish lines (DungeonChatHider's ABILITY family, the Healer's ultimate by name). */
-    private static final String WISH_USED = "Used Wish!";
+    /** Matched by its start: Hypixel closes it with three dots, not the one-character ellipsis. */
+    private static final String GOLDOR_FACTORY = "[BOSS] Goldor: You have done it, you destroyed the factory";
+    /** The start of what Hypixel answers a Wish with ("healed you for ...", "healed your entire team for ..."). It never says "Used Wish!". */
+    private static final String WISH_USED = "Your Wish healed ";
     private static final String WISH_READY = "Wish is ready to use! Press DROP to activate it!";
     private static final String WISH_AVAILABLE = "Your Healer ULTIMATE Wish is now available!";
     private static final Pattern ON_COOLDOWN = Pattern.compile("^This ability is on cooldown for (\\d{1,3})s\\.$");
@@ -89,7 +90,7 @@ public final class AutoUltFeature {
         String trigger;
         if (MAXOR_ENRAGED.equals(plain.trim()) && cfg.isUltMaxorEnraged()) {
             trigger = "Maxor enraged";
-        } else if (GOLDOR_FACTORY.equals(plain.trim()) && cfg.isUltGoldorFactory()) {
+        } else if (plain.trim().startsWith(GOLDOR_FACTORY) && cfg.isUltGoldorFactory()) {
             trigger = "Goldor factory destroyed";
         } else {
             return;
@@ -155,11 +156,11 @@ public final class AutoUltFeature {
 
     // ---- Wish on Clear ----
 
-    /** Hypixel's own lines keep the cooldown: Used Wish -> blocked until the ready line (or the fallback); a cooldown
+    /** Hypixel's own lines keep the cooldown: the heal line -> blocked until the ready line (or the fallback); a cooldown
      *  line answering our Wish -> blocked for exactly that long; the ready/available line -> free again. */
     private static void onWishLine(String line) {
         long now = System.currentTimeMillis();
-        if (WISH_USED.equals(line)) {
+        if (line.startsWith(WISH_USED)) {
             wishBlockedUntilMs = now + WISH_FALLBACK_COOLDOWN_MS;
             wishSentAtMs = -1L;
         } else if (WISH_READY.equals(line) || WISH_AVAILABLE.equals(line)) {
@@ -187,7 +188,7 @@ public final class AutoUltFeature {
         wishPoll = 0;
         long now = System.currentTimeMillis();
         if (wishSentAtMs >= 0 && now - wishSentAtMs > COOLDOWN_REPLY_MS) {
-            // nothing answered our Wish (no "Used Wish!", no cooldown line): never assume it is free - wait it out
+            // nothing answered our Wish (no heal line, no cooldown line): never assume it is free - wait it out
             wishBlockedUntilMs = Math.max(wishBlockedUntilMs, wishSentAtMs + WISH_FALLBACK_COOLDOWN_MS);
             wishSentAtMs = -1L;
         }

@@ -168,6 +168,8 @@ public final class Ap3Executor {
     private static final int LEAP_FAIL_GRACE = 3;
     private static final int LEAP_CLICKED_GRACE = 30;
     private static final double LEAP_ARRIVED = 4.0;
+    /** Ticks a Leap node lets a held-back section lever click go first; a lever still unflipped then is left behind. */
+    private static final int LEAP_LEVER_WAIT = 10;
     /** A position jump of this much in ONE tick is a teleport, never running: sprinting at the 500 speed cap is
      *  ~1.4 blocks/tick. Used both for teammates leaping to you and for noticing that YOU were moved. */
     private static final double TELEPORT_JUMP = 8.0;
@@ -292,6 +294,8 @@ public final class Ap3Executor {
     // ---- leap / leap counter / look ----
     private static long leapStartMs;
     private static Vec3 leapOrigin;
+    /** Ticks the active Leap node has stood back for a lever click (see {@link #LEAP_LEVER_WAIT}). */
+    private static int leapLeverWait;
     private static final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private static final Set<UUID> counted = new HashSet<>();
     private static int arrived;
@@ -1421,6 +1425,7 @@ public final class Ap3Executor {
         activeNode = node;
         stepTicks = 0;
         settleTicks = 0;
+        leapLeverWait = 0;
         gateSawScreen = false;
         if (!node.type.isMover() && !node.keepsHoldNow()) {
             // "keep me walking until i hit a different node" - this is that node, whatever it is. A WALK / RUN
@@ -4983,6 +4988,14 @@ public final class Ap3Executor {
                 holdDir = null;
                 clearMovement();
                 releaseKeys();
+                // A section lever click held back this tick goes out first, or the leap takes him out of its reach with the
+                // lever unflipped. The gate is not asked meanwhile: the lever's aura would yield its next tick to this node.
+                if (leapLeverWait < LEAP_LEVER_WAIT && com.killer560.hub.leveraura.LeverAuraFeature.leverHeld()) {
+                    if (leapLeverWait++ == 0) {
+                        LOGGER.info("[AP3] leap #{}: a section lever click is waiting, it goes first", number(node));
+                    }
+                    return;
+                }
                 // 2. leaps - one interaction, through the mod-wide gate like every other automated click
                 if (!ActionGate.tryAct(ActionGate.Actor.ROUTE)) {
                     return; // standing still; ask again next tick

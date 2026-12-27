@@ -71,7 +71,20 @@ public final class LeverAuraFeature {
     private static long turnStartTick = -1L;
     private static int lastGeneration = Integer.MIN_VALUE;
     private static int lastSection = 1;
+    /** ActionGate tick a section lever in reach last had its click held back (this aura's or Secret Aura's). */
+    private static long leverHeldTick = Long.MIN_VALUE;
     private LeverAuraFeature() {
+    }
+
+    /** A section lever in reach is due and its click did not go out this tick. */
+    public static void noteLeverHeld() {
+        leverHeldTick = ActionGate.currentTick();
+    }
+
+    /** True in the tick a section lever's click was held back: AP3's Leap node lets it out first, or the leap takes him
+     *  out of the lever's reach with it never flipped. */
+    public static boolean leverHeld() {
+        return leverHeldTick == ActionGate.currentTick();
     }
 
     private static String lastGateLogged = "init";
@@ -226,6 +239,9 @@ public final class LeverAuraFeature {
         // refusal costs nothing and the same lever is re-picked next tick. Target selection above is nearest-first.
         if (!ActionGate.tryAct(ActionGate.Actor.LEVER_AURA)) {
             logHeld("gate", "ActionGate refused LEVER_AURA, lever " + target.toShortString());
+            if (!approach) {
+                noteLeverHeld();
+            }
             return;
         }
         if (approach ? preTurn(client, target, eyeNext)
@@ -325,6 +341,7 @@ public final class LeverAuraFeature {
                 if (TURN.clickHeld()) {
                     ActionGate.unclaim(ActionGate.Actor.LEVER_AURA); // a held no-look click moved no look: the tick is free
                 }
+                noteLeverHeld();
                 return false;
             }
             LOGGER.info("[LeverAura] no packet can carry a look to lever {}: clicked on the heard look (place buffer {}) tick={}",

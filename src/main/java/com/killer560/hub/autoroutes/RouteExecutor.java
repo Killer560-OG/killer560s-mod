@@ -5275,15 +5275,15 @@ public final class RouteExecutor {
                 warpTurnFirstTicks++;
                 return false;
             }
+            if (useWaitsForHeldClose(node, "Etherwarp (" + what + ")")) {
+                return false;
+            }
             notePacedWarp();
             actionOrigin = feet(player);
             teleportPacketSeen = false;
             warpResend = false;
             int eatenBefore = com.killer560.hub.util.RightClick.barePairedUses();
             int seqBefore = com.killer560.hub.util.RightClick.lastUseSequence();
-            if (useWaitsForHeldClose(node, "Etherwarp (" + what + ")")) {
-                return false;
-            }
             useHeldItem(client, player, warpYaw, warpPitch, false);
             if (replanPending == 1) {
                 // A look came back while the way on was being planned again: that plan is for a warp that has gone now.
