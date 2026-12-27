@@ -14,14 +14,17 @@ import java.util.Map;
 /**
  * One product's stacks shift-clicked into /trades at Auto Sell's pace, without waiting for each sale: a stack still there
  * {@link #RECLICK_MS} after its click is clicked once more, and after that the NPC counts as refusing it. Only stacks of
- * the product are ever clicked, and a different menu ends it. The client predicts a shift-click (the stack leaves its slot
- * at once), so a stack the server puts back is waited on again.
+ * the product are ever clicked, and a different menu ends it, as does one with no sell slot. The client predicts a
+ * shift-click (the stack leaves its slot at once), so a stack the server puts back is waited on again.
  */
 final class NpcSale {
     static final long RECLICK_MS = 1_500L;
     private static final boolean AUTO_SELL = com.killer560.hub.modules.Modules.installed("autosell");
 
-    enum Result { WORKING, DONE, REFUSED, MENU_CHANGED }
+    enum Result { WORKING, DONE, REFUSED, MENU_CHANGED, NO_SELL_SLOT }
+
+    static final String NO_SELL_SLOT_WHY =
+            "the Trades menu has no sell slot - selling from /trades needs an active Booster Cookie";
 
     /** A clicked stack: its count, when it was last clicked, how often, and whether it has gone. */
     private static final class Click {
@@ -80,6 +83,9 @@ final class NpcSale {
             containerId = menu.containerId;
         } else if (menu.containerId != containerId) {
             return Result.MENU_CHANGED;
+        }
+        if (AutoSellFeature.noSellSlot(menu)) {
+            return Result.NO_SELL_SLOT;
         }
         Integer retry = null;
         boolean waiting = false;

@@ -292,7 +292,7 @@ public final class AutoSellFeature {
     /** Every shop has its sell hopper (or the last sold item, for buyback) in the bottom center. Hypixel's Close barrier there
      *  means nothing can be sold in this menu, as in /trades without the Cookie Buff: each shift-click is refused and the menu
      *  sent again. */
-    private static boolean noSellSlot(AbstractContainerMenu menu) {
+    public static boolean noSellSlot(AbstractContainerMenu menu) {
         int top = menu.slots.size() - 36;
         return top >= 9 && top % 9 == 0 && menu.getSlot(top - 5).getItem().is(net.minecraft.world.item.Items.BARRIER);
     }

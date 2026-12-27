@@ -2079,7 +2079,11 @@ final class BazaarFlipAutopilot {
         NpcSale.Result r = sale.tick(client, screen, !limit && (sale.started() || BazaarFlipFeature.paced()), now);
         switch (r) {
             case MENU_CHANGED -> fail("the Trades menu changed while selling " + s.name());
-            // The NPC stopped taking it (its daily limit, or no Booster Cookie): keep what is left.
+            case NO_SELL_SLOT -> { // never fail(): it would open /trades again to sell the stock first
+                closeMenu(client);
+                BazaarFlipFeature.stopFromAutopilot(NpcSale.NO_SELL_SLOT_WHY);
+            }
+            // The NPC stopped taking it (its daily limit): keep what is left.
             case REFUSED -> finishNpcSell(client, s, "the NPC stopped taking " + s.name());
             case DONE -> {
                 // Every clicked stack is gone, but only by the click's prediction until the "You sold" lines cover them.

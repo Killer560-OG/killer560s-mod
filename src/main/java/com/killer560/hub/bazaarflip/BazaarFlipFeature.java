@@ -1247,8 +1247,9 @@ public final class BazaarFlipFeature {
         }
         NpcSale.Result r = sale.tick(client, screen, (sale.started() || now >= nextActionAtMs) && settledTrades(screen), now);
         cycleSold = (int) sale.sold();
-        if (r == NpcSale.Result.MENU_CHANGED) {
-            endCycleEarly(client, "the Trades menu changed while selling");
+        if (r == NpcSale.Result.MENU_CHANGED || r == NpcSale.Result.NO_SELL_SLOT) {
+            endCycleEarly(client, r == NpcSale.Result.NO_SELL_SLOT ? NpcSale.NO_SELL_SLOT_WHY
+                    : "the Trades menu changed while selling");
             return;
         }
         if (r == NpcSale.Result.REFUSED) {

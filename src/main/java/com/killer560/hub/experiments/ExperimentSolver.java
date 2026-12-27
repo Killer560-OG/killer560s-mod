@@ -1493,7 +1493,8 @@ final class ExperimentSolver {
 
     /** @return the best target for a guaranteed-match bonus click: ANY known non-dye single in snake order (no whitelist, see
      *  {@link #isValuablePair}). Money before XP; among money a tile whose partner is unseen first, among XP the largest.
-     *  Covered, unclaimed tiles only; falls back to the top dye only when pairing everything. Empty if nothing is known. */
+     *  Covered, unclaimed tiles only; the rewards Explore Before Claiming holds back ({@link #bestHeldBackTarget}) and then
+     *  the top dye only when pairing everything. Empty if nothing is known. */
     private OptionalInt bestKnownSingleTarget(boolean valuableOnly, BoardFacts board, String openKey) {
         Integer moneyPairMember = null;
         Integer openPartner = null;
@@ -1525,6 +1526,10 @@ final class ExperimentSolver {
             return OptionalInt.of(openPartner);
         }
         if (!valuableOnly) {
+            Integer heldBack = bestHeldBackTarget(board, openKey);
+            if (heldBack != null) {
+                return OptionalInt.of(heldBack);
+            }
             Integer bestDyeSlot = null;
             double bestDyeValue = -1;
             for (int slot : SUPERPAIRS_SNAKE_ORDER) {
@@ -1542,12 +1547,30 @@ final class ExperimentSolver {
         return OptionalInt.empty();
     }
 
+    /** The most valuable covered tile Explore Before Claiming holds back, one whose partner is unseen before a known pair, or
+     *  null. Never the turned-over tile's own partner ({@code openKey}): a plain second click claims that pair anyway. */
+    private Integer bestHeldBackTarget(BoardFacts board, String openKey) {
+        Integer best = null;
+        boolean bestIsSingle = false;
+        for (int slot : SUPERPAIRS_SNAKE_ORDER) {
+            if (queuedPairSlots.contains(slot) || !board.coveredKnown.contains(slot)) continue;
+            Cell cell = knownSuperpairsCells.get(slot);
+            if (!isLowValueDeferred(cell) || pairKey(cell).equals(openKey)) continue;
+            boolean single = board.singleKeys.contains(pairKey(cell));
+            if (best == null || (single == bestIsSingle ? coinValue(cell) > coinValue(knownSuperpairsCells.get(best)) : single)) {
+                best = slot;
+                bestIsSingle = single;
+            }
+        }
+        return best;
+    }
+
     /**
      * Where an armed Instant Find's click goes: the best known target ({@link #bestKnownSingleTarget}: money whose
-     * partner is unseen, then a known money pair, then - "Every Pair" - the biggest XP), except that the turned-over
-     * tile's own partner gives way to an unknown tile (a plain second click claims that pair anyway, and the match on
-     * an unknown tile claims whatever pair it is). Then an unknown tile; then, once {@link #deferredMayGo}, a skipped
-     * kind and then XP; empty if nothing at all is covered.
+     * partner is unseen, then a known money pair, then - "Every Pair" - the best held-back reward and the biggest XP),
+     * except that the turned-over tile's own partner gives way to an unknown tile (a plain second click claims that
+     * pair anyway, and the match on an unknown tile claims whatever pair it is). Then an unknown tile; then, once
+     * {@link #deferredMayGo}, a held-back reward, a skipped kind and XP; empty if nothing at all is covered.
      */
     private OptionalInt armedTarget(Map<Integer, Cell> bySlot, BoardFacts board, boolean valuableOnly) {
         String openKey = board.open.size() == 1 ? pairKey(bySlot.get(board.open.get(0))) : null;
@@ -1581,17 +1604,9 @@ final class ExperimentSolver {
             return OptionalInt.of(reveal);
         }
         if (deferredMayGo(board, true)) {
-            Integer bestLow = null;
-            for (int slot : SUPERPAIRS_SNAKE_ORDER) {
-                Cell cell = knownSuperpairsCells.get(slot);
-                if (cell == null || !board.coveredKnown.contains(slot) || queuedPairSlots.contains(slot)
-                        || !isLowValueDeferred(cell)) continue;
-                if (bestLow == null || coinValue(cell) > coinValue(knownSuperpairsCells.get(bestLow))) {
-                    bestLow = slot;
-                }
-            }
-            if (bestLow != null) {
-                return OptionalInt.of(bestLow);
+            Integer heldBack = bestHeldBackTarget(board, null);
+            if (heldBack != null) {
+                return OptionalInt.of(heldBack);
             }
             for (int slot : SUPERPAIRS_SNAKE_ORDER) {
                 if (board.coveredKnown.contains(slot) && !queuedPairSlots.contains(slot) && isUserSkipped(knownSuperpairsCells.get(slot))) {

@@ -52,3 +52,7 @@ paths:
 
 - The `/trades` menu is a container titled "Trades"; Auto Sell's default title pattern matches "sell" or "trade", and a
   saved old pattern is migrated on load.
+- Its bottom center slot (49) is the sell hopper, or the last item sold. A Close barrier there means no Cookie Buff:
+  every shift-click is refused and the menu sent again. Anything that sells in it asks `AutoSellFeature.noSellSlot`
+  first (Auto Sell, the Bazaar Flipper's `NpcSale`), and a test menu that is meant to sell needs the hopper. Testkit
+  1222-menu-autosell-no-sell-slot, 1222-menu-bzflip-no-sell-slot.
