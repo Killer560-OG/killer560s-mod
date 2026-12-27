@@ -65,6 +65,22 @@ public final class GuessEval {
         long nanos;
         int[] calN = new int[4];
         int[] calHit = new int[4];
+        // the picture of the floor
+        int picTiles;
+        int picShape;
+        int picType;
+        int picRooms;
+        int picRoomHit;
+        int picBig;
+        int picBigHit;
+        int picBigDrawn;
+        int picDoors;
+        int picDoorHit;
+        int picDoorDrawn;
+        int picCountsOff;
+        int misfit;
+        int changed;
+        long planNanos;
     }
 
     public static void main(String[] args) throws Exception {
@@ -105,6 +121,65 @@ public final class GuessEval {
                 sb.append(String.format(" | %d | %d | %.1f", s.none, s.relaxed, s.floors == 0 ? 0 : s.nanos / 1e6 / s.floors));
                 System.out.println(sb);
             }
+        }
+        System.out.println();
+        System.out.println("the drawn floor | tiles in the right shape% | type right% | rooms exactly right% | big rooms exactly right% |"
+                + " big rooms a floor, drawn (real) | doors right% of real, of drawn | floors with the wrong number of a special%");
+        for (Map.Entry<String, Score[]> en : table.entrySet()) {
+            for (int lv = 0; lv < 4; lv++) {
+                Score s = en.getValue()[lv];
+                System.out.println(String.format("%s %s misfit %d, tiles changed since the level before %.1f, plan ms %.0f", en.getKey(), LEVELS[lv], s.misfit,
+                        (double) s.changed / Math.max(1, s.floors), s.planNanos / 1e6 / Math.max(1, s.floors)));
+                System.out.println(String.format("%-3s %-5s | %5.1f | %5.1f | %5.1f | %5.1f | %.2f (%.2f) | %5.1f %5.1f | %5.1f", en.getKey(),
+                        LEVELS[lv], pct(s.picShape, s.picTiles), pct(s.picType, s.picTiles), pct(s.picRoomHit, s.picRooms),
+                        pct(s.picBigHit, s.picBig), (double) s.picBigDrawn / s.floors, (double) s.picBig / s.floors,
+                        pct(s.picDoorHit, s.picDoors), pct(s.picDoorHit, s.picDoorDrawn), pct(s.picCountsOff, s.floors)));
+            }
+        }
+    }
+
+    /** Scores one picture of the floor's unopened part: each tile's room and type, and the doors ({@code doors} null: none). */
+    private static void picture(Floor f, boolean[] open, Score s, long[] mask, int[] type, boolean[] doors) {
+        int[] counts = new int[LayoutGuesser.TYPES];
+        for (int t = 0; t < T; t++) {
+            int id = f.roomAt[t];
+            if (t % W >= f.cols || t / W >= f.rows || id >= 0 && open[id]) {
+                continue;
+            }
+            s.picTiles++;
+            s.picShape += mask[t] == (id < 0 ? 0 : f.mask[id]) ? 1 : 0;
+            s.picType += type[t] == (id < 0 ? -1 : f.type[id]) ? 1 : 0;
+            if (mask[t] != 0 && Long.numberOfTrailingZeros(mask[t]) == t) {
+                s.picBigDrawn += Long.bitCount(mask[t]) > 1 ? 1 : 0;
+                counts[type[t]]++;
+            }
+        }
+        for (int id = 0; id < f.n; id++) {
+            if (open[id]) {
+                continue;
+            }
+            boolean hit = mask[Long.numberOfTrailingZeros(f.mask[id])] == f.mask[id];
+            boolean big = Long.bitCount(f.mask[id]) > 1;
+            counts[f.type[id]]--;
+            s.picRooms++;
+            s.picRoomHit += hit ? 1 : 0;
+            s.picBig += big ? 1 : 0;
+            s.picBigHit += big && hit ? 1 : 0;
+        }
+        boolean off = false;
+        for (int k = LayoutGuesser.PUZZLE; k < LayoutGuesser.RARE; k++) {
+            off |= counts[k] != 0;
+        }
+        s.picCountsOff += off ? 1 : 0;
+        for (int e = 0; e < 2 * T; e++) {
+            int a = f.roomAt[e / 2];
+            int b = f.door[e] ? f.roomAt[(e & 1) == 0 ? e / 2 + 1 : e / 2 + W] : -1;
+            boolean real = f.door[e] && !open[a] && !open[b];
+            boolean known = f.door[e] && !real;
+            boolean drawn = doors != null && doors[e] && !known;
+            s.picDoors += real ? 1 : 0;
+            s.picDoorDrawn += drawn ? 1 : 0;
+            s.picDoorHit += real && drawn ? 1 : 0;
         }
     }
 
@@ -198,10 +273,11 @@ public final class GuessEval {
         open[f.entrance] = true;
         int opened = 1;
         int level = 0;
+        LayoutGuesser.Plan plan = null;
         while (level < 4) {
             double need = new double[]{0, 0.25, 0.5, 0.75}[level] * f.n;
             if (opened >= Math.max(1, need)) {
-                score(f, open, scores[level++], draws, tries, seed);
+                plan = score(f, open, scores[level++], draws, tries, seed, plan);
                 continue;
             }
             List<Integer> next = new ArrayList<>();
@@ -222,7 +298,8 @@ public final class GuessEval {
         }
     }
 
-    private static void score(Floor f, boolean[] open, Score s, int draws, int tries, long seed) {
+    private static LayoutGuesser.Plan score(Floor f, boolean[] open, Score s, int draws, int tries, long seed,
+                                            LayoutGuesser.Plan last) {
         View v = new View(f.num, f.cols, f.rows);
         boolean[] stub = new boolean[T];
         boolean bloodDoorSeen = false;
@@ -272,6 +349,28 @@ public final class GuessEval {
             System.out.println("NO GUESS " + f.name + " opened=" + java.util.Arrays.toString(open) + " " + f.line);
         }
         s.relaxed += res.relaxed && res.samples > 0 ? 1 : 0;
+        t0 = System.nanoTime();
+        LayoutGuesser.Plan plan = LayoutGuesser.plan(v, res, seed, draws, tries, last);
+        s.planNanos += System.nanoTime() - t0;
+        if (plan == null || Boolean.getBoolean("plan.off")) {
+            picture(f, open, s, res.roomMask, res.guess, null);
+        } else {
+            int[] shown = new int[T];
+            for (int t = 0; t < T; t++) {
+                shown[t] = plan.shown(res, t);
+            }
+            picture(f, open, s, plan.mask, shown, plan.door);
+            s.misfit += plan.fits(v) ? 0 : 1;
+            if (!plan.fits(v) && System.getProperty("mapguess.debug") != null) {
+                System.out.println("MISFIT " + f.name + " relaxed=" + res.relaxed + " " + java.util.Arrays.toString(plan.mask)
+                        + " door=" + java.util.Arrays.toString(plan.door) + " type=" + java.util.Arrays.toString(plan.type)
+                        + " room=" + java.util.Arrays.toString(v.room) + " edge=" + java.util.Arrays.toString(v.edge)
+                        + " p=" + v.puzzles + " rows=" + java.util.Arrays.toString(v.roomRow) + " types=" + java.util.Arrays.toString(v.roomType));
+            }
+            for (int t = 0; last != null && t < T; t++) {
+                s.changed += plan.mask[t] != last.mask[t] || plan.type[t] != last.type[t] ? 1 : 0;
+            }
+        }
         for (int t = 0; t < T; t++) {
             if (t % W >= f.cols || t / W >= f.rows) {
                 continue;
@@ -310,5 +409,6 @@ public final class GuessEval {
                 s.bloodFarHit += hit ? 1 : 0;
             }
         }
+        return plan;
     }
 }

@@ -321,6 +321,8 @@ public final class LayoutGuesser {
         public final float[] blood = new float[T];
         /** The chance of each number of rooms on the walk between the entrance and blood, the fairy room not counted. */
         public final float[] between = new float[T];
+        /** The chance of each room a draw placed, by its tiles. */
+        private final Map<Long, Float> rooms = new HashMap<>();
 
         private Result() {
             Arrays.fill(guess, -1);
@@ -369,6 +371,107 @@ public final class LayoutGuesser {
             s.run(want, maxTries);
         }
         return s.result();
+    }
+
+    // A plan's score, picked with the scorer: a tile's room and type count 1 each, a big room 1 more, and these.
+    private static final double DOOR_WORTH = 0.5;
+    /** What a tile left as last drawn is worth. */
+    private static final double STAY_WORTH = 0.1;
+
+    /** One whole floor that fits everything known: the picture of the guess. */
+    public static final class Plan {
+        /** Per tile: the tiles of its room, 0 none. */
+        public final long[] mask = new long[T];
+        /** Per tile: its room's type, -1 none. */
+        public final int[] type = new int[T];
+        public final boolean[] door = new boolean[2 * T];
+        /** The door is on the walk from the entrance to blood. */
+        public final boolean[] wither = new boolean[2 * T];
+        private boolean relaxed;
+
+        /** The type to paint: a special kind only once it is at least an even bet. */
+        public int shown(Result res, int t) {
+            int k = type[t];
+            return k > NORMAL && res.type[t][k] < 0.5f ? NORMAL : k;
+        }
+
+        /** Whether nothing the view knows contradicts this floor. */
+        public boolean fits(View v) {
+            long[] known = new long[T];
+            for (int t = 0; t < T; t++) {
+                if (v.room[t] == NONE ? mask[t] != 0 : v.room[t] == STUB && mask[t] == 0) {
+                    return false;
+                }
+                if (v.room[t] >= 0) {
+                    known[v.room[t]] |= 1L << t;
+                }
+            }
+            long used = 0;
+            for (int id = 0; id < v.rooms; id++) {
+                if (known[id] == 0) {
+                    continue;
+                }
+                int t = Long.numberOfTrailingZeros(known[id]);
+                long m = mask[t];
+                int shape = v.roomShape[id];
+                if ((m & known[id]) != known[id] || (m & used) != 0 || type[t] != v.roomType[id]
+                        || (v.roomWhole[id] || shape < 0 ? m != known[id]
+                        : Long.bitCount(m) != SHAPE_TILES[shape] || shapeOf(m) != shape)) {
+                    return false;
+                }
+                used |= m;
+            }
+            for (int e = 0; e < 2 * T; e++) {
+                int st = v.edge[e];
+                if (st == E_UNKNOWN) {
+                    continue;
+                }
+                int a = e / 2;
+                int b = (e & 1) == 0 ? a + 1 : a + W;
+                if (b >= T) {
+                    continue;
+                }
+                boolean joined = mask[a] != 0 && mask[a] == mask[b];
+                if (st == E_JOIN ? !joined : st == E_WALL ? door[e] : !door[e]) {
+                    return false;
+                }
+            }
+            if (v.puzzles < 0 || relaxed) {
+                return true;
+            }
+            int row = 0;
+            for (int i = 0; i < T; i++) {
+                int t = i % W * W + i / W;
+                if (type[t] == PUZZLE) {
+                    int id = v.room[t];
+                    if (id >= 0 && v.roomRow[id] >= 0 && v.roomRow[id] != row) {
+                        return false;
+                    }
+                    row++;
+                }
+            }
+            return row == v.puzzles;
+        }
+    }
+
+    /**
+     * The floor to draw: of further draws leaning the way {@code res} does, the one that agrees best with it. {@code last}
+     * (null none) stays while it fits and nothing drawn is clearly better. Null without
+     * a guess. Changes nothing in {@code res}.
+     */
+    public static Plan plan(View v, Result res, long seed, int want, int tries, Plan last) {
+        if (res.samples == 0) {
+            return null;
+        }
+        Sampler s = new Sampler(v, seed ^ 0x5DEECE66DL, res.relaxed);
+        s.chances = res;
+        s.last = last;
+        if (last != null && (res.relaxed || !last.relaxed) && last.fits(v)) {
+            s.best = last;
+            s.bestScore = s.score(last);
+        }
+        s.run(want, tries);
+        return s.best;
     }
 
     private static final class Sampler {
@@ -438,6 +541,11 @@ public final class LayoutGuesser {
         private final int[] shortest = new int[T];
         /** How many ways the big rooms could have been laid: what this draw stands for. */
         private double ways;
+        // set for a plan's draws: what they lean to and the best floor so far
+        private Result chances;
+        private Plan last;
+        private Plan best;
+        private double bestScore = Double.NEGATIVE_INFINITY;
 
         // The puzzles the tab places: their tiles in map order and their rows. They cut the map into stretches.
         private final int[] rowTile = new int[T];
@@ -743,7 +851,19 @@ public final class LayoutGuesser {
                 return false;
             }
             ways *= fit;
-            addRoom(tmp[rnd.nextInt(fit)], type, false, false);
+            int pick = 0;
+            if (chances == null) {
+                pick = rnd.nextInt(fit);
+            } else {
+                double sum = 0;
+                for (int i = 0; i < fit; i++) {
+                    sum += leaning(chances.rooms.getOrDefault(tmp[i], 0f));
+                }
+                for (double at = rnd.nextDouble() * sum; pick + 1 < fit && (at -= leaning(chances.rooms.getOrDefault(tmp[pick], 0f))) > 0; ) {
+                    pick++;
+                }
+            }
+            addRoom(tmp[pick], type, false, false);
             return true;
         }
 
@@ -856,7 +976,8 @@ public final class LayoutGuesser {
                                 || !takes(a, t, o) || !takes(b, o, t)) {
                             continue;
                         }
-                        candW[cnt] = FARTHER_W[Math.min(63, steps[b] < 0 ? stepsTo(a, t) : stepsTo(b, o))];
+                        candW[cnt] = chances != null ? leaning(chances.door[ne[t][d]])
+                                : FARTHER_W[Math.min(63, steps[b] < 0 ? stepsTo(a, t) : stepsTo(b, o))];
                         sumW += candW[cnt];
                         cand[cnt++] = ne[t][d];
                     }
@@ -966,6 +1087,10 @@ public final class LayoutGuesser {
                 }
             }
 
+            if (chances != null) {
+                propose(trapLeft, champLeft, rare, rows && v.puzzles >= 0 && !relaxed);
+                return true;
+            }
             w *= ways * Math.exp(-DETOUR * (walkSteps - shortest[tile(bloodRoom)]));
             total += w;
             double wb = w * Math.exp(-CROWDED * pathLen);
@@ -1009,6 +1134,112 @@ public final class LayoutGuesser {
             }
             bloodAcc[Long.numberOfTrailingZeros(roomMask[bloodRoom])] += w;
             return true;
+        }
+
+        /** How often a plan's draw takes a thing of this chance. */
+        private static double leaning(float chance) {
+            return (0.01 + chance) * (0.01 + chance);
+        }
+
+        /** The draw as a floor, its open dead ends given their kinds where each is likeliest; kept if it scores best. */
+        private void propose(int trapLeft, int champLeft, int rare, boolean rows) {
+            Plan p = new Plan();
+            p.relaxed = relaxed;
+            Arrays.fill(p.type, -1);
+            int[] open = new int[T];
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                boolean end = Long.bitCount(roomMask[i]) == 1 && deg[i] == 1;
+                int k = i == bloodRoom ? BLOOD : kType[i] >= 0 ? kType[i] : i == fairyRoom ? FAIRY : end ? PUZZLE : NORMAL;
+                if (end && i != bloodRoom && i != entRoom && kType[i] < 0 && (!isCol[i] || relaxed)) {
+                    open[m++] = i;
+                }
+                for (long x = roomMask[i]; x != 0; x &= x - 1) {
+                    int t = Long.numberOfTrailingZeros(x);
+                    p.mask[t] = roomMask[i];
+                    p.type[t] = k;
+                }
+            }
+            // which open dead ends are not puzzles: every choice of trap, miniboss and rare that leaves each stretch its own
+            int[] pick = {-1, -1, -1};
+            double most = Double.NEGATIVE_INFINITY;
+            int[] left = new int[rowN + 1];
+            for (int a = trapLeft > 0 ? 0 : -1; a < (trapLeft > 0 ? m : 0); a++) {
+                for (int b = champLeft > 0 ? 0 : -1; b < (champLeft > 0 ? m : 0); b++) {
+                    for (int c = rare > 0 ? 0 : -1; c < (rare > 0 ? m : 0); c++) {
+                        if (a >= 0 && (a == b || a == c) || b >= 0 && b == c) {
+                            continue;
+                        }
+                        boolean fit = true;
+                        if (rows) {
+                            for (int g = 0; g <= rowN; g++) {
+                                left[g] = freeIn[g] - need[g];
+                            }
+                            for (int j : new int[]{a, b, c}) {
+                                if (j >= 0) {
+                                    left[stretch(open[j])]--;
+                                }
+                            }
+                            for (int g = 0; g <= rowN; g++) {
+                                fit &= left[g] == 0;
+                            }
+                        }
+                        double gain = gain(open, a, TRAP) + gain(open, b, CHAMPION) + gain(open, c, RARE);
+                        if (fit && gain > most) {
+                            most = gain;
+                            pick = new int[]{a, b, c};
+                        }
+                    }
+                }
+            }
+            for (int k = 0; k < 3; k++) {
+                if (pick[k] >= 0) {
+                    p.type[tile(open[pick[k]])] = k == 0 ? TRAP : k == 1 ? CHAMPION : RARE;
+                }
+            }
+            System.arraycopy(used, 0, p.door, 0, used.length);
+            for (int i = 0; i < pathLen; i++) {
+                p.wither[pathEdge[i]] = true;
+            }
+            double score = score(p);
+            // the draws do not order two sixth-column puzzles by their tab rows, so the view has the last word
+            if (score > bestScore && p.fits(v)) {
+                bestScore = score;
+                best = p;
+            }
+        }
+
+        private double gain(int[] open, int j, int type) {
+            if (j < 0) {
+                return 0;
+            }
+            float[] chance = chances.type[tile(open[j])];
+            return chance[type] - chance[PUZZLE];
+        }
+
+        /** What a floor is expected to get right of the tiles and doors not yet known. */
+        private double score(Plan p) {
+            double s = 0;
+            for (int t = 0; t < T; t++) {
+                if (chances.known[t] || t % W >= cols || t / W >= rows) {
+                    continue;
+                }
+                long m = p.mask[t];
+                double room = m == 0 ? 1 - chances.exists[t] : chances.rooms.getOrDefault(m, 0f);
+                s += room + (m == 0 ? room : chances.type[t][p.type[t]]);
+                if (Long.bitCount(m) > 1 && Long.numberOfTrailingZeros(m) == t) {
+                    s += room;
+                }
+                if (last != null && last.mask[t] == m && last.type[t] == p.type[t]) {
+                    s += STAY_WORTH;
+                }
+            }
+            for (int e = 0; e < 2 * T; e++) {
+                if (p.door[e] && v.edge[e] == E_UNKNOWN) {
+                    s += DOOR_WORTH * chances.door[e];
+                }
+            }
+            return s;
         }
 
         private int tile(int room) {
@@ -1221,6 +1452,7 @@ public final class LayoutGuesser {
                     : Long.compare(a.getKey(), b.getKey()));
             for (Map.Entry<Long, double[]> en : rooms) {
                 long m = en.getKey();
+                res.rooms.put(m, (float) (en.getValue()[0] / total));
                 if ((m & taken) != 0) {
                     continue;
                 }

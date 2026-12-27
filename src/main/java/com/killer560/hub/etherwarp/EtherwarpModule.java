@@ -15,19 +15,10 @@ public final class EtherwarpModule implements ModModule {
                         .executes(context -> com.killer560.hub.util.ModChat.usage("Etherwarp", "Usage: /ew waypoint add [name], /ew delete [number], /ew clear, /ew undo, /ew redo"))
                         .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("waypoint")
                                 .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("add")
-                                        .executes(context -> {
-                                            if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
-                                            // addAtFeet logs and returns a status string; no HUD pop-up is shown.
-                                            com.killer560.hub.etherwarp.EtherwarpFeature.addAtFeet(null);
-                                            return 1;
-                                        })
+                                        .executes(context -> ewAdd(null))
                                         .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
-                                                .executes(context -> {
-                                                    if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
-                                                    com.killer560.hub.etherwarp.EtherwarpFeature.addAtFeet(
-                                                            com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"));
-                                                    return 1;
-                                                })))
+                                                .executes(context -> ewAdd(
+                                                        com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name")))))
                                 .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("remove").executes(context -> {
                                     com.killer560.hub.notify.ModOverlayMessage.show(com.killer560.hub.etherwarp.EtherwarpFeature.removeClosest(), 3000);
                                     return 1;
@@ -61,6 +52,15 @@ public final class EtherwarpModule implements ModModule {
                                         })))
                         .then(ewDeleteBranch("delete"))
                         .then(ewDeleteBranch("remove"))));
+    }
+
+    /** {@code /ew waypoint add [name]}. A waypoint that was added shows itself; one that was not says why. */
+    private static int ewAdd(String name) {
+        if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
+        String said = com.killer560.hub.etherwarp.EtherwarpFeature.addAtFeet(name);
+        if (!said.startsWith("\u00a7c")) return 1;
+        com.killer560.hub.notify.ModOverlayMessage.show(said, 3000);
+        return 0;
     }
 
     /** {@code /ew delete|remove [n]}, the shape of {@code Ap3Commands.deleteBranch}: no number deletes the waypoint
