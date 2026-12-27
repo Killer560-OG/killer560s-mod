@@ -150,7 +150,9 @@ public final class RouteExecutor {
      * USE_ITEM node, the route ending and {@link #stop} let go.
      */
     private static boolean forceSneak;
-    private static boolean unsneakOverride;
+    /** {@link #execTicks} when an UNSNEAK node let go, -1 once something sneaks again: until then the recording's own
+     *  sneak is not replayed, and nothing sneaks again in that same tick, or its shift-up would never leave. */
+    private static long unsneakAt = -1;
     /** Executor ticks since the active node fired: 0 on the firing tick itself. The "[AutoRoutes] Node #n ... acted"
      *  log line reports it, so a log shows directly how long every action took. */
     private static int actionAge;
@@ -993,7 +995,7 @@ public final class RouteExecutor {
         // A crypt node stopped mid-hold must not leave right click held down.
         releaseUse(Minecraft.getInstance());
         forceSneak = false;
-        unsneakOverride = false;
+        unsneakAt = -1;
         endWalkHold();
         handsLatched = false;
         releaseKeys();
@@ -1117,7 +1119,7 @@ public final class RouteExecutor {
         manualUseAt = Long.MIN_VALUE / 2;
         nextWarpAt = Double.NEGATIVE_INFINITY;
         forceSneak = false;
-        unsneakOverride = false;
+        unsneakAt = -1;
         awaitPhaseDone = true;
         carryFrom = Integer.MAX_VALUE;
         nodeCarry = Integer.MAX_VALUE;
@@ -2292,7 +2294,7 @@ public final class RouteExecutor {
         wantJump = player.onGround() && (target.jump() || at.jump() || climb
                 || (player.horizontalCollision && climb))
                 || (player.isInWater() && climb);
-        wantSneak = forceSneak || (!unsneakOverride && (at.sneak() || target.sneak()));
+        wantSneak = forceSneak || (unsneakAt < 0 && (at.sneak() || target.sneak()));
         wantSprint = !wantSneak && wantForward && (at.sprint() || target.sprint()) && !player.isInWater();
     }
 
@@ -2351,8 +2353,8 @@ public final class RouteExecutor {
 
     /**
      * In the node's ring, or put right over it by a warp: a landing is a whole block and 0.05 up, so over a node on a slab or a
-     * hopper he falls for 4 ticks before he is in its ring. A warp is aimed from where he is and needs none of them, and a
-     * secret wait can begin up there (the act itself waits, {@link #tickAction}).
+     * hopper he falls for 4 ticks before he is in its ring. A warp is aimed from where he is and needs none of them, nor does
+     * an unsneak, and a secret wait can begin up there (the act itself waits, {@link #tickAction}).
      */
     private static boolean landedIn(RouteNode node, net.minecraft.world.phys.AABB box) {
         Vec3 at = RouteCoords.toReal(frame, node.relativePos());
@@ -2365,7 +2367,7 @@ public final class RouteExecutor {
             return false;
         }
         for (RouteNode n : stackFor(node)) {
-            if (n.type != RouteNode.Type.PATH || route.isPathSource(n)) {
+            if (n.type != RouteNode.Type.UNSNEAK && (n.type != RouteNode.Type.PATH || route.isPathSource(n))) {
                 return n.type == RouteNode.Type.PATH || n.type == RouteNode.Type.ETHERWARP || waitsForSecret(n);
             }
         }
@@ -3121,8 +3123,8 @@ public final class RouteExecutor {
             return;
         }
         boolean was = forceSneak;
-        if (up == null) {
-            forceSneak = false;
+        if (up == null || unsneakAt == execTicks) {
+            forceSneak = false; // nothing next, or an UNSNEAK node let go this tick
         } else {
             forceSneak = switch (up.type) {
                 case ETHERWARP -> inPlace || (was && pathless);
@@ -3135,7 +3137,7 @@ public final class RouteExecutor {
             };
         }
         if (forceSneak) {
-            unsneakOverride = false;
+            unsneakAt = -1;
         }
         wantSneak = forceSneak;
         if (forceSneak != was) {
@@ -3249,10 +3251,12 @@ public final class RouteExecutor {
                 finishAction();
             }
             case UNSNEAK -> {
-                // Cleared before the player's tick, so this tick's input packet already carries shift up.
-                unsneakOverride = true;
+                // Cleared before the player's tick, so this tick's input packet already carries shift up. A warp right
+                // behind it sneaks again from the next tick (tickWarp).
+                unsneakAt = execTicks;
                 forceSneak = false;
                 wantSneak = false;
+                com.killer560.hub.livemap.autoclear.ClearExecutor.dropSneak();
                 logActed(node, "");
                 finishAction();
             }
@@ -4967,6 +4971,9 @@ public final class RouteExecutor {
             wantSneak = false;
             return false;
         }
+        if (step == Step.PREP && unsneakAt == execTicks && player.getLastSentInput().shift()) {
+            return false; // an UNSNEAK node let go this tick: its shift-up goes to the server before this warp sneaks again
+        }
         if (step == Step.PREP) {
             warpPacedTicks = 0;
             warpTurnFirstTicks = 0;
@@ -4993,7 +5000,7 @@ public final class RouteExecutor {
                     warpTarget == null ? "none" : warpTarget.toShortString(), fmt(warpLanding),
                     nextWarpAt == Double.NEGATIVE_INFINITY ? "-" : String.format(Locale.ROOT, "%.1f", nextWarpAt), execTicks);
             forceSneak = true;
-            unsneakOverride = false;
+            unsneakAt = -1;
             wantSneak = true;
             aimAt(warpYaw, warpPitch, node);
             warpResend = false;
@@ -6338,7 +6345,7 @@ public final class RouteExecutor {
                     bat ? AutoRoutesConfig.getInstance().getBatAttackTicks()
                             : AutoRoutesConfig.getInstance().getCryptAttackTicks());
             select(client, player, slot);
-            forceSneak = quick && warpsAtOnce(stackQueue.peek());
+            forceSneak = quick && unsneakAt != execTicks && warpsAtOnce(stackQueue.peek());
             wantSneak = forceSneak;
             // STRAIGHT DOWN, always (killer560, 2026-10-05: "looking straight down so that way it doesn't teleport
             // and just explodes"; 2026-10-11: "those nodes shouldn't matter my facing angle they should always be

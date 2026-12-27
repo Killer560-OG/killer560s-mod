@@ -18,7 +18,9 @@
      "Dungeons Autopilot moves on as soon as Oruo takes the last Quiz answer.",
      "Auto Routes: a saved path warp that no look can land is now planned again as soon as the room loads, so the path node no longer holds on it.",
      "Autopilot can now pick up a secret your route never takes (new switch Pick Up Missed Secrets, cheat build, off by default), and a menu click while a route starts after a map warp no longer draws an anticheat flag.",
-     "The legit jar no longer carries the unused class of the cheat-only phone controls for the Flippers."
+     "The legit jar no longer carries the unused class of the cheat-only phone controls for the Flippers.",
+     "While an Auto Route or an Interactive Map trip runs, the server also holds your strongest Intelligence sword at the moment it gives mana back, so mana returns faster",
+     "Auto Routes has a new Unsneak node: it lets the sneak go where you put it, also at the end of a route when Auto Secret or Autopilot takes over."
     ]
    }
   ]

@@ -1705,16 +1705,19 @@ public final class ClearExecutor {
     /** Whether the held warp keeps the sneak down. Let go while a secret is taken: Hypixel gives a crouched click to a
      *  chest or lever, but a button or other click may still be the held item's. */
     private static boolean holdSneak = true;
+    /** A route's UNSNEAK node let go: no hold presses the sneak again until the hold ends or the route sneaks itself. */
+    private static boolean unsneaked;
 
     public static void setHold(boolean value) {
         hold = value;
         holdTicks = 0;
-        holdSneak = true;
+        unsneaked &= value;
+        holdSneak = !unsneaked;
     }
 
     /** See {@link #holdSneak}. Only while held; {@link #setHold} puts it back on. */
     public static void setHoldSneak(boolean value) {
-        holdSneak = value;
+        holdSneak = value && !unsneaked;
     }
 
     public static boolean isHeld() {
@@ -2340,7 +2343,7 @@ public final class ClearExecutor {
         if (real) {
             realSneakTick = clientTicks;
         }
-        boolean on = (real || linger(Minecraft.getInstance())) && menuStoodTick < clientTicks - 1;
+        boolean on = (real || linger(Minecraft.getInstance())) && (holdSneak || !hold) && menuStoodTick < clientTicks - 1;
         if (on) {
             sneakForcedTick = clientTicks;
             if (!real) {
@@ -2369,6 +2372,13 @@ public final class ClearExecutor {
     /** A route's sneak went into this tick's input. */
     public static void noteSneak() {
         realSneakTick = sneakForcedTick = clientTicks;
+        unsneaked = false;
+    }
+
+    /** A route's UNSNEAK node let go: that sneak is not kept for the action after the route. */
+    public static void dropSneak() {
+        realSneakTick = Long.MIN_VALUE / 2;
+        unsneaked = true;
     }
 
     /**

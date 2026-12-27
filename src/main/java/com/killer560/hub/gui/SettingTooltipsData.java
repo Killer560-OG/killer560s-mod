@@ -518,7 +518,7 @@ final class SettingTooltipsData {
         d.put("redo last change key", "Re-applies the last Auto Routes change you undid (same as /ar redo).");
         d.put("redo chain change key", "Re-applies the last AP3 change you undid (same as /ap3 redo).");
         // The Auto Routes node editor (/ar edit <n>), scoped so its generic labels cannot collide with a tab's.
-        d.put("ar edit/type", "The node's type: boom, breaker, etherwarp, use, walk or path. Applied on Save.");
+        d.put("ar edit/type", "The node's type: boom, breaker, etherwarp, use, walk, path, crypt, bat, jump, align or unsneak. Applied on Save.");
         d.put("ar edit/jumps", "How many times this jump node jumps, 1 to 20. Left click adds one, right click takes one away. Applied on Save.");
         d.put("ar edit/start node", "Makes this the room's start node. Only one node can be; Save moves it off the old one.");
         d.put("ar edit/await secrets", "How many secrets this node waits for before it fires, 0 to 4. None means it fires at once.");
@@ -2001,6 +2001,7 @@ final class SettingTooltipsData {
         d.put("add crypt node key", "Keybind for /ar add crypt: a node that kills the crypt you look at with the Crypt Weapon.");
         d.put("add bat node key", "Keybind for /ar add bat: a node that uses the Bat Weapon straight down until a secret bat near you dies.");
         d.put("add jump node key", "Keybind for /ar add jump <n>: a node that jumps once.");
+        d.put("add unsneak node key", "Adds a node that lets go of sneak where you stand (same as /ar add unsneak).");
         d.put("breaker aura/edit mode", "ON: Breaker Aura breaks nothing, so you can change its picked blocks without it swinging (cheat build only).");
         d.put("breaker aura/triggerbot", "Breaks a picked block only while your crosshair is on it. Picked blocks in reach that you are not looking at are left alone, and Breaker Aura never turns your view to reach them. Cheat build only. OFF: every picked block in reach is broken, turning the body toward it when needed.");
         d.put("breaker aura/legit multi break", "Every picked block in reach is broken back to back, one each tick with no gap and no cooldown between them, each on a look the server already has, and Auto Routes breaker nodes do the same. Flags no GrimAC check. OFF: one block per break cycle (Cooldown). Turning it on turns Burst Multi Break off.");

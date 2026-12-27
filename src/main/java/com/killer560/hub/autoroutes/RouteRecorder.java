@@ -407,7 +407,7 @@ public final class RouteRecorder {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         NodeModifiers mods = modifiers == null ? NodeModifiers.NONE : modifiers;
         if (type == null) {
-            return bad("Unknown node type. Types: walk, ew, use, breaker, boom, path, crypt, jump, align - add start / await:<n> as modifiers.");
+            return bad("Unknown node type. Types: walk, ew, use, breaker, boom, path, crypt, bat, jump, align, unsneak - add start / await:<n> as modifiers.");
         }
         if (!cfg.isEnabled()) {
             return bad("Auto Routes is off (cheat build + Skyblock only).");

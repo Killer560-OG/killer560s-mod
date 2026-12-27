@@ -58,7 +58,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     /** The {@code /ar add} types (the Type button cycles through them). */
     private static final RouteNode.Type[] TYPES = {RouteNode.Type.BOOM, RouteNode.Type.DUNGEON_BREAKER,
             RouteNode.Type.ETHERWARP, RouteNode.Type.USE_ITEM, RouteNode.Type.WALK, RouteNode.Type.PATH,
-            RouteNode.Type.CRYPT, RouteNode.Type.BAT, RouteNode.Type.JUMP, RouteNode.Type.ALIGN};
+            RouteNode.Type.CRYPT, RouteNode.Type.BAT, RouteNode.Type.JUMP, RouteNode.Type.ALIGN, RouteNode.Type.UNSNEAK};
     /** The Await Secrets dropdown's choices; 0 is "no await". */
     private static final int AWAIT_MAX = 4;
 

@@ -58,6 +58,8 @@ public final class AutoRoutesCommands {
         ADD_JUMP("add_jump", "Add Jump Node", "/ar add jump <n>"),
         /** AP3's align, its box W x L blocks. */
         ADD_ALIGN("add_align", "Add Align Node", "/ar add align w<n> l<n>"),
+        /** A node that lets go of the sneak a route is holding. */
+        ADD_UNSNEAK("add_unsneak", "Add Unsneak Node", "/ar add unsneak"),
         EDIT_BREAKER("edit_db", "Edit Breaker Blocks", "/ar edit db"),
         CLEAR("clear", "Clear Room Route", "/ar clear"),
         LIST("list", "List Nodes", "/ar list"),
@@ -107,9 +109,11 @@ public final class AutoRoutesCommands {
             java.util.Map.entry("crypt", RouteNode.Type.CRYPT),
             java.util.Map.entry("bat", RouteNode.Type.BAT),
             java.util.Map.entry("jump", RouteNode.Type.JUMP),
-            java.util.Map.entry("align", RouteNode.Type.ALIGN));
+            java.util.Map.entry("align", RouteNode.Type.ALIGN),
+            java.util.Map.entry("unsneak", RouteNode.Type.UNSNEAK),
+            java.util.Map.entry("unshift", RouteNode.Type.UNSNEAK));
     private static final List<String> TYPE_WORDS = List.of("boom", "breaker", "dungeonbreaker", "ew", "etherwarp", "use", "walk", "path",
-            "crypt", "bat", "jump", "align");
+            "crypt", "bat", "jump", "align", "unsneak", "unshift");
     /** Modifiers offered after any {@code /ar add <type>}. {@code await:} completes to just that, so the number is typed after it. */
     private static final List<String> MOD_WORDS = List.of("await:", "start");
     /** Bounded so a typed number can never overflow parseInt; a room never holds anywhere near this many secrets. */
@@ -314,6 +318,7 @@ public final class AutoRoutesCommands {
             case ADD_JUMP -> openJumpPrompt();
             // The same for an align: chat opens holding "/ar add align ".
             case ADD_ALIGN -> openPrompt(ALIGN_PROMPT);
+            case ADD_UNSNEAK -> add(RouteNode.Type.UNSNEAK);
             case EDIT_BREAKER -> toggleEditMode();
             case CLEAR -> clear();
             case LIST -> list();
@@ -362,7 +367,7 @@ public final class AutoRoutesCommands {
         ModChat.send(FEATURE, ModChat.value("/ar edit <n>"), ModChat.dim(" - Node Editor (type, start, await, position, look, item, Go To)"));
         ModChat.send(FEATURE, ModChat.value("/ar replan"), ModChat.dim(" - Re-plan every saved path pair (fewest warps)"));
         ModChat.send(FEATURE, ModChat.dim("/autoroutes works everywhere /ar does."));
-        ModChat.send(FEATURE, ModChat.dim("Types: boom, breaker, ew (or etherwarp), use, walk, path, crypt, jump <number of jumps>, align w<width> l<length> (AP3's align box, e.g. align w2 l2). After the type (and a jump's number), any order: "),
+        ModChat.send(FEATURE, ModChat.dim("Types: boom, breaker, ew (or etherwarp), use, walk, path, crypt, bat, unsneak (or unshift), jump <number of jumps>, align w<width> l<length> (AP3's align box, e.g. align w2 l2). After the type (and a jump's number), any order: "),
                 ModChat.value("start"), ModChat.dim(" (this room's start node), "), ModChat.value("await:<number>"),
                 ModChat.dim(" (wait for that many secrets first) - e.g. "), ModChat.value("/ar add ew start await:2"),
                 ModChat.dim("."));
@@ -441,6 +446,7 @@ public final class AutoRoutesCommands {
             case BAT -> ModChat.dim(" - place it where the bat flies; uses the Bat Weapon straight down until a secret bat dies.");
             case JUMP -> ModChat.dim(" - presses jump that many times when it fires.");
             case ALIGN -> ModChat.dim(" - walking into its box lines you up on the block center, as an AP3 align does.");
+            case UNSNEAK -> ModChat.dim(" - stands you up there; an etherwarp after it sneaks again by itself.");
             default -> ModChat.text("");
         };
         ModChat.send(FEATURE, ModChat.text(status), tail);
@@ -454,7 +460,7 @@ public final class AutoRoutesCommands {
             LOGGER.info("[AutoRoutes] command /ar add {} {}: type {}", typeWord, mods == null ? "" : mods, type);
             if (type == null) {
                 ModChat.send(FEATURE, ModChat.bad("Unknown node type "), ModChat.value(typeWord),
-                        ModChat.dim(" - boom, breaker, ew (or etherwarp), use, walk, path, crypt, jump <number> or align w<n> l<n>. start and await:<number> go after it, e.g. "),
+                        ModChat.dim(" - boom, breaker, ew (or etherwarp), use, walk, path, crypt, bat, unsneak (or unshift), jump <number> or align w<n> l<n>. start and await:<number> go after it, e.g. "),
                         ModChat.value("/ar add ew start await:2"), ModChat.dim("."));
                 return;
             }

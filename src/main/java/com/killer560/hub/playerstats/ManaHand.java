@@ -97,8 +97,8 @@ public final class ManaHand {
 
     /**
      * From {@code MultiPlayerGameMode.tick}, in place of its slot send. The server sizes each second's mana by the item in hand at
-     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while Auto Clear or the Autopilot clears and the warp item lies
-     * idle in hand, only the server is told the sword's slot, just before that moment. The warp item's slot goes ahead of whatever
+     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while something warps for him ({@link #spending}) and the warp item lies
+     * in hand, only the server is told the sword's slot, just before that moment. The warp item's slot goes ahead of whatever
      * the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss, where every
      * hand is planned to the tick.
      *
@@ -110,7 +110,7 @@ public final class ManaHand {
         if (player == null) return false;
         if (!HotbarSelect.serverOnly(player)) {
             long ms = PlayerStatsFeature.msToManaPulse();
-            if (ms < 15 || ms > 95 || !clearing() || !HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || hisClick(client)
+            if (ms < 15 || ms > 95 || !spending() || !HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || hisClick(client)
                     || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
                     || Activities.isRunning("blinkcharge")   // it keeps a slot back until its next sent move
                     || PlayerStatsFeature.manaNow() * 20 > PlayerStatsFeature.manaMaxNow() * 19
@@ -122,17 +122,18 @@ public final class ManaHand {
             if (best == player.getInventory().getSelectedSlot()) return false;
             HotbarSelect.tellServerOnly(invoker, player, best);
             idles++;
-        } else if (!clearing()) {
+        } else if (!spending()) {
             return false;
         }
         idleAt = System.currentTimeMillis();
         return true;
     }
 
-    /** A run is clearing in the world the mana was read in. */
-    private static boolean clearing() {
+    /** A clear, a route or a map trip runs in the world the mana was read in. */
+    private static boolean spending() {
         return PlayerStatsFeature.manaMaxNow() > 0 && !DungeonState.isBossPhaseActive()
-                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret"));
+                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret")
+                || Activities.isRunning("autoroutes") || Activities.isRunning("mapwarps"));
     }
 
     /** Whether a maximum on the bar now may be the sword's. */
