@@ -300,6 +300,9 @@ public final class AutoTicTacToe {
         // move goes the tick it is read: main held every move 500 ms after the last click, which on Hypixel (a reply a
         // second or two later) was mostly hidden and in the sim (a reply 5 ticks later) never was.
         boolean retry = best.equals(lastClickedPos);
+        if (retry && client.level.getBlockState(best).isAir()) {
+            return; // the click was taken (its button is gone): the mark is on its way
+        }
         if (retry && now - lastClickMs < CLICK_GAP_MS && !approaching) {
             LOGGER.debug("[AutoPuzzles] TicTacToe: retry gap on {}: {} of {} ms", best, now - lastClickMs, CLICK_GAP_MS);
             return;
@@ -899,15 +902,27 @@ public final class AutoTicTacToe {
     }
 
     /**
-     * Ticks since his last square while the computer's reply is still due and nothing of the auto's own is under way, else
-     * -1: the wait Dungeons Autopilot's Leave Rooms Early may spend elsewhere. Nothing times his own move.
+     * Ticks since his last square while the computer's reply is still due (or about to be: {@link #clickStands}) and nothing
+     * of the auto's own is under way, else -1: the wait Dungeons Autopilot's Leave Rooms Early may spend elsewhere. Nothing
+     * times his own move.
      */
     public static long replyWaitTicks() {
-        if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive() || onTrip()
-                || TicTacToeSolverFeature.getBestMove() != null || TicTacToeSolverFeature.isGameOver()) {
+        BlockPos best = TicTacToeSolverFeature.getBestMove();
+        if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive() || onTrip() || TicTacToeSolverFeature.isGameOver()
+                || best != null && (!best.equals(lastClickedPos) || TicTacToeSolverFeature.endsTheGame())) {
             return -1L;
         }
         return com.killer560.hub.util.SessionRecorderSink.tick() - lastClickTick;
+    }
+
+    /**
+     * The last square's button is still there with the board unchanged: the server has not taken the click, or lost it. The
+     * button goes 1 to 4 ticks after a click that counts, the mark on its frame only after 4 to 6.
+     */
+    public static boolean clickStands() {
+        Minecraft client = Minecraft.getInstance();
+        BlockPos best = TicTacToeSolverFeature.getBestMove();
+        return client.level != null && best != null && best.equals(lastClickedPos) && !client.level.getBlockState(best).isAir();
     }
 
     private static void reset() {

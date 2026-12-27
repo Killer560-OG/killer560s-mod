@@ -3537,22 +3537,48 @@ public final class AutoSecretFeature {
             return false;
         }
         long click = com.killer560.hub.util.SessionRecorderSink.tick() - waited;
-        if (click == tttGapWeighed) {
+        boolean stands = com.killer560.hub.autopuzzles.AutoTicTacToe.clickStands();
+        if (click != tttGapWeighed) {
+            tttGapWeighed = click;
+            tttGapPlan = weighTttGap(waited);
+        }
+        if (tttGapPlan == null) {
             return false;
         }
-        tttGapWeighed = click;
+        if (stands) {
+            // Weighed on the click: sneak and AOTV are got ready, the warp goes once the button is gone. A button still there
+            // past that is a lost click: he stands up again and the auto clicks it anew.
+            if (waited < TTT_TAKEN_BY_TICKS) {
+                ClearExecutor.primeNextWarp();
+            }
+            return false;
+        }
+        RoomStatus.Room pick = tttGapPlan;
+        tttGapPlan = null;
+        if (!startGap("Tic Tac Toe", pick, TTT_REPLY_TICKS - waited, false, Minecraft.getInstance().player.position())) {
+            return false;
+        }
+        ClearExecutor.primeNextWarp();   // the trip is planned a tick from now
+        return true;
+    }
+
+    /** The gap room picked for the square weighed last, waiting for its button to go. */
+    private static RoomStatus.Room tttGapPlan;
+    /** Ticks a click's button is given to go before the sneak held for the leave is let up (1 to 4 on Hypixel). */
+    private static final int TTT_TAKEN_BY_TICKS = 8;
+
+    /** The room the computer's reply to this square is best spent on, or null to stay. */
+    private static RoomStatus.Room weighTttGap(long waited) {
         tttSquares = Math.max(1, com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature.squaresLeft());
         Minecraft client = Minecraft.getInstance();
         DungeonLayout layout = DungeonLayout.capture();
         int here = layout == null ? -1 : layout.currentRoom();
         if (client.player == null || here < 0) {
-            return false;
+            return null;
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
-        long left = TTT_REPLY_TICKS - waited;
-        RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
-                "the computer's reply", left, false, client.player.position());
-        return pick != null && startGap("Tic Tac Toe", pick, left, false, client.player.position());
+        return tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
+                "the computer's reply", TTT_REPLY_TICKS - waited, false, client.player.position());
     }
 
     /** A puzzle wait he may leave now (Tic Tac Toe's reply or Water Board's next lever). */

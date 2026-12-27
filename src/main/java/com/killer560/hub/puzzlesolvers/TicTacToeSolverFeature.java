@@ -83,6 +83,9 @@ public final class TicTacToeSolverFeature {
 
     /** The move shown is his last: one square is left empty after it, which ends the game ({@link #isGameOver}). */
     public static boolean isLastMove() { return bestMove != null && marks >= 7; }
+    /** The move shown ends the game: his last, or the one that makes three in a row. No reply follows it. */
+    public static boolean endsTheGame() { return isLastMove() || winningMove; }
+    private static boolean winningMove;
     /** His own squares still to come once the computer has answered the one he just took. */
     public static int squaresLeft() { return (8 - marks) / 2; }
 
@@ -197,6 +200,12 @@ public final class TicTacToeSolverFeature {
             predictedMove = null;
             Integer best = getBestMove(board, true);
             bestMove = best == null ? null : indexToPos(best, cr);
+            winningMove = false;
+            if (best != null) {
+                board[best] = 'O';
+                winningMove = getScore(board) > 0;
+                board[best] = EMPTY;
+            }
             LOGGER.info("[TicTacToeSolver] board changed: {} ({} marks, {} item frame(s) near, read from {}) - player's turn,"
                             + " best move {}", boardString(board), validFrames, frames.size(),
                     fromFrames ? "map frames" : "sim concrete",
