@@ -9,6 +9,8 @@ import json, re, sys, zipfile
 
 z = zipfile.ZipFile(sys.argv[1])
 strip = re.compile('§.')
+# Hypixel writes a fragged item as a private-use glyph before the item's name; the Skin row matches it by that name.
+glyph = re.compile('[\ue000-\uf8ff]')
 out = []
 for n in z.namelist():
     if '/items/' not in n or not n.endswith('.json'):
@@ -26,11 +28,15 @@ for n in z.namelist():
     m = re.search(r'Value:\\?"([A-Za-z0-9+/=]+)', d.get('nbttag', ''))
     if not m:
         continue
-    lore = ' '.join(strip.sub('', l) for l in d.get('lore', []))
-    t = re.search(r'This skin can be applied to (.+?)\.(?:\s|$)', lore)
+    # A blank lore line becomes a line break: it ends a sentence Hypixel left without its period.
+    lore = ' '.join(' '.join(glyph.sub('', strip.sub('', l)).split()) or '\n' for l in d.get('lore', []))
+    t = re.search(r'This (?:\w+ )?skin can be applied to ([^\n]+?)(?:\.(?:\s|$)|\s*\n|$)', lore)
     targets = []
     if t:
-        targets = [x.strip() for x in t.group(1).replace(', and ', ', ').replace(' and ', ', ').split(',') if x.strip()]
+        names = re.sub(r'^all tiers of the (.+) upgrade line$', r'\1', t.group(1).strip())
+        for x in names.replace(', and ', ', ').replace(' and ', ', ').split(','):
+            if x.strip() and x.strip() not in targets:
+                targets.append(x.strip())
     out.append({'id': iid, 'name': name, 'targets': targets, 'texture': m.group(1)})
 out.sort(key=lambda e: e['id'])
 json.dump({'source': 'NotEnoughUpdates-REPO items/ at commit ' + sys.argv[3], 'skins': out},

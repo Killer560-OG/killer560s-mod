@@ -139,7 +139,7 @@ fallback for a room the database does not know.
 - **Verify Skyblock item ids against Hypixel's own list** (`api.hypixel.net/v2/resources/skyblock/items`), not against
   the name or memory. Three were wrong at once (2026-09-28): the Spirit Sceptre is `BAT_WAND`, not `SPIRIT_SCEPTRE`
   (broke both the sim item and the RNG meter's auction price lookup); `ClearNode` had `ASTREA` for `ASTRAEA`; Auto
-  Debuff's `equals` missed `STARRED_MIDAS_SWORD`. Exactly 30 items have a `STARRED_` form and the wither blades are not
+  Debuff's `equals` missed `STARRED_MIDAS_SWORD`. Only some items have a `STARRED_` form (58 in Hypixel's item list on 2026-12-22) and the wither blades are not
   among them, so "strip STARRED_" and "treat the blades as one item" are separate fixes. `ItemIdentity.family()` is the
   one place that knows both.
 - **The Terminator fires real arrows.** A hitscan sim weapon fires nothing, as far as he can tell ("The terminator still

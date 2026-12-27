@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Hypixel's item skins for the Skin row: the NotEnoughUpdates-REPO's 180 skins (tools/item-skins-extract.py) with the
+/** Hypixel's item skins for the Skin row: the NotEnoughUpdates-REPO's item skins (tools/item-skins-extract.py) with the
  *  items each can be applied to. A stack matches when its Skyblock id ({@code STARRED_} dropped) names one of them in
  *  the catalog, or its cleaned display name ends with one. */
 public final class ItemSkins {

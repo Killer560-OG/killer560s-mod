@@ -176,6 +176,8 @@ public final class PackDisabler {
 
 
     private static Identifier dynamicModel(String id, ItemStack stack, CompoundTag tag, Identifier current) {
+        // A fragged item (STARRED_ id) changes its look with the same state as the item it was made from. Its id is a
+        // case of its own: this runs for every drawn item, and cutting the prefix off would build a string each time.
         switch (id) {
             case "CARNIVAL_SHOVEL": {
                 String path = current.getPath();
@@ -187,11 +189,11 @@ public final class PackDisabler {
                     default -> null;
                 };
             }
-            case "FIREDUST_DAGGER", "BURSTFIRE_DAGGER", "HEARTFIRE_DAGGER":
+            case "FIREDUST_DAGGER", "BURSTFIRE_DAGGER", "HEARTFIRE_DAGGER", "STARRED_HEARTFIRE_DAGGER":
                 return tag.getIntOr("td_attune_mode", -1) == 1 ? Identifier.withDefaultNamespace("golden_sword") : null;
-            case "MAWDUST_DAGGER", "BURSTMAW_DAGGER", "HEARTMAW_DAGGER":
+            case "MAWDUST_DAGGER", "BURSTMAW_DAGGER", "HEARTMAW_DAGGER", "STARRED_HEARTMAW_DAGGER":
                 return tag.getIntOr("td_attune_mode", -1) == 3 ? Identifier.withDefaultNamespace("diamond_sword") : null;
-            case "VOIDEDGE_KATANA", "VORPAL_KATANA", "ATOMSPLIT_KATANA": {
+            case "VOIDEDGE_KATANA", "VORPAL_KATANA", "ATOMSPLIT_KATANA", "STARRED_ATOMSPLIT_KATANA": {
                 Minecraft mc = Minecraft.getInstance();
                 return mc.player != null && mc.player.getCooldowns().isOnCooldown(stack)
                         ? Identifier.withDefaultNamespace("golden_sword") : null;

@@ -72,7 +72,9 @@
      "Auto Ult: On Goldor Factory Destroyed now fires on the line the server really sends, and a Wish that went out is recognized by its heal line.",
      "Auto Routes: with Etherwarps Per Second below 20, a tick that only waits for a held menu close no longer uses up a warp's turn.",
      "AP3: a Leap node no longer takes the tick of a waiting section lever click, so the lever is flipped before the leap (boss levers clicked by Secret Aura and by Lever Aura)",
-     "Custom Items: Twilight Dye is in the Hypixel Dyes list with both of its colors, and Copper Dye is now listed as Brass Dye, the name Hypixel gave it."
+     "Custom Items: Twilight Dye is in the Hypixel Dyes list with both of its colors, and Copper Dye is now listed as Brass Dye, the name Hypixel gave it.",
+     "Custom Items: the Skin list has 15 more Hypixel skins, among them Cursed Skull for the Helmet of Divan and Polar Bear Lord for the Magma Lord Helmet, and offers the Puppy, Redback and Baby skins for the Wolfhound, Primordial and Unstable Dragon helmets.",
+     "Pack Disabler: a fragged item now looks like the item it was made from in every state, so the fragged Atomsplit Katana is a diamond sword again and turns gold on cooldown, fragged Heartfire and Heartmaw Daggers show their attuned sword and the fragged Terminator has its glint back."
     ]
    }
   ]

@@ -87,6 +87,17 @@ project CLAUDE.md. Compiling lessons
   neither source knows yet. Check head skins live (`tools/items/check_item_skins.py <item_looks.json>`: 1,285/1,285 on 2026-11-03).
   One trap: Hypixel menus show items WITHOUT their SkyBlock id, so
   `ItemLooks.idForModel` maps a Hypixel model back to the one id (or ids with one shared look) that uses it.
+- **Fragged (STARRED_) items in Pack Disabler** (2026-12-22): a fragged item's row copies its base item's look whole
+  (`looks.fragged_as_base`, run last by the generator and by `apply_owner_looks.py`; an owner look of its own stays, the
+  Vengeful Monarch Gloves). Before, it took the base look only when it had none, and a look found for it alone was
+  Hypixel's base material: the fragged Atomsplit Katana drew as a blaze rod and the fragged Terminator lost its glint.
+  `ItemLooks.sameLook` compares rows AS WRITTEN, so one row spelled `l` (`minecraft:bow:0`) beside one spelled `i` (`bow`)
+  on the same pack model made `idForModel` answer null and a menu stack with no id kept Hypixel's model:
+  `looks.one_spelling` writes both as `i` (the Spirit Bow's three ids, eleven rods on `broken_rod`).
+  `PackDisabler.dynamicModel` picks state looks (attuned daggers, a katana on cooldown) by exact id, so each fragged id is
+  a case of its own there (it runs for every drawn item: cutting `STARRED_` off would build a string each time); a new
+  fragged dagger or katana needs its case. `apply_owner_looks.py` applies both row rules to the current table without the full refresh.
+  Testkit 1222-ui-pack-disabler-fragged.
 - Hypixel's pack (97, 2026-11-02) has NO menu or button models (every item model is under `item/`), so a menu button
   that "looks different" is a vanilla change: Minecraft 26.3 redrew `map.png`/`filled_map.png` (the only vanilla item
   textures that differ from 26.2), which is why the Bazaar's Create Sell Offer (an empty map) became a folded map.
@@ -107,8 +118,14 @@ project CLAUDE.md. Compiling lessons
   Testkit 1117-ui-pack-disabler-owner-looks.
 - Hypixel's public items resource has only ~170 item skins and none for Wither Goggles (checked 2026-11-01), and the old
   Hypixel Skin list matched by the selected item's full display name ("Heroic Wither Goggles ✪✪✪✪✪" matched nothing). The
-  the reference repo has 180 skins whose lore names the items each applies to; `tools/item-skins-extract.py` bakes them into
+  the reference repo has 195 skins (2026-12-22) whose lore names the items each applies to; `tools/item-skins-extract.py` bakes them into
   `armourdye/item-skins.json`, and `ItemSkins.forItem` matches by Skyblock id (STARRED_ dropped) or the cleaned name's end.
+  After a Hypixel patch adds skins, rerun the tool on a fresh repo zip (the zip comment is the commit sha) and check that only
+  new rows and new targets changed. Lore traps the tool handles: a fragged item is written as a private-use glyph (U+E068)
+  before the base item's name (dropped, the base name already matches it), a sentence can lack its period ("...applied to
+  Unstable Dragon Helmet" then a blank line), and a tiered item reads "This helmet skin can be applied to all tiers of the
+  Helianthus Helmet upgrade line". Hypixel's own list still has none of the 2026-12 skins (31 of the 195 by id, all with
+  the same texture). Testkit 1222-menu-customitems-skins-new.
 - The Witherborn wither of a full F7 armor set is a `WitherBoss` at `getInvulnerableTicks == 800` (the "Mini
   Wither"; the boss filter excludes 800, so the four F7 bosses never match). Its smoke and swirls are NOT packets:
   `WitherBoss.aiStep` adds them on the client (three `Level.addParticle` calls), so only a hook there drops them.

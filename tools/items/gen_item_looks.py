@@ -171,8 +171,6 @@ FAMILY = {
     'FORAGING_WISDOM_BOOSTER_UNCOMMON': 'FORAGING_WISDOM_BOOSTER',
     'SWEEP_BOOSTER_UNCOMMON': 'SWEEP_BOOSTER',
 }
-# A fragged (STARRED_) item looks like the item it was made from.
-FAMILY.update({k: k[len('STARRED_'):] for k in rows if k.startswith('STARRED_')})
 for sbid, sibling in FAMILY.items():
     row, sib = rows.get(sbid), rows.get(sibling)
     if row is None or sib is None or any(k in row for k in ('s', 'i', 'l')):
@@ -217,6 +215,9 @@ owner_looks.apply(out)
 for r in rows.values():
     if r.get('m') in out['models'] and not any(k in r for k in ('s', 'i', 'l', 'k')):
         r['k'] = out['models'][r['m']]
+# Last, so a fragged item also follows a look the steps above gave its base item.
+L.fragged_as_base(rows, set(owner_looks.HEAD) | set(owner_looks.VANILLA))
+L.one_spelling(rows)
 missing = [m for m in missing if not (L.has_look(rows[m]) or rows[m].get("k"))]
 # A row with nothing to draw is left out; missing still lists it.
 out['items'] = {k: r for k, r in out['items'].items() if 'k' in r or L.has_look(r)}

@@ -160,5 +160,53 @@ def has_look(look):
                     and not look['l'].startswith('minecraft:skull')))
 
 
+def fragged_as_base(rows, keep=()):
+    """A fragged (STARRED_) item looks like the item it was made from, so its row takes that row's look whole.
+
+    Hypixel gives both the same material and glow. A look found for the fragged row alone is its base material (the
+    Atomsplit Katana's is a blaze rod, not the diamond sword it was) or the same item written the other way ('l' for
+    'i'), and the pack model the two share then names no single item, so menus keep Hypixel's model for both.
+    keep: ids whose own look was set on purpose. Returns the ids changed.
+    """
+    changed = []
+    for sbid in sorted(rows):
+        if not sbid.startswith('STARRED_') or sbid in keep:
+            continue
+        row, base = rows[sbid], rows.get(sbid[len('STARRED_'):])
+        if base is None or not has_look(base):
+            continue
+        look = {k: base[k] for k in 'silekg' if k in base}
+        if {k: row[k] for k in 'silekg' if k in row} != look:
+            for k in 'silekg':
+                row.pop(k, None)
+            row.update(look)
+            changed.append(sbid)
+    return changed
+
+
+def one_spelling(rows):
+    """Rows on one pack model that name the same vanilla item, one as 'i' and one as 'l' (minecraft:<id>:0), are all
+    written as 'i'. The mod compares looks as written when it asks whether a shared model names one look, and a menu
+    stack with no SkyBlock id only gets its old look when it does (the Spirit Bow's three ids, eleven rods on one
+    model). Returns the ids changed.
+    """
+    by_model = {}
+    for sbid, row in rows.items():
+        if 'm' in row:
+            by_model.setdefault(row['m'], []).append(sbid)
+    changed = []
+    for ids in by_model.values():
+        modern = {rows[i]['i'] for i in ids if 'i' in rows[i]}
+        for sbid in ids:
+            row = rows[sbid]
+            legacy = row.get('l', '')
+            name = legacy[len('minecraft:'):-len(':0')] if legacy.startswith('minecraft:') and legacy.endswith(':0') else None
+            if 'i' not in row and name in modern:
+                del row['l']
+                row['i'] = name
+                changed.append(sbid)
+    return sorted(changed)
+
+
 def data_path(folder, name):
     return os.path.join(folder, name)
