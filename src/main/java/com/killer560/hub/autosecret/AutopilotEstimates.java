@@ -65,6 +65,9 @@ final class AutopilotEstimates {
     /** A go-back's work in {@code roomName}: the warp onto its first missed node and those nodes. */
     static double goBackWork(String roomName, List<RouteNode> missed) {
         Route route = RouteStore.getInstance().forRoom(roomName);
+        if (missed.isEmpty() && SecretFetch.on()) {
+            return START_WARP_SECONDS + SecretFetch.seconds(roomName);   // secrets fetched on their own paths
+        }
         return START_WARP_SECONDS + (route == null ? 0.0 : RouteTimes.seconds(route, missed));
     }
 
@@ -76,7 +79,7 @@ final class AutopilotEstimates {
     static AutopilotPlanner.Candidate corrected(AutopilotPlanner.Candidate c, double travel) {
         double s = corrected(key(c), c.seconds(), travel);
         return s == c.seconds() ? c
-                : new AutopilotPlanner.Candidate(c.kind(), c.room(), c.gain(), s, c.teammateInside(), c.rushIndex(), c.goBack(), c.crypts());
+                : new AutopilotPlanner.Candidate(c.kind(), c.room(), c.gain(), s, c.teammateInside(), c.rushIndex(), c.goBack(), c.crypts(), c.ownPath());
     }
 
     /** An action estimated at {@code seconds} (corrected, trip included) ended after {@code took}: its factor learns. */

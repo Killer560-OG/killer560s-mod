@@ -69,7 +69,7 @@ public final class RouteRunMemory {
     }
 
     /** Forgets everything when the run changed. Called before every read and write. */
-    private static void check() {
+    static void check() {
         Minecraft client = Minecraft.getInstance();
         int gen = DungeonModel.resetGeneration();
         if (client.level != level || gen != generation) {
@@ -91,6 +91,7 @@ public final class RouteRunMemory {
     }
 
     private static void clearAll() {
+        MissedSecrets.newRun();
         got.clear();
         claimed.clear();
         mapCounted.clear();
@@ -168,6 +169,7 @@ public final class RouteRunMemory {
         if (pos != null && !got.containsKey(key)) {
             Got g = new Got(key, pos, AwaitEvents.now(), what);
             got.put(key, g);
+            MissedSecrets.got(key, pos, g.room());
             // The map counts what and when Hypixel does: no lever or key pickup, a bat as it dies ({@link #batDied}), a
             // mimic on its chest's click (AwaitEvents).
             if (!isLever(g) && !key.startsWith("bat ") && !key.startsWith("mimic ")) {
@@ -199,6 +201,9 @@ public final class RouteRunMemory {
             return false;
         }
         claimed.remove(key);
+        if (g.pos() != null) {
+            MissedSecrets.forget(g.pos(), g.room());
+        }
         if (mapCounted.remove(key) && g.pos() != null) {
             LiveMapFeature.noteSecretUndoneAt(g.pos().x, g.pos().z);
         }
@@ -418,6 +423,9 @@ public final class RouteRunMemory {
     /** A route ran to its end in {@code room}. */
     static void routeCompleted(String room) {
         check();
+        if (room != null) {
+            MissedSecrets.routeEnded(room);
+        }
         if (room != null && routedRooms.add(room)) {
             LOGGER.info("[AutoRoutes] run memory: {}'s route ran to the end - its secrets count as done this run", room);
         }

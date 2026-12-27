@@ -36,7 +36,12 @@ public final class AutopilotPlanner {
      * @param crypts    the part of {@code gain} that is crypt bonus: a route's crypt nodes, a CRYPT's tombs
      */
     public record Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex,
-                            boolean goBack, int crypts) {
+                            boolean goBack, int crypts, boolean ownPath) {
+        public Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex,
+                         boolean goBack, int crypts) {
+            this(kind, room, gain, seconds, teammateInside, rushIndex, goBack, crypts, false);
+        }
+
         public Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex) {
             this(kind, room, gain, seconds, teammateInside, rushIndex, false, 0);
         }
@@ -50,16 +55,21 @@ public final class AutopilotPlanner {
         public Candidate withCrypts(int n) {
             n = Math.max(0, n);
             return new Candidate(kind, room, kind == Kind.CRYPT ? gain - Math.max(0, crypts - n) : gain, seconds,
-                    teammateInside, rushIndex, goBack, n);
+                    teammateInside, rushIndex, goBack, n, ownPath);
         }
 
         Candidate withSeconds(double s) {
-            return new Candidate(kind, room, gain, s, teammateInside, rushIndex, goBack, crypts);
+            return new Candidate(kind, room, gain, s, teammateInside, rushIndex, goBack, crypts, ownPath);
         }
 
         /** This candidate worth {@code g}. */
         Candidate withGain(double g) {
-            return new Candidate(kind, room, g, seconds, teammateInside, rushIndex, goBack, crypts);
+            return new Candidate(kind, room, g, seconds, teammateInside, rushIndex, goBack, crypts, ownPath);
+        }
+
+        /** A go-back for secrets the route leaves, each fetched on its own path ({@link SecretFetch}). */
+        public Candidate onOwnPath() {
+            return new Candidate(kind, room, gain, seconds, teammateInside, rushIndex, goBack, crypts, true);
         }
 
         public double rate() {
@@ -265,6 +275,39 @@ public final class AutopilotPlanner {
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape,
                                        Map<String, Double> roomPart, List<Candidate> later, int cryptsLeft) {
+        Choice with = fastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, shape, roomPart, later,
+                cryptsLeft);
+        if (travel == null || all.stream().noneMatch(Candidate::ownPath)) {
+            return with;
+        }
+        // The cover is greedy, so an extra option can make a worse tour: the plan without them stays on offer, and a
+        // missed secret never makes a floor slower.
+        Choice without = fastest(party, all.stream().filter(c -> !c.ownPath()).toList(), travel, secretScoreNeeded,
+                clearBeforeSecret, budgetNanos, shape, roomPart, later, cryptsLeft);
+        return without != null && with != null && secretScore(without) >= Math.min(secretScoreNeeded, secretScore(with)) - 1e-9
+                && tourSeconds(without, travel) < tourSeconds(with, travel) ? without : with;
+    }
+
+    private static double secretScore(Choice c) {
+        return c.tour().stream().filter(k -> k.kind() == Kind.SECRET || k.kind() == Kind.CRYPT).mapToDouble(Candidate::gain)
+                .sum();
+    }
+
+    /** The tour alone: each trip in order, and each candidate's work. */
+    private static double tourSeconds(Choice c, Travel travel) {
+        double total = 0.0;
+        String prev = null;
+        for (Candidate k : c.tour()) {
+            double from = Math.max(0.0, travel.fromHere(k.room()));
+            total += (prev == null ? from : Math.max(0.0, travel.between(prev, k.room()))) + Math.max(0.0, k.seconds() - from);
+            prev = k.room();
+        }
+        return total;
+    }
+
+    private static Choice fastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
+                                  boolean clearBeforeSecret, long budgetNanos, Shape shape,
+                                  Map<String, Double> roomPart, List<Candidate> later, int cryptsLeft) {
         if (secretScoreNeeded <= 1e-9) {
             all = withoutGoBacks(all);   // the S+ needs no more secrets: Party's spares never send it back to a room
         }

@@ -230,6 +230,18 @@ final class Autopilot {
         return null;
     }
 
+    /** What a secret is worth in seconds: the dearest secret room of the plan, the one a fetch could spare; else 5. */
+    static double secondsPerSecret(AutopilotScore.State s) {
+        double one = AutopilotScore.secretGain(s, 1, false);
+        double most = 0;
+        for (AutopilotPlanner.Candidate k : lastTour) {
+            if (k.kind() == AutopilotPlanner.Kind.SECRET && k.gain() > 0) {
+                most = Math.max(most, k.seconds() * one / k.gain());
+            }
+        }
+        return most > 0 ? Math.max(2.5, most) : 5.0;   // a one-room plan reads under a second a secret
+    }
+
     /** {@link RoomTour#keepPriced} for every room the last decision priced. */
     static void keepPriced(net.minecraft.world.entity.player.Player p) {
         RoomTour.keepPriced(p.position(), p.onGround() && p.getX() == p.xo && p.getZ() == p.zo, siteList);
@@ -1957,9 +1969,10 @@ final class Autopilot {
                 secretsIn.put(key, gb.missing());
                 Route whole = RouteStore.getInstance().forRoom(r.name());
                 digsIn.put(key, whole == null ? List.of() : RouteTimes.digs(whole, gb.nodes()));
-                into.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
+                AutopilotPlanner.Candidate back = AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
                         + AutopilotScore.cryptGain(s, crypts), travel, AutopilotEstimates.goBackWork(r.name(), gb.nodes()),
-                        mate, rushIndex).withCrypts((int) AutopilotScore.cryptGain(s, crypts)));
+                        mate, rushIndex).withCrypts((int) AutopilotScore.cryptGain(s, crypts));
+                into.add(gb.nodes().isEmpty() && SecretFetch.on() ? back.onOwnPath() : back);
             }
             if (clears && !r.cleared() && !clearsDone.contains(r.name()) && AutoClearFeature.isMobRoom(layout, r.room())
                     && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {

@@ -77,18 +77,7 @@ public final class SecretCoverage {
         if (secrets.size() != total) {
             return -1;
         }
-        List<double[]> points = new ArrayList<>();
-        for (RouteNode n : route.nodes()) {
-            points.add(new double[]{n.x, n.y, n.z});
-            if (n.hasLanding) {
-                points.add(new double[]{n.landingX, n.landingY, n.landingZ});
-            }
-            for (RouteNode.PathHop h : n.pathHops) {
-                points.add(new double[]{h.ox(), h.oy(), h.oz()});
-                points.add(new double[]{h.lx(), h.ly(), h.lz()});
-            }
-        }
-        double[][] pts = points.toArray(new double[0][]);
+        double[][] pts = points(route);
         int spots = count(secrets.toArray(new double[0][]), pts);
         // The route's secret waits are evidence too: a lever click counts toward one (Bridges' lever), so the secrets it
         // waits for are its waits less the levers it reaches. When that still allows all of them, the spots may be wrong
@@ -100,6 +89,22 @@ public final class SecretCoverage {
             waits += n.awaitEnabled && n.awaitCondition == RouteNode.AwaitCondition.SECRET ? n.awaitAmount : 0;
         }
         return decide(total, spots, waits);
+    }
+
+    /** Where he stands along {@code route}: its nodes, saved landings and path warps. */
+    private static double[][] points(Route route) {
+        List<double[]> points = new ArrayList<>();
+        for (RouteNode n : route.nodes()) {
+            points.add(new double[]{n.x, n.y, n.z});
+            if (n.hasLanding) {
+                points.add(new double[]{n.landingX, n.landingY, n.landingZ});
+            }
+            for (RouteNode.PathHop h : n.pathHops) {
+                points.add(new double[]{h.ox(), h.oy(), h.oz()});
+                points.add(new double[]{h.lx(), h.ly(), h.lz()});
+            }
+        }
+        return points.toArray(new double[0][]);
     }
 
     /** {@code spots} of {@code total} by position, {@code waits} secrets awaited: fewer than all only when both say so (a route reaching no spot at all is undecided, never worth 0), else -1. */
@@ -130,6 +135,11 @@ public final class SecretCoverage {
             }
         }
         return got;
+    }
+
+    /** Whether some point of {@code route} is within reach of the one secret at {@code rel} ({@code kind} as in {@link #count}). */
+    static boolean reaches(Route route, int kind, net.minecraft.core.BlockPos rel) {
+        return count(new double[][]{{kind, rel.getX(), rel.getY(), rel.getZ()}}, points(route)) > 0;
     }
 
     private static boolean reaches(int kind, double bx, double by, double bz, double px, double py, double pz) {

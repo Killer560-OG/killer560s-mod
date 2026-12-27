@@ -44,6 +44,7 @@ import java.util.Set;
  */
 public final class InventoryWalkFeature {
 
+    private static Input stoodUp;
     private static final Logger LOGGER = ModLog.get("killer560smod-invwalk");
 
     /** Test hook: the key-mapping names (e.g. "key.forward") to treat as physically held. Null in play. */
@@ -416,9 +417,20 @@ public final class InventoryWalkFeature {
         Input in = p.getLastSentInput();
         Input up = new Input(in.forward(), in.backward(), in.left(), in.right(), in.jump(), false, in.sprint());
         sendRaw(new ServerboundPlayerInputPacket(up));
+        stoodUp = up;
         ((com.killer560.hub.util.mixin.BlinkReminderAccessor) p).killer560$setLastSentInput(up);
         com.killer560.hub.pathfinding.MoveHooks.menuStoodUp.run();
         com.killer560.hub.pathfinding.ShortWalk.yieldInput(com.killer560.hub.pathfinding.ShortWalk.YIELD_REPEAT);
+    }
+
+    /**
+     * The stand-up {@link #standUpForMenu} sent since the last input tick, once: that tick's input repeats it, so no
+     * other writer (a route starting its sneak as a map warp lands) adds a second input packet (GrimAC BadPacketsZ).
+     */
+    public static Input takeStoodUp() {
+        Input up = stoodUp;
+        stoodUp = null;
+        return up;
     }
 
     /**

@@ -366,6 +366,11 @@ public final class RecordCatalog {
     public static final Kind COVERED_SECRETS = new Kind("killer560smod-covered-secrets.json", null, "covered-secrets.json",
             Scope.GLOBAL, ROOM_COSTS.policy());
 
+    /** Which secrets his routes leave (autoroutes/MissedSecrets): per "room|kind x,y,z" {"s": 1 taken / 0 left at each run's
+     *  end, "h": the route's content tag}; "...|hand" his own pickups, "...|fetch" seconds a fetch took. */
+    public static final Kind MISSED_SECRETS = new Kind("killer560smod-missed-secrets.json", null, "missed-secrets.json",
+            Scope.GLOBAL, ROOM_COSTS.policy());
+
     /** Invisibug Highlight's learned Galatea spots: "spots" = [{k ("x,y,z" to 0.1), x, y, z}]; the mod keeps at most 64. */
     public static final Kind INVISIBUG_SPOTS = new Kind("killer560smod-invisibug-spots.json", null, "invisibug-spots.json",
             Scope.GLOBAL, new JsonMerge.Policy() {
@@ -415,8 +420,8 @@ public final class RecordCatalog {
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG,
-            AH_UNSOLD);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, MISSED_SECRETS,
+            SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG, AH_UNSOLD);
 
     /** Sorts the array {@code key} of {@code root} by its "t" and drops all but the newest {@code keep}. */
     static void keepNewest(JsonObject root, String key, int keep) {

@@ -369,6 +369,10 @@ public final class AutoSecretFeature {
         revisited.clear();
         sweptAgain.clear();
         fetchTried.clear();
+        SecretFetch.reset();
+        fetchGo = null;
+        fetchSecret = null;
+        waitTaking = false;
         missingItem.clear();
         planSaid.clear();
         skippedSecrets.clear();
@@ -836,7 +840,8 @@ public final class AutoSecretFeature {
      */
     private static void tickStart(Minecraft client) {
         HideWhenLow.tickStart();
-        if ((WalkOut.active() || PocketBreakOut.active()) && (phase != Phase.TRAVEL || trip != Trip.RECOVER)) {
+        if ((WalkOut.active() || PocketBreakOut.active())
+                && (phase != Phase.TRAVEL || trip != Trip.RECOVER && (trip != Trip.FETCH || fetchGo == null))) {
             WalkOut.end(client.player, "Auto Secret moved on");
             PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
@@ -845,14 +850,18 @@ public final class AutoSecretFeature {
         }
         if (WalkOut.active()) {
             int w = WalkOut.tick(client);
-            if (w != WalkOut.DONE_NOT) {
+            if (w != WalkOut.DONE_NOT && trip == Trip.FETCH) {
+                fetchStepped(client, w == WalkOut.DONE_DECIDE);
+            } else if (w != WalkOut.DONE_NOT) {
                 // Out of the post: decided below in this tick, so the next trip's sneak goes in this tick's input.
                 setPhase(w == WalkOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
             }
         }
         if (PocketBreakOut.active()) {
             int w = PocketBreakOut.tick(client);
-            if (w == PocketBreakOut.DONE_MOVE) {
+            if (w != PocketBreakOut.DONE_NOT && trip == Trip.FETCH) {
+                fetchStepped(client, true);
+            } else if (w == PocketBreakOut.DONE_MOVE) {
                 recoverTo(PocketBreakOut.moveTo(), true);
             } else if (w != PocketBreakOut.DONE_NOT) {
                 if (w == PocketBreakOut.DONE_DECIDE) {
@@ -1031,6 +1040,14 @@ public final class AutoSecretFeature {
             if (fetchNext(client, room)) {
                 return;   // Solo from 300: what still lies in the room is fetched before the next trip
             }
+        } else if (pilot && SecretFetch.on() && !SecretFetch.wanted(room).isEmpty()) {
+            // Stays for what the route leaves, so what is still being taken is waited for here.
+            fetchGo = null;
+            fetchSpot = null;
+            waitTaking = true;
+            permitLeaveHere();
+            setPhase(Phase.FETCH_WAIT);
+            return;
         } else {
             LOGGER.info("[AutoSecret] {}: {} secret(s) counted at the route's end, and {} is close and still being taken"
                     + " - the next warp waits for it to register (up to {} tick(s))", room,
@@ -4734,6 +4751,16 @@ public final class AutoSecretFeature {
      * #worthGoingBack} refuses, one with every secret counted, or one where no node can be named for what is missing.
      */
     static GoBack goBackNodes(RoomStatus.Room r) {
+        GoBack routed = routedGoBack(r);
+        if (routed != null || !pilot || !SecretFetch.on() || !secreted.contains(r.name()) || revisited.contains(r.name())
+                || r.name().equals(leaveWaitRoom) || r.isType("TRAP")) {
+            return routed;
+        }
+        int missed = SecretFetch.count(r);
+        return missed > 0 ? new GoBack(missed, List.of()) : null;   // only secrets its route never takes
+    }
+
+    private static GoBack routedGoBack(RoomStatus.Room r) {
         if (pilot && countComing(r)) {
             return null;
         }
@@ -4911,8 +4938,132 @@ public final class AutoSecretFeature {
         return nodes.isEmpty() || nodes.stream().anyMatch(v -> v.distanceToSqr(c) <= FETCH_NEAR_ROUTE * FETCH_NEAR_ROUTE);
     }
 
+    /** The step under way toward a secret the route leaves ({@link SecretFetch}), or null. */
+    private static SecretFetch.Go fetchGo;
+    /** The secret that step is for, when the first one began, and the lag mark of the wait for it. */
+    private static com.killer560.hub.autoroutes.MissedSecrets.Secret fetchSecret;
+    private static long fetchStarted;
+    private static long fetchLag;
+    /** A finished route's last secret is waited for before what it leaves is gone to. */
+    private static boolean waitTaking;
+
+    private static boolean fetchLeft(Minecraft client, String room) {
+        RoomStatus.Room r = roomNamed(room);
+        if (r == null || r.unfound() <= 0 || client.player == null || client.level == null) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        if (layout.currentRoom() != r.room()) {
+            return false;
+        }
+        double perSecret = Double.MAX_VALUE;
+        if (!AutopilotScore.sweeping()) {
+            AutopilotScore.State s = Autopilot.scoreState(layout, RoomStatus.rooms());
+            if (s.currentTotal() >= 0 && s.totalSecrets() > 0 && AutopilotScore.usefulSecrets(s) <= 0) {
+                return false;
+            }
+            perSecret = Autopilot.secondsPerSecret(s);
+        }
+        // A go-back was priced by the planner already; a detour from where he stands is priced here.
+        boolean priced = !AutopilotScore.sweeping() && !revisited.contains(room);
+        SecretFetch.Go go = SecretFetch.next(client, layout, r, priced, perSecret);
+        if (go == null) {
+            com.killer560.hub.autoroutes.MissedSecrets.fetching(null);
+            return false;
+        }
+        if (!go.secret().equals(fetchSecret)) {
+            fetchSecret = go.secret();
+            fetchStarted = ClearExecutor.clientTick();
+        }
+        com.killer560.hub.autoroutes.MissedSecrets.fetching(go.secret());
+        fetchGo = go;
+        fetchSpot = go.spot();
+        target = room;
+        targetRoomId = r.room();
+        status = "Fetching a missed " + go.secret().kind().name().toLowerCase(Locale.ROOT) + " in " + room;
+        LOGGER.info("[MissedSecrets] {}: {} for {} from {}, it lies at {} (tick {})", room, go.how(), go.secret().name(),
+                client.player.blockPosition().toShortString(), BlockPos.containing(go.at()).toShortString(),
+                ClearExecutor.clientTick());
+        AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+        switch (go.how()) {
+            case WAIT -> {
+                fetchLag = com.killer560.hub.util.ServerLag.mark();
+                setPhase(Phase.FETCH_WAIT);
+            }
+            case WALK -> {
+                beginTravel(Trip.FETCH);
+                if (!WalkOut.to(client, go.walk(), p -> p.position().distanceTo(go.at()) <= go.reach())) {
+                    fetchStepped(client, false);
+                }
+            }
+            case DIG -> {
+                beginTravel(Trip.FETCH);
+                if (!PocketBreakOut.digWalls(client, go.walls())) {
+                    fetchStepped(client, true);
+                }
+            }
+            case WARP -> {
+                ClearExecutor.setExternalOwner(true);
+                ClearExecutor.etherPathWithin(go.stand(), go.at(), go.reach(), false, null);
+                beginTravel(Trip.FETCH);
+            }
+        }
+        return true;
+    }
+
+    /** A walk or a dig toward a missed secret ended: the next step, from where he is now. */
+    private static void fetchStepped(Minecraft client, boolean ok) {
+        if (!ok && fetchGo != null) {
+            SecretFetch.noWalk(fetchGo.secret());
+        }
+        if (!fetchNext(client, target)) {
+            stepOver();
+        }
+    }
+
+    /** At the spot for a missed secret: until it is taken, its item moves off, or the wait runs out. */
+    private static void tickFetchMissed(Minecraft mc) {
+        SecretFetch.Go go = fetchGo;
+        boolean item = go.secret().kind() == com.killer560.hub.autoroutes.MissedSecrets.Kind.ITEM;
+        boolean taken = com.killer560.hub.autoroutes.MissedSecrets.gotThisRun(go.secret())
+                || !item && com.killer560.hub.cheatutils.SecretAuraFeature.isDone(go.spot());
+        if (!taken) {
+            net.minecraft.world.entity.item.ItemEntity lying = item ? SecretFetch.itemOf(mc.level, go.spot()) : null;
+            // Seen only now, or fallen or pushed out of pickup range: on to where it lies.
+            boolean moved = lying != null && phaseTicks >= 3
+                    && (!go.seen() || mc.player.position().distanceTo(lying.position()) > 1.3);
+            if (!moved && phaseTicks <= SecretFetch.waitTicks(go, fetchLag)) {
+                return;
+            }
+            if (!moved) {
+                SecretFetch.missed(go.secret());
+                LOGGER.info("[MissedSecrets] {}: {} not taken after {} tick(s)", target, go.secret().name(), phaseTicks);
+            }
+        }
+        if (!fetchNext(mc, target)) {
+            stepOver();
+        }
+    }
+
+    private static void noteFetched() {
+        if (fetchSecret == null || !com.killer560.hub.autoroutes.MissedSecrets.gotThisRun(fetchSecret)
+                && !com.killer560.hub.cheatutils.SecretAuraFeature.isDone(fetchGo == null ? BlockPos.ZERO : fetchGo.spot())) {
+            return;
+        }
+        double seconds = (ClearExecutor.clientTick() - fetchStarted) / 20.0;
+        com.killer560.hub.autoroutes.MissedSecrets.fetched(fetchSecret, seconds);
+        LOGGER.info("[MissedSecrets] {}: {} taken, {} s after setting off", target, fetchSecret.name(), seconds);
+        com.killer560.hub.autoroutes.MissedSecrets.fetching(null);
+        fetchSecret = null;
+    }
+
     private static boolean fetchNext(Minecraft client, String room) {
+        noteFetched();
         fetchSpot = null;
+        fetchGo = null;
+        if (pilot && SecretFetch.on() && fetchLeft(client, room)) {
+            return true;
+        }
         RoomStatus.Room r = roomNamed(room);
         if (!pilot || !AutopilotScore.sweeping() || r == null || r.unfound() <= 0 || client.player == null
                 || client.level == null) {
@@ -5002,6 +5153,20 @@ public final class AutoSecretFeature {
     /** At a fetched secret's stand: the next one once it is taken, or after {@link #FETCH_WAIT_TICKS}. */
     private static void tickFetchWait() {
         Minecraft mc = Minecraft.getInstance();
+        if (waitTaking) {
+            if (phaseTicks <= TAKE_TIMEOUT_TICKS && takingHere(mc, target, roomCount(target), phaseTicks) != null) {
+                return;
+            }
+            waitTaking = false;
+            if (!fetchNext(mc, target)) {
+                stepOver();
+            }
+            return;
+        }
+        if (fetchGo != null) {
+            tickFetchMissed(mc);
+            return;
+        }
         if (fetchSpot == null && phaseTicks < FETCH_LOOK_TICKS) {
             return;
         }
@@ -5795,7 +5960,16 @@ public final class AutoSecretFeature {
             case EXPLORE, TO_KEY -> setPhase(Phase.SETTLE);
             case KEY -> beginKeyWait();
             case FETCH -> {
-                if (fetchSpot != null || !fetchNext(mc, target)) {
+                if (fetchGo != null) {
+                    // A landing short of the stand (the planner's "near"): that warp is not tried again.
+                    if (fetchGo.how() == SecretFetch.How.WARP && mc.player != null && mc.player.position()
+                            .distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(fetchGo.stand().above())) > 1.0) {
+                        SecretFetch.noWarp(fetchGo);
+                    }
+                    if (!fetchNext(mc, target)) {
+                        stepOver();
+                    }
+                } else if (fetchSpot != null || !fetchNext(mc, target)) {
                     setPhase(Phase.FETCH_WAIT);   // nothing seen on the landing tick itself: looked at once more
                 }
             }
@@ -5830,6 +6004,19 @@ public final class AutoSecretFeature {
      * ended, once per block, and everything is planned again from there.
      */
     private static void tripFailed(String why) {
+        if (trip == Trip.FETCH && fetchGo != null) {
+            // A missed secret's warp is no room's failure: on foot or by the Breaker instead, or it is left.
+            LOGGER.info("[MissedSecrets] {}: the warp toward {} failed ({})", target, fetchGo.secret().name(), why);
+            SecretFetch.noWarp(fetchGo);
+            if (Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
+            }
+            ClearExecutor.setExternalOwner(false);
+            if (!fetchNext(Minecraft.getInstance(), target)) {
+                stepOver();
+            }
+            return;
+        }
         if (predictedGap >= 0) {
             // Only a look: no failure is counted and nothing is recovered, the next decision goes on without it.
             LOGGER.info("[AutoSecret] {} not reached ({}) - going on without it", target, why);

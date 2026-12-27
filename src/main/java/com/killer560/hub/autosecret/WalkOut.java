@@ -99,6 +99,20 @@ final class WalkOut {
                 "etherwarp is refused in this room");
     }
 
+    /** A planned walk to a missed secret; it ends once {@code there} holds or the walk is over. */
+    static boolean to(Minecraft mc, ShortWalk.Plan plan, java.util.function.Predicate<LocalPlayer> there) {
+        if (!canStart(mc)) {
+            return false;
+        }
+        active = true;
+        resting = -1;
+        out = there;
+        started++;
+        LOGGER.info("[AutoSecret] walking to {} ({})", plan.goal().toShortString(), plan.describe());
+        ShortWalk.start(plan, WHO, false);
+        return true;
+    }
+
     private static boolean canStart(Minecraft mc) {
         return mc.player != null && mc.level != null && !active && !Activities.isRunning("shortwalk")
                 && ShortWalk.mixinApplied() && mc.player.onGround();

@@ -295,6 +295,7 @@ public final class AwaitEvents {
             return;
         }
         tickMimic(client);
+        MissedSecrets.tick();
         tickKey(client);
         tickUnconfirmed(client);
         KeySpots.tick(client);

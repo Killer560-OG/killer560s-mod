@@ -91,6 +91,8 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;
+        toggle(w, contentX, y[0], contentWidth, "Pick Up Missed Secrets", cfg::isMissedSecrets, cfg::setMissedSecrets, save);
+        y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Grab Blessing Chests In M7", cfg::isGrabBlessingChests, cfg::setGrabBlessingChests, save);
         y[0] += ROW;
         w.add(onOffButton("Leave Rooms Early", cfg::isLeaveRoomsEarly, cfg::setLeaveRoomsEarly, save, requestRebuild, contentX, y[0],

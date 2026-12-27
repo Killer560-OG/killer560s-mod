@@ -16,7 +16,9 @@
      "Higher or Lower Blaze and Creeper Beams now count as cleared and scored the moment the last blaze or pair is done, on the score, dungeon map, Puzzle HUD and Autopilot, without waiting for the tab list.",
      "Auto Blaze gets to its secret chest up to 2 seconds sooner after finishing Lower Blaze from the bottom.",
      "Dungeons Autopilot moves on as soon as Oruo takes the last Quiz answer.",
-     "Auto Routes: a saved path warp that no look can land is now planned again as soon as the room loads, so the path node no longer holds on it."
+     "Auto Routes: a saved path warp that no look can land is now planned again as soon as the room loads, so the path node no longer holds on it.",
+     "Autopilot can now pick up a secret your route never takes (new switch Pick Up Missed Secrets, cheat build, off by default), and a menu click while a route starts after a map warp no longer draws an anticheat flag.",
+     "The legit jar no longer carries the unused class of the cheat-only phone controls for the Flippers."
     ]
    }
   ]

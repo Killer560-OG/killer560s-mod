@@ -83,6 +83,8 @@ final class PocketBreakOut {
     /** Blocks that would not open and stands no warp reached, this run. */
     private static final Set<BlockPos> refused = new HashSet<>();
     private static boolean breaker;
+    /** {@link #digWalls}: the Dungeon Breaker only. */
+    private static boolean noBoom;
     /** The look for the way out while it goes on, else null. */
     private static Search search;
     private static int most;
@@ -195,8 +197,29 @@ final class PocketBreakOut {
         search = new Search(start, pocket, thin, stands.subList(0, Math.min(stands.size(), MAX_STANDS)), TeleportUtils.grid(level),
                 ClearExecutor.hopRange());
         breaker = hasBreaker;
+        noBoom = false;
         active = true;
         ticks = 0;
+        return true;
+    }
+
+    /** Opens {@code walls}, in order, with the Dungeon Breaker from where he stands. False with none, or one under way. */
+    static boolean digWalls(Minecraft mc, List<BlockPos> walls) {
+        LocalPlayer p = mc.player;
+        if (p == null || active || walls.isEmpty() || breakerSlot(p) < 0) {
+            return false;
+        }
+        search = null;
+        moveTo = null;
+        behind.clear();
+        behind.addAll(walls);
+        wall = behind.poll();
+        breaker = true;
+        noBoom = true;
+        sends = 0;
+        waiting = -1;
+        ticks = 0;
+        active = true;
         return true;
     }
 
@@ -483,7 +506,7 @@ final class PocketBreakOut {
             if (tooClose) {
                 sends--;
             } else if (sends >= MAX_SENDS) {
-                if (!breaker || ItemIdentity.superboomSlot(p) < 0) {
+                if (!breaker || noBoom || ItemIdentity.superboomSlot(p) < 0) {
                     refused.add(wall);
                     end(p, "the block at " + wall.toShortString() + " did not break");
                     return DONE_FAILED;
@@ -494,7 +517,7 @@ final class PocketBreakOut {
         }
         int slot = breaker ? breakerSlot(p) : ItemIdentity.superboomSlot(p);
         if (slot < 0) {
-            if (breaker && ItemIdentity.superboomSlot(p) >= 0) {
+            if (breaker && !noBoom && ItemIdentity.superboomSlot(p) >= 0) {
                 breaker = false;   // out of charges with a block still to open
                 return DONE_NOT;
             }

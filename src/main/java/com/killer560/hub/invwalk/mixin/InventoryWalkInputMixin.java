@@ -20,7 +20,10 @@ public abstract class InventoryWalkInputMixin extends ClientInput {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void killer560smod$invWalkStill(CallbackInfo ci) {
-        if (InventoryWalkFeature.wantsStillTick()) {
+        Input stoodUp = InventoryWalkFeature.takeStoodUp();
+        if (stoodUp != null) {
+            this.keyPresses = stoodUp;
+        } else if (InventoryWalkFeature.wantsStillTick()) {
             this.keyPresses = Input.EMPTY;
             this.moveVector = Vec2.ZERO;
         }
