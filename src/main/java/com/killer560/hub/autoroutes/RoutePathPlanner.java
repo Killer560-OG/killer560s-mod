@@ -378,8 +378,97 @@ public final class RoutePathPlanner {
         });
     }
 
+    /** A saved plan holding a warp no look can land, and the warps flown instead. Memory only: the file is his. */
+    private record Repair(List<RouteNode.PathHop> saved, List<RouteNode.PathHop> flown) {
+    }
+
+    private static final java.util.Map<RouteNode, Repair> REPAIRS = new java.util.IdentityHashMap<>();
+
+    /**
+     * Run when a room is entered and when its route starts: a pair whose saved warps cannot all land (planned while a
+     * wall or its chunks were not there) is planned again from the first dead one, ahead of the node firing.
+     */
+    static void repair(Route route, RouteCoords.Frame frame) {
+        if (route == null || frame == null || Minecraft.getInstance().level == null
+                || com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName())) {
+            return;
+        }
+        for (RouteNode n : route.nodes()) {
+            if (n.type != RouteNode.Type.PATH || !valid(route, n)) {
+                continue;
+            }
+            Repair known = REPAIRS.get(n);
+            if (known != null && known.saved().equals(n.pathHops)) {
+                continue;
+            }
+            java.util.Set<Long> air = breakerAir(route, frame, n);
+            int dead = deadHop(frame, n.pathHops, air);
+            if (dead < 0) {
+                continue;
+            }
+            List<RouteNode.PathHop> saved = List.copyOf(n.pathHops);
+            REPAIRS.put(n, new Repair(saved, null));   // asked once
+            RouteNode.PathHop h = saved.get(dead);
+            int number = route.indexOf(n) + 1;
+            LOGGER.info("[RoutePlan] path #{} in {}: no look can land saved warp {} of {} - planning from it now (not saved)",
+                    number, route.roomName(), dead + 1, saved.size());
+            RouteNode dest = route.pathDestination(n);
+            planFrom(route, frame, n, dest == null ? null : goalFor(blockUnder(frame, dest)),
+                    RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()), false, found -> {
+                if (found == null || deadHop(frame, found, air) >= 0) {
+                    LOGGER.info("[RoutePlan] path #{}: no other way found from warp {} - the saved warps stay", number,
+                            saved.indexOf(h) + 1);
+                    return;
+                }
+                List<RouteNode.PathHop> flown = new ArrayList<>(saved.subList(0, saved.indexOf(h)));
+                flown.addAll(found);
+                REPAIRS.put(n, new Repair(saved, List.copyOf(flown)));
+                LOGGER.info("[RoutePlan] path #{}: {} warp(s) ready in place of the {} saved", number, flown.size(),
+                        saved.size());
+            });
+        }
+    }
+
+    /** The warps to fly in place of {@code src}'s saved ones, or null to fly those (also once they can land again). */
+    static List<RouteNode.PathHop> repaired(Route route, RouteCoords.Frame frame, RouteNode src) {
+        Repair r = REPAIRS.get(src);
+        return r == null || r.flown() == null || !r.saved().equals(src.pathHops)
+                || deadHop(frame, src.pathHops, breakerAir(route, frame, src)) < 0 ? null : r.flown();
+    }
+
+    /** Drops the repairs (the routes were reloaded, or the world changed). */
+    static void forgetRepairs() {
+        REPAIRS.clear();
+    }
+
+    /**
+     * The first of {@code hops} no look from its own spot lands although its block is there; -1 for none, or when a
+     * warp's line crosses a chunk that is not loaded.
+     */
+    private static int deadHop(RouteCoords.Frame frame, List<RouteNode.PathHop> hops, java.util.Set<Long> air) {
+        net.minecraft.world.level.Level level = Minecraft.getInstance().level;
+        double range = ClearExecutor.hopRange() + 1.0;
+        for (int i = 0; i < hops.size(); i++) {
+            RouteNode.PathHop h = hops.get(i);
+            BlockPos t = RouteCoords.toRealBlock(frame, h.target());
+            Vec3 eye = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()).add(0, TeleportUtils.eyeHeight(true), 0);
+            int x = net.minecraft.util.Mth.floor(eye.x);
+            int z = net.minecraft.util.Mth.floor(eye.z);
+            if (level == null || !com.killer560.hub.util.ClientChunks.allLoaded(level, Math.min(x, t.getX()),
+                    Math.min(z, t.getZ()), Math.max(x, t.getX()), Math.max(z, t.getZ()))) {
+                return -1;
+            }
+            if (!EtherwarpPathfinder.canLand(level, air, eye, RouteCoords.toRealYaw(frame, h.yaw()), h.pitch(), t,
+                    range)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Stops every running proof (a world change); their pairs plan again when they are next needed. */
     public static void cancelProofs() {
+        forgetRepairs();
         if (!PROVERS.isEmpty()) {
             LOGGER.info("[RoutePlan] canceling {} running path proof(s)", PROVERS.size());
         }

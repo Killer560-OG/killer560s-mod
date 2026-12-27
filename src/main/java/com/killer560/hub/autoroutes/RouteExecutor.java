@@ -1078,6 +1078,7 @@ public final class RouteExecutor {
         }
         route = r;
         frame = f;
+        RoutePathPlanner.repair(r, f);
         long nowTick = com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick();
         boolean carry = r == carryRoute && nowTick <= carryUntil;
         carryRoute = null;
@@ -4150,10 +4151,10 @@ public final class RouteExecutor {
                 AutoRoutesFeature.chatBad("Path #" + (route.indexOf(node) + 1) + " -> #" + (route.indexOf(dest) + 1)
                         + " was planned before its breaker blocks changed - /ar replan to plan it with them.");
             }
-            LOGGER.info("[AutoRoutes] Node #{} PATH: flying {} saved warp(s) to #{}", route.indexOf(node) + 1,
-                    node.pathHops.size(), route.indexOf(dest) + 1);
+            liveHops = RoutePathPlanner.repaired(route, frame, node);
+            LOGGER.info("[AutoRoutes] Node #{} PATH: flying {} {} warp(s) to #{}", route.indexOf(node) + 1,
+                    hops(node).size(), liveHops == null ? "saved" : "repaired", route.indexOf(dest) + 1);
             pathOffBlock = 0;
-            liveHops = null;
             loadHop(node, node == refired ? nearestHopOrigin(player, node) : 0);
         }
         if (!tickWarp(client, player, node)) {
@@ -8396,7 +8397,8 @@ public final class RouteExecutor {
         if (next.type == RouteNode.Type.ETHERWARP) {
             turnBody(player, player.getYRot() + Mth.wrapDegrees(RouteCoords.toRealYaw(frame, next.yaw) - player.getYRot()), next.pitch);
         } else if (next.type == RouteNode.Type.PATH && next.pathHops != null && !next.pathHops.isEmpty() && !inTrapRoom()) {
-            RouteNode.PathHop h = next.pathHops.get(0);
+            List<RouteNode.PathHop> repaired = RoutePathPlanner.repaired(route, frame, next);
+            RouteNode.PathHop h = (repaired != null ? repaired : next.pathHops).get(0);
             turnBody(player, player.getYRot() + Mth.wrapDegrees(RouteCoords.toRealYaw(frame, h.yaw()) - player.getYRot()), h.pitch());
         }
     }
@@ -9078,9 +9080,11 @@ public final class RouteExecutor {
             RouteNode n = chainRefire.get(i);
             Vec3 spot = RouteCoords.toReal(frame, n.relativePos());
             if (route.isPathSource(n) && n.pathHops != null && !n.pathHops.isEmpty()) {
+                liveHops = RoutePathPlanner.repaired(route, frame, n);
                 RouteNode.PathHop h = hops(n).get(nearestHopOrigin(player, n));
                 spot = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
             }
+            liveHops = null;
             // On it, not near it; a node may stand a little beside where the warp before it lands.
             if (onTile(player.position(), spot)
                     || i > 0 && landingBlock(player.position()).equals(warpsOnto(chainRefire.get(i - 1)))) {

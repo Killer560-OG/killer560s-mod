@@ -1077,6 +1077,8 @@ public final class AutoRoutesFeature {
         if (editMode) {
             pickEditBreakerNode();
         }
+        RoutePathPlanner.forgetRepairs();
+        RoutePathPlanner.repair(currentRoute(), editableFrame());
     }
 
     /** Auto Trap is on and plays {@code room}, a trap room: with Auto Routes off too. */
@@ -1257,6 +1259,7 @@ public final class AutoRoutesFeature {
                             : "route found (" + entered.nodes().size() + " node(s), start node "
                             + (entered.startNode() == null ? "none" : "#" + (entered.indexOf(entered.startNode()) + 1))
                             + ")");
+            RoutePathPlanner.repair(entered, frame);
             latchedNode = null;
             // A go-back's warp from another room queues its node on the tick this room change is seen: a node queued for THIS room's route stays.
             if (addedToFireRoute == null || addedToFireRoute != entered) {

@@ -479,6 +479,26 @@ public final class EtherwarpPathfinder {
     private static final int MAX_WARPS = 48;
     /** Bucket width: one node per 2x2 columns and height (doorways and tile center lines: every landing). Bucket 3 costs warps; bucket 1 holds 12M edges and is too slow. */
     private static final int BUCKET = 2;
+    /**
+     * Whether block {@code t} can be etherwarped to from {@code eye} with {@code air} read as gone: along the given look,
+     * or any other. True when the block is not there to judge. Client thread.
+     */
+    public static boolean canLand(Level level, java.util.Set<Long> air, Vec3 eye, float yaw, float pitch, BlockPos t,
+                                  double range) {
+        EtherSearch es = new EtherSearch(AirOverride.wrap(new LevelEtherGrid(level), air));
+        if (!es.etherwarpable(t.getX(), t.getY(), t.getZ())) {
+            return true;
+        }
+        double[] look = new double[3];
+        EtherSearch.look(yaw, pitch, look);
+        // t.y + 1: a carpet or snow standing in the block, which lands him on the same spot.
+        return es.cast(eye.x, eye.y, eye.z, eye.x + look[0] * range, eye.y + look[1] * range, eye.z + look[2] * range)
+                == EtherSearch.LANDS && es.hitX == t.getX() && es.hitZ == t.getZ()
+                && (es.hitY == t.getY() || es.hitY == t.getY() + 1)
+                || es.aim(eye.x, eye.y, eye.z, t.getX(), t.getY(), t.getZ(), range)
+                || es.aimExact(eye.x, eye.y, eye.z, t.getX(), t.getY(), t.getZ(), range);
+    }
+
     /** A line blocked past this fraction of the way to a landing gets the full 18-point aim (WarpGraph). */
     private static final double PARTIAL_FROM = 0.3;
 
