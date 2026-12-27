@@ -229,16 +229,23 @@ public final class AutoPuzzleActivity {
      *  always counts unless the same room failed in the last two seconds: a room he reset by hand (or that was reset
      *  with Auto Restart off) used to stay latched failed, and every later fail of it was dropped without a word
      *  (blazereset-1203: three Lower Blaze fails, no restart, no solver after the last). */
-    private static void puzzleFailed(Minecraft client, String room) {
+    static void puzzleFailed(Minecraft client, String room) {
         if (room == null) {
             return;
         }
         Integer last = failTicks.put(room, ticks);
-        if (last != null && ticks - last < SAME_FAIL_TICKS) {
+        if (last != null && ticks - last < SAME_FAIL_TICKS && !PuzzleRestart.drafted(room)) {
             return;
         }
         failedRooms.add(room);
         LOGGER.info("[AutoPuzzles] Activity: he failed the puzzle in '{}' (tick {})", room, ticks);
+        PuzzleRestart.begin(client, room);
+    }
+
+    /** The fail that came in while the draft was still being used up: already logged as one, restarted now. */
+    static void stillFailed(Minecraft client, String room) {
+        failTicks.put(room, ticks);
+        failedRooms.add(room);
         PuzzleRestart.begin(client, room);
     }
 

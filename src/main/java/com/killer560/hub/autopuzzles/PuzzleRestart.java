@@ -40,6 +40,8 @@ public final class PuzzleRestart {
     private static final int MAX_USES = 3;
     /** Ticks with no screen open to get the moved item back before it is left where it is. */
     private static final int RETURN_TICKS = 100;
+    /** Ticks after a second fail that a draft count still unchanged (a new one arrived) is waited for. */
+    private static final int AGAIN_TICKS = 5;
 
     private enum Stage { IDLE, FETCH, USE, RESET }
 
@@ -48,6 +50,8 @@ public final class PuzzleRestart {
     private static int since;
     private static long lag;
     private static int uses;
+    /** The tick the reset room failed again while this restart waited for its draft to be used up, or -1. */
+    private static int againAt = -1;
     private static int draftsAtUse;
     private static int swapTick;
     private static boolean asked;
@@ -64,6 +68,11 @@ public final class PuzzleRestart {
     /** Whether a restart of {@code roomName}'s failed puzzle is under way. */
     public static boolean pending(String roomName) {
         return stage != Stage.IDLE && room.equals(roomName);
+    }
+
+    /** The draft for {@code roomName} went on an earlier tick: a fail now is the reset room's, not the first one told twice. */
+    static boolean drafted(String roomName) {
+        return stage == Stage.RESET && room.equals(roomName) && AutoPuzzleActivity.clock() > since;
     }
 
     /** For the testkit: restarts completed (a draft used up) since the game started. */
@@ -92,6 +101,12 @@ public final class PuzzleRestart {
         if (!ArchitectDraftConfig.getInstance().isAutoRestart()) {
             LOGGER.info("[AutoPuzzles] Restart: '{}' failed - not restarted (Auto Restart Failed Puzzles is off, this is not"
                     + " the cheat build, or Skyblock Only holds it)", roomName);
+            return;
+        }
+        if (stage == Stage.RESET && room.equals(roomName)) {
+            // A failed room cannot fail: the draft reset it and something already in the air (a volley) failed it again.
+            againAt = AutoPuzzleActivity.clock();
+            LOGGER.info("[AutoPuzzles] Restart: '{}' failed again after its reset - restarting it once more", roomName);
             return;
         }
         if (stage != Stage.IDLE) {
@@ -125,6 +140,7 @@ public final class PuzzleRestart {
         since = AutoPuzzleActivity.clock();
         lag = ServerLag.mark();
         returnTicks = 0;
+        againAt = -1;
     }
 
     private static boolean isDraft(ItemStack stack) {
@@ -308,15 +324,20 @@ public final class PuzzleRestart {
                 }
             }
             case RESET -> {
-                if (drafts(inv) < draftsAtUse) {
+                if (drafts(inv) < draftsAtUse
+                        || againAt >= 0 && AutoPuzzleActivity.clock() - againAt > AGAIN_TICKS) {
                     restarts++;
                     AutoPuzzleActivity.reset(room); // the next fail of this room is a new one, however soon
                     keepView = AutoPuzzlesFeature.autoOn(room); // an auto that is off never takes the view back
                     LOGGER.info("[AutoPuzzles] Restart: the draft was used up {} tick(s) after the click - '{}' is reset,"
                             + " its auto takes it again", AutoPuzzleActivity.clock() - since, room);
-                    AutoPuzzleActivity.resetDone(room);
                     stage = Stage.IDLE;
-                    giveBack(client, player); // before the room's auto looks for its items
+                    if (againAt >= 0) {
+                        AutoPuzzleActivity.stillFailed(client, room);
+                    } else {
+                        AutoPuzzleActivity.resetDone(room);
+                        giveBack(client, player); // before the room's auto looks for its items
+                    }
                 } else if (waited > RESET_TICKS) {
                     if (uses >= MAX_USES) {
                         giveUp("the Architect's First Draft was not used up after " + uses + " tries");
