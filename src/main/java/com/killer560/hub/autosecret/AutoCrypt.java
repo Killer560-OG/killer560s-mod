@@ -78,6 +78,8 @@ public final class AutoCrypt {
     private static final Map<BlockPos, Site> LEFT = new HashMap<>();
     private static final Set<String> SCANNED = new HashSet<>();
     private static final Map<String, Integer> TRIES = new HashMap<>();
+    /** Rooms whose last crypt trip opened no tomb: no second one unless a tomb not known before is seen there. */
+    private static final Set<String> NOTHING_OPENED = new HashSet<>();
     /** The dungeon all of it was read in ({@link LiveMapFeature#resetGeneration}). */
     private static int dungeon = -1;
 
@@ -109,6 +111,7 @@ public final class AutoCrypt {
         KNOWN.putAll(LEFT);
         LEFT.clear();
         TRIES.clear();
+        NOTHING_OPENED.clear();
         princeRoom = null;
         wayToHim = false;
         byRoute = false;
@@ -125,6 +128,7 @@ public final class AutoCrypt {
             LEFT.clear();
             SCANNED.clear();
             TRIES.clear();
+            NOTHING_OPENED.clear();
             TO_READ.clear();
             job = null;
         }
@@ -185,9 +189,11 @@ public final class AutoCrypt {
 
     private static void add(List<CryptScanner.Found> found, String key) {
         for (CryptScanner.Found f : found) {
-            if (!LEFT.containsKey(f.anchor()) && KNOWN.putIfAbsent(f.anchor(), new Site(f, key)) == null
-                    && f.type() == CryptScanner.Type.PRINCE) {
-                LOGGER.info("[Autopilot] Auto Crypt: a Prince's tomb in {} at {}", key, f.anchor().toShortString());
+            if (!LEFT.containsKey(f.anchor()) && KNOWN.putIfAbsent(f.anchor(), new Site(f, key)) == null) {
+                NOTHING_OPENED.remove(key);
+                if (f.type() == CryptScanner.Type.PRINCE) {
+                    LOGGER.info("[Autopilot] Auto Crypt: a Prince's tomb in {} at {}", key, f.anchor().toShortString());
+                }
             }
         }
     }
@@ -221,7 +227,9 @@ public final class AutoCrypt {
             boolean gone = open || AutoClearFeature.tombTried(s.found().anchor());
             if (gone) {
                 TRIES.remove(s.roomKey());   // the trips worked, or were for a tomb that is out now
-                if (!open) {
+                if (open) {
+                    NOTHING_OPENED.remove(s.roomKey());
+                } else {
                     LEFT.put(s.found().anchor(), s);
                 }
             }
@@ -256,7 +264,7 @@ public final class AutoCrypt {
     static Map<String, RoomTombs> rooms() {
         Map<String, RoomTombs> out = new LinkedHashMap<>();
         for (Site s : KNOWN.values()) {
-            if (triesLeft(s)) {
+            if (triesLeft(s) && !NOTHING_OPENED.contains(s.roomKey())) {
                 out.merge(s.roomKey(), new RoomTombs(s.roomKey(), s.prince() ? 0 : 1, s.prince()),
                         (a, b) -> new RoomTombs(a.roomKey(), a.crypts() + b.crypts(), a.prince() || b.prince()));
             }
@@ -271,6 +279,15 @@ public final class AutoCrypt {
     /** A trip to this room's tombs begins ({@code n} 1), or never set off after all (-1). */
     static void tried(String roomKey, int n) {
         TRIES.merge(roomKey, n, Integer::sum);
+    }
+
+    /** A crypt trip to this room begins ({@code on}: no tomb opened so far, {@link #prune} takes it back), or never got there. */
+    static void nothingOpened(String roomKey, boolean on) {
+        if (on) {
+            NOTHING_OPENED.add(roomKey);
+        } else {
+            NOTHING_OPENED.remove(roomKey);
+        }
     }
 
     /** For the testkit: tombs known right now. */

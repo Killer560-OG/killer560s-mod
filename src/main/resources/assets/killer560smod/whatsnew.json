@@ -76,7 +76,8 @@
      "Custom Items: the Skin list has 15 more Hypixel skins, among them Cursed Skull for the Helmet of Divan and Polar Bear Lord for the Magma Lord Helmet, and offers the Puppy, Redback and Baby skins for the Wolfhound, Primordial and Unstable Dragon helmets.",
      "Pack Disabler: a fragged item now looks like the item it was made from in every state, so the fragged Atomsplit Katana is a diamond sword again and turns gold on cooldown, fragged Heartfire and Heartmaw Daggers show their attuned sword and the fragged Terminator has its glint back.",
      "Auto E-Table Superpairs with Explore Before Claiming on: an Instant Find now claims the most valuable held-back reward it has seen before any XP tile.",
-     "Bazaar Flipper no longer clicks in a Trades menu that has no sell slot (no Booster Cookie): it stops, says why, and sells the stock it kept on the next start."
+     "Bazaar Flipper no longer clicks in a Trades menu that has no sell slot (no Booster Cookie): it stops, says why, and sells the stock it kept on the next start.",
+     "Auto Crypt no longer goes back to a room where its last trip found no crypt to open, unless a new one is seen there"
     ]
    }
   ]

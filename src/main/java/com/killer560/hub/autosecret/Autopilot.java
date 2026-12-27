@@ -1433,6 +1433,7 @@ final class Autopilot {
             LOGGER.info("[Autopilot] {} {} not done - {}", current.kind(), current.room(), why);
             if (current.kind() == AutopilotPlanner.Kind.CRYPT || current.kind() == AutopilotPlanner.Kind.PRINCE) {
                 AutoCrypt.tried(current.room(), -1);
+                AutoCrypt.nothingOpened(current.room(), false);
             }
         }
         current = null;
@@ -1582,6 +1583,7 @@ final class Autopilot {
         currentTravel = travelByKey.getOrDefault(p.room(), 0.0);
         if ((p.kind() == AutopilotPlanner.Kind.CRYPT || p.kind() == AutopilotPlanner.Kind.PRINCE) && room != null) {
             AutoCrypt.tried(p.room(), 1);
+            AutoCrypt.nothingOpened(p.room(), p.kind() == AutopilotPlanner.Kind.CRYPT);
             cryptsAtBegin = ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance());
             AutoClearFeature.princeNow(room.name());
             LOGGER.info(String.format(Locale.US, "[Autopilot] Auto Crypt: going for %s in %s (%.1f pt(s) in ~%.1f s, tab"
@@ -1704,6 +1706,7 @@ final class Autopilot {
                     ? "is dead" : failed ? "was not reached" : "is still alive");
         }
         if (failed) {
+            AutoCrypt.nothingOpened(current.room(), false);
             current = null;
             return;
         }
