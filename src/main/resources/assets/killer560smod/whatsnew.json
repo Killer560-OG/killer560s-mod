@@ -20,7 +20,9 @@
      "Autopilot can now pick up a secret your route never takes (new switch Pick Up Missed Secrets, cheat build, off by default), and a menu click while a route starts after a map warp no longer draws an anticheat flag.",
      "The legit jar no longer carries the unused class of the cheat-only phone controls for the Flippers.",
      "While an Auto Route or an Interactive Map trip runs, the server also holds your strongest Intelligence sword at the moment it gives mana back, so mana returns faster",
-     "Auto Routes has a new Unsneak node: it lets the sneak go where you put it, also at the end of a route when Auto Secret or Autopilot takes over."
+     "Auto Routes has a new Unsneak node: it lets the sneak go where you put it, also at the end of a route when Auto Secret or Autopilot takes over.",
+     "Loadout Keybinds with Auto Close On Change closes the menu right after the click instead of waiting for the swap to show",
+     "Autopilot's room plan no longer logs an absurd time when the known secrets cannot reach the score, and no longer leaves rooms it needs out of that plan when only extra crypts made it look short."
     ]
    }
   ]

@@ -104,6 +104,11 @@ final class FinishPlan {
         FinishPlan p = new FinishPlan(from, d, visited, routes, hiddenGain, hiddenSeconds, need, cryptsLeft);
         boolean[] in = start.clone();
         double cost = p.settle(in);
+        if (cost == Double.MAX_VALUE) {
+            // A start short only by crypts past the cap: every route may still cover, more of them than one round adds.
+            Arrays.fill(in, true);
+            cost = p.settle(in);
+        }
         int n = in.length;
         for (int round = 0; round < MAX_ROUNDS && System.nanoTime() < until; round++) {
             int flipA = -1;

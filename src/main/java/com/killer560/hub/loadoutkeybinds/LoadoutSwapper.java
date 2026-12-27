@@ -11,6 +11,7 @@ import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ServerCommands;
+import com.killer560.hub.util.ServerLag;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,7 +25,8 @@ import org.slf4j.Logger;
 /**
  * A slot key set to "Open, Swap, Close": pressed with no screen open, it sends {@code /loadouts} (or {@code /wardrobe},
  * see {@link KeyMenu}), waits for that menu, clicks that slot, and closes the menu. Auto Close On Change reuses the
- * close step after an in-menu key: it waits for the server to show the swap, then closes.
+ * close step after an in-menu key: a loadout that offers itself closes at once and its equip line is checked afterwards
+ * (none: the swap is taken again, once); anything else waits for the server to show the swap, then closes.
  * <p>
  * The {@code /loadouts} is his own key press, so it only tells {@link ActionGate} it happened ({@link ActionGate#noteCommand}).
  * The click and the close are automation, each through {@link ActionGate#tryAct}, so one per tick and never on another
@@ -53,6 +55,12 @@ public final class LoadoutSwapper {
     private static long startedMs = 0L;
     private static long clickTick = -1L;
     private static Object lastLevel = null;
+    /** A loadout click whose menu closed without waiting: its slot (-1 none), and whether this is the second go at it. */
+    private static int owedSlot = -1;
+    private static int owedBefore;
+    private static long owedMs;
+    private static long owedLag;
+    private static boolean retaking;
     /** The menu page a page-arrow click left, until the next page's screen replaces it. */
     private static Screen turnedFrom;
     private static final boolean[][] wasDown = new boolean[KeyMenu.values().length][12];
@@ -100,11 +108,15 @@ public final class LoadoutSwapper {
     private static void tick(Minecraft client) {
         if (client.level != lastLevel) {
             lastLevel = client.level;
+            owedSlot = -1;
             if (stage != Stage.IDLE) {
                 finish("world change");
             }
         }
         pollKeys(client);
+        if (owedSlot >= 0) {
+            checkOwed(client);
+        }
         if (stage == Stage.IDLE) {
             return;
         }
@@ -212,6 +224,40 @@ public final class LoadoutSwapper {
     static void awaitConfirm(KeyMenu m, int index) {
         equipsBefore = LoadoutHighlight.equipVersion();
         begin(m, index, Stage.CONFIRM);
+        // Hypixel applies a loadout click sent ahead of the close (his logs); the wardrobe has no such proof and waits.
+        if (m == KeyMenu.LOADOUT && McCompat.screen(Minecraft.getInstance()) instanceof AbstractContainerScreen<?> screen
+                && LoadoutHighlight.equippable(DungeonChestValuer.cleanLore(screen.getMenu().getSlot(m.slots[index % m.slots.length]).getItem()))) {
+            closeNext(System.currentTimeMillis());
+            clickTick++; // the click is sent after this, outside a tick: a whole tick between it and the close
+            owe(index);
+        }
+    }
+
+    private static void owe(int index) {
+        owedSlot = index;
+        owedBefore = LoadoutHighlight.equipVersion();
+        owedMs = System.currentTimeMillis();
+        owedLag = ServerLag.mark();
+    }
+
+    /** No answer to a click whose menu is gone: it may have been refused. */
+    private static void checkOwed(Minecraft client) {
+        if (LoadoutHighlight.equipVersion() != owedBefore) {
+            owedSlot = -1;
+            return;
+        }
+        if (ServerLag.serverMsSince(owedMs, owedLag) <= STEP_TIMEOUT_MS) {
+            return;
+        }
+        int index = owedSlot;
+        owedSlot = -1;
+        LOGGER.info("[{}] slot {}: no answer to the click (retaken {}).", KeyMenu.LOADOUT.feature, index + 1, retaking);
+        if (!retaking && request(client, KeyMenu.LOADOUT, index)) {
+            retaking = true;
+            return;
+        }
+        retaking = false;
+        ModChat.send(KeyMenu.LOADOUT.feature, ModChat.bad("Loadout " + (index + 1) + " wasn't confirmed - check what you have on."));
     }
 
     private static void begin(KeyMenu m, int index, Stage first) {
@@ -222,6 +268,8 @@ public final class LoadoutSwapper {
         clickTick = -1L;
         turnedFrom = null;
         stage = first;
+        owedSlot = -1;
+        retaking = false;
     }
 
     /** Waits for the server to show the swap: the wardrobe dye reads equipped; a loadout's equip line or lore. */
@@ -333,6 +381,9 @@ public final class LoadoutSwapper {
             return;
         }
         closeNext(now);
+        if (retaking) {
+            owe(slotIndex);
+        }
         LOGGER.info("[{}] slot {}: clicked menu slot {} {}ms after /{}.", menu.feature, slotIndex + 1, slot,
                 now - startedMs, menu.command);
     }

@@ -676,8 +676,12 @@ public final class AutopilotPlanner {
             }
             cost = withMana(cost, all, take, undone, visited, travel);
             if (best == null || cost < bestCost - UNDONE_MIN_SAVES) {
-                best = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score in %.1f s%s", best == null ? ""
-                        : best.why() + "; without " + undone + ": ", want, cost, traps.isEmpty() ? "" : " with the trap"));
+                // Short of the need the cost is Double.MAX_VALUE: every route is taken and there is no time to give.
+                String trap = traps.isEmpty() ? "" : " with the trap";
+                best = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score%s", best == null ? ""
+                        : best.why() + "; without " + undone + ": ", want, path.seconds() == Double.MAX_VALUE
+                        ? trap + ", more than the secrets known and expected so far give"
+                        : String.format(Locale.US, " in %.1f s%s", cost, trap)));
                 bestCost = cost;
             }
         }

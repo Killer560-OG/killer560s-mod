@@ -35,6 +35,8 @@ public final class LoadoutHighlight {
     private static final Pattern EQUIPPED = Pattern.compile("^You equipped Loadout (\\d{1,2})!$");
     /** A renamed loadout's line: "You equipped Dwarven Coms!" (anchored and bounded like the numbered one). */
     private static final Pattern EQUIPPED_NAMED = Pattern.compile("^You equipped (.{1,32})!$");
+    /** Hypixel's other answer to a loadout click: the one asked for is on. */
+    private static final Pattern ALREADY_EQUIPPED = Pattern.compile("^.{1,32} is already equipped!$");
     private static final Logger LOGGER = ModLog.get("killer560smod-loadoutkeybinds");
 
     /** The loadout number Hypixel last said he equipped, or 0. */
@@ -61,6 +63,8 @@ public final class LoadoutHighlight {
                 setEquipped(Integer.parseInt(m.group(1)), null);
             } else if ((m = EQUIPPED_NAMED.matcher(plain)).matches()) {
                 setEquipped(0, m.group(1).trim());
+            } else if (ALREADY_EQUIPPED.matcher(plain).matches()) {
+                equipVersion++;
             }
         });
     }
@@ -86,12 +90,17 @@ public final class LoadoutHighlight {
     }
 
     public static boolean selected(List<String> lore) {
+        return !equippable(lore) && saved(lore);
+    }
+
+    /** A loadout that a click puts on: its lore offers it. */
+    static boolean equippable(List<String> lore) {
         for (String l : lore) {
             if (l.toLowerCase(Locale.ROOT).contains("click to equip")) {
-                return false;
+                return true;
             }
         }
-        return saved(lore);
+        return false;
     }
 
     /** The menu slot index of the loadout that is on in {@code screen}, or -1. */
