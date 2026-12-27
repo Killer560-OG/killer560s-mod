@@ -177,7 +177,7 @@ final class SettingTooltipsData {
     }
 
     private static void autoSecret(Map<String, String> d) {
-        d.put("auto trap/auto trap", "Cheat build: plays your New Trap and Old Trap routes through Auto Routes. Dungeons Autopilot uses trap rooms only with this on.");
+        d.put("auto trap/auto trap", "Cheat build: plays your New Trap and Old Trap routes through Auto Routes. Dungeons Autopilot uses trap rooms only with this on. No route nodes are drawn in New Trap or Old Trap outside route editing and recording.");
         d.put("auto trap/mode", "Shown once you captured your own Full Trap route. Full Trap: your route that does the whole trap. Just Cleared: the route that only gets the room cleared (built in, or your own capture). This picks which one plays (Dungeons Autopilot Solo picks per score itself).");
         d.put("auto trap/capture full trap", "Copies your Auto Routes route for this trap room into its Full Trap slot. Full Trap has no built-in route: it exists only once you capture your own.");
         d.put("auto trap/capture just cleared", "Copies your Auto Routes route for this trap room into its Just Cleared slot, used instead of the built-in one.");

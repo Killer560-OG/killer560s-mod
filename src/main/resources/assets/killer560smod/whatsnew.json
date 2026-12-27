@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-27",
+  "summary": "Auto Routes no longer draws its path nodes in the New Trap a",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Routes no longer draws its path nodes in the New Trap and Old Trap rooms."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-26",
   "summary": "Auto Clear, Auto Secret and Dungeon Autopilot leave a room f",
   "sections": [

@@ -1611,7 +1611,9 @@ public final class AutoRoutesFeature {
             }
             Route route = RouteRecorder.isRecording() ? RouteRecorder.recordingRoute()
                     : RouteStore.getInstance().forRoom(frame.roomName());
-            if (route == null) {
+            // Trap rooms show no nodes; editing and recording a route still need them.
+            if (route == null || !editMode && !RouteRecorder.isRecording()
+                    && com.killer560.hub.autotrap.AutoTrap.TRAPS.contains(frame.roomName())) {
                 return;
             }
             AutoRoutesRenderer.render(ctx, route, frame, editMode, RouteExecutor.activeNode());
