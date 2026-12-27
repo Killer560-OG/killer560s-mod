@@ -22,7 +22,8 @@
      "While an Auto Route or an Interactive Map trip runs, the server also holds your strongest Intelligence sword at the moment it gives mana back, so mana returns faster",
      "Auto Routes has a new Unsneak node: it lets the sneak go where you put it, also at the end of a route when Auto Secret or Autopilot takes over.",
      "Loadout Keybinds with Auto Close On Change closes the menu right after the click instead of waiting for the swap to show",
-     "Autopilot's room plan no longer logs an absurd time when the known secrets cannot reach the score, and no longer leaves rooms it needs out of that plan when only extra crypts made it look short."
+     "Autopilot's room plan no longer logs an absurd time when the known secrets cannot reach the score, and no longer leaves rooms it needs out of that plan when only extra crypts made it look short.",
+     "Auto Clear no longer calls a room done while one of its mobs that walked into the next room is still alive."
     ]
    }
   ]

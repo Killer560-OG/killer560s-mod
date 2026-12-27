@@ -2343,6 +2343,11 @@ public final class AutoClearFeature {
         if (!spotsWaiting.isEmpty()) {
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
         }
+
+        // Its mob may stand in a cleared neighbor: leaving now would end the room with the map still waiting on it.
+        if (adoptStrays(client, layout, room, true) > 0) {
+            return heldAtLastDeath("a mob that wandered out counts for the room");
+        }
         if (!inSightNow) {
             sightSeenLeaves++;
         }
