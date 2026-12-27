@@ -278,6 +278,7 @@ public final class AutoDoorOpenerFeature {
             return false;
         }
         // FAIL is a click vanilla refused before sending (outside the world border): not the window's one click.
+        com.killer560.hub.util.ActionGate.holdHisUse(client);
         return client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit)
                 != net.minecraft.world.InteractionResult.FAIL;
     }
