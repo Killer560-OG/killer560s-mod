@@ -163,13 +163,16 @@ public final class WeirdosSolverFeature {
         BlockPos chestPos = findChestPos(npc);
         if (chestPos == null) return;
         if (isSolution) {
+            boolean known = chestPos.equals(correctPos);
             correctPos = chestPos;
             wrongPositions.remove(chestPos);
             deducedLogged = false;
             LOGGER.info("[WeirdosSolver] Answer: \"{}\" said a solution line (\"{}\") - the reward is in {}'s chest at {}",
                     npc, dialogue, npc, chestPos.toShortString());
-            Minecraft.getInstance().getSoundManager().play(
-                    SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f));
+            if (!known) {
+                Minecraft.getInstance().getSoundManager().play(
+                        SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f));
+            }
         } else {
             if (!chestPos.equals(correctPos)) {
                 wrongPositions.add(chestPos);
@@ -186,6 +189,13 @@ public final class WeirdosSolverFeature {
     /** The third chest is inferred only after all three weirdos have been talked to, never earlier. */
     static boolean canDeduce(boolean hasCorrect, int wrong, int heard) {
         return !hasCorrect && wrong >= 2 && heard >= 3;
+    }
+
+    /** The auto has sent its talk to all three: two wrong chests settle the third before its own weirdo's line is back. */
+    public static void deduceAllTalked() {
+        if (canDeduce(correctPos != null, wrongPositions.size(), 3)) {
+            deduceThirdChest();
+        }
     }
 
     private static void deduceIfAllHeard() {

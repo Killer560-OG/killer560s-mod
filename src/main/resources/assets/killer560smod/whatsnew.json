@@ -29,7 +29,8 @@
      "Automations that walk no longer step up onto a slab or stair in their first move after a server teleport, which the anticheat refused and set you back for",
      "Loadout Keybinds with Auto Close On Change waits for the server to show the swap again before it closes the menu",
      "Breaker Aura: a deleted default config stays deleted instead of coming back at the next start",
-     "Share Extra Data no longer loses dungeon maps after about twenty a day, and never sends maps from the Dungeon Sim"
+     "Share Extra Data no longer loses dungeon maps after about twenty a day, and never sends maps from the Dungeon Sim",
+     "Auto Three Weirdos opens the third chest as soon as the other two are ruled out and all three were talked to, without waiting for the last line."
     ]
    }
   ]

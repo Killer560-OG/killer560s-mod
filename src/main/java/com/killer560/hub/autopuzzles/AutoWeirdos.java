@@ -176,6 +176,10 @@ final class AutoWeirdos {
             }
         }
         talked.removeIf(id -> client.level.getEntity(id) == null);
+        if (chest == null && talked.size() >= 3) {
+            WeirdosSolverFeature.deduceAllTalked();
+            chest = WeirdosSolverFeature.getCorrectChestPos();
+        }
         if (chest == null) {
             // Solver reset (dungeon left / boss / world change) - a later correct chest is a new room.
             actedPos = null;
