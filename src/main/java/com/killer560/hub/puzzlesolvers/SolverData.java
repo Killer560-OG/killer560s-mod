@@ -9,13 +9,13 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 
 /** Reads a solver's JSON database out of the jar. */
-final class SolverData {
+public final class SolverData {
 
     private SolverData() {
     }
 
     /** The parsed file, or {@code fallback} when it is missing, empty or unreadable. Loggers are fetched by name because solvers call this from a static initializer. */
-    static <T> T load(String file, Type type, T fallback, String loggerName, String tag, String missing, String failed) {
+    public static <T> T load(String file, Type type, T fallback, String loggerName, String tag, String missing, String failed) {
         try (InputStream stream = SolverData.class.getClassLoader().getResourceAsStream("assets/killer560smod/puzzles/" + file)) {
             if (stream == null) {
                 com.killer560.hub.util.ModLog.get(loggerName).warn("{} {}", tag, missing);

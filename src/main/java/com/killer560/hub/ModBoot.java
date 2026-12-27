@@ -313,6 +313,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("i4sensors");
         if (Modules.installed("lib-dungeon")) {
             com.killer560.hub.livemap.LiveMapFeature.register();
+            com.killer560.hub.dungeon.PuzzleDone.register();
         }
         Modules.loadHere("livemap");
         Modules.loadHere("interactivemap");

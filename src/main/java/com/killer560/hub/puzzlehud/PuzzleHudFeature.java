@@ -94,6 +94,10 @@ public final class PuzzleHudFeature {
         PuzzleHudConfig.getInstance();
         ChatObserver.subscribe(m -> onLine(ChatObserver.strip(m), System.currentTimeMillis()));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PuzzleHudFeature", PuzzleHudFeature::tick));
+        com.killer560.hub.dungeon.PuzzleDone.listen((room, done) -> {
+            if (done) finish(room, System.currentTimeMillis(), null);
+        });
+        com.killer560.hub.livemap.LiveMapFeature.addScanConsumer("PuzzleHud", () -> PuzzleHudConfig.getInstance().isEnabled());
     }
 
     private static void tick(Minecraft client) {
@@ -211,7 +215,15 @@ public final class PuzzleHudFeature {
 
     /** The last blaze of the Higher / Lower Blaze room just died: its row finishes now, not when the tab list catches up. */
     public static synchronized void onBlazeCleared(long now, String who) {
-        Puzzle p = PUZZLES.get(key("Lower Blaze"));
+        finish("Lower Blaze", now, who);
+    }
+
+    private static synchronized void finish(String roomName, long now, String who) {
+        Puzzle p = PUZZLES.get(key(roomName));
+        if (p != null && p.early && p.who == null && who != null) {
+            p.who = who; // the room was seen done first; the solver names who
+            rebuild(now);
+        }
         if (p == null || p.state != OPEN || p.start == 0L || !PuzzleHudConfig.getInstance().isEnabled()) {
             return;
         }

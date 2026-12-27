@@ -12,7 +12,8 @@
      "Map warps: a Hyperion cast or teleport still on its way when a trip starts no longer counts as the trip's warp missing, so there is no false server correction.",
      "Predict Unseen Rooms now draws one whole likely floor, with real room shapes and no stray squares, and shows predicted doors.",
      "/ew waypoint add now says why when it cannot add a waypoint instead of doing nothing",
-     "Grab Blessing Chests In M7 (cheat build) now also takes the Tic Tac Toe chest once its button wall has dropped, and the sim drops that wall like a wither door."
+     "Grab Blessing Chests In M7 (cheat build) now also takes the Tic Tac Toe chest once its button wall has dropped, and the sim drops that wall like a wither door.",
+     "Higher or Lower Blaze and Creeper Beams now count as cleared and scored the moment the last blaze or pair is done, on the score, dungeon map, Puzzle HUD and Autopilot, without waiting for the tab list."
     ]
    }
   ]
@@ -25,6 +26,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Higher or Lower Blaze and Creeper Beams now count as cleared and scored the moment the last blaze or pair is done, on the score, the 300 alert, the dungeon map, Puzzle HUD and Dungeon Autopilot, without waiting for the tab list.",
      "Auto Clear, Auto Secret and Dungeon Autopilot leave a room from the air: after the last Creeper Beams hit the first etherwarp out goes right away whatever comes next, and a warp trip no longer waits for you to land.",
      "Dungeons Autopilot at Solo 300 plans the room order with your mana: work that needs none goes first when the bar is low, a sure puzzle close by and the trap are done on the way instead of last, and a wait at the Quiz or Tic Tac Toe goes to whatever nearby room saves the most time, short puzzles included. The secrets of a room it has just cleared are taken before it leaves unless that is really slower, and Auto Clear no longer leaves a room it has just begun when the last room's key is picked up on the way in.",
      "Auto Routes keeps sneak down through a secret wait that Secret Aura's click meets, so the next warp no longer waits for the sneak again. An automatic block click made while your inventory click is still waiting to go out now waits for it, so it never reaches the server after you have turned away.",

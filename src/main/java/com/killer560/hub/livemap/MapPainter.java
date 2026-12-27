@@ -290,7 +290,7 @@ public final class MapPainter {
                 return simState;
             }
         }
-        if (!DungeonMapScanner.isCalibrated()) {
+        if (!DungeonMapScanner.isCalibrated() && !com.killer560.hub.dungeon.PuzzleDone.marked(group.mainIdx)) {
             // Before the map item exists (start of a run, boss, p3sim): the legit map has nothing to show.
             return hideUnrevealed() ? DungeonMapScanner.STATE_UNDISCOVERED : DungeonMapScanner.STATE_DISCOVERED;
         }

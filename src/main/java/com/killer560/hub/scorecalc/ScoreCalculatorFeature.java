@@ -163,6 +163,9 @@ public final class ScoreCalculatorFeature {
     /** A PUZZLE FAIL line named Blaze this run: no later kill or party message counts it, until Architect resets it. */
     private static boolean blazeFailed;
 
+    /** Completed rooms with the puzzle rooms {@link com.killer560.hub.dungeon.PuzzleDone} saw before the tab list. */
+    private static int roomFloor;
+
     private static volatile Boolean fetchedPaul = null;
     private static volatile long electionFetchedAtMs = 0L;
     private static volatile boolean electionInFlight = false;
@@ -173,6 +176,7 @@ public final class ScoreCalculatorFeature {
 
     public static void register() {
         ChatObserver.subscribe(ScoreCalculatorFeature::onChat);
+        com.killer560.hub.dungeon.PuzzleDone.listen(ScoreCalculatorFeature::onPuzzleDone);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AlphaServer.tick", AlphaServer::tick));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ScoreCalculatorFeature.tick", ScoreCalculatorFeature::tick));
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
@@ -286,7 +290,7 @@ public final class ScoreCalculatorFeature {
             mapRoseAt = now;
         }
         mapTiles = tiles;
-        return now - mapRoseAt < EarlyCounts.WAIT_MS ? Math.max(0, tiles - completedRooms) : 0;
+        return now - mapRoseAt < EarlyCounts.WAIT_MS ? Math.max(0, tiles - Math.max(completedRooms, roomFloor)) : 0;
     }
 
     private static void resetRun() {
@@ -326,6 +330,7 @@ public final class ScoreCalculatorFeature {
         puzzleStates = Map.of();
         chatDone.clear();
         blazeFailed = false;
+        roomFloor = 0;
     }
 
     /** Per-floor "past the room grid" boss coordinates, latched for the run. */
@@ -454,17 +459,19 @@ public final class ScoreCalculatorFeature {
         }
         if (!ScoreCalculatorConfig.getInstance().isChatPuzzleDone()) {
             chatDone.clear();
-        } else if (!chatDone.isEmpty()) {
-            // The solved line came first: count it until the tab list names the puzzle, and the tab list wins once it does.
-            for (java.util.Iterator<String> it = chatDone.iterator(); it.hasNext(); ) {
-                String key = it.next();
-                Character seen = states.get(key);
-                if (seen == null || seen == '✦') {
-                    states.put(key, '✔');
-                    completedPuzzles++;
-                } else {
-                    it.remove();
-                }
+        }
+        // Seen done before the tab list said so (its room, or the solved line): counted until the tab list names the puzzle.
+        java.util.Set<String> early = new java.util.HashSet<>(chatDone);
+        for (String room : com.killer560.hub.dungeon.PuzzleDone.doneRooms()) {
+            early.add(puzzleKey(room));
+        }
+        for (String key : early) {
+            Character seen = states.get(key);
+            if (seen == null || seen == '✦') {
+                states.put(key, '✔');
+                completedPuzzles++;
+            } else {
+                chatDone.remove(key);
             }
         }
         if (sawPuzzleHeader || completedPuzzles > 0 || failedPuzzles > 0) {
@@ -641,6 +648,30 @@ public final class ScoreCalculatorFeature {
         }
     }
 
+    private static String puzzleKey(String roomName) {
+        return tabPuzzleName(roomName).trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** A blaze or beams room seen done (or failed after all): the puzzle and its room count at once. */
+    private static void onPuzzleDone(String roomName, boolean done) {
+        refreshHeld = true;
+        Character before = puzzleStates.get(puzzleKey(roomName));
+        Minecraft mc = Minecraft.getInstance();
+        if (!done) {
+            roomFloor = 0;
+            // Our tick goes with it: a tab list naming no puzzle would leave it standing. A real one is read again below.
+            java.util.Map<String, Character> left = new java.util.HashMap<>(puzzleStates);
+            left.remove(puzzleKey(roomName), '✔');
+            puzzleStates = Map.copyOf(left);
+        } else if (before == null || before == '✦' || chatDone.contains(puzzleKey(roomName))) {
+            roomFloor = Math.max(completedRooms, roomFloor) + 1;
+        }
+        if (tabDataSeen && mc.level != null && mc.player != null) {
+            readTabList(mc);
+            recalculate(ScoreCalculatorConfig.getInstance());
+        }
+    }
+
     /** Counts a puzzle as done for the score at once; the tab list wins once it names the puzzle. */
     private static void markChatDone(String key) {
         Minecraft mc = Minecraft.getInstance();
@@ -681,6 +712,9 @@ public final class ScoreCalculatorFeature {
         ScoreCalculator.Inputs inputs = new ScoreCalculator.Inputs(floor, secretsPercent, secretsFound, crypts,
                 completedRooms, clearedPercent, deaths, puzzleCount, puzzlesCompleted, puzzlesFailed, seconds,
                 bloodDone, inBoss, mimicKilled, princeKilled, batKillers.size(), isPaul(cfg), cfg.isAssumeSpiritPet());
+        if (roomFloor > completedRooms) {
+            inputs = inputs.ahead(estimate(inputs), 0, 0, roomFloor - completedRooms);
+        }
         ScoreCalculator.Result result = estimate(inputs);
         lastInputs = inputs;
         lastResult = result;

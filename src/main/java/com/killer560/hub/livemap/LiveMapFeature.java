@@ -1314,6 +1314,12 @@ public final class LiveMapFeature {
         return result;
     }
 
+    /** A puzzle room was found done or taken back ({@link com.killer560.hub.dungeon.PuzzleDone}): read and draw the map again. */
+    public static void puzzleMarked() {
+        DungeonMapScanner.touch();
+        groupsDirty = true;
+    }
+
     /** For {@link com.killer560.hub.dungeonalerts.RoomAlerts}' Room Cleared alert: true once the room at
      *  this identified-room index has been cleared - Hypixel's own dungeon map turns the tile green
      *  (cleared AND every secret found) or shows its plain cleared checkmark (objective done, secrets

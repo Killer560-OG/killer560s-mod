@@ -1,8 +1,8 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.google.gson.reflect.TypeToken;
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.dungeon.PuzzleDone;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -61,7 +61,8 @@ public final class BeamsSolverFeature {
     /** Most blocks sideways each lantern of the opening pair may sit from the creeper (feet and about straight above). */
     private static final double OPENING_REACH = 3.5;
 
-    private static final List<CandidatePair> CANDIDATES = loadCandidates();
+    private static final List<CandidatePair> CANDIDATES = PuzzleDone.beamPairs().stream()
+            .map(e -> new CandidatePair(e[0], e[1], e[2], e[3], e[4], e[5])).toList();
     private static List<ActivePair> activePairs = new ArrayList<>();
     private static RoomEntry lastRoomEntry = null;
     private static boolean solved;
@@ -114,25 +115,6 @@ public final class BeamsSolverFeature {
         SolverEspRender.init();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BeamsSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Beams Solver tick", () -> BeamsSolverConfig.getInstance().isEnabledRaw()), BeamsSolverFeature::tick));
         SolverEspRender.registerRender("Beams Solver", () -> BeamsSolverConfig.getInstance().isEnabledRaw(), BeamsSolverFeature::onWorldRender);
-    }
-
-    private static List<CandidatePair> loadCandidates() {
-        List<int[]> raw = SolverData.load("creeper-beams-solutions.json", new TypeToken<List<int[]>>() {
-        }.getType(), null, "killer560smod-puzzles", "[BeamsSolver]",
-                "candidate list resource missing - the solver will never highlight anything", "candidates");
-        if (raw == null) return List.of();
-        List<CandidatePair> pairs = new ArrayList<>();
-        for (int[] entry : raw) {
-            if (entry.length == 6) {
-                CandidatePair pair = new CandidatePair(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5]);
-                CandidatePair flipped = new CandidatePair(entry[3], entry[4], entry[5], entry[0], entry[1], entry[2]);
-                // A repeated pair would fill both Next slots with the same line.
-                if (!pairs.contains(pair) && !pairs.contains(flipped)) pairs.add(pair);
-            }
-        }
-        com.killer560.hub.util.ModLog.get("killer560smod-puzzles").info(
-                "[BeamsSolver] loaded {} candidate pairs ({} raw entries)", pairs.size(), raw.size());
-        return pairs;
     }
 
     private static void tick(Minecraft client) { tickInner(client); }
@@ -213,11 +195,11 @@ public final class BeamsSolverFeature {
             BlockPos b = realPos(candidate.x2(), candidate.y2(), candidate.z2(), clayAndRotation);
             boolean litA = level.getBlockState(a).is(Blocks.SEA_LANTERN);
             boolean litB = level.getBlockState(b).is(Blocks.SEA_LANTERN);
-            if (!litA && !litB && usedUp(level, a) && usedUp(level, b)) {
+            if (!litA && !litB && PuzzleDone.usedUp(level.getBlockState(a)) && PuzzleDone.usedUp(level.getBlockState(b))) {
                 joined++;
             } else if (litA && litB) {
                 found.add(new ActivePair(a, b, -1, false, i));
-            } else if (litA != litB && (usedUp(level, a) || usedUp(level, b))) {
+            } else if (litA != litB && (PuzzleDone.usedUp(level.getBlockState(a)) || PuzzleDone.usedUp(level.getBlockState(b)))) {
                 // Misaligned: one lantern of this pair was used up with the wrong partner while its right partner is still lit. Red box and line.
                 found.add(new ActivePair(a, b, -1, true, i));
             }
@@ -406,11 +388,6 @@ public final class BeamsSolverFeature {
     }
 
     /** A lantern that has been connected already turns into prismarine. */
-    private static boolean usedUp(Level level, BlockPos pos) {
-        var state = level.getBlockState(pos);
-        return state.is(Blocks.PRISMARINE) || state.is(Blocks.PRISMARINE_BRICKS) || state.is(Blocks.DARK_PRISMARINE);
-    }
-
     /** Delegates to {@link PuzzleCoords#real}, which carries the sim's floor shift. */
     private static BlockPos realPos(int x, int y, int z, int[] clayAndRotation) {
         return PuzzleCoords.real(x, y, z, clayAndRotation);

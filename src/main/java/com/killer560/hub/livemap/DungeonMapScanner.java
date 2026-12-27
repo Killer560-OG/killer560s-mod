@@ -155,8 +155,15 @@ final class DungeonMapScanner {
     static int kindAt(int idx) {
         return calibrated ? kinds[idx] : KIND_NONE;
     }
+    static void touch() {
+        version++;
+    }
+
     static int stateAt(int idx) {
-        return calibrated ? states[idx] : STATE_UNDISCOVERED;
+        int state = calibrated ? states[idx] : STATE_UNDISCOVERED;
+        // A puzzle room seen done reads cleared before the map item says so.
+        return state != STATE_GREEN && state != STATE_FAILED && com.killer560.hub.dungeon.PuzzleDone.marked(idx)
+                ? STATE_CLEARED : state;
     }
 
     static LiveMapFeature.Tile doorTileAt(int idx) {

@@ -16,6 +16,8 @@ public final class ScoreCalcModule implements ModModule {
         ctx.card("Dungeons", ScoreWarningTab::new);
         ctx.config(ScoreCalculatorConfig::load);
         com.killer560.hub.scorecalc.ScoreCalculatorFeature.register();
+        // The blaze and beams rooms must be known for them to count the moment they are done.
+        com.killer560.hub.livemap.LiveMapFeature.addScanConsumer("PuzzleScore", ScoreCalculatorFeature::estimateWanted);
         com.killer560.hub.util.ReaderHooks.SOUND.add(EarlyCounts::onSound);
         HudElementRegistry.register(com.killer560.hub.scorecalc.ScoreCalculatorFeature.ScoreHudElement.INSTANCE);
     }
