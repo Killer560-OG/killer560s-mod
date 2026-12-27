@@ -6,6 +6,7 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature;
+import com.killer560.hub.util.FirstMove;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ServerCorrections;
 import com.killer560.hub.util.ViewFreeze;
@@ -138,14 +139,9 @@ final class AutoTeleportMaze {
     private static long finishStageLag = 0L;
     private static long walkLag = 0L;
 
-    /** {@code ServerCorrections.packetCount} and the solver's teleport count as of the last tick, and the position packets sent by the server's last move. */
+    /** {@code ServerCorrections.packetCount} and the solver's teleport count as of the last tick. */
     private static int serverMoves = 0;
     private static int movesSeq = 0;
-    private static int sentAtServerMove = -1;
-    /** Last tick's keys were {@link #afterServerMove}'s, not the walk's. */
-    private static boolean steppedAside = false;
-    /** Less than this (blocks, squared) in a tick is not sent as a move. */
-    private static final double MOVED_SQ = 1.0E-4;
     /** A longer jump in the last cell or after it is the end pad sending him out, not a correction. */
     private static final double CORRECTION_MAX = 1.5;
 
@@ -236,25 +232,15 @@ final class AutoTeleportMaze {
     static void tick(Minecraft client, String roomName) {
         boolean wasWalking = walking;
         FinishStage was = finishStage;
-        if (steppedAside) {
-            steppedAside = false;
-            hold(client, 0, 0); // the walk itself only ever presses forward
-        }
         play(client, roomName);
-        afterServerMove(client, wasWalking, was);
+        reportCorrection(wasWalking, was);
     }
 
-    /**
-     * A correction is reported and the walk goes on from where the server put him. GrimAC refuses a step up in the first
-     * position packet after any teleport, however many ticks later that goes out (at rest none does), and sets him back for it
-     * again and again: until one has gone, keys that would step up give way to the nearest ones that move him without a step.
-     */
-    private static void afterServerMove(Minecraft client, boolean wasWalking, FinishStage was) {
+    /** A correction is reported and the walk goes on from where the server put him ({@code util/FirstMove} keeps it off a step). */
+    private static void reportCorrection(boolean wasWalking, FinishStage was) {
         int seq = TeleportMazeSolverFeature.getTeleportSeq();
-        int sent = com.killer560.hub.util.RightClick.positionsSent();
         if (serverMoves != ServerCorrections.packetCount()) {
             serverMoves = ServerCorrections.packetCount();
-            sentAtServerMove = sent;
             double moved = ServerCorrections.lastMoveDistance();
             // A pad's own teleport counts a landing, and the end pad's jump is longer than any correction.
             if (wasWalking && seq == movesSeq && moved >= ServerCorrections.MIN_MOVE_BLOCKS
@@ -263,49 +249,6 @@ final class AutoTeleportMaze {
             }
         }
         movesSeq = seq;
-        LocalPlayer player = client.player;
-        if (!walking || player == null || sent != sentAtServerMove) {
-            return;
-        }
-        int nowAhead = way(client.options.keyUp, client.options.keyDown);
-        int nowLeft = way(client.options.keyLeft, client.options.keyRight);
-        if (clearMove(client, player, nowAhead, nowLeft) != null) {
-            return;
-        }
-        Vec3 toward = push(player, nowAhead, nowLeft);
-        double best = -Double.MAX_VALUE;
-        int bestAhead = 0;
-        int bestLeft = 0;
-        for (int ahead : KEY_WAYS) {
-            for (int left : KEY_WAYS) {
-                Vec3 move = ahead == 0 && left == 0 ? null : clearMove(client, player, ahead, left);
-                if (move != null && move.horizontalDistanceSqr() > MOVED_SQ && move.dot(toward) > best + 1.0E-9) {
-                    best = move.dot(toward);
-                    bestAhead = ahead;
-                    bestLeft = left;
-                }
-            }
-        }
-        hold(client, bestAhead, bestLeft);
-        steppedAside = true;
-    }
-
-    /** Where these keys move him this tick along the floor; null when he would step up onto something. */
-    private static Vec3 clearMove(Minecraft client, LocalPlayer player, int ahead, int left) {
-        Vec3 speed = player.getDeltaMovement();
-        Vec3 move = push(player, ahead, left).add(speed.x, 0.0, speed.z);
-        net.minecraft.world.phys.AABB box = player.getBoundingBox();
-        Vec3 flat = Entity.collideBoundingBox(player, move, box, client.level, List.of());
-        if (flat.equals(move)) {
-            return flat;
-        }
-        Vec3 raised = Entity.collideBoundingBox(player, move, box.move(0.0, player.maxUpStep(), 0.0),
-                client.level, List.of());
-        return raised.horizontalDistanceSqr() > flat.horizontalDistanceSqr() + 1.0E-9 ? null : flat;
-    }
-
-    private static int way(net.minecraft.client.KeyMapping plus, net.minecraft.client.KeyMapping minus) {
-        return (plus.isDown() ? 1 : 0) - (minus.isDown() ? 1 : 0);
     }
 
     private static void play(Minecraft client, String roomName) {
@@ -983,7 +926,7 @@ final class AutoTeleportMaze {
         for (int ahead : KEY_WAYS) {
             for (int left : KEY_WAYS) {
                 // Vanilla's own step: this tick's push on top of his speed, then 0.546 of it (block friction) every tick to rest.
-                Vec3 step = push(player, ahead, left).add(speed.x, 0.0, speed.z);
+                Vec3 step = FirstMove.push(player, ahead, left).add(speed.x, 0.0, speed.z);
                 Vec3 end = at.add(step);
                 Vec3 coast = step.scale((ground ? 0.546 : 0.91) / (1.0 - 0.546));
                 Vec3 rest = end.add(coast);
@@ -1026,16 +969,6 @@ final class AutoTeleportMaze {
         double d = com.killer560.hub.util.BlockHits.entry(new net.minecraft.world.phys.AABB(finishChest), eye,
                 Vec3.atCenterOf(finishChest).subtract(eye).normalize());
         return d * d;
-    }
-
-    /** What the keys (see {@link #hold}) add to his speed this tick. */
-    private static Vec3 push(LocalPlayer player, int ahead, int left) {
-        double walk = player.getAttributeValue(Attributes.MOVEMENT_SPEED) / (player.isSprinting() ? 1.3 : 1.0);
-        double yaw = Math.toRadians(player.getYRot());
-        double push = (player.onGround() ? walk * (ahead > 0 ? 1.3 : 1.0) : ahead > 0 ? 0.026 : 0.02)
-                * (ahead == 0 || left == 0 ? 0.98 : Math.sqrt(0.5));
-        return new Vec3(push * (left * Math.cos(yaw) - ahead * Math.sin(yaw)), 0.0,
-                push * (ahead * Math.cos(yaw) + left * Math.sin(yaw)));
     }
 
     /** {@link #offPad} for standing on the end pad: the strip against the higher block behind it counts as off too. */

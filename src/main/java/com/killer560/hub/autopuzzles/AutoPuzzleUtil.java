@@ -111,7 +111,7 @@ public final class AutoPuzzleUtil {
     }
 
     /** Whether he holds this movement key himself, whatever an auto set the mapping to. */
-    static boolean held(Minecraft client, net.minecraft.client.KeyMapping m) {
+    public static boolean held(Minecraft client, net.minecraft.client.KeyMapping m) {
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return false; // the keys go to the screen: typing in chat is not him moving
         }

@@ -9,6 +9,7 @@
 		"TitleWrapMixin",
 		"StillHoldMixin",
 		"MoveHoldMixin",
+		"FirstMoveInputMixin",
 		"ScreenRestoreOpenMixin",
 		"ScreenRestoreCloseMixin",
 		"BlinkReminderAccessor",

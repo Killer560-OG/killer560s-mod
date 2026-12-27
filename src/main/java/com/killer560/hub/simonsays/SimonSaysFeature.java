@@ -608,8 +608,9 @@ public final class SimonSaysFeature {
             }
         }
         PartyProgress p = partyProgress.computeIfAbsent(sender, s -> new PartyProgress());
-        if (progress <= 1 || p.total != total) {
+        if (progress <= p.progress || p.total != total) {
             p.startedAtMs = now;
+            p.startProgress = progress;
         }
         p.progress = progress;
         p.total = total;
@@ -2528,6 +2529,8 @@ public final class SimonSaysFeature {
     private static final class PartyProgress {
         int progress;
         int total;
+        /** The count the timing starts from: the rounds before it were not seen. */
+        int startProgress;
         long startedAtMs;
         long lastUpdateMs;
     }
@@ -2555,11 +2558,10 @@ public final class SimonSaysFeature {
         private static String lineText(Map.Entry<String, PartyProgress> e, long now) {
             PartyProgress p = e.getValue();
             String eta = "";
-            long elapsed = now - p.startedAtMs;
-            if (p.progress > 0 && elapsed > 0) {
-                double msPerStep = elapsed / (double) p.progress;
-                long remainingMs = (long) (msPerStep * (p.total - p.progress));
-                eta = String.format(Locale.US, " (~%.1fs)", remainingMs / 1000.0);
+            int steps = p.progress - p.startProgress;
+            if (steps > 0) {
+                long remainingMs = (p.lastUpdateMs - p.startedAtMs) * (p.total - p.progress) / steps - (now - p.lastUpdateMs);
+                eta = String.format(Locale.US, " (~%.1fs)", Math.max(0, remainingMs) / 1000.0);
             }
             return String.format(Locale.US, "%s: %d/%d%s", e.getKey(), p.progress, p.total, eta);
         }

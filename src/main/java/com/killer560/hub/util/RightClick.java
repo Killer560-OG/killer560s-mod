@@ -108,6 +108,11 @@ public final class RightClick {
     /** Position packets sent, teleport answers not counted (only goes up). */
     public static int positionsSent() { return positionsSent; }
 
+    private static int sentAtTeleport = -1;
+
+    /** No position packet has gone since the last answered server teleport: GrimAC refuses a step up in the next one. */
+    public static boolean firstMoveOwed() { return sentAtTeleport == positionsSent; }
+
     /** A movement packet is leaving: what the server will know of his position and look. */
     public static void onMove(LocalPlayer player, ServerboundMovePlayerPacket p) {
         checkLevel(player);
@@ -133,6 +138,7 @@ public final class RightClick {
         if (player == null || player.isPassenger()) {
             return; // a passenger's answer is a vehicle packet, not a position-and-look one
         }
+        sentAtTeleport = positionsSent;
         sentX = player.getX();
         sentY = player.getY();
         sentZ = player.getZ();
