@@ -68,7 +68,7 @@ public final class AutoWater {
 
     /** testkit (a Grim session, no dungeon room): claim the chest at {@code pos}; tick it with {@link #chestTickForTest}. */
     public static void chestStartAtForTest(net.minecraft.core.BlockPos pos) {
-        CHEST.startAtForTest(pos);
+        CHEST.startAt(pos);
     }
 
     public static void chestTickForTest() {

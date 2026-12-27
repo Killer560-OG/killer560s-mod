@@ -80,7 +80,8 @@
      "Auto Crypt no longer goes back to a room where its last trip found no crypt to open, unless a new one is seen there",
      "Dungeons Autopilot at Solo 300 also plans the room order with your Dungeon Breaker charges, so a room that needs none goes in between while they come back",
      "Auto Restart Failed Puzzles also restarts a puzzle room that fails again while the first draft is still being used up, such as a Blaze arrow still in the air",
-     "Auto Tic Tac Toe with Leave Rooms Early now warps the moment your click is taken, without waiting for the mark to show"
+     "Auto Tic Tac Toe with Leave Rooms Early now warps the moment your click is taken, without waiting for the mark to show",
+     "Dungeon Autopilot has a new switch, Grab Blessing Chests In M7 (cheat build, off by default): on M7 only it also takes the blessing chest that Higher or Lower and Creeper Beams put up."
     ]
    }
   ]

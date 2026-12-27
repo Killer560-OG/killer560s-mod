@@ -579,7 +579,7 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   Room-relative: at (9,69,25) behind brick, where the client sees AIR until he is some 7 blocks away; or at (15,70,29) behind an oak door
   (14..16,69..73,25..26) with (9,69,25) solid stone bricks. The second one's lever is (7,69,13) beside the board: lever up, the chest only says
   "That chest is locked!"; lever down, it opens at once and the door is gone about 25 ticks later. The first layout's lever, (13,73,25), is
-  behind bars and not needed. The reward chest comes at (2,70,16) about 58 ticks after the game. All of it is in `secrets/TicTacToeSecret`.
+  behind bars and not needed. The reward chest comes at (2,70,16) with the PUZZLE SOLVED line, sealed behind the board (no air path out in the room data). All of it is in `secrets/TicTacToeSecret`.
 - **A lever still reads up until the server answers** (the client never flips one itself), so whoever looks next, Secret Aura, Secret
   Triggerbot or a new feature, clicks it a second time and puts it back: 2 of 8 rounds on a busy PC, more with ping. Ask
   `RightClick.leverAnswerDue` before a lever click; it knows every click that left the client, his own too. Testkit

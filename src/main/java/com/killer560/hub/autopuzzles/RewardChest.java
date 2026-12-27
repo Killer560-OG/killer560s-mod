@@ -23,7 +23,7 @@ import java.util.Set;
  * screen or not; one with no answer is retried once the answer is overdue (round trip, server stall, click ack).
  * With Auto Secret running the first click on each chest is not waited for ({@link #sent}).
  */
-final class RewardChest {
+public final class RewardChest {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autopuzzles");
     private static final double REACH = 4.4;
@@ -90,7 +90,7 @@ final class RewardChest {
      * @param boxRel    room-relative {minX, minY, minZ, maxX, maxY, maxZ} searched for chests
      * @param maxChests chests to open, nearest the anchor first
      */
-    RewardChest(String tag, int[] anchorRel, int[] boxRel, int maxChests) {
+    public RewardChest(String tag, int[] anchorRel, int[] boxRel, int maxChests) {
         this(tag, anchorRel, boxRel, maxChests, null);
     }
 
@@ -109,8 +109,18 @@ final class RewardChest {
     private int unlockedClicks = 0;
     /** {@link com.killer560.hub.util.ChestWindows#lockedCount} as the last click went out. */
     private int lockedMark = 0;
-    /** testkit: a chest given directly, with no room (a Grim session has no dungeon room). */
+    /** A chest given directly ({@link #startAt}): no room frame, no search for another. */
     private boolean fixedTarget = false;
+    /** Walks a given chest gets, and ticks with nothing left to try before {@link #noWay}. */
+    private static final int MAX_WALKS = 4;
+    private static final int NO_WAY_TICKS = 40;
+    private int walks = 0;
+    private int stuck = 0;
+
+    /** Out of reach with no warp or walk left that gets there. */
+    public boolean noWay() {
+        return stuck > NO_WAY_TICKS;
+    }
 
     RewardChest(String tag, int[] anchorRel, int[] boxRel, int maxChests,
                 java.util.function.Supplier<Boolean> unlocked) {
@@ -127,7 +137,7 @@ final class RewardChest {
         return active && !finished;
     }
 
-    boolean isFinished() {
+    public boolean isFinished() {
         return finished;
     }
 
@@ -246,7 +256,7 @@ final class RewardChest {
         careful = true;
     }
 
-    void reset(Minecraft client) {
+    public void reset(Minecraft client) {
         if (warp.isActive()) {
             warp.cancel(client);
         }
@@ -270,6 +280,8 @@ final class RewardChest {
         unlockSeen = false;
         unlockedClicks = 0;
         fixedTarget = false;
+        walks = 0;
+        stuck = 0;
         left = false;
         careful = false;
     }
@@ -278,8 +290,8 @@ final class RewardChest {
         return clicks;
     }
 
-    /** testkit: claim {@code pos} with no room around it (see {@link #fixedTarget}). */
-    void startAtForTest(BlockPos pos) {
+    /** Claim the chest at {@code pos}, whatever room this is (see {@link #fixedTarget}). */
+    public void startAt(BlockPos pos) {
         reset(Minecraft.getInstance());
         start();
         target = pos;
@@ -296,7 +308,7 @@ final class RewardChest {
     }
 
     /** One tick; call every tick while {@link #isActive()}. */
-    void tick(Minecraft client) {
+    public void tick(Minecraft client) {
         if (!isActive()) {
             return;
         }
@@ -366,6 +378,10 @@ final class RewardChest {
             return;
         }
         if (target == null) {
+            if (fixedTarget) {
+                finish("the chest given is dealt with");
+                return;
+            }
             target = pick(client, cr);
             if (target == null) {
                 if (unloaded) {
@@ -423,14 +439,23 @@ final class RewardChest {
             }
             if (!Activities.isRunning("mapwarps")) {
                 List<BlockPos> spots = AutoPuzzleUtil.reachSpots(client, List.of(target), REACH, false, player.position());
-                if (!spots.isEmpty() && AutoPuzzleUtil.pathIfMapOn(spots.get(0), null, true)) {
-                    note("walking to " + AutoPuzzleUtil.fmt(spots.get(0)) + " for the reward chest");
+                // Each walk takes the next spot: the floor graph may only land near the one before.
+                BlockPos walk = spots.stream().filter(sp -> !fixedTarget || (unlocked != null || walks < MAX_WALKS) && !warpTried.contains(sp))
+                        .findFirst().orElse(null);
+                if (walk != null && AutoPuzzleUtil.pathIfMapOn(walk, null, true)) {
+                    warpTried.add(walk);
+                    walks++;
+                    note("walking to " + AutoPuzzleUtil.fmt(walk) + " (of " + spots.size() + " spots) for the reward chest");
                     return;
                 }
+            }
+            if (!Activities.isRunning("mapwarps")) {
+                stuck++;
             }
             note("the reward chest is out of reach and no spot in reach of it can be got to");
             return;
         }
+        stuck = 0;
         if (unlocked != null) {
             // Aimed BEFORE the wait for the unlock, so the click goes in the very tick the chest unlocks.
             if (aim(client, player, landed) || !lockedMayClick()) {

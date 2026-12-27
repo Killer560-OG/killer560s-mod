@@ -81,11 +81,11 @@ public final class AutoSecretFeature {
     static final String CHAT = "Auto Secret";
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
 
-    enum Phase { IDLE, DECIDE, TRAVEL, AWAIT_ROUTE, ROUTE, ICE_FILL, PUZZLE_WAIT, SETTLE, AUTO_CLEAR, WAITING, DOOR,
+    enum Phase { IDLE, DECIDE, TRAVEL, AWAIT_ROUTE, ROUTE, ICE_FILL, PUZZLE_WAIT, CHEST, SETTLE, AUTO_CLEAR, WAITING, DOOR,
         KEY_WAIT, QUIZ, FETCH_WAIT }
 
     /** What a TRAVEL is for, so its arrival knows what comes next. */
-    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, TO_KEY, QUIZ, RECOVER, FETCH }
+    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, TO_KEY, QUIZ, RECOVER, FETCH, CHEST }
 
     /** Ticks to wait for a route to arm once he has landed on its start node. */
     private static final int ARM_TIMEOUT_TICKS = 40;
@@ -382,6 +382,7 @@ public final class AutoSecretFeature {
         instaKeySaid.clear();
         keysSeenAtDoor.clear();
         puzzlesDone.clear();
+        BlessingChests.reset();
         backTo = null;
         clearsDone.clear();
         clearsGivenUp.clear();
@@ -493,6 +494,7 @@ public final class AutoSecretFeature {
         }
         Phase was = phase;
         phase = Phase.IDLE;
+        BlessingChests.cancel();
         AutoClearFeature.princeLast(false);
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTO_SECRET);
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT);
@@ -604,6 +606,17 @@ public final class AutoSecretFeature {
         }
         goBackIfStepMissed();
         watchCorrections(client);
+        if (pilot) {
+            BlessingChests.watch(client);
+        }
+        // Before the puzzle hold: the chest step marks itself as a puzzle at work.
+        if (phase == Phase.CHEST) {
+            if (BlessingChests.claim(client)) {
+                permitLeaveHere();
+                setPhase(Phase.DECIDE);
+            }
+            return;
+        }
         if (pilot && endTicks % 5 == 0 && client.player != null) {
             Autopilot.keepPriced(client.player);
         }
@@ -3977,6 +3990,10 @@ public final class AutoSecretFeature {
             setPhase(Phase.SETTLE);
             return;
         }
+        if (o.type() != Autopilot.Type.FINISH && !rushFirst(layout)
+                && goBlessingChest(layout, rooms, dist, here, o.room() != null ? o.room().room() : -1, false)) {
+            return;
+        }
         if (comeBackFirst(layout, rooms, dist, here, o)) {
             return;
         }
@@ -4106,6 +4123,27 @@ public final class AutoSecretFeature {
                 : o.type() == Autopilot.Type.GO_BACK && goBack(layout, o.room(), dist, "autopilot", o.why()));
     }
 
+    /** Sets off for a blessing chest ({@link BlessingChests#pick}), dropping the pick until it is had. */
+    private static boolean goBlessingChest(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                           int here, int next, boolean end) {
+        RoomStatus.Room r = BlessingChests.pick(layout, rooms, dist, here, next, end, puzzlesDone);
+        if (r == null) {
+            return false;
+        }
+        Autopilot.dropCurrent("the blessing chest in " + r.name() + " first");
+        target = r.name();
+        targetRoomId = r.room();
+        status = "Getting the blessing chest in " + r.name();
+        LOGGER.info("[AutoSecret] autopilot: blessing chest in {} ({} room(s) away{})", r.name(), dist.get(r.room()),
+                end ? ", nothing else left" : "");
+        AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+        if (here == r.room()) {
+            setPhase(Phase.CHEST);
+            return true;
+        }
+        return pathToRoom(layout, r, Trip.CHEST);
+    }
+
     /** A Wither Key is in his hands or lies where he can reach it. */
     static boolean witherKeyNear(DungeonLayout layout, Map<Integer, Integer> dist) {
         Minecraft client = Minecraft.getInstance();
@@ -4129,7 +4167,8 @@ public final class AutoSecretFeature {
                 return;
             }
         }
-        if (goHeldBack(layout, rooms, dist)) {
+        if (goHeldBack(layout, rooms, dist)
+                || goBlessingChest(layout, rooms, dist, layout.currentRoom(), -1, true)) {
             return;
         }
         if (o.tryWither() && witherKeyGone != null) {
@@ -5748,6 +5787,7 @@ public final class AutoSecretFeature {
                 setPhase(Phase.SETTLE);
             }
             case PUZZLE -> setPhase(Phase.PUZZLE_WAIT);
+            case CHEST -> setPhase(Phase.CHEST);
             case QUIZ -> beginQuizWait();
             case CLEAR -> handToAutoClear();
             case DOOR -> beginDoor();

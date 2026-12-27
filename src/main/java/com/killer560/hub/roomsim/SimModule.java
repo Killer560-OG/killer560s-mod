@@ -78,6 +78,7 @@ public final class SimModule implements ModModule {
         // Lets the Terminator's own arrows be recognized when they land, which arms Salvation.
         SimTerminator.register();
         SimPuzzleSolvedLine.register();
+        SimBlessingChests.register();
         SimWorld.register();
         SimBuildQueue.register();
         SimBreakerState.register();
