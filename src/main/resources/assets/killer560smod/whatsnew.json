@@ -11,7 +11,8 @@
      "Sim Settings has a new switch, Only My Class's Terminals (off by default): in the sim's F7 phase 3 you only have to do the terminals, levers and device your class normally does, and teammates of the other classes do the rest.",
      "Map warps: a Hyperion cast or teleport still on its way when a trip starts no longer counts as the trip's warp missing, so there is no false server correction.",
      "Predict Unseen Rooms now draws one whole likely floor, with real room shapes and no stray squares, and shows predicted doors.",
-     "/ew waypoint add now says why when it cannot add a waypoint instead of doing nothing"
+     "/ew waypoint add now says why when it cannot add a waypoint instead of doing nothing",
+     "Grab Blessing Chests In M7 (cheat build) now also takes the Tic Tac Toe chest once its button wall has dropped, and the sim drops that wall like a wither door."
     ]
    }
   ]

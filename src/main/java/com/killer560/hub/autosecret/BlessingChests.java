@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Grab Blessing Chests In M7: the chest Higher or Lower Blaze and Creeper Beams put up once done. Never a secret or score,
- * only a chance of a blessing for the boss, so it is the lowest errand: in the room, on the way, or after the rest. Tic Tac
- * Toe's is left: it comes behind the board in a sealed space with no way in.
+ * Grab Blessing Chests In M7: the chest Higher or Lower Blaze, Creeper Beams and Tic Tac Toe put up once done. Never a
+ * secret or score, only a chance of a blessing for the boss, so it is the lowest errand: in the room, on the way, or after
+ * the rest. Tic Tac Toe's stands behind the button wall, which falls like a wither door 30 to 56 ticks after the solve.
  */
 final class BlessingChests {
 
@@ -33,8 +33,11 @@ final class BlessingChests {
     }
 
     private static final Spot BLAZE = new Spot(15, 15, 1, 130);
+    private static final String TTT = "Tic Tac Toe";
     private static final Map<String, Spot> SPOTS = Map.of("Higher Blaze", BLAZE, "Lower Blaze", BLAZE,
-            "Creeper Beams", new Spot(15, 15, 69, 69));
+            "Creeper Beams", new Spot(15, 15, 69, 69), TTT, new Spot(2, 16, 70, 70));
+    /** Ticks stood in Tic Tac Toe after its last click: the computer's move and the chest ~60, the wall ~56 more. */
+    private static final int WALL_TICKS = 160;
     private static final int SCAN_EVERY = 5;
     /** A Blaze chest unmoved this long has arrived. */
     private static final int REST_TICKS = 30;
@@ -49,6 +52,8 @@ final class BlessingChests {
         /** Its column was read at least once. */
         boolean looked;
         boolean done;
+        /** Tic Tac Toe's wall still stands. */
+        boolean walled;
         int trips;
     }
 
@@ -109,6 +114,9 @@ final class BlessingChests {
             return;   // unknown, not "none": what was seen stands
         }
         c.looked = true;
+        if (TTT.equals(r.name())) {
+            c.walled = !client.level.getBlockState(PuzzleCoords.real(7, 70, 16, cr)).isAir();
+        }
         BlockPos found = null;
         BlockPos.MutableBlockPos p = column.mutable();
         for (int y = s.minY(); y <= s.maxY() && found == null; y++) {
@@ -128,7 +136,7 @@ final class BlessingChests {
     }
 
     private static boolean atRest(String room, Chest c) {
-        return SPOTS.get(room) != BLAZE || ticks - c.movedAt >= REST_TICKS;
+        return !c.walled && (SPOTS.get(room) != BLAZE || ticks - c.movedAt >= REST_TICKS);
     }
 
     /**
@@ -156,7 +164,9 @@ final class BlessingChests {
             boolean there = c.at != null;
             boolean unread = !c.looked && r.cleared();   // done, its chunk never sent: go and see
             // Creeper Beams puts the chest up the moment they are done: the answer may still be on its way.
-            boolean due = r.room() == here && SPOTS.get(r.name()) != BLAZE && puzzlesDone.contains(r.name());
+            // Tic Tac Toe takes ~6 s from the last click to an open wall: only waited for with nothing else left.
+            boolean ttt = TTT.equals(r.name());
+            boolean due = (ttt ? end : r.room() == here && SPOTS.get(r.name()) != BLAZE) && puzzlesDone.contains(r.name());
             if (!there && !unread && !due) {
                 continue;
             }
@@ -204,9 +214,12 @@ final class BlessingChests {
                 return over("someone else had it");
             }
             if (c.at == null) {
-                return claimTicks > APPEAR_TICKS && over("there is none");
+                return claimTicks > (TTT.equals(room) ? WALL_TICKS : APPEAR_TICKS) && over("there is none");
             }
             if (!atRest(room, c)) {
+                if (TTT.equals(room)) {
+                    return claimTicks > WALL_TICKS && over("the wall stayed shut");
+                }
                 // Nothing else waiting: stand for it. Otherwise leave it and come back.
                 if (atEnd && claimTicks < CLAIM_TICKS) {
                     return false;

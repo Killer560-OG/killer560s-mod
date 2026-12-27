@@ -6,11 +6,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * The blessing chest a done puzzle room puts up, where Hypixel does: Creeper Beams and Tic Tac Toe at once; Higher Blaze's
+ * The blessing chest a done puzzle room puts up, where Hypixel does: Creeper Beams and Tic Tac Toe at once (Tic Tac Toe's
+ * behind the button wall, which then falls like a wither door); Higher Blaze's
  * rides the centre chain up from 70 and Lower Blaze's down from 69, a block every 5 ticks.
  */
 public final class SimBlessingChests {
@@ -22,7 +25,14 @@ public final class SimBlessingChests {
         int wait;
         /** Blocks it still has to go. */
         int left = Integer.MAX_VALUE;
+        /** Tic Tac Toe's button wall, and ticks since its solve. */
+        List<BlockPos> wall;
+        int age;
     }
+
+    /** As recorded: barriers and falling blocks 30 ticks after the solve, air 26 ticks later. */
+    private static final int WALL_FALLS = 30;
+    private static final int WALL_OPEN = 56;
 
     private static final Map<String, Up> up = new HashMap<>();
     private static Object level;
@@ -50,16 +60,32 @@ public final class SimBlessingChests {
             }
             Up u = up.get(room);
             if (u == null) {
-                BlockPos at = spot(room);
-                if (at != null) {
+                SimRoomPuzzles.Anchor anchor = anchor(room);
+                if (anchor != null) {
+                    boolean ttt = "Tic Tac Toe".equals(room);
+                    BlockPos at = anchor.world(ttt ? 2 : 15, "Higher Blaze".equals(room) || ttt ? 70 : 69, ttt ? 16 : 15);
                     u = new Up();
                     u.at = at;
                     u.step = "Higher Blaze".equals(room) ? 1 : "Lower Blaze".equals(room) ? -1 : 0;
                     if (u.step > 0) {
                         u.left = 49; // stops at 119, the air block in the chain
                     }
+                    if (ttt) {
+                        u.wall = new ArrayList<>();
+                        for (int y = 69; y <= 72; y++) {
+                            for (int z = 15; z <= 17; z++) {
+                                u.wall.add(anchor.world(7, y, z));
+                            }
+                        }
+                    }
                     up.put(room, u);
                     server.execute(() -> put(server.overworld(), up.get(room), at));
+                }
+            } else if (u.wall != null) {
+                Up opening = u;
+                int age = ++u.age;
+                if (age >= WALL_FALLS && age <= WALL_OPEN + 5) {
+                    server.execute(() -> wall(server.overworld(), opening.wall, age));
                 }
             } else if (u.step != 0 && ++u.wait >= 5) {
                 u.wait = 0;
@@ -69,15 +95,27 @@ public final class SimBlessingChests {
         }
     }
 
-    private static BlockPos spot(String room) {
+    private static SimRoomPuzzles.Anchor anchor(String room) {
         for (SimRoomIndex.Placed r : SimRoomIndex.placed()) {
             if (r.name().equals(room)) {
-                boolean ttt = "Tic Tac Toe".equals(room);
-                return new SimRoomPuzzles.Anchor(room, r.clayX(), r.clayZ(), r.rotation(), SimRoomPuzzles.dyFor(room))
-                        .world(ttt ? 2 : 15, "Higher Blaze".equals(room) || ttt ? 70 : 69, ttt ? 16 : 15);
+                return new SimRoomPuzzles.Anchor(room, r.clayX(), r.clayZ(), r.rotation(), SimRoomPuzzles.dyFor(room));
             }
         }
         return null;
+    }
+
+    private static void wall(net.minecraft.server.level.ServerLevel level, List<BlockPos> wall, int age) {
+        if (age == WALL_FALLS) {
+            SimDoorFall.drop(level, wall);
+        }
+        if (age == WALL_FALLS || age == WALL_OPEN) {
+            var state = (age == WALL_FALLS ? Blocks.BARRIER : Blocks.AIR).defaultBlockState();
+            wall.forEach(p -> level.setBlockAndUpdate(p, state));
+        }
+        if ((age - WALL_FALLS) % 5 == 0) {
+            level.playSound(null, wall.get(1), net.minecraft.sounds.SoundEvents.WOODEN_PRESSURE_PLATE_CLICK_ON,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 2.0f, 0.492f);
+        }
     }
 
     private static void put(net.minecraft.server.level.ServerLevel level, Up u, BlockPos to) {
