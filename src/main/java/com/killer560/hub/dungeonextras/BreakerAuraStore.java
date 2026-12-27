@@ -268,13 +268,14 @@ public final class BreakerAuraStore {
 
     /**
      * The picks already saved in {@link DungeonExtrasConfig#getBreakerAuraSelected()}, copied into {@code default.json} once.
-     * The old field stays put and is never read again once the copy exists; nothing is written when there is nothing to preserve.
+     * The old field stays put and is never read again once the folder exists, so a {@code default.json} the player deletes
+     * stays deleted; nothing is written when there is nothing to preserve.
      */
     private static void migrateLegacyPicks() {
         try {
             Path target = directory().resolve(DEFAULT_CONFIG_NAME);
-            if (Files.exists(target)) {
-                return; // already migrated (or a real default.json) - the usual case, left silent
+            if (Files.isDirectory(target.getParent())) {
+                return; // already migrated - the usual case, left silent
             }
             Set<String> legacy = DungeonExtrasConfig.getInstance().getBreakerAuraSelected();
             if (legacy.isEmpty()) {

@@ -203,6 +203,7 @@ public final class BreakerAuraCommands {
             }
         }
         BreakerAuraStore.reload();
+        exists = Files.isRegularFile(file); // the load may just have written it from the old saved picks
         int loaded = BreakerAuraStore.getInstance().pickedKeys().size();
         LOGGER.info("[BreakerAura] /breakeraura reload: file={} exists={} loaded={} parseError={}",
                 file.getFileName(), exists, loaded, parseError == null ? "none" : parseError);

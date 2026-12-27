@@ -24,7 +24,8 @@
      "Autopilot's room plan no longer logs an absurd time when the known secrets cannot reach the score, and no longer leaves rooms it needs out of that plan when only extra crypts made it look short.",
      "Simon Says Party Progress: the time left is worked out from the rounds seen and counts down instead of up",
      "Automations that walk no longer step up onto a slab or stair in their first move after a server teleport, which the anticheat refused and set you back for",
-     "Loadout Keybinds with Auto Close On Change waits for the server to show the swap again before it closes the menu"
+     "Loadout Keybinds with Auto Close On Change waits for the server to show the swap again before it closes the menu",
+     "Breaker Aura: a deleted default config stays deleted instead of coming back at the next start"
     ]
    }
   ]
