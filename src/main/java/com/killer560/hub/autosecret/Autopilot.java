@@ -2906,7 +2906,9 @@ final class Autopilot {
         // Hypixel's "PUZZLE SOLVED!" line for him comes the tick the server solves it; the map's checkmark and the tab
         // list's tick come a refresh later.
         return r.cleared() || r.failed() || tab == '✔' || tab == '✖'
-                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.solvedByHim(r.name());
+                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.solvedByHim(r.name())
+                // Oruo's last line is the finish: waiting for the map's check picked the Quiz a second time.
+                || "Quiz".equals(r.name()) && com.killer560.hub.puzzlesolvers.QuizState.done();
     }
 
     /** The run's score inputs: the score calculator's, with the map filling anything it has not read yet. */
