@@ -2,7 +2,8 @@
 
 Takes the floors the mod kept (~/.killer560smod/shared/dungeon-floors.json, or --floors), adds the new ones to layouts.txt
 (a fixed fifth is held out, by hash, so a floor never changes sides), counts LayoutModel's tables again on the rest and scores
-old and new on the held-out floors. The new tables (not the floors) are written only when their log loss there is not worse. --tune also tries
+old and new on the held-out floors. The new tables (not the floors) are written only when their log loss there is better in all and worse
+at none of start/25/50/75% on any floor number with MIN_HELD held-out floors; the exit code is 3 when they are not. --tune also tries
 each growth constant a step up and down, chosen on a fifth of the counted floors, never on the held-out ones. --history appends
 one line of scores a run, to see the guess get better over months. --curve only prints the scores after 0, 50, 200... floors.
 """
@@ -12,6 +13,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -20,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1] / "src/main/java/com/killer560/hub/livemap/predict"
 MODEL = SRC / "LayoutModel.java"
 LAYOUTS = HERE / "layouts.txt"
+MIN_HELD = 30
 CONSTANTS = ["SHALLOW", "FOURTH_DOOR", "THREE_TILES", "FOUR_TILES", "NEARER", "WALK_ROOM", "SMALL_FIRST"]
 
 
@@ -105,7 +108,8 @@ def with_tables(source, made):
 
 
 def score(source, layouts, split, draws, extra=()):
-    """Log loss of the F7 guess (rooms, doors) at the four levels, and the picture's rows."""
+    """Log loss of the F7 guess (rooms, doors) at the four levels, the picture's rows, and the loss of every floor number
+    with enough held-out floors."""
     with tempfile.TemporaryDirectory(prefix="mapguess") as tmp:
         tmp = Path(tmp)
         (tmp / "LayoutModel.java").write_text(source, encoding="utf-8")
@@ -116,7 +120,21 @@ def score(source, layouts, split, draws, extra=()):
                               "200000"], check=True, capture_output=True, text=True).stdout
     loss = [(float(a), float(b)) for a, b in re.findall(r"^F7 .*loss room ([\d.]+) door ([\d.]+)", out, re.M)]
     shapes = [float(x) for x in re.findall(r"^F7 +(?:start|\d+%) +\| +([\d.]+)", out, re.M)]
-    return sum(a + b for a, b in loss), loss, shapes
+    held = {name: int(n) for name, n in re.findall(r"^(E|F\d) +start +(\d+) ", out, re.M)}
+    levels = {}
+    for name, level, room, door in re.findall(r"^(E|F\d) +(start|\d+%) +fair .*loss room ([\d.]+) door ([\d.]+)", out, re.M):
+        if held.get(name, 0) >= MIN_HELD:
+            levels[name, level] = float(room) + float(door)
+    return sum(a + b for a, b in loss), loss, shapes, levels
+
+
+def verdict(old_total, old_levels, new_total, new_levels):
+    """Why the new tables are not taken, empty when they are."""
+    worse = [f"{name} {level} {old:.4f} -> {new_levels.get((name, level), 9):.4f}" for (name, level), old in old_levels.items()
+             if new_levels.get((name, level), 9) > old + 0.0005]
+    if worse:
+        return "worse at " + ", ".join(worse)
+    return "" if new_total < old_total - 0.001 else "no gain"
 
 
 def tune(source, lines, draws):
@@ -146,7 +164,7 @@ def main():
     if args.curve:
         empty = with_tables(source, tables([], 0))
         for n in (0, 25, 100, 400, 1086):
-            total, _, shapes = score(empty, lines, "H", args.draws, [f"-Dseen={LAYOUTS},{n}"])
+            total, _, shapes, _ = score(empty, lines, "H", args.draws, [f"-Dseen={LAYOUTS},{n}"])
             print(f"after {n} floors: log loss {total:.4f}, tiles in the right shape {shapes}", flush=True)
         return
     record = json.loads(read(args.floors)) if args.floors.is_file() else {}
@@ -159,11 +177,14 @@ def main():
     if new == source:
         print("nothing to renew")
         return
-    old_loss, old_levels, old_shapes = score(source, grown, "H", args.draws)
-    new_loss, new_levels, new_shapes = score(new, grown, "H", args.draws)
-    better = new_loss <= old_loss + 0.002
+    old_loss, old_rows, old_shapes, old_levels = score(source, grown, "H", args.draws)
+    new_loss, new_rows, new_shapes, new_levels = score(new, grown, "H", args.draws)
+    why = verdict(old_loss, old_levels, new_loss, new_levels)
+    better = not why
+    for (name, level), old in old_levels.items():
+        print(f"  {name} {level}: loss {old:.4f} -> {new_levels.get((name, level), 9):.4f}")
     row = (f"{time.strftime('%Y-%m-%d')} | floors {len(grown)} | log loss {old_loss:.4f} -> {new_loss:.4f} | right shape "
-           f"{old_shapes} -> {new_shapes} | {'kept' if better else 'not better, old tables stay'}")
+           f"{old_shapes} -> {new_shapes} | {'kept' if better else why + ', old tables stay'}")
     print(row)
     if args.dry_run:
         return
@@ -174,6 +195,8 @@ def main():
     if args.history:
         with args.history.open("a", encoding="utf-8") as out:
             out.write(row + "\n")
+    if not better:
+        sys.exit(3)
 
 
 if __name__ == "__main__":

@@ -72,6 +72,8 @@ final class DungeonMapScanner {
     /** The floor and wall time when the map was first read this run. */
     private static String calibratedFloor;
     private static long calibratedAtMs;
+    /** That map was a Dungeon Sim floor (a co-op guest is handed one as a map item). */
+    private static boolean calibratedSim;
 
     static {
         reset();
@@ -131,6 +133,15 @@ final class DungeonMapScanner {
 
     static long calibratedAtMs() {
         return calibratedAtMs;
+    }
+
+    static boolean calibratedInSim() {
+        return calibratedSim;
+    }
+
+    /** Testkit: the map held now counts as a sim floor's. */
+    public static void markSimForTest() {
+        calibratedSim = true;
     }
 
     static int startCorner(boolean xAxis) {
@@ -259,6 +270,7 @@ final class DungeonMapScanner {
             }
             calibratedFloor = DungeonState.getFloor();
             calibratedAtMs = now;
+            calibratedSim = com.killer560.hub.dungeon.SimHooks.isActive() || com.killer560.hub.dungeon.SimHooks.isGuest(client);
             version++;
         }
 
