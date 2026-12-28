@@ -7118,6 +7118,7 @@ public final class RouteExecutor {
                     - player.getYRot()), node.pitch);
         }
         int windowsBefore = com.killer560.hub.util.ChestWindows.count();
+        com.killer560.hub.util.ActionGate.holdHisUse(client);
         client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
         com.killer560.hub.util.ChestWindows.armAutomation(client, hit.getBlockPos(), windowsBefore);
         com.killer560.hub.compat.McCompat.swingUse(player);

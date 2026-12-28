@@ -312,6 +312,7 @@ public final class TerminalAuraFeature {
     private static void interact(Minecraft client, Player player, ArmorStand stand, Vec3 hit) {
         unanswered = stand.getId() == lastStandId ? unanswered + 1 : 1;
         lastStandId = stand.getId();
+        com.killer560.hub.util.ActionGate.holdHisUse(client);
         client.gameMode.interact(player, stand, new EntityHitResult(stand, hit), InteractionHand.MAIN_HAND);
         com.killer560.hub.compat.McCompat.swingUse(player);
     }

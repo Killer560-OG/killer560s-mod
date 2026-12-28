@@ -422,6 +422,7 @@ public final class ArrowAlignFeature {
                     com.killer560.hub.util.ActionGate.currentTick());
             return false;
         }
+        com.killer560.hub.util.ActionGate.holdHisUse(client);
         syntheticClickInProgress = true;
         try {
             client.gameMode.interact(client.player, frame, new EntityHitResult(frame, hit), InteractionHand.MAIN_HAND);

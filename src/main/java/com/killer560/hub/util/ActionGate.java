@@ -477,11 +477,11 @@ public final class ActionGate {
         return was;
     }
 
-    /** His right-click presses moved off a tick an aura clicked a block in ({@link #holdHisUse}); queued again next tick. */
+    /** His right-click presses moved off a tick a feature clicked in ({@link #holdHisUse}); queued again next tick. */
     private static int heldUse;
     private static long heldUseTick = -1L;
 
-    /** An aura clicks a block now: his own right click on a block (GrimAC MultiPlace) or an entity (MultiActionsF) waits one tick. */
+    /** A feature clicks now: his own right click waits one tick (GrimAC MultiPlace beside a block, MultiActionsF for block and entity). */
     public static void holdHisUse(Minecraft client) {
         if (hisUseGoesThisTick(client) && client.hitResult != null
                 && client.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {

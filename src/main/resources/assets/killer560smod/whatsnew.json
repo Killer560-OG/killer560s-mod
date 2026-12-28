@@ -59,7 +59,8 @@
      "Dungeon sim: when a generated floor needs a made-up doorway to fit a room in, it is no longer cut into a closed-off corner of the room next to it (Painting, Deuces, End, Teleport Maze and Tic Tac Toe had one), which left the rooms behind it with no way in by etherwarp.",
      "Bazaar Advisor: an error in it now switches it off with a message instead of crashing the game",
      "Run Log no longer lists the last split twice for a run that ends without the boss dying",
-     "Phone App: watch and play your game from your phone, straight from your PC (Phone Can Play, off by default)"
+     "Phone App: watch and play your game from your phone, straight from your PC (Phone Can Play, off by default)",
+     "Your own right click now waits one tick when Arrow Align Aura, Terminal Aura or an empty-hand Auto Routes node clicks in the same tick, instead of drawing an anticheat flag."
     ]
    }
   ]
