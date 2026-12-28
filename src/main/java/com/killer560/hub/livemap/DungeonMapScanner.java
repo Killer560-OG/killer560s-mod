@@ -172,9 +172,11 @@ final class DungeonMapScanner {
 
     static int stateAt(int idx) {
         int state = calibrated ? states[idx] : STATE_UNDISCOVERED;
-        // A puzzle room seen done reads cleared before the map item says so.
-        return state != STATE_GREEN && state != STATE_FAILED && com.killer560.hub.dungeon.PuzzleDone.marked(idx)
-                ? STATE_CLEARED : state;
+        // A puzzle room seen done reads cleared before the map item says so, or green where there is no secret left to get.
+        if (state == STATE_GREEN || state == STATE_FAILED || !com.killer560.hub.dungeon.PuzzleDone.marked(idx)) {
+            return state;
+        }
+        return com.killer560.hub.dungeon.PuzzleDone.noSecret(idx) ? STATE_GREEN : STATE_CLEARED;
     }
 
     static LiveMapFeature.Tile doorTileAt(int idx) {

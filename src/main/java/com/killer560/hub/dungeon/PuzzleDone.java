@@ -28,8 +28,8 @@ import java.util.Map;
 
 /**
  * Higher / Lower Blaze and Creeper Beams count as done the tick the last blaze or pair is, from the world itself: Hypixel's
- * tab list and map say so up to 15 seconds later. No solver needed. A done room reads cleared on the map until the run
- * ends; a failed puzzle never does. The sim marks its own rooms.
+ * tab list and map say so up to 15 seconds later. No solver needed. A done room reads cleared on the map (Creeper Beams
+ * green) until the run ends; a failed puzzle never does. The sim marks its own rooms.
  */
 public final class PuzzleDone {
 
@@ -93,6 +93,11 @@ public final class PuzzleDone {
     /** Whether this map cell is a puzzle room found done. */
     public static boolean marked(int tile) {
         return BLAZE.done && BLAZE.tile == tile || BEAM.done && BEAM.tile == tile;
+    }
+
+    /** Whether this map cell is a done puzzle room with no secret to get (Creeper Beams): the map goes straight to green. */
+    public static boolean noSecret(int tile) {
+        return BEAM.done && BEAM.tile == tile;
     }
 
     /** The room names found done this run. */

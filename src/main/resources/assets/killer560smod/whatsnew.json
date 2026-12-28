@@ -22,7 +22,8 @@
      "Dungeon Autopilot no longer stops for a crypt when the score has all the crypts it needs, and a crypt or bat node without mana moves on after 2 seconds at most, and a route whose first step has nothing left to do starts its next step in the same tick",
      "Auto Clear: a warp that fails in the first seconds of a dungeon, while the floor is still being mapped, no longer makes it skip the mobs it was going to",
      "Auto Clear: a prince or crypt tomb behind a locked door no longer keeps it searching a room that is already cleared or whose key you have",
-     "Warps in Auto Routes, Auto Clear and the puzzle solvers no longer lose a tick or a Dungeon Breaker swing to a block you clicked three or more ticks earlier, and no longer press a button or open a chest in their line because of it; Auto Clear no longer holds its first warp or cast behind an opened wither door for the click on that door; Ice Fill Etherwarp Protection and Zero Ping Etherwarp now predict a click made while turning the way the server does"
+     "Warps in Auto Routes, Auto Clear and the puzzle solvers no longer lose a tick or a Dungeon Breaker swing to a block you clicked three or more ticks earlier, and no longer press a button or open a chest in their line because of it; Auto Clear no longer holds its first warp or cast behind an opened wither door for the click on that door; Ice Fill Etherwarp Protection and Zero Ping Etherwarp now predict a click made while turning the way the server does",
+     "Dungeon map: Creeper Beams seen done early now goes straight to the green check"
     ]
    }
   ]
