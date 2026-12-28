@@ -1,5 +1,6 @@
 package com.killer560.hub.petwheel;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.itemprotect.ItemProtect;
 import com.killer560.hub.util.ActionGate;
@@ -102,7 +103,7 @@ public final class PetSummoner {
     }
 
     private static void swallow(net.minecraft.client.KeyMapping k) {
-        k.setDown(false);
+        HeldKeys.press(k, false);
         while (k.consumeClick()) {
             // dropped: see holdsInput
         }

@@ -1,5 +1,6 @@
 package com.killer560.hub.pathfinding;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModSounds;
 import com.killer560.hub.util.ServerCorrections;
@@ -503,7 +504,7 @@ public final class AutoWalker {
             // Clicking a soul from a ladder: with no key down he slides off its reach before the look is set.
             wantSneak = ladderHold && cfg.isAutoWalk() && player.onClimbable() && !player.onGround();
             if (wantSneak && !mixinApplied) {
-                client.options.keyShift.setDown(true);
+                HeldKeys.press(client.options.keyShift, true);
                 fallbackKeyHeld = true;
             } else if (!wantSneak) {
                 releaseFallbackKey();
@@ -515,13 +516,7 @@ public final class AutoWalker {
         keepLadderOutOfWater(client.level, player);
         endSprintBeforeTheStop(player);
         if (!mixinApplied) {
-            client.options.keyUp.setDown(wantForward);
-            client.options.keyDown.setDown(wantBack);
-            client.options.keyLeft.setDown(wantLeft);
-            client.options.keyRight.setDown(wantRight);
-            client.options.keyJump.setDown(wantJump);
-            client.options.keySprint.setDown(wantSprint);
-            client.options.keyShift.setDown(wantSneak);
+            HeldKeys.set(client, wantForward, wantBack, wantLeft, wantRight, wantJump, wantSneak, wantSprint);
             fallbackKeyHeld = true;
         }
         checkStuck(player);
@@ -1427,14 +1422,7 @@ public final class AutoWalker {
     private static void releaseFallbackKey() {
         if (!fallbackKeyHeld) return;
         fallbackKeyHeld = false;
-        Minecraft client = Minecraft.getInstance();
-        client.options.keyUp.setDown(false);
-        client.options.keyDown.setDown(false);
-        client.options.keyLeft.setDown(false);
-        client.options.keyRight.setDown(false);
-        client.options.keyJump.setDown(false);
-        client.options.keySprint.setDown(false);
-        client.options.keyShift.setDown(false);
+        HeldKeys.releaseAll(Minecraft.getInstance());
     }
 
     /** One line for the start message: this player's jump, and whether Jump Boost (a God Potion) is raising it. */

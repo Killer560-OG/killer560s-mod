@@ -16,8 +16,8 @@ public final class HeldKeys {
         client.options.keyLeft.setDown(left);
         client.options.keyRight.setDown(right);
         client.options.keyJump.setDown(jump);
-        client.options.keyShift.setDown(sneak);
-        client.options.keySprint.setDown(sprint);
+        press(client.options.keyShift, sneak);
+        press(client.options.keySprint, sprint);
     }
 
     /** {@code key} down or up, whatever the game's Toggle option for it says: there setDown(true) flips the key and

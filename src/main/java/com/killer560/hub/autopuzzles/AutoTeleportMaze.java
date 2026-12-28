@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.modules.Activities;
@@ -181,11 +182,11 @@ final class AutoTeleportMaze {
 
     /**
      * Forward and sprint together: abilities are refused in the maze, so every leg is on foot. Sprinting is about 30%
-     * faster on every pad hop, the start-pad walk and the finish. Discrete key presses, same as Auto Boulder.
+     * faster on every pad hop, the start-pad walk and the finish. Discrete key presses; Auto Boulder uses it too.
      */
     static void forward(Minecraft client, boolean on) {
         client.options.keyUp.setDown(on);
-        client.options.keySprint.setDown(on);
+        HeldKeys.press(client.options.keySprint, on);
     }
 
     /** This floor's maze is finished (walked out after the last cell): no start-pad or entrance walk again. */

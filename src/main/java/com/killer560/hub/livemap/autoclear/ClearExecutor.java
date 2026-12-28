@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap.autoclear;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
@@ -4077,11 +4078,11 @@ public final class ClearExecutor {
         }
         boolean want = forceSneakNow() || (nodes != null && !nodes.isEmpty() && nodes.get(0) instanceof ClearNode.EtherNode);
         if (want) {
-            client.options.keyShift.setDown(true);
+            HeldKeys.press(client.options.keyShift, true);
             forcedSneakKey = true;
         } else if (forcedSneakKey) {
             forcedSneakKey = false;
-            client.options.keyShift.setDown(false);
+            HeldKeys.press(client.options.keyShift, false);
         }
     }
 

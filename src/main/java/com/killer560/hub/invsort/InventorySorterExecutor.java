@@ -1,5 +1,6 @@
 package com.killer560.hub.invsort;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
@@ -551,7 +552,7 @@ public final class InventorySorterExecutor {
         client.options.keyRight.setDown(false);
         client.options.keyJump.setDown(false);
         client.options.keySprint.setDown(false);
-        client.options.keyShift.setDown(false);
+        HeldKeys.press(client.options.keyShift, false);
     }
 
     private static void sortTick(Minecraft client, Screen current) {

@@ -1,5 +1,6 @@
 package com.killer560.hub.freecam;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.compat.McCompat;
@@ -63,8 +64,8 @@ public final class FreecamFeature {
             py = y;
             pz = z;
             if (mc.options != null) {
-                mc.options.keyAttack.setDown(false);
-                mc.options.keyUse.setDown(false);
+                HeldKeys.press(mc.options.keyAttack, false);
+                HeldKeys.press(mc.options.keyUse, false);
                 while (mc.options.keyAttack.consumeClick()) {
                     // dropped
                 }

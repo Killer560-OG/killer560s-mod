@@ -3494,7 +3494,7 @@ public final class RouteExecutor {
             clicked = true;
         }
         if (clicked) {
-            client.options.keyAttack.setDown(false);
+            HeldKeys.press(client.options.keyAttack, false);
             LOGGER.info("[AutoRoutes] your left click taken from vanilla at tick {} (node {}, step {}, {} tick(s) in step)",
                     execTicks, nodeTag(activeNode), step, stepTicks);
         }

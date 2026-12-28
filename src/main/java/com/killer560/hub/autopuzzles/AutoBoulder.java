@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.cheatutils.CheatUtilsConfig;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.compat.McCompat;
@@ -641,7 +642,7 @@ public final class AutoBoulder {
                 : StopShort.key(player, dir.getX(), dir.getZ(), toReach, Math.max(0, toLog - 0.01), hold);
         LOGGER.debug("[AutoPuzzles] Boulder: stop short - log {} ahead, in reach in {}, {}", toLog, toReach, key);
         client.options.keyUp.setDown(key == StopShort.Key.SPRINT || key == StopShort.Key.WALK);
-        client.options.keySprint.setDown(key == StopShort.Key.SPRINT);
+        HeldKeys.press(client.options.keySprint, key == StopShort.Key.SPRINT);
         brake(client, key == StopShort.Key.BACK);
     }
 
@@ -695,7 +696,7 @@ public final class AutoBoulder {
         } else {
             brake(client, false);
             client.options.keyUp.setDown(forward);
-            client.options.keySprint.setDown(forward);
+            HeldKeys.press(client.options.keySprint, forward);
         }
         double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
         LOGGER.debug("[AutoPuzzles] Boulder: bars run tick - chest {} away (reach {}), speed {}, stalled {}", dist, reach,
@@ -1215,7 +1216,7 @@ public final class AutoBoulder {
             return;
         }
         client.options.keyUp.setDown(true);
-        client.options.keySprint.setDown(true);
+        HeldKeys.press(client.options.keySprint, true);
         if (d < runBest - 0.25) {
             runBest = d;
             runBestMs = now;
@@ -1383,7 +1384,7 @@ public final class AutoBoulder {
             }
             sprintStarted = true;
             client.options.keyUp.setDown(true);
-            client.options.keySprint.setDown(true);
+            HeldKeys.press(client.options.keySprint, true);
             return;
         }
         // Forward only while he is slower than his heading error allows: square on, any speed; mid-turn, a walk's pace;
@@ -1417,7 +1418,7 @@ public final class AutoBoulder {
         creep(client, creeping || fast && (fullStep || sneakByUs && (!player.onGround() || slidesOff(player))));
         client.options.keyUp.setDown(forward);
         // Sprinting whenever he walks, so the stair walk and every short leg in button mode are not at walking pace.
-        client.options.keySprint.setDown(forward);
+        HeldKeys.press(client.options.keySprint, forward);
     }
 
     private static void replanOrFail(Minecraft client, LocalPlayer player) {
@@ -1735,7 +1736,7 @@ public final class AutoBoulder {
 
     private static void releaseKeys(Minecraft client) {
         client.options.keyUp.setDown(false);
-        client.options.keySprint.setDown(false);
+        HeldKeys.press(client.options.keySprint, false);
         creep(client, false);
         brake(client, false);
     }
@@ -1766,10 +1767,10 @@ public final class AutoBoulder {
     private static void creep(Minecraft client, boolean on) {
         if (on && !sneakByUs && !client.options.keyShift.isDown()) {
             sneakByUs = true;
-            client.options.keyShift.setDown(true);
+            HeldKeys.press(client.options.keyShift, true);
         } else if (!on && sneakByUs) {
             sneakByUs = false;
-            client.options.keyShift.setDown(false);
+            HeldKeys.press(client.options.keyShift, false);
         }
     }
 

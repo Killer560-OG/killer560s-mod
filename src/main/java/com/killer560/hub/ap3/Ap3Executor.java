@@ -1656,6 +1656,18 @@ public final class Ap3Executor {
         return leapGate;
     }
 
+    /** His queued left clicks, taken before vanilla sees them, and the attack key let go. */
+    private static boolean takeAttackClick(Minecraft client) {
+        boolean clicked = false;
+        while (client.options.keyAttack.consumeClick()) {
+            clicked = true;
+        }
+        if (clicked) {
+            HeldKeys.press(client.options.keyAttack, false);
+        }
+        return clicked;
+    }
+
     /**
      * START: his real left click while a leapcounter: node waits means "fire now" (killer560, 2026-10-26: "on a
      * leapcounter node if i left click it should fire as well"). Taken the way Auto Routes takes a skip click
@@ -1672,14 +1684,9 @@ public final class Ap3Executor {
             takeDroppedGateClick(client);
             return;
         }
-        boolean clicked = false;
-        while (client.options.keyAttack.consumeClick()) {
-            clicked = true;
-        }
-        if (!clicked) {
+        if (!takeAttackClick(client)) {
             return;
         }
-        client.options.keyAttack.setDown(false);
         clickLatch = false;
         leftWasDown = true;
         leapGateArrived = Math.max(leapGateArrived, leapGate.leapCounter);
@@ -1789,14 +1796,9 @@ public final class Ap3Executor {
         if (activeNode != null || holdDir != null || actNode != null || !queue.isEmpty()) {
             return; // something else is running: this click is not for the dropped gate
         }
-        boolean clicked = false;
-        while (client.options.keyAttack.consumeClick()) {
-            clicked = true;
-        }
-        if (!clicked) {
+        if (!takeAttackClick(client)) {
             return;
         }
-        client.options.keyAttack.setDown(false);
         clickLatch = false;
         leftWasDown = true;
         droppedGate = null;

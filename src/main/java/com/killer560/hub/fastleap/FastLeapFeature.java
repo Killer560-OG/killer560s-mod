@@ -1,5 +1,6 @@
 package com.killer560.hub.fastleap;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.fastleap.FastLeapConfig.LeapGroup;
@@ -129,7 +130,7 @@ public final class FastLeapFeature {
             client.options.keyRight.setDown(false);
             client.options.keyJump.setDown(false);
             client.options.keySprint.setDown(false);
-            client.options.keyShift.setDown(false);
+            HeldKeys.press(client.options.keyShift, false);
             i4MovementHeld = true;
         } else if (i4MovementHeld) {
             i4MovementHeld = false;

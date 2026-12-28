@@ -1,5 +1,6 @@
 package com.killer560.hub.autosecret;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.dungeonclass.DungeonClass;
@@ -263,7 +264,7 @@ public final class HideWhenLow {
         }
         BODY.tick(p, turning);
         if (healer && !his) {
-            client.options.keyShift.setDown(true);
+            HeldKeys.press(client.options.keyShift, true);
             sneakOurs = true;
         } else {
             releaseSneak(client);
@@ -403,7 +404,7 @@ public final class HideWhenLow {
     private static void releaseSneak(Minecraft client) {
         if (sneakOurs) {
             sneakOurs = false;
-            client.options.keyShift.setDown(false);
+            HeldKeys.press(client.options.keyShift, false);
         }
     }
 

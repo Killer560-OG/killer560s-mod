@@ -1,5 +1,6 @@
 package com.killer560.hub.fastleap;
 
+import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -1036,7 +1037,7 @@ public final class LeapManager {
     private static void suppressUseInput(Minecraft client) {
         useInputSuppressed = true;
         KeyMapping use = client.options.keyUse;
-        use.setDown(false);
+        HeldKeys.press(use, false);
         while (use.consumeClick()) {
             // drain
         }
