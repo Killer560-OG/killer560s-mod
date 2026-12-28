@@ -299,6 +299,15 @@ public final class SimKeyRoom {
         dropFarForTest = blocks;
     }
 
+    /** Server thread: Hypixel drops a room's key in the server tick its last starred mob dies, ahead of the map's clear. */
+    static void onStarredDeath(double x, double y, double z, Map<java.util.UUID, double[]> starred, java.util.Set<java.util.UUID> killed) {
+        for (Armed a : ARMED.values()) {
+            if (a.dropped || dropFarForTest != 0 || !a.inside(x, z)) continue;
+            boolean all = starred.entrySet().stream().allMatch(e -> killed.contains(e.getKey()) || !a.inside(e.getValue()[0], e.getValue()[2]));
+            if (all) onClearedByKills(a.name, new double[]{x, y, z});
+        }
+    }
+
     /** {@code SimMobs.markClearedRooms}: {@code name} just cleared because its last starred mob died, at {@code at}. */
     static void onClearedByKills(String name, double[] at) {
         Armed a = name == null ? null : ARMED.get(key(name));

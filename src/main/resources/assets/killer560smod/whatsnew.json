@@ -12,7 +12,9 @@
      "Auto Secret no longer plans King Midas as an insta clear, and the insta clear recorder no longer counts a mob you just killed as one",
      "Dungeons Autopilot: new Sell at Run Start switch (off by default) sells your Auto Sell list in /trades in the green room of each dungeon and closes the menu before moving",
      "Auto Clear and the Interactive Map: after the connection to the server stands still for a few seconds, the next lost warp is sent again at once instead of after another long wait; a trip that ends up in a trap room is given up at once instead of after 3 seconds; and the log now says how long each warp waited for mana",
-     "Dungeons Autopilot: a room whose clear did not count is now cleared again before any secret that is not needed for 300, instead of after them"
+     "Dungeons Autopilot: a room whose clear did not count is now cleared again before any secret that is not needed for 300, instead of after them",
+     "The blood rush is faster: wither doors are clicked the moment you land at them, the Blood Key goes straight to the Blood door, and a key room is no longer left before its key is sure Auto Clear no longer goes round a neighboring insta cleared room killing its leftover mobs, and no longer leaves a room while one of its mobs that wandered out is still alive",
+     "Auto Clear no longer tries to warp after a mob standing in the Teleport Maze or a trap room, where Hypixel refuses every warp"
     ]
    }
   ]

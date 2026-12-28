@@ -120,6 +120,7 @@ public final class SimMobs {
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (STARRED.contains(entity.getUUID())) {
                 KILLED.add(entity.getUUID());
+                SimKeyRoom.onStarredDeath(entity.getX(), entity.getY(), entity.getZ(), STARRED_AT, KILLED);
                 com.killer560.hub.util.ModLog.get("killer560smod-sim").debug("[Sim] starred {} died at {} ({}, by {})",
                         entity.getName().getString(), entity.blockPosition().toShortString(), source.getMsgId(),
                         source.getEntity() == null ? "nothing" : source.getEntity().getName().getString());

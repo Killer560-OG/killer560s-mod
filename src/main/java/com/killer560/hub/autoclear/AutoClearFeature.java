@@ -202,6 +202,8 @@ public final class AutoClearFeature {
     private static int slotBefore = -1;
     private static final Set<String> skippedRooms = new HashSet<>();
     private static final Set<Integer> skippedMobs = new HashSet<>();
+    /** Skipped mobs that stood in a room refusing abilities, and where: tried again once they moved from there. */
+    private static final java.util.Map<Integer, Vec3> skippedIn = new java.util.HashMap<>();
     /** Stand blocks of this room no trip lands on (near and exact both ended off them): walked to or given up at once,
      *  never etherwarped to again. Cleared with the room (resetRoam). */
     private static final Set<BlockPos> noLandStands = new HashSet<>();
@@ -1068,6 +1070,7 @@ public final class AutoClearFeature {
         travelStarted = false;
         skippedRooms.clear();
         skippedMobs.clear();
+        skippedIn.clear();
         publishedTick = Long.MIN_VALUE / 2;
         lastTripGoal = null;   // a goal from an earlier clear made this clear's first trip there "never land" (achype6)
         sameGoalTrips = 0;
@@ -1538,6 +1541,9 @@ public final class AutoClearFeature {
      * Nothing changes on a tick a use went out (BadPacketsJ) or a swap would follow one (PacketOrderE).
      */
     private static void aimForLanding(Minecraft client, LocalPlayer player) {
+        if (faceDoorAhead(client, player)) {
+            return;
+        }
         if (targetId < 0 || keyTrip || quizTrip || roamTrip || doorTarget >= 0
                 || weaponNow != AutoClearConfig.Weapon.HYPERION
                 || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || hisUseClicksQueued(client) > 0
@@ -1801,6 +1807,7 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] back inside on {} - starting {} over", on.toShortString(), roomName);
             resetRoam();
             skippedMobs.clear();
+            skippedIn.clear();
             pathFailures = 0;
             noMobTicks = 0;
         }
@@ -1834,6 +1841,15 @@ public final class AutoClearFeature {
         // door wants one ----
         if (cfg.isPickUpKeys() && (!doorOnly || keyAnyRange || keyId >= 0) && pickUpKey(client, player, layout)) {
             return;
+        }
+        if (!doorOnly && onDone != null && isRushRun() && com.killer560.hub.doorkeys.DungeonKeys.bloodKey() == 1
+                && layout.bloodDoor() >= 0 && com.killer560.hub.livemap.autoclear.BloodRush.nextDoor(layout) == layout.bloodDoor()) {
+            // Nothing else stands between him and Blood: the door now, not once the map shows this room cleared.
+            LOGGER.info("[AutoClear] the Blood Key is in hand - straight to the Blood door");
+            RoomClock.end("left with the Blood Key");
+            doorOnly = true;
+            roomName = null;
+            targetId = -1;
         }
         if (doorOnly) {
             doorOnlyStep(client, layout);
@@ -1905,7 +1921,7 @@ public final class AutoClearFeature {
             targetId = -1;
             targetName = "";
             if ((deathsInRoom > 0 || layout.currentRoom() == room)
-                    && adoptStrays(client, layout, room, leftUndone.contains(roomName)) > 0) {
+                    && adoptStrays(client, layout, room) > 0) {
                 decideOnceMore(client, player);
                 return;
             }
@@ -1979,7 +1995,7 @@ public final class AutoClearFeature {
                     primedWaitTicks += primeTrip() ? 1 : 0;
                 }
                 if (mayRoam && noMobTicks > roamAfter + lag && (mobKnown && !mobDue || allSent())) {
-                    if (known.isEmpty() && !unseenTile && adoptStrays(client, layout, room, true) > 0) {
+                    if (known.isEmpty() && !unseenTile && adoptStrays(client, layout, room) > 0) {
                         decideOnceMore(client, player);
                         return;
                     }
@@ -2193,9 +2209,6 @@ public final class AutoClearFeature {
      */
     private static final java.util.Map<String, long[]> handedBack = new java.util.LinkedHashMap<>();
 
-    /** Rooms left at their last death that the map then never cleared: a mob standing next door may be the missing one. */
-    private static final Set<String> leftUndone = new HashSet<>();
-
     /** Whether {@code room} was left at its last death and the map still has its time to clear it. */
     static boolean awaitsClear(String room) {
         long[] left = handedBack.getOrDefault(room, pendingClears.get(room));
@@ -2222,7 +2235,6 @@ public final class AutoClearFeature {
                 it.remove();
             } else if (waited > PENDING_CLEAR_TICKS + com.killer560.hub.util.ServerLag.ticksSince(e.getValue()[1])) {
                 it.remove();
-                leftUndone.add(e.getKey());
                 out.add(e.getKey());
             }
         }
@@ -2264,6 +2276,8 @@ public final class AutoClearFeature {
     /** Last-death leaves that only the tiles seen earlier in the visit allowed, ever - for the testkit. */
     private static int sightSeenLeaves = 0;
     private static String lastDeathHeldWhy = null;
+    /** A key drops where its mob dies. Within this of him the pickup is sure; one 5.0 off stayed lying as he warped on. */
+    private static final double KEY_SURE = 4.5;
 
     public static int sightSeenLeaves() {
         return sightSeenLeaves;
@@ -2307,6 +2321,7 @@ public final class AutoClearFeature {
         }
         int leftToBats = 0;
         int leftToCasts = 0;
+        boolean keyRoom = KeyRooms.guardOf(layout, room) != null;
         for (var e : seenMobs.entrySet()) {
             if (!roomName.equals(e.getValue().room())) {
                 continue;
@@ -2315,6 +2330,9 @@ public final class AutoClearFeature {
             if (f != null && f.bats() == 0) {
                 if (ImpactAnswer.overdue(e.getKey())) {
                     return heldAtLastDeath(f.name() + " still stands past the deaths of the cast it was left to");
+                }
+                if (keyRoom && e.getValue().pos().distanceTo(client.player.position()) > KEY_SURE) {
+                    return heldAtLastDeath("the key may drop out of reach, at " + f.name());
                 }
                 leftToCasts++;
                 continue;
@@ -2432,7 +2450,6 @@ public final class AutoClearFeature {
                 LOGGER.info("[AutoClear] {} is still not cleared on the map {} ticks after its last death - it goes back in"
                         + " the order", e.getKey(), ClearExecutor.clientTick() - e.getValue()[0]);
                 it.remove();
-                leftUndone.add(e.getKey());
                 continue;
             }
             out.add(e.getKey());
@@ -3407,6 +3424,51 @@ public final class AutoClearFeature {
         return null;
     }
 
+    /** Where the look the server has heard, still the body's, strikes the door within his reach; null when it does not. */
+    private static net.minecraft.world.phys.BlockHitResult heardDoorHit(Minecraft client, LocalPlayer player, int door, Vec3 eye) {
+        float[] heard = com.killer560.hub.util.RightClick.heardLook();
+        if (heard == null || Math.abs(Mth.wrapDegrees(heard[0] - player.getYRot())) > 0.01f
+                || Math.abs(heard[1] - player.getXRot()) > 0.01f) {
+            return null;
+        }
+        Vec3 end = eye.add(Vec3.directionFromRotation(heard[1], heard[0]).scale(player.blockInteractionRange()));
+        BlockPos lock = DungeonLayout.doorBlock(door);
+        for (int up = 0; up <= 2; up++) {
+            BlockPos p = lock.above(up);
+            net.minecraft.world.phys.BlockHitResult hit = client.level.getBlockState(p).getShape(client.level, p).clip(eye, end, p);
+            if (hit != null) {
+                return hit;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * While the last warp of a trip to a door is in flight: the body turns to the door as seen from that landing, so the
+     * server hears the look with the landing and the click goes on the landing tick. A warp keeps the look.
+     * @return true when this trip ends at a door he can open
+     */
+    private static boolean faceDoorAhead(Minecraft client, LocalPlayer player) {
+        BlockPos target = doorTarget < 0 || keyTrip || quizTrip || roamTrip || keyRoomTrip ? null
+                : doorClickBlock(client, doorTarget);
+        if (target == null || hisUseClicksQueued(client) > 0
+                || doorKeys(player, doorTarget == DungeonLayout.current().bloodDoor()) <= 0
+                || !ClearExecutor.landingOnly(player)) {
+            return false;
+        }
+        Vec3 eye = ClearExecutor.landingsInFlight().getLast().add(0, player.getEyeHeight(), 0);
+        if (!doorInReach(player, eye, target)) {
+            return false;
+        }
+        TeleportUtils.Rotation r = TeleportUtils.getDirection(eye, Vec3.atCenterOf(target));
+        bodyWanted = true;
+        float yaw = player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot());
+        if (!BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f || Math.abs(r.pitch() - player.getXRot()) > 0.5f) {
+            BODY.turnShown(player, yaw, r.pitch());
+        }
+        return true;
+    }
+
     /**
      * Gets through a shut wither door as fast as the server lets it (killer560, 2026-10-20: "during Auto Clear it is
      * slow to open wither doors"): to the door's approach - a walk when Walk When Faster says it beats the etherwarp,
@@ -3544,6 +3606,10 @@ public final class AutoClearFeature {
                 LOGGER.info("[AutoClear] wither door {}: the server took the key {} ticks after the trip began - opening",
                         door, now - doorStartTick);
             }
+            if (doorAccepted || DungeonLayout.doorOpening(door)) {
+                // The AOTV in hand and the sneak heard as the blocks go: the way on starts that tick, not two later.
+                primeTrip();
+            }
             if (now - doorLastClickTick < DOOR_RETRY_TICKS) {
                 action = doorAccepted ? "opening the wither door" : "waiting for the server's answer to the door click";
                 return;
@@ -3646,16 +3712,20 @@ public final class AutoClearFeature {
         float yaw = player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot());
         float pitch = Mth.clamp(r.pitch(), -90f, 90f);
         bodyWanted = true;
-        if (swapped || !BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f
-                || Math.abs(pitch - player.getXRot()) > 0.5f) {
+        // Any block of the door opens it: a heard look that strikes one is clicked along, so the eye's drops after a
+        // landing (the sneak's, the last 0.05 blocks) cost no new turn.
+        net.minecraft.world.phys.BlockHitResult hit = swapped || !BODY.isHeld() ? null : heardDoorHit(client, player, door, eye);
+        if (hit == null && (swapped || !BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f
+                || Math.abs(pitch - player.getXRot()) > 0.5f)) {
             // Turn first: the click goes out a tick later, from a body a movement packet has already reported.
             BODY.turnShown(player, yaw, pitch);
             action = "turning to the wither door";
             return;
         }
-        var shape = client.level.getBlockState(target).getShape(client.level, target);
-        net.minecraft.world.phys.BlockHitResult hit = shape.clip(eye,
-                eye.add(aimAt.subtract(eye).normalize().scale(eye.distanceTo(aimAt) + 1.5)), target);
+        if (hit == null) {
+            hit = client.level.getBlockState(target).getShape(client.level, target).clip(eye,
+                    eye.add(aimAt.subtract(eye).normalize().scale(eye.distanceTo(aimAt) + 1.5)), target);
+        }
         if (hit == null) {
             action = "no face of the wither door to click";
             return;
@@ -3707,7 +3777,7 @@ public final class AutoClearFeature {
         heldAt = null;
         action = "opening the wither door";
         LOGGER.info("[AutoClear] clicked wither door {} at {} with the key (click {}, seq {}, {} ticks after the door"
-                + " trip began)", door, target.toShortString(), doorClicks, doorClickSeq,
+                + " trip began)", door, hit.getBlockPos().toShortString(), doorClicks, doorClickSeq,
                 ClearExecutor.clientTick() - doorStartTick);
     }
 
@@ -4095,7 +4165,7 @@ public final class AutoClearFeature {
         } else if (before == null && home == null && clearedMobRoom(layout, under) && !foughtRooms.contains(here)) {
             outlived.add(mob.getId());
         }
-        if (home == null && homeable(layout, under) && (before == null || before.lost() || before.room() == null
+        if (home == null && !outlived.contains(mob.getId()) && homeable(layout, under) && (before == null || before.lost() || before.room() == null
                 || !homeable(layout, AutoClearTargets.roomByName(layout, before.room())))) {
             homeRooms.put(mob.getId(), here);
         } else if (home != null && !home.equals(here)) {
@@ -4121,7 +4191,7 @@ public final class AutoClearFeature {
     private static final java.util.Map<Integer, String> homeRooms = new java.util.HashMap<>();
     /** Rooms cleared by kills (a starred mob was seen dying there before the clear): what still stands in one is another room's. */
     private static final Set<String> foughtRooms = new HashSet<>();
-    /** Mobs whose own room the map cleared with them alive (an insta clear leaves them all standing): no neighbor's strays. */
+    /** Mobs whose own room the map cleared with them alive (an insta clear leaves them all standing): never another room's. */
     private static final Set<Integer> outlived = new HashSet<>();
     /** The run {@link #seenMobs} is of, the tick it was last kept up, and since when he has stood about here (+ lag mark). */
     private static int watchedRun = Integer.MIN_VALUE;
@@ -4168,7 +4238,6 @@ public final class AutoClearFeature {
             homeRooms.clear();
             foughtRooms.clear();
             outlived.clear();
-            leftUndone.clear();
             gap = true;
         }
         if (gap) {   // any of them may have died or walked off meanwhile
@@ -4353,12 +4422,11 @@ public final class AutoClearFeature {
      * within {@link #STRAY_DOOR_RANGE} of it, is made this room's (its home, {@link #mobRoom}) when nothing else can own
      * it - the neighbor is cleared on the map or no mob room (a puzzle, the Quiz), it has no home in another uncleared
      * room, and no other uncleared mob room's door into that neighbor is nearer it. An uncleared neighbor's mobs stay its
-     * own (never taken: the map would not credit this room for them). One that {@link #outlived} its own room's clear is
-     * taken only as the {@code last} resort: nothing else of the room is known, or it is {@link #leftUndone}. Reads only
-     * {@link #seenMobs}, no entity scan.
+     * own (never taken: the map would not credit this room for them), and so does one that {@link #outlived} its own
+     * room's clear. Reads only {@link #seenMobs}, no entity scan.
      * @return how many were taken
      */
-    private static int adoptStrays(Minecraft client, DungeonLayout layout, int room, boolean last) {
+    private static int adoptStrays(Minecraft client, DungeonLayout layout, int room) {
         if (!homeable(layout, room)) {
             return 0;   // done on the map with its tomb still to open: no mob is missing
         }
@@ -4367,7 +4435,7 @@ public final class AutoClearFeature {
         for (var entry : seenMobs.entrySet()) {
             Seen s = entry.getValue();
             if (s.lost() || roomName.equals(s.room()) || doomed.containsKey(entry.getKey())
-                    || skippedMobs.contains(entry.getKey()) || !last && outlived.contains(entry.getKey())) {
+                    || skippedMobs.contains(entry.getKey()) || outlived.contains(entry.getKey())) {
                 continue;
             }
             Entity e = client.level.getEntity(entry.getKey());
@@ -4376,7 +4444,7 @@ public final class AutoClearFeature {
             int homeRoom = home == null ? -1 : AutoClearTargets.roomByName(layout, home);
             // Too far for its star tag it is not looked at again: neither taken twice, nor known to have outlived its room.
             if (under < 0 || under == room || homeable(layout, under) || homeRoom == room || homeable(layout, homeRoom)
-                    || !last && clearedMobRoom(layout, homeRoom)) {
+                    || clearedMobRoom(layout, homeRoom)) {
                 continue;
             }
             doors = doors == null ? openDoors(layout, room) : doors;
@@ -4393,6 +4461,9 @@ public final class AutoClearFeature {
                 continue;
             }
             homeRooms.put(entry.getKey(), roomName);
+            // Its record too, in this tick: with no star tag in view it is never observed again, and the last-death check
+            // and the known mobs go by the record's room.
+            entry.setValue(new Seen(s.mob(), s.name(), s.pos(), s.dist(), false, roomName, s.vel(), s.health(), s.tick()));
             taken++;
             LOGGER.info(String.format(Locale.US, "[AutoClear] %s at %s stands in %s, %.1f blocks from %s's door - nothing"
                             + " else can own it there, so it counts as %s's mob (wandered out)", s.name(),
@@ -4624,7 +4695,10 @@ public final class AutoClearFeature {
             }
             double d = stand == null ? 0.0
                     : feet.distanceTo(new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5));
-            if (stand == null || d < KNOWN_THERE || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room) {
+            // (A mob of this room that stands in a neighbor is reached from a block over there.)
+            boolean ours = roomName.equals(homeRooms.get(k.lostId() == TAGLESS ? k.taglessId() : k.lostId()));
+            if (stand == null || d < KNOWN_THERE
+                    || !ours && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room) {
                 if (k.lostId() == SPAWN_SPOT) {
                     spotsSeen.add(p);   // in reach from here with nothing on it (or nowhere to reach it from): spent
                 }
@@ -5797,6 +5871,10 @@ public final class AutoClearFeature {
         }
         if (spot == null) {
             skippedMobs.add(targetId);
+            DungeonLayout now = DungeonLayout.current();
+            if (now != null && AutoClearUtils.refusesAbilities(now, now.roomAtWorld(target.getX(), target.getZ()))) {
+                skippedIn.put(targetId, target.position());
+            }
             ModChat.log(CHAT, ModChat.bad("Skipping "), ModChat.value(targetName),
                     ModChat.dim(" - no block to stand on within " + weaponNow.label() + " reach of it"));
             targetId = -1;
@@ -6277,7 +6355,34 @@ public final class AutoClearFeature {
                 castSurvivors++;
                 LOGGER.info("[AutoClear] {} still stands {} tick(s) after it was left to a Wither Impact - a target again",
                         f.name(), ClearExecutor.clientTick() - f.sent());
+                Seen s = seenMobs.get(id);
+                takeBackRoom(s == null ? null : s.room());
             }
+        }
+    }
+
+    /** A room left on a cast that did not kill: no wait for a clear that cannot come. The key it still holds ends a trip too. */
+    private static void takeBackRoom(String room) {
+        if (room == null) {
+            return;
+        }
+        if (handedBack.containsKey(room)) {
+            handedBack.put(room, new long[]{ClearExecutor.clientTick() - 100 * PENDING_CLEAR_TICKS,
+                    com.killer560.hub.util.ServerLag.mark()});   // its time is up: Auto Secret takes it back now
+        }
+        if (pendingClears.remove(room) == null) {
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.current();
+        boolean turn = running && phase == Phase.TRAVEL && !keyTrip && Activities.isRunning("mapwarps")
+                && KeyRooms.guardOf(layout, AutoClearTargets.roomByName(layout, room)) != null;
+        LOGGER.info("[AutoClear] {} goes back in the order at once: a mob of it lived{}", room,
+                turn ? " and it holds the next key - turning round" : "");
+        if (turn) {
+            RoomClock.tripEnded(true);
+            Activities.stop("mapwarps", "");
+            dropTrip();
+            phase = Phase.IDLE;
         }
     }
 
@@ -8496,6 +8601,11 @@ public final class AutoClearFeature {
     private static List<Entity> starredIn(Minecraft client, DungeonLayout layout, int room) {
         List<Entity> out = new java.util.ArrayList<>();
         for (Entity mob : starredAndPrince(client, null)) {
+            Vec3 stood = skippedIn.isEmpty() ? null : skippedIn.get(mob.getId());
+            if (stood != null && stood.distanceToSqr(mob.position()) > 4.0) {
+                skippedIn.remove(mob.getId());
+                skippedMobs.remove(mob.getId());
+            }
             if (skippedMobs.contains(mob.getId()) || doomed.containsKey(mob.getId())) {
                 continue;
             }

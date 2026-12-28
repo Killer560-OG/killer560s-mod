@@ -1298,8 +1298,10 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   is spent at once when it has been in range long enough (11 holds, 40 ticks: the old 8-tick count began only at the look).
 - The largest cause, about 200 ticks: `adoptStrays` took the living mobs of a neighbor that was insta cleared (cleared on the map
   with every mob alive) as this room's own, 36 times, 2 of them right. A mob whose own room was cleared with it alive, or first
-  seen standing in a cleared mob room nobody fought in (`foughtRooms`), is `outlived`: it is taken only when nothing else of the
-  room is known, or on the visit after the map did not clear the room (`leftUndone`).
+  seen standing in a cleared mob room nobody fought in (`foughtRooms`), is `outlived`: it is never taken (ac-neighbor-mobs-1228, his 12-28 run: the visit after the map did not clear Overgrown took all
+  of the insta cleared Layers' 18 leftovers, 10.7 s for a 2.7 s room; the last resort this note used to describe is gone). A
+  mob really of the room is found by its home (seen there first). An adopted stray's `Seen` record moves to the room in the same
+  tick: without a star tag in view it was never re-observed, so the room was left as done with it alive.
 - King Midas is left at his own death (17 ticks), a stray is taken in the tick of the last death instead of the next one, and the
   chest rule's come-back never falls inside the wait for the map after a last death (`awaitsClear`: two rooms were handed back
   2-5 ticks before their checkmark).

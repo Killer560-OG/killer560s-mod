@@ -545,9 +545,15 @@ public final class WeaponReach {
     public static BlockPos standSpot(Level level, Player player, AABB mob, AutoClearConfig.Weapon weapon) {
         BlockPos base = BlockPos.containing(mob.getCenter());
         BlockPos best = null;
+        com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
         double bestScore = Double.MAX_VALUE;
         for (int dx = -5; dx <= 5; dx++) {
             for (int dz = -5; dz <= 5; dz++) {
+                // The server refuses every warp into a trap room or the Teleport Maze: no stand there.
+                if (layout != null && com.killer560.hub.livemap.autoclear.AutoClearUtils.refusesAbilities(layout,
+                        layout.roomAtWorld(base.getX() + dx + 0.5, base.getZ() + dz + 0.5))) {
+                    continue;
+                }
                 for (int dy = -5; dy <= 3; dy++) {
                     BlockPos pos = base.offset(dx, dy, dz);
                     Vec3 feet = new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
