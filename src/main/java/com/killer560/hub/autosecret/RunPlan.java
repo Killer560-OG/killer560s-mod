@@ -186,12 +186,11 @@ final class RunPlan {
     /**
      * The order to go in: the best one with charges never short, unless it waits for them and another order is {@link #WORTH} it. A wait
      * is a guess from estimated times, so a small one is no reason to go another way. {@code kept}: the order under way, or null.
-     * {@code wide}: searched from several starts, else from the nearest stop alone.
      */
-    int[] best(int[] kept, boolean wide) {
+    int[] best(int[] kept) {
         Stock real = charges;
         charges = new Stock(0, 0, 0);
-        int[] order = wide ? search(kept) : plain();
+        int[] order = search(kept);
         charges = real;
         if (run(order).charging() <= 0) {
             return order;

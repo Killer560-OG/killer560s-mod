@@ -52,7 +52,8 @@
      "Auto Blaze with a shortbow that has Piercing now kills two blazes with one arrow where they line up in the right order, planned over the whole room so it only does it when the room finishes sooner; a bow without Piercing plays as before. The dungeon sim's blazes stand at Hypixel's heights and its shortbows pierce like Hypixel's",
      "Auto Quiz now leaves on the press for a likely answer too (not for counts or guesses), about 3 ticks sooner each time",
      "Safety list: if a feature or setting in a released version turns out to get players banned, it can now be turned off remotely until a fixed version is out. The list can only turn things off, is signed, says why on the row and in chat, sends nothing about you, and never changes your saved settings",
-     "Profile Viewer: a bought barn skin on the Garden page shows its own name and icon instead of a barrier and Unknown Barn Skin"
+     "Profile Viewer: a bought barn skin on the Garden page shows its own name and icon instead of a barrier and Unknown Barn Skin",
+     "Dungeons Autopilot uses the new room order with Pick Up Missed Secrets on too: rooms behind a wither door after the room with its key, and rooms near the Quiz kept for its waits. Simulated only: 0.8 s less a clear on average over 94 recorded floors, 0.7 s over 22 held-out floors that come from two sessions; single runs can be slower"
     ]
    }
   ]

@@ -1048,6 +1048,7 @@ public final class AutopilotPlanner {
                 work += Math.max(0, c.seconds() - fromHere[i]);
             }
         }
+        compared = null;
         int[] order = mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
                 : soonest(keys, rooms, fromHere, between, (ManaTravel) travel);
         if (mana(travel) == null && AutoSecretConfig.getInstance().leavesTicTacToe()) {
@@ -1093,37 +1094,35 @@ public final class AutopilotPlanner {
         return new Visits(tour, n, TourPlanner.travel(order, fromHere, between), Math.max(0, work - saved), note.toString());
     }
 
-    /**
-     * Whether the order knows of key rooms and the Quiz's waits and is searched widely. Not with Pick Up Missed Secrets: what a route
-     * leaves is not known when the rooms are ordered, and simulated runs lost over a second more often than by chance.
-     */
-    static boolean wideOrder() {
-        return !AutoSecretConfig.getInstance().isMissedSecrets();
-    }
-
     /** The order {@link RunPlan} ends soonest with; Tic Tac Toe and the Quiz with their waits when they may be left early, so rooms are left near them to fill those. */
     private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between,
                                  ManaTravel travel) {
-        boolean wide = wideOrder();
         Map<String, double[]> boards = new java.util.LinkedHashMap<>();
         if (AutoSecretConfig.getInstance().leavesTicTacToe()) {
             boards.put(TTT, TTT_WAITS);
         }
-        if (wide && AutoSecretConfig.getInstance().leavesQuiz()) {
+        if (AutoSecretConfig.getInstance().leavesQuiz()) {
             boards.put(QUIZ, QUIZ_WAITS);
         }
         boards.keySet().removeIf(b -> rooms.getOrDefault(b, List.of()).stream().noneMatch(c -> c.kind() == Kind.PUZZLE));
-        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, null, wide);
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, null, true);
         RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
-        int[] order = plan.best(wide ? underWay(plan, stops, keys, travel.underWay()) : null, wide);
-        if (!wide) {
-            return java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray();
-        }
+        int[] order = plan.best(underWay(plan, stops, keys, travel.underWay()));
         boards.remove(QUIZ);
         List<RunPlan.Stop> plain = stops(keys, rooms, fromHere, travel, boards, null, false);
         int[] near = underWay(plan, stops, keys, java.util.Arrays.stream(new RunPlan(plain, fromHere, between, mana(travel), charges(travel))
                 .plain()).mapToObj(i -> keys.get(plain.get(i).site())).distinct().toList());
-        if (near != null && plan.cost(near) <= plan.cost(order) + SURE) {
+        double wide = plan.cost(order);
+        double narrow = near == null ? Double.MAX_VALUE : plan.cost(near);
+        boolean stands = near != null && narrow <= wide + SURE;
+        for (int i = 0; near != null && i < order.length; i++) {
+            if (stops.get(order[i]).site() != stops.get(near[i]).site()) {
+                compared = String.format(Locale.US, "%s order used, new %.1f s, plain %.1f s; stop %d: new %s, plain %s", stands ? "plain" : "new",
+                        wide, narrow, i + 1, keys.get(stops.get(order[i]).site()), keys.get(stops.get(near[i]).site()));
+                break;
+            }
+        }
+        if (stands) {
             order = near;
         }
         return java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray();
@@ -1134,6 +1133,8 @@ public final class AutopilotPlanner {
      * his recorded floors ended later than by the plain order alone.
      */
     private static final double SURE = 0.3;
+    /** How the last plan's two orders differ (which one it used, their prices, the first stop they part at), or null: for the log. */
+    static String compared;
 
     /** {@code rooms}, the plan under way, as an order of today's stops, a stop new to it where it costs least; null when most are new or it cannot be gone. */
     private static int[] underWay(RunPlan plan, List<RunPlan.Stop> stops, List<String> keys, List<String> rooms) {
@@ -1256,12 +1257,12 @@ public final class AutopilotPlanner {
         double[] fromHere = keys.stream().mapToDouble(k -> Math.max(0, travel.fromHere(k))).toArray();
         double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> a.equals(b) ? 0
                 : Math.max(0, travel.between(a, b))).toArray()).toArray(double[][]::new);
-        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, Map.of(board, waits), points, wideOrder());
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, Map.of(board, waits), points, true);
         int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
         stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
                 : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0));
         RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
-        int[] order = plan.best(null, wideOrder());
+        int[] order = plan.best(null);
         List<String> names = new ArrayList<>();
         List<Candidate> planned = new ArrayList<>();
         Candidate pick = null;

@@ -1475,4 +1475,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - Pick Up Missed Secrets on: the old order runs (`AutopilotPlanner.wideOrder`). There the new one is sooner on average (1.0 s over 94 floors,
   40 draws of what the routes leave), but 11.9% of runs lose over a second, against 8.6% for the old planner with prices off by 2%. It is not
   go-backs dropped near at hand: coming back for those costs 0.05 s a run. Most of the worst floors part at the first pick.
+- With Pick Up Missed Secrets the simulation first drew misses at a GUESSED 35% a route, and the new order lost over a second in 11.9% of runs (8.6%
+  by chance), so it was kept off there. His logs show go-backs after 49 of 677 routes up to 12-25 (7.2%) and 14 of 398 since (3.5%), about 2 s
+  each, and not in the same rooms twice (Chains 6 of 7, then 0 of 7); only misses he went back for are counted. Runs over a second later than
+  the planner of 12-27, new order against chance (prices off by 2%): at 7.2% 1.7 against 4.8 to 5.6% on 22 floors of 12-26 (two sessions),
+  4.6 against 4.0 to 4.9% on all 94; from 10% up it is over chance on all 94, within the noise. So the order is the same with the setting on or off.
+- `[Autopilot] order:` in his log names both prices whenever the two orders differ: judge the 0.3 s and the real gain by those lines.
+- Pricing a likely miss into the room choice gains nothing: the new order went from 0.83 s sooner to 0.76, and to 0.82 when told the true rates.
 - Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.

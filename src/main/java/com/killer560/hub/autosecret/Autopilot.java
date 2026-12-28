@@ -668,6 +668,7 @@ final class Autopilot {
         // Secret Then Clear: a trap goes with the clears, after every secret, whatever its own secrets (acmodes-1202, his
         // 12-02 run: "it should not have done old trap until after everything finished. Secret-wise").
         boolean trapLate = mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR && !party && !clearsPhase;
+        AutopilotPlanner.compared = null;
         AutopilotPlanner.Choice c = ordered
                 ? backToTraps(AutopilotPlanner.chooseOrdered(clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET,
                         clearsPhase ? cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.CLEAR
@@ -676,6 +677,9 @@ final class Autopilot {
                 : AutopilotPlanner.chooseFastest(party, cands, AutopilotPlanner.endingIn(tourTravel(), skipLast),
                         Math.max(secretNeed, cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
+        if (c != null && AutopilotPlanner.compared != null) {
+            LOGGER.info("[Autopilot] order: {}", AutopilotPlanner.compared);
+        }
         underWay = c == null ? List.of() : c.tour().stream().map(AutopilotPlanner.Candidate::room).distinct().toList();
         if (cryptOn && !ordered) {
             sayCrypt(c, s, pointsShort, cryptKnown, cryptWait);
@@ -1665,8 +1669,7 @@ final class Autopilot {
         double eta = AutopilotPlanner.estimateSeconds(c, tourTravel());
         for (AutopilotPlanner.Candidate k : laterWork) {
             // A room behind a door that the Solo tour already holds is in its estimate (ap-roompick-1130); the doors are added below.
-            double door = laterTravel.containsKey(k.room()) ? doorSeconds() : 0.0;
-            eta += k.gain() > 0 && !c.tour().contains(k) ? Math.max(0.0, k.seconds() - door) : 0.0;
+            eta += k.gain() > 0 && !c.tour().contains(k) ? Math.max(0.0, k.seconds()) : 0.0;
         }
         if (!laterRooms.isEmpty() && Minecraft.getInstance().player != null) {
             eta += AutoClearFeature.witherDoorSeconds(Minecraft.getInstance(), layout, laterRooms);
@@ -1910,7 +1913,6 @@ final class Autopilot {
                     doorSeconds = doorFallLeft(falling) / 20.0;
                 } else {
                     into = later;
-                    doorSeconds = doorSeconds();
                     int keyRoom = keyRoom(layout, path, guards, keysNow);
                     for (RoomStatus.Room k : rooms) {
                         if (k.room() == keyRoom && keyRoom != r.room()) {
@@ -2126,14 +2128,6 @@ final class Autopilot {
     /** Solo: the trip to each room behind a shut wither door (seconds, straight line) and its tile site, by key. */
     private static Map<String, Double> laterTravel = Map.of();
     private static Map<String, RoomTour.Site> laterSites = Map.of();
-    /**
-     * What a trip through a shut wither door pays for the door. Nothing in the wide order: a door is opened once in any order, and
-     * priced on a trip, each way back through it paid it again.
-     */
-    private static double doorSeconds() {
-        return AutopilotPlanner.wideOrder() ? 0.0 : 1.5;
-    }
-
     /** Solo: the uncleared room that drops the key to each of those rooms, by key; a room a key at hand opens has none. */
     private static Map<String, String> laterKeys = Map.of();
     /** The rooms in the order the last decision planned, before any pick that went ahead of the plan. */
@@ -2238,7 +2232,7 @@ final class Autopilot {
 
             private double trip(String key) {
                 Double t = travelByKey.get(key);
-                return t != null ? t : past.containsKey(key) ? past.get(key) + doorSeconds() : 0.0;
+                return t != null ? t : past.getOrDefault(key, 0.0);
             }
 
             @Override
@@ -2254,13 +2248,13 @@ final class Autopilot {
                 if (b.equals(lastHere)) {
                     return travelByKey.getOrDefault(a, past.getOrDefault(a, 1.0));
                 }
-                double door = past.containsKey(b) && !past.containsKey(a) ? doorSeconds() : 0.0;
+                // A shut wither door is opened once in any order: priced on a trip, each way back through it paid it again.
                 RoomTour.Site from = i != null ? sites.get(i) : pastSites.get(a);
                 RoomTour.Site to = j != null ? sites.get(j) : pastSites.get(b);
                 if (from != null && to != null && lastLayout != null) {
-                    return RoomTour.estimate(from.leave(), to.arrive(), lastLayout) / 20.0 + door;
+                    return RoomTour.estimate(from.leave(), to.arrive(), lastLayout) / 20.0;
                 }
-                return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0) + door;
+                return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0);
             }
         };
     }
