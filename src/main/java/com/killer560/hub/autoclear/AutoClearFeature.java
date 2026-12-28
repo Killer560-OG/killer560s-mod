@@ -2460,7 +2460,8 @@ public final class AutoClearFeature {
      * @return true when the room was left
      */
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
-        boolean keyTaken = singleRoom != null && roomName != null && roomName.equals(keyTakenRoom);
+        boolean keyTaken = singleRoom != null && roomName != null
+                && (roomName.equals(keyTakenRoom) || client.player != null && keyLeftIn(client, layout, room));
         if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName) && !midasDead()
                 || princeHolds(client, layout, room)
                 || keyRoomHolds(singleRoom != null, KeyRooms.guardOf(layout, room) != null, keyTaken)) {
@@ -2471,7 +2472,7 @@ public final class AutoClearFeature {
         }
         if (keyTaken) {
             // Its key drops at its last starred death: a remembered mob, spot or unseen tile of it is stale.
-            LOGGER.info("[AutoClear] {}: its own key was picked up - left now ({} remembered mob(s) of it ignored)",
+            LOGGER.info("[AutoClear] {}: its own key is picked up or lies for later - left now ({} remembered mob(s) of it ignored)",
                     roomName, knownMobs(client, layout, room).size());
             return handBack();
         }
@@ -2738,7 +2739,8 @@ public final class AutoClearFeature {
      */
     private static int keyRoomBefore(DungeonLayout layout, int door, Set<String> skip) {
         int here = layout.currentRoom();
-        if (here < 0 || door < 0 || doorKeys(Minecraft.getInstance().player, door == layout.bloodDoor()) > 0) {
+        if (here < 0 || door < 0 || doorKeys(Minecraft.getInstance().player, door == layout.bloodDoor()) > 0
+                || door != layout.bloodDoor() && keyInView(Minecraft.getInstance(), false)) {
             return -1;
         }
         for (KeyRooms.Guard g : KeyRooms.guards(layout)) {
@@ -3811,7 +3813,7 @@ public final class AutoClearFeature {
         }
         if (!key) {
             // A key left earlier (no way to it then) may be reachable now that more doors are open: once more each.
-            for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+            for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
                 if (k.blood() == blood && keysTried.contains(k.id()) && keysRetried.add(k.id())) {
                     keysTried.remove(k.id());
                     keyAnyRange = false;
@@ -3958,12 +3960,31 @@ public final class AutoClearFeature {
 
     /** Whether a dropped key of that kind not yet given up on is in the client's world. */
     private static boolean keyInView(Minecraft client, boolean blood) {
-        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
             if (k.blood() == blood && !keysTried.contains(k.id())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Where that key lies (in view or remembered from where it left it), or null once it is gone. */
+    private static Vec3 keyPosition(Minecraft client, int id) {
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
+            if (k.id() == id) {
+                return new Vec3(k.x(), k.y(), k.z());
+            }
+        }
+        return null;
+    }
+
+    /** A Wither Key lies in {@code room} too far to be picked up, left for when a door wants it. */
+    private static boolean keyLeftIn(Minecraft client, DungeonLayout layout, int room) {
+        double range = com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange();
+        return !com.killer560.hub.autosecret.AutoSecretFeature.rushFirst(layout)
+                && com.killer560.hub.doorkeys.DungeonKeys.known(client).stream().anyMatch(k -> !k.blood()
+                && layout.roomAtWorld(k.x(), k.z()) == room
+                && client.player.position().distanceTo(new Vec3(k.x(), k.y(), k.z())) > range);
     }
 
     private static String keyKind(boolean blood) {
@@ -4018,9 +4039,9 @@ public final class AutoClearFeature {
     private static boolean pickUpKey(Minecraft client, LocalPlayer player, DungeonLayout layout) {
         double range = com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange();
         if (keyId >= 0) {
-            Entity e = client.level.getEntity(keyId);
+            Vec3 lies = keyPosition(client, keyId);
             boolean counted = keysHeld() > keyCountBefore;
-            if (counted || e == null || e.isRemoved()) {
+            if (counted || lies == null) {
                 double gone = Math.max(KEY_GONE_NEAR, range + 4.0);
                 if (counted || (keyLastDist >= 0 && keyLastDist <= gone)) {
                     LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d picked up (%s), %.2f blocks"
@@ -4037,7 +4058,7 @@ public final class AutoClearFeature {
                 keyId = -1;
                 return false;
             }
-            keyLastDist = player.position().distanceTo(e.position());
+            keyLastDist = player.position().distanceTo(lies);
         } else {
             com.killer560.hub.doorkeys.DungeonKeys.Dropped best = null;
             // A shut door wants a key: one anywhere in view is the way on (a 2x2 room's key dropped 50 blocks from the
@@ -4047,12 +4068,17 @@ public final class AutoClearFeature {
             boolean bloodDoor = doorTarget >= 0 && doorTarget == layout.bloodDoor();
             boolean wantBlood = keyAnyRange ? bloodDoor : isRushRun();
             boolean wantWither = !keyAnyRange || !bloodDoor;
+            // Out of the pickup range, a Wither Key waits until a door is the next step (openDoor); not in a rush.
+            boolean rush = com.killer560.hub.autosecret.AutoSecretFeature.rushFirst(layout);
             for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k
-                    : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+                    : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
                 if (!(k.blood() ? wantBlood : wantWither) || keysTried.contains(k.id())) {
                     continue;
                 }
                 double d = player.position().distanceTo(new Vec3(k.x(), k.y(), k.z()));
+                if (!keyAnyRange && !k.blood() && !rush && d > range) {
+                    continue;
+                }
                 if (d < bestD) {
                     bestD = d;
                     best = k;
@@ -4062,8 +4088,9 @@ public final class AutoClearFeature {
                 return false;
             }
             keyId = best.id();
-            int lies = layout.roomAtWorld(best.x(), best.z());
-            keyRoom = lies < 0 ? roomName : layout.name(lies);
+            com.killer560.hub.doorkeys.DungeonKeys.fetching(best.id());
+            int in = layout.roomAtWorld(best.x(), best.z());
+            keyRoom = in < 0 ? roomName : layout.name(in);
             keyBlood = best.blood();
             keyTripDone = false;
             keyWalkTried = false;
@@ -4080,8 +4107,7 @@ public final class AutoClearFeature {
                     best.x(), best.y(), best.z(), bestD, range, keyCountBefore, roomName == null ? "the next room" : roomName));
         }
         releaseUse(client);
-        Entity stand = client.level.getEntity(keyId);
-        Vec3 keyPos = stand.position();
+        Vec3 keyPos = keyPosition(client, keyId);
         double reach = Math.max(1.0, range - com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN);
         if (keyLastDist <= reach) {
             action = "waiting for the " + keyKind(keyBlood) + " pickup";

@@ -3,6 +3,7 @@ package com.killer560.hub.doorkeys;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -11,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -21,6 +23,8 @@ import java.util.regex.Pattern;
  * make automation click doors and travel.
  */
 public final class DungeonKeys {
+
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-keys");
 
     /** A ranked player's pickup line carries the rank first ("[MVP+] Name has obtained Wither Key!"); a player's own chat
      *  has a colon after the name, so a rank in front does not open these to forging. */
@@ -59,11 +63,58 @@ public final class DungeonKeys {
     private static volatile int ownPickups;
     private static volatile Vec3 ownPickupAt;
 
+    /** A Wither Key stand seen lying, the game tick it dropped, and whether a trip or a pickup line has taken it. */
+    private record Lying(Dropped key, long since, boolean done) {
+    }
+
+    private static final Map<Integer, Lying> LYING = new LinkedHashMap<>();
+    private static int scanTicks;
+
     private DungeonKeys() {
+    }
+
+    /** A trip goes for this key: its pickup says nothing about how long a key lies before it is collected. */
+    public static void fetching(int id) {
+        LYING.compute(id, (k, v) -> new Lying(v == null ? null : v.key(), 0, true));
+    }
+
+    private static void watchLying(Minecraft client) {
+        if (++scanTicks % 10 != 0 || !DungeonState.isInDungeon()) {
+            return;
+        }
+        sync();
+        for (Dropped k : dropped(client)) {
+            Entity e = client.level.getEntity(k.id());
+            if (!k.blood() && e != null && !LYING.containsKey(k.id())) {
+                LYING.put(k.id(), new Lying(k, client.level.getGameTime() - e.tickCount, false));
+            }
+        }
+    }
+
+    /** One line per Wither Key obtained with no trip for it while he was out of its range: how long it had lain. */
+    private static void logUnfetched(String line) {
+        Minecraft client = Minecraft.getInstance();
+        for (Map.Entry<Integer, Lying> en : LYING.entrySet()) {
+            Lying l = en.getValue();
+            if (l.done()) {
+                continue;
+            }
+            en.setValue(new Lying(l.key(), l.since(), true));
+            double d = client.player == null || client.level == null ? 0
+                    : client.player.position().distanceTo(new Vec3(l.key().x(), l.key().y(), l.key().z()));
+            if (d > pickupRange(DEFAULT_BASE_RANGE)) {
+                LOGGER.info(String.format(java.util.Locale.US, "[Keys] Wither Key obtained with no trip for it: %d ticks"
+                        + " after the drop, %.1f blocks from where it lay; chat: %s",
+                        client.level.getGameTime() - l.since(), d, line));
+            }
+            return;
+        }
     }
 
     public static void register() {
         ChatObserver.subscribe(m -> onChat(ChatObserver.strip(m)));
+        ClientTickEvents.END_CLIENT_TICK.register(
+                com.killer560.hub.util.FeatureGuard.end("DungeonKeys.watchLying", DungeonKeys::watchLying));
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
             var player = Minecraft.getInstance().player;
             Dropped key = player == null ? null : keyOf(entity);
@@ -107,6 +158,7 @@ public final class DungeonKeys {
             pickups++;
             countOwn(msg);
             lastPickupLine = msg;
+            logUnfetched(msg);
             witherAhead(1);
             forget(false);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
@@ -114,6 +166,7 @@ public final class DungeonKeys {
             chatWither = Math.max(chatWither, 1);
             pickups++;
             lastPickupLine = msg;
+            logUnfetched(msg);
             forget(false);
         } else if (WITHER_DOOR_OPENED.matcher(msg).matches()) {
             chatWither = Math.max(0, chatWither - 1);
@@ -195,6 +248,7 @@ public final class DungeonKeys {
             bloodNow = -1;
             bloodDoorOpened = false;
             LEFT_VIEW.clear();
+            LYING.clear();
         }
     }
 

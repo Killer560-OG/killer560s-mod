@@ -28,7 +28,7 @@
   "dungeons autopilot/mob timeout": "How long one starred mob is attacked without dying before it is skipped.",
   "dungeons autopilot/mode": "Solo 300: the fastest way for one player to reach score 300 (the blood door whenever that saves the most time). Clear Then Secret: every mob room cleared first, then the secrets. Secret Then Clear: the secrets first, then the rooms left uncleared. Party Secrets: your routes for the party, never opening the blood door.",
   "dungeons autopilot/one-tap warp": "When one bat is sure to kill its mob, At Once moves on as the bat leaves, After Impact moves on when it should land, Off stays on the mob.",
-  "dungeons autopilot/pick up wither keys": "ON: a Wither Key dropped during a clear (within 40 blocks) is fetched before clearing goes on, so the wither door can be opened. The Blood Rush fetches the key its next door wants from any distance in view, the Blood Key too.",
+  "dungeons autopilot/pick up wither keys": "ON: a Wither Key dropped during a clear is fetched once a wither door is the next step and none is held; one already in pickup range is just taken. The Blood Rush fetches the key its next door wants at once, the Blood Key too.",
   "dungeons autopilot/predictive bats": "ON aims a Spirit Sceptre bat where a moving mob will be when the bat reaches it; OFF aims at the mob as it stands.",
   "dungeons autopilot/puzzle stall timeout": "At the end, how long to stand in an unfinished puzzle for it to be done before moving on.",
   "dungeons autopilot/quiz": "With Quiz First on: leaves the Quiz between two questions for Ice Fill and the rooms that fit in the countdown, and is back for each answer. OFF: it stays in the Quiz until the last question is answered.",

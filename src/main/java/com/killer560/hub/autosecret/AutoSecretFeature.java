@@ -4331,6 +4331,7 @@ public final class AutoSecretFeature {
      */
     private static void goKey(com.killer560.hub.doorkeys.DungeonKeys.Dropped k, String why) {
         Minecraft client = Minecraft.getInstance();
+        com.killer560.hub.doorkeys.DungeonKeys.fetching(k.id());
         keyTarget = k;
         keyLastDist = -1;
         keyWitherBefore = com.killer560.hub.doorkeys.DungeonKeys.witherKeys();

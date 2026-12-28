@@ -2091,6 +2091,10 @@ final class Autopilot {
             // Only as far as the pickup range from it (base + the 0.27.2 +5, no talisman, AutoSecretConfig.keyPickupRange).
             double d = client.player.position().distanceTo(new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z()))
                     - AutoSecretConfig.getInstance().keyPickupRange();
+            // A Wither Key out of that range waits until a door is the next step (doorToward, decideWitherDoor).
+            if (d > 0 && !k.blood() && !rushOwed()) {
+                continue;
+            }
             double secs = (d <= 0 ? 0 : tripSeconds(d, steps)) + 1.0;
             String key = (k.blood() ? "Blood Key#" : "Wither Key#") + k.id();
             travelByKey.put(key, secs - 1.0);
