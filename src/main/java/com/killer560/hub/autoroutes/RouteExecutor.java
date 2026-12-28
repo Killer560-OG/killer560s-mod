@@ -6165,6 +6165,36 @@ public final class RouteExecutor {
                 : com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart());
     }
 
+    /**
+     * The stack whose use follows at once on a secret click sent now, or null. Hypixel drops a use up to two ticks after
+     * a block click made with that item (util/ClickGap), so only that item is worth taking out of the click's way. With
+     * no route running it is the held first warp of Auto Secret's next trip.
+     */
+    public static net.minecraft.world.item.ItemStack useBehindClick(LocalPlayer player) {
+        RouteNode node = null;
+        if (running) {
+            node = activeNode;
+            if (node == null || awaitPhaseDone
+                    || AwaitEvents.secrets() + awaitRemembered.size() + 1 < Math.max(1, node.awaitAmount)) {
+                return null;   // this click does not meet the wait: another comes before the node acts
+            }
+            java.util.Iterator<RouteNode> rest = stackQueue.iterator();
+            while (node != null && (node.type == RouteNode.Type.AWAIT || node.type == RouteNode.Type.ROTATE
+                    || node.type == RouteNode.Type.UNSNEAK)) {
+                node = rest.hasNext() ? rest.next() : null;
+            }
+            // A route that ends here hands on to Auto Secret's trip, which starts with a warp.
+            if (node == null && !(stackTrigger != null && ordered.indexOf(stackTrigger) == ordered.size() - 1
+                    && Activities.isRunning("autosecret"))) {
+                return null;
+            }
+        }
+        int slot = node == null || warpsFirst(node) ? ItemIdentity.findEtherwarpSlot(player)
+                : node.type == RouteNode.Type.USE_ITEM && node.item != null
+                ? ItemIdentity.findHotbarSlot(player, node.item) : -1;
+        return slot < 0 ? null : player.getInventory().getItem(slot);
+    }
+
     /** The etherwarp item's slot while a Dungeon Breaker use pairs the stored block click for one tick, else -1. */
     private static int warpSpentFromSlot = -1;
 

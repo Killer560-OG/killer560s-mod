@@ -37,7 +37,8 @@
      "Auto Creeper Beams in Melee mode now takes the lanterns in the order that needs the fewest warps, about 10 ticks faster per room, and no longer waits for the server to answer one hit before taking the next; Dungeons Autopilot also leaves a finished puzzle a tick or two sooner",
      "Auto Three Weirdos clicks the right chest the tick after the third talk",
      "Dungeons Autopilot with Multi Warps on now prices each trip on Hypixel by the warps and mana it really takes: near rooms come before far ones and the wait at Tic Tac Toe no longer goes to a room across the map.",
-     "Auto Clear no longer stands still in a cleared room counting the mobs of a cleared room next door as its own"
+     "Auto Clear no longer stands still in a cleared room counting the mobs of a cleared room next door as its own",
+     "Secret Aura: a chest or lever is now clicked with the item you hold (standing or crouched) instead of swapping to the Dungeon Breaker, except when the swap gets the next warp out a tick sooner"
     ]
    }
   ]

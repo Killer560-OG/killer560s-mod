@@ -570,10 +570,12 @@ public final class SecretAuraFeature {
             return;
         }
         // A skull or the key's redstone block is no vanilla interaction, so Hypixel fires the held item's right click
-        // ability on it (with the Aspect of the Void, Instant Transmission). A chest or lever a route waits for goes from
-        // that slot too: the warp behind it waits a tick longer when the click held the warp's own item (ClickGap).
+        // ability on it (with the Aspect of the Void, Instant Transmission). A chest or lever takes the click with any
+        // item: it leaves the hand only when that gets the use behind it out sooner, and on the room's last one.
         boolean skull = skullClick(bestKind);
-        int safeSlot = skull || routeWaits ? safeClickSlot(client.player) : -1;
+        boolean swaps = skull || routeWaits && swapsForClick(client)
+                && (com.killer560.hub.autoroutes.RouteExecutor.isRunning() || seenNow.size() <= 1);
+        int safeSlot = swaps ? safeClickSlot(client.player) : -1;
         boolean swapFlags = safeSlot >= 0 && safeSlot != client.player.getInventory().getSelectedSlot()
                 && com.killer560.hub.util.HotbarSelect.swapWouldFlag();
         if (swapFlags && !skull) {
@@ -905,17 +907,30 @@ public final class SecretAuraFeature {
 
     /** The sneak he has now is our own automation's and the item in hand lets the click through it. */
     private static boolean crouchClicks(Minecraft client) {
-        return (crouchItem(client) || swapsForClick(client))
-                && (com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
-                || com.killer560.hub.modules.Modules.installed("autoroutes")
-                && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
+        return (crouchItem(client) || swapsForClick(client)) && ourSneak();
     }
 
-    /** A route's await click leaves the safe slot (a tool or an empty hand), so what he holds now does not matter. */
+    /**
+     * An awaited click leaves the safe slot (a tool or an empty hand) only when the use behind it is of the item in hand,
+     * which Hypixel would drop that close, or when that item is not proven to let a crouched click through and our sneak
+     * is down for a warp (standing him up costs the tick).
+     */
     private static boolean swapsForClick(Minecraft client) {
-        return com.killer560.hub.modules.Modules.installed("autoroutes")
-                && com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick() && safeClickSlot(client.player) >= 0
-                && !com.killer560.hub.util.HotbarSelect.swapWouldFlag();
+        if (!com.killer560.hub.modules.Modules.installed("autoroutes")
+                || !com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick() || safeClickSlot(client.player) < 0
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            return false;
+        }
+        ItemStack next = com.killer560.hub.autoroutes.RouteExecutor.useBehindClick(client.player);
+        return next != null && (com.killer560.hub.util.ClickGap.itemKey(next)
+                .equals(com.killer560.hub.util.ClickGap.itemKey(client.player.getMainHandItem()))
+                || !crouchItem(client) && ourSneak());
+    }
+
+    private static boolean ourSneak() {
+        return com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
+                || com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs();
     }
 
     private static boolean crouchItem(Minecraft client) {
