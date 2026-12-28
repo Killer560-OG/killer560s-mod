@@ -392,6 +392,11 @@ final class AutoReposition {
         stage = Stage.IDLE;
     }
 
+    /** Whether a chest or lever click has to wait for him to stand: crouched, the hand would take it from the block. */
+    static boolean mustStandFor(LocalPlayer player) {
+        return player.isShiftKeyDown() && !com.killer560.hub.util.ItemNbt.takesCrouchedClick(player.getMainHandItem());
+    }
+
     /** The sneak down, ours to let go of ({@link #releaseSneak}); a key he holds himself is never touched. */
     static void holdSneak(Minecraft client) {
         if (!client.options.keyShift.isDown()) {

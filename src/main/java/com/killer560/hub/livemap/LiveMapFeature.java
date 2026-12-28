@@ -281,7 +281,8 @@ public final class LiveMapFeature {
 
     private static final List<ScanConsumer> CONSUMERS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    /** A feature that reads the scanned rooms: the world scan runs while any is on. */
+    /** A feature that reads the scanned rooms: the world scan runs while any is on. Every reader adds its own from its
+     *  register(), or it finds no rooms on Hypixel unless another feature happens to scan (the sim always has them). */
     public static void addScanConsumer(String name, BooleanSupplier on) {
         CONSUMERS.add(new ScanConsumer(name, on));
     }

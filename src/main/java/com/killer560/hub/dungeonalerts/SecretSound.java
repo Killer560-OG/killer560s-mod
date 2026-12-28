@@ -180,7 +180,7 @@ public final class SecretSound {
     }
 
     /** The detections run for Secret Sound or for Secret Clicked's boxes. */
-    private static boolean detecting() {
+    static boolean detecting() {
         return DungeonAlertsConfig.getInstance().secretSoundEnabled || SecretClicked.wanted();
     }
 

@@ -37,11 +37,11 @@ public final class MapHooks {
             return out;
         };
         if (com.killer560.hub.modules.Modules.installed("doorhelpers")) LiveMapFeature.realBlock = com.killer560.hub.doorhelpers.ClearWitherDoors::real;
-        // The world scan runs whenever any of these needs the rooms; the HUD draws only with Live Map on.
+        // The world scan runs whenever any of these needs the rooms; the HUD draws only with Live Map on. Predictive
+        // Rooms and Special Room Guess ship on and draw only on the two maps, so they are not a reason to scan.
         LiveMapFeature.addScanConsumer("LiveMap", () -> LiveMapConfig.getInstance().isEnabled());
         LiveMapFeature.addScanConsumer("WitherDoors", () -> com.killer560.hub.modules.Modules.installed("witherdoors")
                 && com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("PredictiveRooms", () -> com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isAnyOn());
         LiveMapFeature.addScanConsumer("SecretWaypoints", () -> SecretWaypointsConfig.getInstance().isEnabled() || SecretWaypointsConfig.getInstance().isCommunityRoutes());
         if (com.killer560.hub.modules.Modules.installed("puzzlesolvers")) {
             LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isEnabled());

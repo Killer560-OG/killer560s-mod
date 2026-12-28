@@ -18,6 +18,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.AABB;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -244,6 +245,29 @@ public final class WeirdosSolverFeature {
             LOGGER.info("[WeirdosSolver] Two wrong chests known but {} candidate third chest(s) beside named stands - no"
                     + " answer deduced", candidates.size());
         }
+    }
+
+    /** Room-relative block of each weirdo's CLICK stand; its chest is one relative block over. */
+    private static final int[][] STANDS = {{13, 24}, {15, 25}, {17, 24}};
+
+    /** Where the three CLICK stands appear in this room, sent yet or not; empty outside it or once it is over. */
+    public static List<AABB> standSpots() {
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        if (cr == null || PuzzleOver.in("Three Weirdos")) {
+            return List.of();
+        }
+        List<AABB> out = new ArrayList<>(3);
+        for (int[] s : STANDS) {
+            RoomEntry.Pos relative = new RoomEntry.Pos();
+            relative.x = s[0];
+            relative.y = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
+            relative.z = s[1];
+            BlockPos at = RoomDatabase.toRealCoord(relative, cr[0], cr[1], cr[2]);
+            // The stand's box as Hypixel sends it: feet a quarter block under the floor level.
+            out.add(new AABB(at.getX() + 0.25, at.getY() - 0.25, at.getZ() + 0.25,
+                    at.getX() + 0.75, at.getY() + 1.725, at.getZ() + 0.75));
+        }
+        return out;
     }
 
     private static BlockPos findChestPos(String npcName) {

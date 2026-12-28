@@ -157,6 +157,7 @@ public final class FullBlockIgnore {
 
     public static void register() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return;
+        LiveMapFeature.addScanConsumer("FullBlockIgnore", () -> SecretsConfig.getInstance().isIgnoreUseless());
         ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("FullBlockIgnore.tick", client -> tick()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(

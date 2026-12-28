@@ -26,6 +26,7 @@ public final class MapShareCollector implements ShareCollector {
 
     static void register() {
         ShareExtra.register(INSTANCE);
+        LiveMapFeature.addScanConsumer("ShareMaps", () -> ShareExtra.wants(INSTANCE.id()));
         LiveMapFeature.beforeReset = () -> ShareExtra.offer(INSTANCE);
     }
 

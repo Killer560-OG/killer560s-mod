@@ -59,6 +59,7 @@ public final class DungeonInfoFeature {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("SecretsHud", () -> DungeonInfoConfig.getInstance().isSecretsHudEnabled());
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DungeonInfoFeature", client -> tick()));
     }
 

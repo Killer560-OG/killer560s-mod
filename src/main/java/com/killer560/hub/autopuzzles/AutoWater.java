@@ -283,8 +283,8 @@ public final class AutoWater {
         }
         // To the BOX, not the center: the server's 4.5 limit is measured to the box.
         double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), next.pos());
-        if (player.isShiftKeyDown()) {
-            // A sneaking click with an item in hand is a use of the item. A landing has let its sneak go already (heard this tick);
+        if (AutoReposition.mustStandFor(player)) {
+            // A sneaking click with such an item in hand is a use of the item. A landing has let its sneak go already (heard this tick);
             // one he holds himself is let up for the click, which goes next tick: a timed lever cannot wait for him.
             AutoReposition.sneakUp(client);
             aimBody(player, next.pos());

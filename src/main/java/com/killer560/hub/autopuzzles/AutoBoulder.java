@@ -925,7 +925,7 @@ public final class AutoBoulder {
         // movement packet reported, so a click now carries what the server already has (BadPacketsJ's rule).
         BlockHitResult hit = crosshairOn(client, player, target);
         if (hit != null) {
-            if (player.isShiftKeyDown()) {
+            if (target.equals(chestReal) ? AutoReposition.mustStandFor(player) : player.isShiftKeyDown()) {
                 waitFor("sneaking - a sneak-click would place the held item");
                 return false;
             }

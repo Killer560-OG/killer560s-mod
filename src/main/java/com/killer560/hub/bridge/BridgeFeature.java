@@ -8,6 +8,7 @@ import com.killer560.hub.interop.InteropSource;
 import com.killer560.hub.interop.PartyInteropState;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.partydata.PartyDataFeature;
 import com.killer560.hub.partydata.PartyRoomIntel;
 import com.killer560.hub.secrets.DungeonState;
@@ -56,7 +57,8 @@ public final class BridgeFeature {
 
     private static final DevonianAdapter DEVONIAN = new DevonianAdapter();
     private static final OdinAdapter ODIN = new OdinAdapter();
-    private static final List<SocketAdapter> ADAPTERS = List.of(DEVONIAN, ODIN, new OdinMapAdapter());
+    private static final OdinMapAdapter ODIN_MAP = new OdinMapAdapter();
+    private static final List<SocketAdapter> ADAPTERS = List.of(DEVONIAN, ODIN, ODIN_MAP);
 
     private static int tickCounter;
     private static int serverCodeCounter;
@@ -73,6 +75,10 @@ public final class BridgeFeature {
     }
 
     public static void register() {
+        if (com.killer560.hub.modules.Modules.installed("lib-dungeon")) {
+            // Both send the rooms this client scanned; the Melody socket does not.
+            LiveMapFeature.addScanConsumer("Bridge", () -> DEVONIAN.isReady() || ODIN_MAP.isReady());
+        }
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BridgeFeature.tick", BridgeFeature::tick));
         ChatObserver.subscribe(message -> onChat(ChatObserver.strip(message)));
         LOGGER.info("[Bridge] Registered");

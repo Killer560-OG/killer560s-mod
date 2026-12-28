@@ -181,8 +181,9 @@ The room scanner (libscanner-1206) is in the library too: `livemap/LiveMapFeatur
 groups, rotation, boss latch), with `DungeonLayout`, `DungeonMapScanner`, `PartyMapIntel`, `DummyLevers`, `partydata/PartyRoomIntel`
 and the `chunkcache` package (Chunk Cache, its mixins). The map's drawing stays in legacy (`livemap/LiveMapHudElement`, the
 map-click cells in `InteractiveMapFeature`). Its hooks, set in `livemap/MapHooks.install()` from LegacyDungeonHooks:
-`LiveMapFeature.addScanConsumer(name, on)` (the world scan runs while any consumer is on; a feature module that reads rooms
-adds its own), `onReset`, `dungeonTick`, `simFloor`, `simRoomState`, `realBlock` (Clear Wither Doors), `DungeonState.simActive`,
+`LiveMapFeature.addScanConsumer(name, on)` (the world scan runs while any consumer is on; every feature that reads rooms adds
+its own from its `register()`, `on` being exactly the settings that read them, a core class only inside
+`if (Modules.installed("lib-dungeon"))`; cheat-only readers behind lib-auto ride on the insta-clear recorder, which always scans), `onReset`, `dungeonTick`, `simFloor`, `simRoomState`, `realBlock` (Clear Wither Doors), `DungeonState.simActive`,
 `DummyLevers.simVersion/simRooms` and `ChunkCacheManager.mapKeepsChunks(Raw)`. `SimState` itself stays in legacy.
 The library's trackers keep their old
 registration calls (DungeonState and PartyTracker from the client entrypoint, P3SectionTracker from each feature

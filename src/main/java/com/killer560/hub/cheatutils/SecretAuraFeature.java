@@ -901,10 +901,6 @@ public final class SecretAuraFeature {
         return !crouchClicks(client) && scanTaking(client, Taking.DUE, false, true) != null;
     }
 
-    /** Held items a crouched chest, lever or skull click is proven with on Hypixel: the block takes it, never the item. */
-    private static final java.util.Set<String> CROUCH_ITEMS = java.util.Set.of("ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END",
-            "DUNGEONBREAKER", "HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE");
-
     /** The sneak he has now is our own automation's and the item in hand lets the click through it. */
     private static boolean crouchClicks(Minecraft client) {
         return (crouchItem(client) || swapsForClick(client)) && ourSneak();
@@ -934,9 +930,7 @@ public final class SecretAuraFeature {
     }
 
     private static boolean crouchItem(Minecraft client) {
-        var held = client.player.getMainHandItem();
-        String id = com.killer560.hub.util.ItemNbt.skyblockId(held);
-        return held.isEmpty() || id != null && CROUCH_ITEMS.contains(id);
+        return com.killer560.hub.util.ItemNbt.takesCrouchedClick(client.player.getMainHandItem());
     }
 
     /**

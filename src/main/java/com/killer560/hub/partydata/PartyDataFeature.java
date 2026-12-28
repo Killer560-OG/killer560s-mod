@@ -9,6 +9,7 @@ import com.killer560.hub.interop.InteropConfig;
 import com.killer560.hub.interop.InteropSource;
 import com.killer560.hub.interop.PartyInteropState;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.relay.RelayClient;
 import com.killer560.hub.relay.RelayListener;
 import com.killer560.hub.secrets.DungeonState;
@@ -112,6 +113,9 @@ public final class PartyDataFeature {
 
     public static void register() {
         RelayClient.addListener(new Listener());
+        if (com.killer560.hub.modules.Modules.installed("lib-dungeon")) {
+            LiveMapFeature.addScanConsumer("PartyData", PartyDataFeature::publishActive);
+        }
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PartyDataFeature", client -> tick()));
         LOGGER.info("[PartyData] Registered");
     }

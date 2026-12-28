@@ -96,14 +96,16 @@ public final class MobEspFeature {
 
     public static void register() {
         EspRenderer.init();
+        LiveMapFeature.addScanConsumer("MobHighlight", MobEspFeature::readsRooms);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("MobEspFeature", client -> tick()));
         GhostMobs.register();
         LevelRenderEvents.COLLECT_SUBMITS.register(MobEspFeature::render);
-        // Include Next Rooms needs the scanned rooms with the Dungeon Map and every solver off too.
-        LiveMapFeature.addScanConsumer("NextRooms", () -> {
-            MobEspConfig cfg = MobEspConfig.getInstance();
-            return cfg.isNextRooms() && cfg.getStarredMobsRaw();
-        });
+    }
+
+    /** Hide Ghost Mobs and Fels go by cleared rooms, starred mobs by the room's name and Include Next Rooms, Room Scoped bats by its walls. */
+    private static boolean readsRooms() {
+        MobEspConfig cfg = MobEspConfig.getInstance();
+        return cfg.isHideGhostMobs() || cfg.getStarredMobsRaw() || cfg.getFelSkullsRaw() || cfg.getBatsRaw() && cfg.isRoomScoped();
     }
 
     /** Testkit: entity id -> ARGB of every box target drawn this tick (glow targets included). */

@@ -36,6 +36,9 @@ public final class DungeonAlertsFeature {
 
     public static void register() {
         DungeonAlertsConfig.getInstance();
+        // Rare Room Alert, Room Alerts, and the secret detections (a dummy lever is told by its room).
+        LiveMapFeature.addScanConsumer("DungeonAlerts", () -> DungeonAlertsConfig.getInstance().rareRoomAlert
+                || DungeonAlertsConfig.getInstance().roomAlertsOn() || SecretSound.detecting());
         ShadowAssassinAlert.register();
         SecretSound.register();
         TerracottaTimer.register();

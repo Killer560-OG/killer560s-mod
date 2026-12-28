@@ -22,6 +22,15 @@ import java.util.List;
  */
 public final class ItemNbt {
 
+    /** Held items a crouched chest, lever or skull click is proven with on Hypixel: the block takes it, never the item. */
+    private static final java.util.Set<String> CROUCH_CLICK_ITEMS = java.util.Set.of("ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END",
+            "DUNGEONBREAKER", "HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE");
+
+    public static boolean takesCrouchedClick(net.minecraft.world.item.ItemStack held) {
+        String id = skyblockId(held);
+        return held.isEmpty() || id != null && CROUCH_CLICK_ITEMS.contains(id);
+    }
+
     private ItemNbt() {
     }
 

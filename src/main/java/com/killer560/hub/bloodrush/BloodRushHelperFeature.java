@@ -5,6 +5,7 @@ import com.killer560.hub.autoroutes.RouteCoords;
 import com.killer560.hub.compat.McRender;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.HeldMap;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
@@ -168,6 +169,7 @@ public final class BloodRushHelperFeature {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             WorldRenderUtils.initThroughWalls();
         }
+        LiveMapFeature.addScanConsumer("BloodRush", () -> BloodRushConfig.getInstance().isEnabled());
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BloodRushHelper.tick", BloodRushHelperFeature::tick));
         ClientEntityEvents.ENTITY_LOAD.register((e, w) -> standLoaded |= e instanceof ArmorStand);
         com.killer560.hub.util.ChatObserver.subscribe(m -> onChat(com.killer560.hub.util.ChatObserver.strip(m)));

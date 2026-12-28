@@ -878,8 +878,8 @@ public final class AutoTicTacToe {
             advanceChest(ChestStage.WALK_BACK, "the " + what + " did not open after " + chestAuraAttempts + " click(s)");
             return;
         }
-        if (player.isShiftKeyDown() || dist > Math.sqrt(AURA_REACH_SQ)) {
-            chestHold(player.isShiftKeyDown() ? "sneaking - letting go of sneak before the click"
+        if (AutoReposition.mustStandFor(player) || dist > Math.sqrt(AURA_REACH_SQ)) {
+            chestHold(AutoReposition.mustStandFor(player) ? "sneaking - letting go of sneak before the click"
                     : "the " + what + " is " + String.format(java.util.Locale.ROOT, "%.2f", dist) + " away, past "
                     + String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(AURA_REACH_SQ)));
             AutoReposition.releaseSneak(client);

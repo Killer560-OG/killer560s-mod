@@ -2,6 +2,7 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
@@ -32,8 +33,8 @@ import java.util.Set;
  * Auto Three Weirdos: talks to each weirdo's "CLICK" stand (with Talk To NPCs on), then opens the chest the solver names.
  * Talking is an ENTITY interaction (3.0 blocks eye to box), so when no un-talked weirdo is in reach the auto moves onto
  * the spot that reaches the most of them (and their chests): an etherwarp ({@link AutoReposition}) or a walk
- * ({@link MazeWalk}). Talks go one a tick, the body turning onto the next target in the same tick as each talk, so the
- * chest is clicked the tick after the third talk when the lines heard by then prove it.
+ * ({@link MazeWalk}). The body is turned toward a weirdo's spot before the server sends it ({@link #preAim}), and talks
+ * go one a tick, the body turning onto the next target in the same tick as each talk, so the chest is clicked the tick after the third talk when the lines heard by then prove it.
  */
 final class AutoWeirdos {
 
@@ -83,10 +84,18 @@ final class AutoWeirdos {
     /** Refusals ("Talk to all of us first!") already acted on, and how many re-tries that has cost in this room. */
     private static int seenRefusals = 0;
     private static int retries = 0;
+    /** The crouch he arrived with is ours to let go of, and the ticks it has waited for the warp out to take it. */
+    private static boolean crouchKept;
+    private static int handOverTicks;
+    private static final int HAND_OVER_TICKS = 10;
     private static final int MAX_REFUSED_RETRIES = 2;
     /** Ticks without a third line after all three talks before one is taken as dropped and they are talked to again. */
     private static final int LINES_TIMEOUT = 40;
     private static int lastTalkTick = 0;
+    /** The tick the body was first turned toward a weirdo not sent yet; -1 before. */
+    private static int preAimTick = -1;
+    /** Ticks it stays turned there with none sent (they come within 10 of his arrival) before the camera is given back. */
+    private static final int PRE_AIM_TICKS = 20;
 
     // Logging only: when this room (or round) began, and the last answer state logged.
     private static long roomStartTick = 0L;
@@ -118,6 +127,33 @@ final class AutoWeirdos {
         CAMERA.drop();
     }
 
+    /**
+     * A crouch an automation landed him in stays down through the talks and the chest: Hypixel takes both crouched, so he is not
+     * stood up only to crouch again for the warp out. After the chest it is held until that warp's own sneak is down.
+     */
+    private static void keepCrouch(Minecraft client, LocalPlayer player) {
+        if (actedPos == null) {
+            if (!walking && !WARP.isActive()) {
+                if (player.getLastSentInput().shift() && ClearExecutor.sneakIsOurs()) {
+                    crouchKept = true;
+                    handOverTicks = 0;
+                }
+                if (crouchKept && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
+                    AutoReposition.holdSneak(client); // every tick: a screen lets every key go; none under one that holds automation
+                }
+            }
+        } else if (!AutoPuzzleUtil.tripFollows() || ClearExecutor.sneakIsOurs() || ++handOverTicks > HAND_OVER_TICKS) {
+            letCrouchGo(client);
+        }
+    }
+
+    private static void letCrouchGo(Minecraft client) {
+        if (crouchKept) {
+            crouchKept = false;
+            AutoReposition.releaseSneak(client);
+        }
+    }
+
     static void tick(Minecraft client, boolean inRoom) {
         AutoPuzzlesConfig cfg = AutoPuzzlesConfig.getInstance();
         LocalPlayer player = client.player;
@@ -125,6 +161,7 @@ final class AutoWeirdos {
             if (WARP.isActive() || walking || CAMERA.isEngaged()) {
                 stopEverything(client, inRoom ? "Auto Three Weirdos switched off" : "left the room");
             }
+            letCrouchGo(client);
             pendingPos = null;
             predatesLogged = false;
             if (!inRoom) {
@@ -153,8 +190,10 @@ final class AutoWeirdos {
             moveFor = null;
             moves = 0;
             retries = 0;
+            preAimTick = -1;
         }
         CAMERA.keep(player);
+        keepCrouch(client, player);
 
         BlockPos chest = WeirdosSolverFeature.getCorrectChestPos();
         boolean solverEmpty = chest == null && WeirdosSolverFeature.getWrongChestCount() == 0;
@@ -167,6 +206,7 @@ final class AutoWeirdos {
             talked.clear();
             moveFor = null;
             moves = 0;
+            preAimTick = -1;
         }
         solverHadAnswer = !solverEmpty;
         // A weirdo no longer in the world (room rebuilt, out of range) is not one talked to.
@@ -297,6 +337,7 @@ final class AutoWeirdos {
         }
         List<Entity> left = untalkedStands(client, player);
         if (left.isEmpty()) {
+            preAim(client, player);
             stopWalking(client, "no weirdo left to talk to");
             waitFor("no un-talked CLICK stand in the room (" + talked.size() + " of 3 talked to)");
             return;
@@ -317,12 +358,7 @@ final class AutoWeirdos {
             stopWalking(client, inReach.size() + " weirdo(s) in reach");
         }
         if (!inReach.isEmpty()) {
-            Entity best = nearest(eye, inReach);
-            if (player.isShiftKeyDown()) {
-                AutoPuzzleUtil.aimBodyAt(player, best.getBoundingBox(), CAMERA); // heard with the sneak's release
-                waitFor("sneaking (a landing's sneak is let go this tick)");
-                return;
-            }
+            Entity best = next(player, eye, inReach);
             if (!AutoPuzzleUtil.gateWorldClick(client, best)) {
                 return;
             }
@@ -366,6 +402,36 @@ final class AutoWeirdos {
             LOGGER.debug("[AutoPuzzles] Weirdos: none in reach ({}):{}", NPC_REACH, far);
         }
         moveToWeirdos(client, player, left);
+    }
+
+    /**
+     * The weirdos stand on fixed spots and are sent a few ticks after he arrives: the body turns toward the nearest one in
+     * reach before it is there, so its talk goes in the tick it appears. Only a turn, given back if none comes.
+     */
+    private static void preAim(Minecraft client, LocalPlayer player) {
+        if (!talked.isEmpty() || WeirdosSolverFeature.getHeardCount() > 0) {
+            return;
+        }
+        if (AutoPuzzleUtil.userMoving(client) || preAimTick >= 0 && player.tickCount - preAimTick > PRE_AIM_TICKS) {
+            if (preAimTick >= 0) {
+                CAMERA.release(player);
+            }
+            return;
+        }
+        Vec3 eye = AutoPuzzleUtil.settledEye(player);
+        AABB best = null;
+        double bestSq = NPC_REACH * NPC_REACH;
+        for (AABB box : WeirdosSolverFeature.standSpots()) {
+            double d = BlockHits.boxDistanceSq(eye, box);
+            if (d < bestSq) {
+                bestSq = d;
+                best = box;
+            }
+        }
+        if (best != null && AutoPuzzleUtil.aimBodyAt(player, best, CAMERA)) {
+            preAimTick = player.tickCount;
+            LOGGER.info("[AutoPuzzles] Weirdos: no weirdo sent yet - body turned toward where one stands, tick={}", nowTick());
+        }
     }
 
     /**
@@ -419,6 +485,14 @@ final class AutoWeirdos {
             }
         }
         return out;
+    }
+
+    /** The nearest of those the server already heard him look at (no turn tick), else the nearest. */
+    private static Entity next(LocalPlayer player, Vec3 eye, List<Entity> inReach) {
+        Vec3 ray = eye.add(AutoPuzzleUtil.heardLook(player).scale(NPC_REACH + 1.0));
+        List<Entity> faced = new ArrayList<>(inReach);
+        faced.removeIf(e -> e.getBoundingBox().clip(eye, ray).isEmpty());
+        return nearest(eye, faced.isEmpty() ? inReach : faced);
     }
 
     private static Entity nearest(Vec3 eye, List<Entity> list) {
@@ -707,6 +781,7 @@ final class AutoWeirdos {
             return;
         }
         AutoPuzzleActivity.note(TAG);
+        letCrouchGo(client); // a crouched walk is slow
         if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202: his own movement key ends the walk for good
             moves = MAX_MOVES;
             stopWalking(client, "he pressed a movement key");
@@ -734,17 +809,12 @@ final class AutoWeirdos {
         Vec3 eye = AutoPuzzleUtil.settledEye(player);
         if (!allSpoken()) {
             List<Entity> left = untalkedStands(client, player);
-            Entity best = null;
-            double bestSq = NPC_REACH * NPC_REACH;
-            for (Entity e : left) {
-                double d = BlockHits.boxDistanceSq(eye, e.getBoundingBox());
-                if (d <= bestSq) {
-                    bestSq = d;
-                    best = e;
-                }
+            if (left.isEmpty()) {
+                preAim(client, player);
             }
-            if (best != null) {
-                AutoPuzzleUtil.aimBodyAt(player, best.getBoundingBox(), CAMERA);
+            left.removeIf(e -> BlockHits.boxDistanceSq(eye, e.getBoundingBox()) > NPC_REACH * NPC_REACH);
+            if (!left.isEmpty()) {
+                AutoPuzzleUtil.aimBodyAt(player, next(player, eye, left).getBoundingBox(), CAMERA);
             }
         } else if (chest != null && BlockHits.boxDistanceSq(eye, chest) <= AutoPuzzleUtil.BLOCK_REACH_SQ) {
             AutoPuzzleUtil.aimBodyAt(player, chest, CAMERA);
@@ -789,7 +859,8 @@ final class AutoWeirdos {
             move(client, player, "chest:" + chest.asLong(), found, what, 1, 0);
             return;
         }
-        if (player.isShiftKeyDown()) {
+        if (AutoReposition.mustStandFor(player)) {
+            letCrouchGo(client);
             AutoPuzzleUtil.aimBodyAt(player, chest, CAMERA); // heard with the sneak's release
             waitFor("not opening " + AutoPuzzleUtil.fmt(chest) + " - sneaking");
             return;
@@ -837,12 +908,14 @@ final class AutoWeirdos {
                 why, WARP.isActive(), walking, CAMERA.isEngaged(), talked.size(), nowTick() - roomStartTick);
         stopWalking(client, why);
         WARP.cancel(client);
+        crouchKept = false;
         AutoReposition.releaseSneak(client);
         CAMERA.release(client.player);
     }
 
     static void reset(Minecraft client) {
         if (client != null) {
+            letCrouchGo(client);
             stopWalking(client, "reset");
             WARP.cancel(client);
         }
@@ -858,5 +931,6 @@ final class AutoWeirdos {
         solverHadAnswer = false;
         seenRefusals = 0;
         retries = 0;
+        preAimTick = -1;
     }
 }

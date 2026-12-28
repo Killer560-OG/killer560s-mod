@@ -486,7 +486,7 @@ public final class RewardChest {
                 return;
             }
         }
-        if (player.isShiftKeyDown()) {
+        if (AutoReposition.mustStandFor(player)) {
             AutoReposition.releaseSneak(client);
             if (client.options.keyShift.isDown()) {
                 note("sneaking - a sneak-click would use the held item, not open the chest");
@@ -546,7 +546,7 @@ public final class RewardChest {
         if (!AutoPuzzleUtil.aimBodyAt(player, target, camera) && !landed) {
             return false;
         }
-        if (player.isShiftKeyDown()) {
+        if (AutoReposition.mustStandFor(player)) {
             AutoReposition.releaseSneak(client);
         }
         return true;

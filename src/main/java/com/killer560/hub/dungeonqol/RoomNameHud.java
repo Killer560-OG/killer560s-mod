@@ -27,6 +27,7 @@ public final class RoomNameHud extends BasicHud {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("RoomName", () -> DungeonQolConfig.getInstance().isRoomHud());
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RoomNameHud", client -> {
             if (++ticks % 10 != 0) {
                 return;

@@ -7,6 +7,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
@@ -54,6 +55,9 @@ public final class CreationCooldownFeature {
 
     public static void register() {
         CreationCooldownConfig.getInstance();
+        // Only In Green Room has to know which room he is in, while there is a cooldown to show.
+        LiveMapFeature.addScanConsumer("CreationCooldown", () -> remainingMs() > 0
+                && CreationCooldownConfig.getInstance().isEnabled() && CreationCooldownConfig.getInstance().isOnlyInGreenRoom());
         ChatObserver.subscribe(m -> onChat(ChatObserver.strip(m)));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> !blocks(command));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CreationCooldownFeature", CreationCooldownFeature::tick));

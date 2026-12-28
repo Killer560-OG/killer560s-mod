@@ -3,6 +3,7 @@ package com.killer560.hub.runsummary;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.runstats.PlayerRunStats;
 import com.killer560.hub.runstats.RunStatsTracker;
 import com.killer560.hub.scorecalc.ScoreCalculator;
@@ -123,6 +124,7 @@ public final class RunSummaryFeature {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("RunSummary", RunSummaryFeature::tracked);
         ChatObserver.subscribe(RunSummaryFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RunSummaryFeature.tick", RunSummaryFeature::tick));
     }
@@ -186,8 +188,7 @@ public final class RunSummaryFeature {
 
     /**
      * Taken once a second from {@code livemap/DungeonLayout} (a cached per-tick snapshot, so a read, not a re-scan) and kept
-     * as the last non-empty one, because the boss room replaces the map by the time the record is assembled. With no
-     * scanning consumer enabled there is no map and the record stores none.
+     * as the last non-empty one, because the boss room replaces the map by the time the record is assembled.
      */
     private static void pollMap() {
         if (!DungeonState.isInDungeon()) return;

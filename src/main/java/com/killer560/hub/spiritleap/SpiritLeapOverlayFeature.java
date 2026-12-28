@@ -5,6 +5,7 @@ import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.leapmenu.LeapMenuConfig;
 import com.killer560.hub.leapmenu.LeapMenuFeature;
 import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -133,6 +134,8 @@ public final class SpiritLeapOverlayFeature {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("LeapMap", () -> SpiritLeapOverlayConfig.getInstance().isEnabled()
+                && SpiritLeapOverlayConfig.getInstance().getStyle() == SpiritLeapOverlayConfig.LeapStyle.MAP_IN_CLEAR);
         com.killer560.hub.containercover.ContainerCover.registerFull(SpiritLeapOverlayFeature::isHiding);
         ScreenEvents.AFTER_INIT.register(SpiritLeapOverlayFeature::onScreenInit);
         CoreWho.register();

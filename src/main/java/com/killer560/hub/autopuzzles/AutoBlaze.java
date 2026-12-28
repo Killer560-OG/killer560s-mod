@@ -2209,7 +2209,7 @@ final class AutoBlaze {
             }
             return; // arrived early: wait for it
         }
-        if (player.isShiftKeyDown()) {
+        if (AutoReposition.mustStandFor(player)) {
             // The etherwarp landing's sneak lets go a tick or two after the walk ends; a sneaking click on a chest
             // with an item in hand does not open it, so wait rather than burn an attempt.
             if (com.killer560.hub.util.ServerLag.serverMsSince(auraWaitStartMs, auraWaitLag) > CHEST_WAIT_MS) {

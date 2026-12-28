@@ -13,6 +13,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
@@ -140,6 +141,7 @@ public final class InstaClearWarningFeature {
 
     public static void register() {
         InstaClearWarningConfig.getInstance();
+        LiveMapFeature.addScanConsumer("InstaClearWarning", () -> InstaClearWarningConfig.getInstance().isEnabled());
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InstaClearWarningFeature", InstaClearWarningFeature::tick));
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("killer560smod", "insta_clear_warning"),

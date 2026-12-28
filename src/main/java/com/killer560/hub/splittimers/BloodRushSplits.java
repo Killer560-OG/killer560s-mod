@@ -5,6 +5,7 @@ import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.DungeonRun;
@@ -102,6 +103,7 @@ public final class BloodRushSplits {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("BloodRushSplits", () -> BloodRushSplitsConfig.getInstance().isActive());
         ChatObserver.subscribe(m -> {
             if (BloodRushSplitsConfig.getInstance().isActive()) {
                 onLine(ChatObserver.strip(m), stamp());

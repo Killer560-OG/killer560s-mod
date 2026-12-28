@@ -1,6 +1,7 @@
 package com.killer560.hub.etherwarp;
 
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -36,6 +37,7 @@ public final class EtherwarpFeature {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("EtherwarpWaypoints", () -> EtherwarpWaypointsConfig.getInstance().isHighlightBlocks());
         EtherwarpWaypointsRenderer.init();
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("Etherwarp Waypoints render", () -> EtherwarpWaypointsConfig.getInstance().isHighlightBlocksRaw()), EtherwarpFeature::onWorldRender));

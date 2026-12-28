@@ -867,7 +867,7 @@ final class AutoTeleportMaze {
         long now = System.currentTimeMillis();
         {
             // Logging only: why no click goes this tick (the gate's own refusal is logged by AutoPuzzleUtil).
-            String holdKey = distSq > AURA_REACH_SQ ? "reach" : player.isShiftKeyDown() ? "sneaking"
+            String holdKey = distSq > AURA_REACH_SQ ? "reach" : AutoReposition.mustStandFor(player) ? "sneaking"
                     : chestClicks >= MAX_CHEST_CLICKS ? "clicksUsed" : null;
             String hold = holdKey == null ? null : switch (holdKey) {
                 case "reach" -> "out of reach";
@@ -881,7 +881,7 @@ final class AutoTeleportMaze {
                         + chestClicks + " elapsedTicks=" + (nowTick() - finishStageStartTick));
             }
         }
-        if (distSq <= AURA_REACH_SQ && !player.isShiftKeyDown()
+        if (distSq <= AURA_REACH_SQ && !AutoReposition.mustStandFor(player)
                 && chestClicks < MAX_CHEST_CLICKS && now - lastChestClickMs >= CHEST_RECLICK_MS
                 && AutoPuzzleUtil.gateWorldClick(client, finishChest, AutoPuzzleUtil.freshClick())) {
             int windowsBefore = com.killer560.hub.util.ChestWindows.count();

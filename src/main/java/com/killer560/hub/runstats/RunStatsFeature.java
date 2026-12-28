@@ -4,6 +4,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
+import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModChat;
@@ -42,6 +43,7 @@ public final class RunStatsFeature {
     }
 
     public static void register() {
+        LiveMapFeature.addScanConsumer("RunStats", () -> RunStatsConfig.getInstance().isEnabled() && RunStatsConfig.getInstance().isTrackRooms());
         ChatObserver.subscribe(RunStatsFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RunStatsFeature.tick", RunStatsFeature::tick));
     }

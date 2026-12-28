@@ -32,7 +32,9 @@
      "Dungeon map: a room of several tiles is drawn whole, the right way round, as soon as one of its tiles is scanned",
      "Sell When Nearly Full sells before the inventory is full: also when the next room's item secrets would not fit and in the Quiz countdown, a mob nearby no longer puts it off once there is no room, and it clicks at Auto Sell's Min wait. Routes and Pick Up Missed Secrets no longer wait for an item a full inventory cannot take.",
      "Auto Clear: a walk into a key room ends the moment the map shows that room as discovered, and it warps on from there",
-     "Phone App: your phone now pairs with your PC, so it stays connected when you switch instances or accounts, can show several open games, and an already paired phone can let another device in"
+     "Phone App: your phone now pairs with your PC, so it stays connected when you switch instances or accounts, can show several open games, and an already paired phone can let another device in",
+     "Dungeon features that go by the rooms (Blood Rush Helper and Splits, Insta Clear Warning, Mob Highlight, Room Alerts, Secrets HUD, Room Name, Run Stats, Run Summary, Etherwarp Waypoints and the leap menu's map) now find them with the Dungeon Map and every solver off, and the room scan no longer runs when nothing uses it.",
+     "Auto Three Weirdos turns toward a weirdo before the server has sent it, so its first talk goes on the tick it appears Auto Three Weirdos stays crouched through its talks and the chest after a crouched warp in, and puzzle chest and lever clicks no longer stand up first when the held item lets a crouched click through"
     ]
    }
   ]

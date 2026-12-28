@@ -679,4 +679,5 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   (15, 57, z) of all three comes in ONE update, the pistons settle about 3 ticks after it, and a door that opens loses that top wool first. So exactly three top wools are the
   whole set: `WaterSolverFeature.scan` reads them at once (3.5 ticks sooner on average). Nobody has clicked a lever before the doors stood, so whether
   Hypixel takes one is unknown and Auto Water Board waits (`doorsMoving`). Testkit 93-solve-waterboard-woolwarp1227 and -woolhold1227.
+- A crouched landing: talk and chest go crouched (no release, no swap). The crouch is re-held each tick but never under an open screen: a held sneak under a menu flags MultiActionsC on his window click.
 - Leaving the Quiz on the press (quiz-onetick2-1227): a "likely" answer to a question that is not a count counts as known. His logs: 30 likely presses, 0 wrong (15 counts, 15 others); alpha's table has only ever differed in counts; a wrong press fails the puzzle whether he waits or not. Counts and real guesses still wait for Oruo. Going back early for question 3 costs nothing: the press is on the opening tick.
