@@ -280,7 +280,7 @@ final class SettingTooltipsData {
         d.put("first click delay", "Wait before the first click of each Chronomatron or Ultrasequencer round, 150-3000 ms, 600 by default (cheat build).");
         d.put("random delay (max)", "Cheat build: max random extra delay added to every bot click, 0-1000 ms in 50 ms steps, 50 by default. It only adds time.");
         d.put("auto-renew charges", "Cheat build: how many Renew Experiments charges (0-3) the bot buys per day.");
-        d.put("max titanic price", "Cheat build: the most the bot pays for a Titanic Experience Bottle, 0 (the default) disables. Drag in 50k steps or type an exact amount.");
+        d.put("max titanic price", "Cheat build: the most the bot pays for a Titanic Experience Bottle, 1,000,000 by default, 0 disables. Drag in 50k steps or type an exact amount.");
         d.put("click protection", "Blocks clicks on the wrong Chronomatron or Ultrasequencer slot; hold Shift to click anyway.");
         d.put("notify max clicks reached", "Sends a chat message and sound when you hit the max Superpairs click bonus or run out of clicks.");
         d.put("experimentation table profit", "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.");
@@ -683,7 +683,7 @@ final class SettingTooltipsData {
         d.put("custom mage beam", "In dungeons, redraws every Mage beam as one clean colored line.");
         d.put("hide particles", "Hides the vanilla Mage beam's firework particles in dungeons.");
         d.put("beam color", "Color of the custom Mage beam line.");
-        d.put("auto dialogue", "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins.");
+        d.put("auto dialogue", "Cheat build: answers NPC dialogue with the only or green option (the first if none has a color), skipping anything that costs coins.");
         d.put("breaker aura", "Cheat build: in a boss fight only, breaks the blocks you picked with the Pick Block Key once they are in reach, while you hold a charged Dungeon Breaker.");
         d.put("blocks/cycle", "Cheat build: most blocks Breaker Aura breaks at once (1-5).");
         d.put("cooldown", "Minimum wait between two automatic actions.");

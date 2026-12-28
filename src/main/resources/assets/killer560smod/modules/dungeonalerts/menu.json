@@ -15,7 +15,7 @@
   "dungeon alerts/cleared color": "Color of the Room Cleared alert text.",
   "dungeon alerts/display time": "How long the room alert text stays up, 0.5-3.0 seconds.",
   "dungeon alerts/on-screen text": "Shows the room name and alert as orange text on screen.",
-  "dungeon alerts/room cleared": "Alerts when a room's objective is cleared, for any room on the map.",
+  "dungeon alerts/room cleared": "Alerts when a room's objective is cleared, for the room you are standing in.",
   "dungeon alerts/secrets color": "Color of the Secrets Done alert text.",
   "dungeon alerts/secrets done": "Alerts once every secret in the room you're standing in is found.",
   "low health alert": "Shows a title and plays a sound when a teammate's health turns red on the dungeon sidebar.",

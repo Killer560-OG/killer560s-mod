@@ -6,7 +6,7 @@
   "dungeon map": "Draws the real dungeon map as a HUD overlay, showing only what your hotbar map has revealed. Scroll over it in the HUD editor to size it.",
   "dungeon map/border color": "Outline color around the HUD map; set alpha to 0 for no border.",
   "dungeon map/class colors": "Colors player markers and their names by dungeon class.",
-  "dungeon map/map theme": "The map's room colors: Real Map (Hypixel's), Amber, Dark, Light, Ocean, Green, Match Menu Theme (follows the mod menu's theme) or Custom (your own schemes).",
+  "dungeon map/map theme": "The map's room colors: Real Map (Hypixel's), one of the other built-in schemes, or Custom (your own schemes).",
   "dungeon map/mark reported rooms": "Marks rooms and doors your party shared that you haven't seen yourself.",
   "dungeon map/player heads": "Draws you and your teammates as their skin faces, turned to face the way they look.",
   "dungeon map/predict unseen rooms": "Draws the whole floor your map has not shown yet as the mod's best guess: room shapes, their types and the doors between them, worked out from the map, the floor and the puzzles in the tab list. Guessed rooms and doors look like real ones, only a little dimmer, and each turns into the real one as soon as the map shows it. A kind (puzzle, trap, miniboss, fairy) is colored only when it is at least an even bet, and a room that is probably a puzzle, trap or miniboss is split into strips of those still possible. The guessed Blood Room reads Blood? until the guess is sure. It is a guess and is often wrong early in a run.",

@@ -295,6 +295,9 @@ Measured (`tools/bench/exact.sh`): path-node pairs, 3 floors x 60: the graph too
   `ClearExecutor.arrivalSeq` moves when a path ends where it planned; within 3 s of one, standing within 3 blocks of the
   arrival and at the doorway spot or inside the maze, before any maze teleport, Auto Teleport Maze walks onto the start pad
   (15,69,12) and runs from its teleport. Walking in yourself does not trigger it. Same on Hypixel.
+- **Teleport Maze: no etherwarp in from outside.** Hypixel says "You cannot do that in this room!" and leaves him where he is
+  (ten of ten in one recorded run, 3.5 blocks and more inside); the doorway strip takes one. The sim refuses the same
+  (`SimAbilities.mazeLocked`, testkit `1228-sim-maze-nowarp`).
 - **Teleport Maze: round the walls.** The capture has a cobblestone wall (collision 1.5) in the middle of two sides of
   every chamber, between the two pads on that side, so a straight walk to the pad beside you timed out.
   `autopuzzles/MazeWalk` is a grid Dijkstra at the pad's feet level (8 neighbors, no corner cutting, 0.6 step-up, nothing

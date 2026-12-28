@@ -400,6 +400,11 @@ public final class SimAbilities {
             return false;
         }
         BlockPos target = hit.pos();
+        if (mazeLocked(target)) {
+            SIM_LOG.info("[Sim] No etherwarp into the Teleport Maze (to {})", target.toShortString());
+            sayNotInThisRoom(sp);
+            return false;
+        }
         double standY = com.killer560.hub.dungeon.SimHost.ether.standY(level, target);
         teleport(sp, target.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, target.getZ() + 0.5);
         return true;
@@ -589,14 +594,25 @@ public final class SimAbilities {
     /** No etherwarp while STANDING in Boulder. Instant Transmission is left alone: it stops at a box like a wall, while an etherwarp lands on top of one. */
     private static boolean etherwarpLocked(String room) { return room != null && room.equalsIgnoreCase("Boulder"); }
 
+    /** No etherwarp from outside lands in the Teleport Maze either (his 12-28 1:27 AM run: ten refused, 3.5 blocks and more
+     *  inside); its doorway takes one. */
+    private static boolean mazeLocked(BlockPos target) {
+        return isTeleportMaze(SimState.roomNameAt(target.getX(), target.getZ()))
+                && com.killer560.hub.livemap.DungeonLayout.inServerRoom(target.getX() + 0.5, target.getZ() + 0.5);
+    }
+
+    private static void sayNotInThisRoom(ServerPlayer sp) {
+        sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("You cannot do that in this room!")
+                .withStyle(net.minecraft.ChatFormatting.RED));
+    }
+
     /** Hypixel's own refusal for a use in Boulder; the sim's own wording stays in the log. */
     private static void sayEtherwarpLocked(ServerPlayer sp) {
         long now = System.currentTimeMillis();
         if (now - lastTrapMessageMs < 1000L) return;
         lastTrapMessageMs = now;
         SIM_LOG.info("[Sim] No etherwarp in Boulder - solve it and walk.");
-        sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("You cannot do that in this room!")
-                .withStyle(net.minecraft.ChatFormatting.RED));
+        sayNotInThisRoom(sp);
     }
 
     private static final org.slf4j.Logger SIM_LOG = com.killer560.hub.util.ModLog.get("killer560smod-sim");
