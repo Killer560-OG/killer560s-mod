@@ -4751,7 +4751,7 @@ public final class AutoClearFeature {
             return true;
         }
         final double separation = bestD;
-        action = "roaming " + roomName + " (" + (roamSpotsTried + 1) + "/" + ROAM_MAX_SPOTS + ")";
+        action = "roaming " + roomName + " (" + (roamSpotsTried + 1) + "/" + (ROAM_MAX_SPOTS + roamDoorSpots) + ")";
         if (!walkInsteadOfTrip(client, player, spot, null, "roam spot " + (roamSpotsTried + 1) + " in " + roomName)) {
             startTrip(client, player, () -> {
                 tripTo(spot);
@@ -4769,10 +4769,10 @@ public final class AutoClearFeature {
         LOGGER.info(String.format(Locale.US, "[AutoClear] roam %d/%d in %s: to %s, %.1f blocks away and %.1f from the"
                         + " nearest spot looked from - why: no starred mob in sight for %d ticks, the room not cleared"
                         + " (%d killed here so far, %d skipped as out of reach - tried again from there)", roamSpotsTried,
-                ROAM_MAX_SPOTS, roomName, spot.toShortString(), player.position().distanceTo(new Vec3(spot.getX() + 0.5,
+                ROAM_MAX_SPOTS + roamDoorSpots, roomName, spot.toShortString(), player.position().distanceTo(new Vec3(spot.getX() + 0.5,
                         spot.getY() + 1.0, spot.getZ() + 0.5)), separation, noMobTicks, killsInRoom, freed));
         ModChat.log(CHAT, ModChat.text("Nothing in sight - looking from another spot "),
-                ModChat.dim("(" + roamSpotsTried + "/" + ROAM_MAX_SPOTS + ")"));
+                ModChat.dim("(" + roamSpotsTried + "/" + (ROAM_MAX_SPOTS + roamDoorSpots) + ")"));
         return true;
     }
 
@@ -5390,8 +5390,12 @@ public final class AutoClearFeature {
         princeLast = false;
         princeLater.clear();
         princeTried.clear();
+        princeShutNoted.clear();
         princeGoing = null;
     }
+
+    /** Rooms left with their tomb behind a locked door, noted for the last phase once: a second visit must not loop. */
+    private static final Set<String> princeShutNoted = new HashSet<>();
 
     /** Autopilot Solo sets it while it still has any other score to take, and clears it for the last step. */
     public static void princeLast(boolean on) {
@@ -5512,7 +5516,8 @@ public final class AutoClearFeature {
         return out;
     }
 
-    /** Reads this room visit's prince once, when he stands in the room. True while the step still has work (the room is not left). */
+    /** Reads this room visit's prince once, when he stands in the room. True while the step has work it can do (the room is
+     *  not left): a tomb behind a locked door is none. */
     private static boolean princeHolds(Minecraft client, DungeonLayout layout, int room) {
         if (roomName == null || client.level == null || client.player == null || layout.currentRoom() != room) {
             return false;
@@ -5520,7 +5525,7 @@ public final class AutoClearFeature {
         if (!roomName.equals(princeFor)) {
             princeInit(client, layout, room);
         }
-        return !princeDone;
+        return !princeDone && (tombShut == null || !tombShut.equals(lockedDoors(layout)));
     }
 
     private static void princeInit(Minecraft client, DungeonLayout layout, int room) {
@@ -5668,6 +5673,9 @@ public final class AutoClearFeature {
             tombShut = lockedDoors(layout);
             tombTrips.clear();
             tombTicks = 0;
+            if (princeShutNoted.add(roomName)) {
+                princeLater.put(roomName, tombsHere);
+            }
             LOGGER.info("[AutoClear] Prince: its tomb is behind a locked door - not searched again until a door changes");
         }
         if (tombShut != null) {
