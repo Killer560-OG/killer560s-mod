@@ -233,17 +233,23 @@ Nothing in the sim breaks a wither or blood door block, key or no key, as on Hyp
 by Superboom's per-block loop and by `SimItems.breakIfBreakable`. A refused break changes no block, so the client has no ghost
 hole. Testkit 1121-sim-witherdoor-anyitem and 1121-sim-witherdoor-nobreak.
 
-## A hand-drawn puzzle or trap room gets one door (simpuzzledoor-1122)
+## A hand-drawn one-door room gets one door (simpuzzledoor-1122, sim-entrance-one-door-1222)
 
 killer560 placed Creeper Beams in the middle of four rooms by hand and the map drew a door on all four sides. The
 drawing's door pass (`SimFloorGen.linkDoors`, used only by `planExplicit`: the editor grid and Play) was a plain
 spanning tree in scan order, so a puzzle that sat where the scan reached it first became a hub, while the generator
-(`SimFloorLayout.doorLinks`) had always joined puzzles last. It now does the same for puzzles and trap rooms
-(`isOneDoor` / `isTrap`): every other room is joined first, then each dead end takes the first link to an ordinary
-neighbor (NORMAL type before any other, never blood, never another dead end). A map whose rooms are reachable only
-THROUGH the puzzle (a puzzle in the middle of a cross) therefore leaves those rooms disconnected; the editor cannot
-tell a half-drawn map from a broken one, so it refuses only the placement that walls a puzzle or trap in
-(`SimFloorGen.doorsOf` == 0: every touching neighbor is a dead end or blood). The editor's drawn doors and the built world
-share one `cellDoor` array, so they agree. Testkit 1122-sim-puzzledoor.
+(`SimFloorLayout.doorLinks`) had always joined puzzles last. It now does the same for every room `SimFloorLayout.isDeadEnd`
+names (puzzle, trap, Blood, Entrance, miniboss, rare): every other room is joined first, then each dead end takes the first
+link to an ordinary neighbor (NORMAL type before any other, never another dead end; only the Entrance may open straight into
+one, for a drawing of just those two). A map whose rooms are reachable only THROUGH one of them (a puzzle in the middle of a
+cross) therefore leaves those rooms disconnected; the editor cannot tell a half-drawn map from a broken one, so it refuses
+only the placement that walls such a room in (`SimFloorGen.doorsOf` == 0: every touching neighbor is a dead end). The
+editor's drawn doors and the built world share one `cellDoor` array, so they agree. Testkit 1122-sim-puzzledoor.
+
+Until sim-entrance-one-door-1222 only puzzles and traps were held to it, so a drawn Entrance or Blood between rooms got up
+to four doors. Generated floors never did (testkit 1447-sim-one-door; 2,688 LayoutSim floors). Hypixel, in 920 of his logged
+runs: Entrance 837 of 837 with one door, always into a NORMAL room, Blood 871 of 871 likewise, traps 888, puzzles 2,907,
+miniboss rooms 898 and rare rooms 27, one door each. A test floor that hangs a room on the Entrance alone is refused by Play.
+Testkit 1222-sim-drawn-onedoor.
 
 Play refuses a map with a room no door path reaches from the Entrance (simcross-1123): `SimFloorGen.unreachable(decoded)` joins rooms over the final door array and counts the rooms outside the Entrance's group (the first room when none is drawn). `buildExplicit` returns -2 with a chat line, the editor shows "not built" in its status line, and a Generate plan goes through the same check. The cross (a puzzle between four normal rooms) is refused this way, since the puzzle has one door. Testkit 1123-sim-crossdoor.

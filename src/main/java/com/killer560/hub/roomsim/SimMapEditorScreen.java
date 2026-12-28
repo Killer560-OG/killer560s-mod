@@ -566,7 +566,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
             SimState.setFloorLabel(labelWas);
         }
         if (built == -2) {
-            status = "not built: some rooms cannot be reached from the Entrance (a puzzle or trap has one door)";
+            status = "not built: some rooms cannot be reached (the Entrance, Blood, puzzles and traps have one door)";
         }
         if (built > 0) {
             int puzzles = 0;
@@ -619,9 +619,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
                 pinned.put(slot, selected);
                 rebuildOccupancy();
                 status = "placed " + selected;
-                // A puzzle or trap has one door: refuse it when every neighbor is a dead end or blood.
-                String t = SimFloorGen.typeOf(selected);
-                if (drawnPlan != null && (SimFloorLayout.isTrap(selected, t) || "PUZZLE".equalsIgnoreCase(t))) {
+                // A one-door room: refuse it when every neighbor is one too.
+                if (drawnPlan != null && SimFloorLayout.isDeadEnd(selected, SimFloorGen.typeOf(selected))) {
                     int room = java.util.Arrays.asList(drawnPlan.nameTable()).indexOf(selected);
                     if (room >= 0 && SimFloorGen.doorsOf(drawnPlan, room) == 0) {
                         placements.remove(slot);

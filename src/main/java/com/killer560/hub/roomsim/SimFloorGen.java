@@ -529,40 +529,32 @@ public final class SimFloorGen {
                 edges.add(new int[]{a, bCell, c[0], c[1], n[0], n[1]});
             }
         }
-        // A puzzle or trap has ONE door on Hypixel (SimFloorLayout.isDeadEnd): every other room is joined first,
-        // then each of these takes the first link to an ordinary neighbor, a NORMAL type before any other, never
-        // blood and never another dead end. Without a door it stays walled in (the editor refuses that placement).
-        boolean[] leaf = new boolean[names.size()];
-        for (int i = 0; i < leaf.length; i++) {
-            String t = typeOf(names.get(i));
-            leaf[i] = SimFloorLayout.isTrap(names.get(i), t) || SimFloorLayout.isOneDoor(t);
-        }
-        boolean[] hasDoor = new boolean[leaf.length];
+        // The Entrance, Blood, a puzzle, a trap, a miniboss and a rare room have ONE door on Hypixel
+        // (SimFloorLayout.isDeadEnd). Pass 0 joins every other room. Then each of these takes its first link to a NORMAL
+        // neighbor (1), else to any other ordinary one (2). Last, the Entrance may open straight into one of them (3): a
+        // drawing of only those two. One left without a door is walled in, which the editor and Play refuse.
+        boolean[] deadEnd = new boolean[names.size()];
+        for (int i = 0; i < deadEnd.length; i++) deadEnd[i] = SimFloorLayout.isDeadEnd(names.get(i), typeOf(names.get(i)));
+        boolean[] full = new boolean[deadEnd.length];
         int doors = 0;
-        for (int pass = 0; pass < 3; pass++) {
+        for (int pass = 0; pass < 4; pass++) {
             for (int[] e : edges) {
                 int ra = cellRoom[e[0]];
                 int rb = cellRoom[e[1]];
-                int between = (e[0] + e[1]) / 2;
+                int deadEnds = (deadEnd[ra] ? 1 : 0) + (deadEnd[rb] ? 1 : 0);
+                if (deadEnds != (pass == 0 ? 0 : pass == 3 ? 2 : 1) || full[ra] || full[rb]) continue;
                 int[] ca = {e[2], e[3]};
                 int[] cb = {e[4], e[5]};
-                if (cellDoor[between] != DungeonLayout.DOOR_NONE) continue;
-                boolean toBlood = blood != null && (same(ca, blood) || same(cb, blood));
-                if (pass == 0) {
-                    if (leaf[ra] || leaf[rb]) continue;
-                } else {
-                    if (leaf[ra] == leaf[rb]) continue;   // dead end to dead end, or no dead end here
-                    int l = leaf[ra] ? ra : rb;
-                    int o = leaf[ra] ? rb : ra;
-                    if (hasDoor[l] || toBlood) continue;
-                    if (pass == 1 && !"NORMAL".equalsIgnoreCase(typeOf(names.get(o)))) continue;
-                    hasDoor[l] = true;
-                }
+                boolean fromEntrance = same(ca, entrance) || same(cb, entrance);
+                if (pass == 1 && !"NORMAL".equalsIgnoreCase(typeOf(names.get(deadEnd[ra] ? rb : ra)))
+                        || pass == 3 && !fromEntrance) continue;
                 // Already reachable from each other: a door here would be a second way in.
                 if (find(parent, ra) == find(parent, rb)) continue;
                 union(parent, ra, rb);
-                boolean fromEntrance = entrance != null && (same(ca, entrance) || same(cb, entrance));
-                cellDoor[between] = toBlood ? DungeonLayout.DOOR_BLOOD
+                full[ra] = deadEnd[ra];
+                full[rb] = deadEnd[rb];
+                boolean toBlood = blood != null && (same(ca, blood) || same(cb, blood));
+                cellDoor[(e[0] + e[1]) / 2] = toBlood ? DungeonLayout.DOOR_BLOOD
                         : fromEntrance ? DungeonLayout.DOOR_ENTRANCE
                         : DungeonLayout.DOOR_NORMAL;
                 doors++;
