@@ -1332,12 +1332,32 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - Two days later (mana-spend-1225, his runs of 12-24 and 12-25) 119 of 227 repeats on one spot still hit nothing. A miniboss's
   damage line (about 2M) was taken as what every mob takes, so the next mobs were not trusted to be dead, and a mob with no
   health read counted as one that takes more. Both wait now. At a miniboss a cast still goes every two ticks (55 of 86 were
-  needed), except under a quarter of the maximum mana: there the mana of a wasted one takes 6 to 9 ticks to come back.
+  needed), except with little mana left: on an empty bar the mana of a wasted one takes 6 to 9 ticks to come back. Little is
+  under 1000 (roomkill-worst-1228; it was a quarter of the maximum): of the casts 3 to 8 ticks apart in his 12-27 and 12-28 clears
+  16 of 43 under 1000 had an empty bar within 400 ticks, 5 of 98 above it, and each wait cost about 2 ticks at a miniboss.
   A miniboss's tag does not tell when it dies: a Shadow Assassin's read 10M through 26.6M of damage, a Lost Adventurer's rose.
 - Where the mana of a run goes (his seven F7 runs of 12-25, about 35k each): trips between rooms 39%, route warps 26%, trips
   inside a room 11%, Wither Impacts that hit 13% and that hit nothing 5%. One pulse every 20 ticks gives 2.2% of the maximum the
   bar shows, which is 1.39 times as high with the Hyperion in hand as with the AOTV (a swap counts 5 or 6 ticks later). On an
   empty bar a warp costs 4 to 5 ticks and a cast 6 to 9, so the order of the rooms and the item in an idle hand decide the wait.
+
+## A block click does not stop the last cast ahead (roomkill-worst-1228)
+
+- About 100 trips of his 12-27 and 12-28 runs waited for their landing (2 to 3 ticks each) because a secret, door or
+  puzzle click was still waiting for its second half: `ClearExecutor.landingAhead` refused on any stored click. A use whose ray
+  (4.5 blocks from the landing, along the look last heard, the last warp's) meets nothing goes off with one stored: 655 of 655
+  warps and 27 of 30 casts in those recordings. Only a ray that may meet a block refuses now (`RightClick.mayPairFrom`).
+- Only where no mob of the room is left after it (`AutoClearFeature.moreAfter`): that cast leaves the click stored and the look heard
+  straight down, so every later trip of the room waits for its landing. Without the rule the 26-floor rush bench lost a quarter of
+  its trips from a landing in flight (416 to 309 log lines) and 8 ticks a floor; the cast on the landing uses the click up instead.
+
+## What kept the next trip from leaving with the landing in flight (roomkill-worst-1228)
+
+- Over 26 rush floors the warp after a cast ahead went a tick later 138 times and waited 318 ticks in all otherwise. 76 of them: the
+  room's kill plan had a cast across next, which waits for the landing and a turn (5 ticks). One warp onto a block that kills
+  the same mobs goes instead (`goOnAhead`, testkit `1228-sim-ac-goonahead`).
+- 24 of them: the path searched ahead was thrown away and searched again, because an ahead search is for the exact block and a
+  mob trip takes a near landing too. A path to the exact block now serves both (`ClearExecutor.adoptPreplan`).
 
 ## What a Wither Impact should have killed is left to it (castleave-1223, his 12-23 F7 runs)
 

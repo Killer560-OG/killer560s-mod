@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * trip later: the hit line, the deaths, then the use's ack. Until then the mobs a cast should have killed are left to it
  * ({@link #take}) and a repeat that would only reach such mobs, or ones with no health read, waits ({@link #pending}); once
  * it has answered they are looked at again ({@link #judged}). One that takes more (a miniboss, one hit and still alive) is
- * neither left nor waited for: it is cast at every {@link AutoClearFeature#FAST_REPEAT_TICKS} ticks, unless mana is low:
+ * neither left nor waited for: it is cast at every {@link AutoClearFeature#FAST_REPEAT_TICKS} ticks, unless little mana is left:
  * then every repeat waits, as the last cast may have been the one that killed.
  */
 final class ImpactAnswer {
@@ -190,13 +190,13 @@ final class ImpactAnswer {
     }
 
     /** True while a repeat from {@code feet} should wait for the answer to the last cast there. */
-    static boolean pending(Vec3 feet, List<Entity> mobs, ToDoubleFunction<Entity> health, boolean manaLow) {
+    static boolean pending(Vec3 feet, List<Entity> mobs, ToDoubleFunction<Entity> health, boolean manaShort) {
         Cast c = last;
         if (c == null || !open.contains(c) || c.at.distanceToSqr(feet) > 1.0 || c.late()) {
             return false;
         }
         for (Entity e : mobs) {
-            if (!manaLow && e.isAlive() && WeaponReach.hyperionHits(feet, e.getBoundingBox())) {
+            if (!manaShort && e.isAlive() && WeaponReach.hyperionHits(feet, e.getBoundingBox())) {
                 Double hp = c.reached.get(e.getId());   // (one that came in since was there for the server already)
                 if ((hp == null ? health.applyAsDouble(e) : hp) > trusted) {
                     return false;

@@ -693,7 +693,7 @@ public final class ClearExecutor {
         }
         Inflight f = inflight;
         if (f != null && awaiting == null && (tileIdx >= 0 ? f.tileIdx() == tileIdx
-                : f.tileIdx() < 0 && f.to().equals(to) && f.exact() == goalExact)
+                : f.tileIdx() < 0 && f.to().equals(to) && (f.exact() || !goalExact))
                 && player.position().distanceTo(f.from()) <= 3.0) {
             // Its path is being searched ahead on the planner thread right now: a second search would only queue
             // behind it. This trip takes that path the moment it comes (offerPreplan).
@@ -1538,7 +1538,7 @@ public final class ClearExecutor {
         if (p == null) {
             return false;
         }
-        boolean same = tileIdx >= 0 ? p.tileIdx() == tileIdx : p.tileIdx() < 0 && p.to().equals(to) && p.exact() == goalExact;
+        boolean same = tileIdx >= 0 ? p.tileIdx() == tileIdx : p.tileIdx() < 0 && p.to().equals(to) && (p.exact() || !goalExact);
         Minecraft client = Minecraft.getInstance();
         if (!same || p.level() != client.level || System.currentTimeMillis() - p.madeMs() > PREPLAN_MAX_AGE_MS) {
             if (!same) {
@@ -2932,18 +2932,19 @@ public final class ClearExecutor {
     /**
      * The landing a fast trip's last warp is still in flight to, while it is as certain as the landing every hop of the
      * trip was chained from (ac-cast-ahead-1128): every warp went out on an earlier tick, none waits to be sent again,
-     * no use went out this tick, fewer than {@link #MAX_LEAD} are unanswered and no block click is unpaired (the use
-     * would be taken as its second half). Else null. Only an AIM may be worked out from it: he is never moved there.
+     * no use went out this tick, fewer than {@link #MAX_LEAD} are unanswered and a use from there is not taken as the
+     * second half of an earlier block click (in the air, along the look the server last heard, it goes off with one
+     * stored). Else null. Only an AIM may be worked out from it: he is never moved there.
      */
     public static Vec3 landingAhead() {
         if (!goalFastArrival || syncDelay != 1 || pendingInteract != null || eatenHop != null
                 || (nodes != null && !nodes.isEmpty()) || issued.isEmpty() || confirmed >= issued.size()
                 || issued.size() - confirmed >= MAX_LEAD || lastIssueTick >= clientTicks
-                || com.killer560.hub.util.RightClick.itemUsesSent() != itemUsesAtTickStart
-                || com.killer560.hub.util.RightClick.unpaired()) {
+                || com.killer560.hub.util.RightClick.itemUsesSent() != itemUsesAtTickStart) {
             return null;
         }
-        return issued.get(issued.size() - 1);
+        Vec3 land = issued.get(issued.size() - 1);
+        return com.killer560.hub.util.RightClick.mayPairFrom(Minecraft.getInstance().player, land) ? null : land;
     }
 
     /**
@@ -2956,7 +2957,8 @@ public final class ClearExecutor {
      * @return true when the use went out
      */
     public static boolean useAhead(Minecraft client, LocalPlayer player, float yaw, float pitch) {
-        if (landingAhead() == null || client.level == null
+        Vec3 land = landingAhead();
+        if (land == null || client.level == null
                 || !(client.gameMode instanceof MultiPlayerGameModeInvoker invoker)
                 || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)
                 || com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0) {
@@ -2965,8 +2967,8 @@ public final class ClearExecutor {
         int usesBefore = com.killer560.hub.util.RightClick.usesSent();
         try {
             invoker.killer560smod$invokeEnsureHasSentCarriedItem();
-            invoker.killer560smod$invokeStartPrediction(client.level,
-                    sequence -> new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, sequence, yaw, Mth.clamp(pitch, -90f, 90f)));
+            com.killer560.hub.util.RightClick.sendFrom(land, () -> invoker.killer560smod$invokeStartPrediction(client.level,
+                    sequence -> new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, sequence, yaw, Mth.clamp(pitch, -90f, 90f))));
         } finally {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
         }

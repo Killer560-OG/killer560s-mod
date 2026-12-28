@@ -843,6 +843,11 @@ public final class RightClick {
         return unpaired() && player != null && serverRay(player, feet, yaw, pitch) != null;
     }
 
+    /** {@link #mayPairFrom(LocalPlayer, Vec3, float, float)} along the look the server last heard; true while none is known. */
+    public static boolean mayPairFrom(LocalPlayer player, Vec3 feet) {
+        return unpaired && (!sentKnown || mayPairFrom(player, feet, sentYaw, sentPitch));
+    }
+
     /** Where the last movement packet (or teleport answer) put him for the server; his position when none is known. */
     public static Vec3 heardFeet(LocalPlayer player) { return sentFeet(player); }
 

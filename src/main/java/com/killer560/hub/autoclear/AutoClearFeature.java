@@ -1611,7 +1611,8 @@ public final class AutoClearFeature {
         Entity target = land == null || land == castAheadOn || client.level == null ? null : client.level.getEntity(targetId);
         if (!alive(target) || now - lastPressTick < FAST_REPEAT_TICKS
                 || !WeaponReach.hyperionHits(land, target.getBoundingBox())
-                || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())) {
+                || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())
+                || com.killer560.hub.util.RightClick.unpaired() && moreAfter(land)) {
             return;
         }
         boolean sure = castSure(client, player, land);   // before the use: its own mana is not missing yet
@@ -1632,6 +1633,20 @@ public final class AutoClearFeature {
                 fmt(land), targetName);
         primeWarpAfterCast(land);   // as the cast on the landing tick did: the sneak for the trip that follows it
         searchAhead(client, land);
+    }
+
+    /**
+     * Whether a mob of the room is left to go to after a cast at {@code land}. With a block click still stored that cast then
+     * waits for the landing and uses the click up: sent ahead it leaves the click stored, and with the look heard straight
+     * down each later trip of the room waits ({@link #goOnAhead}).
+     */
+    private static boolean moreAfter(Vec3 land) {
+        for (Entity e : roomMobs) {
+            if (e.isAlive() && !WeaponReach.hyperionHits(land, e.getBoundingBox())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Trips started from a landing the server had not answered yet, ever - for the testkit. */
@@ -1674,8 +1689,10 @@ public final class AutoClearFeature {
         AutoClearConfig cfg = AutoClearConfig.getInstance();
         planRepositions(client, land, mobs, weaponNow, layout, room);   // the plan made at the arrival, now
         KillPlanner.Step ks = killStepAt(client, player, cfg, land, true);
-        BlockPos stand = ks == null ? coverAhead(client, land, mobs) : ks.kind() == KillPlanner.ETHER ? ks.stand() : null;
-        if (stand == null || noLandStands.contains(stand) || noLandAt(stand, TeleportUtils.standBlock(land))
+        // A cast across would wait for the landing and a turn: one warp that kills the same mobs goes now, its cast a tick later.
+        boolean across = ks != null && ks.kind() == KillPlanner.CAST;
+        BlockPos stand = ks == null || across ? coverAhead(client, land, mobs) : ks.kind() == KillPlanner.ETHER ? ks.stand() : null;
+        if (stand == null || across && !oneWarpTo(land, stand) || noLandStands.contains(stand) || noLandAt(stand, TeleportUtils.standBlock(land))
                 || noExit(client, player, stand) || exitPending(stand)) {
             return false;
         }
@@ -1685,6 +1702,9 @@ public final class AutoClearFeature {
             if (WeaponReach.hyperionHits(there, e.getBoundingBox())
                     && (next == null || e.distanceToSqr(there) < next.distanceToSqr(there))) {
                 next = e;
+            } else if (across && targetOf(e) >= 0 && (ks.kills() & (1L << targetOf(e))) != 0
+                    && !WeaponReach.hyperionHits(there, e.getBoundingBox())) {
+                return false;
             }
         }
         if (next == null || !ClearExecutor.goOnAhead(stand)) {
@@ -1709,7 +1729,8 @@ public final class AutoClearFeature {
         if (ks != null) {
             killPlanMoves++;
             planAt++;
-        } else {
+        }
+        if (ks == null || across) {
             askPlan(client, player, cfg, there, aliveTargets(player));
         }
         LOGGER.info("[AutoClear] etherwarp toward {} at {}: stand {}, from the landing in flight {}", targetName,
@@ -5847,7 +5868,7 @@ public final class AutoClearFeature {
                         && preTurnForHop(client, player, feet)) {
                     return;
                 }
-                if (weapon == AutoClearConfig.Weapon.HYPERION && ImpactAnswer.pending(feet, roomMobs, AutoClearFeature::castHealth, manaLow())) {
+                if (weapon == AutoClearConfig.Weapon.HYPERION && ImpactAnswer.pending(feet, roomMobs, AutoClearFeature::castHealth, manaShort())) {
                     bodyWanted = true;
                     tickKind = "firing";
                     if (player.getXRot() > 89f) {   // not a look turned for the cast after this one: that stays, and goes standing
@@ -6777,6 +6798,16 @@ public final class AutoClearFeature {
                     batFlight + BAT_HIT_GRACE_TICKS));
         }
         return true;
+    }
+
+    /** So little mana that a Wither Impact at a miniboss waits for the last one's answer. Under it 16 of 43 long gaps were
+     *  followed by an empty bar within 400 ticks of his recorded runs, above it 5 of 98, and each wait costs 2 ticks. */
+    private static final int SHORT_MANA = 1000;
+
+    private static boolean manaShort() {
+        return com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() >= 0
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() < SHORT_MANA;
     }
 
     /** The action bar's last figure is under {@link #LOW_MANA_SHARE} of his maximum mana. */
