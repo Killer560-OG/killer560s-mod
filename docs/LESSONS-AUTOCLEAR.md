@@ -1484,3 +1484,8 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - Pricing a likely miss into the room choice gains nothing: the new order went from 0.83 s sooner to 0.76, and to 0.82 when told the true rates.
 - Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.
 - Quiz wait (quiz-idle-1227): mana's standing price (`SPARE`) kept him at the board through 7 s waits, though the run ended later for it. `fill` moves one room whose round trip is within 0.8 of the wait to the head when the run ends 0.3 s sooner. With no fit limit more simulated runs end later than sooner.
+
+## King Midas never insta clears; a mob alive at the flip is not proof (midas-noinsta-1227)
+
+- His mob only exists once the altar is boomed. All logged automated flips of King Midas (12-27 stores, 84 entries) had the boom; its "INSTA" entries were our own kills: the flip arrives while the dead mob's name stand still shows health (stars 1, kills 0, alive 1). `InstaClearStore.excludedRoom` keeps it out of the store's answers, the planner and Bad Rooms.
+- The same lag touched other rooms (148 of 1128 logged INSTA lines on his PC had our death line in that second): INSTA now needs a starred stand still up 1.5 s after the flip. Entries already saved cannot be told apart and were left as they are.

@@ -2544,6 +2544,7 @@ final class Autopilot {
                 continue;
             }
             String no = !AutopilotPlanner.instaType(r.type()) ? "a " + r.type() + " room can never insta clear"
+                    : InstaClearStore.excludedRoom(r.name()) ? "it never insta clears"
                     : c.rushIndex() >= 0 ? "a blood rush room"
                     : com.killer560.hub.autoclear.KeyRooms.guardOf(layout, r.room()) != null ? "its key would be lost" : null;
             if (no != null) {

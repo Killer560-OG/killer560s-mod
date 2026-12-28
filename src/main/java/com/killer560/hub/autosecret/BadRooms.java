@@ -34,7 +34,7 @@ final class BadRooms {
      * @param type  the room database's type (only {@link AutopilotPlanner#instaType} rooms can be insta cleared)
      */
     static boolean is(String room, int tiles, String type) {
-        if (room == null || REMOVE.contains(room) || !AutopilotPlanner.instaType(type) || tiles < 2 && !ADD.contains(room)) {
+        if (room == null || REMOVE.contains(room) || InstaClearStore.excludedRoom(room) || !AutopilotPlanner.instaType(type) || tiles < 2 && !ADD.contains(room)) {
             return false;
         }
         return ADD.contains(room) || table().contains(room);

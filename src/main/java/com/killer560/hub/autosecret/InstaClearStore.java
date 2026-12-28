@@ -181,9 +181,12 @@ final class InstaClearStore {
         return migratedFrom;
     }
 
-    /** The room the recorder never records (and a migration drops): the Entrance never insta clears. */
+    /**
+     * Rooms that never insta clear, so nothing is recorded, known or credited for them: the Entrance, and King Midas, whose mob only comes once
+     * the altar is boomed (entries already in a store for it are ignored).
+     */
     static boolean excludedRoom(String room) {
-        return room != null && room.equalsIgnoreCase("Entrance");
+        return room != null && (room.equalsIgnoreCase("Entrance") || room.equalsIgnoreCase("King Midas"));
     }
 
     synchronized int minSuccesses() {
@@ -268,7 +271,7 @@ final class InstaClearStore {
 
     /** THE RULE: {@code >= minSuccesses} successes and no failure at all, for exactly this room and entry key. */
     synchronized boolean known(String room, String key) {
-        if (room == null || key == null) {
+        if (room == null || key == null || excludedRoom(room)) {
             return false;
         }
         int[] c = counts(room, key);

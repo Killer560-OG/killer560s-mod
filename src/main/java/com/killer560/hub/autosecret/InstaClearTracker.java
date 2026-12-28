@@ -289,7 +289,7 @@ public final class InstaClearTracker {
             return; // back in a room already being watched - the first entry is the one that counts
         }
         if (isEntrance(layout, roomId, room)) {
-            return; // the Entrance never insta clears: every walk out of it was noise
+            return; // never insta clears: nothing to learn
         }
         String key = entryKeyFor(room, landing, fromRoom);
         if (key == null) {
@@ -353,12 +353,11 @@ public final class InstaClearTracker {
                 if (pastGrace) {
                     // Flipped long after he passed through.
                     o.outcome = InstaClearStore.Outcome.PASS_THROUGH;
-                } else if (alive > 0) {
-                    o.outcome = InstaClearStore.Outcome.INSTA;
-                } else if (!p.standsSeen.isEmpty() && p.killed.containsAll(p.standsSeen)) {
+                } else if (alive == 0 && !p.standsSeen.isEmpty() && p.killed.containsAll(p.standsSeen)) {
                     o.outcome = InstaClearStore.Outcome.KILLED;
-                } else if (p.standsSeen.isEmpty() || !nearRoom(client, layout, roomId, 16)) {
-                    // Nothing to judge by yet: no starred mob seen, or he is too far to see them. They stay standing if it insta-cleared, so wait to see them.
+                } else if (alive > 0 || p.standsSeen.isEmpty() || !nearRoom(client, layout, roomId, 16)) {
+                    // Not decided yet. A mob just killed keeps its name stand past the flip, so only one still standing
+                    // {@link #SETTLE_MS} later proves an insta clear; with none in sight (or too far) wait to see them.
                     p.flipAtMs = now;
                     LOGGER.info("[InstaClear] {} flipped {} ms after entry with {} starred mob(s) in sight - waiting up"
                             + " to {} s to see its mobs", p.room, o.flipMs, alive, verifySeconds);
@@ -390,7 +389,7 @@ public final class InstaClearTracker {
     }
 
     /**
-     * A room that flipped before any starred mob could be seen: decide once they can be.
+     * A flip that did not decide itself: a starred mob still standing after the settle proves an insta clear.
      * @return true when the observation is decided (outcome set)
      */
     private static boolean verify(Pending p, long now, int alive, boolean inside) {
@@ -398,9 +397,18 @@ public final class InstaClearTracker {
         if (alive > 0) {
             // Hypixel leaves an insta-cleared room's mobs standing, so starred mobs alive in a cleared room are the
             // proof - however late they came into view.
+            if (now - p.flipAtMs < SETTLE_MS) {
+                return false;
+            }
             o.outcome = InstaClearStore.Outcome.INSTA;
-            o.lateStars = alive;
-            o.verifyMs = now - p.flipAtMs;
+            if (o.aliveAtFlip == 0) {
+                o.lateStars = alive;
+                o.verifyMs = now - p.flipAtMs;
+            }
+            return true;
+        }
+        if (!p.standsSeen.isEmpty() && p.killed.containsAll(p.standsSeen)) {
+            o.outcome = InstaClearStore.Outcome.KILLED;
             return true;
         }
         if (inside) {
