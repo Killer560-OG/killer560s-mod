@@ -89,6 +89,8 @@ public final class FeatureCards {
     private static final Map<BaseTab, String> DESCRIPTIONS = new IdentityHashMap<>();
     /** Last known master state: TRUE / FALSE, or absent when the tab has no master toggle. */
     private static final Map<BaseTab, Boolean> STATE = new IdentityHashMap<>();
+    /** Why the block list keeps the card off; absent when it does not. */
+    private static final Map<BaseTab, String> BLOCKED = new IdentityHashMap<>();
     private static final Map<BaseTab, Boolean> HAS_MASTER = new IdentityHashMap<>();
     /** The epoch a tab's state was read in; an older one is re-read when next drawn ({@link #invalidate}). */
     private static final Map<BaseTab, Integer> READ_AT = new IdentityHashMap<>();
@@ -110,6 +112,7 @@ public final class FeatureCards {
         TEXT.clear();
         DESCRIPTIONS.clear();
         STATE.clear();
+        BLOCKED.clear();
         HAS_MASTER.clear();
         READ_AT.clear();
     }
@@ -149,6 +152,7 @@ public final class FeatureCards {
         MasterSwitch m = masterSwitch(tab, null);
         HAS_MASTER.put(tab, m != null);
         READ_AT.put(tab, epoch);
+        BLOCKED.put(tab, m == null ? null : m.blockedReason());
         if (m == null) {
             STATE.remove(tab);
             return null;
@@ -196,8 +200,17 @@ public final class FeatureCards {
         return refresh(tab);
     }
 
+    /** Why the block list keeps the card off, as its state was last read, or null. */
+    static String blocked(BaseTab tab) {
+        return BLOCKED.get(tab);
+    }
+
     /** The card's description line (cached per tab instance). */
     public static String description(BaseTab tab) {
+        String blocked = blocked(tab);
+        if (blocked != null) {
+            return blocked;
+        }
         String d = DESCRIPTIONS.get(tab);
         if (d == null) {
             d = computeDescription(tab);

@@ -3,6 +3,8 @@
 //   node tools/sign-release.mjs DIST_DIR              sign a folder made by tools/release-assets.py (attach the .sig too)
 //   node tools/sign-release.mjs --release TAG [DIR]   sign a published release (Beta: dev-latest) from its public files;
 //                                                     uploads the .sig when GH_TOKEN is set, else leaves it in DIR to attach
+//   node tools/sign-release.mjs --blocklist FILE      sign the safety list's JSON (killswitch/BlockList): writes FILE.signed.
+//                                                     Its own prefix keeps a list from passing as a release and the reverse
 //   node tools/sign-release.mjs --public-key          the public key AutoUpdater.RELEASE_PUBLIC_KEY must hold
 // Key: ~/.claude/secrets/autoupdate-signing-key.txt (PKCS8 DER, base64) or RELEASE_KEY_FILE.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -17,6 +19,16 @@ const keyFile = process.env.RELEASE_KEY_FILE ?? join(homedir(), ".claude", "secr
 const key = createPrivateKey({ key: Buffer.from(readFileSync(keyFile, "utf8").trim(), "base64"), format: "der", type: "pkcs8" });
 if (args[0] === "--public-key") {
   console.log(createPublicKey(key).export({ type: "spki", format: "der" }).toString("base64"));
+  process.exit(0);
+}
+
+if (args[0] === "--blocklist") {
+  const json = readFileSync(args[1], "utf8");
+  const list = JSON.parse(json);
+  if (!Number.isSafeInteger(list.number) || list.number < 1 || !Array.isArray(list.entries)) throw new Error("not a safety list");
+  const sig = sign(null, Buffer.from("killer560smod-blocklist-v1\n" + json), key).toString("base64");
+  writeFileSync(args[1] + ".signed", sig + "\n" + json);
+  console.log(`signed list ${list.number} with ${list.entries.length} entries: ${args[1]}.signed`);
   process.exit(0);
 }
 

@@ -31,6 +31,18 @@ public final class MasterSwitch {
         return parts;
     }
 
+    /** Why the block list keeps every part off, or null while one can still be turned on. */
+    public String blockedReason() {
+        String reason = null;
+        for (SettingsButtonWidget p : parts) {
+            reason = p.blockedReason();
+            if (reason == null) {
+                return null;
+            }
+        }
+        return reason;
+    }
+
     /** ON while any of the rows is on: the tab is off only when all of them are. */
     public boolean isOn() {
         for (SettingsButtonWidget p : parts) {
@@ -54,7 +66,7 @@ public final class MasterSwitch {
             on[i] = parts.get(i).isOn();
         }
         if (!anyOn) {
-            parts.get(0).press();
+            parts.stream().filter(p -> p.blockedReason() == null).findFirst().orElse(parts.get(0)).press();
             return;
         }
         for (int i = 0; i < on.length; i++) {

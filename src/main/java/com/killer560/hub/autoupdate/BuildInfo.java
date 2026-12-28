@@ -53,6 +53,16 @@ public final class BuildInfo {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
+    /** When this jar's commit was made, in seconds since 1970; 0 when unknown. */
+    public static long commitTime() {
+        String t = props().getProperty("time", "").trim();
+        return t.matches("\\d{1,12}") ? Long.parseLong(t) : 0;
+    }
+
+    public static boolean release() {
+        return flag("release");
+    }
+
     public static String variant() {
         return BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit";
     }
@@ -66,7 +76,7 @@ public final class BuildInfo {
         StringBuilder sb = new StringBuilder();
         sb.append("Build commit: ").append(commit()).append('\n');
         sb.append("Build variant: ").append(variant()).append('\n');
-        sb.append("Build channel: ").append(flag("release") ? "release" : "dev").append('\n');
+        sb.append("Build channel: ").append(release() ? "release" : "dev").append('\n');
         sb.append("Build testing: ").append(flag("testing")).append('\n');
         net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("killer560smod").ifPresent(m -> {
             try {

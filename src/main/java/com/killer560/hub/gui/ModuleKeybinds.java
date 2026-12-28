@@ -269,6 +269,9 @@ public final class ModuleKeybinds {
             boolean on = !extra.on().getAsBoolean();
             extra.set().accept(on);
             extra.save().run();
+            if (on && !extra.on().getAsBoolean()) {
+                return false; // the block list refused it and said why
+            }
             toggles++;
             com.killer560.hub.notify.ModOverlayMessage.show("§6" + extra.name() + ": " + (on ? "§aON" : "§cOFF"), 1500);
             return on;
@@ -278,8 +281,8 @@ public final class ModuleKeybinds {
             return null;
         }
         Boolean on = FeatureCards.toggle(tab, null);
-        if (on == null) {
-            return null;
+        if (on == null || FeatureCards.blocked(tab) != null) {
+            return on;
         }
         toggles++;
         com.killer560.hub.notify.ModOverlayMessage.show("§6" + tab.name + ": " + (on ? "§aON" : "§cOFF"), 1500);

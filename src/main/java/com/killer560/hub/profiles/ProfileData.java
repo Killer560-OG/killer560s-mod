@@ -42,6 +42,8 @@ public final class ProfileData {
     static final Set<String> EXCLUDED_NAMES = Set.of(
             // The profile system itself.
             "profiles", "profiles-import", "profiles-share", "active-profile.txt",
+            // The signed block list: the same for every profile.
+            "blocklist.txt",
             // /reboot's work folder (holds a class file the game launches, and a pid file) and downloads: Auto Update jars, the speech model,
             // the room database and library, pathfinding island graphs with fairy-soul progress.
             "autoupdate-staging", "reboot", "voice-model", "roomdata", "rooms", "pathfinding", "communityroutes.json",

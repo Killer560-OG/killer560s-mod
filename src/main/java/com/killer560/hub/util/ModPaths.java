@@ -338,6 +338,7 @@ public final class ModPaths {
         t.put("interop", "system/interop");
         t.put("updatecheck", "system/updatecheck");
         t.put("autoupdate", "system/autoupdate");
+        t.put("blocklist", "system/blocklist");
         t.put("reboot", "system/reboot");
         t.put("correctionalarm", "system/correctionalarm");
         // The mod-wide Emergency Cancel Key for every macro (killer560smod-macrostop.json, 2026-11-01).

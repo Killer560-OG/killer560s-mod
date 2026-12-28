@@ -451,7 +451,7 @@ public class ModScreen extends Screen {
         return false;
     }
 
-    static String id(BaseTab tab) {
+    public static String id(BaseTab tab) {
         return tab.getClass().getSimpleName();
     }
 
@@ -988,12 +988,15 @@ public class ModScreen extends Screen {
                             w.setY(w.getY() + BANNER_PITCH);
                         }
                     }
-                    banner = offBanner(startY);
+                    String blocked = drawerMaster.blockedReason();
+                    banner = offBanner(startY, blocked);
                     widgets.add(0, banner);
-                    AbstractWidget turnOn = SettingsButtonWidget.builder(Component.literal("Turn on"), b -> pressDrawerMaster())
-                            .primary().bounds(contentX + contentW - 62, startY + 2, 58, BANNER_H - 4).build();
-                    SettingTooltips.scope(turnOn, tab.name);
-                    widgets.add(1, turnOn);
+                    if (blocked == null) {
+                        AbstractWidget turnOn = SettingsButtonWidget.builder(Component.literal("Turn on"), b -> pressDrawerMaster())
+                                .primary().bounds(contentX + contentW - 62, startY + 2, 58, BANNER_H - 4).build();
+                        SettingTooltips.scope(turnOn, tab.name);
+                        widgets.add(1, turnOn);
+                    }
                 }
                 // Every module's toggle key, as the drawer's very last row: ModuleKeybinds.
                 int bottom = bottomOf(widgets, startY, true);
@@ -1090,13 +1093,14 @@ public class ModScreen extends Screen {
     public static final String BANNER_TEXT = "OFF: these settings do nothing";
 
     /** The banner across the top of an OFF feature's drawer; the Turn on button is placed on it. */
-    private AbstractWidget offBanner(int y) {
-        return new PaintedPanel(contentX, y, contentW, BANNER_H, Component.literal(BANNER_TEXT), (g, x, by, w, h, hov) -> {
+    private AbstractWidget offBanner(int y, String blocked) {
+        String text = blocked == null ? BANNER_TEXT : font.plainSubstrByWidth(blocked, contentW - 14);
+        return new PaintedPanel(contentX, y, contentW, BANNER_H, Component.literal(text), (g, x, by, w, h, hov) -> {
             GuiRects r = GuiRects.begin(g);
             r.fill(x, by, x + w, by + h, MenuStyle.RED_BAND);
             r.outline(x, by, w, h, MenuStyle.RED);
             r.submit();
-            g.text(font, BANNER_TEXT, x + 7, by + (h - 8) / 2, MenuStyle.RED_TITLE, MenuStyle.TEXT_SHADOW);
+            g.text(font, text, x + 7, by + (h - 8) / 2, MenuStyle.RED_TITLE, MenuStyle.TEXT_SHADOW);
         });
     }
 
@@ -3098,6 +3102,10 @@ public class ModScreen extends Screen {
      *  widget list to read its master toggle, so it is computed when the hovered card, its switch or Show In Menu
      *  changes - not on every frame the mouse rests there. */
     private String cardHoverText(Item it) {
+        String blocked = it.kind == ItemKind.CARD ? FeatureCards.blocked(it.tab) : null;
+        if (blocked != null) {
+            return blocked;
+        }
         Boolean state = it.kind == ItemKind.CARD ? FeatureCards.state(it.tab) : null;
         boolean show = DescriptionConfig.getInstance().menuShown();
         if (cardHoverFor == it.tab && cardHoverKind == it.kind && java.util.Objects.equals(cardHoverState, state) && cardHoverShowMenu == show) {

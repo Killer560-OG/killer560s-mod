@@ -1,5 +1,7 @@
 package com.killer560.hub.gui;
 
+import com.killer560.hub.killswitch.KillSwitch;
+import com.killer560.hub.killswitch.Switch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -7,6 +9,8 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+
+import java.util.List;
 
 /** The mod's settings button: a drop-in for vanilla {@link net.minecraft.client.gui.components.Button} with the same
  *  builder shape ({@code builder(Component, OnPress).bounds(x, y, w, h).build()}), drawn in the menu theme because
@@ -38,6 +42,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     private final OnPress onPress;
+    /** The setting this row shows, while the block list blocks any. */
+    private final Switch shown;
     private final OnPress onSecondaryPress;
     /** Built through {@link #cycling}: a setting that steps through values (a right-click handler alone is not one). */
     private final boolean cycling;
@@ -69,8 +75,9 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     private SettingsButtonWidget(Component message, OnPress onPress, OnPress onSecondaryPress, boolean cycling,
-            boolean primary, boolean danger, Boolean toggled, boolean compact, boolean dim, int x, int y, int width, int height) {
+            boolean primary, boolean danger, Boolean toggled, boolean compact, boolean dim, Switch shown, int x, int y, int width, int height) {
         super(x, y, width, height, message);
+        this.shown = shown;
         this.compact = compact;
         this.dim = dim;
         this.onPress = onPress;
@@ -90,7 +97,22 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         this.after = r;
     }
 
+    /** The on/off setting behind this row, or null when it is not one (or nothing is blocked). */
+    public Switch shownSwitch() {
+        return isSwitch() ? shown : null;
+    }
+
+    /** Why the block list keeps this row off, or null. */
+    public String blockedReason() {
+        return shown == null || !isSwitch() ? null : KillSwitch.reason(shown);
+    }
+
     private void fire(OnPress action) {
+        String blocked = blockedReason();
+        if (blocked != null) {
+            KillSwitch.show(blocked);
+            return;
+        }
         action.onPress(this);
         if (after != null) {
             after.run();
@@ -206,6 +228,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     public static final class Builder {
         private final Component message;
         private final OnPress onPress;
+        private final Switch shown;
+        private final List<Switch> read = KillSwitch.rowReads();
         private OnPress onSecondaryPress;
         private boolean cycling;
         private boolean primary;
@@ -221,6 +245,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         private Builder(Component message, OnPress onPress) {
             this.message = message;
             this.onPress = onPress;
+            this.shown = KillSwitch.rowSwitch();
         }
 
         public Builder bounds(int x, int y, int width, int height) {
@@ -270,8 +295,10 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         }
 
         public SettingsButtonWidget build() {
-            return new SettingsButtonWidget(message, onPress, onSecondaryPress, cycling, primary, danger, toggled, compact, dim,
+            SettingsButtonWidget w = new SettingsButtonWidget(message, onPress, onSecondaryPress, cycling, primary, danger, toggled, compact, dim, shown,
                     x, y, width, height);
+            KillSwitch.built(w, read);
+            return w;
         }
     }
 

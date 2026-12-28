@@ -25,6 +25,8 @@ public final class IslandConfig {
     private static final Map<String, IslandConfig> ALL = new LinkedHashMap<>();
 
     private final String name;
+    /** Names this file to the safety list. */
+    private final String id;
     private final Path path;
     private final Map<String, Object> defaults = new LinkedHashMap<>();
     private final Map<String, int[]> ranges = new LinkedHashMap<>();
@@ -32,6 +34,7 @@ public final class IslandConfig {
     private boolean loaded;
 
     private IslandConfig(String category, String name) {
+        this.id = category + "-" + name;
         this.name = name;
         this.path = ModPaths.config("killer560smod-" + category + "-" + name + ".json");
         defaults.put("enabled", false);
@@ -97,7 +100,7 @@ public final class IslandConfig {
     }
 
     public boolean on(String key) {
-        return get(key) instanceof Boolean b && b;
+        return com.killer560.hub.killswitch.Switch.readKeyed(get(key) instanceof Boolean b && b, key, id);
     }
 
     public int num(String key) {

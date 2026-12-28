@@ -55,6 +55,8 @@ public final class ModBoot implements ClientModInitializer {
         // Copies setting changes into the active profile and imports zips dropped into the profile import folder.
         com.killer560.hub.profiles.ProfileManager.startBackgroundTasks();
 
+        com.killer560.hub.killswitch.KillSwitch.start();
+
         // The one startup line: which jar is actually running (a stale .jar.pending, or legit versus cheat, cannot
         // be told apart once installed), in the log the bug report zip collects.
         LOGGER.info("Killer560's Mod starting: {} variant, {} build",

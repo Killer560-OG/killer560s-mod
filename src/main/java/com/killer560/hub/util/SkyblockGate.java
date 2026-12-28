@@ -58,7 +58,7 @@ public final class SkyblockGate {
 
     /** @return false only when "Skyblock Only" is on and you're somewhere other than Skyblock / p3sim. */
     public static boolean allows() {
-        if (!isEnabled() || onSkyblock) return true;
+        if (!isEnabled() || onSkyblock || com.killer560.hub.killswitch.KillSwitch.looking()) return true;
         Minecraft client = Minecraft.getInstance();
         // The mod's own screens show the real saved values. Read once: some gated getters run off the render thread,
         // where the screen can go null between two reads.

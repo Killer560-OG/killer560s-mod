@@ -192,20 +192,20 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
     private static SettingsButtonWidget toggle(String label, java.util.function.BooleanSupplier get,
                                                java.util.function.Consumer<Boolean> set, int x, int y, int w,
                                                boolean snapTarget, Runnable rebuildOrNull) {
-        return SettingsButtonWidget.builder(toggleText(label, get.getAsBoolean(), snapTarget), btn -> {
+        return SettingsButtonWidget.builder(toggleText(label, get, snapTarget), btn -> {
                     set.accept(!get.getAsBoolean());
                     HudConfig.getInstance().save();
                     if (rebuildOrNull != null) {
                         rebuildOrNull.run(); // the snap targets' gray follows the master switch
                         return;
                     }
-                    btn.setMessage(toggleText(label, get.getAsBoolean(), snapTarget));
+                    btn.setMessage(toggleText(label, get, snapTarget));
                 }).bounds(x, y, Math.max(1, w), 20).build();
     }
 
-    private static Component toggleText(String label, boolean on, boolean snapTarget) {
+    private static Component toggleText(String label, java.util.function.BooleanSupplier get, boolean snapTarget) {
         String name = snapTarget && !HudConfig.getInstance().isEditorSnap() ? "§7" + label : label;
-        return Component.literal(name + ": " + (on ? "§aON" : "§cOFF"));
+        return Component.literal(name + ": " + (get.getAsBoolean() ? "§aON" : "§cOFF")); // read last: the safety list takes the row for its setting
     }
 
     private static Component autoScaleText() {

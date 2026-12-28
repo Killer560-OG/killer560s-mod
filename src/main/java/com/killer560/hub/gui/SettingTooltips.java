@@ -134,6 +134,10 @@ public final class SettingTooltips {
      */
     public static String describe(String tabName, net.minecraft.client.gui.components.AbstractWidget widget,
                                    String label) {
+        String blocked = widget instanceof SettingsButtonWidget b ? b.blockedReason() : null;
+        if (blocked != null) {
+            return blocked;
+        }
         java.util.function.Supplier<String> live = widget == null ? null : LIVE.get(widget);
         if (live != null) {
             String text = live.get();

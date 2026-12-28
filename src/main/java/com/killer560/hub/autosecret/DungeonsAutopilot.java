@@ -82,6 +82,9 @@ public final class DungeonsAutopilot {
             return;
         }
         on = true;
+        if (!on) {
+            return; // kept off by the safety list
+        }
         level = Minecraft.getInstance().level;
         phase = Phase.ARMED;
         if (!runGoing()) {
