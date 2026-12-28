@@ -34,12 +34,13 @@ final class RunPlan {
 
     /**
      * One stop at {@code site}: seconds of work, the mana it uses, its breaker nodes ({@link Dig#at}: seconds into the work), the points it
-     * gives; not before {@code gap} seconds after stop {@code after} (-1: from now).
+     * gives; not before {@code gap} seconds after stop {@code after} (-1: from now). Its points count {@code tail} seconds after it,
+     * wherever he is by then.
      */
-    record Stop(int site, double seconds, double mana, List<Dig> digs, double points, int after, double gap) {
+    record Stop(int site, double seconds, double mana, List<Dig> digs, double points, int after, double gap, double tail) {
     }
 
-    /** What an order comes to: when its last stop is done, the mean second its points come at, seconds waited for mana and for breaker charges, mana used. */
+    /** What an order comes to: when its last stop is done and all points count, the mean second its points come at, seconds waited for mana and for breaker charges, mana used. */
     record Run(double end, double mean, double waited, double charging, double used) {
     }
 
@@ -123,6 +124,7 @@ final class RunPlan {
         mana.start();
         charges.start();
         double t = 0;
+        double last = 0;
         double sum = 0;
         double used = 0;
         int at = -1;
@@ -155,10 +157,11 @@ final class RunPlan {
                 t += wait + seconds + held + dry;
             }
             done[i] = t;
-            sum += t * s.points();
+            last = Math.max(last, t + s.tail());
+            sum += (t + s.tail()) * s.points();
             at = s.site();
         }
-        return new Run(t, sum / points, mana.waited, charges.waited, used);
+        return new Run(Math.max(t, last), sum / points, mana.waited, charges.waited, used);
     }
 
     /** What an order costs, in seconds. */
@@ -177,7 +180,7 @@ final class RunPlan {
             Stop s = stops.get(i);
             t += (at < 0 ? from[s.site()] : between[at][s.site()]) + s.seconds();
             used += (at < 0 ? fromMana[s.site()] : betweenMana[at][s.site()]) + s.mana();
-            sum += t * s.points();
+            sum += (t + s.tail()) * s.points();
             at = s.site();
         }
         return t + EARLY * sum / points + (mana.max > 0 ? SPARE * used / mana.rate : 0);

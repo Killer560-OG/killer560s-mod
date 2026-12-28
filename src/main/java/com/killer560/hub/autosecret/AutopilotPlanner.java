@@ -1215,11 +1215,12 @@ public final class AutopilotPlanner {
                 gain += Math.max(0, c.gain());
             }
             if (waits.length == 0) {
-                stops.add(new RunPlan.Stop(i, seconds, use, digs, gain, -1, 0));
+                stops.add(new RunPlan.Stop(i, seconds, use, digs, gain, -1, 0, 0));
             }
             for (int k = 0; k < waits.length; k++) {
                 stops.add(new RunPlan.Stop(i, BOARD_SECONDS, 0, List.of(), (points == null ? gain : points) / waits.length,
-                        k == 0 ? -1 : stops.size() - 1, waits[k]));
+                        k == 0 ? -1 : stops.size() - 1, waits[k],
+                        k == waits.length - 1 && TTT.equals(keys.get(i)) ? TTT_REPLY : 0));
             }
         }
         for (int i = 0; keyRooms && travel instanceof ManaTravel t && i < stops.size(); i++) {
@@ -1234,7 +1235,7 @@ public final class AutopilotPlanner {
                 back = stops.get(back).after();
             }
             if (first >= 0 && back < 0) {
-                stops.set(i, new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, s.gap()));
+                stops.set(i, new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, s.gap(), s.tail()));
             }
         }
         return stops;
@@ -1245,9 +1246,10 @@ public final class AutopilotPlanner {
     }
 
     private static final String TTT = "Tic Tac Toe";
+    /** Seconds the computer takes to reply; the board is solved only once it answered his last square too, nobody needed there. */
+    private static final double TTT_REPLY = AutoSecretFeature.TTT_REPLY_TICKS / 20.0;
     /** Seconds until each of his squares on a new board: the first at once, the others after the computer's reply. */
-    private static final double[] TTT_WAITS = {0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0,
-            AutoSecretFeature.TTT_REPLY_TICKS / 20.0};
+    private static final double[] TTT_WAITS = {0, TTT_REPLY, TTT_REPLY, TTT_REPLY};
     private static final String QUIZ = "Quiz";
     private static final double NEXT_QUESTION = (com.killer560.hub.puzzlesolvers.QuizState.NEXT_LINE_TICKS
             + com.killer560.hub.puzzlesolvers.QuizState.LATER_LOCK_TICKS) / 20.0;
@@ -1278,7 +1280,7 @@ public final class AutopilotPlanner {
         List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, Map.of(board, waits), points, true);
         int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
         stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
-                : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0));
+                : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0, s.tail()));
         RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
         int[] order = plan.best(null);
         String stay = "";

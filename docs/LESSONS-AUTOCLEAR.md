@@ -1507,6 +1507,13 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.
 - Quiz wait (quiz-idle-1227): mana's standing price (`SPARE`) kept him at the board through 7 s waits, though the run ended later for it. `fill` moves one room whose round trip is within 0.8 of the wait to the head when the run ends 0.3 s sooner. With no fit limit more simulated runs end later than sooner.
 
+- Tic Tac Toe planned last (ttt-start-early-1228): its four squares and 3.1 s waits were stops of the plan already, but the computer's reply to the
+  LAST square (3 s until "PUZZLE SOLVED") was not, so an order ending at the board looked 3 s cheaper than it is. That stop has a `tail` now: its
+  points count then, wherever he is. Model, 336 runs of 42 recorded floors with a board: 0.58 s sooner, 139 faster and 52 slower; floors where another
+  puzzle was made a board 0.44 s; floors without one identical. Padding the tail, more search tries or a wider `FILL` add nothing.
+- Quiz has no tail (solved at its last answer) and Three Weirdos no wait worth a stop. Water Board as two stops (levers, then its chest 2.35 s later)
+  is noise in the same model (+0.07 s of 280 runs), so it stays one stop with `waterOrder` after the search.
+
 ## King Midas never insta clears; a mob alive at the flip is not proof (midas-noinsta-1227)
 
 - His mob only exists once the altar is boomed. All logged automated flips of King Midas (12-27 stores, 84 entries) had the boom; its "INSTA" entries were our own kills: the flip arrives while the dead mob's name stand still shows health (stars 1, kills 0, alive 1). `InstaClearStore.excludedRoom` keeps it out of the store's answers, the planner and Bad Rooms.

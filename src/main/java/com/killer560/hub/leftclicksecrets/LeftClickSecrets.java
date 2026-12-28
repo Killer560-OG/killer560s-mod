@@ -49,6 +49,7 @@ public final class LeftClickSecrets {
             return false;
         }
         LocalPlayer player = mc.player;
+        com.killer560.hub.util.ActionGate.holdHisUse(mc); // his right click later this tick: GrimAC MultiPlace
         InteractionResult result = mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
         if (result.consumesAction()) {
             com.killer560.hub.compat.McCompat.swingUse(player);

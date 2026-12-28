@@ -37,6 +37,8 @@ final class WitherDoorOpener {
     private static String lastResult;
     /** When the world border began refusing the pending click (ms), or -1. */
     private static long borderHeldSinceMs = -1;
+    /** Times the pending click turned again because the heard look no longer met the door. */
+    private static int reaims;
 
     private WitherDoorOpener() {
     }
@@ -55,6 +57,7 @@ final class WitherDoorOpener {
         step = Step.AIM;
         lastResult = null;
         borderHeldSinceMs = -1;
+        reaims = 0;
     }
 
     /** Body and camera onto the door now (the arrival tick), unless the look the server heard already strikes it. */
@@ -194,6 +197,12 @@ final class WitherDoorOpener {
         }
         // Tick t+1 (t for a left click on the heard look): at the START, before this tick's movement packet; the body
         // still faces the point.
+        // A warp that landed since the aim leaves the heard look missing the door (GrimAC RotationPlace): aim again first.
+        if (reaims < 2 && !com.killer560.hub.util.DigAim.heardLookStrikes(player, lock)) {
+            reaims++;
+            aim(player, eye, hit);
+            return;
+        }
         // A Shadow Assassin's leap puts the door outside the client's world border and vanilla drops the click unsent (util/ShadowAssassinLeap): held (still busy) until the border lifts, up to HOLD_MAX_MS.
         long nowMs = System.currentTimeMillis();
         if (com.killer560.hub.util.ShadowAssassinLeap.refuses(client, lock)) {
