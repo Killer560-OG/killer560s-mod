@@ -44,6 +44,8 @@ public final class ProfileManager {
             "killer560smod-session-login.json",
             // Bazaar Flipper stock bought and not yet sold (data, sold by the next start).
             "killer560smod-bazaarflip-held.json",
+            // Missed secrets Auto Routes has learned (a shared record, not a setting).
+            "killer560smod-missed-secrets.json",
             // AH Flipper buys not yet relisted and what they cost (data, kept over a restart).
             "killer560smod-ahflip-relist-owed.json",
             // F7 Spots' old walk-to list, kept once when the built-in spot replaced it.

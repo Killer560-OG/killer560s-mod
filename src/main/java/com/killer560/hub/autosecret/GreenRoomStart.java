@@ -97,7 +97,7 @@ public final class GreenRoomStart {
         });
     }
 
-    private static boolean lastSecond(Minecraft client) {
+    static boolean lastSecond(Minecraft client) {
         return lastSecondLevel != 0 && lastSecondLevel == System.identityHashCode(client.level);
     }
 

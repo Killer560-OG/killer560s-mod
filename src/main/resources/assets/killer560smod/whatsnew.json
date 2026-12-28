@@ -31,7 +31,8 @@
      "Breaker Aura: a deleted default config stays deleted instead of coming back at the next start",
      "Share Extra Data no longer loses dungeon maps after about twenty a day, and never sends maps from the Dungeon Sim",
      "Auto Three Weirdos opens the third chest as soon as the other two are ruled out and all three were talked to, without waiting for the last line.",
-     "Freecam, Fast Leap, Auto Routes and AP3 left-click skips, Pet Wheel, Inventory Sorter, Hide When Low and the puzzle autos now work with Minecraft's Attack, Use, Sneak and Sprint controls set to Toggle."
+     "Freecam, Fast Leap, Auto Routes and AP3 left-click skips, Pet Wheel, Inventory Sorter, Hide When Low and the puzzle autos now work with Minecraft's Attack, Use, Sneak and Sprint controls set to Toggle.",
+     "Dungeons Autopilot: new Sell When Nearly Full switch (off by default): when only a few inventory slots are free (Free Slots Left, 1 to 5, 2 by default), it sells your Auto Sell list in /trades between two steps until the full clear is finished, so every secret still fits. Needs a Booster Cookie."
     ]
    }
   ]

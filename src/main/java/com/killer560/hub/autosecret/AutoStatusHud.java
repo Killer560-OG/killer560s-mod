@@ -333,7 +333,7 @@ public final class AutoStatusHud {
                     : status != null && status.startsWith("Waiting") ? "waiting: door" : "opening door";
             case WAITING -> status != null && status.contains("path") ? "stuck - retrying"
                     : status != null && status.contains("door") ? "waiting: door" : "waiting";
-            default -> "planning";
+            default -> SellWhenFull.holding() ? "selling" : "planning";
         };
     }
 

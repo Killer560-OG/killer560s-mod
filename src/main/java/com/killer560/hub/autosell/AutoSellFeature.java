@@ -63,6 +63,8 @@ public final class AutoSellFeature {
      *  again on {@link #doneScreen} unless the sell lists changed since it ended ({@link #doneListVersion}). */
     private static AbstractContainerScreen<?> sessionScreen;
     private static AbstractContainerScreen<?> doneScreen;
+    /** A menu another feature opened to sell in ({@link #order}). */
+    private static AbstractContainerScreen<?> ordered;
     private static int doneListVersion;
     private static long stateSinceMs;
     /** Client ticks left before the next sell click may go out (see {@link #randomTicks}). */
@@ -100,6 +102,29 @@ public final class AutoSellFeature {
         return running;
     }
 
+    /**
+     * Another feature opened {@code screen} to sell in: the list is sold in it with the switch off too, and only logged (that
+     * feature does the talking). Null before it closes the menu: a visit still going ends there.
+     */
+    public static void order(AbstractContainerScreen<?> screen) {
+        if (screen == null && running && sessionScreen == ordered) {
+            end();
+        }
+        ordered = screen;
+    }
+
+    private static boolean on(Object screen) {
+        return AutoSellConfig.getInstance().isEnabled() || screen != null && screen == ordered;
+    }
+
+    private static void say(net.minecraft.network.chat.Component... parts) {
+        if (sessionScreen == ordered) {
+            ModChat.log("Auto Sell", parts);
+        } else {
+            ModChat.send("Auto Sell", parts);
+        }
+    }
+
     /** The last screen object looked at, so its label is built once per screen and not every tick. */
     private static Object lastSeenObject;
     /** The screen whose title the sell pattern refused, and the pattern that refused it. */
@@ -112,7 +137,7 @@ public final class AutoSellFeature {
 
     private static void autoStart(Minecraft client) {
         AutoSellConfig cfg = AutoSellConfig.getInstance();
-        if (!cfg.isEnabled() || cfg.getSellIdentities().isEmpty()) {
+        if (!on(McCompat.screen(client)) || cfg.getSellIdentities().isEmpty()) {
             return;
         }
         // killer560, 2026-10-19: /trades still never sold. Say what screen is open, once per class and title, so the log
@@ -216,7 +241,7 @@ public final class AutoSellFeature {
             autoStart(client);
             return;
         }
-        if (!AutoSellConfig.getInstance().isEnabled()) {
+        if (!on(sessionScreen)) {
             stop("Auto Sell was turned off");
             return;
         }
@@ -523,15 +548,13 @@ public final class AutoSellFeature {
         if (attempted == 0) {
             ModChat.log("Auto Sell", ModChat.text("Done - nothing to sell."));
         } else {
-            ModChat.send("Auto Sell", ModChat.good("Done - "), ModChat.value(attempted + " item stack(s)"),
-                    ModChat.text(" clicked."));
+            say(ModChat.good("Done - "), ModChat.value(attempted + " item stack(s)"), ModChat.text(" clicked."));
         }
         end();
     }
 
     private static void stop(String reason) {
-        ModChat.send("Auto Sell", ModChat.bad("Stopped: "), ModChat.text(reason),
-                ModChat.dim(" (" + attempted + " item stack(s) clicked)"));
+        say(ModChat.bad("Stopped: "), ModChat.text(reason), ModChat.dim(" (" + attempted + " item stack(s) clicked)"));
         end();
     }
 

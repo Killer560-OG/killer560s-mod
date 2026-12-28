@@ -3,6 +3,7 @@ package com.killer560.hub.invsort;
 import com.killer560.hub.autosell.AutoSellConfig;
 import com.killer560.hub.autosell.AutoSellFeature;
 import com.killer560.hub.autosell.QuickDropFeature;
+import com.killer560.hub.autosell.SellSpace;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
@@ -42,12 +43,7 @@ final class InvSortClean {
 
     /** A step for this inventory, or null when nothing in it is on a list (no sell menu is opened for nothing). */
     static InvSortClean create(Minecraft client) {
-        AbstractContainerMenu menu = client.player.inventoryMenu;
-        boolean sell = false;
-        for (Slot slot : menu.slots) {
-            sell |= AutoSellFeature.isOwnInventorySlot(slot) && AutoSellFeature.isSellListed(slot.getItem());
-        }
-        if (!sell) {
+        if (SellSpace.listed(client.player) == 0) {
             return null;
         }
         AutoSellConfig cfg = AutoSellConfig.getInstance();

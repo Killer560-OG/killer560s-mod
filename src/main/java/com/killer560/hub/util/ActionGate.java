@@ -263,6 +263,9 @@ public final class ActionGate {
          *  you can refrence another mod for it" - the source has no auto-sell module to port; see
          *  {@code autosell.AutoSellFeature}'s class doc). Same "no one dies if this is a tick late" bucket. */
         AUTO_SELL(Kind.SCREEN),
+        /** Dungeons Autopilot's Sell When Nearly Full sending {@code /trades} ({@code autosecret.SellWhenFull#ask}, its only
+         *  caller): it asks for a still body itself, so no teleport settle. */
+        AUTO_SELL_CMD(Kind.COMMAND, null, true),
         /** Quick Drop (cheat build, 2026-11-30) throwing list items out of the player's own inventory screen after he idles.
          *  {@code autosell.QuickDropFeature} is its only caller. */
         QUICK_DROP(Kind.SCREEN),

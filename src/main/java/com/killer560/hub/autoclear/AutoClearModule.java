@@ -23,7 +23,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.clearBusy = AutoClearFeature::isBusy;
         // A working puzzle auto clicks standing, also where the map has no PUZZLE room to say so.
         ClearHooks.standDue = () -> AutoClearFeature.mayCast()
-                || com.killer560.hub.autosecret.AutoSecretFeature.doorClickDue()
+                || com.killer560.hub.autosecret.AutoSecretFeature.standDue()
                 || com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking();
         ClearHooks.castsCrouched = AutoClearFeature::castsCrouched;
         ClearHooks.clearCancel = AutoClearFeature::cancel;

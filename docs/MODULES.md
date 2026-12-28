@@ -404,6 +404,8 @@ Two feature modules, both requiring core, the four libraries and legacy:
   `ClearHooks`). Other features ask through `autoclear/ClearHooks` (busy and stop for Activities, the report line, the
   Autopilot switch, Secret Aura's and the Secret Triggerbot's hold, the map trip's queued clicks and stands, the teleport
   packet, the held use pick, Water Board's gap check, the party loop's four calls, the old toggle key).
+  packet, the held use pick, Water Board's gap check, Party Inner Loop's four calls, the old toggle key).
+  `SellWhenFull` names Auto Sell's classes, each call and its two card rows behind `Modules.installed("autosell")`.
 
 Both register at their old place in the boot (`Modules.loadHere("autoclear")` and `("autopuzzles")` in
 `Killer560ModClient`), so every tick handler keeps its order; Defend Melee, registered after the auto puzzles' tick on

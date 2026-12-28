@@ -228,9 +228,9 @@ public final class AutoSecretFeature {
         AutoStatusHud.register();
     }
 
-    /** A door click is being made; a right click on the door goes standing. */
-    public static boolean doorClickDue() {
-        return WitherDoorOpener.isBusy();
+    /** A door click is being made, or a sale's command waits for him to stand: neither goes crouched. */
+    public static boolean standDue() {
+        return WitherDoorOpener.isBusy() || SellWhenFull.holding();
     }
 
     public static boolean isRunning() {
@@ -456,6 +456,10 @@ public final class AutoSecretFeature {
         if (phase == Phase.IDLE) {
             return true;
         }
+        if (SellWhenFull.holding()) {
+            SellWhenFull.cancel("low health");   // its menu is closed first
+            return false;
+        }
         if (ClearExecutor.warpInFlight() || Activities.isRunning("autoroutes") || phase == Phase.ROUTE || phase == Phase.ICE_FILL
                 || phase == Phase.PUZZLE_WAIT || phase == Phase.QUIZ || phase == Phase.DOOR
                 || Activities.isRunning("autopuzzles")) {
@@ -509,6 +513,7 @@ public final class AutoSecretFeature {
             ClearExecutor.setHold(false);
         }
         WitherDoorOpener.cancel();
+        SellWhenFull.cancel(reason);
         AutoPuzzlesFeature.holdIceFillAfterSection(false);   // a stop asked for the Quiz trip ends with this run
         if (pilot) {
             Autopilot.onStopped();
@@ -605,7 +610,7 @@ public final class AutoSecretFeature {
 
     private static void tick(Minecraft client) {
         endTicks++;
-        if (phase == Phase.IDLE || stopChecks(client) || playerTookOver(client) || HideWhenLow.holding()) {
+        if (phase == Phase.IDLE || stopChecks(client) || playerTookOver(client) || HideWhenLow.holding() || SellWhenFull.holding()) {
             return;
         }
         goBackIfStepMissed();
@@ -840,12 +845,13 @@ public final class AutoSecretFeature {
      */
     private static void tickStart(Minecraft client) {
         HideWhenLow.tickStart();
+        SellWhenFull.tickStart(client);
         if ((WalkOut.active() || PocketBreakOut.active())
                 && (phase != Phase.TRAVEL || trip != Trip.RECOVER && (trip != Trip.FETCH || fetchGo == null))) {
             WalkOut.end(client.player, "Auto Secret moved on");
             PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
-        if (phase == Phase.IDLE || client.player == null || HideWhenLow.holding()) {
+        if (phase == Phase.IDLE || client.player == null || HideWhenLow.holding() || SellWhenFull.holding()) {
             return;
         }
         if (WalkOut.active()) {
@@ -917,10 +923,11 @@ public final class AutoSecretFeature {
 
     /**
      * A trip comes once this wait is over: its sneak goes down now, since a burst of warps leaves only once the server has
-     * heard the sneak for some ticks (ClearExecutor.SNEAK_HEARD_TICKS). Not while the mod clicks or casts here.
+     * heard the sneak for some ticks (ClearExecutor.SNEAK_HEARD_TICKS). Not while the mod clicks, casts or sells here.
      */
     private static void sneakAhead(Minecraft client) {
-        if (!clickComing(client) && !Activities.isRunning("autopuzzles") && !Activities.isRunning("autoroutes.mimic")) {
+        if (!SellWhenFull.holding() && !clickComing(client) && !Activities.isRunning("autopuzzles")
+                && !Activities.isRunning("autoroutes.mimic")) {
             ClearExecutor.primeSneak();
         }
     }
@@ -1518,6 +1525,14 @@ public final class AutoSecretFeature {
     }
 
     private static void decide(Minecraft client) {
+        if (SellWhenFull.holdsStep(client, leaveWaitRoom != null)) {
+            status = "Selling: the inventory is nearly full";
+            if (pilot) {
+                Autopilot.closeAction();   // the step before it is over: its learned time ends here
+                Autopilot.setHud("Selling", "inventory nearly full");
+            }
+            return;
+        }
         decideEnd = endTicks;
         exploredTile = -1;
         blockedSecrets = null;
@@ -2996,6 +3011,11 @@ public final class AutoSecretFeature {
      */
     private static boolean clearedForUs(DungeonLayout layout, RoomStatus.Room r) {
         return r.cleared() || com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room());
+    }
+
+    /** The map is read and no mob room is left to clear: Sell When Nearly Full starts no sale from here on. */
+    static boolean fullClearDone() {
+        return RoomStatus.rooms().stream().anyMatch(r -> !"Unknown".equals(r.name())) && !unclearedMobRoomLeft();
     }
 
     /**

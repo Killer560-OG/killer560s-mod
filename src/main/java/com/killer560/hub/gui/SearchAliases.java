@@ -90,6 +90,8 @@ public final class SearchAliases {
             Map.entry("leave puzzle waits", "dungeons autopilot"),
             Map.entry("gaps", "dungeons autopilot"),
             Map.entry("secret room before blood", "dungeons autopilot"),
+            Map.entry("inventory full", "dungeons autopilot"),
+            Map.entry("full inventory", "dungeons autopilot"),
             // espname-1118: Dungeon ESP / Mob ESP became Dungeon Mob Highlight.
             Map.entry("dungeon esp", "dungeon mob highlight"),
             Map.entry("mob esp", "dungeon mob highlight"),

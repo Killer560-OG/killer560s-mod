@@ -5,6 +5,7 @@ import com.killer560.hub.autosecret.AutoSecretConfig;
 import com.killer560.hub.autosecret.DungeonsAutopilot;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.modules.Modules;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
@@ -160,6 +161,19 @@ public class AutoClearTab extends BaseTab {
                     v -> cfg.setHideUntilPercent((int) Math.round(AutoSecretConfig.MIN_HIDE_UNTIL + v * uSpan)), save);
             y[0] += ROW;
         }
+        if (Modules.installed("autosell")) {
+            header(w, contentX, y, contentWidth, "Sell When Nearly Full");
+            w.add(onOffButton("Sell When Nearly Full", cfg::isSellWhenFull, cfg::setSellWhenFull, save, requestRebuild, contentX,
+                    y[0], contentWidth, 20));
+            y[0] += ROW;
+            if (cfg.isSellWhenFull() || isSearchScan()) {
+                int fSpan = AutoSecretConfig.MAX_SELL_SLOTS - AutoSecretConfig.MIN_SELL_SLOTS;
+                slider(w, contentX, y[0], contentWidth, () -> "Free Slots Left: " + cfg.getSellFreeSlots(),
+                        (cfg.getSellFreeSlots() - AutoSecretConfig.MIN_SELL_SLOTS) / (double) fSpan,
+                        v -> cfg.setSellFreeSlots((int) Math.round(AutoSecretConfig.MIN_SELL_SLOTS + v * fSpan)), save);
+                y[0] += ROW;
+            }
+        }
 
         header(w, contentX, y, contentWidth, "Display");
         toggle(w, contentX, y[0], half, "Status HUD", cfg::isStatusHud, cfg::setStatusHud, save);
@@ -167,6 +181,7 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
         dependents(w, requestRebuild, "Hide When Low", "Hide Below", "Wait Until");
         dependents(w, requestRebuild, "Leave Rooms Early", "Tic Tac Toe", "Water Board", "Quiz");
+        dependents(w, requestRebuild, "Sell When Nearly Full", "Free Slots Left");
         dependents(w, requestRebuild, "Do Puzzles", "Puzzle Stall Timeout");
         return w;
     }

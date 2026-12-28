@@ -224,6 +224,12 @@ public final class DefendMelee {
                 : e instanceof Enemy;
     }
 
+    /** A dungeon mob within {@code range} that sees him. */
+    public static boolean mobNear(LocalPlayer p, double range) {
+        return !p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range),
+                e -> mob(p, e) && p.hasLineOfSight(e)).isEmpty();
+    }
+
     /** His keys or the puzzle walk him, or he is still moving: no turn of the body under a walk. */
     private static boolean moving(Minecraft client, LocalPlayer p) {
         var o = client.options;

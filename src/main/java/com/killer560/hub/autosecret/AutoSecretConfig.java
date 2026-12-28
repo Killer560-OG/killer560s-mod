@@ -22,6 +22,7 @@ public final class AutoSecretConfig {
     public static final int MAX_PUZZLE_WAIT_S = 120;
     /** Hide When Low's two sliders, in percent of max health (killer560 2026-11-29: Wait Until "from 20% to 100%"). */
     public static final int MIN_HIDE_BELOW = 5, MAX_HIDE_BELOW = 90, MIN_HIDE_UNTIL = 20, MAX_HIDE_UNTIL = 100;
+    public static final int MIN_SELL_SLOTS = 1, MAX_SELL_SLOTS = 5;
     public static final int MIN_STALL_S = 5;
     public static final int MAX_STALL_S = 60;
 
@@ -163,6 +164,9 @@ public final class AutoSecretConfig {
     private boolean hideWhenLow = false;
     private int hideBelow = 30;
     private int hideUntil = 80;
+    /** Sell When Nearly Full (SellWhenFull): at this many free slots or fewer it sells the sell list in /trades. Off by default. */
+    private boolean sellWhenFull = false;
+    private int sellFreeSlots = 2;
     /** Treat puzzles like rooms (only those whose Auto Puzzles auto is on). */
     private boolean doPuzzles = true;
     /** The one Status HUD every auto clear shares (AutoStatusHud, 2026-10-15) - Auto Clear, Auto Secret, Autopilot. */
@@ -206,6 +210,8 @@ public final class AutoSecretConfig {
             cfg.setRouteStallSeconds(ConfigJson.getInt(o, "routeStallSeconds", cfg.routeStallSeconds));
             cfg.chatFeedback = ConfigJson.getBool(o, "chatFeedback", cfg.chatFeedback);
             cfg.autopilotKey = KeyUtil.sanitizeBind(ConfigJson.getInt(o, "autopilotKey", cfg.autopilotKey));
+            cfg.sellWhenFull = ConfigJson.getBool(o, "sellWhenFull", cfg.sellWhenFull);
+            cfg.setSellFreeSlots(ConfigJson.getInt(o, "sellFreeSlots", cfg.sellFreeSlots));
             String mode = ConfigJson.getString(o, "runMode", cfg.runMode.name());
             for (RunMode m : RunMode.values()) {
                 if (m.name().equals(mode)) {
@@ -296,6 +302,8 @@ public final class AutoSecretConfig {
         o.addProperty("hideWhenLow", hideWhenLow);
         o.addProperty("hideBelow", hideBelow);
         o.addProperty("hideUntil", hideUntil);
+        o.addProperty("sellWhenFull", sellWhenFull);
+        o.addProperty("sellFreeSlots", sellFreeSlots);
         o.addProperty("roomPlan", getRoomPlan().name());
         o.addProperty("skipUnneededSecrets", skipUnneededSecrets);
         o.addProperty("autoCrypt", autoCrypt);
@@ -387,6 +395,10 @@ public final class AutoSecretConfig {
     public void setHideBelowPercent(int v) { hideBelow = Math.max(MIN_HIDE_BELOW, Math.min(MAX_HIDE_BELOW, v)); }
     public int getHideUntilPercent() { return hideUntil; }
     public void setHideUntilPercent(int v) { hideUntil = Math.max(MIN_HIDE_UNTIL, Math.min(MAX_HIDE_UNTIL, v)); }
+    public boolean isSellWhenFull() { return sellWhenFull; }
+    public void setSellWhenFull(boolean v) { sellWhenFull = v; }
+    public int getSellFreeSlots() { return sellFreeSlots; }
+    public void setSellFreeSlots(int v) { sellFreeSlots = Math.max(MIN_SELL_SLOTS, Math.min(MAX_SELL_SLOTS, v)); }
 
     /** Derived from {@link #getMode()}: Secrets Then Clears for Secret Then Clear. */
     public RoomPlan getRoomPlan() { return mode == Mode.SECRET_THEN_CLEAR ? RoomPlan.SECRETS_THEN_CLEARS : RoomPlan.FASTEST_TOTAL; }

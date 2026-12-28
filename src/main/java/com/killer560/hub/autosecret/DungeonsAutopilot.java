@@ -139,6 +139,7 @@ public final class DungeonsAutopilot {
         }
         Activities.stop("autoclear", "");
         HideWhenLow.cancel(Minecraft.getInstance(), why);
+        SellWhenFull.cancel(why);
         if (was) {
             LOGGER.info("[DungeonsAutopilot] off: {}", why);
         }
@@ -195,6 +196,8 @@ public final class DungeonsAutopilot {
             case ARMED -> {
                 if (runGoing()) {
                     rush();
+                } else {
+                    SellWhenFull.whileArmed(client);
                 }
             }
             case RUSH -> {
