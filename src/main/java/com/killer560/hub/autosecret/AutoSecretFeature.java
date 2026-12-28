@@ -762,6 +762,16 @@ public final class AutoSecretFeature {
     private static long needCheckKey = -1;
 
     /**
+     * A Dungeon Autopilot route's crypt node has nothing to do: every crypt that scores is counted, and no Prince the
+     * route opens is still wanted.
+     */
+    public static boolean pilotNeedsNoCrypt() {
+        DungeonLayout layout = pilot && isRunning() ? DungeonLayout.current() : null;   // a route can fire its first node before the trip to it is over
+        return layout != null && AutopilotScore.cryptGain(Autopilot.scoreState(layout, RoomStatus.rooms()), 1) <= 0
+                && !AutoCrypt.routeAheadOfPrince(layout, target);
+    }
+
+    /**
      * Solo: a secret route stops the tick the S+ needs no more of its secrets (ap-score-overshoot-1129, killer560 11-30:
      * "why does it keep finishing so far above 300 score?"). The calculator reads under 300 then (blood, a puzzle or a clear
      * still to come), so the route waited while the route took 3-6 spare secrets to its end. A route with a crypt

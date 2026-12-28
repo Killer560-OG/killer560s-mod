@@ -257,7 +257,10 @@ public final class PlayerStatsFeature {
             long figure = num(m.group(1));
             long max = num(m.group(2));
             long up = (figure - manaSeen) * 1000;
-            if (!manaShort && manaSeen >= 0 && up >= max * 15 && up <= max * 32) pulseAt = now;
+            if (!manaShort && manaSeen >= 0 && up >= max * 15 && up <= max * 32) {
+                pulseAt = now;
+                pulse = figure - manaSeen;
+            }
             manaShort = false;
             // A use the server had not heard when it sent this figure is not in it.
             long heard = now - Math.max(50, com.killer560.hub.util.PingTracker.automationMs() + 15);
@@ -273,6 +276,8 @@ public final class PlayerStatsFeature {
 
     /** When the bar last rose by about a second's share of a maximum (2.2%): mana comes back in such pulses, 1000 ms apart. */
     private static long pulseAt;
+    /** The mana that pulse gave back, 0 before one. */
+    private static long pulse;
     private static final long PULSE_STALE_MS = 10_000;
 
     /**
@@ -344,6 +349,7 @@ public final class PlayerStatsFeature {
         manaSeen = -1;
         manaSeenMax = -1;
         pulseAt = 0;
+        pulse = 0;
     }
 
     /** The mana the action bar last showed, HUD on or off (while NOT ENOUGH MANA only what surely came back since), -1 before any figure. */
@@ -413,6 +419,20 @@ public final class PlayerStatsFeature {
         if (manaSeen < 0) return false;
         long cost = abilityCost(held, sneak);
         return manaNow() - spent() < (cost > 0 ? cost : AOTV_MANA);
+    }
+
+    /**
+     * The fewest ticks until the bar can show {@code held}'s use paid for: 0 when it does, or gives no figure. The next pulse may
+     * come any moment, unless the bar showed one less than a second ago; a late one is still the next one.
+     */
+    public static int ticksToPay(net.minecraft.world.item.ItemStack held) {
+        long per = pulse > 0 ? pulse : manaSeenMax / 50;
+        if (manaShort || manaSeen < 0 || per <= 0) return 0;
+        long cost = abilityCost(held, false);
+        long need = (cost > 0 ? cost : AOTV_MANA) - manaSeen;
+        if (need <= 0) return 0;
+        long next = Math.max(0, pulseAt + 1000 - System.currentTimeMillis());
+        return (int) (((need - 1) / per * 1000 + next) / 50);
     }
 
     /** True when a warp with {@code held} that never landed may just not have been paid for: mana is short now, or ran out in

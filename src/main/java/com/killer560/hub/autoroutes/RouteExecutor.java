@@ -601,9 +601,11 @@ public final class RouteExecutor {
     private static int cryptSlotBefore = -1;
     /** A crypt node is holding the use key down ({@link #holdUse}); {@link #releaseUse} lets go, and so does {@link #stop}. */
     private static boolean useHeld;
-    /** Ticks of a crypt or bat node's attack time not counted because his mana could not pay the cast, and the most of them. */
+    /** Ticks of a crypt or bat node's attack time not counted because his mana could not pay the cast. */
     private static int cryptManaTicks;
-    private static final int CRYPT_MANA_WAIT = 100;
+    /** The most of them: two of the server's one-a-second mana pulses, under the 3 s Autopilot prices a crypt trip at. */
+    private static final int CRYPT_MANA_WAIT = 40;
+    private static final int CRYPT_KILL_SEEN = 10;
     /** Legit crypt node: how long it aims for pitch 90.0 before moving on with nothing used. */
     private static final int CRYPT_AIM_GIVE_UP = 60;
     /** Crypt node: route ticks in a row that ended with the look at pitch 90.0 (the server has it once this is 2). */
@@ -1177,7 +1179,10 @@ public final class RouteExecutor {
             return true;
         }
         beginStack(startNode);
-        // tick() does this for every later tick; the firing tick runs from the arming code instead.
+        // tick() does these for every later tick; the firing tick runs from the arming code instead.
+        if (!com.killer560.hub.util.HotbarSelect.swapWouldFlag() || Activities.isRunning("blinkcharge")) {
+            chainNodes(client, player);
+        }
         applyFallbackKeys(client);
         return true;
     }
@@ -2118,18 +2123,7 @@ public final class RouteExecutor {
             // breaker or boom whose block update just came, a path arrival, a kill counted). The rest of the stack, else
             // whatever the walk step fires: the landing re-fire's node, or the next node he stands in. Bounded: a stack of
             // nodes that each finish at once (arrivals, turns) runs through in one tick, but never more than CHAIN_MAX.
-            for (int chained = 0; running && activeNode == null && chainAfterLanding && chained < CHAIN_MAX; chained++) {
-                chainAfterLanding = false;
-                clearMovement();
-                LOGGER.info("[AutoRoutes] {} - the next node goes this same tick ({}) at tick {}", chainWhy,
-                        !stackQueue.isEmpty() ? "stacked " + nodeTag(stackQueue.peek()) : "walk step", execTicks);
-                if (!stackQueue.isEmpty()) {
-                    beginAction(stackQueue.poll());
-                } else {
-                    tickWalk(client, player);
-                }
-            }
-            chainAfterLanding = false;
+            chainNodes(client, player);
         } catch (Exception e) {
             LOGGER.error("[AutoRoutes] Playback error at tick {} in node {} step {} ({} tick(s) in step)", execTicks,
                     nodeTag(activeNode), step, stepTicks, e);
@@ -2137,6 +2131,22 @@ public final class RouteExecutor {
             return;
         }
         applyFallbackKeys(client);
+    }
+
+    /** The nodes that go in the tick the one before them finished in. */
+    private static void chainNodes(Minecraft client, LocalPlayer player) {
+        for (int chained = 0; running && activeNode == null && chainAfterLanding && chained < CHAIN_MAX; chained++) {
+            chainAfterLanding = false;
+            clearMovement();
+            LOGGER.info("[AutoRoutes] {} - the next node goes this same tick ({}) at tick {}", chainWhy,
+                    !stackQueue.isEmpty() ? "stacked " + nodeTag(stackQueue.peek()) : "walk step", execTicks);
+            if (!stackQueue.isEmpty()) {
+                beginAction(stackQueue.poll());
+            } else {
+                tickWalk(client, player);
+            }
+        }
+        chainAfterLanding = false;
     }
 
     private static void tickWalk(Minecraft client, LocalPlayer player) {
@@ -6277,7 +6287,8 @@ public final class RouteExecutor {
      * (vanilla then uses it every 4 ticks, as for a held right click - {@link #holdUse}) until {@code await:N} (1 without
      * an await) crypt / prince kills of his have
      * been counted since the node before it finished ({@link AwaitEvents#crypts}) - never a secret. Crypt Attack Time
-     * without a kill moves the route on to the next node.
+     * without a kill moves the route on to the next node. On a Dungeon Autopilot route with every scoring crypt counted
+     * the node is passed over.
      */
     private static void tickCrypt(Minecraft client, LocalPlayer player, RouteNode node) {
         int goal = node.awaitEnabled && node.awaitCondition != RouteNode.AwaitCondition.DELAY
@@ -6333,6 +6344,13 @@ public final class RouteExecutor {
                 finishAction();
                 return;
             }
+        }
+        if (step == Step.PREP && !bat && com.killer560.hub.modules.Modules.installed("autoclear")
+                && com.killer560.hub.autosecret.AutoSecretFeature.pilotNeedsNoCrypt()) {
+            LOGGER.info("[AutoRoutes] Node #{} CRYPT: the tab counts every crypt that scores - no attack, moving on",
+                    route.indexOf(node) + 1);
+            finishAction();
+            return;
         }
         if (step == Step.PREP && !bat && AutoRoutesConfig.getInstance().masterSkipNow()) {
             LOGGER.info("[AutoRoutes] Node #{} CRYPT: Master Mode, Skip Kills on - no attack, moving on", route.indexOf(node) + 1);
@@ -6488,7 +6506,8 @@ public final class RouteExecutor {
             // Sceptre crypt node goes on until every crypt mob it has seen is dead or has had its CRYPT_SHOTS_EACH aimed
             // uses (and their bats have landed) - not merely until the kill count, which would leave the others alive.
             // No cast goes off without the mana (his Sarcophagus node held 35 ticks on NOT ENOUGH MANA, the crypt alive).
-            boolean noMana = kills(bat) < goal && cryptManaTicks < CRYPT_MANA_WAIT
+            // The wait is bounded: a cast further off than CRYPT_MANA_WAIT is left for a later crypt.
+            boolean noMana = kills(bat) < goal
                     && com.killer560.hub.modules.Modules.installed("playerstats")
                     && com.killer560.hub.playerstats.ManaWaits.note("route cast",
                     com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem(), false));
@@ -6497,6 +6516,17 @@ public final class RouteExecutor {
                 if (holdDue("cryptmana:", traceIndex(node))) {
                     logHold("cryptmana:", traceIndex(node), "node {} {}: not enough mana for the cast - its attack time waits",
                             nodeTag(node), KIND);
+                }
+                // A kill from a cast already paid for is seen first.
+                int toPay = cryptManaTicks <= CRYPT_KILL_SEEN + serverLagTicks() ? 0
+                        : com.killer560.hub.playerstats.PlayerStatsFeature.ticksToPay(player.getMainHandItem());
+                if (cryptManaTicks > CRYPT_MANA_WAIT || toPay > CRYPT_MANA_WAIT - cryptManaTicks) {
+                    LOGGER.info("[AutoRoutes] Node #{} {}: still no mana after {} tick(s) ({} more expected, limit {}) - moving on",
+                            route.indexOf(node) + 1, KIND, cryptManaTicks, toPay, CRYPT_MANA_WAIT);
+                    RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
+                    AutoRoutesFeature.chatBad((bat ? "Bat" : "Crypt") + " node: not enough mana - moving on.");
+                    endCrypt(client, player);
+                    return;
                 }
             }
             // Master Mode: One Try - the first use is out (it goes on the firing tick), the route goes on, dead or not.

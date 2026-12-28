@@ -18,7 +18,8 @@
      "Dungeons Autopilot: the Predict Doors switch (cheat build) is removed, it never came into use during a run. The Dungeon Map still draws predicted doors.",
      "Dungeons Autopilot: new Puzzles With Secrets switch for Secret Then Clear, off by default: puzzles are done along with the secrets and rooms are cleared after both",
      "Solo keeps going past 300 for anything that can still add score: the Prince left for last and a trap room's secrets are no longer skipped once 300 is reached",
-     "Auto Clear clears rooms about an eighth faster: the next warp in a room leaves while the last landing is still on its way, instead of waiting for it"
+     "Auto Clear clears rooms about an eighth faster: the next warp in a room leaves while the last landing is still on its way, instead of waiting for it",
+     "Dungeon Autopilot no longer stops for a crypt when the score has all the crypts it needs, and a crypt or bat node without mana moves on after 2 seconds at most, and a route whose first step has nothing left to do starts its next step in the same tick"
     ]
    }
   ]
