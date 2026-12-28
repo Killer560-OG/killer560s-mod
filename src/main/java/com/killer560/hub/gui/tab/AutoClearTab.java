@@ -142,7 +142,7 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Hyperion Hops", clear::isHyperionHops, clear::setHyperionHops, saveClear);
         toggle(w, colB, y[0], right, "Pick Up Wither Keys", clear::isPickUpKeys, clear::setPickUpKeys, saveClear);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Walk When Faster", clear::isWalkWhenFaster, clear::setWalkWhenFaster, saveClear);
+        toggle(w, contentX, y[0], half, "Walk When Stuck", clear::isWalkWhenFaster, clear::setWalkWhenFaster, saveClear);
         toggle(w, colB, y[0], right, "Predictive Bats", clear::isPredictiveBats, clear::setPredictiveBats, saveClear);
         y[0] += ROW;
         toggle(w, contentX, y[0], half, "Learned Room Costs", clear::isLearnedRoomCosts, clear::setLearnedRoomCosts, saveClear);

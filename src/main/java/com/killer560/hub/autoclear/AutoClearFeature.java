@@ -1,6 +1,7 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.autosecret.AutoSecretConfig;
+import com.killer560.hub.autosecret.WalkOut;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.DungeonLayout;
@@ -58,10 +59,8 @@ import java.util.function.Consumer;
  *       launch plus flight at {@link WeaponReach#BAT_BLOCKS_PER_TICK}. With the Hyperion as the weapon it is taken when a
  *       sceptre is in the hotbar and it beats both of the above; with the sceptre as the weapon a far bat is weighed
  *       against etherwarping onto the mob's block and firing down.</li>
- *   <li><b>A walk</b> (since 2026-10-19, Walk When Faster) - sprinting, stepping and jumping over the loaded blocks
- *       ({@link ShortWalk}: the pathfinding package's planner, terrain and key model), to the same block an etherwarp
- *       would go to, ending the tick the weapon reaches the mob. Taken only when its estimate is strictly under the
- *       etherwarp chain's; a walk that gets stuck etherwarps instead. Roam trips choose the same way.</li>
+ *   <li><b>A walk</b> (Walk When Stuck) - only where no etherwarp gets him there ({@link ShortWalk}: the pathfinding
+ *       package's planner, terrain and key model), never on price; a walk that gets stuck etherwarps instead.</li>
  * </ul>
  * "sometimes etherwarping isn't worth it and instead it should just hype towards the mobs" - so a near mob with an open
  * line gets hops, a far or walled-off one an etherwarp chain.
@@ -215,6 +214,9 @@ public final class AutoClearFeature {
     /** Whether no trip from where he stands lands on {@code spot}: it is a no-land stand, or near one that failed from here. */
     private static boolean noLandHere(BlockPos spot) {
         var p = Minecraft.getInstance().player;
+        if (spot.equals(lastTripGoal) && sameGoalTrips < 2 && !noLandStands.contains(spot)) {
+            return false;   // one near landing says nothing of the block itself: tripTo asks for that before any walk
+        }
         return noLandStands.contains(spot) || p != null && noLandAt(spot, TeleportUtils.standBlock(p.position()));
     }
 
@@ -615,7 +617,7 @@ public final class AutoClearFeature {
         if (TeleportUtils.getEtherwarpDirection(land.add(0, TeleportUtils.eyeHeight(true), 0), from,
                 ClearExecutor.hopRange() + 1.0) != null) {
             way = "a warp straight back";
-        } else if (ShortWalk.walkExists(client.level, player, stand.above(), from.above())) {
+        } else if (TeleportUtils.hasWayOutCached(stand) && ShortWalk.walkExists(client.level, player, stand.above(), from.above())) {
             way = "a walk back";
         } else {
             // Back to where he stands, a block already given a way out: no search (one back to an anchor in another room
@@ -1091,6 +1093,8 @@ public final class AutoClearFeature {
         keyEntrySaid.clear();
         keyNoWalkAt = Long.MIN_VALUE;
         walkForKeyRoom = -1;
+        walkingOpen = false;
+        walkedOutOf = Long.MIN_VALUE;
         keyRoomTrip = false;
         keyRoomTripName = null;
         resetQuiz();
@@ -1787,6 +1791,12 @@ public final class AutoClearFeature {
      * @return false when the room was given up on (nothing more to do this tick)
      */
     private static boolean tripEnded(LocalPlayer player, boolean failed) {
+        if (travelStarted && failed && player != null && walkOutOfPost(Minecraft.getInstance(), player)) {
+            // Not the goal's failure: nothing is counted against it, and it is planned again from the open block.
+            quizTrip = keyTrip = keyRoomTrip = roamTrip = false;
+            noLandFrom = null;
+            return true;
+        }
         if (quizTrip) {
             // A trip to the Quiz is the Quiz's business: its failure counts against the Quiz (quizStep), not a room.
             quizTrip = false;
@@ -3635,7 +3645,7 @@ public final class AutoClearFeature {
 
     /**
      * Gets through a shut wither door as fast as the server lets it (killer560, 2026-10-20: "during Auto Clear it is
-     * slow to open wither doors"): to the door's approach - a walk when Walk When Faster says it beats the etherwarp,
+     * slow to open wither doors"): to the door's approach - a walk only where no etherwarp gets there,
      * ending the tick the door is in reach, else an etherwarp trip that ends on the server's answer to its last landing
      * (it used the Interactive Map's slow trip, which waits ~9 ticks after landing) - and from the first tick the door is
      * in reach (trip or not) the key's slot and the body's turn together, the click the tick after. Then the door's blocks
@@ -4798,14 +4808,12 @@ public final class AutoClearFeature {
             return true;
         }
         final double separation = bestD;
-        action = "roaming " + roomName + " (" + (roamSpotsTried + 1) + "/" + (ROAM_MAX_SPOTS + roamDoorSpots) + ")";
-        if (!walkInsteadOfTrip(client, player, spot, null, "roam spot " + (roamSpotsTried + 1) + " in " + roomName)) {
-            startTrip(client, player, () -> {
-                tripTo(spot);
-                return true;
-            });
-        }
-        if (phase != Phase.TRAVEL && phase != Phase.WALK) {
+        action = "roaming " + roomName + " (" + (roamSpotsTried + 1) + "/" + ROAM_MAX_SPOTS + ")";
+        startTrip(client, player, () -> {
+            tripTo(spot);
+            return true;
+        });
+        if (phase != Phase.TRAVEL) {
             return true;   // the body goes back first (Phase.RELEASE); this comes through again next tick
         }
         roamTrip = true;
@@ -7117,15 +7125,6 @@ public final class AutoClearFeature {
     // ---- walking against etherwarping (killer560, 2026-10-19: "make sure auto clear knows it can run and jump and
     // stuff if needed if that is somehow faster") ----
 
-    /** A goal further than this in a straight line is never walked (an etherwarp chain is always faster there). */
-    static final double WALK_MAX_BLOCKS = 20.0;
-    /**
-     * A walk must beat the trip by more than this (acplan-mw-1203, killer560 12-03: "most of the times it's walking is 3 to 4
-     * ticks when you could've ether warped and then hyped in that same amount of time"): a tie or a one-tick win goes to the
-     * warp, which cannot get stuck (one of his six 12-03 walks stuck for 24 ticks on a walk priced 4).
-     */
-    public static final int WALK_MARGIN_TICKS = ClearHooks.WALK_MARGIN_TICKS;
-
     /** The walk running (Phase.WALK): for a mob (ends the moment the weapon reaches it) or to a roam spot. */
     private static boolean walkForMob = false;
     private static String walkWhat = "";
@@ -7136,8 +7135,6 @@ public final class AutoClearFeature {
     /** The last walk-or-etherwarp decision, so it is worked out (and logged) once per plan: start block, goal, what. */
     private static String walkDecisionKey = null;
     private static ShortWalk.Plan walkDecisionPlan = null;
-    /** The etherwarp trip's warps for {@link #walkDecisionKey} (worked out with it). */
-    private static int walkWarps = 1;
     private static int walks = 0;
 
     /** Where only a walk helps: it starts from the ground, so while he comes down the tick waits for that. */
@@ -7149,38 +7146,29 @@ public final class AutoClearFeature {
         return true;
     }
 
-    /** For the testkit: walks Auto Clear chose over an etherwarp, ever (only goes up). */
+    /** For the testkit: walks Auto Clear took, ever (only goes up). */
     public static int walks() {
         return walks;
     }
 
+    /** For the testkit: every walk-capable move reads as one no etherwarp makes, so the walk itself can be tested. */
+    private static boolean walkForTest;
+
+    public static void walkForTest(boolean on) {
+        walkForTest = on;
+    }
+
     /**
-     * Whether walking to {@code spot} (the block to stand ON) beats the Interactive Map's etherwarp chain there, and if so
-     * starts the walk (Phase.WALK). Both estimates are in ticks: the chain is {@link TripPrice}'s, the walk
-     * {@link ShortWalk#plan}'s up to the first point from which {@code doneAt} accepts his feet (the whole way when null).
-     * Faster by more than {@link #WALK_MARGIN_TICKS} only. Worked out and logged once per plan (his block, the goal and
-     * what it is for).
+     * Walks to {@code spot} (the block to stand ON), ending at the first point from which {@code doneAt} accepts his feet
+     * (the whole way when null), when {@code noWarp}: the etherwarps have already failed to get him there. Never on price.
+     * {@code forDoor}: to a wither door, counted as a trip to it (tripEnded) when it arrives.
      * @return true when a walk was started
      */
     private static boolean walkInsteadOfTrip(Minecraft client, LocalPlayer player, BlockPos spot,
-                                             java.util.function.Predicate<Vec3> doneAt, String what) {
-        return walkInsteadOfTrip(client, player, spot, doneAt, what, false);
-    }
-
-    /** As above; {@code forDoor}: the walk is to a wither door, ending where {@code doneAt} says the door is in reach
-     *  (since 2026-10-20), and counted as a trip to it (tripEnded) when it arrives. */
-    private static boolean walkInsteadOfTrip(Minecraft client, LocalPlayer player, BlockPos spot,
-                                             java.util.function.Predicate<Vec3> doneAt, String what, boolean forDoor) {
-        return walkInsteadOfTrip(client, player, spot, doneAt, what, forDoor, false);
-    }
-
-    /** As above; {@code force}: walk whenever a way on foot exists (up to {@link #FORCED_WALK_MAX_BLOCKS}), whatever an
-     *  etherwarp would take - for a goal the etherwarps have already failed to reach (a sleeping Fel, doc-sim-1101). */
-    private static boolean walkInsteadOfTrip(Minecraft client, LocalPlayer player, BlockPos spot,
                                              java.util.function.Predicate<Vec3> doneAt, String what, boolean forDoor,
-                                             boolean force) {
-        AutoClearConfig cfg = AutoClearConfig.getInstance();
-        if (!cfg.isWalkWhenFaster() || !player.onGround() || !ShortWalk.mixinApplied()
+                                             boolean noWarp) {
+        if (!(noWarp || walkForTest) || !AutoClearConfig.getInstance().isWalkWhenFaster() || !player.onGround()
+                || !ShortWalk.mixinApplied()
                 || (forDoor ? walkOffDoor : doneAt != null ? walkOffFor == targetId : walkOffRoam)) {
             return false;
         }
@@ -7188,30 +7176,18 @@ public final class AutoClearFeature {
         if (doneAt != null && doneAt.test(feet)) {
             return false;   // already where a walk would end: walking cannot help (the aim from here is what failed)
         }
-        Vec3 goalFeet = new Vec3(spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5);
-        double straight = feet.distanceTo(goalFeet);
-        String key = BlockPos.containing(feet).asLong() + "|" + spot.asLong() + "|" + what + (force ? "|force" : "");
-        if (!key.equals(walkDecisionKey)) {
-            walkWarps = warpsTo(feet, spot);
-        }
-        int warps = walkWarps;
-        int etherTicks = TripPrice.guess(warps, straight);
+        double straight = feet.distanceTo(new Vec3(spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5));
+        String key = BlockPos.containing(feet).asLong() + "|" + spot.asLong() + "|" + what;
         if (!key.equals(walkDecisionKey)) {
             walkDecisionKey = key;
             walkDecisionPlan = null;
-            if (straight > (force ? FORCED_WALK_MAX_BLOCKS : WALK_MAX_BLOCKS)) {
-                LOGGER.info(String.format(Locale.US, "[AutoClear] move to %s: etherwarp ~%d ticks (%d warp(s)); walk not"
-                        + " planned - %.1f blocks away, over %.0f", what, etherTicks, warps, straight, WALK_MAX_BLOCKS));
-            } else {
+            if (straight <= FORCED_WALK_MAX_BLOCKS) {
                 long t0 = System.nanoTime();
-                ShortWalk.Plan plan = ShortWalk.plan(client.level, player, spot.above(), doneAt);
-                double ms = (System.nanoTime() - t0) / 1e6;
-                boolean walk = plan != null && (force || plan.ticks() + WALK_MARGIN_TICKS < etherTicks);
-                walkDecisionPlan = walk ? plan : null;
-                LOGGER.info(String.format(Locale.US, "[AutoClear] move to %s: walk %s vs etherwarp ~%d ticks (%d warp(s),"
-                                + " %.1f blocks straight) - %s (%.1f ms)", what,
-                        plan == null ? "none (no way on foot)" : "~" + plan.ticks() + " ticks (" + plan.describe() + ")",
-                        etherTicks, warps, straight, walk ? "walking" : "etherwarp", ms));
+                walkDecisionPlan = ShortWalk.plan(client.level, player, spot.above(), doneAt);
+                LOGGER.info(String.format(Locale.US, "[AutoClear] move to %s: no etherwarp there (%.1f blocks straight) - %s"
+                                + " (%.1f ms)", what, straight, walkDecisionPlan == null ? "no way on foot either"
+                                : "walking (~" + walkDecisionPlan.ticks() + " ticks, " + walkDecisionPlan.describe() + ")",
+                        (System.nanoTime() - t0) / 1e6));
             }
         }
         ShortWalk.Plan plan = walkDecisionPlan;
@@ -7220,9 +7196,19 @@ public final class AutoClearFeature {
         }
         walkDecisionKey = null;   // taken: the next decision is a fresh one
         walkDecisionPlan = null;
+        startWalk(plan, what, doneAt, forDoor, doneAt != null && !forDoor);
+        action = "walking to " + what + " (~" + plan.ticks() + " ticks, no etherwarp there)";
+        if (walkForMob || walkForDoor) {
+            stepWalk(client, player);   // the first keys go in this same tick's input, not the next
+        }
+        return true;
+    }
+
+    private static void startWalk(ShortWalk.Plan plan, String what, java.util.function.Predicate<Vec3> doneAt,
+                                  boolean forDoor, boolean forMob) {
         closeMove();
         tripPrice = plan.ticks();
-        walkForMob = doneAt != null && !forDoor;
+        walkForMob = forMob;
         walkForDoor = forDoor;
         walkForKeyRoom = -1;
         walkWhat = what;
@@ -7232,10 +7218,29 @@ public final class AutoClearFeature {
         bodyWanted = true;   // the body is turned along the way from the next tick on, the camera held
         travelStarted = true;
         walks++;
-        action = "walking to " + what + " (~" + plan.ticks() + " ticks vs etherwarp ~" + etherTicks + ")";
-        if (walkForMob || walkForDoor) {
-            stepWalk(client, player);   // the first keys go in this same tick's input, not the next
+    }
+
+    /** Set while the walk out of a post's block runs: its end counts as no trip. */
+    private static boolean walkingOpen;
+    /** The block the last walk out of a post started on: once from each. */
+    private static long walkedOutOf = Long.MIN_VALUE;
+
+    /**
+     * A trip failed with his feet or eye inside a post, wall or pane (a Wither Impact's own teleport put him there): no
+     * warp leaves that block, so the shortest walk to an open one, and the goal is tried again from there.
+     */
+    private static boolean walkOutOfPost(Minecraft client, LocalPlayer player) {
+        long at = player.blockPosition().asLong();
+        ShortWalk.Plan plan = at == walkedOutOf ? null : WalkOut.openPlan(client);
+        if (plan == null) {
+            return false;
         }
+        walkedOutOf = at;
+        LOGGER.info("[AutoClear] no warp leaves {} - a block holds his feet or eye; walking out to {} ({})",
+                player.blockPosition().toShortString(), plan.goal().toShortString(), plan.describe());
+        startWalk(plan, "an open block", null, false, false);
+        walkingOpen = true;
+        action = "walking out of a block no warp leaves";
         return true;
     }
 
@@ -7303,6 +7308,11 @@ public final class AutoClearFeature {
         endWalk(status.name().toLowerCase(Locale.ROOT).replace('_', ' '));
         phase = Phase.IDLE;
         planKey = Long.MIN_VALUE;
+        if (walkingOpen) {
+            walkingOpen = false;
+            travelStarted = false;
+            return false;
+        }
         if (walkForKeyRoom >= 0) {
             // Never an etherwarp instead (that is the insta clear this walk is there to avoid): the next decision walks
             // again from where he is, and after KEY_WALK_TRIES failed walks the room is given up (keyRoomEntry).
@@ -7385,6 +7395,7 @@ public final class AutoClearFeature {
         phase = Phase.IDLE;
         planKey = Long.MIN_VALUE;
         walkForKeyRoom = -1;
+        walkingOpen = false;
         roamTrip = false;   // its spot was counted when it was taken
         travelStarted = false;
     }

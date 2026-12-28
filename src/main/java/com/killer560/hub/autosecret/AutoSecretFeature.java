@@ -4992,7 +4992,7 @@ public final class AutoSecretFeature {
             return false;
         }
         double perSecret = Double.MAX_VALUE;
-        if (!AutopilotScore.sweeping()) {
+        if (!AutopilotScore.sweeping() && !SecretFetch.lastNow) {
             AutopilotScore.State s = Autopilot.scoreState(layout, RoomStatus.rooms());
             if (s.currentTotal() >= 0 && s.totalSecrets() > 0 && AutopilotScore.usefulSecrets(s) <= 0) {
                 return false;
@@ -5115,7 +5115,11 @@ public final class AutoSecretFeature {
         List<net.minecraft.world.phys.Vec3> nodes = routeNodesHere(room);
         BlockPos best = null;
         net.minecraft.world.phys.Vec3 bestAt = null;
+        BlockPos held = SecretFetch.heldSpot(room);
         for (BlockPos spot : spots) {
+            if (spot.equals(held)) {
+                continue;
+            }
             BlockPos at = com.killer560.hub.secrets.TicTacToeSecret.step(spot);
             net.minecraft.world.phys.Vec3 lies = fetchTried.contains(at.asLong()) || !nearRoute(nodes, spot) ? null
                     : leftAt(client, at, items.contains(at));

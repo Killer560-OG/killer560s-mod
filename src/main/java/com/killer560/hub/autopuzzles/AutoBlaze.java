@@ -1534,7 +1534,7 @@ final class AutoBlaze {
      * killer560, 2026-12-02: "it should be able to walk around to reposition as well, if that would be better than ether
      * warping somewhere. Because maybe it only needs to walk a quarter of a block and then it can fully see everything."
      * Looks at the blocks within two of him for one a clean shot at the first blaze is seen from, and walks
-     * ({@link ShortWalk}, Auto Clear's Walk When Faster) when that costs fewer ticks than one warp; the walk ends the
+     * ({@link ShortWalk}, Auto Clear's Walk When Stuck switch) when that costs fewer ticks than one warp; the walk ends the
      * tick he stands where {@link #canHit} sees the shot, and the shot is judged from where he really is, so a walk
      * that ends short only means a warp. Twice per blaze.
      * @return true when a walk was started

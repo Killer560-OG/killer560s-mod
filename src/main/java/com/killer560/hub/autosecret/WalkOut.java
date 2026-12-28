@@ -22,7 +22,7 @@ import org.slf4j.Logger;
  * one, so the trip's sneak goes in that tick's input. The same walk takes him out of Boulder ({@link #leave}). Discrete
  * keys only ({@link ShortWalk}).
  */
-final class WalkOut {
+public final class WalkOut {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
     private static final String WHO = "Auto Secret walk out";
@@ -60,10 +60,16 @@ final class WalkOut {
 
     /** Starts the walk into the nearest open block when he stands in a post's block. False when he does not, or no walk. */
     static boolean begin(Minecraft mc) {
+        ShortWalk.Plan plan = openPlan(mc);
+        return plan != null && start(mc.player, plan, q -> standsOpen(q.level(), q), "a post's block holds his feet or eye");
+    }
+
+    /** The shortest walk to the nearest open block, when his feet or eye are in a post's block; null when they are not. */
+    public static ShortWalk.Plan openPlan(Minecraft mc) {
         LocalPlayer p = mc.player;
         Level level = mc.level;
         if (!canStart(mc) || standsOpen(level, p)) {
-            return false;
+            return null;
         }
         ShortWalk.Plan plan = null;
         BlockPos at = p.blockPosition();
@@ -84,7 +90,7 @@ final class WalkOut {
                 }
             }
         }
-        return plan != null && start(p, plan, q -> standsOpen(q.level(), q), "a post's block holds his feet or eye");
+        return plan;
     }
 
     /** Out of a room etherwarp is refused in (Boulder), onto its doorway spot; ends the tick he is out of the room. */

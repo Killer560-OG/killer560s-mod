@@ -869,6 +869,16 @@ final class Autopilot {
         if (rooms.stream().anyMatch(AutoSecretFeature::countComing)) {
             return WAIT_KEY;   // no finish on a count still coming: a real miss is gone back to once it is old
         }
+        if (SecretFetch.on() && !SecretFetch.lastNow) {
+            SecretFetch.lastNow = true;
+            for (RoomStatus.Room r : rooms) {
+                if (dist.containsKey(r.room()) && secreted.contains(r.name()) && r.unfound() > 0
+                        && SecretFetch.leftForLast(r.name())) {
+                    LOGGER.info("{} | nothing else left: back to {} for the chest held for last", head, r.name());
+                    return Order.of(Type.GO_BACK, r, "the chest held for last");
+                }
+            }
+        }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
     }

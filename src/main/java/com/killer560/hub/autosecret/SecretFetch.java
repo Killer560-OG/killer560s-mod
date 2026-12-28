@@ -55,8 +55,6 @@ final class SecretFetch {
     private static final double UNTRIED_SECONDS = 1.5;
     /** Recorded for a secret tried and never got: past any detour, and dear to plan a trip for. */
     private static final double FAILED_SECONDS = 30.0;
-    /** A stand nearer than this is walked to when a way on foot leads there, not warped to. */
-    private static final double WALK_FIRST = 6.0;
     private static final int MAX_DIG = 4;
     /** Steps one secret may take, and tries that ended without it before it is left for the run. */
     private static final int MAX_STEPS = 6;
@@ -71,7 +69,31 @@ final class SecretFetch {
     private static final Set<String> DUG = new HashSet<>();
     private static final Set<String> SAID = new HashSet<>();
 
+    /** The far Bridges chest: its route ends at 5 of 6 on purpose (the moving walls), so it is left until nothing else is. */
+    private static final String LAST_ROOM = "Bridges";
+    private static final BlockPos LAST_REL = new BlockPos(41, 52, 21);
+    /** Nothing else is left to do: the chest held for last is wanted now. */
+    static boolean lastNow;
+
+    /** For the testkit: no warp to a secret, so the walk is what is tested. */
+    private static boolean noWarpForTest;
+
     private SecretFetch() {
+    }
+
+    private static boolean held(MissedSecrets.Secret s) {
+        return !lastNow && LAST_ROOM.equals(s.room()) && LAST_REL.equals(s.rel());
+    }
+
+    /** Where the held chest stands, in the Bridges he is in (null: nothing held here): the sweep passes it by too. */
+    static BlockPos heldSpot(String room) {
+        RouteCoords.Frame f = RouteCoords.Frame.current();
+        return lastNow || f == null || !LAST_ROOM.equals(room) ? null : RouteCoords.toRealBlock(f, LAST_REL);
+    }
+
+    /** Whether {@code room} still has the chest that was held for last. */
+    static boolean leftForLast(String room) {
+        return LAST_ROOM.equals(room) && MissedSecrets.left(room).stream().anyMatch(s -> LAST_REL.equals(s.rel()));
     }
 
     static boolean on() {
@@ -85,6 +107,7 @@ final class SecretFetch {
         NO_WALK.clear();
         DUG.clear();
         SAID.clear();
+        lastNow = false;
     }
 
     /**
@@ -97,7 +120,7 @@ final class SecretFetch {
         if (route != null && !com.killer560.hub.autoroutes.RouteRunMemory.routeCompletedThisRun(room)) {
             out.retainAll(MissedSecrets.leaves(route));
         }
-        out.removeIf(s -> MISSES.getOrDefault(s.key(), 0) >= MAX_MISSES || STEPS.getOrDefault(s.key(), 0) >= MAX_STEPS);
+        out.removeIf(s -> held(s) || MISSES.getOrDefault(s.key(), 0) >= MAX_MISSES || STEPS.getOrDefault(s.key(), 0) >= MAX_STEPS);
         return out;
     }
 
@@ -183,10 +206,9 @@ final class SecretFetch {
         if (stand != null && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room()) {
             stand = null;
         }
-        // On foot: to the warp stand when it is close, or else right up to the item itself.
-        BlockPos goal = stand != null ? stand.above() : BlockPos.containing(at);
-        boolean close = Vec3.atBottomCenterOf(goal).distanceTo(feet) <= WALK_FIRST;
-        ShortWalk.Plan walk = close || stand == null || NO_WARP.contains(s.key() + stand) ? walk(mc, s, goal, at, reach) : null;
+        // On foot only where no warp gets him there.
+        ShortWalk.Plan walk = stand == null || noWarpForTest || NO_WARP.contains(s.key() + stand)
+                ? walk(mc, s, stand != null ? stand.above() : BlockPos.containing(at), at, reach) : null;
         if (walk != null) {
             return new Go(How.WALK, s, spot, at, reach, seen, stand, walk, null);
         }
@@ -255,12 +277,11 @@ final class SecretFetch {
             DUG.add(s.key());
             return new Go(How.DIG, s, spot, at, ITEM_REACH, seen, stand, null, walls);
         }
-        ShortWalk.Plan walk = walk(mc, s, stand, Vec3.atBottomCenterOf(stand), 0.6);
-        if (walk != null) {
-            return new Go(How.WALK, s, spot, at, ITEM_REACH, seen, stand.below(), walk, null);
+        if (!noWarpForTest && !NO_WARP.contains(s.key() + stand.below()) && TeleportUtils.standable(stand.below())) {
+            return new Go(How.WARP, s, spot, Vec3.atBottomCenterOf(stand), 0.6, seen, stand.below(), null, null);
         }
-        return NO_WARP.contains(s.key() + stand.below()) || !TeleportUtils.standable(stand.below()) ? null
-                : new Go(How.WARP, s, spot, Vec3.atBottomCenterOf(stand), 0.6, seen, stand.below(), null, null);
+        ShortWalk.Plan walk = walk(mc, s, stand, Vec3.atBottomCenterOf(stand), 0.6);
+        return walk == null ? null : new Go(How.WALK, s, spot, at, ITEM_REACH, seen, stand.below(), walk, null);
     }
 
     /** The blocks the next planned room's route digs: those charges stay. */
