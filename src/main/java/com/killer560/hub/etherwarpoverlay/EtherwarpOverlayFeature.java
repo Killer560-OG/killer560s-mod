@@ -423,9 +423,8 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * {@link #resolveTarget} along a given look and stance instead of the body's own: the warp as the SERVER resolves it. Hypixel's
-     * 1.8 server traces along the look and sneak it last heard in a movement packet, so a right click made while the camera turns
-     * lands along LAST tick's look (docs/LESSONS-AUTOMATION.md, right clicks on 1.8).
+     * {@link #resolveTarget} along a given look and stance instead of the body's own: the warp as the SERVER resolves it
+     * ({@link com.killer560.hub.util.RightClick#castLook}, docs/LESSONS-AUTOMATION.md, right clicks on 1.8).
      */
     public static BlockPos resolveTargetAlong(Level level, Vec3 feet, net.minecraft.world.entity.player.Player player,
                                               double distance, float yaw, float pitch, boolean sneaking) {

@@ -334,13 +334,13 @@ public final class IceFillSolverFeature {
                 || gameTime - pendTime > LAND_TICKS + com.killer560.hub.util.ServerLag.ticksSince(pendLag))) {
             pendFrom = null;
         }
-        // Judged on the warp the SERVER will do (the look and sneak it last heard), not the crosshair's.
+        // Judged on the warp the SERVER will do (its look for this click, the sneak it last heard), not the crosshair's.
         BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, feet,
                 client.player, distance);
-        float[] heard = com.killer560.hub.util.RightClick.heardLook();
-        BlockPos target = heard == null ? aimed
-                : com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTargetAlong(client.level,
-                com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, heard[0], heard[1],
+        boolean onBlock = client.hitResult != null && client.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+        float[] look = com.killer560.hub.util.RightClick.castLook(onBlock, client.player.getYRot(), client.player.getXRot());
+        BlockPos target = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTargetAlong(client.level,
+                com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, look[0], look[1],
                 client.player.getLastSentInput().shift());
         boolean fresh = standing.equals(standTile)
                 && gameTime - standSince < SETTLE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(standLag);

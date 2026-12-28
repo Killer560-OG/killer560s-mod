@@ -108,7 +108,7 @@ public final class SimAbilities {
             if (player instanceof ServerPlayer sp && simServer(sp)) {
                 String id = ItemNbt.skyblockId(sp.getItemInHand(hand));
                 storedClicks.put(sp.getUUID(), new StoredClick(sp.level().getServer().getTickCount(),
-                        hitResult.getBlockPos().immutable(), id, id != null && isAbilityItem(id), false));
+                        hitResult.getBlockPos().immutable(), id, id != null && isAbilityItem(id), false, 0));
                 net.minecraft.world.level.block.Block clicked = level.getBlockState(hitResult.getBlockPos()).getBlock();
                 // an unsneaked lever or button click only: an etherwarp's own use_item_on is sneaking, whatever it hits
                 if (!sp.isShiftKeyDown() && (clicked instanceof net.minecraft.world.level.block.LeverBlock
@@ -150,20 +150,15 @@ public final class SimAbilities {
      * {@link #PAIR_TRACE} blocks from the eye along the look the server last HEARD - the last movement packet's, not the
      * use packet's own (a 1.8 use carries none) - and when that ray meets a block while a verdict is stored, the use is
      * taken as the click's second half: no ability, the verdict replayed (denied = nothing at all, no chat line), and the
-     * verdict cleared. A ray that meets nothing is a right click in the air and fires, leaving the verdict stored.
+     * verdict cleared. A ray that meets nothing is a right click in the air and fires, leaving the verdict stored. The
+     * verdict is let go {@code ClickGap.CLICK_TO_WARP_TICKS} client tick ends after the click ({@link #noteTickEnd}).
      */
     static final double PAIR_TRACE = 4.5;
     /** The 1.8 sneaking eye height Hypixel's server traces the pairing ray from ({@code getHeadHeight}, 1.62 - 0.08). */
     static final double PAIR_SNEAK_EYE = 1.54;
-    /**
-     * A click whose ability fired on the block (a sneaking AOTV click on stone warps) is followed on Hypixel by the use
-     * half in the same tick, which pairs with it; the sim's client hook answers that click itself, so vanilla never sends
-     * the use half. Such a click's verdict is let go after this many server ticks - long enough for a use half the mod
-     * sends itself (util/RightClick) to pair with it, short enough that a click made by hand leaves nothing stored.
-     */
-    static final int ABILITY_CLICK_PAIR_TICKS = 2;
 
-    private record StoredClick(int serverTick, BlockPos pos, String skyblockId, boolean denied, boolean abilityFired) {
+    private record StoredClick(int serverTick, BlockPos pos, String skyblockId, boolean denied, boolean abilityFired,
+                               int clientTicksOld) {
     }
 
     private static final java.util.Map<java.util.UUID, StoredClick> storedClicks = new java.util.concurrent.ConcurrentHashMap<>();
@@ -182,6 +177,12 @@ public final class SimAbilities {
         }
     }
 
+    /** From {@code SimUseLookMixin}, on the server thread, as one of his client's ticks ends. */
+    public static void noteTickEnd(ServerPlayer sp) {
+        storedClicks.computeIfPresent(sp.getUUID(), (k, c) -> c.clientTicksOld() + 1 >= com.killer560.hub.util.ClickGap.CLICK_TO_WARP_TICKS
+                ? null : new StoredClick(c.serverTick(), c.pos(), c.skyblockId(), c.denied(), c.abilityFired(), c.clientTicksOld() + 1));
+    }
+
     /**
      * True (and logged) when this bare use pairs with a stored block click whose verdict denied the item: Hypixel then
      * does nothing with it. Clears the stored click whenever the ray meets a block, as the server does.
@@ -193,7 +194,7 @@ public final class SimAbilities {
         float yaw = look != null ? look[0] : sp.getYRot();
         float pitch = look != null ? look[1] : sp.getXRot();
         int age = sp.level().getServer().getTickCount() - c.serverTick();
-        if (c.abilityFired() && age <= ABILITY_CLICK_PAIR_TICKS) {
+        if (c.abilityFired()) {
             // One right click, one ability: a click whose ability fired on the block and the use half after it are one
             // click. Traced from the new spot the ray could miss and fire a SECOND etherwarp along the same look.
             storedClicks.remove(sp.getUUID());
@@ -227,12 +228,6 @@ public final class SimAbilities {
         storedClicks.clear();
         lastBlockClick.clear();
         heardLook.clear();
-    }
-
-    /** Lets go of a stored click whose ability fired on the block once its use half has had time to pair. */
-    private static void expireAbilityClicks(MinecraftServer server) {
-        int now = server.getTickCount();
-        storedClicks.values().removeIf(c -> c.abilityFired() && now - c.serverTick() > ABILITY_CLICK_PAIR_TICKS);
     }
 
     /** Whether this skyblock id is a right-click ability the sim's server implements. */
@@ -295,7 +290,7 @@ public final class SimAbilities {
      * On Hypixel such a click PASSes on the client, so vanilla's {@code startUseItem} goes on to send the use half in
      * the same tick and the server pairs the two; answering the click here would end {@code startUseItem} and leave
      * util/RightClick's click unpaired. {@code mixin/SimUseHalfMixin} reads this around {@code useItemOn} and lets
-     * {@code startUseItem} carry on ({@link #ABILITY_CLICK_PAIR_TICKS}).
+     * {@code startUseItem} carry on.
      */
     public static int blockClicksClaimed() { return blockClicksClaimed; }
 
@@ -348,7 +343,7 @@ public final class SimAbilities {
         if (onBlock != null) {
             // The ability fires on the block: on Hypixel the client's use half follows in the same tick and pairs with it.
             storedClicks.computeIfPresent(sp.getUUID(), (k, c) -> new StoredClick(c.serverTick(), c.pos(), c.skyblockId(),
-                    c.denied(), true));
+                    c.denied(), true, c.clientTicksOld()));
         }
         boolean fired;
         if (ETHERWARP_ITEMS.contains(id) && sneaking && !sp.onGround() && dropAirWarps > 0) {
@@ -644,9 +639,6 @@ public final class SimAbilities {
     private static void serverTick(MinecraftServer server) {
         SimLaunchItems.tick(server);
         SimTeammates.tick(server);
-        if (!storedClicks.isEmpty()) {
-            expireAbilityClicks(server);
-        }
         if (insertion == null) return;
         if (!SimState.canAct(Minecraft.getInstance())) {
             insertion = null;

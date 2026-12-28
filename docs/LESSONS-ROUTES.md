@@ -226,16 +226,10 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   `RightClick.eatenRetryTicks()` (1.5x the measured round trip + 2 ticks, at least 3; 300 ms before the first pong) with no
   landing, and ClearExecutor queues nothing behind it meanwhile. If the judgment was wrong the landing arrives inside that
   and nothing is resent. Testkit 96-ar-1016-eaten (main: timed out; fixed: resent 4 ticks after, landed).
-- **An unpaired click outlives the warp after it and eats a later one** (his Bridges, 2026-10-17: "after the second dungeon
-  breaker I cannot get it to make that etherwarp ... if it stalls out then it works"). Secret Aura flipped #1's lever with
-  the AOTV in hand; #1's warp was a right click in the air, so the lever's verdict stayed stored through #2's breaker. The
-  warp down the hole the breaker opened passes under the rim from the 1.27 eye while the 1.54 ray meets Stone Bricks at
-  -83, -51, -118 2.8 out, and no other look onto the landing had agreeing rays: the use paired with the 10-tick-old lever
-  click and was dropped, every run. The stall "worked" because the dropped use had paired the click.
-  `RouteExecutor.spendStaleClickFirst` pairs the click with a bare Dungeon Breaker use at the heard look the tick before
-  (`RightClick.spendStoredClick`: only when `unpairable` holds, i.e. the client's look reaches no block, so one bare use is
-  what a vanilla right click sends) and the warp goes the next tick. Testkit 96-ar-1017-bridges (his route, exact),
-  62-argrim-1017-breakerwarp.
+- **`RouteExecutor.spendStaleClickFirst` only acts on a click one or two ticks old** (a lever clicked with another item, then a warp
+  whose look only the server's 1.54 ray blocks): a bare Dungeon Breaker use pairs the click, the warp goes the next tick. An older
+  click takes no use on Hypixel (LESSONS-AUTOMATION, "Right clicks on Hypixel's 1.8 server"), so his Bridges warp down the hole goes
+  in its own tick. Testkit 1126-arstuck-spendloop (fresh), 96-ar-1017-bridges and 62-argrim-1017-breakerwarp (old).
 - **A spend clears the click, whatever the eyes say** (autoroutes-stuck-1126, killer560 2026-11-26: "my auto routes keep
   getting stuck"): aa0f8f5ee (11-25) made `RightClick.onUse` clear `unpaired` only when EVERY server eye's ray meets a block.
   At a block corner the 1.54 ray met it and the 1.27 one missed, so after `spendStoredClick`'s breaker use the click still

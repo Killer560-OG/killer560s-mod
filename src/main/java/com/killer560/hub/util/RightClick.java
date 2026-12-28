@@ -41,7 +41,7 @@ import java.util.Map;
  * (4.5 blocks from the eye along the look the server last heard) meets a block while a click's verdict is stored is taken
  * as that click's second packet and fires no ability. {@link #mustTurnFirst} is true while that would happen, so the
  * caller turns first and sends next tick; {@link #beforeUse} sends the block half first when the use's own look meets a
- * block within reach.
+ * block within reach. A click counts for {@link ClickGap#CLICK_TO_WARP_TICKS} ticks only ({@link #unpaired()}).
  * <p>
  * Fed by {@code RightClickSendMixin} from every packet leaving the client. Client thread only. Any unpaired block click
  * made with an item in hand counts, since the client cannot see the verdict.
@@ -77,6 +77,10 @@ public final class RightClick {
     /** The use {@link #onUse} judged last, and whether it was the second half of a click such a block took. */
     private static ServerboundUseItemPacket judgedUse;
     private static boolean useTaken;
+    /** {@link #judgedUse} followed its own click on a block ({@link #castLook(ServerboundUseItemPacket, Vec3)}). */
+    private static boolean useHalf;
+    /** {@link #itemUsesSent} when {@link #clickPos} was clicked. */
+    private static int usesAtClick = -1;
     private static volatile int lastUseOnSequence = -1;
 
     /** The prediction sequence of the last block click that left this client (the server acks it, util/ChestWindows). */
@@ -272,6 +276,7 @@ public final class RightClick {
         clickTick = ActionGate.currentTick();
         clickPos = McPackets.useItemOnHitResult(p).getBlockPos().immutable();
         clickTaken = takesClick(player.level(), clickPos);
+        usesAtClick = itemUsesSent;
         BlockState clicked = player.level().getBlockState(clickPos);
         // Sneaking with an item in hand uses the item, not the lever.
         if (clicked.getBlock() instanceof LeverBlock && !(unpaired && player.getLastSentInput().shift())) {
@@ -293,6 +298,7 @@ public final class RightClick {
     /** A use is leaving: the server traces it now, along the look it last heard. */
     public static void onUse(LocalPlayer player, ServerboundUseItemPacket p) {
         checkLevel(player);
+        useHalf = ownBlockHalf();
         usesSent++;
         itemUsesSent++;
         itemUseTick = ActionGate.currentTick();
@@ -321,7 +327,7 @@ public final class RightClick {
         boolean sameTick = unpaired && clickTick == ActionGate.currentTick();
         judgedUse = p;
         useTaken = sameTick && ray != null && clickTaken;
-        boolean pairs = unpaired && ray != null && !sameTick;
+        boolean pairs = unpaired() && ray != null && !sameTick;
         boolean spent = pairs && spending;
         if (pairs && !spent) {
             barePairedUses++;
@@ -383,7 +389,7 @@ public final class RightClick {
             }
             return true;
         }
-        if (!unpaired) return false;
+        if (!unpaired()) return false;
         if (early && sentKnown && !sameLook(player, yaw, pitch)
                 && (Math.abs(Mth.wrapDegrees(player.getYRot() - sentYaw)) > SAME_LOOK_DEGREES
                 || Math.abs(player.getXRot() - sentPitch) > SAME_LOOK_DEGREES)) {
@@ -467,7 +473,7 @@ public final class RightClick {
      * @return true when a block half was sent
      */
     public static boolean beforeUse(Minecraft client, LocalPlayer player, float yaw, float pitch, String who) {
-        if (!unpaired || player == null || client.level == null || client.gameMode == null) return false;
+        if (!unpaired() || player == null || client.level == null || client.gameMode == null) return false;
         if (flightFeet != null) return false; // he is not there yet to click a block: mustTurnFirst let the use go as one in the air
         checkLevel(player);
         if (!unpaired || !sameLook(player, yaw, pitch)) {
@@ -480,7 +486,8 @@ public final class RightClick {
 
     /**
      * {@link #beforeUse} for a plain use at the current look (a leap, a rod, a pearl): clicks the block the crosshair
-     * meets first. Does not wait for the server to hear the look.
+     * meets first. Does not wait for the server to hear the look. It
+     * costs no tick, so it goes for a click of any age.
      *
      * @return true when a block half was sent
      */
@@ -538,7 +545,7 @@ public final class RightClick {
      * one, so the two rays can disagree.
      */
     public static boolean unpairable(Minecraft client, LocalPlayer player, Vec3 serverFeet, float yaw, float pitch) {
-        if (!unpaired || player == null || client.level == null) return false;
+        if (!unpaired() || player == null || client.level == null) return false;
         checkLevel(player);
         if (!unpaired) return false;
         Vec3 feet = serverFeet != null ? serverFeet : sentFeet(player);
@@ -559,7 +566,7 @@ public final class RightClick {
     public static BlockPos keptBy(LocalPlayer player, float yaw, float pitch, boolean clickComing) {
         checkLevel(player);
         Vec3 feet = sentFeet(player);
-        if (!clickComing && (!unpaired || !sameLook(player, yaw, pitch)
+        if (!clickComing && (!unpaired() || !sameLook(player, yaw, pitch)
                 && serverRay(player, feet, sentYaw, sentPitch) == null)) {
             return null;
         }
@@ -688,7 +695,7 @@ public final class RightClick {
      * @return true when the use was sent
      */
     public static boolean spendStoredClick(Minecraft client, LocalPlayer player, String who, float useYaw, float usePitch) {
-        if (!unpaired || !sentKnown || player == null || client.level == null
+        if (!unpaired() || !sentKnown || player == null || client.level == null
                 || !(client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker)) {
             return false;
         }
@@ -737,6 +744,27 @@ public final class RightClick {
     }
 
     /**
+     * The look Hypixel casts a right click along: one on a block in reach ({@code onBlock}) fires the item from its block
+     * half, along the look the server heard before it; one in the air goes along the look its use packet carries.
+     */
+    public static float[] castLook(boolean onBlock, float yaw, float pitch) {
+        float[] heard = onBlock ? heardLook() : null;
+        return heard != null ? heard : new float[]{yaw, pitch};
+    }
+
+    /** {@link #castLook(boolean, float, float)} of a use as it leaves, the server's copy of him at {@code feet}. Either send tap may ask first. */
+    public static float[] castLook(ServerboundUseItemPacket use, Vec3 feet) {
+        boolean onBlock = (use == judgedUse ? useHalf : ownBlockHalf())
+                && Vec3.atCenterOf(clickPos).distanceToSqr(feet) < 64.0; // a 1.8 server drops a farther block click unread
+        return castLook(onBlock, McPackets.useItemYRot(use), McPackets.useItemXRot(use));
+    }
+
+    /** The use leaving now is the second half of a click sent this tick on a block that leaves the click to the item. */
+    private static boolean ownBlockHalf() {
+        return clickPos != null && clickTick == ActionGate.currentTick() && !clickTaken && usesAtClick == itemUsesSent;
+    }
+
+    /**
      * An action waits for the server to hear a look: when Blink Charge banked the turn, this tick goes out with it.
      * True when it did (the action goes next tick).
      */
@@ -746,8 +774,14 @@ public final class RightClick {
         return true;
     }
 
-    /** Whether a block click may still be waiting for its second half on the server. */
-    public static boolean unpaired() { return unpaired; }
+    /**
+     * Whether a block click may still take a use as its second half. From {@link ClickGap#CLICK_TO_WARP_TICKS} ticks on it
+     * takes none on Hypixel: 109 of 115 teleports fired with the heard look on a block, 95%, as with it on nothing (96%).
+     * Both clocks must agree: a Blink burst sends three tick ends at once.
+     */
+    public static boolean unpaired() {
+        return unpaired && Math.min(ClickGap.sinceClick(), ActionGate.currentTick() - clickTick) < ClickGap.CLICK_TO_WARP_TICKS;
+    }
 
     /** Uses this class judged the server would take as an earlier block click's second half (ever; only goes up). A
      *  sender compares it before and after its own use: when it went up, that use is expected to do nothing. */
@@ -773,6 +807,7 @@ public final class RightClick {
         clickTaken = false;
         judgedUse = null;
         useTaken = false;
+        useHalf = false;
         clickItem = null;
         sentKnown = false;
         teleports.clear();
@@ -805,7 +840,7 @@ public final class RightClick {
     /** A block click is unpaired and a bare use from {@code feet} along {@code yaw}/{@code pitch} may meet a block (it may
      *  be taken as that click's second half). */
     public static boolean mayPairFrom(LocalPlayer player, Vec3 feet, float yaw, float pitch) {
-        return unpaired && player != null && serverRay(player, feet, yaw, pitch) != null;
+        return unpaired() && player != null && serverRay(player, feet, yaw, pitch) != null;
     }
 
     /** Where the last movement packet (or teleport answer) put him for the server; his position when none is known. */

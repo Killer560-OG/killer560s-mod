@@ -537,7 +537,19 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
 
 ## Right clicks on Hypixel's 1.8 server (`util/RightClick`)
 
-- **Hypixel's 1.8 server pairs a bare item use with the last unpaired right click on a block** (CraftBukkit 1.8
+- **Three ticks after a block click, Hypixel takes no use as its second half any more, whatever the heard look meets** (196 logger
+  sessions: 109 of 115 teleports sent 3 to 40 ticks after a click fired with the heard look on a block, 95%, against 96% with it on
+  nothing). `RightClick.unpaired()` ends at `ClickGap.CLICK_TO_WARP_TICKS`, by tick ends AND client ticks (a Blink burst sends three
+  tick ends at once), and with it every turn tick, Dungeon Breaker spend, re-aim and block half made for an older click. Those halves
+  lost three alpha warps to a chest or a button (clicks 7, 8 and 85 ticks old). The sim (`SimAbilities.noteTickEnd`) and the
+  testkit's `HypixelUseAfterClick` do the same: the losses the older rule came from (Bridges, Cathedral #15, Crypt #5) were our own
+  sim, which kept a click for good. Check which SERVER a loss happened on before writing a rule about Hypixel.
+- **Which look a warp is cast along: the use's own for a click in the AIR (1118 of 1214), the one the server heard last for a click
+  on a BLOCK that leaves it to the item (41 of 45).** `RightClick.castLook` is that rule for Zero Ping Etherwarp's prediction and Ice
+  Fill's Etherwarp Protection.
+- **A test that forges one block click while looking elsewhere makes every later real click flag**: GrimAC's RotationPlace buffer never
+  drains, so 1202-hx-hopclick-use-1 drew 40 "pre-flying" flags behind such a case and none alone. Look at the block first.
+- **For the ticks before that, Hypixel's 1.8 server pairs a bare item use with the last unpaired right click on a block** (CraftBukkit 1.8
   `PlayerInteractManager.firedInteract/interactResult`, face-255 branch of `PlayerConnection.a(PacketPlayInBlockPlace)`). A
   block click stores its verdict; a use traces 4.5 blocks along the look the server LAST HEARD in a movement packet (a 1.8
   use carries no rotation; a 26.1 use's own rotation does not count for this trace), and if that ray meets a block while a
@@ -611,8 +623,7 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   whose ray is in the air is a right click in the air and must stay predicted, or the next chained prediction starts
   from the wrong place. A BARE use whose 4.5 ray meets a chest still fires (alpha 12-04, use seq 437: ray on the opened
   chest 0.47 away, landed), so Aimed Warps, Left Click Etherwarp, Warps Per Tick extras and AP3, which send no block
-  half, need nothing. A flick onto a chest (heard look still in the air) is predicted along the use's look while the
-  server casts along the heard one: the open heard-look item above, not this rule.
+  half, need nothing.
 - **Hypixel fires the ability from the BLOCK half and answers in a fixed order: teleport, resent blocks, ack.** The ack
   (`ClientboundBlockChangedAckPacket`, one a server tick, covering every use up to its sequence) is the proof of a refused
   warp: in his logger sessions no landing ever came after the ack of its own use (0 of 21,348 on main and alpha, 5,002 of

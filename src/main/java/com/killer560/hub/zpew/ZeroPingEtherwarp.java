@@ -258,8 +258,9 @@ public final class ZeroPingEtherwarp {
         }
         boolean chained = last != null && ZeroPingEtherwarpConfig.getInstance().isChain();
         Vec3 from = chained ? last.landing() : player.position();
-        float yaw = McPackets.useItemYRot(use);
-        float pitch = Mth.clamp(McPackets.useItemXRot(use), -90f, 90f);
+        float[] look = RightClick.castLook(use, from);
+        float yaw = look[0];
+        float pitch = Mth.clamp(look[1], -90f, 90f);
         Vec3 landing = landingFrom(from, plain ? STANDING_EYE : TeleportUtils.eyeHeight(true), yaw, pitch, range, plain);
         if (landing == null) {
             noLanding++;
