@@ -19,6 +19,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.RightClick;
+import com.killer560.hub.util.SlotLoan;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -80,13 +81,11 @@ public final class AutoM5Feature {
     private static int stepTicks;
     private static boolean loadoutAsked;
     private static int ragSlot = -1;
-    private static int backSlot = -1;
     private static int wandSlot = -1;
-    /** Full Auto's Ice Spray: the slot to go back to while the wand is out. */
-    private static int sprayBack = -1;
-    /** After a stop: the slot to put back while the held one is still {@link #restoreFrom}, the one the run took out. */
-    private static int restoreSlot = -1;
-    private static int restoreFrom = -1;
+    /** His weapon's slot while the Ragnarock or the wand is out. */
+    private static final SlotLoan HAND = new SlotLoan();
+    /** After a stop: his slot still has to go back. */
+    private static boolean restoring;
     private static int restoreTicks;
     private static long nextSprayTick;
     private static boolean noWandSaid;
@@ -119,7 +118,7 @@ public final class AutoM5Feature {
         MacroStop.register("Auto Livid", MacroStop.Kind.MOVEMENT, AutoM5Feature::running,
                 AutoM5Feature::onStop);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoM5Feature.tick",
-                FeatureBits.register("Auto Livid tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running() || restoreSlot >= 0),
+                FeatureBits.register("Auto Livid tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running() || restoring),
                 AutoM5Feature::tick));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             if (phase == Phase.FIGHT) {
@@ -150,7 +149,7 @@ public final class AutoM5Feature {
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         LividSolverConfig cfg = LividSolverConfig.getInstance();
-        if (restoreSlot >= 0) {
+        if (restoring) {
             restoreStep(client, player);
         }
         if (player == null || client.gameMode == null || client.level == null || !cfg.isAutoM5()
@@ -191,7 +190,9 @@ public final class AutoM5Feature {
         walkRetries = 0;
         planning = false;
         reachWarned = false;
-        ragSlot = backSlot = wandSlot = sprayBack = restoreSlot = -1;
+        ragSlot = wandSlot = -1;
+        restoring = false;
+        HAND.forget();
         nextSprayTick = 0;
         noWandSaid = false;
         ModChat.log("[Auto Livid] started");
@@ -288,7 +289,6 @@ public final class AutoM5Feature {
             next(Phase.BACK);
             return;
         }
-        int selected = player.getInventory().getSelectedSlot();
         if (!ItemIdentity.matches(player.getMainHandItem(), RAGNAROCK)) {
             if (ragSlot < 0) {
                 ragSlot = ItemIdentity.findHotbarSlot(player, RAGNAROCK);
@@ -297,11 +297,10 @@ public final class AutoM5Feature {
                     next(Phase.FIGHT);
                     return;
                 }
-                backSlot = selected;
             }
             if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
                     && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-                HotbarSelect.select(client, player, ragSlot);
+                HAND.take(client, player, ragSlot);
             }
             return;
         }
@@ -321,7 +320,8 @@ public final class AutoM5Feature {
     /** Back to the weapon he held once the channel is over (a swap during it might end it). */
     private static void back(Minecraft client, LocalPlayer player, int invuln) {
         stepTicks++;
-        if (backSlot < 0 || player.getInventory().getSelectedSlot() == backSlot) {
+        if (!HAND.owed(player)) {
+            HAND.forget();
             next(Phase.FIGHT);
             return;
         }
@@ -331,9 +331,7 @@ public final class AutoM5Feature {
             }
             return;
         }
-        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
-                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-            HotbarSelect.select(client, player, backSlot);
+        if (weaponBack(client, player)) {
             next(Phase.FIGHT);
         }
     }
@@ -343,7 +341,7 @@ public final class AutoM5Feature {
         Entity livid = LividSolverFeature.realLivid();
         if (livid == null) {
             AIM.tick(client, null, null, false);
-            if (sprayBack >= 0) {
+            if (!debuff && HAND.owed(player)) {
                 weaponBack(client, player);
             }
             if (sawLivid && ++goneFor > GONE_TICKS && !(debuff && swapBackPending(client, player))) {
@@ -443,12 +441,13 @@ public final class AutoM5Feature {
     private static boolean sprayStep(Minecraft client, LocalPlayer player, LividSolverConfig cfg, Entity livid, int invuln) {
         boolean holding = ItemIdentity.matches(player.getMainHandItem(), ICE_SPRAY);
         if (!holding) {
-            sprayBack = -1;
+            HAND.forget();
         }
+        boolean out = HAND.owed(player);
         boolean want = cfg.isM5Spray() && invuln <= 0 && ticks >= nextSprayTick
                 && !com.killer560.hub.util.ModScreens.blocksAutomation(client) && sprayable(client, player, livid);
-        if (!want && sprayBack < 0 || ActionGate.hisAttackOrSwapQueued(client)) {
-            return sprayBack >= 0;
+        if (!want && !out || ActionGate.hisAttackOrSwapQueued(client)) {
+            return out;
         }
         if (holding) {
             if (want) {
@@ -468,17 +467,18 @@ public final class AutoM5Feature {
                 || !ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
             return false;
         }
-        sprayBack = player.getInventory().getSelectedSlot();
-        HotbarSelect.select(client, player, slot);
+        HAND.take(client, player, slot);
         return true;
     }
 
-    private static void weaponBack(Minecraft client, LocalPlayer player) {
-        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
-                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-            HotbarSelect.select(client, player, sprayBack);
-            sprayBack = -1;
+    /** His slot back, once a swap is safe. @return whether it went. */
+    private static boolean weaponBack(Minecraft client, LocalPlayer player) {
+        if (HotbarSelect.swapWouldFlag() || ActionGate.hisAttackOrSwapQueued(client)
+                || !ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+            return false;
         }
+        HAND.giveBack(client, player);
+        return true;
     }
 
     /** Debuff Only: hold the Ice Spray Wand, and cast it when the look is on the real Livid within its reach. */
@@ -495,10 +495,9 @@ public final class AutoM5Feature {
                     end(client, "no Ice Spray Wand in the hotbar");
                     return;
                 }
-                backSlot = player.getInventory().getSelectedSlot();
             }
             if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-                HotbarSelect.select(client, player, wandSlot);
+                HAND.take(client, player, wandSlot);
             }
             return;
         }
@@ -507,15 +506,12 @@ public final class AutoM5Feature {
         }
     }
 
-    /** True while the held slot is still the wand's and a swap back may yet go (given up after the step budget). */
+    /** True while his slot still has to go back and a swap may yet go (given up after the step budget). */
     private static boolean swapBackPending(Minecraft client, LocalPlayer player) {
-        if (backSlot < 0 || player.getInventory().getSelectedSlot() == backSlot || ++stepTicks > STEP_BUDGET_TICKS) {
+        if (!HAND.owed(player) || ++stepTicks > STEP_BUDGET_TICKS) {
             return false;
         }
-        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
-                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-            HotbarSelect.select(client, player, backSlot);
-        }
+        weaponBack(client, player);
         return true;
     }
 
@@ -534,32 +530,28 @@ public final class AutoM5Feature {
         LocalPlayer player = client.player;
         BODY.tick(player, false);
         AIM.reset(player);
-        int held = player == null ? -1 : player.getInventory().getSelectedSlot();
-        int back = sprayBack >= 0 ? sprayBack : backSlot;
-        if (back >= 0 && held >= 0 && held != back && (sprayBack >= 0 || held == wandSlot || held == ragSlot && !cast)) {
-            restoreSlot = back;
-            restoreFrom = held;
-            restoreTicks = 0;
+        // A Ragnarock that was cast stays in hand: a swap during its channel might end it.
+        restoring = player != null && HAND.owed(player)
+                && !(cast && player.getInventory().getSelectedSlot() == ragSlot);
+        restoreTicks = 0;
+        if (!restoring) {
+            HAND.forget();
         }
-        sprayBack = backSlot = -1;
         phase = Phase.DONE;
     }
 
-    /** The slot a stopped run took out goes back once a swap is safe; dropped if he changed slot himself. */
+    /** His slot after a stopped run, once a swap is safe. */
     private static void restoreStep(Minecraft client, LocalPlayer player) {
-        if (player == null || player.getInventory().getSelectedSlot() != restoreFrom || restoreTicks > STEP_BUDGET_TICKS) {
-            restoreSlot = -1;
+        if (player == null || !HAND.owed(player) || restoreTicks > STEP_BUDGET_TICKS) {
+            restoring = false;
+            HAND.forget();
             return;
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return;
         }
         restoreTicks++;
-        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
-                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
-            HotbarSelect.select(client, player, restoreSlot);
-            restoreSlot = -1;
-        }
+        restoring = !weaponBack(client, player);
     }
 
     public static String phaseName() { return phase.name(); }

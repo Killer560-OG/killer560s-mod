@@ -496,9 +496,11 @@ public final class ActionGate {
     /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
      *  a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
     public static boolean hisAttackOrSwapQueued(Minecraft client) {
-        if (hisClickQueued(client.options.keyAttack)) {
-            return true;
-        }
+        return hisClickQueued(client.options.keyAttack) || hisSwapQueued(client);
+    }
+
+    /** Whether a hotbar key press of his is queued for this tick's {@code handleKeybinds}. */
+    public static boolean hisSwapQueued(Minecraft client) {
         for (net.minecraft.client.KeyMapping k : client.options.keyHotbarSlots) {
             if (hisClickQueued(k)) {
                 return true;

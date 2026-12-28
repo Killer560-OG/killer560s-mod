@@ -373,6 +373,12 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   the order without waiting for Grim's luck. Since hotbar-select-rest-1016 there is no other slot write in the mod (Breaker
   Aura, Auto i4, MaskSwapper's rod, Secret Triggerbot, Auto Debuff, `AutoPuzzleUtil.swapTo`, the pearl hopper, AP3's slot
   restores, RouteExecutor.select, ClearExecutor.swapById).
+- **A swap to an item and back goes through `util/SlotLoan`** (`take`, `owed`, `giveBack`). Any change of the held slot that
+  `HotbarSelect.select` did not make is his own pick, and the loan then owes him that slot, not the old one. Ten features
+  compared only with the slot they had come from, so his hotbar key while their item was out was undone
+  (autoi4stun-keepslot-1223). Auto Superboom, MaskSwapper, Breaker Aura, LeapManager and ClearExecutor have a check of their own.
+  A feature that uses its item more than once asks `overruled` before each use too and ends there (Kill Mimic): else the next
+  use goes with what he picked.
 - **A click sent from a render frame is GrimAC Post, same as one from END_CLIENT_TICK**: the frame runs after the tick's
   movement packet. Goldor Triggerbot, Arrow Align's Trigger Bot and Aura, Simon Says' Trigger Bot and Rotate Mode click, and
   Auto i4's shots all clicked from `LevelRenderEvents` for millisecond timing (testkit 786-788 recorded one Post per

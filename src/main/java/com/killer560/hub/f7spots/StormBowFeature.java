@@ -60,7 +60,8 @@ public final class StormBowFeature {
             endWalk(client);
         }
         if (swapSlot >= 0) {
-            if (++swapWait > SWAP_BUDGET_TICKS) {
+            // Another slot picked since the release is his choice: no swap then.
+            if (++swapWait > SWAP_BUDGET_TICKS || !ItemIdentity.matches(player.getMainHandItem(), LAST_BREATH)) {
                 swapSlot = -1;
             } else if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.STORM_BOW_HOTBAR)) {
                 HotbarSelect.select(client, player, swapSlot);

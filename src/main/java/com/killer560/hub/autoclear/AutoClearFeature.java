@@ -23,6 +23,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModSounds;
+import com.killer560.hub.util.SlotLoan;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -198,7 +199,7 @@ public final class AutoClearFeature {
         }
     }
     private static boolean travelStarted = false;
-    private static int slotBefore = -1;
+    private static final SlotLoan HAND = new SlotLoan();
     private static final Set<String> skippedRooms = new HashSet<>();
     private static final Set<Integer> skippedMobs = new HashSet<>();
     /** Skipped mobs that stood in a room refusing abilities, and where: tried again once they moved from there. */
@@ -1139,7 +1140,9 @@ public final class AutoClearFeature {
         planKey = Long.MIN_VALUE;
         positionPacketsSeen = positionPackets;
         executorCorrectionsSeen = ClearExecutor.serverCorrections();
-        slotBefore = client.player == null ? -1 : client.player.getInventory().getSelectedSlot();
+        if (client.player != null) {
+            HAND.mark(client.player);
+        }
         // A key already held when it starts is the walk that got him here, not a takeover (Auto Routes' rule).
         KeyMapping[] keys = watchedKeys(client);
         for (int i = 0; i < keys.length; i++) {
@@ -1200,10 +1203,7 @@ public final class AutoClearFeature {
             Activities.stop("mapwarps", "");
         }
         ClearExecutor.setExternalOwner(false);
-        if (client.player != null && slotBefore >= 0 && slotBefore <= 8) {
-            select(client, client.player, slotBefore);
-        }
-        slotBefore = -1;
+        HAND.giveBack(client, client.player);
         phase = Phase.IDLE;
         singleRoom = null;
         onDone = null;

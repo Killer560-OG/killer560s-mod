@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ServerCorrections;
+import com.killer560.hub.util.SlotLoan;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -597,8 +598,8 @@ public final class RouteExecutor {
     /** The look the last boom send went out along (the recorded one, or one from this eye onto {@link #boomPlanned}). */
     private static float boomAimYaw;
     private static float boomAimPitch;
-    /** The held slot before a crypt node swapped to its weapon, put back when it is done. */
-    private static int cryptSlotBefore = -1;
+    /** His slot while a bat or crypt node has its weapon in hand. */
+    private static final SlotLoan CRYPT_HAND = new SlotLoan();
     /** A crypt node is holding the use key down ({@link #holdUse}); {@link #releaseUse} lets go, and so does {@link #stop}. */
     private static boolean useHeld;
     /** Ticks of a crypt or bat node's attack time not counted because his mana could not pay the cast. */
@@ -2893,7 +2894,7 @@ public final class RouteExecutor {
         boomPlannedFace = null;
         boomPlannedHit = null;
         boomBefore.clear();
-        cryptSlotBefore = -1;
+        CRYPT_HAND.forget();
         releaseUse(Minecraft.getInstance());
         awaitWaitWarned = false;
         idleTicks = 0;
@@ -6412,12 +6413,12 @@ public final class RouteExecutor {
                         + " Weapon setting)");
                 return;
             }
-            cryptSlotBefore = player.getInventory().getSelectedSlot();
             LOGGER.info("[AutoRoutes] Node #{} {} PREP: {} in slot {} (was slot {}), goal {} kill(s), {} kill(s) counted so "
                             + "far, aiming straight down, attack time {} tick(s)", route.indexOf(node) + 1, KIND,
-                    weapon.label(), slot + 1, cryptSlotBefore + 1, goal, kills(bat),
+                    weapon.label(), slot + 1, player.getInventory().getSelectedSlot() + 1, goal, kills(bat),
                     bat ? AutoRoutesConfig.getInstance().getBatAttackTicks()
                             : AutoRoutesConfig.getInstance().getCryptAttackTicks());
+            CRYPT_HAND.mark(player);
             select(client, player, slot);
             forceSneak = quick && unsneakAt != execTicks && warpsAtOnce(stackQueue.peek());
             wantSneak = forceSneak;
@@ -7054,7 +7055,7 @@ public final class RouteExecutor {
         releaseUse(client);
         for (RouteNode n : stackQueue) {
             switch (n.type) {
-                case ETHERWARP, PATH, BOOM, DUNGEON_BREAKER, CRYPT, BAT, USE_ITEM -> cryptSlotBefore = -1;
+                case ETHERWARP, PATH, BOOM, DUNGEON_BREAKER, CRYPT, BAT, USE_ITEM -> CRYPT_HAND.forget();
                 default -> {
                 }
             }
@@ -7064,10 +7065,15 @@ public final class RouteExecutor {
     }
 
     private static void restoreCryptSlot(Minecraft client, LocalPlayer player) {
-        if (cryptSlotBefore >= 0 && cryptSlotBefore <= 8) {
-            select(client, player, cryptSlotBefore);
+        giveBack(client, player, CRYPT_HAND);
+    }
+
+    /** {@link SlotLoan#giveBack} through {@link #select}, which logs it. */
+    static void giveBack(Minecraft client, LocalPlayer player, SlotLoan hand) {
+        if (hand.owed(player)) {
+            select(client, player, hand.slot(player));
         }
-        cryptSlotBefore = -1;
+        hand.forget();
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.SlotLoan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -41,7 +42,7 @@ public final class MimicKiller {
     /** Both: ticks after the Hyperion use before the sceptre follows, so a kill by the Hyperion is seen first. */
     private static final int BOTH_WAIT = 3;
     private static int itemSlot;
-    private static int slotBefore;
+    private static final SlotLoan HAND = new SlotLoan();
     private static int armedAt;
     private static int stateTicks;
     private static int lastUseTick;
@@ -116,7 +117,6 @@ public final class MimicKiller {
         windowMark = com.killer560.hub.util.ChestWindows.count();
         windowAt = -1;
         itemSlot = slot;
-        slotBefore = player.getInventory().getSelectedSlot();
         armedAt = AwaitEvents.now();
         uses = 0;
         aimedAt = null;
@@ -142,8 +142,8 @@ public final class MimicKiller {
                 return;
             }
             LOGGER.info("[Mimic] slot {} handed back {} tick(s) after finishing (no use before it in that server tick)",
-                    slotBefore + 1, stateTicks);
-            RouteExecutor.select(client, player, slotBefore);
+                    HAND.slot(player) + 1, stateTicks);
+            RouteExecutor.giveBack(client, player, HAND);
             state = State.IDLE;
             return;
         }
@@ -168,6 +168,10 @@ public final class MimicKiller {
                     player.position().distanceTo(chestAt)));
             return;
         }
+        if (HAND.overruled(player)) {
+            finish(client, player, "you picked another slot"); // the next use would go with his item
+            return;
+        }
         boolean legit = AutoRoutesConfig.getInstance().isLegitMode();
         switch (state) {
             case PENDING -> {
@@ -188,8 +192,9 @@ public final class MimicKiller {
                     }
                     return;
                 }
+                HAND.mark(player);
                 LOGGER.info("[Mimic] start: selecting slot {} ({}) from slot {}, {} aim, waited {} tick(s), tick={}",
-                        itemSlot + 1, mode.label(), slotBefore + 1, legit ? "camera" : "packet", stateTicks,
+                        itemSlot + 1, mode.label(), HAND.slot(player) + 1, legit ? "camera" : "packet", stateTicks,
                         AwaitEvents.now());
                 RouteExecutor.select(client, player, itemSlot);
                 keysAtStart = movementKeys(client);
@@ -425,26 +430,26 @@ public final class MimicKiller {
         LOGGER.info("[AutoRoutes] Kill Mimic done: {}", why);
         LOGGER.info("[Mimic] finished in state {} after {} tick(s) since the chest click, {} use(s), restoring slot {}: {}",
                 state, AwaitEvents.now() - armedAt, uses,
-                player != null && state != State.PENDING && slotBefore >= 0 && slotBefore <= 8 ? slotBefore + 1 : "none",
+                player != null && state != State.PENDING && HAND.owed(player) ? HAND.slot(player) + 1 : "none",
                 why);
         lastWaitKey = null;
-        boolean restore = player != null && state != State.PENDING && slotBefore >= 0 && slotBefore <= 8;
+        boolean restore = player != null && state != State.PENDING && HAND.owed(player);
         if (state == State.AIM || state == State.USING || state == State.SWAP) {
             if (AutoRoutesConfig.getInstance().isLegitMode()) {
                 // The camera is the route's again: its next node aims where it needs.
                 RouteRotation.clear();
             }
         }
-        if (restore && state != State.RESTORE && com.killer560.hub.util.HotbarSelect.swapWouldFlag()
-                && player.getInventory().getSelectedSlot() != slotBefore) {
+        if (restore && state != State.RESTORE && com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             // The use that finished it left in this server tick: the slot goes back next tick, still busy so the route waits (GrimAC PacketOrderE).
             state = State.RESTORE;
             stateTicks = 0;
             return;
         }
         if (restore) {
-            RouteExecutor.select(client, player, slotBefore);
+            RouteExecutor.giveBack(client, player, HAND);
         }
+        HAND.forget();
         state = State.IDLE;
     }
 

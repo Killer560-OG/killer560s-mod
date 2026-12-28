@@ -2,6 +2,7 @@ package com.killer560.hub.secrettrigger;
 
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.SlotLoan;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.dungeon.DungeonModel;
@@ -51,7 +52,7 @@ public final class SecretTriggerbotFeature {
 
     private static BlockPos pendingPos = null;
     private static long triggerAtMs = 0;
-    private static int originalSlot = -1;
+    private static final SlotLoan HAND = new SlotLoan();
     private static boolean swapBackPending = false;
     private static long lastClickMs = 0;
     private static BlockPos lastClickedChest = null;
@@ -106,7 +107,7 @@ public final class SecretTriggerbotFeature {
         if (!cfg.isEnabled()) {
             // Switched off mid-swap: forget the swap-back slot.
             pendingPos = null;
-            originalSlot = -1;
+            HAND.forget();
             swapBackPending = false;
             return;
         }
@@ -131,16 +132,13 @@ public final class SecretTriggerbotFeature {
         }
         if (gate != null) {
             // Dropping covers both the skipped rooms and the screen/boss pause.
-            dropPending(cfg);
+            dropPending(cfg, player);
             return;
         }
 
         if (swapBackPending) {
             swapBackPending = false;
-            if (originalSlot >= 0 && originalSlot <= 8 && player.getInventory().getSelectedSlot() != originalSlot) {
-                swapTo(player, originalSlot);
-            }
-            originalSlot = -1;
+            HAND.giveBack(client, player);
             return;
         }
 
@@ -158,18 +156,14 @@ public final class SecretTriggerbotFeature {
         BlockHitResult hit = crosshairBlock(client);
         if (hit == null || !hit.getBlockPos().equals(pendingPos) || isDone(pendingPos)
                 || !isSecret(client, pendingPos, roomName, inBoss)) {
-            dropPending(cfg);
+            dropPending(cfg, player);
             return;
         }
         if (standsDown()) return;
         if (cfg.isSwapEnabled()) {
             int slot = cfg.getSwapSlot() - 1;
-            int selected = player.getInventory().getSelectedSlot();
-            if (selected != slot) {
-                if (originalSlot == -1) {
-                    originalSlot = selected;
-                }
-                swapTo(player, slot);
+            if (player.getInventory().getSelectedSlot() != slot) {
+                HAND.take(client, player, slot);
                 return; // click next tick
             }
         }
@@ -187,11 +181,7 @@ public final class SecretTriggerbotFeature {
         clicked.add(pos.asLong());
         lastClickMs = now;
         lastClickedChest = isChest(state.getBlock()) ? pos : null;
-        if (cfg.isSwapEnabled() && cfg.isSwapBack() && originalSlot != -1) {
-            swapBackPending = true;
-        } else {
-            originalSlot = -1;
-        }
+        planSwapBack(cfg.isSwapEnabled() && cfg.isSwapBack(), player);
     }
 
     /** Stands down while the map trip or Auto Clear runs (a swap would fight the executor's hotbar), and while Auto Clear's held use aims the crosshair. */
@@ -201,14 +191,17 @@ public final class SecretTriggerbotFeature {
     }
 
     /** Drops a pending trigger; if we already swapped for it, swap back (when enabled) once active again. */
-    private static void dropPending(SecretTriggerbotConfig cfg) {
+    private static void dropPending(SecretTriggerbotConfig cfg, LocalPlayer player) {
         pendingPos = null;
-        if (originalSlot != -1 && !swapBackPending) {
-            if (cfg.isSwapBack()) {
-                swapBackPending = true;
-            } else {
-                originalSlot = -1;
-            }
+        if (!swapBackPending) {
+            planSwapBack(cfg.isSwapBack(), player);
+        }
+    }
+
+    private static void planSwapBack(boolean wanted, LocalPlayer player) {
+        swapBackPending = wanted && HAND.owed(player);
+        if (!swapBackPending) {
+            HAND.forget();
         }
     }
 
@@ -280,16 +273,12 @@ public final class SecretTriggerbotFeature {
         return client.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK ? bhr : null;
     }
 
-    private static void swapTo(LocalPlayer player, int slot) {
-        com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, slot);
-    }
-
     private static void reset(String why) {
         clicked.clear();
         lockedChest = null;
         leverSeenState.clear();
         pendingPos = null;
-        originalSlot = -1;
+        HAND.forget();
         swapBackPending = false;
         lastClickedChest = null;
     }

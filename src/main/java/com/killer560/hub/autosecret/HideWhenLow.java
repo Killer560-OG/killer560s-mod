@@ -18,6 +18,7 @@ import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.RightClick;
+import com.killer560.hub.util.SlotLoan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -81,7 +82,7 @@ public final class HideWhenLow {
     private static int ticks;
     private static int lastCast;
     private static int lastCircle;
-    private static int slotBefore = -1;
+    private static final SlotLoan HAND = new SlotLoan();
     private static boolean healer;
     private static boolean sneakOurs;
     /** True from the body's turn down until the cast went: only then is the body held off his view. */
@@ -234,7 +235,7 @@ public final class HideWhenLow {
         attackWas = client.options.keyAttack.isDown();
         part = Part.SECRETS;
         ticks = 0;
-        slotBefore = p.getInventory().getSelectedSlot();
+        HAND.mark(p);
         state = State.GO;
         LOGGER.info("{} the run is over ({}) - going to the green room from {}", WHO, why,
                 here >= 0 ? layout.name(here) : "?");
@@ -361,7 +362,7 @@ public final class HideWhenLow {
         ticks = 0;
         lastCast = -CAST_TICKS;
         lastCircle = -CIRCLE_TICKS;
-        slotBefore = p.getInventory().getSelectedSlot();
+        HAND.mark(p);
         healer = forceHealer != null ? forceHealer
                 : com.killer560.hub.leapmenu.PartyTracker.selfClass() == DungeonClass.HEALER;
         LOGGER.info("{} hiding at {}% (under {}%) during the {} part, {}waits until {}%", WHO, fmt(percent(p)),
@@ -598,9 +599,7 @@ public final class HideWhenLow {
         if (HotbarSelect.swapWouldFlag() && ticks <= RESTORE_TICKS) {
             return;
         }
-        if (slotBefore >= 0 && slotBefore <= 8) {
-            HotbarSelect.select(client, p, slotBefore);
-        }
+        HAND.giveBack(client, p);
         state = State.IDLE;
         part = Part.NONE;
     }
@@ -632,6 +631,7 @@ public final class HideWhenLow {
         testNoMana = false;
         releaseSneak(client);
         BODY.giveBack(client.player);
+        HAND.forget();
         state = State.IDLE;
         part = Part.NONE;
         rushResume = false;
@@ -677,7 +677,7 @@ public final class HideWhenLow {
         attackWas = mc.options.keyAttack.isDown();
         part = Part.NONE;
         ticks = 0;
-        slotBefore = mc.player.getInventory().getSelectedSlot();
+        HAND.mark(mc.player);
         state = State.GO;
     }
 

@@ -76,7 +76,8 @@
      "Pick Up Missed Secrets, the rename color squares and the Melody Message box now have hover text",
      "Profile Viewer: pages full of short numbers, like Collections, do less work to draw.",
      "AP3: a boom that went on in the background now counts the gate destroyed line, so it no longer reports that it broke nothing. Auto Routes breaker redig turns for missed blocks in the same tick as its digs.",
-     "A part of the mod that breaks while starting, drawing on screen or reading chat is skipped or switched off and named in the log, instead of taking the game or the HUD down with it"
+     "A part of the mod that breaks while starting, drawing on screen or reading chat is skipped or switched off and named in the log, instead of taking the game or the HUD down with it",
+     "Auto Stun Goldor: picking a hotbar slot yourself while it draws, or before it swaps back, ends it and leaves you on the slot you picked. Storm Bow, Auto Livid, Hide When Low, Secret Triggerbot, Kill Mimic, the crypt node, Auto Clear and AP3's Block node no longer swap you off a slot you picked either, and Kill Mimic stops there instead of using your item"
     ]
    }
   ]

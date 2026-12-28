@@ -36,16 +36,40 @@ public final class HotbarSelect {
     private static final Identifier HEAD = Identifier.fromNamespaceAndPath("killer560smod", "hotbar_select_head");
     /** Render thread only. */
     private static boolean inTick;
+    /** The held slot as last seen or set here; any other one in hand is a pick of his ({@link SlotLoan}). */
+    private static int seen = -1;
+    private static int picks;
+    private static int hisSlot = -1;
 
     private HotbarSelect() {
     }
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
-        ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> inTick = true);
+        ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> tick(client, true));
         ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
-        ClientTickEvents.END_CLIENT_TICK.register(HEAD, client -> inTick = false);
+        ClientTickEvents.END_CLIENT_TICK.register(HEAD, client -> tick(client, false));
     }
+
+    private static void tick(Minecraft client, boolean start) {
+        inTick = start;
+        if (client.player != null) {
+            hisPicks(client.player);
+        }
+    }
+
+    /** How often he changed the held slot himself (hotbar key, scroll, or the server for him). */
+    static int hisPicks(LocalPlayer player) {
+        int held = player.getInventory().getSelectedSlot();
+        if (held != seen) {
+            seen = hisSlot = held;
+            picks++;
+        }
+        return picks;
+    }
+
+    /** The slot he last picked himself. */
+    static int hisSlot() { return hisSlot; }
 
     // ------------------------------------------------------------------ GrimAC PacketOrderE (gridexp-1102)
 
@@ -172,7 +196,9 @@ public final class HotbarSelect {
      */
     public static boolean select(Minecraft client, LocalPlayer player, int slot) {
         if (player.getInventory().getSelectedSlot() == slot) return false;
+        hisPicks(player);
         player.getInventory().setSelectedSlot(slot);
+        seen = slot;
         if (!inTick()) return false;
         if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeEnsureHasSentCarriedItem();

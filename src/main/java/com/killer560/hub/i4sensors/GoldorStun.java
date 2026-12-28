@@ -14,6 +14,7 @@ import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.PingTracker;
+import com.killer560.hub.util.SlotLoan;
 import com.killer560.hub.util.TurnFirst;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -26,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
  * death line so the arrow reaches Goldor's spawn point the tick after he appears. It swaps to the Last Breath, holds the
  * real use key to draw, turns the body onto the arc ({@link TurnFirst}, camera held), releases on the planned tick and
  * swaps back. Auto i4 holds its own shots while it runs ({@link #busy}). Swaps wait out {@link HotbarSelect#swapWouldFlag()},
- * the release waits a tick while his own attack, use or hotbar key is queued, and the Emergency Cancel Key ends it.
- * When it cannot shoot from the plate he is told why ({@link #noShot}).
+ * the release waits a tick while his own attack, use or hotbar key is queued, and another slot he picks or the Emergency
+ * Cancel Key ends it. When it cannot shoot from the plate he is told why ({@link #noShot}).
  */
 public final class GoldorStun {
 
@@ -47,14 +48,15 @@ public final class GoldorStun {
     private static final int TELL_TICKS = 300;
     private static final String NO_STORM = "it is timed from Storm's death line, and this fight had none.";
     private static final String NO_STORM_SIM = NO_STORM + " Practice it with F7 Boss > P2 Storm > Death (i4), or /start i4.";
+    private static final String PICKED = "you picked another slot.";
     private static final TurnFirst TURN = new TurnFirst();
+    private static final SlotLoan HAND = new SlotLoan();
 
     private enum Step { IDLE, SWAP, DRAW, BACK, DONE }
 
     private static Step step = Step.IDLE;
     private static long timeline;
     private static int releaseAt;
-    private static int backSlot = -1;
     private static int backWait;
     private static boolean keyHeld;
     private static Vec3 marker;
@@ -138,7 +140,6 @@ public final class GoldorStun {
             return;
         }
         releaseAt = plannedAt;
-        backSlot = player.getInventory().getSelectedSlot();
         marker = null;
         step = Step.SWAP;
         LOGGER.info("[AutoI4] Goldor stun planned: release at Storm death + {} (flight {} ticks, ping {} ticks)",
@@ -152,16 +153,18 @@ public final class GoldorStun {
             return;
         }
         int slot = ItemIdentity.findHotbarSlot(player, LAST_BREATH);
-        if (slot < 0 || since >= releaseAt) {
+        if (HAND.overruled(player)) {
+            fail(client, PICKED);
+        } else if (slot < 0 || since >= releaseAt) {
             fail(client, "the Last Breath could not be held in time.");
         } else if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.AUTO_I4_STUN_HOTBAR)) {
-            HotbarSelect.select(client, player, slot);
+            HAND.take(client, player, slot);
         }
     }
 
     private static void draw(Minecraft client, LocalPlayer player, int since) {
         if (!ItemIdentity.matches(player.getMainHandItem(), LAST_BREATH)) {
-            fail(client, "the Last Breath left your hand.");
+            fail(client, HAND.overruled(player) ? PICKED : "the Last Breath left your hand.");
             return;
         }
         if (!keyHeld) {
@@ -189,8 +192,10 @@ public final class GoldorStun {
             return;
         }
         boolean turned = TURN.readyBox(player, AABB.ofSize(marker, 0.1, 0.1, 0.1), marker, MARKER + 1.0);
-        if (!late && (since < releaseAt || !turned || ActionGate.hisAttackOrSwapQueued(client)
-                || ActionGate.hisClickQueued(client.options.keyUse) || !ActionGate.tryAct(ActionGate.Actor.AUTO_I4_STUN))) {
+        // A queued hotbar key ends the draw later this tick, so not even a late release would shoot.
+        if (ActionGate.hisSwapQueued(client) || !late && (since < releaseAt || !turned
+                || ActionGate.hisClickQueued(client.options.keyAttack) || ActionGate.hisClickQueued(client.options.keyUse)
+                || !ActionGate.tryAct(ActionGate.Actor.AUTO_I4_STUN))) {
             return;
         }
         // Vanilla releases later this tick, after the hotbar keys and dropping queued clicks, so neither lands behind the
@@ -214,10 +219,10 @@ public final class GoldorStun {
         if (Islands.physical(client, client.options.keyUse)) {
             HeldKeys.press(client.options.keyUse, true);
         }
-        if (backSlot < 0 || backSlot == player.getInventory().getSelectedSlot() || ++backWait > SWAP_BACK_BUDGET) {
-            step = Step.DONE;
+        if (!HAND.owed(player) || ++backWait > SWAP_BACK_BUDGET) {
+            finish(client, Step.DONE, null);
         } else if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.AUTO_I4_STUN_HOTBAR)) {
-            HotbarSelect.select(client, player, backSlot);
+            HAND.giveBack(client, player);
             step = Step.DONE;
         }
     }
@@ -243,6 +248,9 @@ public final class GoldorStun {
         giveKeyBack(client);
         if (why != null && busy()) {
             ModChat.log("[Auto Stun Goldor] stopped: " + why);
+        }
+        if (next != Step.BACK) {
+            HAND.forget();
         }
         backWait = 0;
         step = next;

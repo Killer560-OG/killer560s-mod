@@ -4,6 +4,7 @@ import com.killer560.hub.miningqol.MiningState;
 import com.killer560.hub.miningqol.PigeonDrillSwap;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.HotbarSelect;
+import com.killer560.hub.util.SlotLoan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -35,8 +36,8 @@ public final class PowderChestTriggerbot {
     private static double credit = 0.0;
     /** This click's gap in ms, re-rolled inside the Delay range after every click (-1: none yet). */
     private static double rate = -1;
-    /** Slot and stack held before the first swap of a chest visit, to hand back on the next dig start (-1: none). */
-    private static int backSlot = -1;
+    /** His slot and the stack in it before a chest visit's swap, to hand back on the next dig start. */
+    private static final SlotLoan HAND = new SlotLoan();
     private static ItemStack backStack = ItemStack.EMPTY;
     private static int swapBacks = 0;
     private static int clicks = 0;
@@ -50,7 +51,7 @@ public final class PowderChestTriggerbot {
         if (client.level != level) {
             level = client.level;
             CLICKS.clear();
-            backSlot = -1;
+            HAND.forget();
             rate = -1;
         }
         ticks++;
@@ -75,11 +76,11 @@ public final class PowderChestTriggerbot {
             if (slot >= 0 && slot != held) {
                 if (cfg.isChestTriggerbotNoSwapMining() && client.options.keyAttack.isDown()) return; // mining: keep the tool
                 if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.POWDER_CHEST_SWAP)) {
-                    if (backSlot < 0) {
-                        backSlot = held;
+                    if (!HAND.owed(player)) {
+                        HAND.forget();
                         backStack = player.getInventory().getItem(held).copy();
                     }
-                    HotbarSelect.select(client, player, slot);
+                    HAND.take(client, player, slot);
                     swaps++;
                     lastSwapSlot = slot;
                 }
@@ -107,15 +108,15 @@ public final class PowderChestTriggerbot {
     public static void onDigStart(BlockPos pos) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (backSlot < 0 || player == null || TreasureChests.chests().containsKey(pos)
+        if (player == null || !HAND.owed(player) || TreasureChests.chests().containsKey(pos)
                 || !PowderMiningConfig.getInstance().isChestTriggerbotSwapBack()) return;
         if (HotbarSelect.swapWouldFlag() || !ActionGate.tryAct(ActionGate.Actor.POWDER_CHEST_SWAP)) return;
-        ItemStack now = player.getInventory().getItem(backSlot);
+        ItemStack now = player.getInventory().getItem(HAND.slot(player));
         if (ItemStack.isSameItem(now, backStack) && now.getHoverName().equals(backStack.getHoverName())) {
-            HotbarSelect.select(mc, player, backSlot);
+            HAND.giveBack(mc, player);
             swapBacks++;
         }
-        backSlot = -1;
+        HAND.forget();
         backStack = ItemStack.EMPTY;
     }
 
@@ -161,7 +162,7 @@ public final class PowderChestTriggerbot {
         CLICKS.clear();
         credit = 0.0;
         rate = -1;
-        backSlot = -1;
+        HAND.forget();
         swapBacks = 0;
         clicks = 0;
         swaps = 0;

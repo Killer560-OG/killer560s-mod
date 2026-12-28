@@ -15,6 +15,7 @@ import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ServerCorrections;
+import com.killer560.hub.util.SlotLoan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -445,7 +446,8 @@ public final class Ap3Executor {
         }
         underTerminalCharge = null;
         Ap3RouteRunner.stop();
-        restoreSlotOnStop(Minecraft.getInstance().player);
+        // A Block's swap still to undo: sent at once inside a tick, else by vanilla's next game-mode tick.
+        BLOCK_HAND.giveBack(Minecraft.getInstance(), Minecraft.getInstance().player);
         endAim(Minecraft.getInstance().player);
         actNode = null;
         actFired = false;
@@ -2351,8 +2353,8 @@ public final class Ap3Executor {
     private static boolean actFired;
     /** Hotbar slot to select just before the use, or -1 to use what is held. */
     private static int actSlot = -1;
-    /** BLOCK: the slot he held before the swap, put back after the place (finishAct) or on a stop; -1 = none. */
-    private static int actPrevSlot = -1;
+    /** BLOCK: his slot, put back after the place (finishAct) or on a stop. */
+    private static final SlotLoan BLOCK_HAND = new SlotLoan();
     private static int actWaitTicks;
 
     /** END of the entry tick: find the item, aim. False when it failed (everything was stopped). USE, BLOCK and BOOM
@@ -2366,7 +2368,6 @@ public final class Ap3Executor {
                 failNode("no block or slab in the hotbar");
                 return false;
             }
-            actPrevSlot = player.getInventory().getSelectedSlot(); // a Block swaps back to what he held
         } else if (node.type == Ap3Node.Type.BOOM) {
             slot = ItemIdentity.findHotbarSlotById(player, BOOM_IDS);
             if (slot < 0) {
@@ -2611,6 +2612,9 @@ public final class Ap3Executor {
 
     /** The armed act's packets: hotbar change first if it needs one, then the click along the aim. */
     private static void sendAct(Minecraft client, LocalPlayer player, Ap3Node node, BlockHitResult b) {
+        if (node.type == Ap3Node.Type.BLOCK) {
+            BLOCK_HAND.mark(player);
+        }
         if (actSlot >= 0) {
             com.killer560.hub.util.HotbarSelect.select(client, player, actSlot);
         }
@@ -2735,15 +2739,9 @@ public final class Ap3Executor {
         if (node.type == Ap3Node.Type.TERM_AURA) {
             return; // the node itself waits for the terminal to open, or retries (tickTermAura)
         }
-        if (actPrevSlot >= 0) {
-            // BLOCK: back to what he held. finishAct runs at END, so HotbarSelect only selects it and the game mode's
-            // own tick sends it at the next START - before that tick's movement packet, once, the way a hotbar key's
-            // change goes out.
-            if (player != null) {
-                com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, actPrevSlot);
-            }
-            actPrevSlot = -1;
-        }
+        // BLOCK: back to what he held. finishAct runs at END, so HotbarSelect only selects it and the game mode's own tick
+        // sends it at the next START - before that tick's movement packet, once, the way a hotbar key's change goes out.
+        BLOCK_HAND.giveBack(Minecraft.getInstance(), player);
         if (node == activeNode && node.type == Ap3Node.Type.BOOM) {
             step = Step.CONFIRM; // tickBoom waits for the gate to break
             stepTicks = 0;
@@ -6127,15 +6125,6 @@ public final class Ap3Executor {
     // with a hand-made slot packet the game mode then sent again (BadPacketsA). Every interaction now aims at END of the
     // entry tick and goes out at the next START (armAct / tickStart), which is the same packet position without
     // either flag and without guessing where he will be.
-
-    /** stop() with a Block's swap still to undo: the slot he held goes back through HotbarSelect (sent at once inside a
-     *  tick, else by vanilla's next game-mode tick - once either way, no hand-made packet). */
-    private static void restoreSlotOnStop(LocalPlayer player) {
-        if (player != null && actPrevSlot >= 0) {
-            com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, actPrevSlot);
-        }
-        actPrevSlot = -1;
-    }
 
     private static void beginAim(LocalPlayer player) {
         beginAim(player, false);
