@@ -64,6 +64,8 @@ public final class QuizSolverFeature {
     private static boolean noAnswer;
     /** The marked option can be wrong on this server: shown as a guess. */
     private static boolean unproved;
+    /** The marked option is a real guess, or a count an update may have changed: Auto Quiz waits for Oruo's verdict on it. */
+    private static boolean waitsVerdict;
     private static boolean afterHeader;
 
     private static String letterOf(int index) { return index == 0 ? "a" : index == 1 ? "b" : index == 2 ? "c" : "?"; }
@@ -287,8 +289,8 @@ public final class QuizSolverFeature {
         return PuzzleCoords.real(x, y, z, clayAndRotation);
     }
 
-    /** The marked answer is known to be right on this server, neither a guess nor only likely. */
-    public static boolean answerProved() { return !unproved; }
+    /** The marked answer is safe to leave on: proved on this server, or only unconfirmed on a question whose answer no update changes. */
+    public static boolean answerProved() { return !unproved || !waitsVerdict; }
 
     private static void onMessage(Component message) {
         String line = ChatObserver.strip(message);
@@ -418,6 +420,8 @@ public final class QuizSolverFeature {
             }
         }
         if (marked == 1) {
+            // Alpha has only ever differed from main in counts, so any other table answer is as good there.
+            waitsVerdict = guessed || question != null && question.startsWith("How many");
             BlockPos pillar = options[index].blockPos;
             LOGGER.info("[QuizSolver] solution: option {} \"{}\" is {} - pillar {}", letterOf(index), optionText[index], guessed ? "a guess" : unproved ? "likely" : "correct",
                     pillar == null ? "not placed yet (not in the Quiz room / clay unknown)" : pillar.toShortString());

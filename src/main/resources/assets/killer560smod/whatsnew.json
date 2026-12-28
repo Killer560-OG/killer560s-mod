@@ -49,7 +49,8 @@
      "Auto Clear: your own Hyperion right click now casts where you are looking, even while Auto Clear has the look turned for its own warp.",
      "Dungeons Autopilot, only while Pick Up Missed Secrets is off: a room behind a shut wither door is planned after the room that drops its key, a door is not counted twice, and rooms near the Quiz are kept for the waits between its questions. In simulated runs of 94 recorded floors a clear took 0.9 s less on average; single runs can still be slower.",
      "Leap menus clicked behind the scenes while AP3 is walking now pause the walk for one tick instead of losing the click, and a pet picked from the wheel while AP3 walks no longer loses its /pets command.",
-     "Auto Blaze with a shortbow that has Piercing now kills two blazes with one arrow where they line up in the right order, planned over the whole room so it only does it when the room finishes sooner; a bow without Piercing plays as before. The dungeon sim's blazes stand at Hypixel's heights and its shortbows pierce like Hypixel's"
+     "Auto Blaze with a shortbow that has Piercing now kills two blazes with one arrow where they line up in the right order, planned over the whole room so it only does it when the room finishes sooner; a bow without Piercing plays as before. The dungeon sim's blazes stand at Hypixel's heights and its shortbows pierce like Hypixel's",
+     "Auto Quiz now leaves on the press for a likely answer too (not for counts or guesses), about 3 ticks sooner each time"
     ]
    }
   ]
