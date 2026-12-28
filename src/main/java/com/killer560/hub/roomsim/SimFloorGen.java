@@ -235,6 +235,10 @@ public final class SimFloorGen {
                     ModChat.dim("try again in a few seconds (without it no room is known to be the Entrance or Blood)."));
             return null;
         }
+        if (floor.ordinal() < Floor.F3.ordinal()) {
+            // His runs on E, F1 and F2 had no trap room (every F3+ run had one): only a pinned trap goes in there.
+            usable.keySet().removeIf(n -> SimFloorLayout.isTrap(n, typeOf(n)) && (pinned == null || !pinned.containsValue(n)));
+        }
         usable = capChampions(usable, pinned);
 
         int wantRooms = Math.min(floor.rooms, floor.cells);

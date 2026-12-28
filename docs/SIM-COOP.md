@@ -203,7 +203,7 @@ room and Weirdos were already server-side for any player.
 
 `SimCoop.guestSpots()` (the non-host players' positions, refreshed every server tick, empty in single player) feeds the
 per-room rules that read the host's position: entering a room clears it (`SimMobs.markEnteredRoomCleared`), Entrance and
-Fairy count once visited (`countOtherRooms`), the tab's visited rooms (`SimTabList.VISITED`), the PUZZLE SOLVED line's
+Fairy count once visited (`countGivenRoom`, read every client tick: a warp through the Fairy room stays a tick or two), the tab's visited rooms (`SimTabList.VISITED`), the PUZZLE SOLVED line's
 solver name (the player standing in the room) - broadcast to the party in co-op.
 
 Score is the party's (Hypixel's score is): `SimScore` counts secrets and deaths for the team and, per player,

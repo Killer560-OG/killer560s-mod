@@ -30,6 +30,16 @@ public final class WaterBoardLive {
     private final BlockPos[] cells = new BlockPos[WaterPlane.W * WaterPlane.H];
     final WaterPlane plane;
 
+    /** A gate piston mid-move: its ore cannot be read, and a board read now would be a gate short. */
+    static boolean gateMoving(Level level, Room room) {
+        for (int i = 0; i < WaterPlane.W * WaterPlane.H; i++) {
+            int x = X0 + i % WaterPlane.W, y = Y0 + i / WaterPlane.W;
+            if (level.getBlockState(room.at(x, y, 28)).is(Blocks.MOVING_PISTON)
+                    || level.getBlockState(room.at(x, y, 27)).is(Blocks.MOVING_PISTON)) return true;
+        }
+        return false;
+    }
+
     /** Finds the board's gates (an ore in front of each piston at relative z 28) and reads the plane once; null if the room has none. */
     public static WaterBoardLive read(Level level, Room room, long tick) {
         List<List<Integer>> gates = new ArrayList<>();

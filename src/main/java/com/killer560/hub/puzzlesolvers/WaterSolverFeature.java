@@ -216,7 +216,12 @@ public final class WaterSolverFeature {
             LOG.scan("chunks", "scan waiting: a part of the board has not loaded yet");
             return;
         }
-        WaterBoardLive board = WaterBoardLive.read(level, (x, y, z) -> realPos(x, y, z, clayAndRotation), serverTicks);
+        WaterBoardLive.Room room = (x, y, z) -> realPos(x, y, z, clayAndRotation);
+        if (WaterBoardLive.gateMoving(level, room)) {
+            LOG.scan("gatemoving", "scan waiting: a gate piston is still moving");
+            return;
+        }
+        WaterBoardLive board = WaterBoardLive.read(level, room, serverTicks);
         int tolerance = tolerance();
         Map<LeverBlock, List<Double>> times;
         planShut = -1;

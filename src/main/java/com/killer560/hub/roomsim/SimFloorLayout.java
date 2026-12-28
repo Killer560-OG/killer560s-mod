@@ -393,7 +393,8 @@ public final class SimFloorLayout {
             }
         }
         Floor floor = ensureTrap(best.floor(), pool, best.reached(), rng);
-        if (!hasTrap(floor)) {
+        boolean trapInPool = pool.stream().anyMatch(c -> isTrap(c.name(), c.type()));
+        if (trapInPool && !hasTrap(floor)) {
             // No swap could take the trap: put it in an empty cell NOW, before the fill takes them all (with only 1x1
             // rooms to draw on the fill covers every cell and nothing is left for the fallback below).
             Filler f = new Filler(floor, pool, 0, best.reached(), rng);
@@ -406,7 +407,7 @@ public final class SimFloorLayout {
         floor = fillGaps(floor, pool, wantCells, minRooms, puzzles, best.reached(), rng);
         floor = ensureBlood(floor, pool, best.reached());
         floor = ensurePuzzles(floor, pool, puzzles, best.reached(), rng);
-        if (!hasTrap(floor)) {
+        if (trapInPool && !hasTrap(floor)) {
             // No ordinary 1x1 to swap: use an empty cell, past the cell target if need be.
             Filler f = new Filler(floor, pool, 0, best.reached(), rng);
             f.only = c -> isTrap(c.name(), c.type());

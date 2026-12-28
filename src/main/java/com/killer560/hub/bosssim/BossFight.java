@@ -1975,7 +1975,9 @@ public final class BossFight {
                 }
             }
         }
-        if (t == N_GONE - 20 && necron != null) {
+        if (t == N_GONE - 20 && necronDone < NECRON_DRAIN.length) {
+            t--; // His bar is not empty: he stays until the hits that drop it (Hypixel's P4 lasts as long as the damage takes).
+        } else if (t == N_GONE - 20 && necron != null) {
             necronDeadAt = t;
             necron.die();
             LOGGER.info("[BossSim] Necron down at P4 t {}", t);
@@ -2053,7 +2055,7 @@ public final class BossFight {
 
     private static void hitNecron() {
         int k = necronPart();
-        if (k >= 0 && t < N_THROES && necronDone <= k) {
+        if (k >= 0 && necronDeadAt < 0 && necronDone <= k) {
             necronDone++;
             if (bar != null) {
                 bar.setProgress(necronHealth());

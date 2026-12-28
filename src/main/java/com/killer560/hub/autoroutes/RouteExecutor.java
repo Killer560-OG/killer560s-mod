@@ -8318,6 +8318,15 @@ public final class RouteExecutor {
             }
             return; // no breaker, or no charges yet: the blocks wait (Hypixel gives two back a second)
         }
+        // The linger runs outside the route tick's PacketOrderE hold: a swap after this server tick's use or click flags.
+        if (player.getInventory().getSelectedSlot() != slot && com.killer560.hub.util.HotbarSelect.swapWouldFlag()
+                && !Activities.isRunning("blinkcharge")) {
+            if (holdDue("lingerOrderE", 0)) {
+                logHold("lingerOrderE", 0, "Breaker linger: a {} already went out this server tick - swapping next tick "
+                        + "(GrimAC PacketOrderE)", com.killer560.hub.util.HotbarSelect.orderConflict());
+            }
+            return;
+        }
         select(client, player, slot);
         int sentNow = 0;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();

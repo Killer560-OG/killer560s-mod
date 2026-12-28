@@ -146,35 +146,46 @@ public final class SimMobs {
             SimMiniboss.tick(level);
             SimShadowAssassinLeap.tickServer(level);
         });
-        // Client side: reads the snapshot the server task publishes, against the map's rooms.
+        // Client side: reads the snapshot the server task publishes, against the map's rooms. Co-op guests clear and count
+        // the rooms they walk into too.
+        List<SimCoop.Spot> guests = SimCoop.guestSpots();
+        // Every tick, not on the poll below: an etherwarp through the Fairy room stays in it only a tick or two.
+        if (!clearRoomsOnEntry && SimRun.hasStarted()) {
+            if (client.player != null) countGivenRoom(client.player.getX(), client.player.getZ());
+            for (int i = 0; i < guests.size(); i++) countGivenRoom(guests.get(i).x(), guests.get(i).z());
+        }
         if (++roomClearTicks >= 10) {
             roomClearTicks = 0;
-            // Co-op guests clear and count the rooms they walk into too.
-            List<SimCoop.Spot> guests = SimCoop.guestSpots();
             if (client.player != null) markEnteredRoomCleared(client.player.getX(), client.player.getZ());
             for (SimCoop.Spot g : guests) markEnteredRoomCleared(g.x(), g.z());
             markClearedRooms(client);
-            if (client.player != null) countOtherRooms(client.player.getX(), client.player.getZ());
-            for (SimCoop.Spot g : guests) countOtherRooms(g.x(), g.z());
+            countSolvedPuzzles();
         }
     }
 
-    /** Counts the rooms no mob death counts: a solved puzzle once, and (clear-on-entry being off) the Entrance and a Fairy room once entered. Client thread. */
-    private static void countOtherRooms(double px, double pz) {
+    /** A solved puzzle counts as a completed room once: no mob death counts it. Client thread. */
+    private static void countSolvedPuzzles() {
         if (!SimRun.hasStarted()) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
-        int here = layout.roomAtWorld(px, pz);
         for (int i = 0; i < layout.roomCount(); i++) {
             String name = layout.name(i);
             com.killer560.hub.roomdatabase.RoomEntry entry = layout.entry(i);
-            if (name == null || entry == null || entry.type == null) continue;
-            String type = entry.type.toUpperCase(java.util.Locale.ROOT);
-            boolean count = type.equals("PUZZLE") ? com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(name)
-                    : !clearRoomsOnEntry && i == here && (type.equals("ENTRANCE") || type.equals("FAIRY"));
-            if (count && SimScore.countRoomOnce(name)) {
-                com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] room counted: {} ({})", name,
-                        type.equals("PUZZLE") ? "its puzzle is solved" : "he has been in it");
+            if (name == null || entry == null || !"PUZZLE".equalsIgnoreCase(entry.type)) continue;
+            if (com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(name) && SimScore.countRoomOnce(name)) {
+                com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] room counted: {} (its puzzle is solved)", name);
             }
+        }
+    }
+
+    /** With clear-on-entry off, the Entrance and a Fairy room count as completed once a player has been in them. Client thread. */
+    private static void countGivenRoom(double px, double pz) {
+        com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
+        int here = layout.roomAtWorld(px, pz);
+        com.killer560.hub.roomdatabase.RoomEntry entry = layout.entry(here);
+        if (entry == null || !"ENTRANCE".equalsIgnoreCase(entry.type) && !"FAIRY".equalsIgnoreCase(entry.type)) return;
+        String name = layout.name(here);
+        if (SimScore.countRoomOnce(name)) {
+            com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] room counted: {} (he has been in it)", name);
         }
     }
 

@@ -109,7 +109,8 @@ Every boss is a no-AI wither moved by the fight (`BossMob.moveTo(pos, look)`, ya
   The older wiki text about Necron breaking the platform under them is not modeled. Testkit 1111-boss-necronpull.
 - **P4 Necron**: a fixed script; his bar holds in each part (1 -> 0.8, 0.8 -> 0.25, 0.25 -> 0.05) until one hit takes
   that part's damage: lines 0/42/84/126/188/270/332, a sidestep and two trips out at the player,
-  back to mid at 98 and 240, one side platform to lava at 275, gone at 389.
+  back to mid at 98 and 240, one side platform to lava at 275, gone at 389 once all three drops are hit (unhit he
+  stays at 368 until they are: his P4 on Hypixel ran 20 to 45 s by the party's damage).
 - **P5** (M7): a dragon is one pool of 15 units (boss-tpto-1109, killer560 2026-11-09; integers, no drift): EVERY arrow takes 1 (necronpull-1111: an arrow counts in `SimDragon.hit` itself, never through `onHurt`'s once-a-tick rule, so all 3 arrows of a Terminator volley count), a Mage beam 3 (`SimClass.BEAM_DAMAGE` 10,001 vs a Terminator arrow's 10,000 tells them apart in `BossFight.onHurt`), so 15 arrows, 5 beams or 10 + 2 kill one; "[BOSS] The Wither King: ..." lines. The relics are not modeled. Each dragon spawns
   at its `WitherDragon.spawnPos` 100 ticks after a FLAME burst at y 19 over it (the mod's spawn-timer spec; the spawn ORDER is
   drawn from the fight's RNG at P5, simleapspots-1117 "make the dragons spawn in a random order": the first two 40 ticks apart,

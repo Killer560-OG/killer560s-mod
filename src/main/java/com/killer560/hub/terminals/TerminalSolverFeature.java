@@ -612,6 +612,7 @@ public final class TerminalSolverFeature {
         pendingClicks.clear();
         refusedAtMs.clear();
         predictedSlots.clear();
+        guiNumbersSent.clear();
         foreignClickFailed = false;
         melodyButtonRow = null;
         melodyCurrentColumn = null;
@@ -1688,6 +1689,7 @@ public final class TerminalSolverFeature {
         // Melody has no solved set: any real button cell (isMelodyButtonSlot, as rendered) is clickable.
         boolean validCell = currentType == TerminalType.MELODY
                 ? slotIndex < currentTerminalSlotCount && slotIndex < slots.size() && isMelodyButtonSlot(slots.get(slotIndex).getItem())
+                : currentType == TerminalType.NUMBERS ? numbersClickInOrder(screen, slotIndex)
                 : currentHighlights.containsKey(slotIndex);
         if (validCell && slotIndex >= 0 && slotIndex < slots.size()) {
             Slot slot = slots.get(slotIndex);
@@ -1710,6 +1712,8 @@ public final class TerminalSolverFeature {
             boolean sent = invokeSlotClicked(screen, slot, effectiveButton, clickType);
             if (!sent) {
                 predictedSlots.remove(slotIndex);
+            } else if (currentType == TerminalType.NUMBERS) {
+                guiNumbersSent.put(slotIndex, System.currentTimeMillis());
             }
             if (sent && needsRealClick) {
                 // A real PICKUP predicts locally during the call above (menu.clicked() moves the item into the carried
@@ -1718,6 +1722,23 @@ public final class TerminalSolverFeature {
             }
         }
         return true;
+    }
+
+    /** Numbers cells clicked in the Custom GUI, with when: a later number may be clicked ahead while these answers are due. */
+    private static final Map<Integer, Long> guiNumbersSent = new HashMap<>();
+
+    /** Custom GUI Numbers: the next number, or a later highlighted one when every number before it was clicked here and
+     *  its answer is still due (clicking ahead of the ping); any other cell would go out of order. */
+    private static boolean numbersClickInOrder(AbstractContainerScreen<?> screen, int slotIndex) {
+        if (!currentHighlights.containsKey(slotIndex)) return false;
+        long now = System.currentTimeMillis();
+        long due = predictionTimeoutMs();
+        for (int slot : numberOrder(terminalItems(screen.getMenu()))) {
+            if (slot == slotIndex) return true;
+            Long at = guiNumbersSent.get(slot);
+            if (at == null || now - at >= due) return false;
+        }
+        return false;
     }
 
     /** The Custom GUI panel's hit-test (shared with {@link #handleCustomGuiClick}): which real grid slot the panel cell

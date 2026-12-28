@@ -353,6 +353,13 @@ public final class AutoPuzzleUtil {
                 }
                 return false;
             }
+            if (com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+                if (mayLog("swap-order")) {
+                    LOGGER.info("[PuzzleUtil] swap held: a {} went out this server tick - slot {} waits, tick={}",
+                            com.killer560.hub.util.HotbarSelect.orderConflict(), i, logTick());
+                }
+                return false;
+            }
             lastSwapTick = tick;
             LOGGER.info("[PuzzleUtil] swap sent: slot {} -> {} (item {}) tick={}", inv.getSelectedSlot(), i,
                     skyblockId(stack) != null ? skyblockId(stack) : String.valueOf(stack.getItem()), logTick());
