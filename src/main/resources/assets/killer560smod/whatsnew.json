@@ -42,7 +42,8 @@
      "The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim; Auto Clear, Auto Routes and Secret Aura wait for them, and warps through those rooms never stop inside one The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim, and Auto Clear, Auto Routes and Secret Aura wait for them",
      "AH Flipper: Auto Relist's timed look at Your Bids waits until you have had no menu open for 5 seconds, so it no longer opens the Auction House between two songs of the harp. Denicker no longer calls you nicked when a quest puts a copy of you in the player list. The game log stays readable: no line for every block you place in other Hypixel games, every Harp note or every etherwarp with Zero Ping Etherwarp off, no false warning on each Chronomatron note at High and Grand stakes, and a settings file left at an old place is moved to the retired folder once instead of a warning at every start.",
      "Auto Clear starts Tic Tac Toe early enough that a run no longer ends waiting for the computer's last move",
-     "Auto Secret and Dungeon Autopilot aim at a wither door again when a warp moved you since the aim. With Left Click Opens Secrets on, your own right click in the same tick goes out a tick later."
+     "Auto Secret and Dungeon Autopilot aim at a wither door again when a warp moved you since the aim. With Left Click Opens Secrets on, your own right click in the same tick goes out a tick later.",
+     "Auto Routes: when the server sends a warp's landing twice in one tick, the route counts it instead of waiting for it (or warping again)."
     ]
    }
   ]

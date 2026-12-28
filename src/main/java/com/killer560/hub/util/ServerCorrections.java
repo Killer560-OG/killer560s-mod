@@ -95,13 +95,22 @@ public final class ServerCorrections {
     public static String lastReport() { return lastReport; }
     private static volatile int packetCount;
 
+    /** {@link ActionGate#currentTick} of the last position packet, and whether it came in the tick of the one before it. */
+    private static long packetTick = Long.MIN_VALUE;
+    private static boolean sameTick;
+
     /**
      * Every server position packet, from {@code ap3/mixin/Ap3PositionPacketMixin} BEFORE vanilla applies it: how far it
      * moves him from where the client had him. Features whose own hook carries no delta read it back with
-     * {@link #lastMoveDistance()} on their next tick.
+     * {@link #lastMoveDistance()} on their next tick, so of several in one tick the largest move counts: one that leaves
+     * him where the first put him does not hide the first.
      */
     public static void noteServerMove(double dx, double dy, double dz) {
-        lastMoveDistance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        long tick = ActionGate.currentTick();
+        sameTick = tick == packetTick;
+        packetTick = tick;
+        double moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        lastMoveDistance = sameTick ? Math.max(lastMoveDistance, moved) : moved;
         packetCount++;
         com.killer560.hub.bugreport.EventLog.onServerMove(dx, dy, dz);
     }
@@ -113,13 +122,14 @@ public final class ServerCorrections {
      * {@link #noteServerMove}, before vanilla applies the packet - so a feature's next tick reads both together.
      */
     public static void noteServerRotation(float dyaw, float dpitch) {
-        lastRotationChange = Math.max(Math.abs(dyaw), Math.abs(dpitch));
+        float turned = Math.max(Math.abs(dyaw), Math.abs(dpitch));
+        lastRotationChange = sameTick ? Math.max(lastRotationChange, turned) : turned;
     }
 
-    /** How far the last server position packet turned the camera, in degrees (the larger of yaw and pitch). */
+    /** How far the last tick's server position packets turned the camera, in degrees (the larger of yaw and pitch). */
     public static float lastRotationChange() { return lastRotationChange; }
 
-    /** Distance of the last server position packet's move, in blocks (0 before the first). */
+    /** The largest move of the last tick with server position packets, in blocks (0 before the first). */
     public static double lastMoveDistance() { return lastMoveDistance; }
 
     /** Server position packets seen since launch: a feature keeps its own copy and compares each tick. */
