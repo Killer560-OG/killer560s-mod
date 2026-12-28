@@ -12,6 +12,7 @@ import dev.onvoid.webrtc.RTCDataChannelObserver;
 import dev.onvoid.webrtc.RTCDataChannelState;
 import dev.onvoid.webrtc.RTCDegradationPreference;
 import dev.onvoid.webrtc.RTCIceCandidate;
+import dev.onvoid.webrtc.RTCIceConnectionState;
 import dev.onvoid.webrtc.RTCIceGatheringState;
 import dev.onvoid.webrtc.RTCIceServer;
 import dev.onvoid.webrtc.RTCOfferOptions;
@@ -62,7 +63,9 @@ public final class RtcLine implements PhoneRtc.Line {
     private final RTCRtpSender sender;
     private final RTCRtpTransceiver video;
     private final RTCDataChannel state, orders;
-    private boolean closed, offered;
+    private boolean closed, offered, answered;
+    /** Addresses that came before the answer was taken in. */
+    private final List<RTCIceCandidate> early = new ArrayList<>();
 
     public RtcLine(String[] stun, int bitrate, int fps, PhoneRtc.Events events) {
         this.events = events;
@@ -78,7 +81,12 @@ public final class RtcLine implements PhoneRtc.Line {
         }
         pc = factory.createPeerConnection(cfg, new PeerConnectionObserver() {
             @Override
-            public void onIceCandidate(RTCIceCandidate candidate) { }
+            public void onIceCandidate(RTCIceCandidate candidate) {
+                if (candidate.sdp.contains(" typ srflx")) events.found();
+            }
+
+            @Override
+            public void onIceConnectionChange(RTCIceConnectionState s) { events.trying(s.name().toLowerCase(java.util.Locale.ROOT)); }
 
             @Override
             public void onIceGatheringChange(RTCIceGatheringState s) {
@@ -173,13 +181,28 @@ public final class RtcLine implements PhoneRtc.Line {
         if (!closed) pc.setRemoteDescription(new RTCSessionDescription(RTCSdpType.ANSWER, sdp), new Done("answer"));
     }
 
+    @Override
+    public synchronized void candidate(String mid, int index, String candidate) {
+        RTCIceCandidate c = new RTCIceCandidate(mid, index, candidate);
+        if (closed) return;
+        if (answered) pc.addIceCandidate(c);
+        else early.add(c);
+    }
+
     private final class Done implements SetSessionDescriptionObserver {
         private final String what;
 
         private Done(String what) { this.what = what; }
 
         @Override
-        public void onSuccess() { }
+        public void onSuccess() {
+            if (!what.equals("answer")) return;
+            synchronized (RtcLine.this) {
+                answered = true;
+                if (!closed) early.forEach(pc::addIceCandidate);
+                early.clear();
+            }
+        }
 
         @Override
         public void onFailure(String error) { events.failed(what + ": " + error); }

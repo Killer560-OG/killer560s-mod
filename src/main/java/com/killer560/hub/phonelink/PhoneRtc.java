@@ -39,6 +39,9 @@ public final class PhoneRtc {
 
         void answer(String sdp);
 
+        /** One of the phone's addresses that was found after its answer. */
+        void candidate(String mid, int index, String candidate);
+
         /** A picture, top row first, R G B A. Never on the render thread. */
         void frame(ByteBuffer rgba, int w, int h) throws Exception;
 
@@ -51,6 +54,12 @@ public final class PhoneRtc {
     }
 
     public interface Events {
+        /** This PC knows its public address. */
+        void found();
+
+        /** How far the two ends are with trying each other. */
+        void trying(String state);
+
         void gathered();
 
         void up();

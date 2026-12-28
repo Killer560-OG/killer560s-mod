@@ -30,9 +30,10 @@ final class PhoneDirect implements PhoneRtc.Events {
     }
 
     static final int BITRATE = 6_000_000, MAX_FPS = 60;
-    /** How long the own addresses are looked for, and how long the two ends then try each other. */
-    private static final long GATHER_MS = 2_500, TRY_MS = 25_000;
-    private static final int MAX_PARTS = 16, MAX_PART = 1_200;
+    /** How long the own addresses are looked for at most, and once the public one is known; how long the phone may take to answer (it looks for
+     *  its own first), and how long the two ends then try each other. */
+    private static final long GATHER_MS = 8_000, FOUND_MS = 700, ANSWER_MS = 25_000, TRY_MS = 25_000;
+    private static final int MAX_PARTS = 16, MAX_PART = 1_200, MAX_LATE = 20;
     private static final Logger LOGGER = ModLog.get("killer560smod-phonelink");
     /** Opening and closing a line blocks, and the first one downloads. Never on a thread the library calls from. */
     private static final ScheduledExecutorService RTC = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -49,7 +50,12 @@ final class PhoneDirect implements PhoneRtc.Events {
     private final String[] parts = new String[MAX_PARTS];
     private volatile PhoneRtc.Line line;
     private volatile boolean up, over;
-    private boolean answered;
+    private volatile boolean answered;
+    private final long startedAt = System.currentTimeMillis();
+    /** For the one log line of this try: kinds of addresses, never an address. */
+    private volatile String mine = "", theirs = "", state = "not started";
+    private volatile int late;
+    private boolean logged;
 
     PhoneDirect(Host host, long n) {
         this.host = host;
@@ -66,8 +72,8 @@ final class PhoneDirect implements PhoneRtc.Events {
             line.offer();
             RTC.schedule(this::gathered, GATHER_MS, TimeUnit.MILLISECONDS);
             RTC.schedule(() -> {
-                if (!up) end("nodirect", "Your phone and your PC can't reach each other directly.");
-            }, GATHER_MS + TRY_MS, TimeUnit.MILLISECONDS);
+                if (!answered) end("nodirect", "Your phone's answer never reached your PC.");
+            }, GATHER_MS + ANSWER_MS, TimeUnit.MILLISECONDS);
         } catch (IOException | RuntimeException | LinkageError e) {
             LOGGER.warn("[PhoneApp] no direct line", e);
             end("nolib", PhoneRtc.SUPPORTED ? "The direct line could not be set up on your PC: " + e.getMessage() : "The direct line needs Windows on your PC.");
@@ -83,9 +89,20 @@ final class PhoneDirect implements PhoneRtc.Events {
         PhoneApp.run(() -> host.say(o));
     }
 
-    /** The phone's answer, in parts: the relay takes 2 KB at a time from a phone. Link thread. */
+    /** The phone's answer, in parts: the relay takes 2 KB at a time from a phone; or an address it found later. Link thread. */
     void answer(JsonObject b) {
         try {
+            if (b.has("ice")) {
+                String c = b.get("ice").getAsString(), mid = b.get("mid").getAsString();
+                int index = b.get("line").getAsInt();
+                if (b.get("n").getAsLong() != n || c.length() > MAX_PART || mid.length() > 16 || late >= MAX_LATE) return;
+                late++;
+                theirs += kinds("a=" + c);
+                RTC.execute(() -> {
+                    if (line != null && !over) line.candidate(mid, index, c);
+                });
+                return;
+            }
             int i = b.get("i").getAsInt(), of = b.get("of").getAsInt();
             String part = b.get("sdp").getAsString();
             if (answered || b.get("n").getAsLong() != n || i < 0 || of < 1 || i >= of || of > MAX_PARTS || part.length() > MAX_PART) return;
@@ -96,6 +113,10 @@ final class PhoneDirect implements PhoneRtc.Events {
                 all.append(parts[k]);
             }
             answered = true;
+            theirs = kinds(all.toString()) + theirs;
+            RTC.schedule(() -> {
+                if (!up) end("nodirect", "Your phone and your PC can't reach each other directly.");
+            }, TRY_MS, TimeUnit.MILLISECONDS);
             RTC.execute(() -> {
                 if (line != null && !over) line.answer(all.toString());
             });
@@ -117,14 +138,45 @@ final class PhoneDirect implements PhoneRtc.Events {
     public void gathered() {
         RTC.execute(() -> {
             String sdp = line == null || over ? null : line.localOffer();
-            if (sdp != null) tell("sdp", sdp);
+            if (sdp == null) return;
+            mine = kinds(sdp);
+            tell("sdp", sdp);
         });
+    }
+
+    @Override
+    public void found() { RTC.schedule(this::gathered, FOUND_MS, TimeUnit.MILLISECONDS); }
+
+    @Override
+    public void trying(String state) { this.state = state; }
+
+    /** What the log may say of the addresses in an offer or answer: " host4 srflx4 srflx4". Two srflx4 of one phone are a network that gives
+     *  every connection another port, -via6 one that only speaks IPv6. */
+    static String kinds(String sdp) {
+        StringBuilder out = new StringBuilder();
+        for (String l : sdp.split("\\R")) {
+            String[] w = l.trim().split(" ");
+            if (!l.startsWith("a=candidate:") || w.length < 8 || !w[2].equalsIgnoreCase("udp")) continue;
+            out.append(' ').append(w[7].matches("host|srflx|prflx|relay") ? w[7] : "other").append(w[4].endsWith(".local") ? "-hidden" : w[4].contains(":") ? "6" : "4");
+            if (w.length > 9 && w[8].equals("raddr") && w[9].contains(":") && !w[4].contains(":")) out.append("-via6");
+        }
+        return out.toString();
+    }
+
+    private void log(String outcome) {
+        synchronized (this) {
+            if (logged) return;
+            logged = true;
+        }
+        LOGGER.info("[PhoneApp] direct line try: {} after {} s; phone's answer {}, {} later address(es); PC has{}; phone has{}; last state {}", outcome,
+                (System.currentTimeMillis() - startedAt) / 1000, answered ? "came" : "never came", late, mine.isEmpty() ? " nothing" : mine,
+                theirs.isEmpty() ? " nothing" : theirs, state);
     }
 
     @Override
     public void up() {
         up = true;
-        LOGGER.info("[PhoneApp] direct line up");
+        log("up");
         PhoneApp.run(() -> host.direct(this, true));
     }
 
@@ -199,6 +251,7 @@ final class PhoneDirect implements PhoneRtc.Events {
             over = true;
         }
         up = false;
+        log("no line" + (code == null ? "" : " (" + code + ")"));
         if (code != null) tell(code, text);
         PhoneApp.run(() -> host.direct(this, false));
         close();
@@ -207,6 +260,7 @@ final class PhoneDirect implements PhoneRtc.Events {
     /** What was sent before still goes out. The host is not told. */
     void close() {
         over = true;
+        log("ended by the phone or the link");
         up = false;
         if (viewer == this) Minecraft.getInstance().execute(() -> {
             if (viewer == this) endView(null);
