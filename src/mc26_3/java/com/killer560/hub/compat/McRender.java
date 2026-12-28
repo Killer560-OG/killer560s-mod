@@ -320,6 +320,22 @@ public final class McRender {
         return builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
     }
 
+    /** A pipeline that covers the whole target with one triangle and reads one picture ({@code InSampler}). */
+    public static RenderPipeline.Builder screenPass() {
+        return RenderPipeline.builder().withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+                .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES).withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT);
+    }
+
+    /** Draws {@code from} over all of {@code to}, smoothed, with a {@link #screenPass} pipeline. */
+    public static void drawScreenPass(String label, RenderPipeline pipeline, RenderTarget from, RenderTarget to) {
+        try (com.mojang.renderpearl.api.commands.RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                () -> label, to.getColorTextureView(), java.util.Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setUniform("InSampler", from.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR));
+            pass.draw(3, 1, 0, 0);
+        }
+    }
+
     /** An off-screen target in the main target's format (it must match: it is a {@code copyTextureToTexture} destination). */
     public static TextureTarget newTextureTarget(String label, int width, int height, boolean useDepth) {
         // A null depth format makes no depth texture.

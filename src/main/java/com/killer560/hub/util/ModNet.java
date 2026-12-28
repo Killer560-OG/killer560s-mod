@@ -77,7 +77,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>{@code google-translate} - translate.googleapis.com</li>
  *   <li>{@code mymemory} - api.mymemory.translated.net: the translate fallback</li>
  *   <li>{@code vosk} - alphacephei.com: the speech model download</li>
- *   <li>{@code maven-central} - repo1.maven.org: the Vosk speech engine jar, fetched on first use of Voice To Text</li>
+ *   <li>{@code maven-central} - repo1.maven.org: the Vosk speech engine jar, fetched on first use of Voice To Text, and the WebRTC library, fetched when a paired phone first connects to the Phone App</li>
  * </ul>
  *
  * <h2>Never contacted</h2>

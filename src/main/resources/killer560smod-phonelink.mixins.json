@@ -1,0 +1,17 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"compatibilityLevel": "JAVA_25",
+	"package": "com.killer560.hub.phonelink.mixin",
+	"client": [
+		"PhoneViewGameRendererMixin",
+		"PhoneFocusMixin",
+		"PhoneKeyMixin",
+		"PhoneKeyboardInvoker",
+		"PhoneMouseInvoker",
+		"PhoneMouseMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

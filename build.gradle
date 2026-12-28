@@ -83,6 +83,10 @@ dependencies {
 	// JNA stays bundled: the downloaded Vosk resolves com.sun.jna through the mod's loader.
 	include(implementation("net.java.dev.jna:jna:5.14.0"))
 
+	// The Phone App's direct line. Only to compile phonelink/rtc against: PhoneRtc downloads the same version, checked by
+	// SHA-256, when a paired phone first connects, and loads that package beside it. Nothing of it is in our jar.
+	compileOnly("dev.onvoid.webrtc:webrtc-java:1.0.2") { transitive = false }
+
 	// WebP for the main menu, sim help and GIF Player pictures: the JDK's ImageIO has no WebP reader.
 	// TwelveMonkeys is pure Java (no natives) and BSD-3 licensed; the reader is created
 	// directly (WebPImageReaderSpi), not found through ImageIO's plugin registry. About 580 KB for the six jars, which

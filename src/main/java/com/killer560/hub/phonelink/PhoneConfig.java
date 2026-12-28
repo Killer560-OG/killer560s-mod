@@ -14,11 +14,12 @@ public final class PhoneConfig {
     private static final BoolFields<PhoneConfig> FIELDS = new BoolFields<PhoneConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("control", false, c -> c.control, (c, v) -> c.control = v)
-            .add("chat", false, c -> c.chat, (c, v) -> c.chat = v);
+            .add("chat", false, c -> c.chat, (c, v) -> c.chat = v)
+            .add("play", false, c -> c.play, (c, v) -> c.play = v);
 
     private static volatile PhoneConfig instance;
 
-    private volatile boolean enabled, control, chat;
+    private volatile boolean enabled, control, chat, play;
 
     private PhoneConfig() {
     }
@@ -56,4 +57,8 @@ public final class PhoneConfig {
     public boolean isChat() { return chat; }
 
     public void setChat(boolean on) { chat = on; }
+
+    public boolean isPlay() { return play; }
+
+    public void setPlay(boolean on) { play = on; }
 }

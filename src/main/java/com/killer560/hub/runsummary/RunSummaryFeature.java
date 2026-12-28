@@ -259,7 +259,8 @@ public final class RunSummaryFeature {
 
     /** Closes a split segment whenever Split Timers moves on, from that feature's own public getters. */
     private static void pollSplits() {
-        if (!SPLIT_TIMERS) return;
+        // After the end line Split Timers may still report the segment just closed, which would add it twice.
+        if (!SPLIT_TIMERS || runEndMs > 0L) return;
         String label = SplitTimersFeature.getCurrentSegmentLabel();
         long start = SplitTimersFeature.getCurrentSegmentStartedAtMs();
         if (label == null || start <= 0L) return;

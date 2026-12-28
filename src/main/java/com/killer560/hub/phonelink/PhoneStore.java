@@ -76,6 +76,9 @@ final class PhoneStore {
     private PhoneStore() {
     }
 
+    /** Where the direct line's library is kept: once per PC, beside the pairings. */
+    static Path library() { return file("rtc"); }
+
     private static Path file(String name) { return SharedRecords.beside("phonelink").resolve(name); }
 
     /** What is known without reading the file: the menu asks this. */

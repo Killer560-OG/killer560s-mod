@@ -56,7 +56,10 @@
      "When a Solo run has nothing left it can reach, Dungeons Autopilot now goes to the green room and waits there, out of the traps' reach",
      "Profile Viewer networth no longer counts your worn armor twice and keeps showing the last number while prices refresh; MP3 sounds are no longer converted again on every load Profile Viewer networth no longer counts your worn armor twice and keeps showing the last number while prices refresh. GIF Player keeps big GIFs at 512 px so they no longer cost frame time, and MP3 sounds are no longer converted again on every load.",
      "Breaker Aura: blocks added to a config file while the game runs are shown and broken as soon as the next pick is saved, not only after a reload",
-     "Dungeon sim: when a generated floor needs a made-up doorway to fit a room in, it is no longer cut into a closed-off corner of the room next to it (Painting, Deuces, End, Teleport Maze and Tic Tac Toe had one), which left the rooms behind it with no way in by etherwarp."
+     "Dungeon sim: when a generated floor needs a made-up doorway to fit a room in, it is no longer cut into a closed-off corner of the room next to it (Painting, Deuces, End, Teleport Maze and Tic Tac Toe had one), which left the rooms behind it with no way in by etherwarp.",
+     "Bazaar Advisor: an error in it now switches it off with a message instead of crashing the game",
+     "Run Log no longer lists the last split twice for a run that ends without the boss dying",
+     "Phone App: watch and play your game from your phone, straight from your PC (Phone Can Play, off by default)"
     ]
    }
   ]

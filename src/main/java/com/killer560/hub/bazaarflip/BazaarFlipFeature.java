@@ -1,5 +1,6 @@
 package com.killer560.hub.bazaarflip;
 
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.scoreboard.ScoreboardData;
 import com.killer560.hub.scoreboard.ScoreboardPattern;
 import com.killer560.hub.util.ActionGate;
@@ -1062,7 +1063,7 @@ public final class BazaarFlipFeature {
         String typed = ((SignEditScreenAccessor) sign).killer560smod$getMessages()[0];
         if (!text.equals(typed)) {
             for (int i = 0; i < typed.length(); i++) {
-                sign.keyPressed(new KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0));
+                sign.keyPressed(McInput.keyEvent(InputConstants.KEY_BACKSPACE));
             }
             fail.accept("typing " + text + " into the " + kind + " sign left \"" + typed + "\" - nothing was sent");
             return false;

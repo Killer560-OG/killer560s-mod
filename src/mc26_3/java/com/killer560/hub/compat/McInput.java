@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLMouse;
 import org.lwjgl.sdl.SDLScancode;
 
@@ -265,6 +266,11 @@ public final class McInput {
     public static InputConstants.Key storedKeyInput(int storedKey) {
         int nativeKey = toNativeKey(storedKey);
         return nativeKey < 0 ? InputConstants.UNKNOWN : InputConstants.Type.KEYBOARD.getOrCreate(nativeKey);
+    }
+
+    /** The event a press of this native key makes. Text boxes read Backspace, Delete and the arrows from the second value, SDL's keycode. */
+    public static KeyEvent keyEvent(int nativeKey) {
+        return new KeyEvent(nativeKey, SDLKeyboard.SDL_GetKeyFromScancode(nativeKey, (short) 0, true), 0);
     }
 
     /** The input for a stored (GLFW, 0-based) mouse button. */

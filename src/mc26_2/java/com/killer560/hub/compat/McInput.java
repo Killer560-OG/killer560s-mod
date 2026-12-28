@@ -101,6 +101,11 @@ public final class McInput {
         return InputConstants.Type.KEYSYM.getOrCreate(storedKey);
     }
 
+    /** The event a press of this native key makes. */
+    public static KeyEvent keyEvent(int nativeKey) {
+        return new KeyEvent(nativeKey, 0, 0);
+    }
+
     /** The input for a stored (GLFW, 0-based) mouse button. */
     public static InputConstants.Key storedButtonInput(int storedButton) {
         return InputConstants.Type.MOUSE.getOrCreate(storedButton);

@@ -37,6 +37,8 @@ public class PhoneAppTab extends BaseTab {
         if (masterClosed(out, "Phone App", cfg::isEnabled, cfg::setEnabled, cfg::save, rebuild, x, y, w)) return out;
         y += 26;
         out.add(onOffButton("Phone Can Control", cfg::isControl, cfg::setControl, cfg::save, rebuild, x, y, w, 18));
+        y += 24;
+        out.add(onOffButton("Phone Can Play", cfg::isPlay, cfg::setPlay, cfg::save, null, x, y, w, 18));
         y += 26;
 
         PhoneApp.Pair pair = PhoneApp.pair();

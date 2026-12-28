@@ -57,12 +57,14 @@ public final class PhoneApp {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-phonelink");
     static final long PAIR_MS = 5 * 60_000, CONFIRM_MS = 30_000, LATE_MS = 30_000, WATCH_MS = 150_000, STATE_MS = 5_000;
-    static final int ADDS_PER_HOUR = 5, ACTIONS_PER_MIN = 30, CONFIRMED_PER_MIN = 6, CHAT_MS = 3_000;
+    static final int ADDS_PER_HOUR = 5, ACTIONS_PER_MIN = 30, LINES_PER_10_MIN = 12, CONFIRMED_PER_MIN = 6, CHAT_MS = 3_000;
     /** The relay cuts the line at 40 frames a minute; the state stops first, so answers still fit. */
     private static final int FRAMES_PER_MIN = 38, STATE_FRAMES_PER_MIN = 24;
     /** Plain bytes of one state message: with the encryption and base64 still under the relay's 16 KB. */
     private static final int MAX_STATE = 10_000;
-    private static final long MIN_BACKOFF_MS = 5_000, MAX_BACKOFF_MS = 60_000;
+    private static final long MIN_BACKOFF_MS = 5_000, MAX_BACKOFF_MS = 300_000;
+    /** The relay's close code for too much data in ten minutes. */
+    private static final int FULL = 4012;
     private static final Pair NO_PAIR = new Pair(PairState.OFF, "", "", 0);
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
@@ -99,6 +101,8 @@ public final class PhoneApp {
 
     static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PhoneApp.send", PhoneActions::tick));
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PhoneInput", PhoneInput::tick));
+        PhoneNote.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PhoneApp", PhoneApp::tick));
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> run(PhoneApp::closeAll));
     }
@@ -107,6 +111,7 @@ public final class PhoneApp {
         if (!PhoneConfig.getInstance().isEnabled()) {
             if (wasOn) {
                 wasOn = false;
+                PhoneDirect.endView("The Phone App was switched off on the PC.");
                 PhoneActions.dropWaiting();
                 run(PhoneApp::closeAll);
             }
@@ -114,6 +119,7 @@ public final class PhoneApp {
         }
         if (!wasOn) run(PhoneStore::forgetStops);
         wasOn = true;
+        if (!PhoneConfig.getInstance().isPlay()) PhoneDirect.endView("Phone Can Play was switched off on the PC.");
         boolean second = ++ticks % 20 == 0;
         if (second) run(PhoneApp::maintain);
         if (!watched || !second && !stateNow) return;
@@ -329,10 +335,13 @@ public final class PhoneApp {
 
     // ---- one phone -----------------------------------------------------------------------------------------------------
 
-    private static final class Link implements PhoneSocket.Owner {
+    private static final class Link implements PhoneSocket.Owner, PhoneDirect.Host {
         private PhoneStore.Phone phone;
         private final PhoneChannel channel;
         private Wire wire;
+        /** The try at a direct line, or the line: once it is up nothing more goes through the relay. */
+        private PhoneDirect direct;
+        private final Deque<Long> tries = new ArrayDeque<>();
         /** The phone looks at another game: see {@link PhoneState#BRIEF}. */
         private boolean brief;
         private long nextTry, backoff = MIN_BACKOFF_MS, openedAt, heardAt, lastChat;
@@ -360,11 +369,16 @@ public final class PhoneApp {
         private void close() {
             if (wire != null) wire.close();
             wire = null;
+            if (direct != null) direct.close();
+            direct = null;
             reset();
         }
 
+        private boolean direct() { return direct != null && direct.isUp(); }
+
         private void reset() {
             channel.reset();
+            if (direct()) return; // the relay's line went, this one did not
             confirms.clear();
             heardAt = 0;
         }
@@ -379,12 +393,21 @@ public final class PhoneApp {
             openedAt = 0;
             nextTry = now + backoff + ThreadLocalRandom.current().nextLong(backoff / 2);
             backoff = Math.min(MAX_BACKOFF_MS, backoff * 2);
+            if (code == FULL) {
+                // "too much data, back in 412 s": sooner it would only be refused again.
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3}) s$").matcher(why == null ? "" : why);
+                int secs = m.find() ? Math.min(600, Integer.parseInt(m.group(1))) : 600;
+                nextTry = now + secs * 1000L + ThreadLocalRandom.current().nextLong(3_000);
+                backoff = MIN_BACKOFF_MS;
+                if (!direct()) ModChat.send("Phone App", ModChat.text("A lot went to " + phone.name() + ", so the line is paused. It comes back by itself in about "
+                        + Math.max(1, Math.round(secs / 60f)) + " min."));
+            }
             wire = null;
             reset();
             LOGGER.info("[PhoneApp] line closed ({}); next try in {} s", code, (nextTry - now) / 1000);
         }
 
-        private boolean watching(long now) { return channel.ready() && now - heardAt < WATCH_MS; }
+        private boolean watching(long now) { return (direct() || channel.ready()) && now - heardAt < WATCH_MS; }
 
         @Override
         public void heard(String text) {
@@ -417,7 +440,26 @@ public final class PhoneApp {
             return true;
         }
 
+        @Override
+        public void say(JsonObject body) { send(body); }
+
+        @Override
+        public void direct(PhoneDirect d, boolean up) {
+            if (direct != d) return;
+            if (up) {
+                told.clear();
+                watched = stateNow = true;
+            } else {
+                direct = null;
+            }
+        }
+
         private void send(JsonObject body) {
+            if (direct()) {
+                body.addProperty("at", System.currentTimeMillis());
+                direct.send(body.toString());
+                return;
+            }
             // Asked first: a sealed frame that is not sent would leave a hole in the counter.
             if (!channel.ready() || wire == null || !room(frames, FRAMES_PER_MIN, System.currentTimeMillis())) return;
             body.addProperty("at", System.currentTimeMillis());
@@ -444,7 +486,7 @@ public final class PhoneApp {
         }
 
         private boolean state1(JsonObject part) {
-            if (!room(frames, STATE_FRAMES_PER_MIN, System.currentTimeMillis())) return false;
+            if (!direct() && !room(frames, STATE_FRAMES_PER_MIN, System.currentTimeMillis())) return false;
             part.entrySet().forEach(e -> told.put(e.getKey(), e.getValue()));
             JsonObject o = new JsonObject();
             o.addProperty("r", "state");
@@ -470,7 +512,29 @@ public final class PhoneApp {
             stateNow = true;
         }
 
-        private void said(JsonObject b) {
+        /** The phone asks for a direct line, answers the offer, or wants the picture. */
+        private void line(String a, JsonObject b, long now) {
+            if (a.equals("rtc")) {
+                if (b.has("sdp")) {
+                    if (direct != null) direct.answer(b);
+                } else if (!direct() && b.has("n") && room(tries, LINES_PER_10_MIN, now / 10)) {
+                    tries.addLast(now / 10);
+                    if (direct != null) direct.close();
+                    direct = new PhoneDirect(this, b.get("n").getAsLong());
+                }
+                return;
+            }
+            boolean on = b.has("on") && b.get("on").getAsBoolean();
+            int fps = b.has("fps") && b.get("fps").getAsInt() == 30 ? 30 : PhoneDirect.MAX_FPS;
+            PhoneDirect d = direct;
+            Minecraft.getInstance().execute(() -> {
+                if (!on) PhoneDirect.endView(null);
+                else if (d != null && PhoneConfig.getInstance().isEnabled() && PhoneConfig.getInstance().isPlay()) d.view(fps);
+            });
+        }
+
+        @Override
+        public void said(JsonObject b) {
             long now = System.currentTimeMillis();
             String a = PhoneActions.text(b, "a");
             // Meant for another open game: a relay that mixes up two lines gets nothing done here.
@@ -485,6 +549,10 @@ public final class PhoneApp {
                     phone = phone.seen(now);
                     PhoneStore.update(phone.id(), p -> p.seen(now));
                 }
+                return;
+            }
+            if (a.equals("rtc") || a.equals("view")) {
+                line(a, b, now);
                 return;
             }
             long id;

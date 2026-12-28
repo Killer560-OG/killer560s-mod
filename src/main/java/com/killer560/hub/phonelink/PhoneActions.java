@@ -68,6 +68,10 @@ final class PhoneActions {
         PhoneConfig cfg = PhoneConfig.getInstance();
         JsonArray a = new JsonArray();
         List.of("stop", "unpair", "history", "name", "devices", "dev.add", "dev.name", "dev.remove").forEach(a::add);
+        if (PhoneRtc.SUPPORTED) {
+            a.add("rtc");
+            if (cfg.isPlay()) a.add("play");
+        }
         if (cfg.isControl()) {
             List.of("warp", "skyblock").forEach(a::add);
             if (FLIPPER) List.of("flip.start", "flip.stop", "flip.set", "ah.relist").forEach(a::add);
