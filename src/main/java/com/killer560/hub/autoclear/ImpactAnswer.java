@@ -175,6 +175,20 @@ final class ImpactAnswer {
         return out;
     }
 
+    /** Whether the last cast went off at {@code feet} and is trusted to kill every mob it reached (what {@link #take} gives). */
+    static boolean killsAll(Vec3 feet) {
+        Cast c = last;
+        if (c == null || !c.sure || c.seq() < 0 || !open.contains(c) || c.at.distanceToSqr(feet) > 1.0) {
+            return false;
+        }
+        for (double hp : c.reached.values()) {
+            if (hp < 0 || hp > trusted) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** True while a repeat from {@code feet} should wait for the answer to the last cast there. */
     static boolean pending(Vec3 feet, List<Entity> mobs, ToDoubleFunction<Entity> health, boolean manaLow) {
         Cast c = last;

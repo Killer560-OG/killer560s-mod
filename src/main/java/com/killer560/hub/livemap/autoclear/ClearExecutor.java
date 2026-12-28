@@ -1414,9 +1414,25 @@ public final class ClearExecutor {
      * other trip. Client thread.
      */
     static void planTileAhead(BlockPos to, int tileIdx, Vec3 from, DungeonLayout layout) {
+        planAhead(to, tileIdx, false, from, layout);
+    }
+
+    private static Vec3 aheadFrom;
+    private static BlockPos aheadTo;
+
+    /** The same for the block {@code to} from {@link #landingAhead}, once per landing and block: {@link #goOnAhead} takes it. */
+    public static void searchAhead(Vec3 land, BlockPos to) {
+        if (land != aheadFrom || !to.equals(aheadTo)) {
+            aheadFrom = land;
+            aheadTo = to;
+            planAhead(to, -1, true, land, DungeonLayout.capture());
+        }
+    }
+
+    private static void planAhead(BlockPos to, int tileIdx, boolean exact, Vec3 from, DungeonLayout layout) {
         EtherwarpPathfinder.PathConfig cfg = pathConfig();
         double range = hopRange();
-        inflight = new Inflight(to, tileIdx, false, from);
+        inflight = new Inflight(to, tileIdx, exact, from);
         tripQueued.incrementAndGet();
         TRIPS.add(new java.util.concurrent.FutureTask<>(() -> {
             tripQueued.decrementAndGet();   // from here on only a real trip is one to give way to
@@ -1424,14 +1440,14 @@ public final class ClearExecutor {
             EtherwarpPathfinder.lastWayInOnly = false;
             try {
                 if (!tripSearchWaiting()) {
-                    plan = EtherwarpPathfinder.planForCache(from, to, tileIdx, cfg, range, layout, false);
+                    plan = EtherwarpPathfinder.planForCache(from, to, tileIdx, cfg, range, layout, exact);
                     sleepIfTestLate();
                 }
             } catch (Throwable e) {
                 LOGGER.warn("[Path] the search ahead to {} failed: {}", to.toShortString(), e.toString());
             }
             List<EtherwarpPathfinder.Node> found = plan == null || EtherwarpPathfinder.lastWayInOnly ? null : plan.path();
-            Minecraft.getInstance().execute(() -> offerPreplan(from, to, tileIdx, false, found));
+            Minecraft.getInstance().execute(() -> offerPreplan(from, to, tileIdx, exact, found));
         }, null));
         PLANNER.execute(() -> {
         });
@@ -2955,6 +2971,62 @@ public final class ClearExecutor {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
         }
         usesAhead++;
+        return true;
+    }
+
+    /**
+     * A fast trip onto {@code to} from {@link #landingAhead}, without waiting for that landing's answer: one warp, or the
+     * path {@link #searchAhead} found (asked for here when it was not). The queue in flight goes on with its hops, so its landings are judged as any path's are, and one that is wrong is
+     * planned again toward {@code to}. The old trip's goal is reached; it runs no completion.
+     * @return false (nothing changed) when no such warp exists or a completion is still owed
+     */
+    public static boolean goOnAhead(BlockPos to) {
+        Vec3 land = landingAhead();
+        if (land == null || pathPending || replanPending || pendingCompletion != null || testSearchEveryTrip) {
+            return false;
+        }
+        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(land.add(0, TeleportUtils.eyeHeight(true), 0), to,
+                hopRange() + 1.0);
+        List<ClearNode> list = new ArrayList<>();
+        if (rot != null && !directRefused(land, to)) {
+            list.add(ClearNode.toEther(new EtherwarpPathfinder.Node(land.x, land.y, land.z,
+                    BlockPos.containing(land).below(), rot.yaw(), rot.pitch())));
+        } else {
+            Preplan p = preplan;
+            if (p == null || p.from() != land || !p.exact() || !p.to().equals(to)
+                    || p.level() != Minecraft.getInstance().level) {
+                searchAhead(land, to);
+                return false;
+            }
+            for (EtherwarpPathfinder.Node n : p.path()) {
+                list.add(ClearNode.toEther(n));
+            }
+            if (implausible(land, list, hopRange()) != null
+                    || EtherwarpPathfinder.refusesFirst(TripCache.refusedLandings(land), p.path(), null)) {
+                return false;
+            }
+            preplan = null;
+        }
+        stopImproving();
+        armHandBack(false);
+        resetGoal();
+        goalExact = true;
+        trimGoal = null;
+        replans = 0;
+        heldReplans = 0;
+        goalTo = to;
+        goalTile = -1;
+        goalComplete = null;
+        cachedRun = null;
+        syncDelay = 0;
+        syncWaitTicks = 0;
+        nodes = list;
+        queueWarps = list.size();
+        queueSeq++;
+        position = new double[]{land.x, land.y, land.z};
+        LOGGER.info("[Path] going on to {} from the landing in flight {}, {} warp(s)", to.toShortString(), fmt(land),
+                list.size());
+        sendFromThisTick(list);
         return true;
     }
 

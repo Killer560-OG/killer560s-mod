@@ -1544,7 +1544,8 @@ public final class AutoClearFeature {
         if (faceDoorAhead(client, player)) {
             return;
         }
-        if (targetId < 0 || keyTrip || quizTrip || roamTrip || doorTarget >= 0
+        boolean again = castAheadOn != null && castAheadOn == ClearExecutor.landingAhead();   // its target is left to the cast
+        if (targetId < 0 && !again || keyTrip || quizTrip || roamTrip || doorTarget >= 0
                 || weaponNow != AutoClearConfig.Weapon.HYPERION
                 || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || hisUseClicksQueued(client) > 0
                 || !ClearExecutor.landingOnly(player)) {
@@ -1560,6 +1561,9 @@ public final class AutoClearFeature {
                 bodyWanted = false;
                 turnsHandedBack++;
             }
+            return;
+        }
+        if (goOnAhead(client, player) || targetId < 0) {
             return;
         }
         int slot = ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId());
@@ -1616,6 +1620,8 @@ public final class AutoClearFeature {
         }
         castAheadOn = land;
         castAheadTick = now;
+        BlockPos on = TeleportUtils.standBlock(land);
+        castAheadFlat = TeleportUtils.standYOn(client.level, on) == on.getY() + 1.0;
         lastPressTick = now;
         castFrom = land;
         castLook = DOWN;
@@ -1625,10 +1631,134 @@ public final class AutoClearFeature {
         LOGGER.info("[AutoClear] Wither Impact in place sent ahead of the landing {} ({} in its blast from there)",
                 fmt(land), targetName);
         primeWarpAfterCast(land);   // as the cast on the landing tick did: the sneak for the trip that follows it
+        searchAhead(client, land);
+    }
+
+    /** Trips started from a landing the server had not answered yet, ever - for the testkit. */
+    private static int tripsAhead = 0;
+
+    public static int tripsAhead() {
+        return tripsAhead;
+    }
+
+    /**
+     * The next trip in the room starts from the landing still in flight, the tick after the cast sent ahead onto it: the
+     * server answers in order, so a stand costs its warp and its cast and not the round trip as well. Only once every mob
+     * in that blast is one the cast is trusted to kill, only to a stand one warp from there that reaches a mob of this
+     * same room, never out of the room. A cast that did not kill brings its mobs back as targets, a landing that turns
+     * out wrong is reported and the new stand planned again from where he is.
+     */
+    private static boolean goOnAhead(Minecraft client, LocalPlayer player) {
+        Vec3 land = castAheadOn;
+        if (land == null || land != ClearExecutor.landingAhead() || castAheadTick == ClearExecutor.clientTick()
+                || !castAheadFlat || !ImpactAnswer.killsAll(land)
+                || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        int room = AutoClearTargets.roomByName(layout, roomName);
+        if (room < 0) {
+            return false;
+        }
+        leaveToCast(client, land);
+        List<Entity> mobs = starredIn(client, layout, room);
+        for (Entity e : mobs) {
+            if (WeaponReach.hyperionHits(land, e.getBoundingBox())) {
+                return false;   // came in since the cast: it is cast at from here
+            }
+        }
+        if (mobs.isEmpty()) {
+            return false;
+        }
+        roomMobs = mobs;
+        AutoClearConfig cfg = AutoClearConfig.getInstance();
+        planRepositions(client, land, mobs, weaponNow, layout, room);   // the plan made at the arrival, now
+        KillPlanner.Step ks = killStepAt(client, player, cfg, land, true);
+        BlockPos stand = ks == null ? coverAhead(client, land, mobs) : ks.kind() == KillPlanner.ETHER ? ks.stand() : null;
+        if (stand == null || noLandStands.contains(stand) || noLandAt(stand, TeleportUtils.standBlock(land))
+                || noExit(client, player, stand) || exitPending(stand)) {
+            return false;
+        }
+        Vec3 there = new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5);
+        Entity next = null;
+        for (Entity e : mobs) {
+            if (WeaponReach.hyperionHits(there, e.getBoundingBox())
+                    && (next == null || e.distanceToSqr(there) < next.distanceToSqr(there))) {
+                next = e;
+            }
+        }
+        if (next == null || !ClearExecutor.goOnAhead(stand)) {
+            return false;
+        }
+        BODY.giveBack(player);
+        bodyWanted = false;
+        openPriced = false;   // cut short: no measure of what a trip costs
+        closeMove();
+        pathFailures = 0;
+        tripFrom = TeleportUtils.standBlock(land);
+        lastTripGoal = stand.immutable();
+        sameGoalTrips = 1;
+        targetId = next.getId();
+        targetName = next.getName().getString();
+        mobTicks = 0;
+        mobLag = com.killer560.hub.util.ServerLag.mark();
+        planKey = Long.MIN_VALUE;
+        repositions++;
+        tripsAhead++;
+        action = "etherwarp toward " + targetName + " (from the landing in flight)";
+        if (ks != null) {
+            killPlanMoves++;
+            planAt++;
+        } else {
+            askPlan(client, player, cfg, there, aliveTargets(player));
+        }
+        LOGGER.info("[AutoClear] etherwarp toward {} at {}: stand {}, from the landing in flight {}", targetName,
+                next.blockPosition().toShortString(), stand.toShortString(), fmt(land));
+        return true;
+    }
+
+    /** The room plan's block for the trip after {@code land}: the first one warp away with a mob left to kill, else the first with one. */
+    private static BlockPos coverAhead(Minecraft client, Vec3 land, List<Entity> mobs) {
+        BlockPos first = null;
+        for (int i = 0; i < coverSpots.size(); i++) {
+            Set<Integer> ids = coverMobs.get(i);
+            if (mobs.stream().noneMatch(e -> ids.contains(e.getId()))) {
+                continue;
+            }
+            BlockPos b = preferOneWarp(client, land, coverSpots.get(i), true);
+            if (oneWarpTo(land, b)) {
+                return b;
+            }
+            if (first == null) {
+                first = b;
+            }
+        }
+        return first;
+    }
+
+    /** On the tick of a cast ahead: the search for the trip after it, when no one warp goes there, so the next tick can fly it. */
+    private static void searchAhead(Minecraft client, Vec3 land) {
+        DungeonLayout layout = DungeonLayout.capture();
+        int room = AutoClearTargets.roomByName(layout, roomName);
+        if (room < 0 || activePlan != null || !castAheadFlat || !ImpactAnswer.killsAll(land)) {
+            return;
+        }
+        List<Entity> mobs = new java.util.ArrayList<>(starredIn(client, layout, room));
+        mobs.removeIf(e -> WeaponReach.hyperionHits(land, e.getBoundingBox()));
+        if (mobs.isEmpty()) {
+            return;
+        }
+        planRepositions(client, land, mobs, weaponNow, layout, room);
+        BlockPos stand = coverAhead(client, land, mobs);
+        if (stand != null && !oneWarpTo(land, stand)) {
+            ClearExecutor.searchAhead(land, stand);
+        }
     }
 
     /** The client tick of the last cast ahead: a packet of its own, not a press of the use key. */
     private static long castAheadTick = Long.MIN_VALUE / 2;
+    /** {@link #castAheadOn} is on a plain full block: elsewhere the server stands him higher or lower than hops are aimed from. */
+    private static boolean castAheadFlat;
 
     /**
      * The end of a trip (an Interactive Map trip, or a walk standing in for one): a key or roam trip's bookkeeping, a
@@ -1908,7 +2038,7 @@ public final class AutoClearFeature {
         }
 
         countTargetKill(client);
-        leaveToCast(client, player);
+        leaveToCast(client, player.position());
         if (oneTapStep(client, player)) {
             return;
         }
@@ -2060,7 +2190,7 @@ public final class AutoClearFeature {
         roomMobs = mobs;
         noteSpawnSpots(client, layout, room, mobs);
         resolveWeapon(player, false);
-        planRepositions(client, player, mobs, weaponNow, layout, room);
+        planRepositions(client, player.position(), mobs, weaponNow, layout, room);
         killStep = weaponNow == AutoClearConfig.Weapon.HYPERION ? killStepNow(client, player, cfg) : null;
         if (killStep == null && phase == Phase.IDLE && waitingForKeptPlan()) {
             return;   // the plan from where the server put him comes in a tick or two (leavePlan)
@@ -6322,10 +6452,10 @@ public final class AutoClearFeature {
         return f != null && f.bats() == 0;
     }
 
-    /** What the cast that just went off where he stands should have killed is left to it, and the next mob is taken. */
-    private static void leaveToCast(Minecraft client, LocalPlayer player) {
+    /** What the cast that just went off at {@code feet} should have killed is left to it, and the next mob is taken. */
+    private static void leaveToCast(Minecraft client, Vec3 feet) {
         int left = 0;
-        for (int id : ImpactAnswer.take(player.position())) {
+        for (int id : ImpactAnswer.take(feet)) {
             Entity e = client.level.getEntity(id);
             Seen s = seenMobs.get(id);
             if (!alive(e) || s == null || castLived.contains(id)) {
@@ -8781,7 +8911,7 @@ public final class AutoClearFeature {
      * mobs, each with the mobs its weapon reaches from there, and the fewest of them that reach every mob
      * ({@link RepositionPlanner}). Planned again whenever a mob dies or moves a block.
      */
-    private static void planRepositions(Minecraft client, LocalPlayer player, List<Entity> mobs, AutoClearConfig.Weapon weapon,
+    private static void planRepositions(Minecraft client, Vec3 feet, List<Entity> mobs, AutoClearConfig.Weapon weapon,
                                         DungeonLayout layout, int room) {
         Refined r = refined;
         if (r != null) {
@@ -8828,7 +8958,7 @@ public final class AutoClearFeature {
         long[] keys = cover.keys();
         long[] covers = cover.covers();
         double[][] spots = cover.spots();
-        double[] from = {player.getX(), player.getY(), player.getZ()};
+        double[] from = {feet.x, feet.y, feet.z};
         double[][] mobAt = new double[list.size()][];
         int[] mobIds = new int[list.size()];
         for (int j = 0; j < list.size(); j++) {
@@ -9319,14 +9449,19 @@ public final class AutoClearFeature {
      * where the next step starts leaves the plan for the rest of it.
      */
     private static KillPlanner.Step killStepNow(Minecraft client, LocalPlayer player, AutoClearConfig cfg) {
+        return killStepAt(client, player, cfg, player.position(), player.onGround());
+    }
+
+    /** {@link #killStepNow} as from {@code feet}: where he stands, or the landing he is in flight to. */
+    private static KillPlanner.Step killStepAt(Minecraft client, LocalPlayer player, AutoClearConfig cfg, Vec3 feet,
+                                               boolean stands) {
         if (roomMobs.isEmpty() || client.level == null) {
             return null;
         }
-        Vec3 feet = player.position();
         long alive = aliveTargets(player);
         KillPlanner.Plan p = KillPlanner.latest();
         if (activePlan == null && p != null && p != lastTaken && p.room() == targetsRoom
-                && (alive & ~p.alive0()) == 0 && startsHere(player, p.start(), 2.25)) {
+                && (alive & ~p.alive0()) == 0 && startsHere(feet, stands, p.start(), 2.25)) {
             if (p.steps().isEmpty()) {
                 if (p.job() != killPlanLogged) {
                     killPlanLogged = p.job();
@@ -9349,7 +9484,7 @@ public final class AutoClearFeature {
             }
             // An etherwarp step goes from anywhere near its start at about the same price (k10: Golden Oasis left its
             // plan three times at 1.6-1.8 blocks); a cast needs its start, and the nudged looks check its landing anyway.
-            if (planAt < st.size() && startsHere(player, st.get(planAt).from(),
+            if (planAt < st.size() && startsHere(feet, stands, st.get(planAt).from(),
                     st.get(planAt).kind() == KillPlanner.ETHER ? 9.0 : 2.25)) {
                 killTargets = stepKills(st, planAt);
                 return st.get(planAt);
@@ -9367,9 +9502,8 @@ public final class AutoClearFeature {
 
     /** Within {@code reachSq} of a plan's or a step's start; off the ground only level distance counts, since he falls away
      *  from the start of a trip and down onto the start of a cast. */
-    private static boolean startsHere(LocalPlayer player, Vec3 start, double reachSq) {
-        Vec3 feet = player.position();
-        return (player.onGround() ? start : new Vec3(start.x, feet.y, start.z)).distanceToSqr(feet) < reachSq;
+    private static boolean startsHere(Vec3 feet, boolean stands, Vec3 start, double reachSq) {
+        return (stands ? start : new Vec3(start.x, feet.y, start.z)).distanceToSqr(feet) < reachSq;
     }
 
     /**

@@ -17,7 +17,8 @@
      "Auto Clear no longer tries to warp after a mob standing in the Teleport Maze or a trap room, where Hypixel refuses every warp",
      "Dungeons Autopilot: the Predict Doors switch (cheat build) is removed, it never came into use during a run. The Dungeon Map still draws predicted doors.",
      "Dungeons Autopilot: new Puzzles With Secrets switch for Secret Then Clear, off by default: puzzles are done along with the secrets and rooms are cleared after both",
-     "Solo keeps going past 300 for anything that can still add score: the Prince left for last and a trap room's secrets are no longer skipped once 300 is reached"
+     "Solo keeps going past 300 for anything that can still add score: the Prince left for last and a trap room's secrets are no longer skipped once 300 is reached",
+     "Auto Clear clears rooms about an eighth faster: the next warp in a room leaves while the last landing is still on its way, instead of waiting for it"
     ]
    }
   ]
