@@ -135,8 +135,16 @@ final class Autopilot {
         return stcSecretsLeft;
     }
 
+    /** Puzzles With Secrets with a secret open to him now: no clear fills a puzzle's wait. */
+    private static boolean holdsWaitClears;
+
+    static boolean holdsWaitClears() {
+        return holdsWaitClears;
+    }
+
     static void reset() {
         stcSecretsLeft = false;
+        holdsWaitClears = false;
         bloodOpened = DungeonKeys.bloodDoorOpened();
         sweepLatch = false;
         princeFinalGiven = false;
@@ -675,7 +683,8 @@ final class Autopilot {
                 ? backToTraps(AutopilotPlanner.chooseOrdered(clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET,
                         clearsPhase ? cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.CLEAR
                                 || k.kind() == AutopilotPlanner.Kind.KEY).toList() : trapLate ? trapsAsClears(cands) : cands,
-                        tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape), trapLate ? cands : List.of())
+                        tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape, cfg.puzzlesGoWithSecrets()),
+                        trapLate ? cands : List.of())
                 : AutopilotPlanner.chooseFastest(party, cands, AutopilotPlanner.endingIn(tourTravel(), skipLast),
                         Math.max(secretNeed, cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
@@ -841,9 +850,9 @@ final class Autopilot {
             return key;
         }
         // Every secret route, clear and go-back is done: now the prince's tomb or crypts Auto Clear left (crypt-step-1204: the
-        // nearest first, one room a decision, while the score is still short of 300).
+        // nearest first, one room a decision, at any score: a death later takes points back).
         RoomStatus.Room last = null;
-        for (RoomStatus.Room r : party || s.currentTotal() >= 300 ? List.<RoomStatus.Room>of() : rooms) {
+        for (RoomStatus.Room r : party ? List.<RoomStatus.Room>of() : rooms) {
             if (AutoClearFeature.princeLaterHas(r.name()) && dist.containsKey(r.room())
                     && (last == null || dist.get(r.room()) < dist.get(last.room()))) {
                 last = r;
@@ -2100,7 +2109,11 @@ final class Autopilot {
                 heldBack = holdBackPreBlood(out, later, key);
             }
         }
-        stcSecretsLeft = secretsLeft(party, cfg.getMode(), out, later);
+        boolean withPuzzles = cfg.puzzlesGoWithSecrets();
+        // A puzzle behind a shut door holds nothing: only those in out.
+        stcSecretsLeft = secretsLeft(party, cfg.getMode(), out, later) || withPuzzles
+                && out.stream().anyMatch(c -> c.kind() == AutopilotPlanner.Kind.PUZZLE && c.gain() > 0 && !c.goBack());
+        holdsWaitClears = withPuzzles && secretsLeft(party, cfg.getMode(), out, List.of());
         // A trip that found no warp chain out of the block he stands on is left out while anything else is still worth
         // trying from it (AutoSecretFeature.tripFailed): his 11-22 F7 gave up Hall after three tries from one block.
         if (out.stream().anyMatch(c -> !AutoSecretFeature.noPathFromHere(c.room()))) {
@@ -2396,7 +2409,7 @@ final class Autopilot {
         if (party) {
             m = com.killer560.hub.autotrap.AutoTrap.selectedMode(r.name());
         } else {
-            boolean wantSecrets = !AutopilotScore.sweeping() && AutopilotScore.usefulSecrets(s) > 0 && r.unfound() > 0
+            boolean wantSecrets = AutopilotScore.usefulSecrets(s) > 0 && r.unfound() > 0
                     && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), full);
             m = wantSecrets ? full : com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), cleared) ? cleared : full;
         }
@@ -2424,7 +2437,7 @@ final class Autopilot {
             crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
         }
         double gain = (r.cleared() ? 0 : AutopilotScore.roomValue(s))
-                + (m == full && !AutopilotScore.sweeping() ? AutopilotScore.secretGain(s, r.unfound(), party) : 0)
+                + (m == full ? AutopilotScore.secretGain(s, r.unfound(), party) : 0)
                 + AutopilotScore.cryptGain(s, crypts);
         if (gain <= 0) {
             return;

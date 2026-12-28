@@ -62,7 +62,10 @@ public class AutoClearTab extends BaseTab {
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += ROW;
         header(w, contentX, y, contentWidth, "Mode");
-        w.add(SettingsButtonWidget.cycleEnum(() -> value("Mode", cfg.getMode().label()), cfg::getMode, cfg::setMode, save)
+        w.add(SettingsButtonWidget.cycleEnum(() -> value("Mode", cfg.getMode().label()), cfg::getMode, cfg::setMode, () -> {
+            save.run();
+            requestRebuild.run();
+        })
                 .bounds(contentX, y[0], contentWidth, 20).build());
         y[0] += ROW;
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Blood Rush", cfg.getBloodRush().label()), cfg::getBloodRush,
@@ -78,9 +81,14 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Clear Room Before Secreting", cfg::isClearBeforeSecret, cfg::setClearBeforeSecret, save);
         toggle(w, colB, y[0], right, "Allow Insta Clearing", cfg::isInstaClear, cfg::setInstaClear, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Do Puzzles", cfg::isDoPuzzles, cfg::setDoPuzzles, save);
+        w.add(onOffButton("Do Puzzles", cfg::isDoPuzzles, cfg::setDoPuzzles, save, requestRebuild, contentX, y[0], half, 20));
         toggle(w, colB, y[0], right, "Ice Fill First", cfg::isIceFillFirst, cfg::setIceFillFirst, save);
         y[0] += ROW;
+        if (cfg.isDoPuzzles() && cfg.getMode() == AutoSecretConfig.Mode.SECRET_THEN_CLEAR || isSearchScan()) {
+            toggle(w, contentX, y[0], contentWidth, "Puzzles With Secrets", cfg::isPuzzlesWithSecrets,
+                    cfg::setPuzzlesWithSecrets, save);
+            y[0] += ROW;
+        }
         toggle(w, contentX, y[0], half, "Quiz First", cfg::isQuizFirst, cfg::setQuizFirst, save);
         toggle(w, colB, y[0], right, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
         y[0] += ROW;

@@ -15,7 +15,9 @@
      "Dungeons Autopilot: a room whose clear did not count is now cleared again before any secret that is not needed for 300, instead of after them",
      "The blood rush is faster: wither doors are clicked the moment you land at them, the Blood Key goes straight to the Blood door, and a key room is no longer left before its key is sure Auto Clear no longer goes round a neighboring insta cleared room killing its leftover mobs, and no longer leaves a room while one of its mobs that wandered out is still alive",
      "Auto Clear no longer tries to warp after a mob standing in the Teleport Maze or a trap room, where Hypixel refuses every warp",
-     "Dungeons Autopilot: the Predict Doors switch (cheat build) is removed, it never came into use during a run. The Dungeon Map still draws predicted doors."
+     "Dungeons Autopilot: the Predict Doors switch (cheat build) is removed, it never came into use during a run. The Dungeon Map still draws predicted doors.",
+     "Dungeons Autopilot: new Puzzles With Secrets switch for Secret Then Clear, off by default: puzzles are done along with the secrets and rooms are cleared after both",
+     "Solo keeps going past 300 for anything that can still add score: the Prince left for last and a trap room's secrets are no longer skipped once 300 is reached"
     ]
    }
   ]

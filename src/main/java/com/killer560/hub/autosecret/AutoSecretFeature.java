@@ -2178,7 +2178,7 @@ public final class AutoSecretFeature {
                                             long left) {
         Minecraft client = Minecraft.getInstance();
         int here = layout.currentRoom();
-        if (!fastestTotal() || client.player == null || here < 0 || here == quiz.room()) {
+        if (!fastestTotal() || client.player == null || here < 0 || here == quiz.room() || Autopilot.holdsWaitClears()) {
             return false;
         }
         RoomStatus.Room r = null;
@@ -2363,7 +2363,7 @@ public final class AutoSecretFeature {
      *  route rooms' clears to the team). Null otherwise. */
     private static double[] quizGapClearCost(DungeonLayout layout, RoomStatus.Room r, net.minecraft.world.phys.Vec3 from) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        if (!needsClear(layout, r) || !AutoClearFeature.isAvailable() || !cfg.isAutoClearRooms()
+        if (Autopilot.holdsWaitClears() || !needsClear(layout, r) || !AutoClearFeature.isAvailable() || !cfg.isAutoClearRooms()
                 || cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY && !cfg.isClearBeforeSecret()) {
             return null;
         }
@@ -3744,8 +3744,8 @@ public final class AutoSecretFeature {
 
     /** {@link #needsClear}, or only the chest rule counts it as cleared: its mobs can still go in a puzzle's wait. */
     private static boolean gapClear(DungeonLayout layout, RoomStatus.Room r) {
-        return needsClear(layout, r)
-                || !r.cleared() && com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room());
+        return !Autopilot.holdsWaitClears() && (needsClear(layout, r)
+                || !r.cleared() && com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room()));
     }
 
     /** A puzzle a Tic Tac Toe gap may do: open to this run, and not the Quiz or Ice Fill. */

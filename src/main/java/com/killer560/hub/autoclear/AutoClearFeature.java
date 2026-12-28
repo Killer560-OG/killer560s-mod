@@ -5207,7 +5207,7 @@ public final class AutoClearFeature {
     // Auto Clear step went for one. Once a room's own mobs are dead, a standing prince tomb in or within PRINCE_BESIDE blocks
     // of the room ({@link com.killer560.hub.secretwaypoints.CryptScanner}, read once per room visit) is Superbooms open with
     // the Midas step's sequence ({@link #tombBoom}) and the prince it gives is killed as a mob of the room. Only while the
-    // score still needs the point (the prince is not killed yet and the calculator reads under 300), never in Blood Rush Split.
+    // score can still take the point (the prince is not killed yet, at any score), never in Blood Rush Split.
 
     /** How far outside the room's tiles a tomb still counts as beside it. */
     static final int PRINCE_BESIDE = 8;
@@ -5307,7 +5307,7 @@ public final class AutoClearFeature {
     }
 
     /**
-     * Whether the score still wants the prince's or a crypt's point (with Auto Crypt on also from 300 on) and Blood Rush Split
+     * Whether the score can still take the prince's or a crypt's point (at any score) and Blood Rush Split
      * is not what is running (a room handed over by an Auto Crypt run is not that mode's, whatever is saved).
      */
     private static boolean princeNeeded() {
@@ -5318,8 +5318,7 @@ public final class AutoClearFeature {
                 && !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.CRYPT)) {
             return false;
         }
-        var res = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
-        return res == null || res.total() < 300 || autoCrypt;
+        return true;
     }
 
     /** What the tomb {@code f} is left for in this visit, or null to open it now. Dungeons Autopilot plans the Prince itself with Auto Crypt on. */

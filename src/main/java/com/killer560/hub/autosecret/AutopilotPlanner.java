@@ -531,6 +531,15 @@ public final class AutopilotPlanner {
     /** {@link #chooseOrdered} with Allow Insta Clearing ({@link Shape}). */
     public static Choice chooseOrdered(boolean clearsFirst, List<Candidate> all, Travel travel, boolean clearBeforeSecret,
                                        long budgetNanos, Shape shape) {
+        return chooseOrdered(clearsFirst, all, travel, clearBeforeSecret, budgetNanos, shape, false);
+    }
+
+    /**
+     * {@link #chooseOrdered}; {@code puzzlesWithSecrets}: puzzles are part of the secrets phase. When only Water Board's chest
+     * is left of that phase, the clears are planned with it so they fill its wait.
+     */
+    public static Choice chooseOrdered(boolean clearsFirst, List<Candidate> all, Travel travel, boolean clearBeforeSecret,
+                                       long budgetNanos, Shape shape, boolean puzzlesWithSecrets) {
         Choice byRate = choose(false, all);
         if (byRate == null || byRate.pick().kind() == Kind.KEY || travel == null) {
             return byRate;
@@ -545,11 +554,13 @@ public final class AutopilotPlanner {
             if (c.kind() == Kind.SECRET || c.kind() == Kind.PRINCE && byRate.ranked().stream().anyMatch(k
                     -> k.kind() == Kind.SECRET && !k.goBack() && k.gain() > 0 && k.room().equals(c.room()))) {
                 secrets.add(c);
+            } else if (puzzlesWithSecrets && c.kind() == Kind.PUZZLE && !c.teammateInside()) {
+                secrets.add(c);
             } else if (!c.teammateInside()) {
                 clears.add(c);
             }
         }
-        if (secrets.stream().anyMatch(c -> !c.goBack())) {
+        if (secrets.stream().anyMatch(c -> c.kind() != Kind.PUZZLE && !c.goBack())) {
             secrets = withoutGoBacks(secrets);   // a fixed order takes every fresh route first, go-backs after them
         }
         List<Candidate> phase = clearsFirst ? (clears.isEmpty() ? secrets : clears) : (secrets.isEmpty() ? clears : secrets);
@@ -560,9 +571,16 @@ public final class AutopilotPlanner {
             phase = new ArrayList<>(secrets);
             phase.addAll(clearsOf(secrets, byRate.ranked()));
         }
+        boolean chestOnly = puzzlesWithSecrets && phase != clears
+                && secrets.stream().allMatch(c -> c.kind() == Kind.PUZZLE && c.goBack());
+        if (chestOnly) {
+            phase = new ArrayList<>(secrets);
+            phase.addAll(clears);
+        }
         Visits v = visits(phase, travel, budgetNanos, shape);
         String why = String.format(Locale.US, "%s: %s - %d room visit(s), travel %.1f s, all in %.1f s%s",
-                clearsFirst ? "Clear First" : "Secret Then Clear", phase == clears ? "clears" : "secrets", v.rooms(),
+                clearsFirst ? "Clear First" : "Secret Then Clear", phase == clears ? "clears" : chestOnly
+                        ? "clears while the chest waits" : puzzlesWithSecrets ? "secrets and puzzles" : "secrets", v.rooms(),
                 v.travel(), v.travel() + v.work(), v.note());
         return new Choice(v.tour().get(0), why, byRate.ranked(), v.tour());
     }

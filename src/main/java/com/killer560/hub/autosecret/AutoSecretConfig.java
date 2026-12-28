@@ -170,6 +170,8 @@ public final class AutoSecretConfig {
     private int sellFreeSlots = 2;
     /** Treat puzzles like rooms (only those whose Auto Puzzles auto is on). */
     private boolean doPuzzles = true;
+    /** Secret Then Clear only: puzzles go with the secrets, before the clears. Off by default. */
+    private boolean puzzlesWithSecrets = false;
     /** The one Status HUD every auto clear shares (AutoStatusHud, 2026-10-15) - Auto Clear, Auto Secret, Autopilot. */
     private boolean statusHud = true;
     /**
@@ -236,6 +238,7 @@ public final class AutoSecretConfig {
             cfg.missedSecrets = ConfigJson.getBool(o, "missedSecrets", cfg.missedSecrets);
             cfg.grabBlessingChests = ConfigJson.getBool(o, "grabBlessingChests", cfg.grabBlessingChests);
             cfg.doPuzzles = ConfigJson.getBool(o, "doPuzzles", cfg.doPuzzles);
+            cfg.puzzlesWithSecrets = ConfigJson.getBool(o, "puzzlesWithSecrets", cfg.puzzlesWithSecrets);
             // Legacy key "autopilotHud".
             cfg.statusHud = ConfigJson.getBool(o, "statusHud", ConfigJson.getBool(o, "autopilotHud", cfg.statusHud));
             cfg.saveRoomBeforeBlood = ConfigJson.getBool(o, "saveRoomBeforeBlood", cfg.saveRoomBeforeBlood);
@@ -311,6 +314,7 @@ public final class AutoSecretConfig {
         o.addProperty("missedSecrets", missedSecrets);
         o.addProperty("grabBlessingChests", grabBlessingChests);
         o.addProperty("doPuzzles", doPuzzles);
+        o.addProperty("puzzlesWithSecrets", puzzlesWithSecrets);
         o.addProperty("statusHud", statusHud);
         o.addProperty("mode", mode.name());
         o.addProperty("bloodRush", bloodRush.name());
@@ -430,6 +434,11 @@ public final class AutoSecretConfig {
 
     public boolean isDoPuzzles() { return doPuzzles; }
     public void setDoPuzzles(boolean v) { doPuzzles = v; }
+
+    public boolean isPuzzlesWithSecrets() { return puzzlesWithSecrets; }
+    public void setPuzzlesWithSecrets(boolean v) { puzzlesWithSecrets = v; }
+    /** The switch counts only under Do Puzzles in Secret Then Clear. */
+    public boolean puzzlesGoWithSecrets() { return puzzlesWithSecrets && doPuzzles && mode == Mode.SECRET_THEN_CLEAR; }
 
     public boolean isStatusHud() { return statusHud; }
     public void setStatusHud(boolean v) { statusHud = v; }
