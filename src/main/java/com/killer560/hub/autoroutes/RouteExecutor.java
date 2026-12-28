@@ -211,7 +211,11 @@ public final class RouteExecutor {
 
     /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet.
      *  {@code target} is null for a trip's warp the route started on ({@link #adoptLanding}). */
-    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, int seq) {}
+    private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, int seq, long lag) {
+        InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt, int seq) {
+            this(node, landing, target, sentAt, seq, com.killer560.hub.util.ServerLag.mark());
+        }
+    }
     /** The first warp of the client tick the last one went in, and how many went in it. */
     private static InFlight burst;
     private static int burstWarps;
@@ -5272,7 +5276,8 @@ public final class RouteExecutor {
                 return false;
             }
             if (com.killer560.hub.modules.Modules.installed("playerstats")
-                    && com.killer560.hub.playerstats.ManaHand.waits(client, player, true)) {
+                    && com.killer560.hub.playerstats.ManaWaits.note("route warp",
+                    com.killer560.hub.playerstats.ManaHand.waits(client, player, true))) {
                 if (holdDue("mana:", traceIndex(node))) {
                     logHold("mana:", traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                             + "action bar says so); the use goes once mana is back", what);
@@ -5357,7 +5362,7 @@ public final class RouteExecutor {
                 LOGGER.info("[AutoRoutes] Etherwarp: landed at {} {} tick(s) after the use ({} from firing)",
                         fmt(player.position()), stepTicks, actionAge);
                 if (teleportPacketSeen) {
-                    WarpPace.noteLandingTicks(stepTicks);
+                    WarpPace.noteLandingTicks(stepTicks, stepLag);
                     lastLandingAt = execTicks;
                     if (burstWarps > 1) { // the last warp of a chain that left in one tick: all of it landed
                         com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(burstWarps);
@@ -6485,7 +6490,8 @@ public final class RouteExecutor {
             // No cast goes off without the mana (his Sarcophagus node held 35 ticks on NOT ENOUGH MANA, the crypt alive).
             boolean noMana = kills(bat) < goal && cryptManaTicks < CRYPT_MANA_WAIT
                     && com.killer560.hub.modules.Modules.installed("playerstats")
-                    && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem(), false);
+                    && com.killer560.hub.playerstats.ManaWaits.note("route cast",
+                    com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem(), false));
             if (noMana) {
                 cryptManaTicks++;
                 if (holdDue("cryptmana:", traceIndex(node))) {
@@ -8981,7 +8987,7 @@ public final class RouteExecutor {
                     if (answeredRun > 1 && (nxt == null || nxt.sentAt() != f.sentAt())) {
                         com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun);
                     }
-                    WarpPace.noteLandingTicks((int) (warpAge(f)));
+                    WarpPace.noteLandingTicks(warpAge(f), f.lag());
                     lastLandingAt = execTicks;
                 }
                 LOGGER.info("[AutoRoutes] Zero Ping Chain: {}'s landing confirmed by the server at {} ({} off the prediction, "
@@ -9094,7 +9100,7 @@ public final class RouteExecutor {
                 break;
             }
             if (onTile(pos, f.landing())) {
-                WarpPace.noteLandingTicks((int) warpAge(f));
+                WarpPace.noteLandingTicks(warpAge(f), f.lag());
                 while (idx-- > 0) {
                     lateWarps.pollFirst();
                 }

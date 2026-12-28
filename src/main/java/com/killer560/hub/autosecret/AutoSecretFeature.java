@@ -1597,12 +1597,16 @@ public final class AutoSecretFeature {
         // 30 s on may be come back to, once - so a clear already sent there is forgotten.
         for (String back : com.killer560.hub.autoclear.ChestClearRule.drainReturns()) {
             boolean had = clearsDone.remove(back);
+            if (had) {
+                Autopilot.clearOwed();
+            }
             LOGGER.info("[AutoSecret] {}: not cleared 30 s after its secret chest - {}", back,
                     had ? "may send Auto Clear back to it (once)" : "it counts as uncleared again (once)");
         }
         // A clear ended at the room's last death that the map still has not shown: a mob never seen is still there.
         for (String back : AutoClearFeature.drainHandBackReturns()) {
             clearsDone.remove(back);
+            Autopilot.clearOwed();
             LOGGER.info("[AutoSecret] {}: not cleared on the map after Auto Clear ended at its last death - may send"
                     + " Auto Clear back to it", back);
         }

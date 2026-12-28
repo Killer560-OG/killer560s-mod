@@ -132,6 +132,12 @@ public final class AutoClearUtils {
                 && !player.level().noCollision(player, player.getBoundingBox().move(0.0, -0.1, 0.0));
     }
 
+    /** He stands in a trap room, by position: {@link #canPath} refuses there for good. */
+    static boolean inTrap(DungeonLayout layout, LocalPlayer player) {
+        return isTrap(layout, layout.roomAtWorld(player.getX(), player.getZ()))
+                && DungeonLayout.inServerRoom(player.getX(), player.getZ());
+    }
+
     /** A room the server refuses every ability in: a trap room or the Teleport Maze, solved or not. */
     public static boolean refusesAbilities(DungeonLayout layout, int room) {
         return room >= 0 && (isTrap(layout, room) || "Teleport Maze".equals(layout.name(room)));

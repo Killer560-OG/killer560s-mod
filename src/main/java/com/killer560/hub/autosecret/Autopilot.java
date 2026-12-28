@@ -532,10 +532,12 @@ final class Autopilot {
         badUnclear.clear();
         // Solo's second phase: from 300, or once the plan ran dry short of it, every secret and room left counts.
         boolean was = AutopilotScore.sweeping();
+        boolean counted = !was && AutopilotScore.usefulSecrets(s) <= 0;
         AutopilotScore.setSweep(!party && (sweepLatch || s.currentTotal() >= 300));
         if (!was && AutopilotScore.sweeping()) {
             LOGGER.info("[Autopilot] {} - carrying on with everything left that it can reach",
-                    sweepLatch ? "the plan is used up short of 300" : "300 reached");
+                    !sweepLatch ? "300 reached" : "the plan is used up short of 300" + (counted
+                            ? " (its secrets are enough: 300 shows once the tab counts " + uncounted(rooms) + ")" : ""));
         }
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
         String head = String.format(Locale.US, "[Autopilot] decide (%s%s): %s, useful secrets %d, room %.2f, secret %.2f,"
@@ -916,6 +918,19 @@ final class Autopilot {
 
     /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
     private static boolean sweepLatch;
+
+    /** The rooms the map does not show cleared yet, for the log. */
+    private static String uncounted(List<RoomStatus.Room> rooms) {
+        String names = rooms.stream().filter(r -> !r.cleared() && !r.isType("BLOOD") && !r.isType("ENTRANCE"))
+                .map(RoomStatus.Room::name).collect(java.util.stream.Collectors.joining(", "));
+        return names.isEmpty() ? "the last room" : names;
+    }
+
+    /** A clear the plan counted as done has to be done again: under 300 that room is planned before any spare secret. */
+    static void clearOwed() {
+        sweepLatch = false;
+    }
+
     private static String cryptSaid;
     /** The tab's crypt count when the CRYPT trip under way began. */
     private static int cryptsAtBegin;

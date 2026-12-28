@@ -189,6 +189,7 @@ public final class ClearExecutor {
      *  one sent ahead of their landings starts from a spot he is moved off, as does each plan after it. */
     private static int replanPackets;
     private static long replanBy;
+    private static long replanLag;
     private static int pathPendingTicks = 0;
     /** The generation of the search that set {@link #pathPending}. */
     private static int pendingGen = -1;
@@ -2122,6 +2123,7 @@ public final class ClearExecutor {
         replanStanding = standing;
         replanPackets = positionPackets + (strayDue() ? strayWarps : 0);
         replanBy = lastHopTick() + WarpPace.slowestRecentLanding() + 1;
+        replanLag = hopLags.isEmpty() ? ServerLag.mark() : hopLags.get(hopLags.size() - 1);
         searchSneak = true;
     }
 
@@ -2226,6 +2228,14 @@ public final class ClearExecutor {
     /** The queue's hops whose use went out: {@link #issued} counts the one still held too, and no landing of that one can be late. */
     private static int sentHops() {
         return issued.size() - (pendingInteract != null ? 1 : 0);
+    }
+
+    /** The landing of {@link #issued}'s hop {@code index} came: timed from its own use, not from the tick a hop held for mana was planned. */
+    private static void noteHopLanded(int index) {
+        int hop = hopSends.size() - sentHops() + index;
+        if (hop >= 0 && hop < hopSends.size()) {
+            WarpPace.noteLandingTicks(clientTicks - hopSends.get(hop), hopLags.get(hop));
+        }
     }
 
     /** The server has run every use sent and a hop of this queue got no teleport: refused, and nothing is still to come. */
@@ -3029,7 +3039,7 @@ public final class ClearExecutor {
             }
             if (match >= 0) {
                 if (match == issued.size() - 1) {
-                    WarpPace.noteLandingTicks((int) (clientTicks - lastIssueTick));
+                    noteHopLanded(match);
                 }
                 confirmed = match + 1;
                 noteBurstAnswered();
@@ -3052,10 +3062,7 @@ public final class ClearExecutor {
                 Vec3 want = confirmed < issued.size() ? issued.get(confirmed) : null;
                 plainMissed(want);
                 int late = hopRefused() ? 0 : Math.max(0, sentHops() - confirmed - arrived);
-                int hop = hopSends.size() - sentHops() + confirmed;
-                if (hop >= 0 && hop < hopSends.size()) {   // how long the ones behind it are waited for
-                    WarpPace.noteLandingTicks((int) (clientTicks - hopSends.get(hop)));
-                }
+                noteHopLanded(confirmed);   // how long the ones behind it are waited for
                 offPath(want == null ? "the server moved you off the path"
                         : String.format(java.util.Locale.US, "warp %d put you %.1f blocks from where it was aimed",
                         confirmed + 1, horizontal(at, want)), null, true);
@@ -3235,11 +3242,19 @@ public final class ClearExecutor {
             replanPending = false;
             return;
         }
-        if (positionPackets < replanPackets && clientTicks < replanBy) {
+        if (positionPackets < replanPackets && clientTicks < replanBy + ServerLag.ticksSince(replanLag)) {
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        if (AutoClearUtils.etherwarpRefusedHere() || AutoClearUtils.inTrap(layout, client.player)) {
+            replanPending = false;   // every warp is answered and no ability works here: the way on is on foot
+            goalTo = null;
+            goalComplete = null;
+            refuseHere();
             return;
         }
         if (!pathPending && (!replanStanding || AutoClearUtils.standing(client.player))
-                && AutoClearUtils.canPath(DungeonLayout.capture())) {
+                && AutoClearUtils.canPath(layout)) {
             replanPending = false;
             BlockPos to = goalTo;
             if (to != null) {
@@ -3865,7 +3880,8 @@ public final class ClearExecutor {
         final float pitch = pitch1;
         // A block click with the item this warp uses went too few ticks ago for Hypixel to take a warp after it: the hop waits, as Auto Routes' click-gap
         // hold does (mana first: that wait has its own reason).
-        if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaHand.waits(client, player, plain == null)
+        if (com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.ManaWaits.note("trip warp",
+                com.killer560.hub.playerstats.ManaHand.waits(client, player, plain == null))
                 || manaDoubt && confirmed < sentHops()) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;
@@ -3969,8 +3985,10 @@ public final class ClearExecutor {
         // Where each hop leaves from, for the way back out of a block no planner chain leaves (acquizlate2-1123).
         com.killer560.hub.autoclear.ClearHooks.noteStand.accept(player.blockPosition());
         hopSends.add(clientTicks);
+        hopLags.add(ServerLag.mark());
         if (hopSends.size() > 200) {
             hopSends.remove(0);
+            hopLags.remove(0);
         }
         // Zero Ping Etherwarp's Works For: whose trip this hop is.
         com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(hopSource());
@@ -4010,6 +4028,8 @@ public final class ClearExecutor {
 
     /** The client tick (this class's own count) of each hop's use packet, newest last. */
     private static final List<Long> hopSends = new java.util.ArrayList<>();
+    /** The {@link ServerLag#mark} each of {@link #hopSends} went out with. */
+    private static final List<Long> hopLags = new java.util.ArrayList<>();
 
     private static long clientTicks;
     /** {@link #clientTicks} at the start of which the sent input first carried the sneak, -1 while it does not. */

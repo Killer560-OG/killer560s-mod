@@ -2,6 +2,7 @@ package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.blink.BlinkCharge;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.util.ServerLag;
 import com.killer560.hub.zpew.ZeroPingEtherwarpConfig;
 import com.killer560.hub.zpew.ZpewSource;
 
@@ -28,6 +29,12 @@ public final class WarpPace {
 
     /** Fed by Auto Routes' warps and Auto Clear's path warps, so both judge a missing landing by the same ring. */
     public static void noteLandingTicks(int ticks) {
+        noteLandingTicks(ticks, ServerLag.mark());
+    }
+
+    /** {@code lag}: the {@link ServerLag#mark} of the use. A stall in between is no part of the pace, and every wait adds it itself. */
+    public static void noteLandingTicks(long sinceUse, long lag) {
+        int ticks = (int) Math.max(1, sinceUse - ServerLag.ticksSince(lag));
         recentLandings[recentLandingNext] = ticks;
         recentLandingNext = (recentLandingNext + 1) % recentLandings.length;
         recentLandingCount = Math.min(recentLandings.length, recentLandingCount + 1);
