@@ -3759,6 +3759,8 @@ public final class RouteExecutor {
     private static List<BlockPos> itemSecretsForTest;
     /** Set by {@link #itemLetGo}: an item secret by him may still appear or be on its way, so the await keeps waiting. */
     private static boolean awaitItemPending;
+    /** Set by {@link #itemLetGo}: an item secret lies in reach and his full inventory will not take it. */
+    private static boolean awaitItemFull;
     /** The room's item secrets near this await's stand not taken this run, read once per await (null: not read yet). */
     private static List<BlockPos> awaitItemSpots;
     public static void autoSecretDrivesForTest(boolean on) { autoSecretDrivesForTest = on; }
@@ -3773,12 +3775,13 @@ public final class RouteExecutor {
      */
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
         long ticks = waitedMs / 50L;
-        if (letGoTooSoon(ticks)
-                || !(autoSecretDrivesForTest || Activities.isRunning("autosecret"))) {
+        boolean driven = autoSecretDrivesForTest || Activities.isRunning("autosecret");
+        // On a route he runs himself only a full inventory lets go: that item cannot come.
+        if (letGoTooSoon(ticks) || !driven && com.killer560.hub.util.PickupRoom.free(player) > 0) {
             return false;
         }
         String item = itemLetGo(client, player, ticks);
-        if (item == null && awaitItemPending) {
+        if (item == null && awaitItemPending || !driven && !awaitItemFull) {
             return false;
         }
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client) != null
@@ -3791,11 +3794,12 @@ public final class RouteExecutor {
         // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.
         // One lying still out of reach never will while the await holds him (his 11-29 Archway #9: the item 2 blocks below
         // the stand, 52 and 133 ticks until his left click).
-        AABB reach = pickupReach(player);
+        AABB reach = com.killer560.hub.util.PickupRoom.reach(player);
         for (net.minecraft.world.entity.item.ItemEntity e : client.level.getEntitiesOfClass(
                 net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(AWAIT_ITEM_RANGE))) {
             if (com.killer560.hub.dungeon.SecretDrops.chestOf(e.getId()) == null
-                    && (e.getBoundingBox().intersects(reach) || itemMoving(e))) {
+                    && (e.getBoundingBox().intersects(reach) && !com.killer560.hub.util.PickupRoom.cannotTake(player, e, ticks)
+                    || itemMoving(e))) {
                 return false;
             }
         }
@@ -3810,6 +3814,9 @@ public final class RouteExecutor {
                         + "{} (no secret Secret Aura would take, no item in your pickup reach, no bat within {}) - the secret "
                         + "is left uncollected", index, node.type, have, Math.max(1, node.awaitAmount), ticks,
                 item != null ? item : "nothing in reach could count", AwaitEvents.BAT_SPAWN_RANGE);
+        if (awaitItemFull) {
+            ModChat.send("Auto Routes", ModChat.bad("Inventory full"), ModChat.dim(" - the item secret is left"));
+        }
         secretLeftThisRun = true;
         return true;
     }
@@ -3821,11 +3828,6 @@ public final class RouteExecutor {
 
     static boolean letGoTooSoon(long ticks) {
         return ticks < LETGO_MIN_TICKS;
-    }
-
-    /** Vanilla's pickup box round his body (the server takes an item it touches), a quarter block wider to be safe. */
-    private static AABB pickupReach(LocalPlayer player) {
-        return player.getBoundingBox().inflate(1.25, 0.75, 1.25);
     }
 
     private static boolean itemMoving(net.minecraft.world.entity.item.ItemEntity e) {
@@ -3852,6 +3854,7 @@ public final class RouteExecutor {
             }
         }
         awaitItemPending = false;
+        awaitItemFull = false;
         if (awaitItemSpots.isEmpty()) {
             return null;
         }
@@ -3859,7 +3862,7 @@ public final class RouteExecutor {
             awaitItemPending = true;
             return null;
         }
-        AABB reach = pickupReach(player);
+        AABB reach = com.killer560.hub.util.PickupRoom.reach(player);
         String why = null;
         for (BlockPos at : awaitItemSpots) {
             List<net.minecraft.world.entity.item.ItemEntity> lying = client.level.getEntitiesOfClass(
@@ -3878,6 +3881,11 @@ public final class RouteExecutor {
                 continue;
             }
             for (net.minecraft.world.entity.item.ItemEntity e : lying) {
+                if (com.killer560.hub.util.PickupRoom.cannotTake(player, e, ticks)) {
+                    awaitItemFull = true;
+                    why = "the item at " + at.toShortString() + " cannot be picked up: the inventory is full";
+                    continue;
+                }
                 if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
                     awaitItemPending = true; // being taken, or still on its way
                     return null;

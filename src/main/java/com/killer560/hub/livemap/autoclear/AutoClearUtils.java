@@ -360,7 +360,11 @@ public final class AutoClearUtils {
     /** {@link #pathToRoom} of a whole tile may be asked for in a tick or two: its path is searched now. */
     public static void planTileAhead(DungeonLayout layout, int room, int tileIdx) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || room < 0 || !canPath(layout) || overrideGoal(layout, room, tileIdx, true) != null) {
+        if (player == null || room < 0 || !canPath(layout)) {
+            return;
+        }
+        tileIdx = layout.aimTile(room, tileIdx);
+        if (overrideGoal(layout, room, tileIdx, true) != null) {
             return;
         }
         BlockPos goal = TeleportUtils.etherwarpableInTile(DungeonLayout.cellCenter(tileIdx), player.position());
@@ -379,6 +383,7 @@ public final class AutoClearUtils {
         }
         Minecraft client = Minecraft.getInstance();
         String name = layout.name(room);
+        tileIdx = layout.aimTile(room, tileIdx);
         BlockPos goal = overrideGoal(layout, room, tileIdx, false);
         boolean wholeTile = false;
         if (goal == null && client.player != null) {

@@ -97,6 +97,10 @@ rendering); the mod menu is [LESSONS-MENU.md](LESSONS-MENU.md).
   draws: unrevealed groups count as unseen, names only from `identityRevealed`, a gap beside an unseen tile from the map
   item byte, and no "every blank slot is a room" fill (it turned the whole floor into "?" before the map item was read).
   Test text floors: check `'x'` before the `a-z` room letters, or the empty tile reads as room 23 (a vacuous door).
+- **One scanned tile settles its whole room** (predict-shape-1228). Its core names the piece, 16 blocks round it the turn
+  (`livemap/RoomPieces`, table from `tools/room-piece-points.py`; run that again after a room is re-captured). All 142 tiles
+  of the 47 larger rooms settle alone. `LiveMapFeature.addKnownShapes` puts the unscanned tiles in the room group, so every
+  footprint reader has them; whatever aims at blocks takes `DungeonLayout.scannedTiles`/`aimTile`, as theirs are not loaded.
 - **Which painter drew it?** With Funny Map on, the Dungeon Map is `MapPainter` plus `MapInference`, and
   `PredictedRoomsPainter` (Predictive Rooms, Special Room Guess) draws nothing (`PredictedRoomsPainter.shown()`). His 11-05 F7
   shot (five gray "?" tiles on the top row, a darker Pipes tile) was MapInference's full-floor rule and its darkened shape

@@ -3,12 +3,14 @@ package com.killer560.hub.autosecret;
 import com.killer560.hub.autoclear.ClearHooks;
 import com.killer560.hub.autoclear.DefendMelee;
 import com.killer560.hub.autopuzzles.AutoWater;
+import com.killer560.hub.autoroutes.MissedSecrets;
 import com.killer560.hub.autoroutes.RouteExecutor;
 import com.killer560.hub.autosell.AutoSellConfig;
 import com.killer560.hub.autosell.AutoSellFeature;
 import com.killer560.hub.autosell.SellSpace;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
@@ -35,12 +37,13 @@ import org.slf4j.Logger;
 
 /**
  * Sell When Nearly Full (cheat build, the Dungeons Autopilot card, off by default): with Free Slots Left or fewer slots open
- * and something of the sell list on him, the next step waits while {@code /trades} is opened, Auto Sell sells his list in it
+ * (or no more than the next room's item secrets need) and something of the sell list on him, the next step waits while {@code /trades} is opened, Auto Sell sells his list in it
  * (his lists and pace, with its own switch off too) and it is closed again.
  * <p>
  * Asked by every decision between two steps ({@link AutoSecretFeature}) and while Dungeons Autopilot waits for the run to
- * start, so never in a route, a puzzle, a trip or the boss; not once the full clear is finished; and not while the Blood Rush owes the Blood door, in the air,
- * under a screen of his or with a mob near that sees him: the next decision asks again. {@code /trades} opens in a dungeon
+ * start, so never in a route, a moving puzzle, a trip or the boss; also in the Quiz's countdown, from {@link #WAIT_SLOTS}
+ * free slots. Not once the full clear is finished; and not while the Blood Rush owes the Blood door, in the air or under a
+ * screen of his. A mob near that sees him puts it off only while he still has room: the next decision asks again. {@code /trades} opens in a dungeon
  * but sells only with the Cookie Buff. No menu is tried once more at a later step; after that, or a menu that sold nothing,
  * one chat line and no more this run.
  * <p>
@@ -72,6 +75,9 @@ public final class SellWhenFull {
     private static final long SAME_DUNGEON_MS = 300_000;
     /** A mob this near that sees him is a fight. */
     private static final double MOB_RANGE = 16;
+    /** A wait this long holds a whole sale, so one costs nothing there: it sells already at {@link #WAIT_SLOTS} free. */
+    private static final int WAIT_TICKS = 140;
+    private static final int WAIT_SLOTS = 10;
 
     private static State state = State.IDLE;
     private static int ticks;
@@ -95,6 +101,9 @@ public final class SellWhenFull {
     private static long retryAt;
     private static int free;
     private static int listed;
+    /** Free slots the next room's item secrets need. */
+    private static int need;
+    private static String nextRoomForTest;
     /** The run start sale of this world was asked for, on which server and when, and since when the walk waits for it. */
     private static boolean startDone;
     private static String startServer;
@@ -121,8 +130,23 @@ public final class SellWhenFull {
     static boolean holdsStep(Minecraft client, boolean taken) {
         LocalPlayer p = client.player;
         // Sells at any score until the full clear is finished (his call, 12-27), then no new sale.
-        return holding() || p != null && due(p) && !AutoSecretFeature.fullClearDone()
-                && (taken && free > 0 || begin(client, p, false));
+        return holding() || p != null && due(p, 0) && !AutoSecretFeature.fullClearDone()
+                && (taken && free > 0 || begin(client, p, false, false));
+    }
+
+    /** A wait with {@code left} ticks of nothing to do (the Quiz's countdown). @return true when a sale began in it. */
+    public static boolean holdsWait(Minecraft client, long left) {
+        LocalPlayer p = client.player;
+        return state == State.IDLE && left >= WAIT_TICKS + PingTracker.automationMs() / 50 && p != null && due(p, WAIT_SLOTS)
+                && !AutoSecretFeature.fullClearDone() && still(client, p) && begin(client, p, false, true) && holding();
+    }
+
+    /** Item secrets still to get in {@code room}, its Redstone Key too: what picking them up takes in slots. */
+    public static int itemsIn(String room) {
+        var entry = RoomDatabase.lookupByName(room);
+        boolean key = entry != null && entry.secretCoords != null && entry.secretCoords.redstoneKey != null
+                && !entry.secretCoords.redstoneKey.isEmpty();
+        return (key ? 1 : 0) + (int) MissedSecrets.left(room).stream().filter(s -> s.kind() == MissedSecrets.Kind.ITEM).count();
     }
 
     /** Dungeons Autopilot's END tick while it waits for the run to start: the same sale, at no cost to the run. */
@@ -130,8 +154,8 @@ public final class SellWhenFull {
         LocalPlayer p = client.player;
         long now = ClearExecutor.clientTick();
         if (state == State.IDLE && p != null && !GreenRoomStart.lastSecond(client) && !noTimeLeft(client)
-                && (now % 5 == 0 && startDue(p) || now % 10 == 0 && due(p)) && still(client, p)) {
-            begin(client, p, true);
+                && (now % 5 == 0 && startDue(p) || now % 10 == 0 && due(p, 0)) && still(client, p)) {
+            begin(client, p, true, false);
         }
     }
 
@@ -187,6 +211,7 @@ public final class SellWhenFull {
                 || server != null && server.equals(startServer) && System.currentTimeMillis() - startAt < SAME_DUNGEON_MS) {
             return false;
         }
+        need = 0;
         free = SellSpace.free(p);
         listed = SellSpace.listed(p);
         return listed > 0;
@@ -205,13 +230,19 @@ public final class SellWhenFull {
         }
     }
 
-    private static boolean due(LocalPlayer p) {
+    private static boolean due(LocalPlayer p, int atLeast) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         if (!cfg.isSellWhenFull() || !Modules.installed("autosell")) {
             return false;
         }
         newWorld(p);
-        if (off || ClearExecutor.clientTick() < retryAt || (free = SellSpace.free(p)) > cfg.getSellFreeSlots()) {
+        if (off || ClearExecutor.clientTick() < retryAt) {
+            return false;
+        }
+        var next = Autopilot.nextInTour();
+        String room = nextRoomForTest != null ? nextRoomForTest : next == null ? null : next.room();
+        need = room == null ? 0 : itemsIn(room);
+        if ((free = SellSpace.free(p)) > Math.max(Math.max(cfg.getSellFreeSlots(), need), atLeast)) {
             return false;
         }
         listed = SellSpace.listed(p);
@@ -220,18 +251,21 @@ public final class SellWhenFull {
     }
 
     /** @return true when the step waits: a sale began, or a screen of his holds everything anyway. */
-    private static boolean begin(Minecraft client, LocalPlayer p, boolean beforeRun) {
+    private static boolean begin(Minecraft client, LocalPlayer p, boolean beforeRun, boolean inWait) {
         if (ModScreens.blocksRoute(client)) {
             return true;
         }
         // chestLeft: that decision is made in the middle of Water Board (AutoSecretFeature.leaveForChest).
-        if (ModScreens.blocksAutomation(client) || Activities.isRunning("autoroutes") || Activities.isRunning("autopuzzles")
-                || AutoSecretFeature.gapAway() || AutoWater.chestLeft() != null || QuizPlan.running()
-                || !beforeRun && AutoSecretFeature.rushFirst(DungeonLayout.capture()) || DefendMelee.mobNear(p, MOB_RANGE)) {
+        // In the Quiz's countdown its auto only waits, and waits out the menu too.
+        if (ModScreens.blocksAutomation(client) || Activities.isRunning("autoroutes")
+                || !inWait && (Activities.isRunning("autopuzzles") || QuizPlan.running())
+                || AutoSecretFeature.gapAway() || AutoWater.chestLeft() != null
+                || !beforeRun && !inWait && AutoSecretFeature.rushFirst(DungeonLayout.capture())
+                || (inWait || free > Math.max(1, need)) && DefendMelee.mobNear(p, MOB_RANGE)) {
             return false;
         }
         LOGGER.info("[SellWhenFull] {} free slot(s), {} stack(s) on the sell list: selling before the {}", free, listed,
-                beforeRun ? "run" : "next step");
+                beforeRun ? "run" : inWait ? "wait is over" : "next step");
         armed = beforeRun;
         cut = false;
         begunAt = ClearExecutor.clientTick();
@@ -439,7 +473,12 @@ public final class SellWhenFull {
         }
         free = SellSpace.free(client.player);
         listed = SellSpace.listed(client.player);
-        return begin(client, client.player, false) && holding();
+        return begin(client, client.player, false, false) && holding();
+    }
+
+    /** Testkit: the next room planned (null: the Autopilot's own). */
+    public static void nextRoomForTest(String room) {
+        nextRoomForTest = room;
     }
 
     public static int asked() {

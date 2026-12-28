@@ -32,6 +32,7 @@
       "pathfinding/IslandDetector",
       "livemap/LiveMapFeature",
       "livemap/DungeonLayout",
+      "livemap/RoomPieces",
       "livemap/DungeonMapScanner",
       "livemap/PartyMapIntel",
       "secrets/DummyLevers",
@@ -65,7 +66,9 @@
   },
   "assets": [
     "assets/killer560smod/puzzles/**",
-    "assets/killer560smod/bloodrush/**"
+    "assets/killer560smod/bloodrush/**",
+    "assets/killer560smod/livemap/**",
+    "assets/killer560smod/autopilot/door-table.json"
   ],
   "strict": true,
   "requires": [

@@ -677,6 +677,11 @@ public final class AutoSecretFeature {
         if (iceFillYieldsToQuiz(false)) {
             return;
         }
+        // Ahead of the puzzle hold: Auto Quiz is at work all through its countdown.
+        if (phase == Phase.QUIZ && com.killer560.hub.puzzlesolvers.QuizState.awaitingAnswer() && SellWhenFull
+                .holdsWait(client, com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable())) {
+            return;
+        }
         if (holdForPuzzle() || holdForMimic()) {
             return;
         }
@@ -1278,9 +1283,14 @@ public final class AutoSecretFeature {
             }
             // Before it appears, only for as long as an item takes to appear: one that never does (taken by a teammate,
             // or a database position the room does not have) is not waited for past that.
-            boolean lying = client.level != null && !client.level.getEntitiesOfClass(
-                    net.minecraft.world.entity.item.ItemEntity.class,
-                    new net.minecraft.world.phys.AABB(centre, centre).inflate(2.5)).isEmpty();
+            List<net.minecraft.world.entity.item.ItemEntity> there = client.level == null ? List.of()
+                    : client.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(centre, centre).inflate(2.5));
+            boolean lying = !there.isEmpty();
+            // A full inventory: what lies in reach stays there until something is sold.
+            if (lying && there.stream().allMatch(e -> com.killer560.hub.util.PickupRoom.cannotTake(client.player, e, waited))) {
+                continue;
+            }
             if (lying || waited < ITEM_APPEAR_TICKS) {
                 return "the item at " + at.toShortString() + (lying ? "" : " (not there yet)");
             }
@@ -5064,6 +5074,14 @@ public final class AutoSecretFeature {
                 || !item && com.killer560.hub.cheatutils.SecretAuraFeature.isDone(go.spot());
         if (!taken) {
             net.minecraft.world.entity.item.ItemEntity lying = item ? SecretFetch.itemOf(mc.level, go.spot()) : null;
+            if (noRoomFor(mc, lying)) {
+                SecretFetch.noRoom(go.secret());
+                LOGGER.info("[MissedSecrets] {}: {} left - the inventory is full", target, go.secret().name());
+                if (!fetchNext(mc, target)) {
+                    stepOver();
+                }
+                return;
+            }
             // Seen only now, or fallen or pushed out of pickup range: on to where it lies.
             boolean moved = lying != null && phaseTicks >= 3
                     && (!go.seen() || mc.player.position().distanceTo(lying.position()) > 1.3);
@@ -5078,6 +5096,15 @@ public final class AutoSecretFeature {
         if (!fetchNext(mc, target)) {
             stepOver();
         }
+    }
+
+    /**
+     * A lying item his full inventory will not take: Sell When Nearly Full sells here and now when it can, else it is not
+     * waited for. @return true: give it up.
+     */
+    private static boolean noRoomFor(Minecraft mc, net.minecraft.world.entity.item.ItemEntity lying) {
+        return lying != null && com.killer560.hub.util.PickupRoom.cannotTake(mc.player, lying, phaseTicks)
+                && !SellWhenFull.holdsStep(mc, false);
     }
 
     private static void noteFetched() {
@@ -5211,7 +5238,7 @@ public final class AutoSecretFeature {
         }
         boolean taken = fetchSpot == null || mc.level == null || leftAt(mc, fetchSpot,
                 com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets().contains(fetchSpot)) == null;
-        if (!taken && phaseTicks <= FETCH_WAIT_TICKS) {
+        if (!taken && phaseTicks <= FETCH_WAIT_TICKS && !noRoomFor(mc, SecretFetch.itemOf(mc.level, fetchSpot))) {
             return;
         }
         LOGGER.info("[AutoSecret] sweep: {} in {} {} after {} tick(s)", fetchSpot == null ? "nothing seen"

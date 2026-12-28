@@ -1,0 +1,40 @@
+package com.killer560.hub.util;
+
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+
+/** Whether what lies on the floor can still go into his inventory. */
+public final class PickupRoom {
+
+    /** The SkyBlock Menu's slot (the map's in a run): nothing picked up goes there. */
+    private static final int MENU_SLOT = 8;
+    /** Ticks an item lies in pickup reach before a full inventory is taken as the reason: a sack item goes in at once. */
+    private static final int TAKE_TICKS = 10;
+
+    private PickupRoom() {
+    }
+
+    /** Empty main and hotbar slots a picked up item can go in. */
+    public static int free(Player player) {
+        int n = player.getInventory().getItem(MENU_SLOT).isEmpty() ? -1 : 0;
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
+            if (player.getInventory().getItem(i).isEmpty()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Vanilla's pickup box round his body (the server takes an item it touches), a quarter block wider to be safe. */
+    public static AABB reach(Player player) {
+        return player.getBoundingBox().inflate(1.25, 0.75, 1.25);
+    }
+
+    /** {@code e} has lain in his reach for {@code waited} ticks and has nowhere to go on him: it will not be picked up. */
+    public static boolean cannotTake(Player player, ItemEntity e, long waited) {
+        return waited >= TAKE_TICKS && free(player) <= 0 && player.getInventory().getSlotWithRemainingSpace(e.getItem()) < 0
+                && e.getBoundingBox().intersects(reach(player));
+    }
+}

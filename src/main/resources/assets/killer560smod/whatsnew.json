@@ -28,7 +28,9 @@
      "Auto Clear and Dungeons Autopilot no longer make a trip for a Wither Key lying out of pickup range while the next room needs no wither door; it is fetched once a door is the next step. Blood Rush still fetches it at once.",
      "Dungeons Autopilot: a crypt counts in its plan as soon as its death is heard, so it no longer opens another tomb for a point it already has while the tab list catches up, and Auto Clear no longer warps into a trap room for a tomb beside the room it is clearing",
      "Mana comes back faster while automation or an auto puzzle runs: the server is told to hold your best Intelligence sword early enough to count, whatever item is in your hand",
-     "Auto Clear and Pick Up Missed Secrets walk only when no warp gets them there; a trip that fails from inside a post walks out and warps on; the far Bridges chest is fetched last; Walk When Faster is now Walk When Stuck"
+     "Auto Clear and Pick Up Missed Secrets walk only when no warp gets them there; a trip that fails from inside a post walks out and warps on; the far Bridges chest is fetched last; Walk When Faster is now Walk When Stuck",
+     "Dungeon map: a room of several tiles is drawn whole, the right way round, as soon as one of its tiles is scanned",
+     "Sell When Nearly Full sells before the inventory is full: also when the next room's item secrets would not fit and in the Quiz countdown, a mob nearby no longer puts it off once there is no room, and it clicks at Auto Sell's Min wait. Routes and Pick Up Missed Secrets no longer wait for an item a full inventory cannot take."
     ]
    }
   ]

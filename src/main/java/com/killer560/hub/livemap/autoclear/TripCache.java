@@ -689,7 +689,7 @@ public final class TripCache {
         long t0 = System.nanoTime();
         for (int room = 0; room < n && fresh < NEW_ROOMS_PER_TICK && refreshed < ROOMS_PER_TICK
                 && (fresh + refreshed == 0 || System.nanoTime() - t0 < ROOMS_BUDGET_NANOS); room++) {
-            int[] tiles = layout.tiles(room);
+            int[] tiles = layout.scannedTiles(room);
             if (tiles == null || tiles.length == 0) {
                 continue;
             }
@@ -776,7 +776,7 @@ public final class TripCache {
         int bloodRoom = -1;
         Map<Integer, Integer> roomOfMain = new HashMap<>();
         for (int room = 0; room < n; room++) {
-            int[] tiles = layout.tiles(room);
+            int[] tiles = layout.scannedTiles(room);
             if (tiles == null || tiles.length == 0) {
                 continue;
             }

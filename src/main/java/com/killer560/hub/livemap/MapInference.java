@@ -439,7 +439,7 @@ public final class MapInference {
             for (int c = 0; c < cols; c++) {
                 int idx = slot(c, r);
                 int gid = LiveMapFeature.groupIdAt(idx);
-                tile[idx] = gid >= 0 && gid < shown.length && shown[gid] ? gid
+                tile[idx] = gid >= 0 && gid < shown.length && shown[gid] && !(hide && LiveMapFeature.isShapeOnly(idx)) ? gid
                         : !hide && LiveMapFeature.seenEmpty(idx) ? EMPTY : UNSEEN;
             }
         }

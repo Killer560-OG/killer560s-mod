@@ -130,6 +130,11 @@ final class SecretFetch {
         }
     }
 
+    /** His inventory is full and nothing can be sold: not tried again this run, and not counted as a dear one. */
+    static void noRoom(MissedSecrets.Secret s) {
+        MISSES.put(s.key(), MAX_MISSES);
+    }
+
     /** That warp landed short: not to that block again, another stand (the dig's) is still tried. */
     static void noWarp(Go go) {
         NO_WARP.add(go.secret().key() + go.stand());

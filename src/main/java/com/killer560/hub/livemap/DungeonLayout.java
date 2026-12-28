@@ -30,6 +30,8 @@ public final class DungeonLayout {
     private final RoomEntry[] entries;
     private final int[][] clayRotation;
     private final int[][] tiles;
+    /** {@link #tiles} without those nothing was scanned on yet: the only ones a warp may be aimed at. */
+    private final int[][] scannedTiles;
     private final float[] labelGX;
     private final float[] labelGZ;
     private final int currentRoom;
@@ -39,6 +41,7 @@ public final class DungeonLayout {
         entries = new RoomEntry[roomCount];
         clayRotation = new int[roomCount][];
         tiles = new int[roomCount][];
+        scannedTiles = new int[roomCount][];
         labelGX = new float[roomCount];
         labelGZ = new float[roomCount];
         java.util.Arrays.fill(roomOf, -1);
@@ -53,6 +56,7 @@ public final class DungeonLayout {
         entries = base.entries;
         clayRotation = base.clayRotation;
         tiles = base.tiles;
+        scannedTiles = base.scannedTiles;
         labelGX = base.labelGX;
         labelGZ = base.labelGZ;
         this.currentRoom = currentRoom;
@@ -260,6 +264,7 @@ public final class DungeonLayout {
             layout.entries[gid] = group.entry;
             layout.clayRotation[gid] = LiveMapFeature.clayAndRotation(group);
             layout.tiles[gid] = group.tiles.clone();
+            layout.scannedTiles[gid] = java.util.Arrays.stream(group.tiles).filter(t -> !LiveMapFeature.isShapeOnly(t)).toArray();
             layout.labelGX[gid] = group.labelGX;
             layout.labelGZ[gid] = group.labelGZ;
             for (int c : group.cells) {
@@ -456,6 +461,26 @@ public final class DungeonLayout {
 
     public int[] tiles(int room) {
         return tiles[room];
+    }
+
+    /** The room's tiles that were seen, not only known from its shape: what lies on the others is not loaded yet. */
+    public int[] scannedTiles(int room) {
+        return scannedTiles[room];
+    }
+
+    /** {@code tile}, or the scanned tile of the room nearest to it when nothing was scanned there. */
+    public int aimTile(int room, int tile) {
+        int best = tile;
+        int bestD = Integer.MAX_VALUE;
+        for (int t : scannedTiles[room]) {
+            int dx = t % GRID - tile % GRID;
+            int dz = t / GRID - tile / GRID;
+            if (dx * dx + dz * dz < bestD) {
+                bestD = dx * dx + dz * dz;
+                best = t;
+            }
+        }
+        return best;
     }
 
     public float labelGX(int room) {

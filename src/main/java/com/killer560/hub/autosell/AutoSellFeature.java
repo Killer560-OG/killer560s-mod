@@ -311,7 +311,8 @@ public final class AutoSellFeature {
         visit.clicked(next, stateBefore, tickNo);
         clicksSent++;
         attempted++;
-        waitTicks = randomTicks(cfg);
+        // A visit another feature ordered holds up its run: his fastest pace, never the random slower ticks.
+        waitTicks = sessionScreen == ordered ? cfg.getMinTicks() : randomTicks(cfg);
     }
 
     /** Every shop has its sell hopper (or the last sold item, for buyback) in the bottom center. Hypixel's Close barrier there

@@ -1,15 +1,7 @@
 package com.killer560.hub.livemap;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.roomdatabase.RoomEntry;
-import com.killer560.hub.util.ModLog;
 
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,18 +24,11 @@ public final class DoorPredictor {
     static final int NOTHING = 2;
 
     private static final int G = DungeonLayout.GRID;
-    private static final int[] ROTATIONS = {0, 90, 180, 270};
     /** Rooms with one door only. */
     private static final Set<String> ONE_DOOR = Set.of("CHAMPION", "PUZZLE", "TRAP", "BLOOD", "ENTRANCE");
 
-    /** A room as recorded, seen from its clay corner: tile centers, door cells, and the tiles each core was read on. */
-    private record Shape(int[][] tiles, int[][] doors, Map<Integer, Set<Integer>> cores) {
-    }
-
     private record Edge(int gap, int a, int b) {
     }
-
-    private static Map<String, Shape> table;
 
     private DoorPredictor() {
     }
@@ -64,6 +49,9 @@ public final class DoorPredictor {
                 types[i] = e.type;
                 cores[i] = LiveMapFeature.scannedCore(i);
                 clay[i] = layout.clayRotation(layout.roomOfCell(i));
+                if (clay[i] == null) {
+                    clay[i] = LiveMapFeature.pieceClay(i);
+                }
             }
         }
         int[] size = LiveMapFeature.currentFloorRooms();
@@ -108,30 +96,15 @@ public final class DoorPredictor {
             String name = e.getKey();
             List<Integer> tiles = e.getValue();
             String type = types[tiles.get(0)];
-            Shape shape = table().get(name);
-            if (shape == null || "FAIRY".equals(type) || tiles.size() > shape.tiles.length) {
-                continue;
-            }
-            Set<Integer> foot = null;
-            Set<Integer> doors = new HashSet<>();
-            boolean one = true;
-            for (int rot : ROTATIONS) {
-                for (int[] piece : shape.tiles) {
-                    int[] d = turn(rot, piece);
-                    int cx = world(tiles.get(0) % G) - d[0];
-                    int cz = world(tiles.get(0) / G) - d[1];
-                    Set<Integer> at = place(name, shape, rot, cx, cz, tiles, names, cores, clay, w, h);
-                    if (at == null) {
-                        continue;
-                    }
-                    one &= foot == null || foot.equals(at);
-                    foot = at;
-                    for (int[] p : shape.doors) {
-                        doors.add(cell(rot, cx, cz, p));
+            List<RoomPieces.Fit> fits = "FAIRY".equals(type) ? List.of() : RoomPieces.fits(name, tiles, names, cores, clay, w, h);
+            Set<Integer> foot = RoomPieces.footprint(fits);
+            if (foot != null) {
+                Set<Integer> doors = new HashSet<>();
+                for (RoomPieces.Fit f : fits) {
+                    for (int[] p : RoomPieces.table().get(name).doors()) {
+                        doors.add(RoomPieces.cell(f.rot(), f.cx(), f.cz(), p));
                     }
                 }
-            }
-            if (foot != null && one) {
                 doorsOf.put(name, doors);
                 typeOf.put(name, type);
                 for (int t : foot) {
@@ -201,29 +174,6 @@ public final class DoorPredictor {
         return out;
     }
 
-    /** The tiles the room covers placed this way, or null when it cannot lie so. */
-    private static Set<Integer> place(String name, Shape shape, int rot, int cx, int cz, List<Integer> tiles, String[] names,
-                                      int[] cores, int[][] clay, int w, int h) {
-        Map<Integer, Integer> piece = new HashMap<>();
-        for (int i = 0; i < shape.tiles.length; i++) {
-            int c = cell(rot, cx, cz, shape.tiles[i]);
-            if (c < 0 || (c % G) % 2 != 0 || (c / G) % 2 != 0 || c % G >= 2 * w || c / G >= 2 * h
-                    || names[c] != null && !names[c].equals(name)) {
-                return null;
-            }
-            piece.put(c, i);
-        }
-        for (int t : tiles) {
-            Integer i = piece.get(t);
-            Set<Integer> may = shape.cores.get(cores[t]);
-            if (i == null || may != null && !may.contains(i)
-                    || clay[t] != null && (clay[t][0] != cx || clay[t][1] != cz || clay[t][2] != rot)) {
-                return null;
-            }
-        }
-        return piece.keySet();
-    }
-
     /** A settled room of a one-door type that already has its door. */
     private static boolean full(int node, String[] own, Map<String, String> typeOf, List<Edge> edges, Set<Integer> sure) {
         String type = own[node] == null ? null : typeOf.get(own[node]);
@@ -251,60 +201,5 @@ public final class DoorPredictor {
     /** Whether a part of the floor holds something really there (an unread slot may be no room at all). */
     private static boolean solid(Set<Integer> part, String[] own, int[] cells) {
         return part.stream().anyMatch(n -> own[n] != null || cells[n] == THERE);
-    }
-
-    private static int world(int g) {
-        return LiveMapFeature.START_X + g * LiveMapFeature.HALF_ROOM;
-    }
-
-    private static int[] turn(int rot, int[] p) {
-        return switch (rot) {
-            case 90 -> new int[]{-p[1], p[0]};
-            case 180 -> new int[]{-p[0], -p[1]};
-            case 270 -> new int[]{p[1], -p[0]};
-            default -> p;
-        };
-    }
-
-    /** The grid cell whose center is the room's point {@code p}, or -1. */
-    private static int cell(int rot, int cx, int cz, int[] p) {
-        int[] d = turn(rot, p);
-        int x = cx + d[0] - LiveMapFeature.START_X;
-        int z = cz + d[1] - LiveMapFeature.START_Z;
-        int s = LiveMapFeature.HALF_ROOM;
-        return x < 0 || z < 0 || x % s != 0 || z % s != 0 || x / s >= G || z / s >= G ? -1 : x / s + z / s * G;
-    }
-
-    private static Map<String, Shape> table() {
-        if (table == null) {
-            Map<String, Shape> read = new HashMap<>();
-            try (InputStream in = DoorPredictor.class.getResourceAsStream("/assets/killer560smod/autopilot/door-table.json")) {
-                JsonObject all = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
-                for (Map.Entry<String, JsonElement> e : all.entrySet()) {
-                    JsonObject o = e.getValue().getAsJsonObject();
-                    Map<Integer, Set<Integer>> cores = new HashMap<>();
-                    for (Map.Entry<String, JsonElement> c : o.getAsJsonObject("cores").entrySet()) {
-                        Set<Integer> at = new HashSet<>();
-                        c.getValue().getAsJsonArray().forEach(i -> at.add(i.getAsInt()));
-                        cores.put(Integer.parseInt(c.getKey()), at);
-                    }
-                    read.put(e.getKey(), new Shape(points(o.getAsJsonArray("tiles")), points(o.getAsJsonArray("doors")), cores));
-                }
-            } catch (Exception e) {
-                read.clear();   // no table: nothing is ever sure
-                ModLog.get("killer560smod-livemap").error("[DoorPredictor] door table not read", e);
-            }
-            table = read;
-        }
-        return table;
-    }
-
-    private static int[][] points(JsonArray a) {
-        int[][] out = new int[a.size()][];
-        for (int i = 0; i < out.length; i++) {
-            JsonArray p = a.get(i).getAsJsonArray();
-            out[i] = new int[]{p.get(0).getAsInt(), p.get(1).getAsInt()};
-        }
-        return out;
     }
 }

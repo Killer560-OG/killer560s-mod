@@ -91,6 +91,13 @@ public final class LiveMapFeature {
     private static final RoomEntry[] roomEntryGrid = new RoomEntry[GRID * GRID];
     /** The core a tile was identified by, 0 when its name came another way (the sim). */
     private static final int[] coreGrid = new int[GRID * GRID];
+    /** {clayX, clayZ, rotation} the tile's own blocks gave ({@link RoomPieces#read}), or null. Used only for which tiles the
+     *  room covers and its doors; the marker's own answer stays the one rotation everything else reads. */
+    private static final int[][] pieceClay = new int[GRID * GRID][];
+    /** Tiles identified but not yet read for {@link #pieceClay}. */
+    private static final java.util.BitSet pieceUnread = new java.util.BitSet();
+    /** Cells in a group only because the room's shape is known ({@link #addKnownShapes}); nothing was scanned there. */
+    private static final boolean[] shapeOnly = new boolean[GRID * GRID];
     /** Rotation/corner, stored on the tile whose corner (or, for bounding-box hits, the group's main tile)
      *  carried the marker; resolved per room by {@link #rotationSourceIdx(RoomGroup)}. */
     private static final int[] rotationGrid = new int[GRID * GRID];
@@ -313,6 +320,10 @@ public final class LiveMapFeature {
         anyArrived = false;
         java.util.Arrays.fill(roomEntryGrid, null);
         java.util.Arrays.fill(coreGrid, 0);
+        java.util.Arrays.fill(pieceClay, null);
+        pieceUnread.clear();
+        java.util.Arrays.fill(shapeOnly, false);
+        loggedShapes.clear();
         java.util.Arrays.fill(rotationGrid, -1);
         java.util.Arrays.fill(loggedNoRotation, false);
         java.util.Arrays.fill(loggedUnmatchedCore, 0);
@@ -655,6 +666,7 @@ public final class LiveMapFeature {
             LOGGER.info("[MapScan] world scan classified:{}", classified);
         }
 
+        readPieces(client);
         ensureGroups();
         long nowMs = System.currentTimeMillis();
         for (RoomGroup group : groups) {
@@ -714,9 +726,36 @@ public final class LiveMapFeature {
         }
         roomEntryGrid[idx] = entry;
         coreGrid[idx] = core;
+        if (RoomDatabase.shapeTileCount(entry.shape) > 1) {
+            pieceUnread.set(idx);
+        }
         groupsDirty = true;
         LOGGER.info("[MapScan] tile {},{} identified:{} {} (core {} at {},{}, type={} shape={})", idx % GRID, idx / GRID, how,
                 entry.name, core, wx, wz, entry.type, entry.shape);
+    }
+
+    /** Reads which way each newly identified tile of a larger room is turned, once a tile. */
+    private static void readPieces(Minecraft client) {
+        if (pieceUnread.isEmpty() || !RoomPieces.ready()) {
+            return;
+        }
+        int dy = com.killer560.hub.secrets.DungeonState.simYOffset();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int idx = pieceUnread.nextSetBit(0); idx >= 0; idx = pieceUnread.nextSetBit(idx + 1)) {
+            int wx = START_X + (idx % GRID) * HALF_ROOM;
+            int wz = START_Z + (idx / GRID) * HALF_ROOM;
+            if (!ChunkCacheManager.isLoadedOrCached(client.level, pos.set(wx, 70, wz))) {
+                continue;
+            }
+            pieceUnread.clear(idx);
+            pieceClay[idx] = RoomPieces.read(roomEntryGrid[idx].name, coreGrid[idx], wx, wz, (x, y, z) ->
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                            client.level.getBlockState(pos.set(x, y + dy, z)).getBlock()).toString());
+            groupsDirty = true;
+            LOGGER.info("[MapScan] tile {},{}: {} {}", idx % GRID, idx / GRID, roomEntryGrid[idx].name, pieceClay[idx] == null
+                    ? "is turned a way its blocks do not say" : "is turned " + pieceClay[idx][2] + " with its corner at "
+                    + pieceClay[idx][0] + "," + pieceClay[idx][1]);
+        }
     }
 
     /** Port of the {@code UniqueRoom.findRotation}: Fairy has no marker (fixed corner, rotation 0);
@@ -862,6 +901,7 @@ public final class LiveMapFeature {
             tileCount[idx] = isTile[idx] ? 1 : 0;
             rootEntry[idx] = isTile[idx] ? roomEntryGrid[idx] : null;
         }
+        addKnownShapes(parent, tileCount, rootEntry, roomish, isTile);
 
         int refused = 0;
         for (int idx = 0; idx < n; idx++) {
@@ -950,8 +990,13 @@ public final class LiveMapFeature {
             if (tileList == null || tileList.isEmpty()) {
                 continue;
             }
+            // Tiles nothing was scanned on come last and are never the main tile: that one is warped to.
+            tileList.sort((a, b) -> Boolean.compare(shapeOnly[a], shapeOnly[b]));
             int main = tileList.get(0);
             for (int t : tileList) {
+                if (shapeOnly[t]) {
+                    break;
+                }
                 int tx = t % GRID;
                 int mx = main % GRID;
                 if (tx < mx || (tx == mx && t / GRID < main / GRID)) {
@@ -968,6 +1013,108 @@ public final class LiveMapFeature {
             }
         }
         logGroupChanges(refused);
+    }
+
+    private static final java.util.Set<String> loggedShapes = new java.util.HashSet<>();
+
+    /**
+     * Gives a room of several tiles the ones not scanned yet, once the scanned ones leave a single set of tiles it can cover
+     * ({@link RoomPieces}). Nothing is added where anything seen speaks against it: an empty slot, a door or a wall inside the
+     * shape, the map joining one of its tiles to another room, or a second room claiming the same tile.
+     */
+    private static void addKnownShapes(int[] parent, int[] tileCount, RoomEntry[] rootEntry, boolean[] roomish,
+                                       boolean[] isTile) {
+        java.util.Arrays.fill(shapeOnly, false);
+        Map<String, List<Integer>> scanned = new HashMap<>();
+        String[] names = new String[GRID * GRID];
+        int[][] clay = new int[GRID * GRID][];
+        for (int idx = 0; idx < names.length; idx++) {
+            RoomEntry e = roomEntryGrid[idx];
+            if (e == null || e.name == null || coreGrid[idx] == 0) {
+                continue;
+            }
+            names[idx] = e.name;
+            clay[idx] = rotationGrid[idx] >= 0 ? new int[]{clayXGrid[idx], clayZGrid[idx], rotationGrid[idx]} : pieceClay[idx];
+            if (RoomDatabase.shapeTileCount(e.shape) > 1) {
+                scanned.computeIfAbsent(e.name, k -> new ArrayList<>()).add(idx);
+            }
+        }
+        scanned.values().removeIf(t -> t.size() >= RoomDatabase.shapeTileCount(roomEntryGrid[t.get(0)].shape));
+        if (scanned.isEmpty() || !RoomPieces.ready()) {
+            return;
+        }
+        int[] size = currentFloorRooms();
+        Map<String, java.util.Set<Integer>> shapes = new HashMap<>();
+        int[] claims = new int[GRID * GRID];
+        scanned.forEach((name, tiles) -> {
+            java.util.Set<Integer> foot = RoomPieces.footprint(RoomPieces.fits(name, tiles, names, coreGrid, clay, size[0], size[1]));
+            if (foot != null && foot.size() == RoomDatabase.shapeTileCount(roomEntryGrid[tiles.get(0)].shape)
+                    && nothingAgainst(foot)) {
+                shapes.put(name, foot);
+                foot.forEach(t -> claims[t]++);
+            }
+        });
+        shapes.forEach((name, foot) -> {
+            if (foot.stream().anyMatch(t -> claims[t] > 1)) {
+                return;
+            }
+            int first = scanned.get(name).get(0);
+            for (int t : foot) {
+                if (!isTile[t]) {
+                    isTile[t] = roomish[t] = shapeOnly[t] = true;
+                    tileCount[t] = 1;
+                }
+            }
+            for (int t : foot) {
+                for (int step : new int[]{1, GRID, GRID + 1}) {
+                    // The gap to the next tile, or a square's center.
+                    if (!foot.contains(t + 2 * step) || step == GRID + 1 && foot.size() != 4) {
+                        continue;
+                    }
+                    if (!roomish[t + step] && grid[t + step] == Tile.UNKNOWN) {
+                        roomish[t + step] = shapeOnly[t + step] = true;
+                    }
+                    union(parent, tileCount, rootEntry, first, t);
+                    union(parent, tileCount, rootEntry, first, t + step);
+                    union(parent, tileCount, rootEntry, first, t + 2 * step);
+                }
+            }
+            if (loggedShapes.add(name)) {
+                LOGGER.info("[MapLayout] {} settled from {} of its {} tiles: it covers{}", name, scanned.get(name).size(),
+                        foot.size(), foot.stream().sorted().map(t -> " " + t % GRID + "," + t / GRID).reduce("", String::concat));
+            }
+        });
+    }
+
+    /** Whether nothing the scan or the dungeon map has shown contradicts one room lying on the tiles {@code foot}. */
+    private static boolean nothingAgainst(java.util.Set<Integer> foot) {
+        for (int t : foot) {
+            if (grid[t] == Tile.UNKNOWN && seenEmpty[t]) {
+                return false;
+            }
+            for (int step : new int[]{1, -1, GRID, -GRID}) {
+                int gx = t % GRID + (step == 1 || step == -1 ? step : 0);
+                int gap = t + step;
+                if (gx < 0 || gx >= GRID || gap < 0 || gap >= GRID * GRID) {
+                    continue;
+                }
+                int kind = DungeonMapScanner.kindAt(gap);
+                if (!foot.contains(gap + step)) {
+                    if (kind == DungeonMapScanner.KIND_SEPARATOR) {
+                        return false;
+                    }
+                } else if ((grid[gap] == Tile.UNKNOWN ? seenEmpty[gap] : grid[gap] != Tile.ROOM)
+                        || kind == DungeonMapScanner.KIND_DOOR || !connectorMayJoin(gap)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether cell {@code idx} is in its room only because the room's shape is known: nothing was scanned there. */
+    static boolean isShapeOnly(int idx) {
+        return shapeOnly[idx];
     }
 
     /** Logging only: a connector's join decision, when it differs from the last one logged for that cell. */
@@ -1623,6 +1770,11 @@ public final class LiveMapFeature {
     /** The room the scan itself named tile {@code idx}, or null; {@link #scannedCore} is what it read there. */
     static RoomEntry scannedEntry(int idx) {
         return roomEntryGrid[idx];
+    }
+
+    /** {clayX, clayZ, rotation} read off tile {@code idx}'s own blocks, or null. */
+    static int[] pieceClay(int idx) {
+        return pieceClay[idx];
     }
 
     static int scannedCore(int idx) {
