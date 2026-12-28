@@ -11,7 +11,6 @@ import com.killer560.hub.util.ConfigJson;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -438,7 +437,7 @@ final class InstaClearStore {
 
     /** Written to a temp file beside it and moved over, so a crash mid-write cannot leave half a file. */
     synchronized void save(Path file) throws java.io.IOException {
-        write(file, GSON.toJson(toJson()));
+        com.killer560.hub.shared.SharedFile.writeAtomically(file, GSON.toJson(toJson()));
     }
 
     /** What a save would write, copied cheaply (an {@code Obs} is not changed once added) so another thread can serialize it. */
@@ -452,19 +451,5 @@ final class InstaClearStore {
             c.rooms.put(room, m);
         });
         return c;
-    }
-
-    private static void write(Path file, String text) throws java.io.IOException {
-        Path parent = file.getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(tmp, text, StandardCharsets.UTF_8);
-        try {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 }

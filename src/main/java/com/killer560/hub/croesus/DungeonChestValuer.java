@@ -372,10 +372,7 @@ public final class DungeonChestValuer {
                 return new PricedItem(name, id, 1, null, false);
             }
         }
-        if (id.startsWith("STARRED_")) {
-            id = id.substring("STARRED_".length());
-        }
-        return priced(name, id, Math.max(1, stack.getCount()));
+        return priced(name, com.killer560.hub.util.ItemNbt.baseId(id), Math.max(1, stack.getCount()));
     }
 
     /** One lore reward line -> priced item. */

@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -253,9 +252,7 @@ public final class SimMapHistory {
             JsonObject root = new JsonObject();
             root.addProperty("migratedPresets", migrated);
             root.add("entries", arr);
-            Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
-            Files.writeString(tmp, root.toString(), StandardCharsets.UTF_8);
-            Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            com.killer560.hub.shared.SharedFile.writeAtomically(FILE, root.toString());
         } catch (Exception e) {
             LOGGER.error("Could not save the sim map history", e);
         }

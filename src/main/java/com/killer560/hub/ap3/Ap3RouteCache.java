@@ -2,14 +2,11 @@ package com.killer560.hub.ap3;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -300,89 +297,80 @@ final class Ap3RouteCache {
             return;
         }
         loaded = true;
-        try {
-            Path f = file();
-            if (!Files.exists(f)) {
-                return;
-            }
-            JsonObject root = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
-            for (JsonArray arr : List.of(root.getAsJsonArray("routes"))) {
-                for (int i = 0; i < arr.size(); i++) {
-                    JsonObject o = arr.get(i).getAsJsonObject();
-                    Entry e = new Entry();
-                    e.signature = o.get("sig").getAsString();
-                    e.startX = o.get("x").getAsDouble();
-                    e.startY = o.get("y").getAsDouble();
-                    e.startZ = o.get("z").getAsDouble();
-                    e.startSpeed = o.get("v").getAsDouble();
-                    e.startVx = o.has("vx") ? o.get("vx").getAsDouble() : 0;
-                    e.startVz = o.has("vz") ? o.get("vz").getAsDouble() : 0;
-                    e.onGround = !o.has("g") || o.get("g").getAsBoolean();
-                    e.sprinting = o.has("sp") && o.get("sp").getAsBoolean();
-                    e.crouching = o.has("cr") && o.get("cr").getAsBoolean();
-                    JsonArray steps = o.getAsJsonArray("steps");
-                    for (int k = 0; k < steps.size(); k++) {
-                        JsonObject st = steps.get(k).getAsJsonObject();
-                        e.steps.add(new Ap3RoutePlanner.Step(
-                                new Ap3DiscretePlanner.Action(st.get("f").getAsInt(), st.get("s").getAsInt(),
-                                        st.get("c").getAsBoolean()),
-                                st.get("yaw").getAsFloat(), st.get("j").getAsBoolean(),
-                                !st.has("sp") || st.get("sp").getAsBoolean()));
-                    }
-                    e.ticks = e.steps.size();
-                    ENTRIES.computeIfAbsent(e.signature,
-                            k -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(e);
+        JsonArray arr = ConfigJson.getArray(ConfigJson.read(file()), "routes");
+        if (arr == null) {
+            return;
+        }
+        for (int i = 0; i < arr.size(); i++) {
+            try {
+                JsonObject o = arr.get(i).getAsJsonObject();
+                Entry e = new Entry();
+                e.signature = o.get("sig").getAsString();
+                e.startX = o.get("x").getAsDouble();
+                e.startY = o.get("y").getAsDouble();
+                e.startZ = o.get("z").getAsDouble();
+                e.startSpeed = o.get("v").getAsDouble();
+                e.startVx = o.has("vx") ? o.get("vx").getAsDouble() : 0;
+                e.startVz = o.has("vz") ? o.get("vz").getAsDouble() : 0;
+                e.onGround = !o.has("g") || o.get("g").getAsBoolean();
+                e.sprinting = o.has("sp") && o.get("sp").getAsBoolean();
+                e.crouching = o.has("cr") && o.get("cr").getAsBoolean();
+                JsonArray steps = o.getAsJsonArray("steps");
+                for (int k = 0; k < steps.size(); k++) {
+                    JsonObject st = steps.get(k).getAsJsonObject();
+                    e.steps.add(new Ap3RoutePlanner.Step(
+                            new Ap3DiscretePlanner.Action(st.get("f").getAsInt(), st.get("s").getAsInt(),
+                                    st.get("c").getAsBoolean()),
+                            st.get("yaw").getAsFloat(), st.get("j").getAsBoolean(),
+                            !st.has("sp") || st.get("sp").getAsBoolean()));
                 }
+                e.ticks = e.steps.size();
+                ENTRIES.computeIfAbsent(e.signature,
+                        k -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(e);
+            } catch (RuntimeException bad) {
+                LOGGER.warn("[AP3 route] saved plan {} of {} cannot be used: {}", i + 1, arr.size(), bad.toString());
             }
-        } catch (Throwable t) {
-            LOGGER.warn("[AP3 route] could not read the saved routes", t);
         }
     }
 
     private static synchronized void save() {
-        try {
-            // Oldest out first if it has grown past the limit; a stale plan is only ever a slower first run.
-            while (ENTRIES.size() > MAX_ENTRIES) {
-                ENTRIES.remove(ENTRIES.keySet().iterator().next());
-            }
-            JsonObject root = new JsonObject();
-            JsonArray arr = new JsonArray();
-            List<Entry> flat = new ArrayList<>();
-            for (List<Entry> l : ENTRIES.values()) {
-                flat.addAll(l);
-            }
-            for (Entry e : flat) {
-                JsonObject o = new JsonObject();
-                o.addProperty("sig", e.signature);
-                o.addProperty("x", e.startX);
-                o.addProperty("y", e.startY);
-                o.addProperty("z", e.startZ);
-                o.addProperty("v", e.startSpeed);
-                o.addProperty("vx", e.startVx);
-                o.addProperty("vz", e.startVz);
-                o.addProperty("g", e.onGround);
-                o.addProperty("sp", e.sprinting);
-                o.addProperty("cr", e.crouching);
-                JsonArray steps = new JsonArray();
-                for (Ap3RoutePlanner.Step st : e.steps) {
-                    JsonObject s = new JsonObject();
-                    s.addProperty("f", st.keys().fw());
-                    s.addProperty("s", st.keys().st());
-                    s.addProperty("c", st.keys().sneak());
-                    s.addProperty("yaw", st.yaw());
-                    s.addProperty("j", st.jump());
-                    s.addProperty("sp", st.sprint());
-                    steps.add(s);
-                }
-                o.add("steps", steps);
-                arr.add(o);
-            }
-            root.add("routes", arr);
-            Path f = file();
-            Files.createDirectories(f.getParent());
-            Files.writeString(f, root.toString(), StandardCharsets.UTF_8);
-        } catch (IOException | RuntimeException t) {
-            LOGGER.warn("[AP3 route] could not save the routes", t);
+        // Oldest out first if it has grown past the limit; a stale plan is only ever a slower first run.
+        while (ENTRIES.size() > MAX_ENTRIES) {
+            ENTRIES.remove(ENTRIES.keySet().iterator().next());
         }
+        JsonObject root = new JsonObject();
+        JsonArray arr = new JsonArray();
+        List<Entry> flat = new ArrayList<>();
+        for (List<Entry> l : ENTRIES.values()) {
+            flat.addAll(l);
+        }
+        for (Entry e : flat) {
+            JsonObject o = new JsonObject();
+            o.addProperty("sig", e.signature);
+            o.addProperty("x", e.startX);
+            o.addProperty("y", e.startY);
+            o.addProperty("z", e.startZ);
+            o.addProperty("v", e.startSpeed);
+            o.addProperty("vx", e.startVx);
+            o.addProperty("vz", e.startVz);
+            o.addProperty("g", e.onGround);
+            o.addProperty("sp", e.sprinting);
+            o.addProperty("cr", e.crouching);
+            JsonArray steps = new JsonArray();
+            for (Ap3RoutePlanner.Step st : e.steps) {
+                JsonObject s = new JsonObject();
+                s.addProperty("f", st.keys().fw());
+                s.addProperty("s", st.keys().st());
+                s.addProperty("c", st.keys().sneak());
+                s.addProperty("yaw", st.yaw());
+                s.addProperty("j", st.jump());
+                s.addProperty("sp", st.sprint());
+                steps.add(s);
+            }
+            o.add("steps", steps);
+            arr.add(o);
+        }
+        root.add("routes", arr);
+        ConfigJson.write(file(), root.toString());
     }
 }

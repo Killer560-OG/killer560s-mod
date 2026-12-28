@@ -5,12 +5,9 @@ import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -54,21 +51,17 @@ public final class IslandChestCache {
 
     public static void load() {
         IslandChestCache cache = new IslandChestCache();
-        if (Files.exists(CACHE_PATH)) {
-            try {
-                JsonObject root = JsonParser.parseString(Files.readString(CACHE_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                for (String key : root.keySet()) {
-                    JsonObject obj = ConfigJson.getObject(root, key);
-                    String blob = ConfigJson.getString(obj, "b", null);
-                    int x = ConfigJson.getInt(obj, "x", NO_COORD);
-                    int y = ConfigJson.getInt(obj, "y", NO_COORD);
-                    int z = ConfigJson.getInt(obj, "z", NO_COORD);
-                    if (blob == null || x == NO_COORD || y == NO_COORD || z == NO_COORD) continue;
-                    cache.chests.put(key, new ChestEntry(key, ConfigJson.getString(obj, "w", ""), new BlockPos(x, y, z),
-                            ConfigJson.getString(obj, "l", "Chest"), ConfigJson.getLong(obj, "t", -1L), blob));
-                }
-            } catch (Exception ignored) {
-                // not JSON: start empty
+        JsonObject root = ConfigJson.read(CACHE_PATH);
+        if (root != null) {
+            for (String key : root.keySet()) {
+                JsonObject obj = ConfigJson.getObject(root, key);
+                String blob = ConfigJson.getString(obj, "b", null);
+                int x = ConfigJson.getInt(obj, "x", NO_COORD);
+                int y = ConfigJson.getInt(obj, "y", NO_COORD);
+                int z = ConfigJson.getInt(obj, "z", NO_COORD);
+                if (blob == null || x == NO_COORD || y == NO_COORD || z == NO_COORD) continue;
+                cache.chests.put(key, new ChestEntry(key, ConfigJson.getString(obj, "w", ""), new BlockPos(x, y, z),
+                        ConfigJson.getString(obj, "l", "Chest"), ConfigJson.getLong(obj, "t", -1L), blob));
             }
         }
         instance = cache;

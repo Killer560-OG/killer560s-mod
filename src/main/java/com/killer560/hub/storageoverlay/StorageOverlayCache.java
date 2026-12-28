@@ -5,15 +5,12 @@ import com.killer560.hub.util.ConfigJson;
 
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -62,31 +59,27 @@ public final class StorageOverlayCache {
 
     public static void load() {
         StorageOverlayCache cache = new StorageOverlayCache();
-        if (Files.exists(CACHE_PATH)) {
-            try {
-                String json = Files.readString(CACHE_PATH, StandardCharsets.UTF_8);
-                JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                // Only storage pages are kept: a page of another kind an older version saved is dropped from the file.
-                boolean dropped = false;
-                for (String key : obj.keySet()) {
-                    if (key.equals(KNOWN_ONLY_KEY) && obj.get(key).isJsonArray()) {
-                        for (var el : obj.getAsJsonArray(key)) {
-                            if (el.isJsonPrimitive() && StoragePages.isStoragePage(el.getAsString())) {
-                                cache.knownOnly.add(el.getAsString());
-                            } else {
-                                dropped = true;
-                            }
+        JsonObject obj = ConfigJson.read(CACHE_PATH);
+        if (obj != null) {
+            // Only storage pages are kept: a page of another kind an older version saved is dropped from the file.
+            boolean dropped = false;
+            for (String key : obj.keySet()) {
+                if (key.equals(KNOWN_ONLY_KEY) && obj.get(key).isJsonArray()) {
+                    for (var el : obj.getAsJsonArray(key)) {
+                        if (el.isJsonPrimitive() && StoragePages.isStoragePage(el.getAsString())) {
+                            cache.knownOnly.add(el.getAsString());
+                        } else {
+                            dropped = true;
                         }
-                    } else if (StoragePages.isStoragePage(key) && obj.get(key).isJsonPrimitive()) {
-                        cache.encoded.put(key, obj.get(key).getAsString());
-                    } else {
-                        dropped = true;
                     }
+                } else if (StoragePages.isStoragePage(key) && obj.get(key).isJsonPrimitive()) {
+                    cache.encoded.put(key, obj.get(key).getAsString());
+                } else {
+                    dropped = true;
                 }
-                if (dropped) {
-                    cache.save();
-                }
-            } catch (Exception ignored) {
+            }
+            if (dropped) {
+                cache.save();
             }
         }
         instance = cache;

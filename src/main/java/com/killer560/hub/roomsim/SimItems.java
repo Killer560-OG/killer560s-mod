@@ -1,6 +1,7 @@
 package com.killer560.hub.roomsim;
 
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -641,12 +642,12 @@ public final class SimItems {
     }
 
     /**
-     * Builds a sim item from its Skyblock id, or an empty stack when the id is not one of ours (public for
-     * {@link SimLoadout}).
+     * Builds a sim item from its Skyblock id (a fragged item's gives the plain one), or an empty stack when the id is not
+     * one of ours (public for {@link SimLoadout}).
      */
     public static ItemStack build(String skyblockId) {
         for (GiveItem item : GiveItem.values()) {
-            if (item.skyblockId.equals(skyblockId)) return build(item);
+            if (item.skyblockId.equals(ItemNbt.baseId(skyblockId))) return build(item);
         }
         return ItemStack.EMPTY;
     }

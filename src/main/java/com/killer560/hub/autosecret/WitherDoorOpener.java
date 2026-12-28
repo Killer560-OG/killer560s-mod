@@ -5,6 +5,7 @@ import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.BlockHits;
 import com.killer560.hub.util.BodyAim;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -115,11 +116,11 @@ final class WitherDoorOpener {
         return -1;
     }
 
-    /** SkyBlock items whose right click does something of its own (teleports, abilities, menus). */
+    /** SkyBlock items whose right click does something of its own (teleports, abilities, menus), by {@link ItemNbt#baseId}. */
     private static final java.util.Set<String> ACTIVE_ITEMS = java.util.Set.of("ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END",
-            "ETHERWARP_CONDUIT", "HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE", "BAT_WAND", "STARRED_BAT_WAND",
-            "SKYBLOCK_MENU", "INFINITE_SUPERBOOM_TNT", "SUPERBOOM_TNT", "BONZO_STAFF", "STARRED_BONZO_STAFF", "JERRY_STAFF",
-            "ICE_SPRAY_WAND", "STARRED_ICE_SPRAY_WAND", "GYROKINETIC_WAND", "DUNGEONBREAKER", "SPRING_BOOTS",
+            "ETHERWARP_CONDUIT", "HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE", "NECRON_BLADE", "BAT_WAND",
+            "SKYBLOCK_MENU", "INFINITE_SUPERBOOM_TNT", "SUPERBOOM_TNT", "BONZO_STAFF", "JERRY_STAFF",
+            "ICE_SPRAY_WAND", "GYROKINETIC_WAND", "DUNGEONBREAKER", "SPRING_BOOTS",
             "GRAPPLING_HOOK", "TERMINATOR", "LAST_BREATH", "JUJU_SHORTBOW", "INK_WAND", "SOUL_WHIP", "FLOWER_OF_TRUTH");
 
     /**
@@ -154,7 +155,7 @@ final class WitherDoorOpener {
         if (stack.isEmpty()) {
             return true;
         }
-        String id = ItemIdentity.skyblockId(stack);
+        String id = ItemNbt.baseId(stack);
         return id != null && !ACTIVE_ITEMS.contains(id);
     }
 

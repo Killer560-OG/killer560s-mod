@@ -5,9 +5,7 @@ import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -32,13 +30,10 @@ public final class StorageSearchTimestamps {
     private static void ensureLoaded() {
         if (loaded) return;
         loaded = true;
-        if (!Files.exists(PATH)) return;
-        try {
-            JsonObject obj = JsonParser.parseString(Files.readString(PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-            for (String key : obj.keySet()) {
-                TIMES.put(key, ConfigJson.getLong(obj, key, -1L));
-            }
-        } catch (Exception ignored) {
+        JsonObject obj = ConfigJson.read(PATH);
+        if (obj == null) return;
+        for (String key : obj.keySet()) {
+            TIMES.put(key, ConfigJson.getLong(obj, key, -1L));
         }
     }
 

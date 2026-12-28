@@ -217,14 +217,7 @@ public final class QuizSolverFeature {
         LEARNED_ALPHA.forEach((k, v) -> sb.append(ALPHA_TAG).append(k).append('\t').append(v).append('\n'));
         QuizFacts.MAIN.write(sb);
         QuizFacts.ALPHA.write(sb);
-        String text = sb.toString();
-        com.killer560.hub.shared.SharedWriter.submit(() -> {
-            try {
-                java.nio.file.Files.writeString(com.killer560.hub.util.ModPaths.forWrite(learnedFile()), text);
-            } catch (Exception e) {
-                LOGGER.warn("[QuizSolver] learned answers could not be saved: {}", e.toString());
-            }
-        });
+        com.killer560.hub.shared.SharedWriter.writeFile(learnedFile(), sb.toString());
     }
 
     /** All three options are shown, none matches a known answer and Auto Quiz was off: the player answers this one. For the testkit. */

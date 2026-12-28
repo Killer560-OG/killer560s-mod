@@ -4,10 +4,8 @@ import com.killer560.hub.util.ModPaths;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -185,13 +183,7 @@ public final class CringeLines {
             out.add(OFFERED_KEY + row);
         }
         out.addAll(body);
-        Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
-        Files.write(tmp, out, StandardCharsets.UTF_8);
-        try {
-            Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
-        }
+        com.killer560.hub.shared.SharedFile.writeAtomically(FILE, String.join(System.lineSeparator(), out) + System.lineSeparator());
     }
 
     private static final List<String> DEFAULTS = List.of(

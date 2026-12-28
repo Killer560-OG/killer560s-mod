@@ -322,8 +322,7 @@ public final class ArmourDye {
             CompoundTag tag = ((CustomDataTagAccessor) (Object) data).killer560smod$getTag();
             String id = tag == null ? null : tag.getStringOr("id", null);
             if (id != null && !id.isBlank()) {
-                id = id.trim().toUpperCase(Locale.ROOT);
-                return id.startsWith("STARRED_") ? id.substring("STARRED_".length()) : id;
+                return com.killer560.hub.util.ItemNbt.baseId(id.trim().toUpperCase(Locale.ROOT));
             }
         }
         // The display-name path runs four regexes, so the answer is remembered per stack object (an id-less menu item

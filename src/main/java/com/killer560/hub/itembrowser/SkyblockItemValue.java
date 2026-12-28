@@ -76,10 +76,7 @@ public final class SkyblockItemValue {
                 return null;
             }
         }
-        if (id.startsWith("STARRED_")) {
-            id = id.substring("STARRED_".length());
-        }
-        return id;
+        return com.killer560.hub.util.ItemNbt.baseId(id);
     }
 
     /** "1.25M", "350k": the shorthand {@code DungeonChestValuer.formatCoins} uses, kept as its own copy because croesus

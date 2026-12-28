@@ -1,5 +1,6 @@
 package com.killer560.hub.autoroutes;
 
+import com.killer560.hub.util.ItemNbt;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -63,10 +64,7 @@ public final class ItemIdentity {
         if (identity == null) {
             return null;
         }
-        String key = identity.trim().toUpperCase(Locale.ROOT);
-        if (key.startsWith("STARRED_")) {
-            key = key.substring("STARRED_".length());
-        }
+        String key = ItemNbt.baseId(identity.trim().toUpperCase(Locale.ROOT));
         return FAMILIES.getOrDefault(key, key);
     }
 
@@ -77,11 +75,7 @@ public final class ItemIdentity {
         }
         String id = skyblockId(stack);
         if (id != null && !id.isBlank()) {
-            id = id.trim().toUpperCase(Locale.ROOT);
-            if (id.startsWith("STARRED_")) {
-                id = id.substring("STARRED_".length());
-            }
-            return id;
+            return ItemNbt.baseId(id.trim().toUpperCase(Locale.ROOT));
         }
         return fromName(stack.getHoverName().getString());
     }
@@ -174,7 +168,7 @@ public final class ItemIdentity {
 
     /** Raw Skyblock id ({@code ExtraAttributes.id}), or null - same read as {@code ItemProtect.skyblockId}. */
     public static String skyblockId(ItemStack stack) {
-        return com.killer560.hub.util.ItemNbt.skyblockId(stack);
+        return ItemNbt.skyblockId(stack);
     }
 
     /** The Dungeon Breaker's Skyblock id - what a breaker node swaps to and breaker edit mode answers to. */
@@ -192,7 +186,7 @@ public final class ItemIdentity {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read only, no deep copy
+        CompoundTag tag = ItemNbt.view(stack); // read only, no deep copy
         if (tag == null) {
             return false;
         }
@@ -212,15 +206,16 @@ public final class ItemIdentity {
         return -1;
     }
 
-    /** Hotbar slot holding any of these Skyblock ids (the reference {@code SwapManager.swapById} order), or -1. */
+    /** Hotbar slot holding any of these Skyblock ids, fragged or not (the reference {@code SwapManager.swapById} order), or -1. */
     public static int findHotbarSlotById(LocalPlayer player, String... ids) {
         if (player == null) {
             return -1;
         }
         for (String want : ids) {
+            String base = ItemNbt.baseId(want);
             for (int slot = 0; slot <= 8; slot++) {
-                String id = skyblockId(player.getInventory().getItem(slot));
-                if (id != null && id.equalsIgnoreCase(want)) {
+                String id = ItemNbt.baseId(player.getInventory().getItem(slot));
+                if (id != null && id.equalsIgnoreCase(base)) {
                     return slot;
                 }
             }

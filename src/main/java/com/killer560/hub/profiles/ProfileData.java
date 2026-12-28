@@ -296,6 +296,8 @@ public final class ProfileData {
             if (same(e.getValue(), target)) continue;
             try {
                 copyFile(e.getValue(), target);
+                // Same size and time as the live file from here on, so a copy a power loss left empty would never be made again.
+                com.killer560.hub.shared.SharedFile.flush(target);
                 counts[0]++;
             } catch (IOException ignored) {
                 // Mid-write by its feature; the next poll picks it up.

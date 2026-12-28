@@ -1,7 +1,9 @@
 package com.killer560.hub.storagesearch;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import com.killer560.hub.shared.SharedFile;
+import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.ModLog;
+
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,11 +39,11 @@ final class StorageSearchDiskWriter {
     private static synchronized void flush() {
         for (Path path : PENDING.keySet()) {
             Supplier<String> json = PENDING.remove(path);
-            if (json == null) continue;
+            if (json == null || !ConfigJson.writable(path)) continue;
             try {
-                Files.createDirectories(path.getParent());
-                Files.writeString(path, json.get(), StandardCharsets.UTF_8);
-            } catch (Exception ignored) {
+                SharedFile.writeAtomically(path, json.get());
+            } catch (Exception e) {
+                ModLog.get("killer560smod-storagesearch").warn("[StorageSearch] {} could not be saved: {}", path.getFileName(), e.toString());
             }
         }
     }

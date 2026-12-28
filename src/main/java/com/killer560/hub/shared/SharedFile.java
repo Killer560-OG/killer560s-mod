@@ -159,10 +159,23 @@ public final class SharedFile {
     }
 
     /** Replaces {@code target} through a temp file, so a quit mid-write never truncates it. */
-    public static void writeAtomically(Path target, String json) throws IOException {
+    public static void writeAtomically(Path target, String text) throws IOException {
+        writeAtomically(target, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static void writeAtomically(Path target, byte[] bytes) throws IOException {
+        replace(target, bytes, true);
+    }
+
+    /**
+     * @param flush puts the bytes on the disk itself before they take the old file's place. Windows stores the rename first and the
+     *              bytes seconds later, and a power loss in between leaves a file of zeros. False only where the game's thread waits.
+     */
+    static void replace(Path target, byte[] bytes, boolean flush) throws IOException {
         Files.createDirectories(target.getParent());
         Path tmp = target.resolveSibling(target.getFileName() + "." + ProcessHandle.current().pid() + "-" + Thread.currentThread().threadId() + ".tmp");
-        Files.writeString(tmp, json, StandardCharsets.UTF_8);
+        Files.write(tmp, bytes);
+        if (flush) flush(tmp);
         try {
             try {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -171,8 +184,18 @@ public final class SharedFile {
             }
         } catch (IOException refused) {
             // Windows refuses the replace while a scanner or editor has the file open; writing in place is not blocked.
-            Files.writeString(target, json, StandardCharsets.UTF_8);
+            Files.write(target, bytes);
+            if (flush) flush(target);
             Files.deleteIfExists(tmp);
+        }
+    }
+
+    /** Waits until the file's bytes are on the disk itself. Never the game's thread: a few ms, much more on a busy disk. */
+    public static void flush(Path file) {
+        try (FileChannel ch = FileChannel.open(file, StandardOpenOption.WRITE)) {
+            ch.force(true);
+        } catch (IOException e) {
+            // held or gone: Windows stores it by itself some seconds later
         }
     }
 

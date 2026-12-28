@@ -276,8 +276,8 @@ public final class ItemValueCalc {
         }
         if (level <= 0) return;
         PriceData.ItemInfo info = PriceData.item(id);
-        if (info == null && id.startsWith("STARRED_")) {
-            info = PriceData.item(id.substring("STARRED_".length()));
+        if (info == null) {
+            info = PriceData.item(com.killer560.hub.util.ItemNbt.baseId(id));
         }
         List<List<PriceData.Cost>> costs = info == null ? List.of() : info.upgradeCosts();
         Map<String, Integer> essence = new LinkedHashMap<>();

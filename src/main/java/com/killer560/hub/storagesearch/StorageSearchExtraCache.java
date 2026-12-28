@@ -5,11 +5,8 @@ import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.world.item.ItemStack;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,18 +41,14 @@ public final class StorageSearchExtraCache {
 
     public static void load() {
         StorageSearchExtraCache cache = new StorageSearchExtraCache();
-        if (Files.exists(CACHE_PATH)) {
-            try {
-                JsonObject root = JsonParser.parseString(Files.readString(CACHE_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                for (String key : root.keySet()) {
-                    JsonObject obj = ConfigJson.getObject(root, key);
-                    String blob = ConfigJson.getString(obj, "b", null);
-                    if (blob != null) {
-                        cache.pages.put(key, new Page(blob, ConfigJson.getLong(obj, "t", -1L)));
-                    }
+        JsonObject root = ConfigJson.read(CACHE_PATH);
+        if (root != null) {
+            for (String key : root.keySet()) {
+                JsonObject obj = ConfigJson.getObject(root, key);
+                String blob = ConfigJson.getString(obj, "b", null);
+                if (blob != null) {
+                    cache.pages.put(key, new Page(blob, ConfigJson.getLong(obj, "t", -1L)));
                 }
-            } catch (Exception ignored) {
-                // not JSON: start empty
             }
         }
         instance = cache;

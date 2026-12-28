@@ -59,6 +59,12 @@ public final class ItemNbt {
         return tag == null ? 0 : tag.getCompoundOrEmpty("enchantments").getIntOr(id, 0);
     }
 
+    /** {@code id} without the {@code STARRED_} Hypixel puts in front for a fragged item, which is otherwise the same item. */
+    public static String baseId(String id) { return id != null && id.startsWith("STARRED_") ? id.substring(8) : id; }
+
+    /** The {@link #baseId(String) base id} of {@code stack}, or null: compare THIS when the item can be fragged. */
+    public static String baseId(ItemStack stack) { return baseId(skyblockId(stack)); }
+
     /** Whether {@code stack} is a Spirit Leap or an InfiniLeap. */
     public static boolean isLeap(ItemStack stack) {
         String id = skyblockId(stack);

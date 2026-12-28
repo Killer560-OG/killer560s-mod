@@ -524,7 +524,7 @@ public final class AutoI4Feature {
         }
         String id = I4SensorsFeature.skyblockId(stack);
         if (!id.isEmpty()) {
-            return id.equals(weapon.skyblockId) || id.equals("STARRED_" + weapon.skyblockId);
+            return com.killer560.hub.util.ItemNbt.baseId(id).equals(weapon.skyblockId);
         }
         String name = ChatFormatting.stripFormatting(stack.getHoverName().getString());
         return name != null && name.contains(weapon.nameFallback);

@@ -60,7 +60,9 @@
      "Bazaar Advisor: an error in it now switches it off with a message instead of crashing the game",
      "Run Log no longer lists the last split twice for a run that ends without the boss dying",
      "Phone App: watch and play your game from your phone, straight from your PC (Phone Can Play, off by default)",
-     "Your own right click now waits one tick when Arrow Align Aura, Terminal Aura or an empty-hand Auto Routes node clicks in the same tick, instead of drawing an anticheat flag."
+     "Your own right click now waits one tick when Arrow Align Aura, Terminal Aura or an empty-hand Auto Routes node clicks in the same tick, instead of drawing an anticheat flag.",
+     "Saved settings and records now reach the disk before replacing the old file, so a crash or power cut no longer leaves them empty, and one bad entry no longer loses a whole data file",
+     "A fragged item now counts as the item it is: Auto Blaze, trajectories, door opening, No Shortbow Swing and item values treat it like the unfragged one"
     ]
    }
   ]

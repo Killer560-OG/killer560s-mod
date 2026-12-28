@@ -1,5 +1,7 @@
 package com.killer560.hub.abilitycooldown;
 
+import com.killer560.hub.util.ItemNbt;
+
 import java.util.Locale;
 
 /**
@@ -15,10 +17,10 @@ public enum ItemAbility {
     GYROKINETIC_WAND_LEFT("Gyrokinetic Wand (Left)", 30, true, false, "GYROKINETIC_WAND"),
     GYROKINETIC_WAND_RIGHT("Gyrokinetic Wand (Right)", 10, true, false, "GYROKINETIC_WAND"),
     GIANTS_SWORD("Giants Sword", 30, true, false),
-    ICE_SPRAY_WAND("Ice Spray Wand", 5, true, false, "STARRED_ICE_SPRAY_WAND"),
+    ICE_SPRAY_WAND("Ice Spray Wand", 5, true, false),
     WAND_OF_ATONEMENT("Wand of Atonement", 7, true, true,
             "WAND_OF_HEALING", "WAND_OF_MENDING", "WAND_OF_RESTORATION"),
-    SHADOW_FURY("Shadow Fury", 15, true, false, "STARRED_SHADOW_FURY"),
+    SHADOW_FURY("Shadow Fury", 15, true, false),
     FIRE_FREEZE_STAFF("Fire Freeze Staff", 10, true, false),
     WITHER_CLOAK("Wither Cloak", 10, true, false),
     /** A 3 s placed phase then a 17 s cooldown, see {@link AbilityCooldownState}. */
@@ -111,14 +113,15 @@ public enum ItemAbility {
     }
 
     public boolean matchesItem(String skyblockId) {
-        if (skyblockId == null) {
+        String held = ItemNbt.baseId(skyblockId);
+        if (held == null) {
             return false;
         }
-        if (skyblockId.equals(name())) {
+        if (held.equals(name())) {
             return true;
         }
         for (String id : extraItemIds) {
-            if (skyblockId.equals(id)) {
+            if (held.equals(id)) {
                 return true;
             }
         }

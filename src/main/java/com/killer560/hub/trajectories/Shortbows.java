@@ -1,20 +1,22 @@
 package com.killer560.hub.trajectories;
 
 import com.killer560.hub.autopuzzles.AutoPuzzleUtil;
+import com.killer560.hub.util.ItemNbt;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Which held item is a Skyblock shortbow, and how many arrows one shot fires - for {@link TrajectoriesFeature}.
  *
- * <p>A shortbow has the "Shortbow: Instantly shoots!" lore line ({@link AutoPuzzleUtil#isShortbow}) or a Skyblock id of
- * {@code TERMINATOR} or ending in {@code SHORTBOW}. The display name is never read: reforges, stars and renames change it.
+ * <p>A shortbow has the "Shortbow: Instantly shoots!" lore line ({@link AutoPuzzleUtil#isShortbow}) or a shortbow's Skyblock
+ * id ({@link #isShortbowId}). The display name is never read: reforges, stars and renames change it.
  *
  * <p>Arrow count: the Terminator fires three (by id); any other item whose lore has an anchored "Shoots N arrows at
  * once" line gets N (2-9). Everything else fires one.
@@ -30,19 +32,20 @@ public final class Shortbows {
     }
 
     public static boolean isShortbow(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (AutoPuzzleUtil.isShortbow(stack)) return true;
-        String id = AutoPuzzleUtil.skyblockId(stack);
-        return id != null && (id.equals("TERMINATOR") || id.endsWith("SHORTBOW"));
+        return AutoPuzzleUtil.isShortbow(stack) || isShortbowId(stack);
     }
 
-    /** Id-only test (no lore scan, safe per arm render): the Terminator (its id has no "SHORTBOW") and ids ending in SHORTBOW. */
+    /** The shortbows whose id does not end in SHORTBOW. */
+    private static final Set<String> OTHER_IDS = Set.of("TERMINATOR", "ITEM_SPIRIT_BOW", "MACHINE_GUN_BOW", "MOSQUITO_BOW",
+            "SCORPION_BOW");
+
+    /** Id-only test (no lore scan, safe per arm render). */
     public static boolean isShortbowId(ItemStack stack) {
-        String id = stack == null || stack.isEmpty() ? null : AutoPuzzleUtil.skyblockId(stack);
-        return id != null && (id.equals("TERMINATOR") || id.endsWith("SHORTBOW"));
+        String id = ItemNbt.baseId(stack);
+        return id != null && (id.endsWith("SHORTBOW") || OTHER_IDS.contains(id));
     }
 
-    public static boolean isTerminator(ItemStack stack) { return "TERMINATOR".equals(AutoPuzzleUtil.skyblockId(stack)); }
+    public static boolean isTerminator(ItemStack stack) { return "TERMINATOR".equals(ItemNbt.baseId(stack)); }
 
     /** Arrows one shot of {@code stack} fires (1 for anything that is not a multi-arrow bow). */
     public static int arrowCount(ItemStack stack) {

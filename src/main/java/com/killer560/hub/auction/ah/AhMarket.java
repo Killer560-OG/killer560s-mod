@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.auction.AuctionListing;
 import com.killer560.hub.profileviewer.item.LegacyItems;
+import com.killer560.hub.shared.SharedFile;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
@@ -17,6 +18,7 @@ import org.slf4j.Logger;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -92,6 +94,8 @@ public final class AhMarket {
     private static volatile long lastSaveMs;
     private static volatile boolean loaded;
     private static volatile boolean dirty;
+    /** The history file is there but could not be opened: it is left alone. */
+    private static volatile boolean unread;
 
     private AhMarket() {
     }
@@ -353,8 +357,15 @@ public final class AhMarket {
         if (!Files.exists(HISTORY_PATH)) {
             return;
         }
+        byte[] gz;
         try {
-            byte[] gz = Files.readAllBytes(HISTORY_PATH);
+            gz = Files.readAllBytes(HISTORY_PATH);
+        } catch (IOException held) {
+            LOGGER.warn("[AuctionHouse] price history could not be opened, so it is not saved over this session: {}", held.toString());
+            unread = true;
+            return;
+        }
+        try {
             String json;
             try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(gz))) {
                 json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -387,7 +398,7 @@ public final class AhMarket {
     }
 
     private static void saveIfDue(long now) {
-        if (!dirty || now - lastSaveMs < SAVE_EVERY_MS) {
+        if (!dirty || unread || now - lastSaveMs < SAVE_EVERY_MS) {
             return;
         }
         lastSaveMs = now;
@@ -398,12 +409,11 @@ public final class AhMarket {
             dirty = false;
         }
         try {
-            Files.createDirectories(HISTORY_PATH.getParent());
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             try (GZIPOutputStream gz = new GZIPOutputStream(bos)) {
                 gz.write(root.toString().getBytes(StandardCharsets.UTF_8));
             }
-            Files.write(HISTORY_PATH, bos.toByteArray());
+            SharedFile.writeAtomically(HISTORY_PATH, bos.toByteArray());
         } catch (Exception e) {
             LOGGER.warn("[AuctionHouse] could not write price history: {}", e.toString());
         }

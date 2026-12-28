@@ -3,6 +3,7 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.util.ActionGate;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ViewFreeze;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -258,7 +259,7 @@ public final class AutoPuzzleUtil {
         if (data == null) {
             return null;
         }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read-only, no deep copy (fps-auto-1015)
+        CompoundTag tag = ItemNbt.view(stack); // read-only, no deep copy (fps-auto-1015)
         return tag.contains("id") ? tag.getStringOr("id", null) : null;
     }
 
@@ -324,7 +325,7 @@ public final class AutoPuzzleUtil {
 
     public static boolean hasTerminator(LocalPlayer player) {
         for (int i = 0; i < 9; i++) {
-            if ("TERMINATOR".equals(skyblockId(player.getInventory().getItem(i)))) {
+            if ("TERMINATOR".equals(ItemNbt.baseId(player.getInventory().getItem(i)))) {
                 return true;
             }
         }

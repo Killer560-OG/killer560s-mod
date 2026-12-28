@@ -249,12 +249,12 @@ public final class SoundDisabler {
         return false;
     }
 
-    /** Hypixel's {@code LAST_BREATH} / {@code STARRED_LAST_BREATH} by Skyblock id, or by name when the id is not sent. */
+    /** A Last Breath by Skyblock id, or by name when the id is not sent. */
     static boolean isLastBreath(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         CompoundTag tag = ItemNbt.view(stack);
         String sbId = tag == null ? null : tag.getStringOr("id", null);
-        if (sbId != null) return sbId.equals("LAST_BREATH") || sbId.equals("STARRED_LAST_BREATH");
+        if (sbId != null) return ItemNbt.baseId(sbId).equals("LAST_BREATH");
         return stack.getHoverName().getString().contains("Last Breath");
     }
 
@@ -282,12 +282,12 @@ public final class SoundDisabler {
 
     public static int lastScaledPercent() { return lastScaledPercent; }
 
-    /** Hypixel's {@code BONZO_STAFF} / {@code STARRED_BONZO_STAFF} by Skyblock id, or by name when the id is not sent. */
+    /** A Bonzo's Staff by Skyblock id, or by name when the id is not sent. */
     static boolean isBonzoStaff(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         CompoundTag tag = ItemNbt.view(stack);
         String sbId = tag == null ? null : tag.getStringOr("id", null);
-        if (sbId != null) return sbId.equals("BONZO_STAFF") || sbId.equals("STARRED_BONZO_STAFF");
+        if (sbId != null) return ItemNbt.baseId(sbId).equals("BONZO_STAFF");
         return stack.getHoverName().getString().contains("Bonzo's Staff");
     }
 

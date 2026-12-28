@@ -31,8 +31,8 @@ final class BloodWeapon {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(s);
-        if (id != null && UTILITY.contains(id.startsWith("STARRED_") ? id.substring(8) : id)) {
+        String id = com.killer560.hub.util.ItemNbt.baseId(s);
+        if (id != null && UTILITY.contains(id)) {
             return true;
         }
         return (s.is(Items.BOW) || s.is(Items.CROSSBOW)) && !com.killer560.hub.util.AttackCooldown.isShortbow(s);

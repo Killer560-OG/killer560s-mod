@@ -4,13 +4,16 @@ import com.killer560.hub.util.ModLog;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -21,11 +24,15 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class SharedWriter {
 
-    private static final ExecutorService EXEC = thread("killer560smod-shared-writer");
+    private static final ScheduledExecutorService EXEC = thread("killer560smod-shared-writer");
     /** The settings files' own thread ({@link #writeSettings}): they never wait behind a shared-store save. */
-    private static final ExecutorService SETTINGS = thread("killer560smod-settings-writer");
+    private static final ScheduledExecutorService SETTINGS = thread("killer560smod-settings-writer");
     /** How long the game's thread waits for its own settings file. A write takes 2 ms; past this the disk hangs. */
     private static final long SETTINGS_WAIT_MS = 50;
+    /** A burst of saves goes by before its files are flushed, so no save waits behind a flush. */
+    private static final long FLUSH_AFTER_MS = 250;
+    /** Settings files not flushed to the disk itself yet ({@link SharedFile#replace}). Settings writer thread only. */
+    private static final Set<Path> UNFLUSHED = new HashSet<>();
     /** The newest text of every settings file that is not on the disk yet. */
     private static final Map<Path, Settings> PENDING = new ConcurrentHashMap<>();
     /** Where this thread's files go instead of the disk while {@link #capture} runs, else null. */
@@ -38,7 +45,7 @@ public final class SharedWriter {
 
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            await(SETTINGS.submit(() -> { }), 20_000);
+            await(SETTINGS.submit(SharedWriter::flushSettings), 20_000);
             await(EXEC.submit(() -> { }), 4000);
         }, "killer560smod-shared-writer-exit"));
     }
@@ -46,8 +53,8 @@ public final class SharedWriter {
     private SharedWriter() {
     }
 
-    private static ExecutorService thread(String name) {
-        return Executors.newSingleThreadExecutor(r -> {
+    private static ScheduledExecutorService thread(String name) {
+        return Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, name);
             t.setDaemon(true);
             return t;
@@ -64,7 +71,7 @@ public final class SharedWriter {
 
     /** Writes a small text file off the calling thread, in submit order; the caller builds the string. */
     public static void writeFile(Path file, String text) {
-        if (!captured(file, text)) submit(() -> write(file, text));
+        if (!captured(file, text)) submit(() -> write(file, text, true));
     }
 
     /** What the saves in {@code saves} would write, by file. None of it reaches the disk. */
@@ -103,8 +110,10 @@ public final class SharedWriter {
             try {
                 if (newest.before != null) newest.before.run();
             } finally {
-                write(file, newest.text);
+                write(file, newest.text, false);
                 PENDING.remove(file, newest);
+                if (UNFLUSHED.isEmpty()) SETTINGS.schedule(SharedWriter::flushSettings, FLUSH_AFTER_MS, TimeUnit.MILLISECONDS);
+                UNFLUSHED.add(file);
             }
         });
         Minecraft client = RenderSystem.isOnRenderThread() ? Minecraft.getInstance() : null;
@@ -116,6 +125,11 @@ public final class SharedWriter {
         }
     }
 
+    private static void flushSettings() {
+        UNFLUSHED.forEach(SharedFile::flush);
+        UNFLUSHED.clear();
+    }
+
     /** The text of a settings file that is not on the disk yet, else null. */
     public static String unwritten(Path file) {
         Settings newest = PENDING.get(file);
@@ -123,10 +137,10 @@ public final class SharedWriter {
     }
 
     /** A file that is open elsewhere (a scanner, a profile's copy of it) is tried again for a second: the text is nowhere else. */
-    private static void write(Path file, String text) {
+    private static void write(Path file, String text, boolean flush) {
         for (int tries = 20; ; tries--) {
             try {
-                SharedFile.writeAtomically(file, text);
+                SharedFile.replace(file, text.getBytes(StandardCharsets.UTF_8), flush);
                 return;
             } catch (Exception e) {
                 // "In use" is the plain type; its subclasses (no access, no such folder) do not get better by waiting.
