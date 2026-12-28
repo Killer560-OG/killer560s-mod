@@ -2343,11 +2343,6 @@ public final class AutoClearFeature {
         if (!spotsWaiting.isEmpty()) {
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
         }
-
-        // Its mob may stand in a cleared neighbor: leaving now would end the room with the map still waiting on it.
-        if (adoptStrays(client, layout, room, true) > 0) {
-            return heldAtLastDeath("a mob that wandered out counts for the room");
-        }
         if (!inSightNow) {
             sightSeenLeaves++;
         }
@@ -4364,6 +4359,9 @@ public final class AutoClearFeature {
      * @return how many were taken
      */
     private static int adoptStrays(Minecraft client, DungeonLayout layout, int room, boolean last) {
+        if (!homeable(layout, room)) {
+            return 0;   // done on the map with its tomb still to open: no mob is missing
+        }
         List<double[]> doors = null;
         int taken = 0;
         for (var entry : seenMobs.entrySet()) {
@@ -4375,8 +4373,10 @@ public final class AutoClearFeature {
             Entity e = client.level.getEntity(entry.getKey());
             int under = !alive(e) ? -1 : layout.roomAtWorld(e.getX(), e.getZ());
             String home = homeRooms.get(entry.getKey());
-            if (under < 0 || under == room || homeable(layout, under)
-                    || home != null && homeable(layout, AutoClearTargets.roomByName(layout, home))) {
+            int homeRoom = home == null ? -1 : AutoClearTargets.roomByName(layout, home);
+            // Too far for its star tag it is not looked at again: neither taken twice, nor known to have outlived its room.
+            if (under < 0 || under == room || homeable(layout, under) || homeRoom == room || homeable(layout, homeRoom)
+                    || !last && clearedMobRoom(layout, homeRoom)) {
                 continue;
             }
             doors = doors == null ? openDoors(layout, room) : doors;
