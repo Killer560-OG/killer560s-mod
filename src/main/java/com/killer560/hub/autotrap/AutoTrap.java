@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.autoroutes.Route;
+import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.RouteExecutor;
 import com.killer560.hub.autoroutes.RouteNode;
 import com.killer560.hub.autoroutes.RouteStore;
@@ -18,6 +19,7 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 import java.io.InputStream;
@@ -25,6 +27,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.WeakHashMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -168,7 +171,7 @@ public final class AutoTrap {
     /** The trap route that plays for this room now (its current mode), or null. */
     public static Route routeFor(String room) {
         Entry e = entry(room, modeNow(room));
-        return e == null ? null : e.route();
+        return e == null ? null : quicker(room, e.route());
     }
 
     /**
@@ -176,11 +179,65 @@ public final class AutoTrap {
      */
     static Route overlayFor(String room) {
         Entry e = entry(room, modeNow(room));
-        if (e == null || "bundled".equals(e.source()) && ownPlays(room)) {
+        if (e == null) {
             return null;
         }
-        return e.route();
+        boolean own = "bundled".equals(e.source()) && ownPlays(room);
+        Route play = own ? RouteStore.getInstance().ownRoute(room) : e.route();
+        Route up = quicker(room, play);
+        return own && up == play ? null : up;
     }
+
+    /** New Trap's recorded landing and pearl spot (room frame). */
+    private static final Vec3 OLD_LANDING = new Vec3(16.5, 69.0, 28.5);
+    private static final Vec3 OLD_THROW = new Vec3(26.5, 75.0, 28.5);
+    /** Recorded route to its quicker copy, redone when its nodes change. */
+    private static final Map<Route, Quick> QUICK = new WeakHashMap<>();
+
+    private record Quick(double hash, Route route) {
+    }
+
+    /**
+     * {@code src} with the entry warp a step up the stairs (the last one a warp from the door sees): a shorter walk to the
+     * same throw spot. Only a route that still has the recorded spots; in memory only, so a saved route is never rewritten.
+     */
+    private static Route quicker(String room, Route src) {
+        List<RouteNode> n = src == null ? List.of() : src.nodes();
+        if (!"New Trap".equals(room) || AutoRoutesFeature.isEditMode() || n.size() < 3 || !n.get(0).start || n.get(0).type() != RouteNode.Type.PATH || !near(n.get(0), OLD_LANDING)
+                || n.get(1).type() != RouteNode.Type.PATH || !near(n.get(1), OLD_THROW)
+                || n.get(2).type() != RouteNode.Type.USE_ITEM || !"ENDER_PEARL".equals(n.get(2).item) || !near(n.get(2), OLD_THROW)) {
+            return src;
+        }
+        double hash = 0;
+        for (RouteNode node : n) {
+            hash = hash * 31 + node.x + 7 * node.y + 13 * node.z + node.yaw + node.pitch;
+        }
+        Quick done = QUICK.get(src);
+        if (done != null && done.hash() == hash) {
+            return done.route();
+        }
+        JsonObject json = RouteStore.routeToJson(src);
+        JsonObject start = json.getAsJsonArray("nodes").get(0).getAsJsonObject();
+        start.addProperty("x", 19.5);
+        start.addProperty("y", 70.0);
+        // Its saved walk, so the first visit does not stand while one is searched.
+        start.addProperty("walkFrom", "19.500000 70.050000 28.500000 0.000000 0.000000 0.000000 1");
+        start.addProperty("walkSpeed", 0.311);
+        start.addProperty("walkSrc", "19.500000 70.000000 28.500000");
+        start.addProperty("walk", "1 1 0 -45 0 1;1 1 0 -45 0 1;1 1 0 -45 0 1;1 1 0 -67.5 0 1;1 0 0 -22.5 0 1;1 1 0 -90 0 1;"
+                + "1 1 0 -58.274601 0 1;0 0 0 -58.274601 0 1;1 0 0 -45 0 1;1 1 0 -44.437561 0 1;1 1 0 -45 0 1;1 1 0 -45 0 1;0 1 0 -45 0 1");
+        Route copy = RouteStore.routeFromJson(src.roomName(), json);
+        if (copy == null) {
+            return src;
+        }
+        QUICK.put(src, new Quick(hash, copy));
+        return copy;
+    }
+
+    private static boolean near(RouteNode node, Vec3 spot) {
+        return node.relativePos().distanceToSqr(spot) < 0.36;
+    }
+
 
     /** The first item a USE_ITEM node of the route that would play here in this mode needs and his hotbar lacks, else null. */
     public static String missingItem(String room, Mode mode) {
