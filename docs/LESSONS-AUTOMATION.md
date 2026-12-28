@@ -1555,13 +1555,15 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
 ## Mana between two action bar figures (mana-count-1223, his 12-23 F7 runs)
 
 - The server gives mana back in one pulse every 20 ticks, a share of the maximum the HELD item gives (his: 2.2% of ~9,300 with
-  the Aspect of the Void, ~40% more with the Hyperion in hand). The hand counts at ONE moment, 10 ticks plus the round trip before
-  the action bar line that shows the pulse (logger sessions 12-24 and 12-25): two or three ticks of the sword around it earn the
-  whole bigger pulse, and the bar is only cut to the warp item's maximum on the way back, never scaled. The last line that rose by
-  a pulse is the clock (79% of the next ones within 50 ms).
-- While Auto Clear or the Autopilot clears, `ManaHand.idle` tells ONLY the server the sword's slot for that moment
-  (`HotbarSelect.tellServerOnly`); the client keeps the warp item, and its slot goes ahead of the next hand packet in the same tick.
-  A new hand packet type goes into `HotbarSelect.needsHand`, or it is made with the sword.
+  the Aspect of the Void, ~40% more with the Hyperion in hand). The hand counts at ONE moment, about 630 ms before the action bar
+  line that shows the pulse at a 40 ms ping (logger sessions 12-26 and 12-27, pure pulses: a hold told 560 ms ahead counted 1 in
+  6, 600 ms 2 in 5, 680 ms or more 4 in 4; the earlier 550 ms figure was too late). The bar is only cut to the warp item's
+  maximum on the way back (0 of 60 full figures were above it), never scaled, so above ~97.8% nothing is gained. The last line
+  that rose by a pulse is the clock, good for the whole run.
+- While something warps or plays a puzzle for him, `ManaHand.idle` tells ONLY the server the sword's slot for that moment,
+  whatever he holds (`HotbarSelect.tellServerOnly`); the client keeps its item, and that slot goes ahead of the next hand packet
+  in the same tick. A new hand packet type goes into `HotbarSelect.needsHand`, or it is made with the sword. One
+  `[ManaHand] this clear:` log line counts pulses with and without the sword, by reason.
 - NOT ENOUGH MANA hides the figure for 40 ticks, two pulses. `PlayerStatsFeature` counts 2% of the maximum back for each
   full server second of it, so a held warp goes after one pulse instead of at the next figure.
 - A figure does not hold a use sent under a round trip before it (55 ms at his 40 ms ping). Wiping the count at every figure let one

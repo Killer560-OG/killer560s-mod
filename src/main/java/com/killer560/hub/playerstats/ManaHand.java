@@ -1,5 +1,6 @@
 package com.killer560.hub.playerstats;
 
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -15,6 +16,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +28,8 @@ import java.util.regex.Pattern;
  * Between the uses of a clear only the server is told to hold it ({@link #idle}).
  */
 public final class ManaHand {
+
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-playerstats");
 
     private static final Pattern INTELLIGENCE = Pattern.compile("^Intelligence: \\+(\\d[\\d,]*)");
     /** A wait nobody asked about for this many ticks is over, whatever is in hand. */
@@ -97,10 +102,10 @@ public final class ManaHand {
 
     /**
      * From {@code MultiPlayerGameMode.tick}, in place of its slot send. The server sizes each second's mana by the item in hand at
-     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while something warps for him ({@link #spending}) and the warp item lies
-     * in hand, only the server is told the sword's slot, just before that moment. The warp item's slot goes ahead of whatever
-     * the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss, where every
-     * hand is planned to the tick.
+     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while something warps or plays a puzzle for him ({@link #spending}),
+     * whatever he holds, only the server is told the sword's slot ahead of that moment. The held item's slot goes ahead of
+     * whatever the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss,
+     * where every hand is planned to the tick.
      *
      * @return true while the server keeps the sword
      */
@@ -108,32 +113,99 @@ public final class ManaHand {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null) return false;
-        if (!HotbarSelect.serverOnly(player)) {
-            long ms = PlayerStatsFeature.msToManaPulse();
-            if (ms < 15 || ms > 95 || !spending() || !HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || hisClick(client)
-                    || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
-                    || Activities.isRunning("blinkcharge")   // it keeps a slot back until its next sent move
-                    || PlayerStatsFeature.manaNow() * 20 > PlayerStatsFeature.manaMaxNow() * 19
-                    || PlayerStatsFeature.abilityCost(player.getMainHandItem(), true) <= 0
-                    || !(mode instanceof MultiPlayerGameModeInvoker invoker)) {
-                return false;
-            }
-            int best = best(player.getInventory());
-            if (best == player.getInventory().getSelectedSlot()) return false;
-            HotbarSelect.tellServerOnly(invoker, player, best);
-            idles++;
-        } else if (!spending()) {
+        boolean spending = spending();
+        long ms = PlayerStatsFeature.msToManaPulse();
+        boolean held = HotbarSelect.serverOnly(player);
+        String miss = held || !spending ? null : hold(client, mode, player, ms);
+        held |= spending && miss == null;
+        tally(player, spending, ms, held, miss);
+        if (!held || !spending || !HotbarSelect.serverOnly(player)) {
             return false;
         }
         idleAt = System.currentTimeMillis();
         return true;
     }
 
-    /** A clear, a route or a map trip runs in the world the mana was read in. */
+    /** Ms before and after the read moment in which a hold begins: the bar's clock is good to about this. */
+    private static final long EARLY_MS = 170, LATE_MS = 30;
+
+    private static int lastShown = -1;
+
+    /** Tells the server the sword if it may now. @return null when it (or his own hand) has the sword, else why not. */
+    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, long ms) {
+        Inventory inv = player.getInventory();
+        int shown = inv.getSelectedSlot();
+        boolean changed = shown != lastShown;
+        lastShown = shown;
+        if (changed) return "slot just changed"; // vanilla tells the server his change first
+        if (ms < 0) return "no pulse seen yet";
+        if (ms > EARLY_MS && ms < 1000 - LATE_MS) return "between pulses";
+        int best = best(inv);
+        if (best == inv.getSelectedSlot()) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
+        // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.
+        if (PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
+        if (!HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || HotbarSelect.dugInWireTick()) return "hand used that tick";
+        if (hisClick(client) || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
+                || player.isUsingItem()) return "a click, dig or draw held";
+        if (Activities.isRunning("blinkcharge")) return "Blink charging"; // it keeps a slot back until its next sent move
+        if (!(mode instanceof MultiPlayerGameModeInvoker invoker)) return "no game mode hook";
+        HotbarSelect.tellServerOnly(invoker, player, best);
+        idles++;
+        return null;
+    }
+
+    /** The puzzle room an auto puzzle last worked in: its waits between steps (a countdown, the water) count too. */
+    private static String puzzleRoom;
+
+    /** A clear, a route, a map trip or an auto puzzle runs in the world the mana was read in. */
     private static boolean spending() {
-        return PlayerStatsFeature.manaMaxNow() > 0 && !DungeonState.isBossPhaseActive()
-                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret")
-                || Activities.isRunning("autoroutes") || Activities.isRunning("mapwarps"));
+        if (PlayerStatsFeature.manaMaxNow() <= 0 || DungeonState.isBossPhaseActive()) return false;
+        var room = DungeonModel.currentRoomEntry();
+        String name = room == null ? null : room.name;
+        if (Activities.isRunning("autopuzzles")) {
+            puzzleRoom = name;
+            return true;
+        }
+        return name != null && name.equals(puzzleRoom) || Activities.isRunning("autoclear")
+                || Activities.isRunning("autosecret") || Activities.isRunning("autoroutes") || Activities.isRunning("mapwarps");
+    }
+
+    /** This clear's pulses: seen, with the sword, extra mana from it, and why the others went without. */
+    private static int pulses, swordPulses, quietTicks, sincePulse;
+    private static long extraMana, lastMs = -1;
+    private static boolean wasHeld, heldThisWindow;
+    private static String lastMiss;
+    private static Object tallyLevel;
+    private static final Map<String, Integer> MISSED = new LinkedHashMap<>();
+
+    private static void tally(LocalPlayer player, boolean spending, long ms, boolean held, String miss) {
+        quietTicks = spending ? 0 : quietTicks + 1;
+        if (pulses > 0 && (player.level() != tallyLevel || quietTicks > 100)) {
+            LOGGER.info("[ManaHand] this clear: {} mana pulses, {} with the sword (about {} extra mana), missed: {}",
+                    pulses, swordPulses, extraMana, MISSED);
+            pulses = swordPulses = 0;
+            extraMana = 0;
+            MISSED.clear();
+        }
+        if (player.level() != tallyLevel) puzzleRoom = null;
+        tallyLevel = player.level();
+        sincePulse++;
+        // The read moment passed since the last tick: what the server held then.
+        if (spending && ms >= 0 && lastMs >= 0 && ms > lastMs + 500 && sincePulse > 10) {
+            sincePulse = 0;
+            pulses++;
+            if (wasHeld) {
+                swordPulses++;
+                extraMana += PlayerStatsFeature.swordPulseExtra();
+            } else {
+                MISSED.merge(heldThisWindow ? "a click took the sword back" : String.valueOf(lastMiss), 1, Integer::sum);
+            }
+            heldThisWindow = false;
+        }
+        lastMs = ms;
+        wasHeld = held;
+        heldThisWindow |= held;
+        lastMiss = miss;
     }
 
     /** Whether a maximum on the bar now may be the sword's. */

@@ -267,6 +267,7 @@ public final class PlayerStatsFeature {
             while (!SPENT.isEmpty() && SPENT.peekFirst()[0] <= heard) SPENT.pollFirst();
             manaSeen = figure;
             if (!ManaHand.idledLately()) manaSeenMax = max;
+            else if (max > manaSeenMax) swordMax = max;
         }
         Matcher h = HEALTH_REGEX.matcher(raw);
         if (h.find() && com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
@@ -278,16 +279,25 @@ public final class PlayerStatsFeature {
     private static long pulseAt;
     /** The mana that pulse gave back, 0 before one. */
     private static long pulse;
-    private static final long PULSE_STALE_MS = 10_000;
+    private static final long PULSE_STALE_MS = 60_000; // one phase a run; a chain of warps hides the rises for a long while
+    /** The maximum the bar printed for the sword the server alone held. */
+    private static volatile long swordMax;
+
+    /** What the sword's pulse gives over the held item's, on the figure shown now. */
+    static long swordPulseExtra() {
+        long max = manaSeenMax;
+        long now = manaNow();
+        return swordMax <= max || now < 0 ? 0 : Math.max(0, Math.min(now + swordMax * 22 / 1000, max) - Math.min(now + max * 22 / 1000, max));
+    }
 
     /**
-     * Ms until the server next reads the hand to size a pulse, -1 with none on the bar lately. It reads it 10 ticks before it sends the
-     * line that shows the pulse, and the median round trip holds half a tick of the server's own waiting: 500 less 25.
+     * Ms until the server next reads the hand to size a pulse, -1 with none on the bar lately. It reads it about 630 ms ahead of
+     * the line that shows the pulse at a 40 ms ping: a hand told 560 ms ahead of it counted once in six, 680 ms or more always.
      */
     static long msToManaPulse() {
         long now = System.currentTimeMillis();
         return now - pulseAt > PULSE_STALE_MS ? -1
-                : Math.floorMod(pulseAt - 475 - com.killer560.hub.util.PingTracker.automationMs() - now, 1000L);
+                : Math.floorMod(pulseAt - 590 - com.killer560.hub.util.PingTracker.automationMs() - now, 1000L);
     }
 
     /** The last mana figure on the action bar, read with the HUD off too (0 while it says NOT ENOUGH MANA); -1 unseen. */

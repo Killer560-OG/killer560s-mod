@@ -63,6 +63,10 @@ public final class HotbarSelect {
      */
     private static String orderConflict;
     private static boolean movedBeforeTickEnd;
+    /** A dig or punch went since the last client_tick_end. */
+    private static boolean dugInWireTick;
+
+    public static boolean dugInWireTick() { return dugInWireTick; }
 
     private static int usesInWireTick;
 
@@ -79,6 +83,9 @@ public final class HotbarSelect {
                 mode.killer560smod$invokeEnsureHasSentCarriedItem();
             }
         }
+        if (p instanceof ServerboundPlayerActionPacket || p instanceof ServerboundPunchPacket) {
+            dugInWireTick = true;
+        }
         if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
             orderConflict = null;
             movedBeforeTickEnd = true;
@@ -88,6 +95,7 @@ public final class HotbarSelect {
             }
             movedBeforeTickEnd = false;
             usesInWireTick = 0;
+            dugInWireTick = false;
         } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
             usesInWireTick++;
             orderConflict = "use_item";
