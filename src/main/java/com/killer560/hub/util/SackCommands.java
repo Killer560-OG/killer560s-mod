@@ -36,6 +36,8 @@ public final class SackCommands {
     private static boolean dead;
     private static long sentAtMs;
     private static boolean awaiting;
+    /** Set by {@link #sendOnce}: Hypixel's reply line ends the wait, no sender calls {@link #answered}. */
+    private static boolean replyEnds;
 
     private SackCommands() {
     }
@@ -74,8 +76,21 @@ public final class SackCommands {
         client.player.connection.sendCommand("gfs " + args);
         sentAtMs = System.currentTimeMillis();
         awaiting = true;
+        replyEnds = false;
         return true;
     }
+
+    /** {@link #send} for a sender that asks once and does not watch for its items: Hypixel's reply line ends the wait. */
+    public static boolean sendOnce(Minecraft client, String args) {
+        if (!send(client, args)) return false;
+        replyEnds = true;
+        return true;
+    }
+
+    /** Hypixel's replies to a /gfs it looked up; group 1 of the first is how many were moved. */
+    public static final Pattern MOVED = Pattern.compile("^Moved ([\\d,]+) .+ from your Sacks to your inventory\\.$");
+    public static final Pattern NONE = Pattern.compile("^You have no .+ in your Sacks!$");
+    public static final Pattern FULL = Pattern.compile("^Your inventory is full!$");
 
     /** The gap between two /gfs (1 s); a cooldown refusal is asked again by the sender. */
     public static final long MIN_GAP_MS = 1000;
@@ -96,8 +111,9 @@ public final class SackCommands {
     public static void answered() { awaiting = false; }
 
     static void onChat(String plain, boolean unknownKey) {
-        if (awaiting && isCooldown(plain)) {
-            awaiting = false; // refused, not answered: the sender may send again (after its own gap)
+        if (awaiting && (isCooldown(plain) || replyEnds && plain != null
+                && (MOVED.matcher(plain).matches() || NONE.matcher(plain).matches() || FULL.matcher(plain).matches()))) {
+            awaiting = false; // refused (the sender may send again, after its own gap), or a sendOnce was answered
             return;
         }
         if (plain == null || !awaiting || !(unknownKey || UNKNOWN_COMMAND.matcher(plain).matches())) return;

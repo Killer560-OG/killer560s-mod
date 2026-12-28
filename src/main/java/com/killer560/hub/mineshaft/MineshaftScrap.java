@@ -70,7 +70,7 @@ public final class MineshaftScrap {
                     || event.y() >= y0 + H || held(container)) {
                 return true;
             }
-            SackCommands.send(client, "suspicious_scrap 1");
+            SackCommands.sendOnce(client, "suspicious_scrap 1");
             return false;
         });
     }

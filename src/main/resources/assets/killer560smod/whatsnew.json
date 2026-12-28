@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-28",
+  "summary": "Legit GFS: a second item can be asked for as soon as Hypixel",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Legit GFS: a second item can be asked for as soon as Hypixel answered the first, instead of 5 seconds later"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-27",
   "summary": "Auto Routes no longer draws its path nodes in the New Trap a",
   "sections": [

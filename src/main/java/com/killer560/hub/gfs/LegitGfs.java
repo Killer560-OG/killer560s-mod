@@ -120,7 +120,7 @@ public final class LegitGfs {
             ModChat.send(FEATURE, ModChat.text(item.label + " is already full"));
             return;
         }
-        if (!SackCommands.send(client, item.sack + " " + missing)) {
+        if (!SackCommands.sendOnce(client, item.sack + " " + missing)) {
             ModChat.send(FEATURE, ModChat.bad("Can't refill " + item.label + " here - it needs Skyblock and no request in flight."));
             return;
         }

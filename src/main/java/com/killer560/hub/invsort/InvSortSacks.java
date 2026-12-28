@@ -25,9 +25,6 @@ import java.util.regex.Pattern;
 final class InvSortSacks {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-invsort");
-    private static final Pattern MOVED = Pattern.compile("^Moved ([\\d,]+) .+ from your Sacks to your inventory\\.$");
-    private static final Pattern NONE = Pattern.compile("^You have no .+ in your Sacks!$");
-    private static final Pattern FULL = Pattern.compile("^Your inventory is full!$");
     /** Only plain item ids go to /gfs: a rune or attribute id never names a sack item. */
     private static final Pattern PLAIN_ID = Pattern.compile("[A-Z0-9_]+");
 
@@ -119,14 +116,14 @@ final class InvSortSacks {
     }
 
     private void onChat(String plain) {
-        Matcher m = MOVED.matcher(plain);
+        Matcher m = SackCommands.MOVED.matcher(plain);
         if (SackCommands.isCooldown(plain)) {
             cooldownNow = true;
         } else if (m.matches()) {
             movedNow = Integer.parseInt(m.group(1).replace(",", ""));
-        } else if (NONE.matcher(plain).matches()) {
+        } else if (SackCommands.NONE.matcher(plain).matches()) {
             noneNow = true;
-        } else if (FULL.matcher(plain).matches()) {
+        } else if (SackCommands.FULL.matcher(plain).matches()) {
             fullNow = true;
         } else {
             return;
