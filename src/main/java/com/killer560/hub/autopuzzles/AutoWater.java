@@ -306,6 +306,10 @@ public final class AutoWater {
             waitFor("turning to " + AutoPuzzleUtil.fmt(next.pos()) + " (the click goes next tick, once the turn is heard)");
             return;
         }
+        if (WaterSolverFeature.doorsMoving()) {
+            waitFor("the wool is still moving into place");
+            return;
+        }
         if (!AutoPuzzleUtil.gateWorldClick(client, next.pos())) {
             return; // gate held this tick back (or the body was turned to it) - the lever stays due, nothing marked
         }

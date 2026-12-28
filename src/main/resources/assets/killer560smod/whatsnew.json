@@ -43,7 +43,8 @@
      "Dungeons Autopilot no longer counts a room as cleared when it left that room to finish a puzzle, and goes back to an uncleared room before it waits at a wither door without a key",
      "Auto Clear leaves the Quiz on the tick it presses an answer instead of waiting for Oruo, and comes back to press again if the press was lost.",
      "Auto Quiz, Auto Water Board, Auto Three Weirdos and Auto Tic Tac Toe click a tick sooner after a warp lands you there still sneaking",
-     "Auto Clear starts its trips to rooms without waiting for path plans nobody needs yet (up to 3 seconds each), and Auto Ice Path clicks its reward chest once the silverfish is gone instead of while it is still locked"
+     "Auto Clear starts its trips to rooms without waiting for path plans nobody needs yet (up to 3 seconds each), and Auto Ice Path clicks its reward chest once the silverfish is gone instead of while it is still locked",
+     "Water Board Solver shows its first step about 4 ticks sooner: it reads which wool is out from the first block that moves instead of waiting for the pistons to settle. Auto Water Board warps to its first lever in that time"
     ]
    }
   ]

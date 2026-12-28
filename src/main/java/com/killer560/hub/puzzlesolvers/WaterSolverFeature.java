@@ -157,23 +157,25 @@ public final class WaterSolverFeature {
         }
 
         StringBuilder extendedSlots = new StringBuilder();
+        StringBuilder topSlots = new StringBuilder();
+        boolean moving = false;
         WoolColor[] colors = WoolColor.values();
         for (int i = 0; i < colors.length; i++) {
-            BlockPos real = realPos(15, 56, colors[i].z, clayAndRotation);
-            net.minecraft.world.level.block.state.BlockState cell = level.getBlockState(real);
-            if (cell.is(Blocks.MOVING_PISTON)) {
-                LOG.scan("moving", "scan waiting: a wool column is still moving");
-                return; // read once the pistons settle: a moving cell is neither out nor in
-            }
-            boolean extended = !cell.isAir();
-            if (extended) {
-                extendedSlots.append(i);
-            }
+            net.minecraft.world.level.block.state.BlockState cell = level.getBlockState(realPos(15, 56, colors[i].z, clayAndRotation));
+            moving |= cell.is(Blocks.MOVING_PISTON);
+            if (!cell.isAir()) extendedSlots.append(i);
+            if (topWool(level, colors[i], clayAndRotation)) topSlots.append(i);
         }
-        String slots = extendedSlots.toString();
+        // The top wool of the set comes in one update, 2 to 4 ticks before the pistons under it have settled.
+        boolean whole = topSlots.length() == SHUT_AT_START;
+        String slots = (whole ? topSlots : extendedSlots).toString();
+        if (moving && !whole) {
+            LOG.scan("moving", "scan waiting: a wool column is still moving");
+            return; // read once the pistons settle: a moving cell is neither out nor in
+        }
         stableScans = slots.equals(scannedSlots) ? stableScans + 1 : 0;
         scannedSlots = slots;
-        if (slots.isEmpty() || stableScans < 1) {
+        if (slots.isEmpty() || stableScans < 1 && !whole) {
             LOG.scan("slots " + slots, "scan waiting: wool columns pushed out \"" + slots
                     + "\" (of purple/orange/blue/green/red) - " + (slots.isEmpty() ? "every door is open" : "read again next tick"));
             return;
@@ -216,7 +218,8 @@ public final class WaterSolverFeature {
         } else {
             // The bundled clicks are shown at once when the board as it stands finishes with them: a run of the model, well under a millisecond.
             WaterFlowModel model = board.model();
-            planShut = shutDoors(level, clayAndRotation);
+            planShut = 0;
+            for (int i = 0; i < slots.length(); i++) planShut |= 1 << slots.charAt(i) - '0';
             times = isStill(board, model) ? WaterBoards.solution(tolerance, identifier, slots, board.plane.gateMask()) : null;
             if (times != null) {
                 int[][] gap = leverGaps(tolerance);
@@ -720,12 +723,27 @@ public final class WaterSolverFeature {
         replanJob++; // a search still running is for a board that has moved on
     }
 
+    /** How many of the five doors Hypixel shuts, up to half a second after he comes in. */
+    private static final int SHUT_AT_START = 3;
+
+    /** The top cell of a door's middle column: wool from the tick the door starts to shut to the tick it starts to open. */
+    private static boolean topWool(Level level, WoolColor color, int[] cr) {
+        return level.getBlockState(realPos(15, 57, color.z, cr)).is(net.minecraft.tags.BlockTags.WOOL);
+    }
+
+    /** Whether the doors still move into place on a board no lever of which was clicked: whether Hypixel takes a lever then is not known. */
+    public static boolean doorsMoving() {
+        Level level = Minecraft.getInstance().level;
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        return level != null && cr != null && getCountedClicks() == 0 && shutDoors(level, cr) < 0;
+    }
+
     /** The colors whose door is shut (wool out), by ordinal bit; -1 while a door is moving. */
     private static int shutDoors(Level level, int[] cr) {
         int mask = 0;
         for (WoolColor color : WoolColor.values()) {
             net.minecraft.world.level.block.state.BlockState cell = level.getBlockState(realPos(15, 56, color.z, cr));
-            if (cell.is(Blocks.MOVING_PISTON)) return -1;
+            if (cell.is(Blocks.MOVING_PISTON) || cell.isAir() && topWool(level, color, cr)) return -1;
             if (!cell.isAir()) mask |= 1 << color.ordinal();
         }
         return mask;

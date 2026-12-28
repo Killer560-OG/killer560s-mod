@@ -674,3 +674,8 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   slide. In 11 rooms recorded with the bow it stood 13 to 34 ticks waiting for the bow (15 ticks a shot at 10 Attack Speed, 10 between hits),
   and a shot's slide shows 5.6 ticks after the click, a hit's 3. Not known: whether an arrow counts inside the immunity of a hit.
 - A landing still sneaking cost a second tick before a single click (quiz-onetick-1227, his 12-27 run): the sneak hold returned before the body turned, so the turn had a tick of its own. Turn onto the block while the sneak goes up; both are heard in the same movement packet. After an AOTV click the first warp still waits 3 ticks (util/ClickGap).
+- **Water Board's wool set is not in the world before he enters.** On 81 Hypixel visits every door was open at entry; the three doors shut
+  0 to 0.6 s later (even spread, the server looks every 10 ticks), unrelated to the layout, which is in the chunk from its first load. The top wool
+  (15, 57, z) of all three comes in ONE update, the pistons settle about 3 ticks after it, and a door that opens loses that top wool first. So exactly three top wools are the
+  whole set: `WaterSolverFeature.scan` reads them at once (3.5 ticks sooner on average). Nobody has clicked a lever before the doors stood, so whether
+  Hypixel takes one is unknown and Auto Water Board waits (`doorsMoving`). Testkit 93-solve-waterboard-woolwarp1227 and -woolhold1227.
