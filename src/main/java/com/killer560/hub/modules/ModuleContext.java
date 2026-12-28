@@ -159,7 +159,7 @@ public final class ModuleContext {
     /** A feature folded into another tab that keeps a toggle key of its own (ModuleKeybinds.EXTRAS). */
     public void keybindExtra(String tabId, String name, String label, BooleanSupplier on, Consumer<Boolean> set, Runnable save) {
         if (ok()) {
-            com.killer560.hub.gui.ModuleKeybinds.addExtra(tabId, name, label, on, set, save);
+            com.killer560.hub.gui.ModuleKeybinds.addExtra(id, tabId, name, label, on, set, save);
             keybinds.add(tabId);
         }
     }

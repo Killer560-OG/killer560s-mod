@@ -41,8 +41,11 @@ public final class RelayCalls {
             .executor(IO)
             .build();
 
-    private static volatile RelayAuth.Token cachedToken;
-    private static volatile String cachedTokenKey = "";
+    /** The sign-in every relay socket and call shares, for {@code cachedTokenKey} (relay|account), and one on its way. */
+    private static RelayAuth.Token cachedToken;
+    private static String cachedTokenKey = "";
+    private static CompletableFuture<RelayAuth.Token> signingIn;
+    private static String signingInKey = "";
     private static volatile String testToken;
 
     public record Reply(int status, JsonObject body, String error) {
@@ -64,6 +67,7 @@ public final class RelayCalls {
         HttpRequest.BodyPublisher publisher = body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8);
         return token(base)
+                .thenApply(RelayAuth.Token::value)
                 .thenCompose(t -> ModNet.sendAsync(HTTP, HttpRequest.newBuilder(URI.create(url))
                                 .timeout(TIMEOUT)
                                 .header("Authorization", "Bearer " + t)
@@ -71,7 +75,10 @@ public final class RelayCalls {
                                 .method(method, publisher)
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()))
-                .thenApply(RelayCalls::parse)
+                .thenApply(r -> {
+                    if (r.statusCode() == 401) dropToken();
+                    return parse(r);
+                })
                 .exceptionally(e -> new Reply(-1, new JsonObject(), reason(e)));
     }
 
@@ -92,27 +99,33 @@ public final class RelayCalls {
     public static CompletableFuture<String> bearer() {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
         if (!RelayEndpoint.isUsable(base)) return CompletableFuture.failedFuture(new IllegalStateException("relay unavailable"));
-        return token(base);
+        return token(base).thenApply(RelayAuth.Token::value);
     }
 
-    private static CompletableFuture<String> token(String base) {
+    /** The relay refused the sign-in: the next caller signs in again. */
+    public static synchronized void dropToken() { cachedToken = null; }
+
+    /** The shared sign-in for {@code base} and the current account; callers at the same time wait for the same one. */
+    public static synchronized CompletableFuture<RelayAuth.Token> token(String base) {
         String forTest = tokenForTest();
-        if (forTest != null) {
-            return CompletableFuture.completedFuture(forTest);
-        }
+        if (forTest != null) return CompletableFuture.completedFuture(new RelayAuth.Token(forTest, Long.MAX_VALUE));
         Minecraft mc = Minecraft.getInstance();
         User user = mc == null ? null : mc.getUser();
         String key = base + "|" + (user == null ? "" : user.getProfileId());
-        RelayAuth.Token cached = cachedToken;
-        if (cached != null && key.equals(cachedTokenKey)
-                && cached.expiresAtMs() - System.currentTimeMillis() > TOKEN_REUSE_MARGIN_MS) {
-            return CompletableFuture.completedFuture(cached.value());
+        if (cachedToken != null && key.equals(cachedTokenKey)
+                && cachedToken.expiresAtMs() - System.currentTimeMillis() > TOKEN_REUSE_MARGIN_MS) {
+            return CompletableFuture.completedFuture(cachedToken);
         }
-        return RelayAuth.authenticate(HTTP, base).thenApply(issued -> {
-            cachedToken = issued;
-            cachedTokenKey = key;
-            return issued.value();
+        if (signingIn != null && key.equals(signingInKey) && !signingIn.isDone()) return signingIn.copy();
+        signingInKey = key;
+        signingIn = RelayAuth.authenticate(HTTP, base).thenApply(issued -> {
+            synchronized (RelayCalls.class) {
+                cachedToken = issued;
+                cachedTokenKey = key;
+            }
+            return issued;
         });
+        return signingIn.copy();
     }
 
     private static String reason(Throwable error) {

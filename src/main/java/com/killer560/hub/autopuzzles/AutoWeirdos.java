@@ -707,7 +707,7 @@ final class AutoWeirdos {
             waitFor(what + " - no warp onto a spot in reach (Etherwarp Reposition " + (cfg.isEtherwarpReposition()
                     ? "on" : "off") + ", AOTV " + (hasAotv(player) ? "in the hotbar" : "not in the hotbar")
                     + ") and auto-puzzle pathing is off");
-            AutoPuzzleActivity.waitsForHim();
+            AutoPuzzleActivity.waitsForHim(CAMERA);
             return;
         }
         // A walk: straight to the best spot on one level, else the nearest spot by walking (MazeWalk.planToSpot), else the Interactive Map.

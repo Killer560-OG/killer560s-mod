@@ -79,10 +79,11 @@ from a local jar; `ChangeFeaturesScreen` has `rowsForTest()` (`+id` when ticked)
 ## Online Count (`onlinecount/OnlinePresence`)
 
 Off in any client gametest (`fabric.client.gametest` set) unless `-Dkiller560.test.presence=true`; read on every tick, so
-a case may set it at run time. `-Dkiller560.test.presenceIntervalMs=N` replaces the 60 s heartbeat interval (the first
-beat after joining waits min(8 s, N), an island change min(15 s, N)); read on every tick. Service key `presence-relay`
-(the relay's `/presence` alone) is read on every send. It only beats while the stored server address is hypixel.net or a
-subdomain (`Scenario.labelServerAs` gives that), or sends "Main Menu" while no world and no connection exist (title screen; testkit 1104-online-menu leaves with `Scenario.toTitle()` and returns with `join()`). `OnlinePresence.sentForTest()` lists the bodies handed to the sender
+a case may set it at run time. It posts only while `OnlinePresence.socket` (set by `roomsim/SimReach`) is not UP;
+`-Dkiller560.test.presenceIntervalMs=N` replaces the 5 min between those reports (the first comes after min(8 s, N), with a
+socket still trying after N/2 to N). Service key `presence-relay` (the relay's `/presence` alone) is read on every send;
+`Scenario.labelServerAs` decides whether the place is a Hypixel one. The relay's question and the answer over the socket:
+testkit 1228-usage-*. `OnlinePresence.sentForTest()` lists the bodies handed to the sender
 ("epochMillis json", recorded before the network), `resultsForTest()` what each ended in ("HTTP 204" or the exception's
 name), `warnedForTest()` whether its one WARN was logged, `sessionForTest()`, `clearForTest()`;
 `locationFor(onSkyblock, tabArea, floor)` is the location rule on its own (testkit 1102-online-*).

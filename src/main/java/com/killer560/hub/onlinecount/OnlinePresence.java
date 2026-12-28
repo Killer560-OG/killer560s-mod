@@ -10,6 +10,7 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.SkyblockGate;
 import com.killer560.hub.util.TabText;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -33,44 +34,47 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Online Count: while in a world or on the title screen, one {@code POST /presence} goes to the relay every
- * {@link #INTERVAL_MS} (and soon after an island change) with exactly two fields: {@code session}, a random
- * in-memory id, and {@code location}: the SkyBlock island or area; elsewhere on Hypixel "Limbo", a lobby or a game (with
- * its mode when the sidebar names one), read only from what the client already shows; "Main Menu", "Singleplayer" or
- * "Other Server" outside Hypixel.
- * Leaving Hypixel sends "Offline" once. Always on in both builds.
+ * Online Count: which island this game is on, for /online in the Discord and here. Nothing is sent on a timer: when somebody
+ * looks and the relay's saved count is over five minutes old, it asks over the sim-invite socket ({@code roomsim/SimReach}).
+ * The answer is one word, read only from what the client already shows: the SkyBlock island or area; elsewhere on Hypixel
+ * "Limbo", a lobby or a game (with its mode when the sidebar names one); "Main Menu", "Singleplayer" or "Other Server".
+ * <p>
+ * A game without that socket (Receive Sim Invites off, or no sign-in) sends one {@code POST /presence} every
+ * {@link #INTERVAL_MS} with that word and {@code session}, a random in-memory id, and "Offline" once the socket is up or the
+ * game closes. Always on in both builds.
  * <p>
  * Never in a client gametest unless {@code -Dkiller560.test.presence=true}. Every failure is silent: no chat,
- * one WARN per session at most, nothing thrown into a tick or onto the netty thread.
+ * one WARN per session at most, nothing thrown into a tick.
  */
 public final class OnlinePresence {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-onlinecount");
 
-    /** One heartbeat a minute. The relay counts a session online for 3 minutes after its last one. */
-    public static final long INTERVAL_MS = 60_000L;
-    /** First heartbeat this long after joining, so the tab list's Area line has arrived. */
+    /** Without a socket. The relay counts such a session for 11 minutes after its last report. */
+    public static final long INTERVAL_MS = 5 * 60_000L;
+    /** First report this long after the start. A socket still trying gets longer: after a relay update they all are. */
     static final long FIRST_DELAY_MS = 8_000L;
-    /** An island change is sent early, but never sooner than this after the last send (the relay refuses under 10 s). */
-    static final long CHANGE_GAP_MS = 15_000L;
+
+    /** Whether the relay can ask this game: yes, not yet, or never. */
+    public enum Socket { UP, TRYING, NONE }
+
+    /** Set by the sim, which holds the socket; without the sim there is none. */
+    public static volatile Supplier<Socket> socket = () -> Socket.NONE;
     static final int MAX_LOCATION = 32;
     public static final String OFFLINE = "Offline";
     public static final String NOT_SKYBLOCK = "Hypixel (not Skyblock)";
     public static final String SKYBLOCK = "Skyblock";
     /** The title screen or any menu with no connection and no world (the relay counts it and lists it on its own line). */
     public static final String MAIN_MENU = "Main Menu";
-    private static final int MODE_NONE = 0;
-    private static final int MODE_HYPIXEL = 1;
-    private static final int MODE_MENU = 2;
-    /** In a world that is not Hypixel: the singleplayer sim or any other server. */
-    private static final int MODE_LOCAL = 3;
     public static final String SINGLEPLAYER = "Singleplayer";
     public static final String OTHER_SERVER = "Other Server";
 
@@ -97,10 +101,10 @@ public final class OnlinePresence {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     // Client thread only.
-    private static int mode;
-    private static long joinedAt;
-    private static long lastSentAt;
-    private static String lastLocation = "";
+    private static long nextAt;
+    private static Socket before;
+    /** The relay holds a report of this session. */
+    private static boolean reported;
     private static int tick;
 
     /** The level the Limbo line arrived in (the line can beat the level switch by a moment), null when not in Limbo. */
@@ -108,7 +112,6 @@ public final class OnlinePresence {
     private static long limboAt;
 
     // Any thread.
-    private static volatile boolean live;
     private static volatile boolean warned;
     private static final AtomicInteger PENDING = new AtomicInteger();
     private static final List<String> SENT = new ArrayList<>();
@@ -127,18 +130,8 @@ public final class OnlinePresence {
                 limboAt = System.currentTimeMillis();
             }
         });
-        // Netty thread (CLAUDE.md): read only the volatile flag and queue the send; no client or world state.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            try {
-                limboLevel = null;
-                if (live) {
-                    live = false;
-                    send(OFFLINE);
-                }
-            } catch (Throwable ignored) {
-                // never onto the packet path
-            }
-        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> limboLevel = null);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> goOffline());
     }
 
     /** Off in a client gametest unless the harness turns it on. Read on every tick. */
@@ -149,47 +142,40 @@ public final class OnlinePresence {
     static long interval() { return Long.getLong("killer560.test.presenceIntervalMs", INTERVAL_MS); }
 
     private static void onTick(Minecraft mc) {
-        if (++tick % 20 != 0) {
+        if (++tick % 20 != 0) return;
+        Socket now = allowedHere() ? socket.get() : Socket.UP;
+        long time = System.currentTimeMillis();
+        if (now != before) {
+            before = now;
+            // A switch of states keeps an earlier report's five minutes.
+            if (!reported) {
+                long interval = interval();
+                nextAt = time + (now == Socket.TRYING ? ThreadLocalRandom.current().nextLong(interval / 2, interval) : Math.min(FIRST_DELAY_MS, interval));
+            }
+        }
+        if (now == Socket.UP) {
+            goOffline();
             return;
         }
-        int nextMode = MODE_NONE;
-        if (allowedHere()) {
-            if (mc.level != null) {
-                nextMode = mc.player == null ? MODE_NONE : onHypixel(mc.getCurrentServer()) ? MODE_HYPIXEL : MODE_LOCAL;
-            } else if (mc.getConnection() == null) {
-                nextMode = MODE_MENU;
-            }
-        }
-        long now = System.currentTimeMillis();
-        if (nextMode != mode) {
-            // A switch restarts the first-beat delay and drops the old row (Offline, if the DISCONNECT listener has not
-            // already). lastSentAt is kept across Hypixel <-> title screen so the relay's 10 s floor holds.
-            if (live) {
-                live = false;
-                send(OFFLINE);
-            }
-            if (mode == MODE_NONE) {
-                lastSentAt = 0L;
-            }
-            mode = nextMode;
-            joinedAt = now;
-            lastLocation = "";
-        }
-        if (mode == MODE_NONE) {
-            return;
-        }
-        long interval = interval();
-        String location = mode == MODE_MENU ? MAIN_MENU
-                : mode == MODE_LOCAL ? (mc.getSingleplayerServer() != null ? SINGLEPLAYER : OTHER_SERVER) : currentLocation(mc);
-        boolean due = now - joinedAt >= Math.min(FIRST_DELAY_MS, interval)
-                && (lastSentAt == 0L || now - lastSentAt >= interval
-                || (!location.equals(lastLocation) && now - lastSentAt >= Math.min(CHANGE_GAP_MS, interval)));
-        if (due) {
-            lastSentAt = now;
-            lastLocation = location;
-            live = true;
-            send(location);
-        }
+        String place = time < nextAt ? null : place(mc);
+        if (place == null) return;
+        nextAt = time + interval();
+        reported = true;
+        send(place);
+    }
+
+    /** Takes this session's report back, so a game that can be asked is not counted twice. */
+    private static void goOffline() {
+        if (!reported) return;
+        reported = false;
+        send(OFFLINE);
+    }
+
+    /** The word this game is counted under, null between two worlds. Client thread. */
+    public static String place(Minecraft mc) {
+        if (mc.level == null) return mc.getConnection() == null ? MAIN_MENU : null;
+        if (mc.player == null) return null;
+        return onHypixel(mc.getCurrentServer()) ? currentLocation(mc) : mc.getSingleplayerServer() != null ? SINGLEPLAYER : OTHER_SERVER;
     }
 
     /** The address the player connected to is hypixel.net or one of its subdomains. */
@@ -279,11 +265,12 @@ public final class OnlinePresence {
         return "";
     }
 
-    /** The exact body sent: {@code {"session": ..., "location": ...}} and nothing else. */
+    /** The exact body sent: {@code {"session": ..., "location": ..., "slow": true}} and nothing else. */
     static String body(String location) {
         JsonObject o = new JsonObject();
         o.addProperty("session", SESSION);
         o.addProperty("location", location);
+        o.addProperty("slow", true);
         return o.toString();
     }
 
@@ -390,10 +377,9 @@ public final class OnlinePresence {
         synchronized (RESULTS) {
             RESULTS.clear();
         }
-        mode = MODE_NONE;
         limboLevel = null;
-        lastSentAt = 0L;
-        lastLocation = "";
+        before = null;
+        reported = false;
     }
 
     public static String sessionForTest() { return SESSION; }

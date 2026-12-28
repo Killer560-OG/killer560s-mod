@@ -134,7 +134,7 @@ final class FeatureAutoHooks {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Each config is looked up on every press: a profile apply reloads it.
             if (com.killer560.hub.modules.Modules.installed("secretaura")) {
-                ModuleKeybinds.addExtra(ModuleKeybinds.SECRET_TRIGGERBOT_ID, "Secret Triggerbot", ModuleKeybinds.SECRET_TRIGGERBOT_LABEL,
+                ModuleKeybinds.addExtra("secretaura", ModuleKeybinds.SECRET_TRIGGERBOT_ID, "Secret Triggerbot", ModuleKeybinds.SECRET_TRIGGERBOT_LABEL,
                         () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),
                         v -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().setEnabled(v),
                         () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().save());

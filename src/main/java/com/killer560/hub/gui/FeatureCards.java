@@ -141,7 +141,7 @@ public final class FeatureCards {
             return null;
         }
         try {
-            return MasterSwitch.of(tab.masterToggles(built));
+            return MasterSwitch.of(tab, built);
         } catch (RuntimeException e) {
             return null;
         }

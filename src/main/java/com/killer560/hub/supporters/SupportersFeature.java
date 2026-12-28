@@ -36,7 +36,10 @@ public final class SupportersFeature {
 
     /** Shared by {@link #register} and {@link #refreshNow}. */
     private static final BiConsumer<Integer, List<SupporterEntry>> ON_FETCHED =
-            (version, entries) -> apply(version, entries, true);
+            (version, entries) -> {
+                if (entries == null) checkSelf();
+                else apply(version, entries, true);
+            };
 
     private SupportersFeature() {
     }
@@ -48,12 +51,12 @@ public final class SupportersFeature {
             apply(cached.version(), cached.entries(), false);
         }
         SupportersChatRewriter.register();
-        SupportersFetcher.start(ON_FETCHED);
+        SupportersFetcher.start(cached.entries().isEmpty() ? -1 : cached.version(), ON_FETCHED);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 com.killer560.hub.util.FeatureGuard.end("SupportersStartupCheck", client -> SupportersAutoShare.tickStartupCheck()));
     }
 
-    /** Re-fetches now instead of at the next poll (up to 5 minutes), after a successful save/clear. */
+    /** Re-fetches now instead of at the next poll (up to half an hour), after a successful save/clear. */
     public static void refreshNow() { SupportersFetcher.fetchNow(ON_FETCHED); }
 
     private static void apply(int version, List<SupporterEntry> entries, boolean persist) {
@@ -71,15 +74,17 @@ public final class SupportersFeature {
             }
         }
         byUuid = Map.copyOf(map);
-        Minecraft mc = Minecraft.getInstance();
-        if (persist && mc != null && mc.getUser() != null && !map.containsKey(mc.getUser().getProfileId())) {
-            SupportersAutoShare.selfMissing();
-        }
+        if (persist) checkSelf();
         // Wave/Pulse names are recolored at draw time (NameAnimation), recognized by these texts.
         com.killer560.hub.namechanger.NameAnimation.setShared(animated);
         if (persist) {
             SupportersCache.save(version, entries);
         }
+    }
+
+    private static void checkSelf() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getUser() != null && !byUuid.containsKey(mc.getUser().getProfileId())) SupportersAutoShare.selfMissing();
     }
 
     /** Whether {@code id} is in the fetched list at all (Song Tag shares only for supporters). */

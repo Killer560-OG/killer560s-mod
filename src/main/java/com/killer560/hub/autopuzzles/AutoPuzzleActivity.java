@@ -286,8 +286,11 @@ public final class AutoPuzzleActivity {
     private static int stuckLast;
     private static final int STUCK_TICKS = 10;
 
-    /** An auto says so on every tick of such a wait; with the setting on it is no such wait. */
-    static void waitsForHim() {
+    /**
+     * An auto says so on every tick of such a wait; with the setting on it is no such wait. Its camera goes back to him:
+     * a held one marks the auto as working on every tick, and everything else holds for a working auto.
+     */
+    static void waitsForHim(FreeCam camera) {
         com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         if (room == null || AutoPuzzlesConfig.getInstance().isEtherwarpReposition()) {
             return;
@@ -297,6 +300,9 @@ public final class AutoPuzzleActivity {
             stuckFrom = ticks;
         }
         stuckLast = ticks;
+        if (stuckLast - stuckFrom >= STUCK_TICKS) {
+            camera.release(Minecraft.getInstance().player);
+        }
     }
 
     /** Whether the auto of {@code room} has stood waiting for him, for lack of Etherwarp Reposition. */

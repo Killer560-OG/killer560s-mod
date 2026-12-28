@@ -9,7 +9,9 @@ fabric.mod.json. `ModBoot` registers a module at its old place in the boot with 
 step of it with `Modules.at(id, point)`, which calls `ModModule.at(point)`), then `Modules.loadEntrypoints()` the rest; each
 `register(ModuleContext ctx)` runs inside `FeatureGuard.module`, so one that throws is logged and skipped.
 `Modules.add(id, body)` / `Modules.unregister(id)` do the same at runtime (a module added or removed in game; the
-menu picks it up at its next build). `Modules.present(id)` answers optional-feature questions.
+menu picks it up at its next build). `Modules.present(id)` answers optional-feature questions. `FeatureGuard` also notes
+which module registered a tick handler: one it switched off after repeated errors runs again when a card switch of that
+module is flipped (any card's switch for a module without a card), and once a session by itself in a new world.
 
 What `ModuleContext` adds, each next to the old central row (both work): `card(category, supplier)` (MenuCategories),
 `config(load)` and `derived(refresh)` (ProfileManager), `tooltip(label, text)` (SettingTooltips), `blurb(tabClass, text)`

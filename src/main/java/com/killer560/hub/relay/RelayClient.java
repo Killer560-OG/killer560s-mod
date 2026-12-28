@@ -53,9 +53,7 @@ public final class RelayClient {
 
     /** The relay's own limit. */
     static final long KEEPALIVE_SECONDS = 30L;
-    private static final long BACKOFF_BASE_MS = 2_000L;
-    private static final long BACKOFF_CAP_MS = 120_000L;
-    private static final long TOKEN_REUSE_MARGIN_MS = 5 * 60_000L;
+    static final long BACKOFF_CAP_MS = 120_000L;
     /** The relay closes a player who is not on the party's list with this. */
     private static final int NOT_IN_PARTY = 4003;
 
@@ -92,9 +90,6 @@ public final class RelayClient {
     // WORKER thread only.
     private static String connectedUrl = "";
     private static String connectedRoom = "";
-    private static RelayAuth.Token token;
-    private static String tokenUrl = "";
-    private static String tokenAccount = "";
     private static int attempt;
     /** Bumped on every (re)connect so callbacks from an abandoned socket are ignored. */
     private static volatile long generation;
@@ -120,12 +115,9 @@ public final class RelayClient {
 
     public static void setListener(RelayListener value) { listener = value == null ? NO_LISTENER : value; }
 
-    /** Drops the cached token and reconnects both relay sockets as the account swapped to. */
+    /** Reconnects both relay sockets as the account swapped to. */
     public static void forgetToken() {
         WORKER.execute(() -> {
-            token = null;
-            tokenUrl = "";
-            tokenAccount = "";
             connectedUrl = "";
             connectedRoom = "";
             reconcile();
@@ -233,8 +225,6 @@ public final class RelayClient {
         closeSocket();
         connectedUrl = "";
         connectedRoom = "";
-        token = null;
-        tokenUrl = "";
         attempt = 0;
         reportedFailure = false;
         activeRoom = "";
@@ -253,7 +243,7 @@ public final class RelayClient {
         WebSocket.Builder builder = HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(15));
         String names = RelayRoom.shownNames(room);
         if (names != null) builder.header("x-room-names", names);
-        tokenFor(url)
+        RelayCalls.token(url)
                 .thenCompose(issued -> ModNet.webSocket(builder,
                         RelayEndpoint.websocket(url, room, issued.value()), listener))
                 .whenComplete((ws, error) -> WORKER.execute(() -> {
@@ -264,6 +254,7 @@ public final class RelayClient {
                         return;
                     }
                     if (error != null) {
+                        if (RelayRetry.signInRefused(error)) RelayCalls.dropToken();
                         if (refused(room, error)) stayOut();
                         else failed(reason(error));
                         return;
@@ -278,25 +269,6 @@ public final class RelayClient {
                     LOGGER.info("[Relay] Connected to {} (room {})", url, room);
                     listener.live.complete(null);
                 }));
-    }
-
-    static CompletableFuture<RelayAuth.Token> tokenFor(String url) {
-        String forTest = RelayCalls.tokenForTest();
-        if (forTest != null) return CompletableFuture.completedFuture(new RelayAuth.Token(forTest, Long.MAX_VALUE));
-        RelayAuth.Token cached = token;
-        String account = currentAccount();
-        if (cached != null && url.equals(tokenUrl) && account.equals(tokenAccount)
-                && cached.expiresAtMs() - System.currentTimeMillis() > TOKEN_REUSE_MARGIN_MS) {
-            return CompletableFuture.completedFuture(cached);
-        }
-        return RelayAuth.authenticate(HTTP, url).thenApply(issued -> {
-            WORKER.execute(() -> {
-                token = issued;
-                tokenUrl = url;
-                tokenAccount = account;
-            });
-            return issued;
-        });
     }
 
     /** Whether the relay said no to this account in this party's room (426: it wants the names, and was not shown them). */
@@ -315,13 +287,10 @@ public final class RelayClient {
     private static void failed(String why) {
         closeSocket();
         cancelKeepAlive();
-        // A stale token looks like an unreachable relay, so always re-authenticate.
-        token = null;
-        tokenUrl = "";
         lastError = why;
         state = State.RETRYING;
         attempt++;
-        long delay = backoffMs(attempt);
+        long delay = RelayRetry.delayMs(attempt, BACKOFF_CAP_MS);
         LOGGER.warn("[Relay] {} - retrying in {}s", why, delay / 1000);
         if (!reportedFailure) {
             // Told once per outage, not per retry.
@@ -341,13 +310,6 @@ public final class RelayClient {
             return;
         }
         connect(wantUrl, wantRoom);
-    }
-
-    /** 2s, 4s, 8s ... capped at 2 minutes, with +/-20% jitter. */
-    static long backoffMs(int failures) {
-        long base = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS << Math.min(Math.max(failures - 1, 0), 6));
-        long jitter = base / 5;
-        return base + ThreadLocalRandom.current().nextLong(-jitter, jitter + 1);
     }
 
     private static void startKeepAlive(long gen) {

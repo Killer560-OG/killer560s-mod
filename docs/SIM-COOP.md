@@ -162,12 +162,13 @@ is not revealed. The Presence object is untouched (no player data there, owner's
 
 Mod side:
 - `roomsim/SimReach`: the socket while Sim Settings' "Receive Sim Invites" is ON (default ON, `SimCoopConfig.receiveInvites`,
-  BoolFields, in ProfileManager through SimCoopConfig). Connects from a client tick every second (never at boot), backs off
-  5 s .. 10 min with jitter, reconnects on an account switch, closes when OFF and on client stop; the socket is stored in
+  BoolFields, in ProfileManager through SimCoopConfig). Connects from a client tick every second (never at boot), retries
+  after `relay/RelayRetry`'s random waits (at most 10 min) and after two unanswered pings, reconnects on an account switch, closes when OFF and on client stop; the socket is stored in
   `onOpen`, before any message can arrive. It sends the block list (`SimCoopConfig.blocked`, at most 100, saved as
   `blockedInviters`) after connecting and on every change. An invite shows as a chat line with [Join] [Decline] [Block]
   (`/siminvite join|decline|block <n>`) in a world, or a Join / Decline prompt on the title and sim menus; live invites
-  (10 kept, dropped at expiry) are also listed at the top of the Join page with Decline and Block. Join leaves the current
+  (10 kept, dropped at expiry) are also listed at the top of the Join page with Decline and Block. The socket also carries
+  the Online Count's question (`where`, answered with the island) and a new safety list (`blocklist`). Join leaves the current
   world, opens the Join page and asks the relay with the invite key (`SimMultiplayerScreen.join(roomId, name, null, key)`),
   then the phase-2 ticket path. Joining while hosting is refused.
 - Owner: Session page -> "Invite Players": the relay is asked which of his mirrored /fl friends, Best Friends and mod users

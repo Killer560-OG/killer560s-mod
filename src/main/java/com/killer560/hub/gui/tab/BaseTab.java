@@ -19,6 +19,8 @@ import java.util.function.Supplier;
 
 public abstract class BaseTab {
     public final String name;
+    /** The module this tab is from, "" for core (set when the menu is built). */
+    public String module = "";
 
     /** Edit HUD boxes this card's Reset puts back at their default spot (positions live outside the card's config). */
     public java.util.List<String> hudElementIds() {

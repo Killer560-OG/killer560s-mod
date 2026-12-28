@@ -1,5 +1,8 @@
 package com.killer560.hub.gui;
 
+import com.killer560.hub.gui.tab.BaseTab;
+import net.minecraft.client.gui.components.AbstractWidget;
+
 import java.util.List;
 
 /**
@@ -21,9 +24,11 @@ public final class MasterSwitch {
         this.parts = parts;
     }
 
-    /** The switch for {@code rows} (one or more), or null when there are none. */
-    public static MasterSwitch of(List<SettingsButtonWidget> rows) {
-        return rows == null || rows.isEmpty() ? null : new MasterSwitch(List.copyOf(rows));
+    /** The switch of {@code tab} among its {@code built} rows, or null when it has none. Any press of these rows tells FeatureGuard. */
+    public static MasterSwitch of(BaseTab tab, List<AbstractWidget> built) {
+        List<SettingsButtonWidget> rows = tab.masterToggles(built);
+        rows.forEach(r -> r.module = tab.module);
+        return rows.isEmpty() ? null : new MasterSwitch(List.copyOf(rows));
     }
 
     /** The independent rows behind the switch. */

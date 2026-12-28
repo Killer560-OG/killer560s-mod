@@ -34,7 +34,9 @@ public class OnlineScreen extends Screen implements MenuThemedScreen {
     private final Screen parent;
     /** Island -> players, relay order (most first); null while loading or after a failure. */
     private volatile List<Map.Entry<String, Integer>> rows;
-    private volatile String status = "Loading...";
+    /** " right now", or how old the relay's saved count is. */
+    private volatile String when = " right now";
+    private volatile String status = "Checking...";
     /** Test hook: a fixed relay reply used instead of the network. */
     private static volatile String fixtureForTest;
     private long lastFetch;
@@ -125,7 +127,7 @@ public class OnlineScreen extends Screen implements MenuThemedScreen {
             lines[i] = new Line(new ItemStack(OnlineIcons.of(place)), MenuStyle.ellipsize(place, nameW), counts[i],
                     font.width(counts[i]));
         }
-        total = sum + (sum == 1 ? " player" : " players") + " online right now";
+        total = sum + (sum == 1 ? " player" : " players") + " online" + when;
     }
 
     @Override
@@ -137,7 +139,7 @@ public class OnlineScreen extends Screen implements MenuThemedScreen {
         long now = System.currentTimeMillis();
         if (now - lastFetch < 2000) return;
         lastFetch = now;
-        status = "Loading...";
+        status = "Checking...";
         String fx = fixtureForTest;
         if (fx != null) {
             apply(fx);
@@ -152,8 +154,16 @@ public class OnlineScreen extends Screen implements MenuThemedScreen {
             status = "Could not reach the relay.";
             return;
         }
+        when = age(json);
         rows = r;
         status = "";
+    }
+
+    /** The relay counts at most every five minutes and says when it did ("at"); a PC clock that is off reads as now. */
+    private static String age(String json) {
+        var at = JsonParser.parseString(json).getAsJsonObject().get("at");
+        long minutes = at == null ? 0 : (System.currentTimeMillis() - at.getAsLong()) / 60_000L;
+        return minutes < 1 || minutes > 5 ? " right now" : ", counted " + minutes + " min ago";
     }
 
     @Override

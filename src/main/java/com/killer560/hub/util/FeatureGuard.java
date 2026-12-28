@@ -1,8 +1,12 @@
 package com.killer560.hub.util;
 
+import com.killer560.hub.modules.Modules;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import org.slf4j.Logger;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>An exception thrown out of a tick handler reaches Minecraft's game loop and crashes the client, and a stranger
  * cannot tell which of a hundred features threw. A guarded handler catches, logs with the feature's name, and after
- * {@link #MAX_FAILURES} failures stops calling that handler and says so in chat.
+ * {@link #MAX_FAILURES} failures stops calling that handler and says so in chat. It is called again once its card's
+ * switch is flipped ({@link #switched}), and once a session by itself in a new world ({@link #off}).
  *
  * <p><b>It deliberately does not fail quietly.</b> Every throw is logged at ERROR with a stack trace, and the first
  * one is announced in chat as well as the disable, so the failure is easy to report.
@@ -25,12 +30,38 @@ public final class FeatureGuard {
     private static final int MAX_FAILURES = 3;
 
     private static final Map<String, Integer> FAILURES = new ConcurrentHashMap<>();
-    private static final Set<String> DISABLED = ConcurrentHashMap.newKeySet();
+    /** Each switched-off handler and the world that happened in (weakly, so a left world can be freed). */
+    private static final Map<String, WeakReference<ClientLevel>> DISABLED = new ConcurrentHashMap<>();
+    /** Handlers a new world has already brought back this session. */
+    private static final Set<String> RETRIED = ConcurrentHashMap.newKeySet();
+    /** The module that registered each handler, "" for core. */
+    private static final Map<String, String> OWNERS = new ConcurrentHashMap<>();
+    /** The module whose registration is running, "" outside one. */
+    private static String registering = "";
     /** Set once anything is ever disabled, so the per-tick check is a field read until then. Never cleared by
-     *  {@link #reset}: a stale true only costs the set lookup it replaced. */
+     *  {@link #reset}: a stale true only costs the lookup it replaced. */
     private static volatile boolean anyDisabled;
 
     private FeatureGuard() {
+    }
+
+    /** A handler's timing slot; also notes which module it is from. */
+    private static int slot(String name) {
+        OWNERS.put(name, registering);
+        return ModCallbackTimes.slot(name);
+    }
+
+    /**
+     * Whether {@code name} is switched off. The first new world after that brings it back, once a session only: a feature
+     * that fails in every world must not say so in every world.
+     */
+    private static boolean off(String name, Minecraft client) {
+        WeakReference<ClientLevel> in = DISABLED.get(name);
+        if (in == null) return false;
+        if (client.level == null || client.level == in.get() || !RETRIED.add(name)) return true;
+        LOGGER.info("[{}] runs again in a new world", name);
+        reset(name);
+        return false;
     }
 
     /** Wraps a START_CLIENT_TICK handler. {@code name} is what the user will see if it has to be disabled. */
@@ -39,9 +70,9 @@ public final class FeatureGuard {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
         // The try is written out here, not a shared run(Runnable): that allocated a lambda per handler per tick and
         // added a megamorphic call in front of every guarded handler.
-        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
+        int slot = slot(name);
         return client -> {
-            if (anyDisabled && DISABLED.contains(name)) return;
+            if (anyDisabled && off(name, client)) return;
             long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onStartTick(client);
@@ -57,9 +88,9 @@ public final class FeatureGuard {
     /** Wraps an END_CLIENT_TICK handler. */
     public static ClientTickEvents.EndTick end(String name, ClientTickEvents.EndTick guarded) {
         ClientTickEvents.EndTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.EndTick.class, guarded);
-        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
+        int slot = slot(name);
         return client -> {
-            if (anyDisabled && DISABLED.contains(name)) return;
+            if (anyDisabled && off(name, client)) return;
             long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onEndTick(client);
@@ -83,7 +114,7 @@ public final class FeatureGuard {
     public static ClientTickEvents.StartTick start(String name, int bit, ClientTickEvents.StartTick guarded) {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
         boolean[] ranOn = {true};
-        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
+        int slot = slot(name);
         return client -> {
             if (!FeatureBits.on(bit)) {
                 if (!ranOn[0]) {
@@ -94,7 +125,7 @@ public final class FeatureGuard {
             } else {
                 ranOn[0] = true;
             }
-            if (anyDisabled && DISABLED.contains(name)) return;
+            if (anyDisabled && off(name, client)) return;
             long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onStartTick(client);
@@ -112,7 +143,7 @@ public final class FeatureGuard {
     public static ClientTickEvents.EndTick end(String name, int bit, ClientTickEvents.EndTick guarded) {
         ClientTickEvents.EndTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.EndTick.class, guarded);
         boolean[] ranOn = {true};
-        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
+        int slot = slot(name);
         return client -> {
             if (!FeatureBits.on(bit)) {
                 if (!ranOn[0]) {
@@ -123,7 +154,7 @@ public final class FeatureGuard {
             } else {
                 ranOn[0] = true;
             }
-            if (anyDisabled && DISABLED.contains(name)) return;
+            if (anyDisabled && off(name, client)) return;
             long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onEndTick(client);
@@ -242,11 +273,11 @@ public final class FeatureGuard {
         String[] ns = names.clone();
         int[] slots = new int[ns.length];
         for (int i = 0; i < ns.length; i++) {
-            slots[i] = com.killer560.hub.util.ModCallbackTimes.slot(ns[i]);
+            slots[i] = slot(ns[i]);
         }
         return client -> {
             for (int i = 0; i < handlers.length; i++) {
-                if (anyDisabled && DISABLED.contains(ns[i])) continue;
+                if (anyDisabled && off(ns[i], client)) continue;
                 long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
                 try {
                     handlers[i].onEndTick(client);
@@ -291,11 +322,27 @@ public final class FeatureGuard {
         };
     }
 
-    /** Every feature the guard has switched off this session. */
-    public static Set<String> disabled() { return Set.copyOf(DISABLED); }
+    /** Every feature that is switched off by the guard right now. */
+    public static Set<String> disabled() { return Set.copyOf(DISABLED.keySet()); }
 
-    /** Clears the guard's memory of a feature, so it runs again - used after the user fixes their config. */
-    public static void reset(String name) {
+    /**
+     * A switch of a card of {@code module} ("" for core) was flipped: its handlers run again, and so do those of modules
+     * without a card, which no switch of their own could bring back. OFF counts as well as ON, so the handler's own
+     * switched-off branch drops what it held when it threw and ON starts clean.
+     */
+    public static void switched(String module) {
+        if (!anyDisabled) return;
+        for (String name : DISABLED.keySet()) {
+            String owner = OWNERS.get(name);
+            if (owner.equals(module) || !Modules.hasCard(owner)) {
+                LOGGER.info("[{}] runs again: a switch was flipped", name);
+                reset(name);
+            }
+        }
+    }
+
+    /** Clears the guard's memory of a handler, so it runs again. */
+    private static void reset(String name) {
         DISABLED.remove(name);
         FAILURES.remove(name);
         LAST_FAILURE.remove(name);
@@ -303,7 +350,7 @@ public final class FeatureGuard {
 
     /**
      * How long a failure counts against a feature: five minutes. Three failures inside that really is broken; three
-     * unrelated one-offs across an evening must not switch a feature off for the session.
+     * unrelated one-offs across an evening must not switch a feature off.
      */
     private static final long FAILURE_WINDOW_MS = 5 * 60 * 1000L;
 
@@ -331,22 +378,28 @@ public final class FeatureGuard {
                     + "Please send a bug report.");
         }
         if (count >= MAX_FAILURES) {
-            DISABLED.add(name);
+            DISABLED.put(name, new WeakReference<>(Minecraft.getInstance().level));
             anyDisabled = true;
-            notifyUser("§c" + name + " has been switched off for this session after " + MAX_FAILURES
-                    + " errors, so it cannot crash your game. Everything else is still running.");
-            LOGGER.error("[{}] disabled for this session after {} failures", name, MAX_FAILURES);
+            notifyUser("§c" + name + " has been switched off after " + MAX_FAILURES
+                    + " errors, so it cannot crash your game. Everything else is still running. To bring it back, turn "
+                    + (Modules.hasCard(OWNERS.get(name)) ? "it" : "any feature") + " off and on in the menu"
+                    + (RETRIED.contains(name) ? "." : " or change worlds."));
+            LOGGER.error("[{}] switched off after {} failures", name, MAX_FAILURES);
         }
     }
 
     /** Runs one module's registration; a throw is logged and the module skipped, never the game. Returns whether it ran clean. */
     public static boolean module(String id, Runnable body) {
+        String outer = registering;
+        registering = id.split("\\.", 2)[0]; // a later step of a module is "id.step"
         try {
             body.run();
             return true;
         } catch (Throwable t) {
             LOGGER.error("[module {}] failed to register and was skipped", id, t);
             return false;
+        } finally {
+            registering = outer;
         }
     }
 

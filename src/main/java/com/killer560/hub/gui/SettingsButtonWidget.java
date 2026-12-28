@@ -89,6 +89,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     private Runnable after;
+    /** On a card's switch row: its module, whose switched-off handlers a press brings back; null on any other row. */
+    String module;
     /** Built with {@link #back}. */
     private boolean headerBack;
 
@@ -114,6 +116,9 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             return;
         }
         action.onPress(this);
+        if (module != null) {
+            com.killer560.hub.util.FeatureGuard.switched(module);
+        }
         if (after != null) {
             after.run();
         }

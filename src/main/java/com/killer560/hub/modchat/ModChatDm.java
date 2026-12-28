@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.relay.RelayCalls;
+import com.killer560.hub.relay.RelayRetry;
 import com.killer560.hub.relay.RelayEndpoint;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.OutgoingChat;
@@ -22,7 +23,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Mod Chat's socket: the global channel ({@code /kc <text>}) and direct messages ({@code /kc msg}, {@code /kc r}). While
@@ -33,7 +33,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class ModChatDm {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-modchat");
-    private static final long MIN_BACKOFF_MS = 5_000, MAX_BACKOFF_MS = 600_000, PING_MS = 50_000;
+    private static final long MAX_BACKOFF_MS = 600_000, PING_MS = 50_000;
     private static final int MAX_TEXT = ModChatFeature.MAX_TEXT;
     static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
 
@@ -44,7 +44,8 @@ public final class ModChatDm {
     private static volatile WebSocket socket;
     private static volatile boolean connecting;
     private static volatile int generation;
-    private static long nextTryMs, backoffMs = MIN_BACKOFF_MS, lastPingMs;
+    private static long nextTryMs, lastPingMs;
+    private static volatile int failures;
     private static String account = "";
     private static int ticks;
     private static long slowSaidMs;
@@ -91,7 +92,9 @@ public final class ModChatDm {
                         return;
                     }
                     connecting = false;
-                    if (err != null) failed("connect: " + err);
+                    if (err == null) return;
+                    if (RelayRetry.signInRefused(err)) RelayCalls.dropToken();
+                    failed("connect: " + err);
                 });
     }
 
@@ -102,9 +105,8 @@ public final class ModChatDm {
 
     private static void failed(String why) {
         socket = null;
-        nextTryMs = System.currentTimeMillis() + backoffMs + ThreadLocalRandom.current().nextLong(backoffMs / 2 + 1);
+        nextTryMs = System.currentTimeMillis() + RelayRetry.delayMs(++failures, MAX_BACKOFF_MS);
         LOGGER.info("[ModChat] direct messages: {}; next try in {} s", why, (nextTryMs - System.currentTimeMillis()) / 1000);
-        backoffMs = Math.min(MAX_BACKOFF_MS, backoffMs * 2);
     }
 
     private static void close() {
@@ -178,7 +180,7 @@ public final class ModChatDm {
                 return;
             }
             socket = ws; // stored before any message can arrive
-            backoffMs = MIN_BACKOFF_MS;
+            failures = 0;
             lastPingMs = System.currentTimeMillis();
             LOGGER.info("[ModChat] direct messages connected");
             ws.request(1);

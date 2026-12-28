@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.relay.RelayEndpoint;
+import com.killer560.hub.relay.RelayRetry;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -22,13 +23,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 /**
- * Fetches the public {@code GET /supporters} off the client thread: once at start, then every {@link #REFRESH_MS}.
+ * Fetches the public {@code GET /supporters} off the client thread: once at start, then every {@link #REFRESH_MS}, naming
+ * the version it has, so an unchanged list is an empty answer.
  * A failed fetch is logged and the caller ({@link SupportersFeature}) keeps its last list.
  */
 final class SupportersFetcher {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-supporters");
-    private static final long REFRESH_MS = 5 * 60 * 1000L;
+    private static final long REFRESH_MS = 30 * 60_000L;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -41,7 +43,6 @@ final class SupportersFetcher {
             .followRedirects(HttpClient.Redirect.NORMAL)
             // No .executor(EXECUTOR): fetchOnce blocks its only thread in send(), so the connect could never finish.
             .build();
-    private static final long RETRY_AFTER_FAILURE_MS = 30_000L;
     /** Bounds on what the relay may hand back: a real list is a few hundred short rows. */
     private static final int MAX_BODY_CHARS = 4_000_000;
     private static final int MAX_ENTRIES = 20_000;
@@ -49,28 +50,39 @@ final class SupportersFetcher {
     private SupportersFetcher() {
     }
 
-    /** {@code onFetched} runs on {@link #EXECUTOR} (never the client thread), only on a successful fetch. */
-    static void start(BiConsumer<Integer, List<SupporterEntry>> onFetched) {
+    /** EXECUTOR only: the version held (-1 for none) and the fetches failed in a row. */
+    private static int held = -1, failures;
+
+    /**
+     * {@code onFetched} runs on {@link #EXECUTOR} (never the client thread), only on a successful fetch, with a null list
+     * when it is still the one held. {@code version} is the cached list's, -1 for none.
+     */
+    static void start(int version, BiConsumer<Integer, List<SupporterEntry>> onFetched) {
+        held = version;
         EXECUTOR.execute(() -> runAndReschedule(onFetched));
     }
 
     /** One extra fetch outside the schedule ({@link SupportersFeature#refreshNow()}); the recurring one is untouched. */
-    static void fetchNow(BiConsumer<Integer, List<SupporterEntry>> onFetched) { EXECUTOR.execute(() -> fetchOnce(onFetched)); }
+    static void fetchNow(BiConsumer<Integer, List<SupporterEntry>> onFetched) { EXECUTOR.execute(() -> fetchOnce(onFetched, true)); }
 
-    /** Every 5 minutes after a good fetch, 30 seconds after a failed one. */
     private static void runAndReschedule(BiConsumer<Integer, List<SupporterEntry>> onFetched) {
-        boolean ok = fetchOnce(onFetched);
-        EXECUTOR.schedule(() -> runAndReschedule(onFetched), ok ? REFRESH_MS : RETRY_AFTER_FAILURE_MS, TimeUnit.MILLISECONDS);
+        failures = fetchOnce(onFetched, false) ? 0 : failures + 1;
+        EXECUTOR.schedule(() -> runAndReschedule(onFetched), failures == 0 ? REFRESH_MS : RelayRetry.delayMs(failures + 1, REFRESH_MS), TimeUnit.MILLISECONDS);
     }
 
-    private static boolean fetchOnce(BiConsumer<Integer, List<SupporterEntry>> onFetched) {
+    /** {@code whole}: the list as it is this moment; otherwise the relay may answer with one a minute old, or "unchanged". */
+    private static boolean fetchOnce(BiConsumer<Integer, List<SupporterEntry>> onFetched, boolean whole) {
         try {
             String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
-            HttpRequest req = HttpRequest.newBuilder(URI.create(base + "/supporters"))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(ModNet.url("supporters-relay", base + "/supporters" + (whole ? "" : "?v=" + held))))
                     .timeout(REQUEST_TIMEOUT)
                     .header("User-Agent", "Killer560sMod-Supporters/1.0")
                     .GET().build();
             HttpResponse<String> resp = ModNet.send(HTTP, req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() == 304) {
+                onFetched.accept(held, null);
+                return true;
+            }
             if (resp.statusCode() / 100 != 2) {
                 LOGGER.info("[Supporters] Fetch failed: HTTP {}", resp.statusCode());
                 return false;
@@ -83,6 +95,7 @@ final class SupportersFetcher {
             int version = body.has("version") ? body.get("version").getAsInt() : -1;
             List<SupporterEntry> entries = parseSupporters(body.get("supporters"));
             onFetched.accept(version, entries);
+            held = version;
             return true;
         } catch (Exception e) {
             LOGGER.info("[Supporters] Fetch error: {}", e.toString());

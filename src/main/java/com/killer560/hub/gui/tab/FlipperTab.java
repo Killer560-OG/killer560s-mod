@@ -7,6 +7,7 @@ import com.killer560.hub.bazaarflip.BazaarFlipFeature;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.fliphub.FlipHub;
 import com.killer560.hub.fliphub.FlipHubConfig;
+import com.killer560.hub.gui.MasterSwitch;
 import com.killer560.hub.gui.ModuleKeybinds;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingTooltips;
@@ -154,6 +155,7 @@ public class FlipperTab extends BaseTab implements KeyCaptureTab {
         for (AbstractWidget r : rows) {
             SettingTooltips.scope(r, tab.name);
         }
+        MasterSwitch.of(tab, rows); // the section's own switch counts as its card's
         out.addAll(rows);
         return y + 26;
     }

@@ -444,7 +444,7 @@ final class AutoBlaze {
                 }
             } else {
                 say("waiting: below Higher Blaze's top level and Etherwarp Reposition is off");
-                AutoPuzzleActivity.waitsForHim();
+                AutoPuzzleActivity.waitsForHim(CAMERA);
             }
             return;
         }

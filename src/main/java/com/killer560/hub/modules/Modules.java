@@ -1,6 +1,7 @@
 package com.killer560.hub.modules;
 
 import com.killer560.hub.gui.tab.BaseTab;
+import com.killer560.hub.gui.tab.FolderTab;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.loader.api.FabricLoader;
@@ -193,6 +194,26 @@ public final class Modules {
 
     // ---- reads by the core tables ------------------------------------------------------------------------------
 
+    /** Whether module {@code id} has a card in the menu. */
+    public static boolean hasCard(String id) {
+        for (ModuleContext c : LOADED) {
+            if (c.id().equals(id)) {
+                return !c.cards.isEmpty() || !c.homeCards.isEmpty();
+            }
+        }
+        return false;
+    }
+
+    /** Notes on {@code tab} and the tabs inside it which module they are from. */
+    private static BaseTab owned(BaseTab tab, String id) {
+        tab.module = id;
+        tab.sections().forEach(t -> owned(t, id));
+        if (tab instanceof FolderTab f) {
+            f.subTabs().forEach(t -> owned(t, id));
+        }
+        return tab;
+    }
+
     /** New tabs for a menu category, built now. */
     public static List<BaseTab> cards(String category) {
         if (LOADED.isEmpty()) {
@@ -202,7 +223,7 @@ public final class Modules {
         for (ModuleContext c : LOADED) {
             for (var s : c.cards.getOrDefault(category, List.of())) {
                 try {
-                    out.add(s.get());
+                    out.add(owned(s.get(), c.id()));
                 } catch (Throwable t) {
                     LOGGER.error("[{}] card for {} failed to build", c.id(), category, t);
                 }
@@ -216,7 +237,7 @@ public final class Modules {
         for (ModuleContext c : LOADED) {
             c.homeCards.forEach((slot, tab) -> {
                 try {
-                    out.put(slot, tab.get());
+                    out.put(slot, owned(tab.get(), c.id()));
                 } catch (Throwable t) {
                     LOGGER.error("[{}] Home card failed to build", c.id(), t);
                 }

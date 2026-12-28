@@ -968,7 +968,7 @@ public class ModScreen extends Screen {
         AbstractWidget banner = null;
         SettingsButtonWidget dropped = null;
         if (openFeature == tab) {
-            drawerMaster = MasterSwitch.of(tab.masterToggles(built));
+            drawerMaster = MasterSwitch.of(tab, built);
             if (drawerMaster != null) {
                 FeatureCards.setKnownState(tab, drawerMaster.isOn());
                 List<SettingsButtonWidget> parts = drawerMaster.parts();

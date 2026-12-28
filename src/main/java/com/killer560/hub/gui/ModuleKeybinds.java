@@ -42,7 +42,7 @@ public final class ModuleKeybinds {
     /** A feature folded into another tab's drawer that keeps a toggle key of its own (no card, so no
      *  {@link FeatureCards#toggle}): its id is the bind's key in the saved file, so a bind made while it had its own card
      *  carries over. */
-    private record Extra(String name, String label, java.util.function.BooleanSupplier on,
+    private record Extra(String module, String name, String label, java.util.function.BooleanSupplier on,
                          java.util.function.Consumer<Boolean> set, Runnable save) {
     }
 
@@ -62,10 +62,10 @@ public final class ModuleKeybinds {
     /** A bind saved under a card id that no longer exists, taken over once by the Auto Clear card; NONE when there is none. */
     public static java.util.function.IntSupplier oldBind = () -> KeyUtil.NONE;
 
-    /** A module's folded-in toggle key (ModuleContext.keybindExtra). */
-    public static void addExtra(String tabId, String name, String label, java.util.function.BooleanSupplier on,
+    /** A folded-in toggle key of {@code module} (ModuleContext.keybindExtra). */
+    public static void addExtra(String module, String tabId, String name, String label, java.util.function.BooleanSupplier on,
                                 java.util.function.Consumer<Boolean> set, Runnable save) {
-        EXTRAS.put(tabId, new Extra(name, label, on, set, save));
+        EXTRAS.put(tabId, new Extra(module, name, label, on, set, save));
     }
 
     public static void removeExtra(String tabId) {
@@ -272,6 +272,7 @@ public final class ModuleKeybinds {
             if (on && !extra.on().getAsBoolean()) {
                 return false; // the block list refused it and said why
             }
+            com.killer560.hub.util.FeatureGuard.switched(extra.module());
             toggles++;
             com.killer560.hub.notify.ModOverlayMessage.show("§6" + extra.name() + ": " + (on ? "§aON" : "§cOFF"), 1500);
             return on;

@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Song Tag's second socket, into the LOBBY room while {@link RelayClient} sits in a party room (the relay keeps one room
  * per socket). Carries only a hello, the {@code np.v1} packets and a keep-alive; no chat, and its join/leave never
- * reaches Mod Chat. Runs on {@link RelayClient}'s thread and shares its token.
+ * reaches Mod Chat. Runs on {@link RelayClient}'s thread and shares its sign-in.
  */
 public final class RelayTap {
 
@@ -132,7 +132,7 @@ public final class RelayTap {
         connectedRoom = room;
         attempt++;
         Socket listener = new Socket(gen);
-        RelayClient.tokenFor(url)
+        RelayCalls.token(url)
                 .thenCompose(issued -> ModNet.webSocket(RelayClient.HTTP.newWebSocketBuilder()
                         .connectTimeout(Duration.ofSeconds(15)),
                         RelayEndpoint.websocket(url, room, issued.value()), listener))
@@ -142,6 +142,7 @@ public final class RelayTap {
                         return;
                     }
                     if (error != null) {
+                        if (RelayRetry.signInRefused(error)) RelayCalls.dropToken();
                         failed(gen, RelayClient.reason(error));
                         return;
                     }
@@ -165,7 +166,7 @@ public final class RelayTap {
             keepAlive.cancel(false);
             keepAlive = null;
         }
-        long delay = RelayClient.backoffMs(attempt);
+        long delay = RelayRetry.delayMs(attempt, RelayClient.BACKOFF_CAP_MS);
         LOGGER.warn("[Relay] Song Tag lobby link: {} - retrying in {}s", why, delay / 1000);
         retry = RelayClient.WORKER.schedule(() -> {
             retry = null;

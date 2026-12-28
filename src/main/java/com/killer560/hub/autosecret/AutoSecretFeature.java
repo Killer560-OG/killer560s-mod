@@ -6675,6 +6675,7 @@ public final class AutoSecretFeature {
             Autopilot.noteFailed();
         }
         puzzlesDone.add(puzzle);
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.release("it only waits for him");
         permitLeaveHere();
         setPhase(Phase.DECIDE);
         return true;

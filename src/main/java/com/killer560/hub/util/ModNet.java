@@ -67,7 +67,8 @@ import java.util.concurrent.CompletableFuture;
  *   <li>{@code shareextra-relay} - the relay's {@code /share/*} only (Share Extra Data), read on every call</li>
  *   <li>{@code sharesite-relay} - the relay's {@code /site/stats} only (Share To Website), applied on top of
  *       {@code relay} and read on every call</li>
- *   <li>{@code presence-relay} - the relay's {@code /presence} only (Online Count heartbeat), applied on top of
+ *   <li>{@code supporters-relay} - the relay's public {@code /supporters} list only, read on every call</li>
+ *   <li>{@code presence-relay} - the relay's {@code /presence} only (Online Count), applied on top of
  *       {@code relay} and read on every call</li>
  *   <li>{@code lrclib} - lrclib.net: Spotify lyrics</li>
  *   <li>{@code kugou} - lyrics.kugou.com and mobiles.kugou.com: word-timed lyrics</li>

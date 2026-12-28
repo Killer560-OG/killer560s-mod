@@ -7,6 +7,7 @@ import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.relay.RelayEndpoint;
 import com.killer560.hub.notify.ModOverlayMessage;
+import com.killer560.hub.onlinecount.OnlinePresence;
 import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
@@ -22,6 +23,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -49,7 +52,9 @@ public final class KillSwitch {
     static final Logger LOGGER = ModLog.get("killer560smod-blocklist");
     private static final Path FILE = ModPaths.config("killer560smod-blocklist.txt");
     private static final String SERVICE = "blocklist-relay";
-    private static final long EVERY_MINUTES = 5;
+    /** Where no socket is up to bring a new list; with one, a check an hour. */
+    private static final long EVERY_MINUTES = 5, SOCKET_CHECK_MS = 60 * 60_000L;
+    private static long checkedAt;
 
     /** The newest list seen; an older number never replaces it. */
     private static volatile BlockList list = new BlockList(-1, List.of());
@@ -64,6 +69,8 @@ public final class KillSwitch {
     static final Set<String> PROTECTS = Set.of("ItemProtectTab", "StreamSafeTab", "StreamerModeTab", "NickhiderTab",
             "FingerprintScrambleTab", "AutoUpdateTab", "BanReportTab", "CrashReportTab", "CorrectionAlarmTab");
 
+    private static volatile ScheduledExecutorService checker;
+
     private KillSwitch() {
     }
 
@@ -71,13 +78,13 @@ public final class KillSwitch {
         Switch.client = Thread.currentThread();
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> c.execute(KillSwitch::joined));
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
-            var checker = Executors.newSingleThreadScheduledExecutor(r -> {
+            checker = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "killer560smod-blocklist");
                 t.setDaemon(true);
                 return t;
             });
             checker.execute(KillSwitch::loadSaved);
-            checker.scheduleWithFixedDelay(KillSwitch::check, 0, EVERY_MINUTES, TimeUnit.MINUTES);
+            checker.scheduleWithFixedDelay(KillSwitch::checkIfDue, 0, EVERY_MINUTES, TimeUnit.MINUTES);
         });
     }
 
@@ -91,14 +98,28 @@ public final class KillSwitch {
         }
     }
 
+    private static void checkIfDue() {
+        if (OnlinePresence.socket.get() != OnlinePresence.Socket.UP || System.currentTimeMillis() - checkedAt >= SOCKET_CHECK_MS) check();
+    }
+
+    /** The number of the list held, 0 for none. */
+    public static synchronized long number() { return Math.max(0, list.number()); }
+
+    /** A list the relay sent over the sim-invite socket. Network thread: the check and the file are not for it. */
+    public static void pushed(String file) {
+        var to = checker;
+        if (to != null) to.execute(() -> take(file.getBytes(StandardCharsets.UTF_8), true));
+    }
+
     private static void check() {
         try (HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(ModNet.url(SERVICE, RelayEndpoint.DEFAULT_BASE_URL + "/blocklist")))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(ModNet.url(SERVICE, RelayEndpoint.DEFAULT_BASE_URL + "/blocklist?n=" + number())))
                     .timeout(Duration.ofSeconds(15)).GET().build();
             HttpResponse<byte[]> res = ModNet.send(http, req, HttpResponse.BodyHandlers.ofByteArray());
             if (res.statusCode() == 200) {
                 take(res.body(), true);
             }
+            if (res.statusCode() < 500) checkedAt = System.currentTimeMillis();
         } catch (Exception e) {
             LOGGER.debug("[BlockList] check failed: {}", e.toString());
         }

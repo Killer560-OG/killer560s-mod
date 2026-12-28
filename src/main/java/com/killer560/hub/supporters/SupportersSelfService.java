@@ -4,6 +4,7 @@ import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.relay.RelayAuth;
+import com.killer560.hub.relay.RelayCalls;
 import com.killer560.hub.relay.RelayEndpoint;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -32,7 +33,6 @@ public final class SupportersSelfService {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-supporters");
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
-    private static final long TOKEN_REUSE_MARGIN_MS = 5 * 60_000L;
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "killer560smod-supporters-me");
@@ -46,8 +46,6 @@ public final class SupportersSelfService {
             .build();
 
     // Plain volatiles: a redundant re-auth in a race is harmless.
-    private static volatile RelayAuth.Token cachedToken;
-    private static volatile String cachedTokenBaseUrl = "";
 
     private SupportersSelfService() {
     }
@@ -65,7 +63,7 @@ public final class SupportersSelfService {
     public static CompletableFuture<MeResult> fetchMe() {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
         if (!RelayEndpoint.isUsable(base)) return CompletableFuture.completedFuture(MeResult.failure("relay unavailable"));
-        return token(base)
+        return RelayCalls.token(base)
                 .thenCompose(t -> ModNet.sendAsync(HTTP,
                         HttpRequest.newBuilder(URI.create(base + "/supporters/me"))
                                 .timeout(REQUEST_TIMEOUT)
@@ -126,7 +124,7 @@ public final class SupportersSelfService {
     private static CompletableFuture<SaveResult> request(String method, HttpRequest.BodyPublisher body) {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
         if (!RelayEndpoint.isUsable(base)) return CompletableFuture.completedFuture(SaveResult.failure("relay unavailable", -1));
-        return token(base)
+        return RelayCalls.token(base)
                 .thenCompose(t -> ModNet.sendAsync(HTTP,
                         HttpRequest.newBuilder(URI.create(base + "/supporters/me"))
                                 .timeout(REQUEST_TIMEOUT)
@@ -178,22 +176,6 @@ public final class SupportersSelfService {
         } catch (Exception ignored) {
         }
         return fallback;
-    }
-
-    private static CompletableFuture<RelayAuth.Token> token(String base) {
-        // Keyed by account too: after an account swap the old token would push the new account's cosmetics as the old one.
-        net.minecraft.client.User user = net.minecraft.client.Minecraft.getInstance().getUser();
-        String key = base + "|" + (user == null ? "" : user.getProfileId());
-        RelayAuth.Token cached = cachedToken;
-        if (cached != null && key.equals(cachedTokenBaseUrl)
-                && cached.expiresAtMs() - System.currentTimeMillis() > TOKEN_REUSE_MARGIN_MS) {
-            return CompletableFuture.completedFuture(cached);
-        }
-        return RelayAuth.authenticate(HTTP, base).thenApply(issued -> {
-            cachedToken = issued;
-            cachedTokenBaseUrl = key;
-            return issued;
-        });
     }
 
     /** One short phrase a player can act on. */

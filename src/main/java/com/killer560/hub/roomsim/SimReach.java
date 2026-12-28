@@ -4,7 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.killswitch.KillSwitch;
+import com.killer560.hub.onlinecount.OnlinePresence;
 import com.killer560.hub.relay.RelayCalls;
+import com.killer560.hub.relay.RelayRetry;
 import com.killer560.hub.relay.RelayEndpoint;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModNet;
@@ -31,14 +34,15 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Sim invites, the receiver's side (docs/SIM-COOP.md "Invites"): while "Receive Sim Invites" is ON the client keeps one
- * hibernating relay socket ({@code /simreach}). Connected lazily from a client tick, backed off 5 s .. 10 min on failure,
+ * hibernating relay socket ({@code /simreach}). Connected lazily from a client tick, retried after {@link RelayRetry}'s waits,
  * reconnected on an account switch, closed when the setting goes OFF and on client stop. It sends only ping frames (every
- * 50 s) and the block list. An invite's key skips the room's password; the receiver joins, declines (nothing sent) or blocks.
+ * 50 s), the block list, and which island you are on when the relay asks for the Online Count. A new safety list
+ * ({@link KillSwitch}) also arrives here. An invite's key skips the room's password; the receiver joins, declines (nothing sent) or blocks.
  */
 public final class SimReach {
 
@@ -47,7 +51,9 @@ public final class SimReach {
                          boolean locked) {
     }
 
-    private static final long MIN_BACKOFF_MS = 5_000, MAX_BACKOFF_MS = 600_000, PING_MS = 50_000;
+    private static final long MAX_BACKOFF_MS = 600_000, PING_MS = 50_000;
+    /** The longest text the relay sends is the signed safety list. */
+    private static final int MAX_TEXT = 70_000;
     private static final int MAX_PENDING = 10;
 
     private static HttpClient http;
@@ -55,10 +61,13 @@ public final class SimReach {
     private static volatile boolean connecting, blocksDirty = true;
     /** Bumped on every close, so callbacks of an old socket do nothing. */
     private static volatile int generation;
-    private static long nextTryMs, backoffMs = MIN_BACKOFF_MS, lastPingMs;
+    private static long nextTryMs, lastPingMs;
+    private static volatile long lastPongMs;
+    private static volatile int failures;
     private static String account = "";
     private static int ticks, nextId = 1, received;
     private static final List<Invite> PENDING = new ArrayList<>();
+    private static volatile CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
 
     private SimReach() {
     }
@@ -68,6 +77,7 @@ public final class SimReach {
             if (++ticks % 20 == 0) tick(c);
         }));
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> close());
+        OnlinePresence.socket = SimReach::state;
         ClientCommandRegistrationCallback.EVENT.register((d, r) -> d.register(ClientCommands.literal("siminvite")
                 .then(action("join")).then(action("decline")).then(action("block"))));
     }
@@ -86,7 +96,7 @@ public final class SimReach {
     static void settingsChanged() {
         blocksDirty = true;
         nextTryMs = 0;
-        backoffMs = MIN_BACKOFF_MS;
+        failures = 0;
     }
 
     private static void tick(Minecraft mc) {
@@ -107,6 +117,13 @@ public final class SimReach {
             if (!connecting && now >= nextTryMs) connect();
             return;
         }
+        if (now - lastPongMs > 2 * PING_MS + 10_000) {
+            // A dead connection may never say so, and the safety list has to arrive over this one.
+            generation++;
+            ws.abort();
+            failed("no answer to two pings");
+            return;
+        }
         if (now - lastPingMs >= PING_MS) {
             lastPingMs = now;
             ws.sendPing(ByteBuffer.allocate(0));
@@ -118,8 +135,19 @@ public final class SimReach {
             JsonArray a = new JsonArray();
             SimCoopConfig.get().blocked().keySet().forEach(a::add);
             o.add("uuids", a);
-            ws.sendText(o.toString(), true);
+            say(ws, o);
         }
+    }
+
+    /** Client thread. One line at a time: the socket refuses a second while the first is on its way. */
+    private static void say(WebSocket ws, JsonObject o) {
+        sending = sending.thenCompose(x -> ws.sendText(o.toString(), true)).handle((x, e) -> null);
+    }
+
+    /** For the Online Count: whether the relay can ask this game, may be able to soon, or not at all. */
+    private static OnlinePresence.Socket state() {
+        return socket != null ? OnlinePresence.Socket.UP
+                : SimCoopConfig.get().receiveInvites() && !account.isEmpty() ? OnlinePresence.Socket.TRYING : OnlinePresence.Socket.NONE;
     }
 
     private static void connect() {
@@ -128,7 +156,7 @@ public final class SimReach {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL).replaceFirst("^http", "ws");
         RelayCalls.bearer().thenCompose(token -> {
             String url = ModNet.url("simrooms-relay", base + "/simreach?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8)
-                    + "&mc=" + URLEncoder.encode(SimGuest.mc(), StandardCharsets.UTF_8) + "&protocol=" + SimCoop.PROTOCOL);
+                    + "&mc=" + URLEncoder.encode(SimGuest.mc(), StandardCharsets.UTF_8) + "&protocol=" + SimCoop.PROTOCOL + "&where=1&list=" + KillSwitch.number());
             return ModNet.webSocket(client().newWebSocketBuilder(), URI.create(url), new Listener(gen));
         }).whenComplete((ws, err) -> {
             if (gen != generation) {
@@ -136,7 +164,9 @@ public final class SimReach {
                 return;
             }
             connecting = false;
-            if (err != null) failed("connect: " + err);
+            if (err == null) return;
+            if (RelayRetry.signInRefused(err)) RelayCalls.dropToken();
+            failed("connect: " + err);
         });
     }
 
@@ -147,9 +177,8 @@ public final class SimReach {
 
     private static void failed(String why) {
         socket = null;
-        nextTryMs = System.currentTimeMillis() + backoffMs + ThreadLocalRandom.current().nextLong(backoffMs / 2 + 1);
+        nextTryMs = System.currentTimeMillis() + RelayRetry.delayMs(++failures, MAX_BACKOFF_MS);
         SimCoop.LOGGER.info("[SimReach] {}; next try in {} s", why, (nextTryMs - System.currentTimeMillis()) / 1000);
-        backoffMs = Math.min(MAX_BACKOFF_MS, backoffMs * 2);
     }
 
     /** Closes the socket (setting OFF, account switch, client stop); the receiver is then not reachable. */
@@ -173,22 +202,30 @@ public final class SimReach {
                 ws.abort();
                 return;
             }
+            sending = CompletableFuture.completedFuture(null); // the old socket's last line may never finish
             socket = ws; // before any message can arrive (the buildAsync callback can come after the first one)
-            backoffMs = MIN_BACKOFF_MS;
+            failures = 0;
             blocksDirty = true;
-            lastPingMs = System.currentTimeMillis();
+            lastPingMs = lastPongMs = System.currentTimeMillis();
             SimCoop.LOGGER.info("[SimReach] connected (receiving sim invites)");
             ws.request(1);
         }
 
         @Override
         public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
-            if (text.length() + data.length() <= 8192) text.append(data);
+            if (text.length() + data.length() <= MAX_TEXT) text.append(data);
             if (last) {
                 String s = text.toString();
                 text.setLength(0);
                 if (gen == generation) onMessage(s);
             }
+            ws.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onPong(WebSocket ws, ByteBuffer message) {
+            if (gen == generation) lastPongMs = System.currentTimeMillis();
             ws.request(1);
             return null;
         }
@@ -209,7 +246,16 @@ public final class SimReach {
         JsonObject o;
         try {
             o = JsonParser.parseString(s).getAsJsonObject();
-            if (!"invite".equals(str(o, "type"))) return;
+            String type = str(o, "type");
+            if (type.equals("blocklist")) {
+                KillSwitch.pushed(str(o, "file"));
+                return;
+            }
+            if (type.equals("where")) {
+                Minecraft.getInstance().execute(SimReach::sayWhere);
+                return;
+            }
+            if (!type.equals("invite")) return;
         } catch (RuntimeException e) {
             return;
         }
@@ -228,6 +274,17 @@ public final class SimReach {
         SimCoop.LOGGER.info("[SimReach] invite {} from {} to {}", inv.id(), inv.from(), inv.room());
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> show(mc, inv));
+    }
+
+    /** Somebody is looking at the Online Count: which island this game is on, nothing else. */
+    private static void sayWhere() {
+        WebSocket ws = socket;
+        String place = OnlinePresence.place(Minecraft.getInstance());
+        if (ws == null || place == null) return;
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "at");
+        o.addProperty("location", place);
+        say(ws, o);
     }
 
     private static String str(JsonObject o, String k) {
