@@ -1085,6 +1085,9 @@ public final class AutoClearFeature {
         keyAnyRange = false;
         keysTried.clear();
         keysRetried.clear();
+        gaveUpOn.clear();
+        keyBackRoom = null;
+        keyStandsOf = -1;
         felTrips.clear();
         felWaitTicks = 0;
         keyWalkFails.clear();
@@ -1813,17 +1816,18 @@ public final class AutoClearFeature {
             if (travelStarted && failed && keyId >= 0) {
                 // No way onto that stand (a key in a pit: its nearest stand was down in it): another stand in range, up to
                 // KEY_STAND_TRIES, before the key is left (doc-sim-1101: one failed trip left the key for good).
-                if (lastKeyStand != null) {
+                if (!EtherwarpPathfinder.fullWarm()) {
+                    coldWaitUntil = ClearExecutor.clientTick() + COLD_WAIT_TICKS;   // no proof against the stand (below)
+                } else if (lastKeyStand != null) {
                     keyStandsFailed.add(lastKeyStand);
                 }
-                if (keyStandsFailed.size() < KEY_STAND_TRIES) {
+                if (++keyTripsFailed < KEY_STAND_TRIES) {
                     LOGGER.info("[AutoClear] key: the trip to {} #{} failed ({} of {}) - trying another stand",
-                            keyKind(keyBlood), keyId, keyStandsFailed.size(), KEY_STAND_TRIES);
+                            keyKind(keyBlood), keyId, keyTripsFailed, KEY_STAND_TRIES);
                     keyTripDone = false;
                 } else if (keyWalkTried) {
                     LOGGER.info("[AutoClear] key: the trip to {} #{} failed - leaving it", keyKind(keyBlood), keyId);
-                    keysTried.add(keyId);
-                    keyId = -1;
+                    leaveKey();
                 } else {
                     LOGGER.info("[AutoClear] key: the trips to {} #{} failed - walking to it next", keyKind(keyBlood), keyId);
                 }
@@ -2039,6 +2043,16 @@ public final class AutoClearFeature {
             }
             // Counted once: a pick that opens a wither door first returns no room, and the name left here logged "room
             // cleared" and counted it again every tick at the door (2026-10-20 F6 log: "rooms cleared 101" for 5 rooms).
+            roomName = null;
+            room = -1;
+        }
+        if (room >= 0 && roomName.equals(keyBackRoom) && (!layout.isLocked(keyBackDoor)
+                || doorKeys(player, keyBackDoor == layout.bloodDoor()) > 0)) {
+            // Gone back to only for its key, and the team has one now.
+            LOGGER.info("[AutoClear] {} left again: door {} no longer waits on its key", roomName, keyBackDoor);
+            RoomClock.end("left: its key is not needed");
+            skippedRooms.add(roomName);
+            keyBackRoom = null;
             roomName = null;
             room = -1;
         }
@@ -2719,6 +2733,10 @@ public final class AutoClearFeature {
                     layout.name(keyRoom));
             return keyRoom;
         }
+        if (candidates.isEmpty() && rushing && givenUpKeyRoom(layout, door) >= 0) {
+            action = "waiting to look for the key again";
+            return -1;
+        }
         if (candidates.isEmpty()) {
             finish(roomsCleared + " room(s) cleared, nothing left" + (skippedRooms.isEmpty() ? ""
                     : " (gave up on " + String.join(", ", skippedRooms) + ")"));
@@ -2761,7 +2779,55 @@ public final class AutoClearFeature {
                 return g.room();
             }
         }
+        // The key just spent on this door: it is opening, not waiting on another.
+        boolean opening = door == doorTarget && doorClicks > 0 && !doorAcceptTimedOut;
+        int left = opening ? -1 : givenUpKeyRoom(layout, door);
+        if (left >= 0 && lookAgainDue(layout.name(left), door == layout.bloodDoor())
+                && (left == here || DungeonMapPathfinder.findPath(layout, here, left, false) != null)) {
+            lookAgainForKey(layout.name(left), door);
+            return left;
+        }
         return -1;
+    }
+
+    /** Rooms given up on this run: the tick it was, and how often each was gone back to for its key. */
+    private static final java.util.Map<String, long[]> gaveUpOn = new java.util.HashMap<>();
+    /** The given-up room being cleared again for its key and the door that key is for, or null and -1. */
+    private static String keyBackRoom = null;
+    private static int keyBackDoor = -1;
+
+    /** Whether given-up room {@code name} is due another look for its key: paced as a left key is, never while one lies in view. */
+    private static boolean lookAgainDue(String name, boolean blood) {
+        long[] g = gaveUpOn.get(name);
+        if (ClearExecutor.clientTick() - g[0] < keyRetryWait((int) g[1])) {
+            return false;
+        }
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k
+                : com.killer560.hub.doorkeys.DungeonKeys.known(Minecraft.getInstance())) {
+            if (k.blood() == blood) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Takes {@code name} back in with its skipped mobs: nothing else opens the door he waits at. */
+    private static void lookAgainForKey(String name, int door) {
+        long tries = ++gaveUpOn.get(name)[1];
+        skippedRooms.remove(name);
+        lookAgain.remove(name);
+        skippedMobs.clear();
+        skippedIn.clear();
+        noReaction.replaceAll((id, tried) -> false);
+        keyBackRoom = name;
+        keyBackDoor = door;
+        LOGGER.info("[AutoClear] {} was given up on but holds the key to door {} - going back (time {})", name, door, tries);
+    }
+
+    /** The room given up on that holds the key to {@code door}, or -1. While there is one the rush is not over. */
+    private static int givenUpKeyRoom(DungeonLayout layout, int door) {
+        return gaveUpOn.isEmpty() || door < 0 ? -1
+                : KeyRooms.roomFor(layout, door, n -> !gaveUpOn.containsKey(n) || !skippedRooms.contains(n));
     }
 
     /**
@@ -3822,9 +3888,9 @@ public final class AutoClearFeature {
             }
         }
         if (!key) {
-            // A key left earlier (no way to it then) may be reachable now that more doors are open: once more each.
+            // A key left earlier is the only way on: gone for again from here, then ever less often, but never given up.
             for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
-                if (k.blood() == blood && keysTried.contains(k.id()) && keysRetried.add(k.id())) {
+                if (k.blood() == blood && keysTried.contains(k.id()) && keyRetryDue(k.id(), now)) {
                     keysTried.remove(k.id());
                     keyAnyRange = false;
                     LOGGER.info("[AutoClear] at wither door {} with no key - trying {} #{} again, left earlier", door,
@@ -3965,8 +4031,41 @@ public final class AutoClearFeature {
     private static boolean keyAnyRange = false;
     /** The key being gone for is the Blood Key. */
     private static boolean keyBlood = false;
-    /** Keys given another go after they had been left (one retry each). */
-    private static final Set<Integer> keysRetried = new HashSet<>();
+    /** Keys given another go after they had been left, and how often. */
+    private static final java.util.Map<Integer, Integer> keysRetried = new java.util.HashMap<>();
+    /** The wait from leaving a key to its second retry; it doubles with each, up to the maximum. */
+    static final int KEY_RETRY_TICKS = 40;
+    static final int KEY_RETRY_MAX_TICKS = 320;
+    /** The tick the last key was left, and whether the floor graph was still warming then. */
+    private static long keyLeftTick = 0L;
+    private static boolean keyLeftCold = false;
+
+    /** Whether left key {@code id} is due another go: at once the first time and once the floor graph is warm, then paced. */
+    private static boolean keyRetryDue(int id, long now) {
+        int tries = keysRetried.getOrDefault(id, 0);
+        boolean warmed = keyLeftCold && EtherwarpPathfinder.fullWarm();
+        if (tries > 0 && !warmed && now - keyLeftTick < keyRetryWait(tries - 1)) {
+            return false;
+        }
+        keyLeftCold = false;
+        keysRetried.put(id, tries + 1);
+        return true;
+    }
+
+    private static int keyRetryWait(int tries) {
+        return Math.min(KEY_RETRY_MAX_TICKS, KEY_RETRY_TICKS << Math.min(tries, 8));
+    }
+
+    /** Leaves the key being gone for: at a door that wants it, it is gone for again ({@link #keyRetryDue}), to another stand. */
+    private static void leaveKey() {
+        keysTried.add(keyId);
+        keyLeftTick = ClearExecutor.clientTick();
+        keyLeftCold = !EtherwarpPathfinder.fullWarm();
+        if (lastKeyStand != null && !keyLeftCold) {
+            keyStandsFailed.add(lastKeyStand);
+        }
+        keyId = -1;
+    }
 
     /** Whether a dropped key of that kind not yet given up on is in the client's world. */
     private static boolean keyInView(Minecraft client, boolean blood) {
@@ -4023,8 +4122,14 @@ public final class AutoClearFeature {
     private static boolean keyTrip = false;
     /** A trip to this key has finished: out of range after it means the map cannot get closer, so it is left. */
     private static boolean keyTripDone = false;
-    /** Stands a trip to the current key could not reach, and the one the trip under way goes to. */
+    /** The trip that ended out of the key's reach was asked for once more: from close by it goes onto the stand itself. */
+    private static boolean keyTripAgain = false;
+    /** Stands of key {@link #keyStandsOf} a trip could not reach or no pickup came at, and the one the trip under way goes to. */
     private static final Set<BlockPos> keyStandsFailed = new HashSet<>();
+    private static int keyStandsOf = -1;
+    /** That key was not picked up from this far: the next stand is closer. */
+    private static double keyNoPickup = Double.MAX_VALUE;
+    private static int keyTripsFailed = 0;
     private static BlockPos lastKeyStand = null;
     static final int KEY_STAND_TRIES = 3;
     /** The one walk toward the current key (after its etherwarps got no closer) has been tried. */
@@ -4103,8 +4208,14 @@ public final class AutoClearFeature {
             keyRoom = in < 0 ? roomName : layout.name(in);
             keyBlood = best.blood();
             keyTripDone = false;
+            keyTripAgain = false;
             keyWalkTried = false;
-            keyStandsFailed.clear();
+            keyTripsFailed = 0;
+            if (keyStandsOf != keyId) {
+                keyStandsOf = keyId;
+                keyStandsFailed.clear();
+                keyNoPickup = Double.MAX_VALUE;
+            }
             lastKeyStand = null;
             keyWaitTicks = 0;
             keyCountBefore = keysHeld();
@@ -4118,7 +4229,7 @@ public final class AutoClearFeature {
         }
         releaseUse(client);
         Vec3 keyPos = keyPosition(client, keyId);
-        double reach = Math.max(1.0, range - com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN);
+        double reach = Math.max(1.0, Math.min(keyNoPickup, range) - com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN);
         if (keyLastDist <= reach) {
             action = "waiting for the " + keyKind(keyBlood) + " pickup";
             if (++keyWaitTicks == 1) {
@@ -4131,13 +4242,17 @@ public final class AutoClearFeature {
                         + " %.2f blocks away - leaving it", keyKind(keyBlood), keyId, keyWaitTicks, keyLastDist));
                 ModChat.log(CHAT, ModChat.bad("The " + keyKind(keyBlood) + " was not picked up"),
                         ModChat.dim(String.format(Locale.US, " from %.1f blocks - going on", keyLastDist)));
-                keysTried.add(keyId);
-                keyId = -1;
+                keyNoPickup = keyLastDist;
+                leaveKey();
                 return false;
             }
             return true;
         }
-        if ((keyTripDone || keyStandsFailed.size() >= KEY_STAND_TRIES) && !keyWalkTried) {
+        if (keyTripDone && !keyTripAgain) {
+            keyTripAgain = true;
+            keyTripDone = false;
+        }
+        if ((keyTripDone || keyTripsFailed >= KEY_STAND_TRIES) && !keyWalkTried) {
             // The etherwarps get no closer (a key on a ledge the warp graph cannot land on, doc-sim-1101): walk to it once.
             if (landingFirst(player)) {
                 return true;
@@ -4158,8 +4273,7 @@ public final class AutoClearFeature {
         if (keyTripDone) {
             LOGGER.info(String.format(Locale.US, "[AutoClear] key: the trip ended %.2f blocks from %s #%d (reach"
                     + " %.1f) - the map gets no closer, leaving it", keyLastDist, keyKind(keyBlood), keyId, reach));
-            keysTried.add(keyId);
-            keyId = -1;
+            leaveKey();
             return false;
         }
         if (!AutoClearUtils.canPath(layout)) {
@@ -4167,13 +4281,16 @@ public final class AutoClearFeature {
             return true;
         }
         BlockPos goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position(), keyStandsFailed);
-        if (goal == null && keyStandsFailed.isEmpty()) {
+        if (goal == null && !keyStandsFailed.isEmpty()) {
+            keyStandsFailed.clear();   // every stand had its try: from the first again
+            goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position());
+        }
+        if (goal == null) {
             goal = TeleportUtils.nearestEtherwarpable(BlockPos.containing(keyPos));
         }
         if (goal == null) {
             LOGGER.info("[AutoClear] key: no block to stand on near {} #{} - leaving it", keyKind(keyBlood), keyId);
-            keysTried.add(keyId);
-            keyId = -1;
+            leaveKey();
             return false;
         }
         final BlockPos stand0 = goal;
@@ -5058,6 +5175,7 @@ public final class AutoClearFeature {
         }
         if (roomName != null) {
             skippedRooms.add(roomName);
+            gaveUpOn.computeIfAbsent(roomName, n -> new long[2])[0] = ClearExecutor.clientTick();
         }
         roomName = null;
         targetId = -1;

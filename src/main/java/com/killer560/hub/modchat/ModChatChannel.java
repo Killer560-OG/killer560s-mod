@@ -1,9 +1,11 @@
 package com.killer560.hub.modchat;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
@@ -11,8 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * {@code /kc}: {@code /kc <message>} to every mod user, {@code /kc msg <name> <message>}, {@code /kc r <message>}. Typed
- * chat is only ever redirected here while Hypixel has him muted and When Muted Send To Mod Chat is on.
+ * {@code /kc}: {@code /kc <message>} to every mod user, {@code /kc msg <name> <message>}, {@code /kc r <message>},
+ * {@code /kc ignore <name>} and {@code /kc unignore <name>} ({@link ModChatIgnore}). Typed chat is only ever redirected here while Hypixel has him muted and When Muted Send To Mod Chat is on.
  * <p>
  * <b>Never a fallback to Hypixel.</b> A line that cannot go to the relay is dropped with a red line saying so.
  */
@@ -35,7 +37,7 @@ public final class ModChatChannel {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
                 com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("kc")
                         .executes(context -> {
-                            ModChat.send("ModChat", ModChat.dim("/kc <message>  |  /kc msg <name> <message>  |  /kc r <message>"));
+                            ModChat.send("ModChat", ModChat.dim("/kc <message>  |  /kc msg <name> <message>  |  /kc r <message>  |  /kc ignore <name>"));
                             return 1;
                         })
                         .then(ClientCommands.literal("msg")
@@ -52,11 +54,28 @@ public final class ModChatChannel {
                                             ModChatDm.reply(StringArgumentType.getString(context, "text"));
                                             return 1;
                                         })))
-                        .then(ClientCommands.argument("message", com.killer560.hub.util.ExceptWords.of(StringArgumentType.greedyString(), "msg", "r"))
+                        .then(ignoreWord("ignore", true))
+                        .then(ignoreWord("unignore", false))
+                        .then(ClientCommands.argument("message", com.killer560.hub.util.ExceptWords.of(StringArgumentType.greedyString(), "msg", "r", "ignore", "unignore"))
                                 .executes(context -> {
                                     sendLine(StringArgumentType.getString(context, "message"));
                                     return 1;
                                 })), () -> ModChatConfig.getInstance().isEnabled())));
+    }
+
+    /** {@code /kc ignore|unignore <name>}, alone the list. More than a name after it is a message that starts with the word. */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> ignoreWord(String word, boolean ignore) {
+        return ClientCommands.literal(word)
+                .executes(context -> {
+                    ModChatIgnore.list();
+                    return 1;
+                })
+                .then(ClientCommands.argument("name", StringArgumentType.greedyString()).executes(context -> {
+                    String rest = StringArgumentType.getString(context, "name");
+                    if (ModChatDm.NAME.matcher(rest.trim()).matches()) ModChatIgnore.set(rest.trim(), ignore);
+                    else sendLine(word + " " + rest);
+                    return 1;
+                }));
     }
 
     /** Fabric's ALLOW_CHAT: an all-chat line while Hypixel has him muted and the muted switch is on goes to Mod Chat. */

@@ -34,7 +34,9 @@
      "Auto Clear: a walk into a key room ends the moment the map shows that room as discovered, and it warps on from there",
      "Phone App: your phone now pairs with your PC, so it stays connected when you switch instances or accounts, can show several open games, and an already paired phone can let another device in",
      "Dungeon features that go by the rooms (Blood Rush Helper and Splits, Insta Clear Warning, Mob Highlight, Room Alerts, Secrets HUD, Room Name, Run Stats, Run Summary, Etherwarp Waypoints and the leap menu's map) now find them with the Dungeon Map and every solver off, and the room scan no longer runs when nothing uses it.",
-     "Auto Three Weirdos turns toward a weirdo before the server has sent it, so its first talk goes on the tick it appears Auto Three Weirdos stays crouched through its talks and the chest after a crouched warp in, and puzzle chest and lever clicks no longer stand up first when the held item lets a crouched click through"
+     "Auto Three Weirdos turns toward a weirdo before the server has sent it, so its first talk goes on the tick it appears Auto Three Weirdos stays crouched through its talks and the chest after a crouched warp in, and puzzle chest and lever clicks no longer stand up first when the held item lets a crouched click through",
+     "Auto Clear: the key to a locked door is never given up. When a warp ends just out of its reach it warps onto the spot itself, walks, or tries another spot, and keeps trying at the door. A room it gave up on is gone back to when it holds the key to the door ahead",
+     "Mod Chat: ignore a player with /kc ignore <name> (/kc unignore <name> shows them again), lines with slurs are hidden, and a leaderboard time that waits for a check by staff tells you so"
     ]
    }
   ]

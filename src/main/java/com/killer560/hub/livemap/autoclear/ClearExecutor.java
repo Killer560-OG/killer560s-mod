@@ -561,11 +561,13 @@ public final class ClearExecutor {
      * the block in pickup range nearest to him in a straight line, and the warps there can come through the key's own spot
      * first - 142-sim-autopilot2 (2026-10-20) took the key 0.05 from it on warp 10 of 11, and warp 11 was a warp for nothing.
      * Replans and in-flight improvements to the same goal are cut the same way. {@code fast}: ends on the confirmed last
-     * landing, as {@link #etherPathFast} does (Auto Clear's key trip).
+     * landing, as {@link #etherPathFast} does (Auto Clear's key trip). From within the planner's near radius of {@code to} it
+     * asks for the block itself: a near landing there is where he stands already, still out of reach.
      */
     public static void etherPathWithin(BlockPos to, Vec3 point, double reach, boolean fast, Runnable complete) {
         armHandBack(false);
-        goalExact = false;
+        LocalPlayer player = Minecraft.getInstance().player;
+        goalExact = player != null && TeleportUtils.standBlock(player.position()).distChessboard(to) <= EtherwarpPathfinder.NEAR_RADIUS;
         goalFastArrival = fast;
         trimGoal = to.immutable();
         trimPoint = point;

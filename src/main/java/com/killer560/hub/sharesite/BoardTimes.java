@@ -11,6 +11,8 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.shared.RecordCatalog;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
+import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
 import net.fabricmc.loader.api.FabricLoader;
@@ -51,6 +53,8 @@ final class BoardTimes {
     private static final long MIN_MS = 15_000L;
     private static final long MAX_MS = 2 * 3_600_000L;
     private static final int MAX_PENDING = 24;
+    private static final Map<String, String> BOARD_NAMES = Map.of("p3", "F7 P3", "m7p3", "M7 P3", "f7", "F7", "m7", "M7",
+            "f7solo", "F7 Solo Clear", "m7solo", "M7 Solo Clear");
     /** The one-time P3 re-upload mark (the old P3 meant Terminals + Goldor): a BOARD_BESTS key, which is a record, not a setting. */
     private static final String P3_RESYNC_MARK = "p3-terminals-resync";
     private static final Deque<JsonObject> PENDING = new ArrayDeque<>();
@@ -218,6 +222,11 @@ final class BoardTimes {
             synchronized (BoardTimes.class) {
                 inFlight = false;
                 if (drop) PENDING.remove(next);
+            }
+            if (r.ok() && r.body() != null && "pending".equals(ConfigJson.getString(r.body(), "status", ""))) {
+                String cat = next.get("cat").getAsString();
+                Minecraft.getInstance().execute(() -> ModChat.send("Leaderboards", ModChat.dim("Your "), ModChat.value(BOARD_NAMES.getOrDefault(cat, cat)),
+                        ModChat.dim(" time is far ahead of first place, so it is waiting for a check by staff before it shows on the website.")));
             }
             if (!r.ok()) LOGGER.info("[ShareToWebsite] Board time not stored ({}){}", r.error(), drop ? "" : "; kept for the next try");
             if (drop) flush();

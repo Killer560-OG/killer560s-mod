@@ -77,6 +77,7 @@ final class FeatureSocialHooks {
             com.killer560.hub.spotify.SongShareConfig tag = com.killer560.hub.spotify.SongShareConfig.getInstance();
             return tag.isShareSong() || tag.isShowOthers();
         };
+        if (com.killer560.hub.modules.Modules.installed("cosmetics")) ModChatFeature.hiddenLine = com.killer560.hub.supporters.SlurFilter::isBlockedLine;
         ModChatFeature.lineListeners = (from, message) -> {
             if (com.killer560.hub.modules.Modules.installed("partycommands")) {
                 com.killer560.hub.partycommands.PartyCommandsFeature.onModChat(from, message);

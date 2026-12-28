@@ -33,6 +33,8 @@ public final class ModChatFeature {
     /** Mod Tag is on (see others or show yourself): it needs the LOBBY room, whatever Mod Chat's mode. */
     public static volatile java.util.function.BooleanSupplier modTag = () -> false;
     public static volatile java.util.function.BiConsumer<String, String> lineListeners = (from, message) -> { };
+    /** A line with a slur in it is not shown. */
+    public static volatile java.util.function.Predicate<String> hiddenLine = line -> false;
     /** Hypixel's chat channel is all chat or not known, set by Chat Channel (chatchannel/). */
     public static volatile java.util.function.BooleanSupplier inAllChannel = () -> true;
 

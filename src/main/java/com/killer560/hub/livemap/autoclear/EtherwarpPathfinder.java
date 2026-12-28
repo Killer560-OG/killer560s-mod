@@ -1732,7 +1732,7 @@ public final class EtherwarpPathfinder {
     }
 
     /** How close a same-room fallback landing must be to an unreachable target: blocks across, and up or down. */
-    private static final int NEAR_RADIUS = 5;
+    static final int NEAR_RADIUS = 5;
 
     /** Whether a plan for this goal may not end on {@code land}: outside the tile asked for, or further from the block
      *  than any plan's "near" landing. */

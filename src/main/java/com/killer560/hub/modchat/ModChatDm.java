@@ -35,7 +35,7 @@ public final class ModChatDm {
     private static final Logger LOGGER = ModLog.get("killer560smod-modchat");
     private static final long MIN_BACKOFF_MS = 5_000, MAX_BACKOFF_MS = 600_000, PING_MS = 50_000;
     private static final int MAX_TEXT = ModChatFeature.MAX_TEXT;
-    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
+    static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
 
     /** Set by ModChatFeature's room check: Mod Chat on and connected to a server. */
     static volatile boolean wanted;
@@ -227,7 +227,11 @@ public final class ModChatDm {
             switch (type) {
                 case "chat" -> {
                     // The sender was stamped by the relay from a Mojang-verified login, never taken from the text.
-                    if (!named || body.isBlank()) return;
+                    if (!named || body.isBlank() || ModChatIgnore.has(name)) return;
+                    if (ModChatFeature.hiddenLine.test(body)) {
+                        if (ModChatFeature.isSelf(name)) ModChat.send("ModChat", ModChat.bad("That line has a word Mod Chat hides: other players do not see it."));
+                        return;
+                    }
                     if (ModChatConfig.getInstance().isLogToChat()) {
                         // Your own line comes back: in chat that echo is the record of what you said.
                         ModChat.send("ModChat", ModChat.value(name), ModChat.text(": " + body));
@@ -239,12 +243,15 @@ public final class ModChatDm {
                 }
                 case "chat-fail" -> {
                     // At most one line per 10 s: lyrics set to Mod Chat would otherwise fill the screen with it.
-                    if (System.currentTimeMillis() - slowSaidMs < 10_000) return;
-                    slowSaidMs = System.currentTimeMillis();
-                    ModChat.send("ModChat", ModChat.bad("Slow down - Mod Chat is rate limited. That line was not sent."));
+                    long now = System.currentTimeMillis();
+                    if (now - slowSaidMs < 10_000) return;
+                    slowSaidMs = now;
+                    ModChat.send("ModChat", ModChat.bad("muted".equals(reason)
+                            ? "Staff muted you in Mod Chat. That line was not sent; private messages still work."
+                            : "Slow down - Mod Chat is rate limited. That line was not sent."));
                 }
                 case "dm" -> {
-                    if (!named || body.isBlank()) return;
+                    if (!named || body.isBlank() || ModChatIgnore.has(name)) return;
                     replyTo = name;
                     ModChat.send("ModChat", ModChat.dim("From "), ModChat.value(name), ModChat.text(": " + body));
                     ModOverlayMessage.show("[ModChat] From " + name + ": " + body, 4000);
