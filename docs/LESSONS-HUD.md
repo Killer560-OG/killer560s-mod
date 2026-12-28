@@ -13,10 +13,13 @@ rendering); the mod menu is [LESSONS-MENU.md](LESSONS-MENU.md).
   feature's own draw site: that is `hud/HudSeen`, and why `isRelevantNow` was split into `isEnabledInSettings()` (the
   toggle) plus the draw stamp - the single predicate had drifted from the render path in four places (Split Timers' tested
   `isInDungeon()` and its `render` did not).
-- **One gate hides every HUD layer: wrap them as they are registered.** Fabric's `HudElementRegistryImpl.addFirst/addLast/
-  attachElementBefore/attachElementAfter` each take exactly one `HudElement` (javap, fabric-rendering-v1 23.3.1 and 25.3.3,
-  identical), so `bazaar/mixin/HudLayerGateMixin` (`@ModifyVariable` at HEAD, `remap = false`) wraps every layer, this mod's
-  and any other mod's, in a check of `BazaarHud.hidesHud()`; no draw site changed. Testkit 485 adds two probe layers (one
+- **One wrapper around every HUD layer, put on as it is registered.** Fabric's `HudElementRegistryImpl.addFirst/addLast/
+  attachElementBefore/attachElementAfter` each take exactly one `HudElement` (javap, fabric-rendering-v1 25.3.3 and 27.2.0,
+  identical), so `util/mixin/HudLayersMixin` (`@ModifyVariable` at HEAD, `remap = false`) hands every layer, this mod's and
+  any other mod's, to `hud/HudLayers`; no draw site changed. It skips them all while `BazaarHud.hidesHud()`, opens the
+  `HudTextCache` scope for ours, and catches a throw from ours (Fabric calls the layers bare, so one would end the game):
+  the layer rests and is tried again (`DrawFailure`). A `replaceElement` function of ours goes through it too, and while it
+  fails Minecraft's own element is drawn. Testkit 485 adds two probe layers (one
   last, one after MISC_OVERLAYS): ~120 draws in 20 ticks with no screen, 0 with the Bazaar open and the gate on, ~120 with
   it off, over the menu-less screen and over a reskinned chest.
 - **A new movable HUD element only draws in game if its id is in `HudInGameRenderer.UNDRAWN_ELEMENT_IDS`.** Registering it
@@ -189,7 +192,7 @@ rendering); the mod menu is [LESSONS-MENU.md](LESSONS-MENU.md).
   Quiz Timer (2026-11-01, 1101-pz-quiz: 0 frames drawn) all shipped missing from it at first. Add the id with the element, and
   have a test count real draws.
 
-- Scoreboard in the Bazaar (bzscore-1104, killer560: "dont hide my scoreboard in the /bz menu"): the Bazaar gate wraps every Fabric HUD layer and its backdrop covers deferred ones, so the Custom Scoreboard layer is `BazaarHud.Ungated` and draws nothing while the Bazaar is on screen; `BazaarView` calls `CustomScoreboardFeature.drawOverBazaar` right after its backdrop (Hide In Menus does not apply there; with Custom Scoreboard off it draws vanilla through a mixin @Invoker on Hud.displayScoreboardSidebar) and fits the panel beside the returned box (panel keeps its spot when under 400 wide is left). The view canvas is Auto Scale's, so the board is drawn with the scale undone and its box converted back. Testkit 1104-menu-bz-scoreboard (hx session).
+- Scoreboard in the Bazaar (bzscore-1104, killer560: "dont hide my scoreboard in the /bz menu"): the Bazaar gate wraps every Fabric HUD layer and its backdrop covers deferred ones, so the Custom Scoreboard layer is `HudLayers.Ungated` and draws nothing while the Bazaar is on screen; `BazaarView` calls `CustomScoreboardFeature.drawOverBazaar` right after its backdrop (Hide In Menus does not apply there; with Custom Scoreboard off it draws vanilla through a mixin @Invoker on Hud.displayScoreboardSidebar) and fits the panel beside the returned box (panel keeps its spot when under 400 wide is left). The view canvas is Auto Scale's, so the board is drawn with the scale undone and its box converted back. Testkit 1104-menu-bz-scoreboard (hx session).
 
 - Font.width(String) must measure what prepareText(String) draws (sbwidth-1105): vanilla misreads the name changer's §x hex escape (each hex digit is a legacy color that resets bold), so a bold orange own name measured narrower than it drew and the Custom Scoreboard box clipped the line; NameChangerFontMixin now measures a replaced string through NameColor.iterateFormatted. Testkit 1671-hx-sb-name-width (hx session) measures the drawn sequence.
 - Test order leaks config (predgray-1105): 1101-map-predicted-gray failed in a batch with "map agreed ... after -1" and no name drawn on any first room, not just Supertall. Cause: the 1013 mimic case left Funny Map ON, and Funny Map hides Predictive Rooms and makes `hideUnrevealed()` false, so `PredictedRoomsPainter.alreadyNamed` stays true. The mod was right; the cases now pin/restore Funny Map. A case that depends on a LiveMapConfig switch must set it itself.

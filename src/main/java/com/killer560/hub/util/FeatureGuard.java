@@ -7,8 +7,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -41,6 +43,12 @@ public final class FeatureGuard {
     /** Set once anything is ever disabled, so the per-tick check is a field read until then. Never cleared by
      *  {@link #reset}: a stale true only costs the lookup it replaced. */
     private static volatile boolean anyDisabled;
+    /** Parts whose {@link #module} body threw at start-up, so they never ran. */
+    private static final Set<String> NOT_STARTED = ConcurrentHashMap.newKeySet();
+    private static boolean toldNotStarted;
+    private static final Set<String> READERS_OFF = ConcurrentHashMap.newKeySet();
+    /** Part, exception class and throwing line -> how often {@link #worthLogging} saw it. */
+    private static final Map<String, Integer> FAULTS = new ConcurrentHashMap<>();
 
     private FeatureGuard() {
     }
@@ -307,12 +315,11 @@ public final class FeatureGuard {
                 handler.onStartTick(client);
             } catch (Throwable t) {
                 int count = countFailure(name);
-                // Every throw for the first few, then powers of ten: every-tick throws would bury the log.
-                if (count <= 3 || Integer.toString(count).matches("10*")) {
+                if (worthLogging(count)) {
                     LOGGER.error("[{}] threw on tick (failure {}) - NOT disabled, it is load-bearing", name, count, t);
                 }
                 if (count == 3) {
-                    notifyUser("§c" + name + " is erroring every tick. Automation is not safe right now - "
+                    tellPlayer("§c" + name + " is erroring every tick. Automation is not safe right now - "
                             + "turn the cheat features off and send a bug report.");
                 }
             }
@@ -322,8 +329,13 @@ public final class FeatureGuard {
         };
     }
 
-    /** Every feature that is switched off by the guard right now. */
-    public static Set<String> disabled() { return Set.copyOf(DISABLED.keySet()); }
+    /** Everything the guard has switched off, every part that never started, and every chat reader taken out. */
+    public static Set<String> disabled() {
+        Set<String> all = new TreeSet<>(DISABLED.keySet());
+        all.addAll(NOT_STARTED);
+        all.addAll(READERS_OFF);
+        return all;
+    }
 
     /**
      * A switch of a card of {@code module} ("" for core) was flipped: its handlers run again, and so do those of modules
@@ -374,17 +386,43 @@ public final class FeatureGuard {
         int count = countFailure(name);
         LOGGER.error("[{}] threw on tick (failure {} of {})", name, count, MAX_FAILURES, t);
         if (count == 1) {
-            notifyUser("§e" + name + " just errored - it will be switched off if it keeps happening. "
+            tellPlayer("§e" + name + " just errored - it will be switched off if it keeps happening. "
                     + "Please send a bug report.");
         }
         if (count >= MAX_FAILURES) {
             DISABLED.put(name, new WeakReference<>(Minecraft.getInstance().level));
             anyDisabled = true;
-            notifyUser("§c" + name + " has been switched off after " + MAX_FAILURES
+            tellPlayer("§c" + name + " has been switched off after " + MAX_FAILURES
                     + " errors, so it cannot crash your game. Everything else is still running. To bring it back, turn "
                     + (Modules.hasCard(OWNERS.get(name)) ? "it" : "any feature") + " off and on in the menu"
                     + (RETRIED.contains(name) ? "." : " or change worlds."));
             LOGGER.error("[{}] switched off after {} failures", name, MAX_FAILURES);
+        }
+    }
+
+    /** A part with no handler to bring back (a chat reader taken out of its list): off until the game restarts. */
+    static void switchedOff(String name, int errors) {
+        READERS_OFF.add(name);
+        LOGGER.error("[{}] disabled for this session after {} failures", name, errors);
+        tellPlayer("§c" + name + " has been switched off for this session after " + errors
+                + " errors, so it cannot crash your game. Everything else is still running.");
+    }
+
+    /** The first three, then powers of ten: something that throws every tick or frame would bury the log. */
+    private static boolean worthLogging(int count) {
+        return count <= 3 || Integer.toString(count).matches("10*");
+    }
+
+    /** {@link #worthLogging(int)} for each fault of {@code what} by itself, so a new one is never hidden behind an old one. */
+    static boolean worthLogging(String what, Throwable t) {
+        StackTraceElement[] at = t.getStackTrace();
+        return worthLogging(FAULTS.merge(what + " " + t.getClass().getName() + " " + (at.length > 0 ? at[0] : ""), 1, Integer::sum));
+    }
+
+    /** For a catch that goes on without {@code what} (a drawing, a reader): the throw reaches the log, not every repeat of it. */
+    public static void caught(String what, Throwable t) {
+        if (worthLogging(what, t)) {
+            LOGGER.error("[{}] threw and was skipped", what, t);
         }
     }
 
@@ -394,8 +432,10 @@ public final class FeatureGuard {
         registering = id.split("\\.", 2)[0]; // a later step of a module is "id.step"
         try {
             body.run();
+            NOT_STARTED.remove(id);
             return true;
         } catch (Throwable t) {
+            NOT_STARTED.add(id);
             LOGGER.error("[module {}] failed to register and was skipped", id, t);
             return false;
         } finally {
@@ -403,8 +443,17 @@ public final class FeatureGuard {
         }
     }
 
+    /** On the first join, the first time there is a chat to say it in: names the parts that did not start. */
+    public static void tellNotStarted() {
+        if (toldNotStarted || NOT_STARTED.isEmpty()) return;
+        toldNotStarted = true;
+        List<String> names = NOT_STARTED.stream().sorted().limit(8).toList();
+        tellPlayer("§c" + NOT_STARTED.size() + " parts of the mod did not start: " + String.join(", ", names)
+                + (names.size() < NOT_STARTED.size() ? ", ..." : "") + ". Everything else is running. Please send a bug report.");
+    }
+
     /** Best-effort chat notice. Never throws. */
-    private static void notifyUser(String message) {
+    public static void tellPlayer(String message) {
         try {
             ModChat.send("Killer560's Mod", ModChat.text(message));
         } catch (Throwable ignored) {

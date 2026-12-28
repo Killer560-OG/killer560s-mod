@@ -26,7 +26,8 @@ public abstract class PartyFinderScreenMixin {
     private void killer560smod$partyFinderHighlight(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             PartyFinderOverlay.drawSlotBackground((AbstractContainerScreen<?>) (Object) this, graphics, slot);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            com.killer560.hub.util.FeatureGuard.caught("Party Finder Overlay highlight", t);
         }
     }
 
@@ -38,7 +39,8 @@ public abstract class PartyFinderScreenMixin {
     private void killer560smod$partyFinderCount(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             PartyFinderOverlay.drawSlotForeground((AbstractContainerScreen<?>) (Object) this, graphics, slot);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            com.killer560.hub.util.FeatureGuard.caught("Party Finder Overlay count", t);
         }
     }
 

@@ -95,8 +95,8 @@ public final class InventoryHudFeature {
             graphics.pose().translate(pos[0], pos[1]);
             graphics.pose().scale(scale, scale);
             drawPanel(graphics, 0, 0, player, cfg, partialTick);
-        } catch (RuntimeException e) {
-            // A broken frame must never take down the rest of the HUD.
+        } catch (Throwable t) {
+            FeatureGuard.caught("Inventory HUD", t);
         } finally {
             graphics.pose().popMatrix();
         }
@@ -378,11 +378,7 @@ public final class InventoryHudFeature {
             if (!cfg.isEnabled() || !(McCompat.screen(client) instanceof HudEditorScreen)) {
                 return;
             }
-            try {
-                drawPanel(graphics, x, y, client.player, cfg, 0f);
-            } catch (RuntimeException e) {
-                // Same guard as the in-game layer: a bad item render must not crash the HUD editor.
-            }
+            drawPanel(graphics, x, y, client.player, cfg, 0f);
         }
     }
 }

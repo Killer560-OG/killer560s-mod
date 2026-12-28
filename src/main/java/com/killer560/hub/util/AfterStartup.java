@@ -38,8 +38,8 @@ public final class AfterStartup {
         for (Runnable r : now) {
             try {
                 r.run();
-            } catch (RuntimeException e) {
-                ModLog.get("killer560smod").warn("A startup task failed", e);
+            } catch (Throwable t) {
+                ModLog.get("killer560smod").warn("A startup task failed", t);
             }
         }
     }

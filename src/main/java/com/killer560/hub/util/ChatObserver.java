@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
 import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -38,10 +40,19 @@ public final class ChatObserver {
         Component rewrite(Component message, String plain);
     }
 
-    // Copy-on-write: written under the class lock (rare, at start-up), read lock-free per line.
-    @SuppressWarnings("unchecked")
-    private static volatile Consumer<Component>[] listeners = new Consumer[0];
-    private static volatile Rewriter[] rewriters = new Rewriter[0];
+    /** A listener or rewriter, and how many lines in a row it has thrown on. */
+    private static final class Reader<T> {
+        final T target;
+        int inRow;
+
+        Reader(T target) { this.target = target; }
+    }
+
+    /** A reader that threw on this many lines in a row is dropped: one /pl or /gl answer is a dozen lines of one shape. */
+    private static final int MAX_IN_ROW = 20;
+
+    private static final List<Reader<Consumer<Component>>> LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<Reader<Rewriter>> REWRITERS = new CopyOnWriteArrayList<>();
     private static final ArrayDeque<Recent> RECENT = new ArrayDeque<>();
     private static boolean fabricSourcesRegistered = false;
 
@@ -87,9 +98,7 @@ public final class ChatObserver {
 
     /** {@code listener} gets every real (non-overlay) chat line once, whichever path it arrived by. */
     public static synchronized void subscribe(Consumer<Component> listener) {
-        Consumer<Component>[] next = java.util.Arrays.copyOf(listeners, listeners.length + 1);
-        next[next.length - 1] = listener;
-        listeners = next;
+        LISTENERS.add(new Reader<>(listener));
         registerScopes();
         if (!fabricSourcesRegistered) {
             fabricSourcesRegistered = true;
@@ -103,11 +112,7 @@ public final class ChatObserver {
         }
     }
 
-    public static synchronized void addRewriter(Rewriter rewriter) {
-        Rewriter[] next = java.util.Arrays.copyOf(rewriters, rewriters.length + 1);
-        next[next.length - 1] = rewriter;
-        rewriters = next;
-    }
+    public static void addRewriter(Rewriter rewriter) { REWRITERS.add(new Reader<>(rewriter)); }
 
     /**
      * Opens the text scope (see {@link #scopeMsg}) at the start of Fabric's CHAT, GAME and MODIFY_GAME events and
@@ -188,18 +193,17 @@ public final class ChatObserver {
         }
         try {
             Component result = message;
-            Rewriter[] rewriters = ChatObserver.rewriters;
-            if (rewriters.length > 0) {
+            if (!REWRITERS.isEmpty()) {
                 String plain = strip(message);
-                for (Rewriter rewriter : rewriters) {
+                for (Reader<Rewriter> rewriter : REWRITERS) {
                     try {
-                        Component rewritten = rewriter.rewrite(result, plain);
+                        Component rewritten = rewriter.target.rewrite(result, plain);
                         if (rewritten != null) {
                             result = rewritten;
                         }
-                    } catch (RuntimeException e) {
-                        recordFailure(rewriter, e);
-                        LOGGER.error("[ChatObserver] Rewriter threw on \"{}\"", plain.replace('\n', ' '), e);
+                        rewriter.inRow = 0;
+                    } catch (Throwable t) {
+                        failed(REWRITERS, rewriter, plain, t);
                     }
                 }
             }
@@ -234,12 +238,12 @@ public final class ChatObserver {
                 duplicate = isRecentDuplicate(plain, System.currentTimeMillis(), source.startsWith("fabric"));
             }
             if (duplicate) return;
-            for (Consumer<Component> listener : listeners) {
+            for (Reader<Consumer<Component>> listener : LISTENERS) {
                 try {
-                    listener.accept(message);
-                } catch (RuntimeException e) {
-                    recordFailure(listener, e);
-                    LOGGER.error("[ChatObserver] Listener threw on \"{}\"", plain.replace('\n', ' '), e);
+                    listener.target.accept(message);
+                    listener.inRow = 0;
+                } catch (Throwable t) {
+                    failed(LISTENERS, listener, plain, t);
                 }
             }
         } finally {
@@ -261,11 +265,19 @@ public final class ChatObserver {
     /** Caught throws per listener name (the class that registered the lambda, or the listener's own class). */
     public static java.util.Map<String, Long> failuresByListener() { return java.util.Map.copyOf(FAILURES_BY_LISTENER); }
 
-    private static void recordFailure(Object listener, RuntimeException e) {
-        String name = listenerName(listener);
+    private static void failed(List<?> readers, Reader<?> reader, String plain, Throwable t) {
+        String name = listenerName(reader.target);
         FAILURES.incrementAndGet();
         FAILURES_BY_LISTENER.merge(name, 1L, Long::sum);
-        lastFailure = name + ": " + e;
+        lastFailure = name + ": " + t;
+        // Logged here, not through FeatureGuard.caught: this logger is kept out of bug reports, because the line quotes players.
+        if (FeatureGuard.worthLogging(name, t)) {
+            LOGGER.error("[ChatObserver] {} threw on \"{}\"", name, plain.replace('\n', ' '), t);
+        }
+        // Out of the list first: the notice is a chat line of its own.
+        if (++reader.inRow >= MAX_IN_ROW && readers.remove(reader)) {
+            FeatureGuard.switchedOff("Chat reader " + name.substring(name.lastIndexOf('.') + 1), MAX_IN_ROW);
+        }
     }
 
     /** A lambda's class is {@code Owner$$Lambda/0x...}; the owner is the useful part. */

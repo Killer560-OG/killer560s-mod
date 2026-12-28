@@ -173,8 +173,8 @@ public final class AuctionHouseApi {
                 lastScanError = e.getMessage() != null ? e.getMessage() : e.toString();
                 LOGGER.warn("[AuctionHouse] Scan failed", e);
             } finally {
+                lastScanFinishedMs = System.currentTimeMillis(); // first: FEED must not see a scan that is over and still due
                 scanning.set(false);
-                lastScanFinishedMs = System.currentTimeMillis();
                 done.complete(null);
             }
         });

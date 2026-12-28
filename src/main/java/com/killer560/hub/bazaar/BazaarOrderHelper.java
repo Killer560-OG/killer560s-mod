@@ -183,8 +183,8 @@ public final class BazaarOrderHelper {
             int y = slot.y;
             com.killer560.hub.util.SlotBox.flat(graphics, x, y, argb, 0xFF000000 | argb,
                     SlotStyles.of(SlotHighlights.Layer.BAZAAR_ORDER));
-        } catch (RuntimeException ignored) {
-            // visual only
+        } catch (RuntimeException e) {
+            com.killer560.hub.util.FeatureGuard.caught("Bazaar order highlight", e);
         }
     }
 
@@ -194,8 +194,8 @@ public final class BazaarOrderHelper {
             if (BazaarOrderHelperConfig.getInstance().isEnabled() && partial(orderIn(screen, slot))) {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, "%", slot.x, slot.y, 0xFFFFFFFF, true);
             }
-        } catch (RuntimeException ignored) {
-            // visual only
+        } catch (RuntimeException e) {
+            com.killer560.hub.util.FeatureGuard.caught("Bazaar partly filled mark", e);
         }
     }
 

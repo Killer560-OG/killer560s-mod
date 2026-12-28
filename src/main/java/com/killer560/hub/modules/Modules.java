@@ -101,14 +101,28 @@ public final class Modules {
 
     /** Registers every {@code killer560smod:module} entrypoint; one that throws is logged and skipped. Called once from the client entrypoint. */
     public static void loadEntrypoints() {
-        List<EntrypointContainer<ModModule>> found = FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class);
-        for (EntrypointContainer<ModModule> e : found) {
-            ModModule m = e.getEntrypoint();
-            if (!LOADED_HERE.contains(m.id())) {
-                register(m.id(), m);
+        entries().forEach((id, m) -> {
+            if (!LOADED_HERE.contains(id)) {
+                register(id, m);
+            }
+        });
+        booted = true;
+    }
+
+    private static Map<String, ModModule> entries;
+
+    /** Every module's entry object by id, in entrypoint order, built on first use. One whose class cannot load is logged and left out. */
+    private static Map<String, ModModule> entries() {
+        if (entries == null) {
+            entries = new java.util.LinkedHashMap<>();
+            for (EntrypointContainer<ModModule> e : FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class)) {
+                FeatureGuard.module(e.getDefinition(), () -> {
+                    ModModule m = e.getEntrypoint();
+                    entries.put(m.id(), m);
+                });
             }
         }
-        booted = true;
+        return entries;
     }
 
     /** Modules {@link #loadHere} already registered, skipped by {@link #loadEntrypoints}. */
@@ -119,13 +133,10 @@ public final class Modules {
      * whose event handlers must keep their old place against the features registered after it.
      */
     public static void loadHere(String id) {
-        for (EntrypointContainer<ModModule> e : FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class)) {
-            ModModule m = e.getEntrypoint();
-            if (m.id().equals(id)) {
-                LOADED_HERE.add(id);
-                register(id, m);
-                return;
-            }
+        ModModule m = entries().get(id);
+        if (m != null) {
+            LOADED_HERE.add(id);
+            register(id, m);
         }
     }
 

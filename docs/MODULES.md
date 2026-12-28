@@ -7,7 +7,12 @@ PLAN.md).
 A module is a class implementing `modules/ModModule` and listed under the `killer560smod:module` entrypoint of
 fabric.mod.json. `ModBoot` registers a module at its old place in the boot with `Modules.loadHere(id)` (and a later
 step of it with `Modules.at(id, point)`, which calls `ModModule.at(point)`), then `Modules.loadEntrypoints()` the rest; each
-`register(ModuleContext ctx)` runs inside `FeatureGuard.module`, so one that throws is logged and skipped.
+`register(ModuleContext ctx)` runs inside `FeatureGuard.module`, so one that throws is logged and skipped, and so is
+building each entry object. Core's and the libraries' own boot steps run the same way through `ModBoot.part(name, body)`;
+pass it a lambda that makes the call, never a method reference (that loads the class outside the guard). Not guarded on
+purpose: the privacy start-up check (its throw is meant to stop the game: servers would read the mod's name) and what
+automation must never run without: ActionGate, ViewFreeze, HotbarSelect, BeforeMove and `FeatureHooks.install`. What did
+not start is named once in chat on the first join and in `FeatureGuard.disabled()`.
 `Modules.add(id, body)` / `Modules.unregister(id)` do the same at runtime (a module added or removed in game; the
 menu picks it up at its next build). `Modules.present(id)` answers optional-feature questions. `FeatureGuard` also notes
 which module registered a tick handler: one it switched off after repeated errors runs again when a card switch of that
@@ -77,6 +82,9 @@ write). The client entrypoint is `ModBoot` (core): the whole boot in its old ord
 `Modules.loadHere` / `Modules.at` call, so no feature class is named there (the JVM verifies a whole class when it loads,
 and a `new XScreen(..)` passed as a Screen loads XScreen: a guard around it does not help, a constructor reference
 `XScreen::new` does). Testkit 1205-core-only-boot boots a core-only jar to the title screen and SKIPs on a full jar.
+`Modules.loadHere` / `Modules.at` call and each core line a `part`, so no feature class is named there (the JVM verifies a whole class when it loads,
+and a `new XScreen(..)` passed as a Screen loads XScreen). Testkit 1205-core-only-boot boots a core-only jar to the
+title screen and SKIPs on a full jar.
 
 Lessons: Loom writes fabric.mod.json with a default `Gson`, so the assembler must too or a full jar's file changes
 bytes; Loom adds `META-INF/jars/*` without a directory entry; the bash `java` on this PC is 21, so a build step that

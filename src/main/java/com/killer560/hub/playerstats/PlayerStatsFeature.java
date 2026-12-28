@@ -205,13 +205,13 @@ public final class PlayerStatsFeature {
             try {
                 reader.accept(text);
             } catch (RuntimeException e) {
-                // Packet path: never throws.
+                com.killer560.hub.util.FeatureGuard.caught("Action bar reader", e); // packet path: never throws
             }
         }
         try {
             com.killer560.hub.interop.SelfDerivation.onActionBar(message);
         } catch (RuntimeException e) {
-            // Packet path: never throws.
+            com.killer560.hub.util.FeatureGuard.caught("Action bar reader", e); // packet path: never throws
         }
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.modules.Modules.installed("i4sensors")) {
             com.killer560.hub.i4sensors.TerrorAim.noteActionBar(message.getString());

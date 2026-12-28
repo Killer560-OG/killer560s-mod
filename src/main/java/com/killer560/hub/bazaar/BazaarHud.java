@@ -1,7 +1,7 @@
 package com.killer560.hub.bazaar;
 
 import com.killer560.hub.compat.McCompat;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import com.killer560.hub.hud.HudLayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
@@ -11,34 +11,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hide HUDs in Bazaar: every HUD layer added through Fabric's {@code HudElementRegistry} is wrapped at registration by {@code bazaar/mixin/HudLayerGateMixin}, and the wrapper skips the layer while {@link #hidesHud()}. Vanilla's own elements are left alone.
+ * Hide HUDs in Bazaar: {@link HudLayers} skips every HUD layer a mod added while {@link #hidesHud()}. Vanilla's own elements are left alone.
  * Also the frame log the testkit reads to prove a page switch never shows a frame of Hypixel's chest or an empty panel.
  */
 public final class BazaarHud {
 
-    /** A layer that the gate never wraps. */
-    public interface Ungated extends HudElement {
-    }
-
     private static final int FRAME_LOG = 400;
     private static final ArrayDeque<String> FRAMES = new ArrayDeque<>();
     private static volatile boolean recording;
-    private static int skipped;
 
     private BazaarHud() {
     }
 
     static void register() {
+        HudLayers.hideWhile(BazaarHud::hidesHud);
         // FIRST: the first layers draw in Gui's own pass every frame, before any screen; the ones after SUBTITLES are
         // deferred into the open screen's background (docs/LESSONS-GUI.md).
-        Ungated probe = (graphics, delta) -> probe();
+        HudLayers.Ungated probe = (graphics, delta) -> probe();
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addFirst(
                 Identifier.fromNamespaceAndPath("killer560smod", "bazaar_frame_probe"), probe);
     }
 
     /** True while HUD layers must not draw: the Bazaar is on screen and Hide HUDs in Bazaar is on. */
     public static boolean hidesHud() {
-        // Asked by the gate around every HUD layer every frame: the screen check is two field reads while the config getter is synchronized, so the screen goes first.
+        // Asked for every HUD layer every frame: the screen check is two field reads while the config getter is synchronized, so the screen goes first.
         return bazaarOnScreen() && BazaarConfig.getInstance().isHideHuds();
     }
 
@@ -46,37 +42,6 @@ public final class BazaarHud {
     public static boolean bazaarOnScreen() {
         Screen s = McCompat.screen(Minecraft.getInstance());
         return s instanceof BazaarScreen || (s != null && BazaarReskin.isHiding(s));
-    }
-
-    /** The wrapper the mixin installs around each registered layer. */
-    public static HudElement gate(HudElement layer) {
-        if (layer == null || layer instanceof Ungated) {
-            return layer;
-        }
-        // Debug-only (perfprobe/PerfProbe): time the layer itself, not this shared gate, which the probe also wraps.
-        HudElement element = com.killer560.hub.perfprobe.PerfProbe.wrapListener(HudElement.class, layer);
-        if (layer.getClass().getName().startsWith("com.killer560.")) {
-            // This mod's own layers draw their String lines through HudTextCache; only HudInGameRenderer's layers opened its scope, so every other layer ran ICU Bidi over each line every frame. Other mods' layers are left alone.
-            return (graphics, delta) -> {
-                if (hidesHud()) {
-                    skipped++;
-                    return;
-                }
-                com.killer560.hub.hud.HudTextCache.begin();
-                try {
-                    element.extractRenderState(graphics, delta);
-                } finally {
-                    com.killer560.hub.hud.HudTextCache.end();
-                }
-            };
-        }
-        return (graphics, delta) -> {
-            if (hidesHud()) {
-                skipped++;
-                return;
-            }
-            element.extractRenderState(graphics, delta);
-        };
     }
 
     /** Gui's pass, every frame: records the frames no Bazaar or chest draw would (no screen, another screen). */
@@ -126,8 +91,8 @@ public final class BazaarHud {
         }
     }
 
-    /** How many layer draws the gate has skipped since launch. */
+    /** How many layer draws were skipped since launch. */
     public static int skippedForTest() {
-        return skipped;
+        return HudLayers.skipped();
     }
 }

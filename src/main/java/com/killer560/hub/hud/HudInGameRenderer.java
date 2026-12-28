@@ -118,7 +118,7 @@ public final class HudInGameRenderer {
 
     /** Draws one element at its HUD position over an open menu (Melody's Harp progress), from that screen's afterExtract. */
     public static void drawOver(GuiGraphicsExtractor graphics, HudElement element) {
-        if (!hudAllowed(Minecraft.getInstance()) || !element.isEnabledInSettings()) {
+        if (!hudAllowed(Minecraft.getInstance()) || !com.killer560.hub.hud.HudElementRegistry.isEnabledInSettings(element)) {
             return;
         }
         HudTextCache.begin();
@@ -153,7 +153,7 @@ public final class HudInGameRenderer {
         try {
             for (int i = 0; i < overLeapList.size(); i++) {
                 HudElement element = overLeapList.get(i);
-                if (element.isEnabledInSettings()) {
+                if (com.killer560.hub.hud.HudElementRegistry.isEnabledInSettings(element)) {
                     com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, element);
                 }
             }
@@ -170,7 +170,7 @@ public final class HudInGameRenderer {
         if (from != onFrom || now - onCheckedNs > 50_000_000L) {
             onList.clear();
             for (int i = 0; i < from.size(); i++) {
-                if (from.get(i).isEnabledInSettings()) {
+                if (com.killer560.hub.hud.HudElementRegistry.isEnabledInSettings(from.get(i))) {
                     onList.add(from.get(i));
                 }
             }

@@ -96,7 +96,7 @@ How to measure the mod's frame and tick cost, and the per-call waste that measur
   95-perf-predict re-casts every ray with vanilla's clip under `RoomPredictor.VERIFY_CLIP` (115,688 rays, 0 different).
   Any change to PredictClip reruns that check.
 - Only `HudInGameRenderer` opened the `HudTextCache` scope, so every other mod HUD layer (Hoppity Eggs, Inventory HUD,
-  alerts...) ran ICU Bidi over its String lines every frame. `BazaarHud.gate` now opens it around every layer whose
+  alerts...) ran ICU Bidi over its String lines every frame. `hud/HudLayers` opens it around every layer whose
   class is ours (Hoppity Eggs' HUD: 48 -> 38 us and 32 -> 15 KB a frame). Other mods' layers stay outside it.
 - With everything OFF the mod still costs ~200 us/frame@144 in the sim, spread thin: the HUD layer's per-element
   position lookups (`resolvePosition`, ~2.5% of an ALL ON frame), FeatureGuard wrappers, Mining QoL's 14 sub-ticks

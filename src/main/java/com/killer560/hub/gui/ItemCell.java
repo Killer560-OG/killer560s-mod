@@ -52,8 +52,9 @@ public final class ItemCell {
         if (rarity) {
             try {
                 UiHooks.rarityBox.draw(g, stack, x, y, size);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 // Visual only, as in the slot mixin: never break the screen over a lore edge case.
+                com.killer560.hub.util.FeatureGuard.caught("Item Rarity box", t);
             }
         }
         float ppu = pixelsPerUnit(g);

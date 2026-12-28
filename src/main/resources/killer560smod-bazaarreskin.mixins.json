@@ -6,8 +6,7 @@
 	"client": [
 		"BazaarOrderHelperMixin",
 		"BazaarReskinBackgroundMixin",
-		"BazaarReskinHideMixin",
-		"HudLayerGateMixin"
+		"BazaarReskinHideMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

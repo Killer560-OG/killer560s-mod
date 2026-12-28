@@ -265,8 +265,8 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         try {
             com.killer560.hub.itemrarity.ItemRarityFeature.drawBox(graphics,
                     com.killer560.hub.itemrarity.ItemRarity.byName(pet.tier()), x0 + 1, y0 + 1, tile - 2);
-        } catch (Throwable ignored) {
-            // visual only
+        } catch (Throwable t) {
+            com.killer560.hub.util.FeatureGuard.caught("Item Rarity box", t);
         }
         int iconPixelSize = Math.round(16 * scale * iconScale);
         float iconMatrixScale = iconPixelSize / 16f;

@@ -497,7 +497,7 @@ public final class BugReportFeature {
     private static Pattern ownUuidPattern;
 
     /** The mod's own chat errors quote the line they failed on. */
-    private static final Pattern QUOTED_CHAT = Pattern.compile("(\\[ChatObserver] \\w+ threw on \").*");
+    private static final Pattern QUOTED_CHAT = Pattern.compile("(\\[ChatObserver] \\S+ threw on \").*");
 
     private static final Pattern LOG_LINE_START = Pattern.compile("^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}");
 

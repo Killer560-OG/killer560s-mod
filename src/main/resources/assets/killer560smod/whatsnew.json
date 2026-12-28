@@ -75,7 +75,8 @@
      "Auto Blaze plans the whole room with every shortbow, Terror armor included, and warps to better standing spots when that finishes the room sooner; it no longer plans Piercing shots, which do not work on Hypixel. The shortbow trajectory starts where the arrow does",
      "Pick Up Missed Secrets, the rename color squares and the Melody Message box now have hover text",
      "Profile Viewer: pages full of short numbers, like Collections, do less work to draw.",
-     "AP3: a boom that went on in the background now counts the gate destroyed line, so it no longer reports that it broke nothing. Auto Routes breaker redig turns for missed blocks in the same tick as its digs."
+     "AP3: a boom that went on in the background now counts the gate destroyed line, so it no longer reports that it broke nothing. Auto Routes breaker redig turns for missed blocks in the same tick as its digs.",
+     "A part of the mod that breaks while starting, drawing on screen or reading chat is skipped or switched off and named in the log, instead of taking the game or the HUD down with it"
     ]
    }
   ]

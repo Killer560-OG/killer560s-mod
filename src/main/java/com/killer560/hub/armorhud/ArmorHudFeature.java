@@ -460,15 +460,11 @@ public final class ArmorHudFeature {
                 return;
             }
             Minecraft client = Minecraft.getInstance();
-            try {
-                int icons = drawPanel(graphics, x, y, client.player, cfg);
-                if (!editor) {
-                    framesDrawn++;
-                    iconsLastFrame = icons;
-                    HudSeen.markDrawn(ELEMENT_ID);
-                }
-            } catch (RuntimeException e) {
-                // A bad item render must never take down the rest of the HUD.
+            int icons = drawPanel(graphics, x, y, client.player, cfg);
+            if (!editor) {
+                framesDrawn++;
+                iconsLastFrame = icons;
+                HudSeen.markDrawn(ELEMENT_ID);
             }
         }
     }

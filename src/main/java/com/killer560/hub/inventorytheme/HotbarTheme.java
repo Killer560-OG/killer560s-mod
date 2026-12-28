@@ -89,6 +89,7 @@ public final class HotbarTheme {
                 drawBackground(graphics, cfg, player, cx, bottom);
             } catch (RuntimeException e) {
                 // A broken theme draw must never take the hotbar's items with it - fall through to vanilla's pass.
+                com.killer560.hub.util.FeatureGuard.caught("Hotbar theme", e);
             }
             suppressingSprites = true;
             try {

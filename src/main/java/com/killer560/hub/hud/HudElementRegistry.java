@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.util.FeatureGuard;
 
 public final class HudElementRegistry {
 
@@ -42,6 +43,7 @@ public final class HudElementRegistry {
         BY_ID.remove(id);
         version++;
         CLAMP_MEMOS.remove(id);
+        FAILING.remove(id);
         HudSeen.forget(id);
     }
 
@@ -74,6 +76,7 @@ public final class HudElementRegistry {
         try {
             laid = element.layoutPosition();
         } catch (RuntimeException e) {
+            FeatureGuard.caught("HUD element " + element.id() + " position", e);
             laid = null; // a broken layout falls back to the saved position rather than breaking the HUD
         }
         return laid != null ? laid : ownPosition(element, scale);
@@ -94,6 +97,7 @@ public final class HudElementRegistry {
             try {
                 return memoisedClamp(element, element.defaultX(), element.defaultY(), null, scale);
             } catch (RuntimeException e) {
+                FeatureGuard.caught("HUD element " + element.id() + " size", e);
                 return new int[]{element.defaultX(), element.defaultY()};
             }
         }
@@ -107,7 +111,7 @@ public final class HudElementRegistry {
             }
             return rescueIfInvisible(element, pos);
         } catch (RuntimeException e) {
-            // A window that is not ready yet or a width()/height() that throws falls back to the raw position.
+            FeatureGuard.caught("HUD element " + element.id() + " size", e);
             return pos;
         }
     }
@@ -195,12 +199,19 @@ public final class HudElementRegistry {
         return memo.result;
     }
 
+    /** Elements whose last draw threw, by id. */
+    private static final java.util.Map<String, DrawFailure> FAILING = new java.util.HashMap<>();
+
     /**
      * Draws {@code element} in game at its HUD-editor position and scale: push, translate, scale, render, pop. A throw
-     * from the element is swallowed so one broken element never takes the HUD frame down.
+     * from the element never takes the HUD frame down: see {@link DrawFailure}.
      */
     public static void drawAt(net.minecraft.client.gui.GuiGraphicsExtractor graphics, HudElement element) {
         if (element == null || CoversHud.active()) {
+            return;
+        }
+        DrawFailure failing = FAILING.isEmpty() ? null : FAILING.get(element.id());
+        if (failing != null && failing.resting()) {
             return;
         }
         if (com.killer560.hub.perfprobe.PerfProbe.ENABLED) {
@@ -208,16 +219,19 @@ public final class HudElementRegistry {
         }
         // Stutter attribution (Performance HUD): this element's share of the frame, only while measured.
         long stutterT0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
-        float scale = resolveScale(element);
-        int[] pos = resolvePosition(element, scale);
         graphics.pose().pushMatrix();
         try {
+            float scale = resolveScale(element);
+            int[] pos = resolvePosition(element, scale);
             graphics.pose().translate(pos[0], pos[1]);
             graphics.pose().scale(scale, scale);
             HudTextStyle.drawBackground(graphics, element);
             element.render(graphics, 0, 0);
-        } catch (RuntimeException e) {
-            // One broken element must never take down the whole HUD frame.
+            if (failing != null) {
+                FAILING.remove(element.id());
+            }
+        } catch (Throwable t) {
+            FAILING.put(element.id(), DrawFailure.of(failing, "HUD element", element.id(), t));
         } finally {
             graphics.pose().popMatrix();
             if (com.killer560.hub.perfprobe.PerfProbe.ENABLED) {
@@ -245,11 +259,13 @@ public final class HudElementRegistry {
             }
         } catch (RuntimeException e) {
             // a broken layout falls back to the saved scale, as resolvePosition does for its position
+            FeatureGuard.caught("HUD element " + element.id() + " scale", e);
         }
         float fallback;
         try {
             fallback = element.defaultScale();
         } catch (RuntimeException e) {
+            FeatureGuard.caught("HUD element " + element.id() + " scale", e);
             fallback = 1.0f;
         }
         return HudConfig.getInstance().getScale(element.id(), fallback);
@@ -309,7 +325,8 @@ public final class HudElementRegistry {
     public static boolean isEnabledInSettings(HudElement element) {
         try {
             return element.isEnabledInSettings();
-        } catch (RuntimeException e) {
+        } catch (Throwable t) {
+            FeatureGuard.caught("HUD element " + element.id() + " switch", t);
             return true;
         }
     }

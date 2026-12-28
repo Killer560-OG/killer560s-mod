@@ -225,8 +225,8 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             graphics.pose().translate(x, y);
             graphics.pose().scale(scale, scale);
             element.render(graphics, 0, 0);
-        } catch (RuntimeException e) {
-            // One element's broken preview must not take the whole editor down with it.
+        } catch (Throwable t) {
+            com.killer560.hub.util.FeatureGuard.caught("HUD editor preview of " + element.id(), t);
         } finally {
             graphics.pose().popMatrix();
         }
@@ -245,6 +245,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             container.extractRenderState(graphics, -1, -1, partialTick);
         } catch (RuntimeException e) {
             // A container that cannot draw while not the open screen just is not shown.
+            com.killer560.hub.util.FeatureGuard.caught("HUD editor's view of " + container.getClass().getSimpleName(), e);
         } finally {
             drawingParent = false;
         }

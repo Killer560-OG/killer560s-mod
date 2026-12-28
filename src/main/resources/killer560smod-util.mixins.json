@@ -37,7 +37,8 @@
 		"StreamSafeProjectionMixin",
 		"ShaderReloadMixin",
 		"LoadingScreenMissingChunkMixin",
-		"TabRowMixin"
+		"TabRowMixin",
+		"HudLayersMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

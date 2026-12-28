@@ -824,8 +824,8 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             g.pose().translate(b.x(), b.y());
             g.pose().scale(b.scale(), b.scale());
             CustomScoreboardFeature.drawBoard(g, this.font, 0, 0, b.lines(), b.titleRows(), cfg, false);
-        } catch (RuntimeException ignored) {
-            // A broken preview frame must never take the editor down with it.
+        } catch (RuntimeException e) {
+            com.killer560.hub.util.FeatureGuard.caught("Scoreboard editor preview", e);
         } finally {
             g.pose().popMatrix();
         }

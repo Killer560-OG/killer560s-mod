@@ -3653,8 +3653,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     static void rarity(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
         try {
             com.killer560.hub.itemrarity.ItemRarityFeature.drawBackground(g, stack, x, y, false);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
             // Visual only; a lore edge case must never break the screen.
+            com.killer560.hub.util.FeatureGuard.caught("Item Rarity box", t);
         }
     }
 

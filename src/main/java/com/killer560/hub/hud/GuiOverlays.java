@@ -58,7 +58,7 @@ public final class GuiOverlays {
         add("dungeon_info", graphics -> {
             HudElement element = HudElementRegistry.byId("dungeon_info");
             // Off: draws nothing, so skip drawAt's position and pose work too.
-            if (!HudVisibility.menuOpen() && !com.killer560.hub.compat.McCompat.hudHidden(Minecraft.getInstance()) && element != null && com.killer560.hub.util.SkyblockGate.isOnSkyblock() && element.isEnabledInSettings()) {
+            if (!HudVisibility.menuOpen() && !com.killer560.hub.compat.McCompat.hudHidden(Minecraft.getInstance()) && element != null && com.killer560.hub.util.SkyblockGate.isOnSkyblock() && HudElementRegistry.isEnabledInSettings(element)) {
                 HudElementRegistry.drawAt(graphics, element);
             }
         });

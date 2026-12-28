@@ -91,11 +91,11 @@ public final class CustomScoreboardFeature {
             ScoreboardBlur.register();
         }
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CustomScoreboardFeature.tick", CustomScoreboardFeature::tick));
-        // Ungated (bazaar/BazaarHud): the Bazaar gate would hide the board, but the Bazaar draws it itself, over its
+        // Ungated (hud/HudLayers): Hide HUDs in Bazaar would hide the board, but the Bazaar draws it itself, over its
         // backdrop (drawOverBazaar); so this layer draws nothing while the Bazaar is on screen (no double draw).
         Identifier id = Identifier.fromNamespaceAndPath("killer560smod", "custom_scoreboard");
         if (com.killer560.hub.modules.Modules.installed("trading")) {
-            com.killer560.hub.bazaar.BazaarHud.Ungated layer = (graphics, deltaTracker) -> {
+            com.killer560.hub.hud.HudLayers.Ungated layer = (graphics, deltaTracker) -> {
                 if (!com.killer560.hub.bazaar.BazaarHud.bazaarOnScreen()) {
                     drawInGame(graphics, false);
                 }
@@ -533,8 +533,8 @@ public final class CustomScoreboardFeature {
             } finally {
                 com.killer560.hub.hud.HudTextCache.end();
             }
-        } catch (RuntimeException e) {
-            // A broken frame must never take down the rest of the HUD.
+        } catch (Throwable t) {
+            com.killer560.hub.util.FeatureGuard.caught("Custom Scoreboard", t);
         } finally {
             graphics.pose().popMatrix();
         }
@@ -555,8 +555,8 @@ public final class CustomScoreboardFeature {
         if (cfg.isLineActions()) {
             try {
                 drawHoverTooltip(client, graphics, layout);
-            } catch (RuntimeException ignored) {
-                // tooltip is cosmetic
+            } catch (RuntimeException e) {
+                com.killer560.hub.util.FeatureGuard.caught("Custom Scoreboard tooltip", e);
             }
         }
         return drawnBox;

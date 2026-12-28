@@ -25,8 +25,9 @@ public abstract class SlotTextSlotMixin {
     private void killer560smod$drawSlotText(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             SlotTextFeature.draw(graphics, (AbstractContainerScreen<?>) (Object) this, slot);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
             // Visual only; never let a parsing edge case break inventory rendering.
+            com.killer560.hub.util.FeatureGuard.caught("Slot Text", t);
         }
     }
 }
