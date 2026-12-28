@@ -7304,12 +7304,7 @@ public final class RouteExecutor {
             boolean taken = BoomTap.taken(); // with nothing changed the blast found nothing to blow: no resend, no more waiting
             boolean settled = taken || stepTicks >= boomSettleTicks() + serverLagTicks();
             if (boomChanged(client)) {
-                int changedCount = 0;
-                for (Map.Entry<BlockPos, BlockState> e : boomBefore.entrySet()) {
-                    if (client.level.getBlockState(e.getKey()) != e.getValue()) {
-                        changedCount++;
-                    }
-                }
+                int changedCount = com.killer560.hub.util.BlockHits.changed(client.level, boomBefore, true);
                 LOGGER.info("[AutoRoutes] Boom: blocks changed {} tick(s) after the click", stepTicks);
                 LOGGER.info("[AutoRoutes] Boom ({}): {} of {} watched block(s) changed around {} (settle limit {} + lag {})",
                         nodeTag(node), changedCount, boomBefore.size(),
@@ -7371,12 +7366,7 @@ public final class RouteExecutor {
 
     /** Whether a block the boom watches is not what it was when it went. */
     private static boolean boomChanged(Minecraft client) {
-        for (Map.Entry<BlockPos, BlockState> e : boomBefore.entrySet()) {
-            if (client.level.getBlockState(e.getKey()) != e.getValue()) {
-                return true;
-            }
-        }
-        return false;
+        return com.killer560.hub.util.BlockHits.changed(client.level, boomBefore, false) > 0;
     }
 
     /**
@@ -8066,9 +8056,12 @@ public final class RouteExecutor {
         }
         if (burst && sent > 0) {
             swingAfterDig(player);
-        } else if (!burstTurn.isEmpty()) {
-            turnForMost(player, burstTurn);
-            return true;
+        }
+        if (!burstTurn.isEmpty()) {
+            turnForMost(player, burstTurn); // rides this tick's movement packet, so they go next tick
+            if (sent == 0) {
+                return true;
+            }
         }
         noteSecretGap("re-dug " + sent + " breaker block(s) the server had not broken");
         return true;

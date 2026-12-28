@@ -813,7 +813,7 @@ public final class Ap3Executor {
      * the chat line means the gate is down (killer560, 2026-09-20: the line came through yet AP3 reported failure).
      */
     static void onGateDestroyed() {
-        if (activeNode != null && activeNode.type == Ap3Node.Type.BOOM) {
+        if (activeNode != null && activeNode.type == Ap3Node.Type.BOOM || boomBg != null) {
             boomChatConfirmed = true;
         }
     }
@@ -2176,8 +2176,7 @@ public final class Ap3Executor {
 
     /** Hypixel's "gate destroyed" line is proof enough on its own; else any block of the snapshot changed. */
     private static boolean boomGateBroke(Minecraft client) {
-        return boomChatConfirmed || boomBefore.entrySet().stream()
-                .anyMatch(e -> client.level.getBlockState(e.getKey()) != e.getValue());
+        return boomChatConfirmed || com.killer560.hub.util.BlockHits.changed(client.level, boomBefore, false) > 0;
     }
 
     /** Every END: the background boom's gate check; its result is logged and said, and stops nothing. */

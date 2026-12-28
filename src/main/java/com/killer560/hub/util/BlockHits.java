@@ -215,4 +215,17 @@ public final class BlockHits {
         Vec3 centre = Vec3.atCenterOf(pos);
         return new BlockHitResult(centre, Direction.getApproximateNearest(eye.subtract(centre)), pos, false);
     }
+
+    /** Blocks of {@code before} whose state changed (a boom's snapshot): stops at the first unless {@code all}. */
+    public static int changed(BlockGetter level, java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before,
+                              boolean all) {
+        int n = 0;
+        for (java.util.Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState> e : before.entrySet()) {
+            if (level.getBlockState(e.getKey()) != e.getValue()) {
+                if (!all) return 1;
+                n++;
+            }
+        }
+        return n;
+    }
 }
