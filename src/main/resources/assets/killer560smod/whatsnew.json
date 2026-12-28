@@ -34,7 +34,8 @@
      "Freecam, Fast Leap, Auto Routes and AP3 left-click skips, Pet Wheel, Inventory Sorter, Hide When Low and the puzzle autos now work with Minecraft's Attack, Use, Sneak and Sprint controls set to Toggle.",
      "Dungeons Autopilot: new Sell When Nearly Full switch (off by default): when only a few inventory slots are free (Free Slots Left, 1 to 5, 2 by default), it sells your Auto Sell list in /trades between two steps until the full clear is finished, so every secret still fits. Needs a Booster Cookie.",
      "Auto Trap: in New Trap you now warp in a step up the stairs, so the walk to the pearl spot is shorter and the secret is reached about 5 ticks sooner.",
-     "Auto Creeper Beams in Melee mode now takes the lanterns in the order that needs the fewest warps, about 10 ticks faster per room, and no longer waits for the server to answer one hit before taking the next; Dungeons Autopilot also leaves a finished puzzle a tick or two sooner"
+     "Auto Creeper Beams in Melee mode now takes the lanterns in the order that needs the fewest warps, about 10 ticks faster per room, and no longer waits for the server to answer one hit before taking the next; Dungeons Autopilot also leaves a finished puzzle a tick or two sooner",
+     "Auto Three Weirdos clicks the right chest the tick after the third talk"
     ]
    }
   ]

@@ -113,7 +113,7 @@ final class AutopilotEstimates {
             case "tic tac toe" -> 10;
             case "teleport maze" -> 7;
             case "quiz" -> 25;
-            case "three weirdos" -> 1;
+            case "three weirdos" -> 0.5;
             default -> 30;
         };
     }

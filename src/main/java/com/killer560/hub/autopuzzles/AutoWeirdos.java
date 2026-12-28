@@ -32,7 +32,8 @@ import java.util.Set;
  * Auto Three Weirdos: talks to each weirdo's "CLICK" stand (with Talk To NPCs on), then opens the chest the solver names.
  * Talking is an ENTITY interaction (3.0 blocks eye to box), so when no un-talked weirdo is in reach the auto moves onto
  * the spot that reaches the most of them (and their chests): an etherwarp ({@link AutoReposition}) or a walk
- * ({@link MazeWalk}). Talks go one a tick, the body turning onto the next target in the same tick as each talk.
+ * ({@link MazeWalk}). Talks go one a tick, the body turning onto the next target in the same tick as each talk, so the
+ * chest is clicked the tick after the third talk when the lines heard by then prove it.
  */
 final class AutoWeirdos {
 
@@ -83,6 +84,9 @@ final class AutoWeirdos {
     private static int seenRefusals = 0;
     private static int retries = 0;
     private static final int MAX_REFUSED_RETRIES = 2;
+    /** Ticks without a third line after all three talks before one is taken as dropped and they are talked to again. */
+    private static final int LINES_TIMEOUT = 40;
+    private static int lastTalkTick = 0;
 
     // Logging only: when this room (or round) began, and the last answer state logged.
     private static long roomStartTick = 0L;
@@ -277,6 +281,15 @@ final class AutoWeirdos {
 
     private static void talk(Minecraft client, LocalPlayer player) {
         if (talked.size() >= 3) {
+            if (WeirdosSolverFeature.getHeardCount() < 3 && player.tickCount - lastTalkTick > LINES_TIMEOUT
+                    && retries < MAX_REFUSED_RETRIES) {
+                retries++;
+                LOGGER.info("[AutoPuzzles] Weirdos: only {} of 3 lines {} ticks after the third talk - a talk was lost, talking"
+                        + " again (retry {}/{})", WeirdosSolverFeature.getHeardCount(), LINES_TIMEOUT, retries, MAX_REFUSED_RETRIES);
+                talked.clear();
+                return;
+            }
+            readyChest(client, player);
             stopWalking(client, "all three talked to");
             waitFor("all three talked to - the solver has " + WeirdosSolverFeature.getWrongChestCount()
                     + " of 2 wrong chests" + (WeirdosSolverFeature.getCorrectChestPos() == null ? " and no correct chest yet" : ""));
@@ -318,6 +331,7 @@ final class AutoWeirdos {
             client.gameMode.interact(player, best, new EntityHitResult(best, aim), InteractionHand.MAIN_HAND);
             com.killer560.hub.compat.McCompat.swingUse(player);
             talked.add(best.getId());
+            lastTalkTick = player.tickCount;
             loggedWait = null;
             LOGGER.info("[AutoPuzzles] Weirdos: talked to '{}' (entity {}) at {} ({} of 3, {} blocks eye to box, reach {};"
                             + " nearest of {} in reach, {} un-talked in the room) aim={} elapsedTicks={} tick={}",
@@ -333,6 +347,8 @@ final class AutoWeirdos {
                 LOGGER.info("[AutoPuzzles] Weirdos: next talk: entity {} in reach - body turned onto it now",
                         nearest(eye, inReach).getId());
                 AutoPuzzleUtil.aimBodyAt(player, nearest(eye, inReach).getBoundingBox(), CAMERA);
+            } else if (left.isEmpty() && talked.size() >= 3) {
+                readyChest(client, player);
             } else if (!left.isEmpty()) {
                 LOGGER.info("[AutoPuzzles] Weirdos: next talk: {} weirdo(s) left, none in reach - moving toward them",
                         left.size());
@@ -349,6 +365,33 @@ final class AutoWeirdos {
             LOGGER.debug("[AutoPuzzles] Weirdos: none in reach ({}):{}", NPC_REACH, far);
         }
         moveToWeirdos(client, player, left);
+    }
+
+    /**
+     * All three talked to: the body goes onto the chest now, so its click needs no turn tick. Before the lines prove one,
+     * onto a chest not yet ruled out (only the look: nothing is clicked on a guess).
+     */
+    private static void readyChest(Minecraft client, LocalPlayer player) {
+        WeirdosSolverFeature.deduceAllTalked();
+        BlockPos chest = WeirdosSolverFeature.getCorrectChestPos();
+        if (chest == null) {
+            List<Entity> stands = new ArrayList<>();
+            for (int id : talked) {
+                Entity e = client.level.getEntity(id);
+                if (e != null) {
+                    stands.add(e);
+                }
+            }
+            for (BlockPos p : chestsBeside(client, stands)) {
+                if (!WeirdosSolverFeature.isRuledOut(p)) {
+                    chest = p;
+                    break;
+                }
+            }
+        }
+        if (chest != null && BlockHits.boxDistanceSq(player.getEyePosition(), chest) <= AutoPuzzleUtil.BLOCK_REACH_SQ) {
+            AutoPuzzleUtil.aimBodyAt(player, chest, CAMERA);
+        }
     }
 
     /** Every un-talked "CLICK" stand of this room: inside the live map's bounds for it, or within {@link #NPC_SCAN}. */

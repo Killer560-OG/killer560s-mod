@@ -317,6 +317,8 @@ public final class WeirdosSolverFeature {
 
     public static int getWrongChestCount() { return wrongPositions.size(); }
 
+    public static boolean isRuledOut(BlockPos chest) { return wrongPositions.contains(chest); }
+
     /** How many different weirdos have said their line in this room (Hypixel opens no chest before all three). */
     public static int getHeardCount() { return heardNpcs.size(); }
 
