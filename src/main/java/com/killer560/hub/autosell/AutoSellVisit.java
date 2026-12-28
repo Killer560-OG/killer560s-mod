@@ -24,6 +24,8 @@ final class AutoSellVisit {
     static final int REFUSED_RETRY_TICKS = 10;
     /** A ghost sell's stack is back within this many ticks of the click; one back later was bought back, never resold. */
     static final int GHOST_RETURN_TICKS = 20;
+    /** Past his ping: the server's own tick and one of jitter before a click's answer can be in. */
+    static final int ANSWER_SLACK_TICKS = 2;
 
     record Stack(int slot, String identity, int count) {
     }
@@ -150,14 +152,18 @@ final class AutoSellVisit {
         return c != null && c.identity.equals(s.identity());
     }
 
-    /** Call every tick with the menu's state id: a change after a click means the server has answered it. */
-    void observe(int stateId, int tick) {
+    /**
+     * Call every tick with the menu's state id and his ping in ticks. A change after a click means the server has answered
+     * it, but only once the click is a round trip old: until then the change can be an earlier click's answer.
+     */
+    void observe(int stateId, int tick, int pingTicks) {
         if (lastStateId == null || stateId != lastStateId) {
             lastStateId = stateId;
             lastStateChangeTick = tick;
         }
+        int age = Math.min(pingTicks + ANSWER_SLACK_TICKS, ANSWER_TIMEOUT_TICKS - 1);
         for (Click c : clicks.values()) {
-            if (stateId != c.stateId) {
+            if (stateId != c.stateId && tick - c.tick >= age) {
                 c.answered = true;
             }
         }

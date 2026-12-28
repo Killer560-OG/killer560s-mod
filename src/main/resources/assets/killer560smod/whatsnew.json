@@ -66,7 +66,8 @@
      "Phone App: Watch and play connects from more mobile networks and says why when it cannot",
      "How Lucky Are You keeps each account's own chest bonuses after you switch accounts",
      "Dungeon sim: an etherwarp from outside into the Teleport Maze is refused as on Hypixel; its doorway still takes one",
-     "Tooltips for Max Titanic Price, Auto Dialogue, Room Cleared and Map Theme now say what those settings do"
+     "Tooltips for Max Titanic Price, Auto Dialogue, Room Cleared and Map Theme now say what those settings do",
+     "Auto Sell at high ping no longer ends a visit early and lists a sold stack as refused"
     ]
    }
   ]

@@ -4,6 +4,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.PingTracker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
@@ -87,6 +88,8 @@ public final class AutoSellFeature {
     }
 
     public static void register() {
+        // A visit tells an answered click by his ping (observe).
+        PingTracker.addDemand(() -> running || AutoSellConfig.getInstance().isEnabled());
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoSellFeature.tick", AutoSellFeature::tick));
         // Escape (which also closes the menu) and the Emergency Cancel Key stop it (killer560, 2026-11-01).
         com.killer560.hub.macrostop.MacroStop.register("Auto Sell", com.killer560.hub.macrostop.MacroStop.Kind.CLICK, AutoSellFeature::isRunning,
@@ -96,6 +99,10 @@ public final class AutoSellFeature {
                 stop("world changed");
             }
         });
+    }
+
+    private static void observe(AbstractContainerMenu menu) {
+        visit.observe(menu.getStateId(), tickNo, PingTracker.automationMs() / 50);
     }
 
     public static boolean isRunning() {
@@ -256,7 +263,7 @@ public final class AutoSellFeature {
         }
         tickNo++;
         AbstractContainerMenu menu = screen.getMenu();
-        visit.observe(menu.getStateId(), tickNo);
+        observe(menu);
         List<Slot> slots = playerSlots(menu);
         lastStacks = stacksOf(slots);
         visit.track(lastStacks, tickNo);
@@ -565,7 +572,7 @@ public final class AutoSellFeature {
             if (sessionScreen != null) {
                 // A stop can come between two ticks: read the menu as it is now, not as the last tick saw it.
                 AbstractContainerMenu menu = sessionScreen.getMenu();
-                visit.observe(menu.getStateId(), tickNo);
+                observe(menu);
                 lastStacks = stacksOf(playerSlots(menu));
             }
             for (String line : visit.report(lastStacks, lists(AutoSellConfig.getInstance()), tickNo)) {
