@@ -65,12 +65,6 @@ public final class ItemNbt {
         return total;
     }
 
-    /** The level of a Skyblock enchantment ({@code "piercing"}) on {@code stack}, 0 for none. */
-    public static int enchant(ItemStack stack, String id) {
-        CompoundTag tag = view(stack);
-        return tag == null ? 0 : tag.getCompoundOrEmpty("enchantments").getIntOr(id, 0);
-    }
-
     /** {@code id} without the {@code STARRED_} Hypixel puts in front for a fragged item, which is otherwise the same item. */
     public static String baseId(String id) { return id != null && id.startsWith("STARRED_") ? id.substring(8) : id; }
 

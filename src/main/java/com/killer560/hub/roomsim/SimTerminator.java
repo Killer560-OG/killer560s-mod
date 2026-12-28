@@ -78,9 +78,6 @@ public final class SimTerminator {
     /** Salvation's reach. */
     private static final double SALVATION_RANGE = 32.0;
 
-    /** The share of an arrow's damage Hypixel's Piercing deals to each target after the first. */
-    private static final double PIERCED_SHARE = 0.25;
-
     /** Enough to kill anything in the sim outright; sim mobs have one health anyway. */
     private static final float DAMAGE = 10_000f;
 
@@ -193,17 +190,17 @@ public final class SimTerminator {
             salvation(client, who);
             return true;
         }
-        shoot(client, guest, ARROWS_PER_SHOT, com.killer560.hub.util.ItemNbt.enchant(client.player.getMainHandItem(), "piercing"));
+        shoot(client, guest, ARROWS_PER_SHOT);
         return true;
     }
 
     /** A right-click shot of a shortbow firing {@code baseArrows} (the Machine Gun Shortbow's 1, the Terminator's 3). */
-    static void shootBow(Minecraft client, UUID guest, int baseArrows, int piercing) {
-        if (SimState.canAct(client) && client.player != null) shoot(client, guest, baseArrows, piercing);
+    static void shootBow(Minecraft client, UUID guest, int baseArrows) {
+        if (SimState.canAct(client) && client.player != null) shoot(client, guest, baseArrows);
     }
 
     /** The ordinary shot: three real arrows, the outer two angled off the look. Spawned on the integrated server's thread; yaw and pitch are read on the client, where the crosshair is. */
-    private static void shoot(Minecraft client, UUID guest, int baseArrows, int piercing) {
+    private static void shoot(Minecraft client, UUID guest, int baseArrows) {
         var server = client.getSingleplayerServer();
         if (server == null || client.player == null) return;
         // SimAim: the rotation the use packet carried when the server fired this shot, his own otherwise.
@@ -222,7 +219,7 @@ public final class SimTerminator {
         server.execute(() -> {
             ServerPlayer sp = server.getPlayerList().getPlayer(who);
             if (sp == null || !(sp.level() instanceof ServerLevel level)) return;
-            volley(level, sp, aim, shot, baseArrows, ARROW_VELOCITY, ARROW_INACCURACY, false, piercing);
+            volley(level, sp, aim, shot, baseArrows, ARROW_VELOCITY, ARROW_INACCURACY, false);
             level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ARROW_SHOOT,
                     SoundSource.PLAYERS, 1.0f, 1.0f);
         });
@@ -230,7 +227,7 @@ public final class SimTerminator {
 
     /** The arrows of one shot: {@code baseArrows} fanned across the aim, plus Hydra Strike's two. Server thread. */
     private static void volley(ServerLevel level, ServerPlayer sp, SimAim.Aim aim, int shot, int baseArrows, float velocity,
-                               float inaccuracy, boolean drawn, int piercing) {
+                               float inaccuracy, boolean drawn) {
         final int arrows = baseArrows + SimArmor.extraArrows();
         final double dmg = DAMAGE * SimArmor.damageMultiplier();
         final float speed = (float) (velocity * SimArmor.arrowSpeedMultiplier());
@@ -246,12 +243,10 @@ public final class SimTerminator {
             arrow.shot = shot;
             arrow.lane = i - (arrows - 1) / 2;
             arrow.drawn = drawn;
-            arrow.piercing = (byte) piercing;
             arrow.setCritArrow(velocity >= ARROW_VELOCITY);
             // Terror's Hydra Strike: the two outermost arrows are the extras, at a share of the arrow damage.
             damages[i] = Math.abs(arrow.lane) > (baseArrows - 1) / 2 ? dmg * SimArmor.HYDRA_EXTRA_ARROW_DAMAGE : dmg;
             arrow.setBaseDamage(damages[i]);
-            arrow.shotDamage = damages[i];
             arrow.shoot(dir.x, dir.y, dir.z, speed, inaccuracy);
             if (level.addFreshEntity(arrow)) {
                 arrowsFired++;
@@ -275,7 +270,7 @@ public final class SimTerminator {
         SimAim.Aim aim = SimAim.of(sp);
         SimAbilities.onClient(() -> com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.shotAlong(Minecraft.getInstance(), aim.eye(),
                 fromAngles(aim.yaw(), aim.pitch()), ARROW_RANGE * velocity / ARROW_VELOCITY));
-        volley(level, sp, aim, ++shotSeq, 1, velocity, inaccuracy, true, com.killer560.hub.util.ItemNbt.enchant(sp.getMainHandItem(), "piercing"));
+        volley(level, sp, aim, ++shotSeq, 1, velocity, inaccuracy, true);
     }
 
     private static volatile double[] lastShotDamages = new double[0];
@@ -428,20 +423,6 @@ public final class SimTerminator {
 
         /** From a drawn bow (the Last Breath): it does not count toward the Terminator's Salvation. */
         private boolean drawn;
-
-        /** The bow's Piercing level: the arrow goes on through that many targets, each one after the first hurt for 25%. */
-        private byte piercing;
-        private int targetsHit;
-        private double shotDamage;
-
-        @Override
-        public byte getPierceLevel() { return piercing; }
-
-        @Override
-        protected void onHitEntity(net.minecraft.world.phys.EntityHitResult hit) {
-            if (targetsHit++ == 1) setBaseDamage(shotDamage * PIERCED_SHARE);
-            super.onHitEntity(hit);
-        }
 
         String describe() {
             return String.format("shot #%d %s arrow, %d ticks in flight, at %.2f,%.2f,%.2f", shot,

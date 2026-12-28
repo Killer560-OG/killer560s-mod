@@ -71,7 +71,8 @@
      "New Arrow Poison card in HUD (off by default): shows how many Twilight and Toxic Arrow Poisons you carry, and warns you when you take out a bow with few or none left. Kit Check can now check them too (Arrow Poison At Least, off by default).",
      "Light themes no longer draw orange text in setting rows",
      "Dungeon Sim map designer: the Entrance, Blood, miniboss and rare rooms you place by hand now get exactly one door, like on Hypixel. Play refuses a map where a room can only be reached through one of them.",
-     "Auto i4 no longer shoots in the tick your inventory or chat key opens a screen"
+     "Auto i4 no longer shoots in the tick your inventory or chat key opens a screen",
+     "Auto Blaze plans the whole room with every shortbow, Terror armor included, and warps to better standing spots when that finishes the room sooner; it no longer plans Piercing shots, which do not work on Hypixel. The shortbow trajectory starts where the arrow does"
     ]
    }
   ]

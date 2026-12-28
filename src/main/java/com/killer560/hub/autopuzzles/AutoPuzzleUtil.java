@@ -408,23 +408,22 @@ public final class AutoPuzzleUtil {
 
     // ------------------------------------------------------------------ arrows (the reference VecUtils)
 
-    public static Vec3 arrowOrigin(Vec3 from, float yaw, boolean terminator) {
-        if (terminator) {
-            return new Vec3(from.x, from.y - 0.01, from.z);
-        }
-        double r = Math.toRadians(yaw);
-        return new Vec3(from.x - Math.cos(r) * 0.16, from.y - 0.1, from.z - Math.sin(r) * 0.16);
+    /** Where Hypixel spawns every arrow of a shortbow, side arrows too: the middle of the eye, 0.1 down (standing or sneaking). */
+    public static Vec3 arrowOrigin(Vec3 eye) {
+        return eye.add(0, -0.1, 0);
     }
 
-    /** The reference getArrowDirection(from, to, isTerminator): yaw from the XZ angle, pitch by binary search on a 3.0
+    /** Where a drawn bow's arrow, a pearl and other thrown items start: beside the eye, on the right hand. */
+    public static Vec3 handOrigin(Vec3 eye, float yaw) {
+        double r = Math.toRadians(yaw);
+        return new Vec3(eye.x - Math.cos(r) * 0.16, eye.y - 0.1, eye.z - Math.sin(r) * 0.16);
+    }
+
+    /** A shortbow's look from the eye {@code from} onto {@code to}: yaw from the XZ angle, pitch by binary search on a 3.0
      *  speed / 0.99 drag / 0.05 gravity arrow simulation. @return {yaw, pitch} (yaw NOT wrapped - raw atan2 - 90) */
-    public static float[] arrowDirection(Vec3 from, Vec3 to, boolean terminator) {
+    public static float[] arrowDirection(Vec3 from, Vec3 to) {
         float yaw = (float) Math.toDegrees(Math.atan2(to.z - from.z, to.x - from.x)) - 90.0f;
-        if (!terminator) {
-            Vec3 origin = arrowOrigin(from, yaw, false);
-            yaw = (float) Math.toDegrees(Math.atan2(to.z - origin.z, to.x - origin.x)) - 90.0f;
-        }
-        Vec3 origin = arrowOrigin(from, yaw, terminator);
+        Vec3 origin = arrowOrigin(from);
         double dist = (to.x - origin.x) * (to.x - origin.x) + (to.z - origin.z) * (to.z - origin.z);
         float minPitch = -90.0f;
         float maxPitch = 90.0f;

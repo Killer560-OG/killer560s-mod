@@ -98,15 +98,13 @@ public final class TrajectoriesFeature {
         classifyHeld(heldItem);
         if (heldShortbow) {
             // Fires on click at full power, so the path shows while held. Each arrow gets its own arc (side ones +-5
-            // degrees of yaw); shortbow arrows leave from the eye (arrowOrigin), a normal bow from the hand offset.
+            // degrees of yaw); shortbow arrows leave from the eye (arrowOrigin), the rest from the hand (handOrigin).
             if (!cfg.isShowShortbows()) return;
-            boolean terminator = heldTerminator;
             float[] offsets = Shortbows.yawOffsets(heldArrows);
             float[] yaws = new float[offsets.length];
             for (int i = 0; i < offsets.length; i++) {
                 yaws[i] = yaw + offsets[i];
-                Vec3 origin = AutoPuzzleUtil.arrowOrigin(eye, yaws[i], terminator);
-                renderTrajectory(context, client.level, player, origin, yaws[i], pitch, false, FULL_BOW_SPEED);
+                renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye), yaws[i], pitch, false, FULL_BOW_SPEED);
             }
             record("SHORTBOW", yaws, pitch, FULL_BOW_SPEED);
             return;
@@ -116,18 +114,18 @@ public final class TrajectoriesFeature {
             if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.MAIN_HAND) return;
             double speed = bowSpeed(72000 - player.getUseItemRemainingTicks());
             if (speed == 0) return;
-            renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, false, speed);
+            renderTrajectory(context, client.level, player, AutoPuzzleUtil.handOrigin(eye, yaw), yaw, pitch, false, speed);
             record("BOW", new float[]{yaw}, pitch, speed);
             return;
         }
         if (cfg.isShowThrown() && (item == Items.SNOWBALL || item == Items.EGG)) {
-            renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, true, 1.5);
+            renderTrajectory(context, client.level, player, AutoPuzzleUtil.handOrigin(eye, yaw), yaw, pitch, true, 1.5);
             record("THROWN", new float[]{yaw}, pitch, 1.5);
             return;
         }
         if (cfg.isShowPearls() && item instanceof EnderpearlItem) {
             if (!isSpiritPearl(heldItem)) {
-                renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, true, 1.5);
+                renderTrajectory(context, client.level, player, AutoPuzzleUtil.handOrigin(eye, yaw), yaw, pitch, true, 1.5);
                 record("PEARL", new float[]{yaw}, pitch, 1.5);
             }
         }
@@ -166,7 +164,6 @@ public final class TrajectoriesFeature {
     private static Object heldData;
     private static net.minecraft.locale.Language heldLanguage;
     private static boolean heldShortbow;
-    private static boolean heldTerminator;
     private static int heldArrows = 1;
 
     private static void classifyHeld(ItemStack stack) {
@@ -176,7 +173,6 @@ public final class TrajectoriesFeature {
         net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
         if (stack == heldStack && empty == heldEmpty && lore == heldLore && data == heldData && language == heldLanguage) return;
         heldShortbow = Shortbows.isShortbow(stack);
-        heldTerminator = heldShortbow && Shortbows.isTerminator(stack);
         heldArrows = heldShortbow ? Shortbows.arrowCount(stack) : 1;
         heldStack = stack;
         heldEmpty = empty;

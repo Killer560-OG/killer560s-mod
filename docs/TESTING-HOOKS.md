@@ -283,7 +283,7 @@ case that needs Auto Clear to walk, hop or fire a bat instead of warping (62-arg
 
 `roomsim/puzzles/SimBlazePuzzle.stageLabelsForTest(lateCount, lateTicks)` sends the sim blaze chain's labels again in two parts (all but the `lateCount` blazes due first at once, those `lateTicks` server ticks later), as Hypixel sends a blaze room after a teleport in; the Blaze solver then lists a part of the room first (testkit 93-solve-lowerblaze-latelist).
 `SimBlazePuzzle.killLastDueForTest()` kills the blaze due last (the room fails as from a shot out of order); `autopuzzles/PuzzleRestart.restartsForTest()` counts completed Auto Restart Failed Puzzles restarts (testkit 93-solve-lowerblaze-restart).
-`autopuzzles/BlazePierce.testProbe()` gives {plans with a piercing shot, piercing shots, piercing shots that killed both}; `judgeTableForTest(blazes, cr, higher, terminator)` judges every piercing line in the live room, in order and swapped (testkit 93-solve-*-pierce*).
+`autopuzzles/BlazePlan.testProbe()` gives the room plans followed (testkit 93-solve-*-spots).
 `SimBlazePuzzle.lingerLabelsForTest(ticks)` keeps a dead blaze's label up that many server ticks, as Hypixel sometimes does (testkit 93-solve-lowerblaze-linger; 0 = off). `roomsim/SimAbilities.setTestDropWarpAfterClick(on)` drops a sneaking AOTV use one server tick or less after a block click, as Hypixel did on 2026-11-30, and `warpsDroppedAfterClick()` counts them (testkit 93-solve-waterboard-afterclick).
 
 ## Hidden rotation (`livemap/DungeonLayout.rotationHiddenForTest`)
