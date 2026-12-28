@@ -1812,6 +1812,10 @@ public final class AutoClearFeature {
                 travelStarted = false;
             }
         }
+        boolean cold = travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm();
+        if (roamTrip && cold) {
+            restartRoam();   // looked from nowhere: no spot is spent
+        }
         if (roamTrip) {
             // A roam trip's failure costs its spot (already counted), not one of the room's tries.
             roamTrip = false;
@@ -1825,7 +1829,7 @@ public final class AutoClearFeature {
             noMobTicks = 0;
             travelStarted = false;
         }
-        if (travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm()) {
+        if (cold) {
             // The floor graph is still warming (the gate just opened, a loaded PC): its "nothing" ran out of time and is
             // no proof, and the next try at once only starves the warm-up. The four tries went in 2 s and gave the door
             // up for good (entrance-exit-giveup-1126). Not counted: the next trip waits until a search is quick again (the
@@ -1836,6 +1840,10 @@ public final class AutoClearFeature {
             if (keyRoomTried != null) {   // counted when it started
                 keyWalkFails.computeIfPresent(keyRoomTried, (k, n) -> n > 1 ? n - 1 : null);
             }
+            // Nor held against where it went (noteTripEnd): that skipped every mob near its stand, and three a Fel.
+            noLandFrom = null;
+            lastTripGoal = null;
+            felTrips.clear();
             LOGGER.info("[AutoClear] trip {} failed while the floor graph is still warming up - not counted ({} of {}),"
                     + " trying again once it is warm", action, coldFails, MAX_COLD_FAILS);
             travelStarted = false;
@@ -2292,13 +2300,13 @@ public final class AutoClearFeature {
         if (trips >= 1 && landingFirst(player)) {
             return true;
         }
-        felTrips.put(fel.getId(), trips + 1);
         final BlockPos goal = stand;
         if (trips >= 1) {
             // An etherwarp toward it already ended out of range: walk there instead when there is a way on foot.
             targetId = fel.getId();
             targetName = fel.getName().getString();
             if (walkInsteadOfTrip(client, player, goal, feet -> feet.distanceTo(at) <= reach, "a sleeping Fel", false, true)) {
+                felTrips.put(fel.getId(), trips + 1);
                 LOGGER.info(String.format(Locale.US, "[AutoClear] Fel #%d: the etherwarp ended %.1f blocks away - walking",
                         fel.getId(), d));
                 return true;
@@ -2314,6 +2322,9 @@ public final class AutoClearFeature {
             sameGoalTrips = 1;
             return true;
         });
+        if (phase == Phase.TRAVEL) {   // not while a cold graph holds it back: three ticks of that skipped the Fel
+            felTrips.put(fel.getId(), trips + 1);
+        }
         return true;
     }
 
@@ -4166,7 +4177,7 @@ public final class AutoClearFeature {
     /** The room's candidate spots (computed on the first roam), minus those taken. */
     private static List<BlockPos> roamSpots = null;
 
-    private static void resetRoam() {
+    private static void restartRoam() {
         roamSpotsTried = 0;
         roamKnownTried = 0;
         taglessGone.clear();
@@ -4175,6 +4186,10 @@ public final class AutoClearFeature {
         roamTrip = false;
         roamLookedFrom.clear();
         roamSpots = null;
+    }
+
+    private static void resetRoam() {
+        restartRoam();
         walkOffRoam = false;
         noLandStands.clear();
         noLandFrom = null;
