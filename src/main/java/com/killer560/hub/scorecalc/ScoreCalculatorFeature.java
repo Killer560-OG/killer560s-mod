@@ -268,6 +268,11 @@ public final class ScoreCalculatorFeature {
         return end < 0 ? "" : text.substring(at, end);
     }
 
+    /** Crypt kills heard that the tab does not count yet, never past the five the bonus counts. */
+    public static int cryptsHeard() {
+        return Math.min(EarlyCounts.PLANNED.waiting(), Math.max(0, 5 - crypts));
+    }
+
     private static void lookAhead() {
         int secrets = EarlyCounts.SECRETS.waiting();
         int kills = EarlyCounts.CRYPTS.waiting();

@@ -4077,7 +4077,9 @@ public final class AutoSecretFeature {
             }
             o = Autopilot.beginDeferred();
         }
-        if (o.type() == Autopilot.Type.FINISH && (openingDoor >= 0 || Autopilot.holdFinishForKey(Minecraft.getInstance()))) {
+        // A crypt kill the tab has yet to show: it follows or runs out in a few seconds, and the plan is made again.
+        if (o.type() == Autopilot.Type.FINISH && (openingDoor >= 0 || Autopilot.holdFinishForKey(Minecraft.getInstance())
+                || com.killer560.hub.scorecalc.ScoreCalculatorFeature.cryptsHeard() > 0)) {
             setPhase(Phase.SETTLE);
             return;
         }

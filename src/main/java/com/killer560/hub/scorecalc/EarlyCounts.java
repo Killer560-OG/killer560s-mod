@@ -29,8 +29,8 @@ import java.util.Set;
 
 /**
  * Secrets and crypts the server has given that Hypixel's tab list, sent once a second, does not count yet; the map's text and the Score Calculator HUD add
- * them meanwhile. Each waits for the next refresh only, which has it or refused it, so nothing is counted twice and no wrong one stays. For drawing alone:
- * alerts, party messages and automation read Hypixel's own figures.
+ * them meanwhile. Each waits for the next refresh only, which has it or refused it, so nothing is counted twice and no wrong one stays. Alerts, party
+ * messages and automation read Hypixel's own figures, but the Autopilot also counts a crypt's kill ({@link #PLANNED}).
  */
 public final class EarlyCounts {
 
@@ -41,6 +41,8 @@ public final class EarlyCounts {
 
     static final Count SECRETS = new Count();
     static final Count CRYPTS = new Count();
+    /** Crypt kills for the Autopilot's plan: kept until the tab rises by them or {@link #WAIT_MS} passes, so a refresh without them refuses nothing. */
+    static final Count PLANNED = new Count();
 
     /** One figure's early events, oldest first. */
     static final class Count {
@@ -65,6 +67,13 @@ public final class EarlyCounts {
             while (!events.isEmpty() && (spare > 0 || now - events.peek() > RACE_MS)) {
                 events.remove();
                 spare = Math.max(0, spare - 1);
+            }
+        }
+
+        /** Takes off what a rise counted, oldest first. */
+        void counted(int rise) {
+            while (rise-- > 0 && !events.isEmpty()) {
+                events.remove();
             }
         }
 
@@ -95,6 +104,7 @@ public final class EarlyCounts {
     static void reset() {
         SECRETS.clear();
         CRYPTS.clear();
+        PLANNED.clear();
         CLICKS.clear();
         GOT.clear();
         BY_ROOM.clear();
@@ -124,6 +134,7 @@ public final class EarlyCounts {
         long now = System.currentTimeMillis();
         SECRETS.expire(now);
         CRYPTS.expire(now);
+        PLANNED.expire(now);
         if (CLICKS.isEmpty()) {
             return;
         }
@@ -178,6 +189,7 @@ public final class EarlyCounts {
     public static void cryptDied() {
         if (watching(Minecraft.getInstance())) {
             CRYPTS.happened(System.currentTimeMillis());
+            PLANNED.happened(System.currentTimeMillis());
         }
     }
 
@@ -198,5 +210,6 @@ public final class EarlyCounts {
         if (whole || crypts != 0) {
             CRYPTS.settle(crypts, now);
         }
+        PLANNED.counted(crypts);
     }
 }

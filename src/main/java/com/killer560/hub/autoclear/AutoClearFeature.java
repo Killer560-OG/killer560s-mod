@@ -5493,7 +5493,8 @@ public final class AutoClearFeature {
     /** Whether the tab's crypt count (read fresh) is known and short of the five the score counts. */
     private static boolean cryptsShort() {
         int n = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance());
-        return n >= 0 && n < com.killer560.hub.autosecret.AutopilotScore.CRYPT_CAP;
+        return n >= 0 && n + com.killer560.hub.scorecalc.ScoreCalculatorFeature.cryptsHeard()
+                < com.killer560.hub.autosecret.AutopilotScore.CRYPT_CAP;
     }
 
     /** Whether a tomb of this type still adds score: the prince's point, or one of the five crypts. */
@@ -5604,6 +5605,10 @@ public final class AutoClearFeature {
             }
             int[] wide = {b[0] - PRINCE_BESIDE, b[1] - PRINCE_BESIDE, b[2] + PRINCE_BESIDE, b[3] + PRINCE_BESIDE};
             for (var f : com.killer560.hub.secretwaypoints.CryptScanner.scan(client.level, wide)) {
+                // A tomb over the wall in a trap room: warping to it strands him there.
+                if (AutoClearUtils.isTrap(layout, layout.roomAtWorld(f.anchor().getX(), f.anchor().getZ()))) {
+                    continue;
+                }
                 // The prince's tomb first (a standing prince is the rarer point), then the nearest crypt.
                 double sq = client.player.distanceToSqr(f.anchor().getX(), f.anchor().getY(), f.anchor().getZ())
                         + (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? 0 : 1.0e9);

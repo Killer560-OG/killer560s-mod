@@ -1003,16 +1003,22 @@ final class Autopilot {
                 fromRoutes += k.kind() == AutopilotPlanner.Kind.SECRET ? k.crypts() : 0;
             }
         }
+        int heard = ScoreCalculatorFeature.cryptsHeard();
         String line = trips > 0 ? trips + " crypt trip(s) planned"
-                : pointsShort <= 0 ? s.currentTotal() >= 300 ? "no crypt trip: the tab counts five" : "no crypt trip: the score needs no more points"
+                : pointsShort <= 0 ? s.currentTotal() >= 300 ? "no crypt trip: " + (heard > 0 ? "five with the kills heard" : "the tab counts five") : "no crypt trip: the score needs no more points"
                 : s.crypts() + fromRoutes >= AutopilotScore.CRYPT_CAP ? "no crypt trip: the routes left already give the "
                 + Math.max(0, AutopilotScore.CRYPT_CAP - s.crypts()) + " crypt(s) still needed"
                 : waitsOn != null ? "no crypt trip yet: " + waitsOn + " still behind a door or unexplored"
                 : known == 0 ? "no crypt trip: no crypt position is known in a room it can reach"
                 : "no crypt trip: the routes and secrets planned are cheaper";
         ScoreCalculator.Inputs in = ScoreCalculatorFeature.currentInputs();
-        line += String.format(Locale.US, " (tab counts %d, the routes planned give %d, %d known, %.1f point(s) short)",
-                in == null ? s.crypts() : in.crypts(), fromRoutes, known, pointsShort);
+        // From 300 on the figure is the crypts left to the five, not points the S+ is short of.
+        line += String.format(Locale.US, " (tab counts %d, the routes planned give %d, %d known, %.1f %s)",
+                in == null ? s.crypts() : in.crypts(), fromRoutes, known, pointsShort,
+                s.currentTotal() >= 300 ? "crypt(s) left of five, 300 already reached" : "point(s) short");
+        if (heard > 0) {
+            line += " +" + heard + " killed, not in the tab yet";
+        }
         if (!line.equals(cryptSaid)) {
             cryptSaid = line;
             LOGGER.info("[Autopilot] Auto Crypt: {}", line);
@@ -3029,7 +3035,12 @@ final class Autopilot {
         int totalSecrets = Math.max(res.totalSecrets(), mapSecrets);
         int deathPenalty = Math.max(0, in.deaths() * 2 - (in.assumeSpiritPet() ? 1 : 0));
         // The Prince Auto Crypt still takes counts as had: he replaces a secret or a crypt on the way to 300.
-        int crypt = AutoCrypt.cryptOwed(in);
+        // A crypt whose kill was heard counts too: a trip planned before the tab has it opens a tomb for nothing.
+        // With the Prince alive the kill heard is another crypt than his; once he is dead it may be him.
+        int owed = AutoCrypt.cryptOwed(in);
+        int heard = ScoreCalculatorFeature.cryptsHeard();
+        int crypt = ScoreCalculatorFeature.isPrinceKilled() ? Math.max(owed, heard)
+                : Math.min(owed + heard, Math.max(owed, AutopilotScore.CRYPT_CAP - in.crypts()));
         return new AutopilotScore.State(in.floor(), totalRooms, Math.max(in.completedRooms(), mapCleared), totalSecrets,
                 Math.max(in.secretsFound(), mapFound), res.bonus() + AutoCrypt.princeOwed(in) + crypt, deathPenalty,
                 in.puzzlesFailed(), res.speed(), res.total(), in.crypts() + crypt);
