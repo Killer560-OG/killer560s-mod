@@ -384,6 +384,10 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   PacketOrderI (attack while rightClicking): Auto i4 flagged it on every shot of 1116-same-i4terror-mg-attack once the
   attack really reached an entity (i4terror-1116). Anything that shoots or uses at START waits a tick while
   `ActionGate.hisAttackOrSwapQueued` (vanilla itself never sends an attack or hotbar key after a use in one tick).
+- **His inventory or chat key lets go of a held use in the same tick** (testkit 1225-same-autoi4shot-screen): vanilla's `setScreen` runs
+  `KeyMapping.releaseAll()` in handleKeybinds, after START_CLIENT_TICK, so an item a feature began to use at the start of that tick is
+  released in it (experimental GrimAC PacketOrderI). A feature that sends its use itself and holds the key waits while
+  `ActionGate.hisScreenQueued`; one that only presses the use key is safe, its click is dropped with the keys.
 - Terror Aim (i4terror-1116): with Hydra Strike's 2 extra arrows at the assumed 5 degrees a lane (about 1.27 blocks at the
   i4 wall from the plate), the Terminator's usual between-column aim (x 65.5/67.5) already reaches all three columns of a
   row, so no aim of its own covers more and `TerrorAim.choose` keeps the usual one; only the Machine Gun Shortbow (3

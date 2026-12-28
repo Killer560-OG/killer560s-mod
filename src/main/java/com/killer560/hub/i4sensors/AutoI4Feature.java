@@ -746,9 +746,10 @@ public final class AutoI4Feature {
         }
         boolean settled = shot != null && (!cfg.isAutoI4Rotate() || progress(shot, now) >= 1.0);
         // Clicking only once the device has started, holding the bow, with no menu open.
-        // Waits a tick when his own attack or hotbar key goes out later this tick (experimental GrimAC PacketOrderI).
+        // Waits a tick when his own attack, hotbar or screen key goes out later this tick (experimental GrimAC PacketOrderI).
         if (sessionBaseCps <= 0 || com.killer560.hub.util.ModScreens.blocksAutomation(client) || !player.getMainHandItem().is(Items.BOW)
-                || now < nextClickAtMs || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)) {
+                || now < nextClickAtMs || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)
+                || com.killer560.hub.util.ActionGate.hisScreenQueued(client)) {
             return;
         }
         if (shot == null && !cfg.isAutoI4Rotate()) {

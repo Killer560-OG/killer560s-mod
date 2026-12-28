@@ -507,6 +507,13 @@ public final class ActionGate {
         return false;
     }
 
+    /** His key for a screen lets every key go later this tick, and so an item in use in the tick of its use (GrimAC PacketOrderI). */
+    public static boolean hisScreenQueued(Minecraft client) {
+        net.minecraft.client.Options o = client.options;
+        return hisClickQueued(o.keyInventory) || hisClickQueued(o.keyChat) || hisClickQueued(o.keyCommand)
+                || hisClickQueued(o.keyAdvancements) || hisClickQueued(o.keySocialInteractions);
+    }
+
     /**
      * Whether his right click goes out in this tick's handleKeybinds, after us: a queued press, or the held key once
      * vanilla's rightClickDelay (counted down after START_CLIENT_TICK) reaches 0. An attack of ours before it is GrimAC
