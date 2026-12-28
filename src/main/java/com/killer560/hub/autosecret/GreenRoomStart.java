@@ -22,6 +22,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
+import java.util.regex.Pattern;
+
 /**
  * Switched on in the green room before the run (Dungeons Autopilot, or an armed Auto Clear / Auto Secret), the wait is used
  * to walk to the front of the Entrance's door (killer560, 2026-11-22: "if I activated in Green room have it teleport is
@@ -84,6 +86,14 @@ public final class GreenRoomStart {
     private static String lastWait;
     /** The world (identity hash) whose "Starting in 1 second." line came: the run starts in a second, nothing new begins. */
     private static int lastSecondLevel;
+    private static final Pattern COUNTDOWN = Pattern.compile("Starting in ([1-5]) seconds?\\.");
+    /** The countdown's last line: its world and the client tick the run starts at. */
+    private static int countdownLevel;
+    private static long startTick;
+    /** {@link #ticksNeeded}'s walk estimate, planned once per countdown line; -1 when not yet. */
+    private static int walkTicks = -1;
+    /** What planned warps to the gate take him (his 12-27 logs: under a second). */
+    private static final int WARP_NEED_TICKS = 24;
 
     private GreenRoomStart() {
     }
@@ -91,10 +101,41 @@ public final class GreenRoomStart {
     /** Boot (cheat build): listens for the countdown's last line, the point after which a new warp would land in the run. */
     static void register() {
         ChatObserver.subscribe(m -> {
-            if ("Starting in 1 second.".equals(ChatObserver.strip(m))) {
-                lastSecondLevel = System.identityHashCode(Minecraft.getInstance().level);
+            String s = ChatObserver.strip(m);
+            var line = s != null && s.startsWith("Starting in ") ? COUNTDOWN.matcher(s) : null;
+            if (line == null || !line.matches()) {
+                return;
+            }
+            countdownLevel = System.identityHashCode(Minecraft.getInstance().level);
+            startTick = ClearExecutor.clientTick() + 20L * (line.group(1).charAt(0) - '0');
+            walkTicks = -1;
+            if (line.group(1).equals("1")) {
+                lastSecondLevel = countdownLevel;
             }
         });
+    }
+
+    /** Ticks until the run starts by the countdown, or MAX_VALUE with none running (or one that never ended in a start). */
+    static long ticksToStart(Minecraft client) {
+        long left = startTick - ClearExecutor.clientTick();
+        return countdownLevel != System.identityHashCode(client.level) || left < -40 ? Long.MAX_VALUE : left;
+    }
+
+    /** Ticks the walk or warp to the door still needs, so what goes before it can end in time. */
+    static int ticksNeeded(Minecraft client) {
+        LocalPlayer p = client.player;
+        if (done || walking || warping || p == null) {
+            return 0;
+        }
+        if (!warpTried && AutoSecretConfig.getInstance().isGreenRoomWarp() && ItemIdentity.findEtherwarpSlot(p) >= 0) {
+            return WARP_NEED_TICKS;
+        }
+        if (walkTicks < 0) {
+            BlockPos to = testGoal != null ? testGoal : doorFront(p);
+            ShortWalk.Plan plan = to == null || !ShortWalk.mixinApplied() ? null : ShortWalk.plan(client.level, p, to, null);
+            walkTicks = plan == null ? 0 : plan.ticks();
+        }
+        return walkTicks;
     }
 
     static boolean lastSecond(Minecraft client) {
@@ -115,6 +156,7 @@ public final class GreenRoomStart {
             ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("GreenRoomStart.tick", GreenRoomStart::tick));
         }
         lastWait = null;
+        walkTicks = -1;
         if (warping || walking) {
             return;   // off and on again inside one tick: the warp or walk under way goes on (nulling its goal threw in tickWarp)
         }
@@ -230,6 +272,10 @@ public final class GreenRoomStart {
 
     private static void start(Minecraft client, LocalPlayer p) {
         retryIn = 4;   // the world scan may not have the door yet: asked again in four ticks
+        if (SellWhenFull.holdsWalk(client)) {
+            waiting("selling first");
+            return;
+        }
         if (!p.onGround()) {
             waiting("not on the ground yet");
             return;

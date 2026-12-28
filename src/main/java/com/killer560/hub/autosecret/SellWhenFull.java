@@ -13,6 +13,8 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.modules.Modules;
+import com.killer560.hub.secrets.DungeonRun;
+import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.AutoHooks;
 import com.killer560.hub.util.BeforeMove;
@@ -41,6 +43,10 @@ import org.slf4j.Logger;
  * under a screen of his or with a mob near that sees him: the next decision asks again. {@code /trades} opens in a dungeon
  * but sells only with the Cookie Buff. No menu is tried once more at a later step; after that, or a menu that sold nothing,
  * one chat line and no more this run.
+ * <p>
+ * Sell at Run Start (its own switch, off by default): once per dungeon, while Dungeons Autopilot waits for the start, the
+ * same sale with any free slots; {@link GreenRoomStart} holds its walk or warp until it is through. A sale before the start
+ * stops while the countdown still leaves time for that walk, and what is left is sold later.
  */
 public final class SellWhenFull {
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
@@ -58,6 +64,12 @@ public final class SellWhenFull {
     /** Past his ping, from Auto Sell's last tick: the longest its last click's answer is waited for. */
     private static final int ANSWER_TICKS = 3;
     private static final int RETRY_TICKS = 100;
+    /** The longest the walk to the door waits for a run start sale that cannot begin. */
+    private static final int WALK_HOLD_TICKS = 100;
+    /** Past his ping: the last click's answer, the close and the walk's first key. */
+    private static final int WRAP_TICKS = 10;
+    /** The same server this soon after a run start sale is that dungeon again (a reconnect). */
+    private static final long SAME_DUNGEON_MS = 300_000;
     /** A mob this near that sees him is a fight. */
     private static final double MOB_RANGE = 16;
 
@@ -83,6 +95,11 @@ public final class SellWhenFull {
     private static long retryAt;
     private static int free;
     private static int listed;
+    /** The run start sale of this world was asked for, on which server and when, and since when the walk waits for it. */
+    private static boolean startDone;
+    private static String startServer;
+    private static long startAt;
+    private static long walkHeldSince;
 
     // For the testkit: menus asked for, sales finished, stacks sold.
     private static int asked;
@@ -111,9 +128,80 @@ public final class SellWhenFull {
     /** Dungeons Autopilot's END tick while it waits for the run to start: the same sale, at no cost to the run. */
     static void whileArmed(Minecraft client) {
         LocalPlayer p = client.player;
-        if (state == State.IDLE && p != null && ClearExecutor.clientTick() % 10 == 0 && !GreenRoomStart.lastSecond(client)
-                && due(p) && still(client, p)) {
+        long now = ClearExecutor.clientTick();
+        if (state == State.IDLE && p != null && !GreenRoomStart.lastSecond(client) && !noTimeLeft(client)
+                && (now % 5 == 0 && startDue(p) || now % 10 == 0 && due(p)) && still(client, p)) {
             begin(client, p, true);
+        }
+    }
+
+    /** GreenRoomStart asks before it walks or warps: a sale is under way, or the run start's is about to begin. */
+    static boolean holdsWalk(Minecraft client) {
+        LocalPlayer p = client.player;
+        if (holdsRunStart()) {
+            return true;
+        }
+        if (p == null || !DungeonsAutopilot.isArmed() || GreenRoomStart.lastSecond(client) || noTimeLeft(client) || !startDue(p)) {
+            return false;
+        }
+        long now = ClearExecutor.clientTick();
+        if (walkHeldSince == 0 || ModScreens.blocksAutomation(client)) {
+            walkHeldSince = now;
+        }
+        return now - walkHeldSince < WALK_HOLD_TICKS;
+    }
+
+    /** The countdown leaves no more than the walk to the door needs: nothing is sold past this. */
+    private static boolean noTimeLeft(Minecraft client) {
+        long left = GreenRoomStart.ticksToStart(client);
+        return left != Long.MAX_VALUE
+                && left <= GreenRoomStart.ticksNeeded(client) + WRAP_TICKS + PingTracker.automationMs() / 50;
+    }
+
+    /** No more clicks: the menu closes once the one in flight is answered. */
+    private static void wrapUp() {
+        if (state != State.SELL) {
+            cancel("no time left before the start");
+        } else if (!cut) {
+            LOGGER.info("[SellWhenFull] stopping for the walk to the door, {} stack(s) left", SellSpace.listed(Minecraft.getInstance().player));
+            cut = true;
+            AutoSellFeature.order(null);
+        }
+    }
+
+    /** The run may not start moving: a sale's menu is open, or was canceled with its {@code /trades} still unanswered. */
+    static boolean holdsRunStart() {
+        return holding() || state == State.LATE && cut && ticks <= OPEN_TICKS + PingTracker.automationMs() / 50;
+    }
+
+    /** Sell at Run Start still to do in this dungeon, with something of the list on him. */
+    private static boolean startDue(LocalPlayer p) {
+        // The sim has no /trades.
+        if (!AutoSecretConfig.getInstance().isSellAtRunStart() || !Modules.installed("autosell")
+                || !DungeonState.isInDungeon() || DungeonState.isRoomSim()) {
+            return false;
+        }
+        newWorld(p);
+        String server = DungeonRun.server();
+        if (off || startDone || ClearExecutor.clientTick() < retryAt
+                || server != null && server.equals(startServer) && System.currentTimeMillis() - startAt < SAME_DUNGEON_MS) {
+            return false;
+        }
+        free = SellSpace.free(p);
+        listed = SellSpace.listed(p);
+        return listed > 0;
+    }
+
+    private static void newWorld(LocalPlayer p) {
+        int now = System.identityHashCode(p.level());
+        if (now != world) {
+            world = now;
+            off = false;
+            misses = 0;
+            refused = 0;
+            retryAt = 0;
+            startDone = false;
+            walkHeldSince = 0;
         }
     }
 
@@ -122,14 +210,7 @@ public final class SellWhenFull {
         if (!cfg.isSellWhenFull() || !Modules.installed("autosell")) {
             return false;
         }
-        int now = System.identityHashCode(p.level());
-        if (now != world) {
-            world = now;
-            off = false;
-            misses = 0;
-            refused = 0;
-            retryAt = 0;
-        }
+        newWorld(p);
         if (off || ClearExecutor.clientTick() < retryAt || (free = SellSpace.free(p)) > cfg.getSellFreeSlots()) {
             return false;
         }
@@ -188,6 +269,8 @@ public final class SellWhenFull {
         }
         if (armed && (ClearHooks.runStarted() || GreenRoomStart.lastSecond(client))) {
             cancel("the run starts");
+        } else if (armed && holding() && noTimeLeft(client)) {
+            wrapUp();
         }
         ticks++;
         Screen screen = McCompat.screen(client);
@@ -232,6 +315,11 @@ public final class SellWhenFull {
             return;
         }
         asked++;
+        if (armed && AutoSecretConfig.getInstance().isSellAtRunStart()) {
+            startDone = true;
+            startServer = DungeonRun.server();
+            startAt = System.currentTimeMillis();
+        }
         to(State.OPEN);
         if (!ServerCommands.toServer("trades")) {
             noMenu();
@@ -273,13 +361,13 @@ public final class SellWhenFull {
         if (menu == null || McCompat.screen(client) != menu || client.player == null) {
             return;
         }
-        boolean selling = Activities.isRunning("autosell");
+        boolean selling = !cut && Activities.isRunning("autosell");
         if (selling) {
             sawSale = true;
             sellingTick = ticks;
         }
         if (state == State.SELL && ticks < SELL_TICKS
-                && (selling || (sawSale ? answerDue(client.player) : ticks < START_TICKS))
+                && (selling || (sawSale ? answerDue(client.player) : !cut && ticks < START_TICKS))
                 || !ActionGate.tryAct(ActionGate.Actor.AUTO_SELL, menu)) {
             return;
         }

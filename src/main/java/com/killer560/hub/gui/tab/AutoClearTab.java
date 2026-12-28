@@ -173,6 +173,8 @@ public class AutoClearTab extends BaseTab {
                         v -> cfg.setSellFreeSlots((int) Math.round(AutoSecretConfig.MIN_SELL_SLOTS + v * fSpan)), save);
                 y[0] += ROW;
             }
+            toggle(w, contentX, y[0], contentWidth, "Sell at Run Start", cfg::isSellAtRunStart, cfg::setSellAtRunStart, save);
+            y[0] += ROW;
         }
 
         header(w, contentX, y, contentWidth, "Display");

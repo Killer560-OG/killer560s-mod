@@ -9,7 +9,8 @@
     "items": [
      "Legit GFS: a second item can be asked for as soon as Hypixel answered the first, instead of 5 seconds later",
      "Auto Secret goes to a nearby room between Quiz questions instead of standing at the Quiz",
-     "Auto Secret no longer plans King Midas as an insta clear, and the insta clear recorder no longer counts a mob you just killed as one"
+     "Auto Secret no longer plans King Midas as an insta clear, and the insta clear recorder no longer counts a mob you just killed as one",
+     "Dungeons Autopilot: new Sell at Run Start switch (off by default) sells your Auto Sell list in /trades in the green room of each dungeon and closes the menu before moving"
     ]
    }
   ]

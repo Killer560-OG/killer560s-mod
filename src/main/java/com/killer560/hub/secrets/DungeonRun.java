@@ -86,6 +86,11 @@ public final class DungeonRun {
         return ended;
     }
 
+    /** The server id of this world's dungeon, or null while its sidebar has not named one. */
+    public static String server() {
+        return liveLevel != null && Minecraft.getInstance().level == liveLevel ? server : null;
+    }
+
     /** This world is a rejoin of the run that was left. */
     public static boolean resumed() {
         return resumed && liveLevel != null && Minecraft.getInstance().level == liveLevel;

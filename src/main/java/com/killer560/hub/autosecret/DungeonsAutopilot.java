@@ -197,10 +197,10 @@ public final class DungeonsAutopilot {
         }
         switch (phase) {
             case ARMED -> {
-                if (runGoing()) {
-                    rush();
-                } else {
+                if (!runGoing()) {
                     SellWhenFull.whileArmed(client);
+                } else if (!SellWhenFull.holdsRunStart()) {
+                    rush();   // never with the sell menu open
                 }
             }
             case RUSH -> {

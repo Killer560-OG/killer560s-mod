@@ -166,6 +166,8 @@ public final class AutoSecretConfig {
     private int hideUntil = 80;
     /** Sell When Nearly Full (SellWhenFull): at this many free slots or fewer it sells the sell list in /trades. Off by default. */
     private boolean sellWhenFull = false;
+    /** Sell at Run Start (SellWhenFull): the sell list is sold in the green room of each dungeon. Off by default. */
+    private boolean sellAtRunStart = false;
     private int sellFreeSlots = 2;
     /** Treat puzzles like rooms (only those whose Auto Puzzles auto is on). */
     private boolean doPuzzles = true;
@@ -211,6 +213,7 @@ public final class AutoSecretConfig {
             cfg.chatFeedback = ConfigJson.getBool(o, "chatFeedback", cfg.chatFeedback);
             cfg.autopilotKey = KeyUtil.sanitizeBind(ConfigJson.getInt(o, "autopilotKey", cfg.autopilotKey));
             cfg.sellWhenFull = ConfigJson.getBool(o, "sellWhenFull", cfg.sellWhenFull);
+            cfg.sellAtRunStart = ConfigJson.getBool(o, "sellAtRunStart", cfg.sellAtRunStart);
             cfg.setSellFreeSlots(ConfigJson.getInt(o, "sellFreeSlots", cfg.sellFreeSlots));
             String mode = ConfigJson.getString(o, "runMode", cfg.runMode.name());
             for (RunMode m : RunMode.values()) {
@@ -303,6 +306,7 @@ public final class AutoSecretConfig {
         o.addProperty("hideBelow", hideBelow);
         o.addProperty("hideUntil", hideUntil);
         o.addProperty("sellWhenFull", sellWhenFull);
+        o.addProperty("sellAtRunStart", sellAtRunStart);
         o.addProperty("sellFreeSlots", sellFreeSlots);
         o.addProperty("roomPlan", getRoomPlan().name());
         o.addProperty("skipUnneededSecrets", skipUnneededSecrets);
@@ -397,6 +401,8 @@ public final class AutoSecretConfig {
     public void setHideUntilPercent(int v) { hideUntil = Math.max(MIN_HIDE_UNTIL, Math.min(MAX_HIDE_UNTIL, v)); }
     public boolean isSellWhenFull() { return sellWhenFull; }
     public void setSellWhenFull(boolean v) { sellWhenFull = v; }
+    public boolean isSellAtRunStart() { return sellAtRunStart; }
+    public void setSellAtRunStart(boolean v) { sellAtRunStart = v; }
     public int getSellFreeSlots() { return sellFreeSlots; }
     public void setSellFreeSlots(int v) { sellFreeSlots = Math.max(MIN_SELL_SLOTS, Math.min(MAX_SELL_SLOTS, v)); }
 
