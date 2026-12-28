@@ -72,7 +72,8 @@
      "Light themes no longer draw orange text in setting rows",
      "Dungeon Sim map designer: the Entrance, Blood, miniboss and rare rooms you place by hand now get exactly one door, like on Hypixel. Play refuses a map where a room can only be reached through one of them.",
      "Auto i4 no longer shoots in the tick your inventory or chat key opens a screen",
-     "Auto Blaze plans the whole room with every shortbow, Terror armor included, and warps to better standing spots when that finishes the room sooner; it no longer plans Piercing shots, which do not work on Hypixel. The shortbow trajectory starts where the arrow does"
+     "Auto Blaze plans the whole room with every shortbow, Terror armor included, and warps to better standing spots when that finishes the room sooner; it no longer plans Piercing shots, which do not work on Hypixel. The shortbow trajectory starts where the arrow does",
+     "Pick Up Missed Secrets, the rename color squares and the Melody Message box now have hover text"
     ]
    }
   ]

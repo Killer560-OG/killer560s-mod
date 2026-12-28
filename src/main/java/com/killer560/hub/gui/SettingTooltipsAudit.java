@@ -22,15 +22,20 @@ final class SettingTooltipsAudit {
         d.put("custom crosshair/valorant", preset + "a short cyan cross with a gap, a center dot and a dark outline.");
         d.put("custom crosshair/preset name", "A name for your own preset (letters, digits, space, - and _; up to 32 characters). Save Preset or Enter stores the crosshair you have now under it.");
         d.put("dungeons autopilot/learned room costs", "Plans with how long each room really took you to clear, once you have 3 or more clears of it, instead of one guess for every room. Times are kept on this PC.");
+        d.put("dungeons autopilot/pick up missed secrets", "Also gets the secrets your route leaves in a room, worked out from the route and your past runs: walks or warps to each one, or digs through to a dropped item with the Dungeon Breaker, when the detour is worth the time. Off by default.");
         d.put("hide armor/hide armor", "Stops drawing the armor pieces you pick on the players you pick. Only changes what you see; nothing is sent.");
         d.put("inventory walk/inventory walk", "Cheat build only. Keeps your movement keys working while your own inventory is open, so you keep walking. Chests and server menus are not walked in. Whole key presses only; sneak is never held.");
         d.put("mod & hud/what's new", "Opens the list of what changed in the latest versions of the mod.");
+        String renameColor = "Color of this rename's new name. Opens the color picker; the pick snaps to the nearest of Minecraft's 16 chat colors.";
+        d.put("name changer/■", renameColor);
+        d.put("player cosmetics/■", renameColor);
         d.put("player cosmetics/ribbon trail", "Opens or closes the Ribbon Trail settings: a ribbon that streams behind you.");
         d.put("player cosmetics/spotify in f5", "Opens or closes the settings for showing your Spotify lyrics and song in third person view.");
         d.put("profiles/new profile", "Saves your current settings as a new profile under the name you type. Enter in the box saves it too.");
         d.put("profiles/saved profiles", "Your saved profiles: Load applies one, Export copies it out, Rename and Delete manage it.");
         d.put("profiles/no saved profiles yet.", "Nothing saved yet. Type a name under New Profile to keep your current settings as a profile.");
         d.put("share to website/share to website", "After each dungeon run, adds the floor, time, boss result, secrets and your own terminal times to your page on the mod's website. Turning it off deletes your page and your board rows.");
+        d.put("terminal solver/melody message", "The party chat line Send Melody Progress posts for each row. {done} is the rows finished, {rows} the total and {pct} the percent; leave it empty for the default.");
         if (com.killer560.hub.modules.Modules.installed("abilitycooldown")) for (com.killer560.hub.abilitycooldown.ItemAbility a : com.killer560.hub.abilitycooldown.ItemAbility.values()) {
             d.put("ability cooldowns/" + (a.label() + " (" + a.cooldownSeconds() + "s)").toLowerCase(java.util.Locale.ROOT),
                     "Times " + a.label() + " on the cooldown list; the number is its cooldown in seconds. Off hides just this ability.");
