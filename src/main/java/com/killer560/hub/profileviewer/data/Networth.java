@@ -126,7 +126,10 @@ public final class Networth {
             List<ItemStack> armor = new ArrayList<>(inv.armor());
             cats.add(items("Armor", armor, bins));
             cats.add(items("Equipment", inv.equipment(), bins));
-            cats.add(items("Wardrobe", flatten(inv.wardrobe()), bins));
+            // SbProfile.fillWornSet shows the worn armor's own stacks in the wardrobe: price them once, under Armor.
+            List<ItemStack> wardrobe = flatten(inv.wardrobe());
+            wardrobe.removeIf(s -> !s.isEmpty() && armor.stream().anyMatch(a -> a == s));
+            cats.add(items("Wardrobe", wardrobe, bins));
             cats.add(items("Ender Chest", flatten(inv.enderChest()), bins));
             List<ItemStack> bp = new ArrayList<>();
             for (SbProfile.Backpack b : inv.backpacks()) {

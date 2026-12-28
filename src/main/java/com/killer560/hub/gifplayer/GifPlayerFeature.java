@@ -59,6 +59,8 @@ public final class GifPlayerFeature {
     private static boolean audioInitDone = false;
     /** The GIFs are not decoded until the feature first draws (switch on, Skyblock gate open) or reload() is called. */
     private static boolean gifsRequested = false;
+    /** Texture ids by a counter: a name hash could give two GIFs one id. Render thread only. */
+    private static int textureSeq;
 
     /**
      * Decoding runs here, never on the render thread (a long GIF took a second or more per toggle click). The result
@@ -123,19 +125,29 @@ public final class GifPlayerFeature {
      *  loaded and unchanged is left alone; the rest decode on a background thread and appear when done. */
     public static void reload() {
         GifAudioFeature.reload();
-        loadGifs();
+        gifsRequested = true;
+        sync(scan());
     }
 
-    private static void loadGifs() {
-        gifsRequested = true;
-        List<Path> found;
+    /** The folder's GIFs with their stamps (disk work), or null when it cannot be listed. */
+    private static Map<Path, Long> scan() {
         try {
-            found = gifFiles();
+            Map<Path, Long> out = new LinkedHashMap<>();
+            for (Path file : gifFiles()) {
+                out.put(file, fileStamp(file));
+            }
+            return out;
         } catch (IOException e) {
             LOGGER.error("Failed to list GIF folder", e);
+            return null;
+        }
+    }
+
+    private static void sync(Map<Path, Long> scanned) {
+        if (scanned == null) {
             return;
         }
-
+        Set<Path> found = scanned.keySet();
         Set<String> foundNames = found.stream().map(p -> p.getFileName().toString()).collect(Collectors.toSet());
         failed.keySet().retainAll(foundNames);
         Set<String> known = new HashSet<>(loaded.keySet());
@@ -161,7 +173,7 @@ public final class GifPlayerFeature {
                 unload(name);
                 continue;
             }
-            request(name, fileStamp(file), file);
+            request(name, scanned.get(file), file);
         }
     }
 
@@ -236,7 +248,7 @@ public final class GifPlayerFeature {
         dropLoaded(name);
 
         LoadedGif entry = new LoadedGif(elementId(name),
-                Identifier.fromNamespaceAndPath("killer560smod", "gif_player_" + Integer.toHexString(name.hashCode())), stamp);
+                Identifier.fromNamespaceAndPath("killer560smod", "gif_player_" + (++textureSeq)), stamp);
         entry.gif = decoded;
         entry.lastFrameChangeAtMs = System.currentTimeMillis();
 
@@ -342,7 +354,11 @@ public final class GifPlayerFeature {
             return;
         }
         if (!gifsRequested) {
-            loadGifs();
+            gifsRequested = true;
+            DECODER.execute(() -> {
+                Map<Path, Long> scanned = scan();
+                Minecraft.getInstance().execute(() -> sync(scanned));
+            });
         }
         if (loaded.isEmpty()) {
             return;

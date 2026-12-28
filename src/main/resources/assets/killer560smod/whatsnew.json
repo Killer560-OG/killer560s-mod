@@ -53,7 +53,10 @@
      "Dungeon sim: passing quickly through the Fairy room or the Entrance now always counts the room.",
      "Water Board Solver waits for a gate that is still moving instead of leaving it out; auto puzzles hold their hotbar swap a tick after a click in the same server tick; Terminal Custom GUI on Numbers ignores a later number clicked before the earlier ones; dungeon sim: no trap room on Entrance, Floor 1 and Floor 2, and Necron stays in P4 until he is hit down.",
      "Dungeon map: a guessed room still undecided between puzzle, trap and miniboss is split into strips of those colors, and a guessed Blood Room reads Blood? until the guess is at least 80 percent sure Dungeon map: predicted rooms and doors now look like real ones, only a little dimmer, and the guessed Blood Room is labeled",
-     "When a Solo run has nothing left it can reach, Dungeons Autopilot now goes to the green room and waits there, out of the traps' reach"
+     "When a Solo run has nothing left it can reach, Dungeons Autopilot now goes to the green room and waits there, out of the traps' reach",
+     "Profile Viewer networth no longer counts your worn armor twice and keeps showing the last number while prices refresh; MP3 sounds are no longer converted again on every load Profile Viewer networth no longer counts your worn armor twice and keeps showing the last number while prices refresh. GIF Player keeps big GIFs at 512 px so they no longer cost frame time, and MP3 sounds are no longer converted again on every load.",
+     "Breaker Aura: blocks added to a config file while the game runs are shown and broken as soon as the next pick is saved, not only after a reload",
+     "Dungeon sim: when a generated floor needs a made-up doorway to fit a room in, it is no longer cut into a closed-off corner of the room next to it (Painting, Deuces, End, Teleport Maze and Tic Tac Toe had one), which left the rooms behind it with no way in by etherwarp."
     ]
    }
   ]

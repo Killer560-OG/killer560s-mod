@@ -10,6 +10,8 @@ import javax.sound.sampled.AudioSystem;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 
 /**
  * Converts an .mp3 file to a plain PCM .wav file, so the rest of {@link GifAudioFeature} only ever
@@ -23,14 +25,19 @@ public final class Mp3Converter {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-gifplayer-mp3");
 
-    /** Converts {@code mp3File} to a .wav with the same base name under {@code cacheDir}, overwriting
-     *  any previous conversion, and returns the resulting path. */
+    /** Converts {@code mp3File} to a .wav with the same base name under {@code cacheDir} and returns its path; a
+     *  .wav already converted from this exact file (same modification time, stamped on it below) is reused. */
     public static Path convertToWav(Path mp3File, Path cacheDir) throws IOException {
         Files.createDirectories(cacheDir);
         String base = mp3File.getFileName().toString();
         int dot = base.lastIndexOf('.');
         String stem = dot >= 0 ? base.substring(0, dot) : base;
         Path outFile = cacheDir.resolve(stem + ".wav");
+        FileTime stamp = Files.getLastModifiedTime(mp3File);
+        if (Files.isRegularFile(outFile) && Files.size(outFile) > 44 && Files.getLastModifiedTime(outFile).equals(stamp)) {
+            return outFile;
+        }
+        Path tmp = cacheDir.resolve(stem + ".wav.tmp");
 
         try (AudioInputStream mp3Stream = AudioSystem.getAudioInputStream(mp3File.toFile())) {
             AudioFormat source = mp3Stream.getFormat();
@@ -43,8 +50,11 @@ public final class Mp3Converter {
                     source.getSampleRate(),
                     false);
             try (AudioInputStream pcmStream = AudioSystem.getAudioInputStream(pcmFormat, mp3Stream)) {
-                AudioSystem.write(pcmStream, AudioFileFormat.Type.WAVE, outFile.toFile());
+                AudioSystem.write(pcmStream, AudioFileFormat.Type.WAVE, tmp.toFile());
             }
+            // Written whole first, so a conversion cut short is never taken for a finished one.
+            Files.setLastModifiedTime(tmp, stamp);
+            Files.move(tmp, outFile, StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             throw new IOException("Failed to convert " + mp3File.getFileName() + " to WAV", e);
         }

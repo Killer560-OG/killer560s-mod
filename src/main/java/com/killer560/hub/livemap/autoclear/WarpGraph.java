@@ -1926,7 +1926,9 @@ public final class WarpGraph {
     /** One search and its stops re-aimed. */
     private List<EtherSearch.Hop> planCut(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
                                           int maxWarps) {
-        List<EtherSearch.Hop> path = planFirm(grid, start, goal, deadlineNanos, maxWarps);
+        // Off, the plain search: firming up and shortcutting depend on which of the equally short paths came out.
+        List<EtherSearch.Hop> path = shortcut ? planFirm(grid, start, goal, deadlineNanos, maxWarps)
+                : planAimed(grid, start, goal, deadlineNanos, maxWarps);
         shortcutSaved = 0;
         shortcutNanos = 0;
         if (!shortcut || path == null || path.size() < 2) {

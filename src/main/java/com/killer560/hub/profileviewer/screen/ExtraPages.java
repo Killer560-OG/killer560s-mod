@@ -2581,11 +2581,14 @@ final class ExtraPages {
                     .exceptionally(t -> null);
             networth.put(p, nf);
             networthHasMuseum.put(p, withMuseum);
-            networthPriced.put(p, pricing);
-            networthSettled.remove(p); // the settled one is the old calculation
+            if (networthPriced.put(p, pricing) != pricing) networthSettled.remove(p); // another pricing mode's number
         }
         Networth.Result r = ExtraTables.now(nf);
-        if (r == null) return nf.isDone() ? NW_FAILED : NW_PENDING;
+        if (r == null) {
+            // A recalculation for fresh prices keeps showing the last number until the new one lands.
+            NetworthState last = networthSettled.get(p);
+            return nf.isDone() ? NW_FAILED : last != null ? last : NW_PENDING;
+        }
         NetworthState ready = new NetworthState(r, false);
         networthSettled.put(p, ready);
         return ready;

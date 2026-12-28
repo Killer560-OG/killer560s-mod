@@ -484,6 +484,52 @@ public final class FloorBench {
 
     // ------------------------------------------------------------------------------------------- clicks
 
+    /**
+     * Everything warps can reach from a standing block, over EVERY landing with the full aim (bucket 1, no graph kept):
+     * a landing once reached is no longer aimed at. What this does not hold no planner can reach by warps alone. Null when
+     * {@code expand} landings were not enough to walk it all (a whole floor takes minutes).
+     */
+    static Set<Long> warpReach(Floor f, EtherSearch.Grid grid, int[] s, int expand) {
+        Map<Long, List<int[]>> left = new HashMap<>();
+        for (int x = 0; x < SIZE; x++) {
+            for (int z = 0; z < SIZE; z++) {
+                for (int y = FLOOR_Y - 20; y <= FLOOR_Y + 45; y++) {
+                    if (f.etherwarpable(x, y, z) && f.landingOk(x, y, z)
+                            && (f.flags(x, y, z) & EtherSearch.BLACKLIST) == 0) {
+                        left.computeIfAbsent((long) (x >> 4) * 64 + (z >> 4), k -> new ArrayList<>()).add(new int[]{x, y, z});
+                    }
+                }
+            }
+        }
+        EtherSearch es = new EtherSearch(grid);
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<double[]> q = new ArrayDeque<>();
+        q.add(new double[]{s[0] + 0.5, s[1] + 1.0, s[2] + 0.5});
+        double reach2 = (RANGE + 1) * (RANGE + 1);
+        while (!q.isEmpty()) {
+            if (expand-- == 0) {
+                return null;
+            }
+            double[] at = q.poll();
+            double ey = at[1] + EtherSearch.SNEAK_EYE;
+            for (List<int[]> l : left.values()) {
+                for (int i = l.size() - 1; i >= 0; i--) {
+                    int[] b = l.get(i);
+                    double dx = b[0] + 0.5 - at[0];
+                    double dy = b[1] + 0.5 - ey;
+                    double dz = b[2] + 0.5 - at[2];
+                    if (dx * dx + dy * dy + dz * dz <= reach2 && es.aim(at[0], ey, at[2], b[0], b[1], b[2], RANGE)) {
+                        l.set(i, l.get(l.size() - 1));
+                        l.remove(l.size() - 1);
+                        seen.add(EtherSearch.pack(b[0], b[1], b[2]));
+                        q.add(new double[]{b[0] + 0.5, b[1] + 1.05, b[2] + 0.5});
+                    }
+                }
+            }
+        }
+        return seen;
+    }
+
     static final class Click {
         int[] start;
         int goalRoom;
@@ -919,19 +965,89 @@ public final class FloorBench {
 
     /** EtherwarpPathfinder.planFloor: a tile click that reaches no landing of the tile's band tries its block. */
     static List<EtherSearch.Hop> planGame(WarpGraph g, EtherSearch.Grid grid, Floor f, Click c, long deadline) {
+        return planGame(g, grid, f, c, startHop(c.start), deadline);
+    }
+
+    static List<EtherSearch.Hop> planGame(WarpGraph g, EtherSearch.Grid grid, Floor f, Click c, EtherSearch.Hop from,
+                                          long deadline) {
         if (g.warmedOnce() && !g.warmDone() && !"false".equals(System.getProperty("finishwarm"))) {
             // EtherwarpPathfinder.planFloor: a floor that was warm finishes re-warming before the search.
             g.finishWarm(grid, c.start[0] + 0.5, c.start[1] + 1.0, c.start[2] + 0.5, 60_000_000L);
         }
-        List<EtherSearch.Hop> p = g.plan(grid, startHop(c.start), goal(f, c), deadline, 64);
+        List<EtherSearch.Hop> p = g.plan(grid, from, goal(f, c), deadline, 64);
         if (p == null && c.tile && !g.timedOut) {
             WarpGraph.Goal exact = new WarpGraph.Goal();
             exact.x = c.exact[0];
             exact.y = c.exact[1];
             exact.z = c.exact[2];
-            p = g.plan(grid, startHop(c.start), exact, deadline, 64);
+            p = g.plan(grid, from, exact, deadline, 64);
         }
         return p;
+    }
+
+    static int escapes;
+    static int sealedIn;
+    /** Landings {@link #sealedStart} walks before it calls the start part of the floor. */
+    static final int NOOK = 300;
+
+    /**
+     * Whether the start is in a nook that no chain of warps leaves for the goal under the landing rule (the New Trap's pit,
+     * whose way out is stairs): not a click any planner can be asked for. A goal closed off from the floor is not this.
+     */
+    static boolean sealedStart(Floor f, EtherSearch.Grid grid, Click c) {
+        Set<Long> r = warpReach(f, grid, c.start, NOOK);
+        if (r == null || r.contains(EtherSearch.pack(c.exact[0], c.exact[1], c.exact[2]))) {
+            return false;
+        }
+        EtherSearch.CellTest region = c.tile ? tileRegion(f, c.tileCell) : null;
+        for (long k : r) {
+            if (region != null && region.test(WarpGraph.unpackX(k), WarpGraph.unpackY(k), WarpGraph.unpackZ(k))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * EtherwarpPathfinder.escapePlan: the graph's buckets cut off the nook he stands in, so every landing of his room is
+     * asked for a way onto the nearest landing the graph knows outside it, then the graph goes on from there.
+     */
+    static List<EtherSearch.Hop> escape(WarpGraph g, EtherSearch.Grid grid, Floor f, Click c, long deadline) {
+        int room = f.roomAt(c.start[0], c.start[2]);
+        java.util.BitSet reach = g.lastStartReach();
+        EtherSearch.CellTest inRoom = (x, y, z) -> f.roomAt(x, z) == room;
+        if (room < 0 || !g.warmDone() || !g.anyEdgedOutside(reach, inRoom)) {
+            return null;
+        }
+        WarpGraph fine = new WarpGraph(RANGE, 1.05, 1, (gr, x, y, z) -> f.roomAt(x, z) == room && f.landingOk(x, y, z),
+                FLOOR_Y - 20, FLOOR_Y + 45);
+        fine.partialFrom = 0.0;
+        fine.startPartialFrom = 0.0;
+        fine.setExtraAimPoints(true);
+        WarpGraph.Goal out = new WarpGraph.Goal();
+        out.x = c.exact[0];
+        out.y = c.exact[1];
+        out.z = c.exact[2];
+        out.region = (x, y, z) -> {
+            int u = g.edgedNode(x, y, z);
+            return u >= 0 && !reach.get(u) && inRoom.test(x, y, z);
+        };
+        List<EtherSearch.Hop> first = fine.plan(grid, startHop(c.start), out, deadline, 8);
+        if (first == null || first.isEmpty()) {
+            return null;
+        }
+        int lx = fine.lastLandX;
+        int ly = fine.lastLandY;
+        int lz = fine.lastLandZ;
+        List<EtherSearch.Hop> rest = planGame(g, grid, f, c, new EtherSearch.Hop(lx + 0.5, ly + 1.05, lz + 0.5, lx, ly, lz,
+                0f, 0f), deadline);
+        if (rest == null) {
+            return null;
+        }
+        escapes++;
+        List<EtherSearch.Hop> all = new ArrayList<>(first);
+        all.addAll(rest);
+        return all;
     }
 
     // ------------------------------------------------------------------------------------------- checking
@@ -1606,6 +1722,9 @@ public final class FloorBench {
                 }
             }
 
+            if (fi != Integer.getInteger("onlyfloor", fi)) {
+                continue;
+            }
             // Warm-up for the JIT on this floor's first few clicks, untimed.
             if (fi == 0) {
                 WarpGraph jit = graph(f, bucket);
@@ -1702,7 +1821,14 @@ public final class FloorBench {
                 }
                 long t0 = System.nanoTime();
                 List<EtherSearch.Hop> pw = planGame(warmG, grid, f, c, System.nanoTime() + 670_000_000L);
+                if (pw == null && !warmG.timedOut) {
+                    pw = escape(warmG, grid, f, c, System.nanoTime() + 670_000_000L);
+                }
                 long tw = System.nanoTime() - t0;
+                if (pw == null && !warmG.timedOut && sealedStart(f, grid, c)) {
+                    sealedIn++;
+                    continue;
+                }
                 int vw = pw == null ? 0 : replay(f, probe, c.start, c, pw);
                 warm.add(tw, vw, pw);
                 priceCheck(warmG, grid, f, c, pw);
@@ -1730,7 +1856,7 @@ public final class FloorBench {
                     floorFailRooms.merge(f.rooms.get(f.roomAt(c.start[0], c.start[2])).name() + ">"
                             + f.rooms.get(c.goalRoom).name(), 1, Integer::sum);
                 }
-                if ((pw == null || vw < 0) && failPrinted++ < 5) {
+                if ((pw == null || vw < 0) && failPrinted++ < Integer.getInteger("failprint", 5)) {
                     System.out.printf("WARM %s floor %d click %d %s: start %s room %d, goal %s room %d (cell %d)%n",
                             pw == null ? "FAILED" : "INVALID", fi, i, c.tile ? "tile" : "exact", Arrays.toString(c.start),
                             f.roomAt(c.start[0], c.start[2]), Arrays.toString(c.exact), c.goalRoom, c.tileCell);
@@ -1753,20 +1879,25 @@ public final class FloorBench {
                 }
                 warmEdges += warmG.edgesScanned;
                 if (Boolean.getBoolean("verbose")) {
-                    System.out.printf(Locale.ROOT, "  click %d %s: %d warps, %.2f ms (start %.2f, aim set %.2f [%d], labels %.2f [%d]), %d expanded, %d edges, fields %b%n", i,
+                    System.out.printf(Locale.ROOT, "  click %d %s: %d warps, %.2f ms (start %.2f, aim set %.2f [%d], labels %.2f [%d]), %d expanded, %d edges, fields %b, searches %s ms%n", i,
                             c.tile ? "tile " : "exact", pw == null ? -1 : pw.size(), tw / 1e6, warmG.nanosStart / 1e6,
                             warmG.nanosAimSet / 1e6, warmG.goalSetSize, warmG.nanosLabels / 1e6, warmG.labelled,
-                            warmG.expandedWarm, warmG.edgesScanned, warmG.usedFields);
+                            warmG.expandedWarm, warmG.edgesScanned, warmG.usedFields, warmG.firmMs);
                 }
                 if (i < selfPerFloor && pw != null && vw >= 0) {
+                    // The searches alone: of several equally short paths each heuristic may take another, and the exact-aim
+                    // shortcut and the firm aims save a warp on one and not on the other.
+                    warmG.shortcut = false;
+                    List<EtherSearch.Hop> pe = planGame(warmG, grid, f, c, Long.MAX_VALUE);
                     warmG.exactHeuristics = false;
                     List<EtherSearch.Hop> pg = planGame(warmG, grid, f, c, Long.MAX_VALUE);
                     warmG.exactHeuristics = true;
+                    warmG.shortcut = true;
                     selfChecked++;
-                    if (pg == null || pg.size() != pw.size()) {
+                    if ((pe == null ? -1 : pe.size()) != (pg == null ? -1 : pg.size())) {
                         selfMismatch++;
                         System.out.println("SELF-CHECK MISMATCH floor " + fi + " click " + i + ": exact heuristics "
-                                + pw.size() + ", geometric only " + (pg == null ? "none" : pg.size()));
+                                + (pe == null ? "none" : pe.size()) + ", geometric only " + (pg == null ? "none" : pg.size()));
                     }
                 }
                 if (i < refPerFloor) {
@@ -1864,6 +1995,8 @@ public final class FloorBench {
         if (runOld) {
             System.out.println("clicks the old planner found and the new one did not: " + oldOnly);
         }
+        System.out.println("clicks the graph had no way for and the room's own landings did (a nook its buckets cut off): " + escapes);
+        System.out.println("clicks left out, from a nook no chain of warps leaves under the landing rule: " + sealedIn);
         System.out.printf("SELF-CHECK: %d click(s) planned again on the same warm graph with only the geometric bound:"
                 + " %d gave a different number of warps%n", selfChecked, selfMismatch);
         System.out.printf(Locale.ROOT, "ROOM ORDER PRICE beside the warm plan: %d same, %d lower, %d higher (%d by more than a warp),"

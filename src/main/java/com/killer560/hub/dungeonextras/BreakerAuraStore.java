@@ -78,7 +78,7 @@ public final class BreakerAuraStore {
         return instance;
     }
 
-    /** Bumped on every mutation of the active config (load, select, pick, unpick, clear). */
+    /** Bumped on every mutation of the active config (load, select, pick, unpick, clear, a merge from disk). */
     public static int version() {
         return version;
     }
@@ -424,6 +424,7 @@ public final class BreakerAuraStore {
                     if (picked.equals(snap)) {
                         picked.clear();
                         picked.addAll(m);
+                        version++;
                     }
                 });
             }

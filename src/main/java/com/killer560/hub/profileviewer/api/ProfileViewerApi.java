@@ -136,7 +136,7 @@ public final class ProfileViewerApi {
     private static String userAgent() {
         String version = FabricLoader.getInstance().getModContainer("killer560smod")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
-        return "killer560s-mod/" + version + " (ProfileViewer; Minecraft 26.1.2)";
+        return "killer560s-mod/" + version + " (ProfileViewer; Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name() + ")";
     }
 
     private static HttpRequest.Builder request(String url) {

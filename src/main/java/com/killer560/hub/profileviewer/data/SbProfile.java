@@ -433,7 +433,7 @@ public final class SbProfile {
                 maxSet = Math.max(maxSet, setId);
             }
             wardrobe = wardrobePagesFromSets(bySet, maxSet);
-            wardrobeEquipped = (int) num(armorLoadout.get("equipped_set")) + 1;
+            wardrobeEquipped = armorLoadout.has("equipped_set") ? (int) num(armorLoadout.get("equipped_set")) + 1 : 0;
         } else {
             wardrobe = chunk(LegacyItems.decodeInventory(inv.get("wardrobe_contents")), 36);
             wardrobeEquipped = (int) num(inv.get("wardrobe_equipped_slot"));

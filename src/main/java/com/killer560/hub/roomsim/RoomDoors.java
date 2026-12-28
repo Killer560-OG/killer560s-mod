@@ -105,8 +105,9 @@ public final class RoomDoors {
     /**
      * The tile edges of a room's perimeter a doorway can be CARVED through and walked both ways: a 3x4 opening cut at
      * {@link #DOOR_FLOOR_Y} reaches three blocks in from the seam; this asks whether, past the cut, the room has
-     * somewhere to stand within one block of that floor (solid underfoot, feet and head free). In the capture's own
-     * frame; rotate it with {@link #rotate} like the doorway mask.
+     * somewhere to stand within one block of that floor (solid underfoot, feet and head free) that is open to one of the
+     * room's own doorways ({@link #joined}). In the capture's own frame; rotate it with {@link #rotate} like the
+     * doorway mask.
      *
      * <p>For {@code SimFloorLayout}'s last-resort fill, which carves through a neighbor's wall where it has no doorway;
      * a cut into a room with nowhere to stand fails the etherwarp planner. Every such cut is a tunnel Hypixel does not
@@ -135,16 +136,17 @@ public final class RoomDoors {
         int tilesX = Math.max(1, (room.sizeX - 1) / (RoomLibrary.TILE + 1));
         int tilesZ = Math.max(1, (room.sizeZ - 1) / (RoomLibrary.TILE + 1));
         int m = room.margin;
+        java.util.BitSet joined = joined(room);
         Map<Integer, Integer> cost = new java.util.LinkedHashMap<>();
         for (int i = 0; i < tilesX; i++) {
             int cx = m + RoomLibrary.TILE / 2 + i * (RoomLibrary.TILE + 1);
-            costAt(cost, edge(NORTH, i), room, cx, m, 1, 0, 0, 1);
-            costAt(cost, edge(SOUTH, i), room, cx, room.sizeZ - 1 - m, 1, 0, 0, -1);
+            costAt(cost, edge(NORTH, i), room, joined, cx, m, 1, 0, 0, 1);
+            costAt(cost, edge(SOUTH, i), room, joined, cx, room.sizeZ - 1 - m, 1, 0, 0, -1);
         }
         for (int j = 0; j < tilesZ; j++) {
             int cz = m + RoomLibrary.TILE / 2 + j * (RoomLibrary.TILE + 1);
-            costAt(cost, edge(WEST, j), room, m, cz, 0, 1, 1, 0);
-            costAt(cost, edge(EAST, j), room, room.sizeX - 1 - m, cz, 0, 1, -1, 0);
+            costAt(cost, edge(WEST, j), room, joined, m, cz, 0, 1, 1, 0);
+            costAt(cost, edge(EAST, j), room, joined, room.sizeX - 1 - m, cz, 0, 1, -1, 0);
         }
         Map<Integer, Integer> fresh = java.util.Collections.unmodifiableMap(cost);
         CARVABLE.put(name, fresh);
@@ -163,9 +165,9 @@ public final class RoomDoors {
         return c == null ? -1 : c;
     }
 
-    private static void costAt(Map<Integer, Integer> cost, int packed, RoomLibrary.Room room, int wallX, int wallZ,
-                               int alongX, int alongZ, int inX, int inZ) {
-        if (!standBehind(room, wallX, wallZ, alongX, alongZ, inX, inZ)) return;
+    private static void costAt(Map<Integer, Integer> cost, int packed, RoomLibrary.Room room,
+                               java.util.BitSet joined, int wallX, int wallZ, int alongX, int alongZ, int inX, int inZ) {
+        if (!standBehind(room, joined, wallX, wallZ, alongX, alongZ, inX, inZ)) return;
         int solid = 0;
         for (int in = 1; in <= 2; in++) {
             for (int w = -1; w <= 1; w++) {
@@ -185,10 +187,10 @@ public final class RoomDoors {
      * From the wall at {@code (wallX, wallZ)}, stepping inward by {@code (inX, inZ)}: along any of the opening's three
      * columns ({@code (alongX, alongZ)}), a walkable floor from three blocks in (the first the carve does not reach) to
      * six, starting within one block of the carve's floor and never stepping more than one up or down. A one-block
-     * ledge in front of a pit does not count.
+     * ledge in front of a pit does not count, nor does a closed nook ({@link #joined}).
      */
-    private static boolean standBehind(RoomLibrary.Room room, int wallX, int wallZ, int alongX, int alongZ,
-                                       int inX, int inZ) {
+    private static boolean standBehind(RoomLibrary.Room room, java.util.BitSet joined, int wallX, int wallZ,
+                                       int alongX, int alongZ, int inX, int inZ) {
         for (int w = -1; w <= 1; w++) {
             int feet = DOOR_FLOOR_Y;
             boolean ok = true;
@@ -205,9 +207,63 @@ public final class RoomDoors {
                     }
                 }
             }
-            if (ok) return true;
+            if (ok && (joined == null || joined.get(room.index(wallX + inX * 6 + alongX * w, feet,
+                    wallZ + inZ * 6 + alongZ * w)))) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /** How far under and over the doorway floor {@link #joined} looks: stairwells and pits, not over the roof. */
+    private static final int JOIN_BELOW = 20;
+    private static final int JOIN_ABOVE = 24;
+
+    /**
+     * The room's air ({@link RoomLibrary.Room#index}) that open air joins to one of its measured doorways, or null for a
+     * room with none, where there is nothing to ask. A cut that ends anywhere else is in a closed nook (Painting has one
+     * behind a wall, joined only by a gap full of signs) and seals off every room built past it.
+     */
+    private static java.util.BitSet joined(RoomLibrary.Room room) {
+        Mask doors = detect(room);
+        if (doors.edges().isEmpty()) return null;
+        int m = room.margin;
+        java.util.BitSet seen = new java.util.BitSet();
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        for (int packed : doors.edges()) {
+            int side = sideOf(packed);
+            int at = m + RoomLibrary.TILE / 2 + indexOf(packed) * (RoomLibrary.TILE + 1);
+            // Just inside the wall; the wall plane itself can hold the captured door's blocks.
+            int x = side == EAST ? room.sizeX - 2 - m : side == WEST ? m + 1 : at;
+            int z = side == SOUTH ? room.sizeZ - 2 - m : side == NORTH ? m + 1 : at;
+            for (int up = 0; up < DOOR_HEIGHT; up++) {
+                join(room, seen, queue, x, DOOR_FLOOR_Y + up, z);
+            }
+        }
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            for (int side = 0; side < 4; side++) {
+                join(room, seen, queue, c[0] + DX[side], c[1], c[2] + DZ[side]);
+            }
+            join(room, seen, queue, c[0], c[1] - 1, c[2]);
+            join(room, seen, queue, c[0], c[1] + 1, c[2]);
+        }
+        return seen;
+    }
+
+    private static void join(RoomLibrary.Room room, java.util.BitSet seen, java.util.ArrayDeque<int[]> queue,
+                             int x, int y, int z) {
+        int m = room.margin;
+        // Inside the walls only: the margin is the neighbor's side of them.
+        if (x <= m || z <= m || x >= room.sizeX - 1 - m || z >= room.sizeZ - 1 - m
+                || y < DOOR_FLOOR_Y - JOIN_BELOW || y > DOOR_FLOOR_Y + JOIN_ABOVE || !isOpen(room, x, y, z)) {
+            return;
+        }
+        int at = room.index(x, y, z);
+        // A sign can be walked through but stops an etherwarp.
+        if (seen.get(at) || room.palette.get(room.blockAt(at)).contains("_sign")) return;
+        seen.set(at);
+        queue.add(new int[]{x, y, z});
     }
 
     /** Air, or something a player walks through. A never-read block is NOT open here (unlike isDoorway). */
