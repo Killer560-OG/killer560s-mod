@@ -57,10 +57,14 @@ public final class AutoPuzzleActivity {
         } else if (ticks - pendingSince > pendingWindow + com.killer560.hub.util.ServerLag.ticksSince(pendingLag)) {
             LOGGER.info("[AutoPuzzles] Activity: the last step in '{}' got no answer in {} tick(s) - not done after all",
                     pendingRoom, ticks - pendingSince);
-            endedRooms.remove(pendingRoom);
-            revokedRoom = pendingRoom;
-            pendingConfirm = null;
+            revoke();
         }
+    }
+
+    private static void revoke() {
+        endedRooms.remove(pendingRoom);
+        revokedRoom = pendingRoom;
+        pendingConfirm = null;
     }
 
     /** Through this tick only the answer to an auto's last click is due ({@link #lastClickSent}). */
@@ -187,7 +191,9 @@ public final class AutoPuzzleActivity {
         if (failer != null) {
             Minecraft mc = Minecraft.getInstance();
             com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
-            if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && in != null) {
+            if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && "Quiz".equals(pendingRoom())) {
+                puzzleFailed(mc, "Quiz"); // left on the press of an answer that was wrong
+            } else if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && in != null) {
                 puzzleFailed(mc, in.name);
             } else if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name())) {
                 LOGGER.info("[AutoPuzzles] Restart: he failed a puzzle but the room under him is unknown - not restarted");
@@ -239,6 +245,9 @@ public final class AutoPuzzleActivity {
         }
         failedRooms.add(room);
         LOGGER.info("[AutoPuzzles] Activity: he failed the puzzle in '{}' (tick {})", room, ticks);
+        if ("Quiz".equals(room) && room.equals(pendingRoom())) {
+            revoke();
+        }
         PuzzleRestart.begin(client, room);
     }
 

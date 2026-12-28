@@ -673,3 +673,4 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   where both places lie along the next slide: a spot behind the stop (the ice, the top of a wall), found with `AutoIcePath.spotBy` during the
   slide. In 11 rooms recorded with the bow it stood 13 to 34 ticks waiting for the bow (15 ticks a shot at 10 Attack Speed, 10 between hits),
   and a shot's slide shows 5.6 ticks after the click, a hit's 3. Not known: whether an arrow counts inside the immunity of a hit.
+- A landing still sneaking cost a second tick before a single click (quiz-onetick-1227, his 12-27 run): the sneak hold returned before the body turned, so the turn had a tick of its own. Turn onto the block while the sneak goes up; both are heard in the same movement packet. After an AOTV click the first warp still waits 3 ticks (util/ClickGap).

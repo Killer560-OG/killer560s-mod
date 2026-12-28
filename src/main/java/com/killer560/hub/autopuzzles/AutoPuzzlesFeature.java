@@ -237,7 +237,10 @@ public final class AutoPuzzlesFeature {
             resetQuiz();
             // The answer counted: Auto Secret and Autopilot carry on now, not 40 ticks later - between questions it goes
             // off to other work (2026-10-17), and after the last one the room is solved.
-            AutoPuzzleActivity.ended();
+            // On a press he has already left on, it was told then, and he may stand in another puzzle's room.
+            if (!"Quiz".equals(AutoPuzzleActivity.pendingRoom())) {
+                AutoPuzzleActivity.ended();
+            }
             releaseQuizCamera();
         }
     }
@@ -245,6 +248,10 @@ public final class AutoPuzzlesFeature {
     private static void onTick(Minecraft client) {
         AutoPuzzleUtil.turnTick(client); // first, always: a body turned for a click is given back the tick after
         AutoPuzzleActivity.tick(client);
+        if (com.killer560.hub.puzzlesolvers.QuizState.answerPending() && !AutoPuzzleActivity.endPending()) {
+            com.killer560.hub.puzzlesolvers.QuizState.answerLost();
+            quizActed = false; // pressed again once he is back in reach
+        }
         if (client.level != lastLevel || emergencyReset) {
             PuzzleRestart.cancel();
         }
@@ -427,6 +434,13 @@ public final class AutoPuzzlesFeature {
             blocker = "an Interactive Map trip is moving him";
         } else if (client.player.isShiftKeyDown()) {
             blocker = "sneaking";
+            // A landing's sneak goes up in this tick's input: the turn goes out with it, and the click needs no turn tick.
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(client.player.getEyePosition(), quizClick) <= QUIZ_REACH_SQ
+                    && (!com.killer560.hub.puzzlesolvers.QuizState.started()
+                    || com.killer560.hub.puzzlesolvers.QuizState.awaitingAnswer()
+                    && com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable() <= 1)) {
+                AutoPuzzleUtil.aimBodyAt(client.player, quizClick, QUIZ_CAMERA);
+            }
         } else if (com.killer560.hub.util.BlockHits.boxDistanceSq(client.player.getEyePosition(), quizClick) > QUIZ_REACH_SQ) {
             // To the BOX of the block the click goes to (the button) - see the note in AutoWater. Pairing a
             // box-measured limit with a center-measured distance refuses blocks the server would accept.
@@ -482,6 +496,12 @@ public final class AutoPuzzlesFeature {
                         client.player.getEyePosition(), click))), now - quizPendingSinceMs, nowTick());
         ModChat.log(CHAT, ModChat.text("Quiz: clicked the "), ModChat.good("correct answer"), ModChat.text("."));
         releaseQuizCamera();
+        if (QuizSolverFeature.answerProved() && com.killer560.hub.puzzlesolvers.QuizState.answerable()) {
+            // What comes next goes now, while Oruo's line is on its way; a guess waits for his verdict.
+            com.killer560.hub.puzzlesolvers.QuizState.answerSent();
+            AutoPuzzleActivity.endedPending(() -> com.killer560.hub.puzzlesolvers.QuizState.started()
+                    && !com.killer560.hub.puzzlesolvers.QuizState.answerPending(), AutoPuzzleUtil.answerWindow());
+        }
     }
 
     /** Ticks after an answer's click in which Oruo says whether it counted (2 to 5 on Hypixel). */

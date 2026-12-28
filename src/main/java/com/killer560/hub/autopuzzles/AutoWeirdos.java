@@ -317,11 +317,12 @@ final class AutoWeirdos {
             stopWalking(client, inReach.size() + " weirdo(s) in reach");
         }
         if (!inReach.isEmpty()) {
+            Entity best = nearest(eye, inReach);
             if (player.isShiftKeyDown()) {
+                AutoPuzzleUtil.aimBodyAt(player, best.getBoundingBox(), CAMERA); // heard with the sneak's release
                 waitFor("sneaking (a landing's sneak is let go this tick)");
                 return;
             }
-            Entity best = nearest(eye, inReach);
             if (!AutoPuzzleUtil.gateWorldClick(client, best)) {
                 return;
             }
@@ -789,6 +790,7 @@ final class AutoWeirdos {
             return;
         }
         if (player.isShiftKeyDown()) {
+            AutoPuzzleUtil.aimBodyAt(player, chest, CAMERA); // heard with the sneak's release
             waitFor("not opening " + AutoPuzzleUtil.fmt(chest) + " - sneaking");
             return;
         }

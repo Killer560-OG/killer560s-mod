@@ -46,6 +46,9 @@ public final class QuizState {
     private static long lastLineAt = -1;
     /** {@link ServerTickClock#now()} of the last "answered" line. */
     private static long answeredAt = -1;
+    /** Auto Quiz's press of a known answer, counted before Oruo's line: the question it was for and when that opened; 0 for none. */
+    private static int sentQuestion;
+    private static long sentAnswerAt;
     /** Weak: a strong reference would keep the whole last ClientLevel (every loaded chunk) alive after he leaves the world. */
     private static java.lang.ref.WeakReference<Object> level = new java.lang.ref.WeakReference<>(null);
 
@@ -85,6 +88,7 @@ public final class QuizState {
             Matcher m = ANSWERED.matcher(msg);
             if (!m.matches()) return;
             int n = m.group(2) == null ? 3 : Integer.parseInt(m.group(2));
+            sentQuestion = 0;
             lastLineAt = now;
             answeredAt = now;
             if (n >= 3) {
@@ -105,11 +109,38 @@ public final class QuizState {
     private static void set(int q, long at, long now, String why) {
         question = q;
         answered = false;
+        sentQuestion = 0;
         answerAt = at;
         lastLineAt = now;
         com.killer560.hub.util.TickAudit.predict("Quiz question " + q + " answerable", at - now);
         LOGGER.info("[QuizState] {}: question {} of 3 answerable at server tick {} ({} ticks from now {})", why, q, at,
                 at - now, now);
+    }
+
+    /** A press whose answer is known to be right went out: the question counts as answered from now, until {@link #answerLost}. */
+    public static void answerSent() {
+        if (!awaitingAnswer()) return;
+        sentQuestion = question;
+        sentAnswerAt = answerAt;
+        answered = true;
+        answerAt = -1;
+        answeredAt = PerTickServerClock.now();
+        if (question == 3) question = 4;
+        LOGGER.info("[QuizState] question {} answered by the press at server tick {}, before Oruo's line", sentQuestion, answeredAt);
+    }
+
+    /** {@link #answerSent} and Oruo has not said yet whether it counted. */
+    public static boolean answerPending() { return sentQuestion > 0; }
+
+    /** Oruo never answered the press: its question is open again. */
+    public static void answerLost() {
+        if (sentQuestion == 0) return;
+        LOGGER.info("[QuizState] no line from Oruo for the press on question {} - it is open again", sentQuestion);
+        question = sentQuestion;
+        answerAt = sentAnswerAt;
+        answered = false;
+        answeredAt = -1;
+        sentQuestion = 0;
     }
 
     private static void reset(String why) {
@@ -121,6 +152,7 @@ public final class QuizState {
         answerAt = -1;
         lastLineAt = -1;
         answeredAt = -1;
+        sentQuestion = 0;
     }
 
     /** Oruo has begun (his first line was seen), this world. */

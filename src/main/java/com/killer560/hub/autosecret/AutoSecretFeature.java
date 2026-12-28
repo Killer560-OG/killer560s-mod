@@ -564,11 +564,17 @@ public final class AutoSecretFeature {
      */
     private static void onPuzzleEnded() {
         Minecraft client = Minecraft.getInstance();
-        if (phase != Phase.PUZZLE_WAIT && phase != Phase.ICE_FILL || client.player == null || stopChecks(client)
-                || playerTookOver(client) || holdForMimic()) {
+        boolean quizSent = com.killer560.hub.puzzlesolvers.QuizState.answerPending();
+        if (phase != Phase.PUZZLE_WAIT && phase != Phase.ICE_FILL && !(phase == Phase.QUIZ && quizSent) || client.player == null
+                || stopChecks(client) || playerTookOver(client) || holdForMimic()) {
             return;
         }
-        if (!iceFillYieldsToQuiz(true)) {
+        if (quizSent) {
+            leftOnSentStep = "Quiz";
+        }
+        if (phase == Phase.QUIZ) {
+            tickQuiz();
+        } else if (!iceFillYieldsToQuiz(true)) {
             if (phase == Phase.ICE_FILL) {
                 tickIceFill();
             } else {
@@ -602,11 +608,11 @@ public final class AutoSecretFeature {
         forgetCutStep();
         RoomStatus.Room r = roomNamed(room);
         puzzlesDone.remove(room);
-        if (r == null) {
+        if (r == null || "Quiz".equals(room) && (r.failed() || QuizPlan.wanted())) {
             setPhase(Phase.DECIDE);
             return;
         }
-        backTo = room;
+        backTo = "Quiz".equals(room) ? null : room;   // Oruo's own line says when the Quiz is done
         goPuzzle(DungeonLayout.capture(), r, Map.of());
     }
 

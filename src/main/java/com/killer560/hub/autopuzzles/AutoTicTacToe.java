@@ -282,6 +282,10 @@ public final class AutoTicTacToe {
             if (approaching) {
                 stopApproach(client, com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "sneaking");
             }
+            if (!com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                    && com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), best) <= REACH_SQ) {
+                AutoPuzzleUtil.aimBodyAt(player, best, CAMERA); // heard with the sneak's release
+            }
             return;
         }
         if (!java.util.Objects.equals(best, seenBest)) {

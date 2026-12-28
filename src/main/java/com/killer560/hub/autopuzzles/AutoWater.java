@@ -287,6 +287,7 @@ public final class AutoWater {
             // A sneaking click with an item in hand is a use of the item. A landing has let its sneak go already (heard this tick);
             // one he holds himself is let up for the click, which goes next tick: a timed lever cannot wait for him.
             AutoReposition.sneakUp(client);
+            aimBody(player, next.pos());
             waitFor("letting go of sneak before the click on " + AutoPuzzleUtil.fmt(next.pos()));
             return;
         }

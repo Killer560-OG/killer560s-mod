@@ -251,7 +251,7 @@ public final class QuizSolverFeature {
         RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
-            if (QuizState.inProgress()) {
+            if (QuizState.inProgress() || QuizState.answerPending()) {
                 // Oruo asks the next question wherever he is: a question asked in another room must still be known on return.
                 // Pillar positions stay, so the highlight also draws outside the room.
                 if (!"none".equals(LOG.roomKey) || (current != null && "Quiz".equals(current.name))) {
@@ -286,6 +286,9 @@ public final class QuizSolverFeature {
     private static BlockPos realPos(int x, int y, int z, int[] clayAndRotation) {
         return PuzzleCoords.real(x, y, z, clayAndRotation);
     }
+
+    /** The marked answer is known to be right on this server, neither a guess nor only likely. */
+    public static boolean answerProved() { return !unproved; }
 
     private static void onMessage(Component message) {
         String line = ChatObserver.strip(message);
