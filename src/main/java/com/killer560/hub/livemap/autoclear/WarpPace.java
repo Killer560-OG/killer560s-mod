@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap.autoclear;
 
+import com.killer560.hub.blink.BlinkCharge;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.zpew.ZeroPingEtherwarpConfig;
 import com.killer560.hub.zpew.ZpewSource;
@@ -9,7 +10,8 @@ import com.killer560.hub.zpew.ZpewSource;
  * Warp a chain issues one warp a tick and waits on the server, so every warp adds about {@code perWarp} ticks. With Multi
  * Warp for Auto Routes (the group Auto Clear, Auto Secret and Pathfinding trips send under) the whole chain leaves in one
  * burst ({@link ClearExecutor}'s chainInOneTick): as many warps as Blink Charge
- * banks (its cap, while it charges or Auto Charge keeps it charging). A burst costs what one warp did plus the wait for
+ * banks (its cap, while it charges or Auto Charge keeps it charging; Auto Charge rests while an automation runs on Hypixel, so
+ * there these trips go one warp a tick). A burst costs what one warp did plus the wait for
  * the sneak to be heard, and a trip too short for that to pay goes hop by hop as without Multi Warp, so a trip never
  * costs more than it does with Multi Warp off. Pure reads of the settings, no state: every planner that prices a trip by
  * its warps asks here.
@@ -68,8 +70,9 @@ public final class WarpPace {
         if (!c.multiWarpsFor(ZpewSource.AUTO_CLEAR)) {
             return 1;
         }
-        return Activities.isRunning("blinkcharge") || c.wantsAutoCharge()
-                ? com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(Math.max(1, com.killer560.hub.blink.BlinkCharge.cap())) : 1;
+        boolean charges = BlinkCharge.autoRests() ? Activities.isRunning("blinkcharge") && !BlinkCharge.autoCharging()
+                : Activities.isRunning("blinkcharge") || c.wantsAutoCharge();
+        return charges ? com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(Math.max(1, BlinkCharge.cap())) : 1;
     }
 
     /** Ticks the burst waits for the sneak to be heard (ClearExecutor.SNEAK_HEARD_TICKS). */

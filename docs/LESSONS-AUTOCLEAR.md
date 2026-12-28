@@ -1444,3 +1444,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   `ClearExecutor.catchUpTick` leaves those ticks out of the count. The gametest draws one frame per tick, so a case runs the
   START handlers several times in one client task instead (1225-sim-ac-hitchlanding).
 - The trip to a far room's spawn spots stood two ticks for its way-out check and then asked for the same kill plan again (aclt-spawnexit-1223, his 12-23 runs: 43 of 69 such trips, 1-2 ticks for the check and 1-2 for the second plan): the plan's job was forgotten before the check was looked at. Now a trip of two or more warps leaves without the answer and holds only its warps into that room (`holdLastWarps`, as a trip to a mob already did), and a one-warp trip that must wait keeps its plan. The trip to a mob's last known spot does the same.
+
+## A trip is priced by how it will really go (ac-tripprice-1227)
+- `WarpPace.chain()` said "burst" whenever Multi Warps' Auto Charge was wanted, but that rests while an automation runs on Hypixel
+  (since 407a8c7793), so no Autopilot trip ever burst. Every room read 0.43 s and 3 warps of mana away; his real trips took 8 to 16
+  warps, one a tick. The room order was blind to distance and a Tic Tac Toe wait went 5 rooms off with 1,451 mana: 23.6 s held for mana
+  in that clear. Replayed with real prices that choice is 65 to 70 s of work left instead of 77 to 85.
+- `RunPlan.tripMana` turns seconds back into warps, so it is only right while a warp costs time: with a real burst it still reads low.
+- The tell in a recording: `ac mana plan` lines with the same `trip=` for every room, and `went one warp a tick` in his log.

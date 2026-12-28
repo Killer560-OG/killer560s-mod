@@ -2052,6 +2052,11 @@ public final class BlinkCharge {
                 || com.killer560.hub.modules.Activities.isRunning("autoroutes");
     }
 
+    /** Auto Charge banks nothing now: an automation runs on Hypixel, or did a moment ago. */
+    public static boolean autoRests() {
+        return autoRestTicks > 0 || onHypixel() && automationRuns();
+    }
+
     /** Why a Multi Warps chain has no covered bank to spend right now, in plain words for the log. Constants only. */
     public static String noBankReason() {
         if (!active) {
