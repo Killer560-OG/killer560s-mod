@@ -26,8 +26,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Phone App: a paired phone sees what the game is doing and can ask for the actions in {@link PhoneActions}. One relay socket per paired
- * phone while the card is on; the relay passes on frames it cannot read (docs in the relay's PROTOCOL.md "Phone App").
+ * Phone App: a paired phone sees what the game is doing and can ask for the actions in {@link PhoneActions}. A device is paired with the
+ * PC: every open game with the card on has its own relay socket and its own keys for each one ({@link PhoneStore}); the relay passes on frames it cannot read (docs in the relay's PROTOCOL.md "Phone App").
  *
  * <p>Two threads: everything about links, keys and limits runs on {@link #IO}; the game is read and acted on only on the client thread.
  */
@@ -49,12 +49,15 @@ public final class PhoneApp {
     public record Pair(PairState state, String code, String message, long until) {
     }
 
+    /** This start of the game, as the relay and the phone tell several open ones apart. */
+    static final String GAME = HexFormat.of().formatHex(PhoneCrypto.random(8));
+
     private record Confirm(long id, String action, JsonObject args, long until) {
     }
 
     private static final Logger LOGGER = ModLog.get("killer560smod-phonelink");
     static final long PAIR_MS = 5 * 60_000, CONFIRM_MS = 30_000, LATE_MS = 30_000, WATCH_MS = 150_000, STATE_MS = 5_000;
-    static final int ACTIONS_PER_MIN = 30, CONFIRMED_PER_MIN = 6, CHAT_MS = 3_000;
+    static final int ADDS_PER_HOUR = 5, ACTIONS_PER_MIN = 30, CONFIRMED_PER_MIN = 6, CHAT_MS = 3_000;
     /** The relay cuts the line at 40 frames a minute; the state stops first, so answers still fit. */
     private static final int FRAMES_PER_MIN = 38, STATE_FRAMES_PER_MIN = 24;
     /** Plain bytes of one state message: with the encryption and base64 still under the relay's 16 KB. */
@@ -109,6 +112,7 @@ public final class PhoneApp {
             }
             return;
         }
+        if (!wasOn) run(PhoneStore::forgetStops);
         wasOn = true;
         boolean second = ++ticks % 20 == 0;
         if (second) run(PhoneApp::maintain);
@@ -122,7 +126,8 @@ public final class PhoneApp {
         JsonObject s = PhoneState.collect(mc);
         UUID me = mc.getUser().getProfileId();
         run(() -> {
-            PhoneState.slow(s, me);
+            long at = System.currentTimeMillis();
+            if (LINKS.values().stream().anyMatch(l -> !l.brief && l.watching(at))) PhoneState.slow(s, me);
             for (Link l : LINKS.values()) {
                 if (l.watching(System.currentTimeMillis())) l.state(s);
             }
@@ -132,10 +137,22 @@ public final class PhoneApp {
     /** Once a second while the card is on. */
     private static void maintain() {
         long now = System.currentTimeMillis();
-        boolean first = !PhoneStore.loaded();
-        List<PhoneStore.Phone> phones = PhoneStore.phones();
-        if (first) changed();
-        for (PhoneStore.Phone p : phones) {
+        if (PhoneStore.stoppedElsewhere(GAME)) {
+            stopAll(r -> {
+                PhoneStore.note("Stop Everything", true, r);
+                ModChat.log("Phone App", ModChat.text("Stopped from your phone, through another open game: " + r));
+            });
+        }
+        if (PhoneStore.refresh()) {
+            // Another game let one in, renamed or removed one.
+            for (Link l : List.copyOf(LINKS.values())) {
+                PhoneStore.Phone p = PhoneStore.known().stream().filter(x -> x.id().equals(l.phone.id())).findFirst().orElse(null);
+                if (p == null) l.gone();
+                else l.phone = p;
+            }
+            changed();
+        }
+        for (PhoneStore.Phone p : PhoneStore.known()) {
             Link l = LINKS.computeIfAbsent(p.id(), id -> new Link(p));
             if (l.wire == null && now >= l.nextTry) l.dial();
         }
@@ -178,8 +195,8 @@ public final class PhoneApp {
         if (!PhoneConfig.getInstance().isEnabled()) return;
         run(() -> {
             endPairing(PairState.OFF, "");
-            if (PhoneStore.phones().size() >= PhoneStore.MAX_PHONES) {
-                show(new Pair(PairState.FAILED, "", "At most " + PhoneStore.MAX_PHONES + " phones. Unpair one first.", 0));
+            if (PhoneStore.known().size() >= PhoneStore.MAX_DEVICES) {
+                show(new Pair(PairState.FAILED, "", "At most " + PhoneStore.MAX_DEVICES + " devices. Unpair one first.", 0));
                 return;
             }
             PhonePairing p = pairing = new PhonePairing(PhoneCrypto.newCode());
@@ -231,7 +248,10 @@ public final class PhoneApp {
                 return;
             }
             long now = System.currentTimeMillis();
-            PhoneStore.put(new PhoneStore.Phone(PhoneCrypto.linkRoom(p.root()), "Phone", p.root(), now, now));
+            if (!PhoneStore.add(PhoneStore.Phone.of("Phone", p.root(), now, now))) {
+                endPairing(PairState.FAILED, "The pairing could not be saved. Try again.");
+                return;
+            }
             pairSocket.send(p.done());
             endPairing(PairState.DONE, "Paired.");
             LOGGER.info("[PhoneApp] a phone was paired");
@@ -259,16 +279,42 @@ public final class PhoneApp {
 
     public static void unpair(String id) {
         run(() -> {
-            Link l = LINKS.remove(id);
-            if (l != null) {
-                JsonObject o = new JsonObject();
-                o.addProperty("r", "unpaired");
-                l.send(o);
-                l.close();
+            if (!PhoneStore.remove(id)) {
+                ModChat.send("Phone App", ModChat.bad("The device was not removed: its file is busy. Try again."));
+                return;
             }
-            PhoneStore.remove(id);
+            Link l = LINKS.get(id);
+            if (l != null) l.gone();
             LOGGER.info("[PhoneApp] a phone was removed");
             changed();
+        });
+    }
+
+    /** The name typed on the card. The card is not built again for it: he may still be typing. */
+    public static void rename(String id, String typed) {
+        String name = cleanName(typed);
+        if (name != null) run(() -> named(id, name));
+    }
+
+    private static boolean named(String id, String name) {
+        if (!PhoneStore.update(id, p -> p.named(name))) return false;
+        Link l = LINKS.get(id);
+        if (l != null) l.phone = l.phone.named(name);
+        return true;
+    }
+
+    private static String cleanName(String s) {
+        String name = s.replaceAll("[\\p{Cntrl}§]", "").strip();
+        return name.isEmpty() || name.length() > 24 ? null : name;
+    }
+
+    /** Stops every automation here and drops what waits for a confirm. {@code then} hears what stopped, on the link's thread. */
+    private static void stopAll(java.util.function.Consumer<String> then) {
+        dropConfirms();
+        Minecraft.getInstance().execute(() -> {
+            List<String> stopped = PhoneActions.stopEverything();
+            String said = stopped.isEmpty() ? "Nothing was running." : "Stopped " + String.join(", ", stopped) + ".";
+            run(() -> then.accept(said));
         });
     }
 
@@ -287,6 +333,8 @@ public final class PhoneApp {
         private PhoneStore.Phone phone;
         private final PhoneChannel channel;
         private Wire wire;
+        /** The phone looks at another game: see {@link PhoneState#BRIEF}. */
+        private boolean brief;
         private long nextTry, backoff = MIN_BACKOFF_MS, openedAt, heardAt, lastChat;
         /** Each section as this phone last got it. */
         private final Map<String, JsonElement> told = new HashMap<>();
@@ -299,6 +347,15 @@ public final class PhoneApp {
         }
 
         private void dial() { wire = new PhoneSocket("link", phone.id(), this); }
+
+        /** Its device was removed. */
+        private void gone() {
+            JsonObject o = new JsonObject();
+            o.addProperty("r", "unpaired");
+            send(o);
+            close();
+            LINKS.remove(phone.id());
+        }
 
         private void close() {
             if (wire != null) wire.close();
@@ -372,7 +429,7 @@ public final class PhoneApp {
             JsonObject part = new JsonObject();
             int size = 0;
             for (Map.Entry<String, JsonElement> e : all.entrySet()) {
-                if (e.getValue().equals(told.get(e.getKey()))) continue;
+                if (brief && !PhoneState.BRIEF.contains(e.getKey()) || e.getValue().equals(told.get(e.getKey()))) continue;
                 int n = e.getValue().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
                 if (n > MAX_STATE) continue;
                 if (size > 0 && size + n > MAX_STATE) {
@@ -396,14 +453,16 @@ public final class PhoneApp {
             return true;
         }
 
-        private void result(long id, String what, PhoneActions.Result r, JsonArray items) {
+        private void result(long id, String what, PhoneActions.Result r, JsonArray items) { result(id, what, r, "items", items); }
+
+        private void result(long id, String what, PhoneActions.Result r, String key, JsonElement more) {
             JsonObject o = new JsonObject();
             o.addProperty("r", "result");
             o.addProperty("id", id);
             o.addProperty("ok", r.ok());
             o.addProperty("code", r.code());
             o.addProperty("text", r.text());
-            if (items != null) o.add("items", items);
+            if (more != null) o.add(key, more);
             send(o);
             if (what == null) return;
             PhoneStore.note(what, r.ok(), r.text());
@@ -413,18 +472,21 @@ public final class PhoneApp {
 
         private void said(JsonObject b) {
             long now = System.currentTimeMillis();
-            heardAt = now;
             String a = PhoneActions.text(b, "a");
-            if (a.equals("sync")) {
-                told.clear();
-                watched = stateNow = true;
-                if (now - phone.seenAt() > 60_000) {
+            // Meant for another open game: a relay that mixes up two lines gets nothing done here.
+            if (b.has("g") && !a.equals("stop") && !GAME.equals(PhoneActions.text(b, "g"))) return;
+            heardAt = now;
+            if (a.equals("sync") || a.equals("hb")) {
+                boolean was = brief;
+                brief = b.has("brief");
+                if (a.equals("sync")) told.clear();
+                if (a.equals("sync") || was && !brief) watched = stateNow = true;
+                if (a.equals("sync") && now - phone.seenAt() > 60_000) {
                     phone = phone.seen(now);
-                    PhoneStore.put(phone);
+                    PhoneStore.update(phone.id(), p -> p.seen(now));
                 }
                 return;
             }
-            if (a.equals("hb")) return;
             long id;
             boolean late;
             try {
@@ -435,12 +497,8 @@ public final class PhoneApp {
             }
             // Before every limit, and before whatever else waits.
             if (a.equals("stop")) {
-                dropConfirms();
-                Minecraft.getInstance().execute(() -> {
-                    List<String> stopped = PhoneActions.stopEverything();
-                    PhoneActions.Result r = PhoneActions.Result.ok(stopped.isEmpty() ? "Nothing was running." : "Stopped " + String.join(", ", stopped) + ".");
-                    run(() -> result(id, "Stop Everything", r, null));
-                });
+                stopAll(r -> result(id, "Stop Everything", PhoneActions.Result.ok(r), null));
+                PhoneStore.tellStop(GAME);
                 return;
             }
             Confirm c = a.equals("confirm") || a.equals("dismiss") ? confirms.remove(PhoneActions.text(b, "cid")) : null;
@@ -456,7 +514,8 @@ public final class PhoneApp {
                 else {
                     confirmed.addLast(now);
                     if (c.action().equals("chat")) lastChat = now;
-                    act(c.id(), c.action(), c.args(), true);
+                    if (c.action().equals("dev.remove")) remove(c.id(), c.args());
+                    else act(c.id(), c.action(), c.args(), true);
                 }
                 return;
             }
@@ -471,23 +530,106 @@ public final class PhoneApp {
             }
             switch (a) {
                 case "history" -> result(id, null, PhoneActions.Result.ok(""), PhoneStore.history());
-                case "name" -> {
-                    String name = PhoneActions.text(b, "name").replaceAll("[\\p{Cntrl}§]", "").strip();
-                    if (name.isEmpty() || name.length() > 24) {
-                        result(id, null, PhoneActions.Result.no("args", "A name has 1 to 24 characters."), null);
-                        return;
+                case "name" -> name(id, phone, PhoneActions.text(b, "name"));
+                case "dev.name" -> name(id, device(b), PhoneActions.text(b, "name"));
+                case "devices" -> {
+                    JsonArray items = new JsonArray();
+                    for (PhoneStore.Phone p : PhoneStore.known()) {
+                        JsonObject o = new JsonObject();
+                        o.addProperty("id", p.device());
+                        o.addProperty("name", p.name());
+                        o.addProperty("me", p.id().equals(phone.id()));
+                        o.addProperty("pairedAt", p.pairedAt());
+                        o.addProperty("seenAt", p.seenAt() == 0 ? null : p.seenAt());
+                        items.add(o);
                     }
-                    phone = phone.named(name);
-                    PhoneStore.put(phone);
-                    changed();
-                    result(id, "Name", PhoneActions.Result.ok("This phone is now " + name + "."), null);
+                    result(id, null, PhoneActions.Result.ok(""), items);
                 }
+                case "dev.remove" -> {
+                    PhoneStore.Phone p = device(b);
+                    if (p == null) result(id, null, GONE, null);
+                    else ask(id, a, b, PhoneActions.Plan.ask("Remove " + p.name() + "?",
+                            "It can't see or control any of your games until you let it in again.", null), stops);
+                }
+                case "dev.add" -> letIn(id, b);
                 case "unpair" -> {
                     result(id, "Unpair", PhoneActions.Result.ok("Unpaired."), null);
                     unpair(phone.id());
                 }
                 default -> act(id, a, b, false);
             }
+        }
+
+        private static final PhoneActions.Result GONE = PhoneActions.Result.no("args", "That device is not in the list any more.");
+
+        private static PhoneStore.Phone device(JsonObject b) {
+            String id = PhoneActions.text(b, "dev");
+            return PhoneStore.known().stream().filter(p -> p.device().equals(id)).findFirst().orElse(null);
+        }
+
+        private void name(long id, PhoneStore.Phone p, String typed) {
+            String name = cleanName(typed);
+            if (p == null) result(id, null, GONE, null);
+            else if (name == null) result(id, null, PhoneActions.Result.no("args", "A name has 1 to 24 characters."), null);
+            else if (!named(p.id(), name)) result(id, null, NOT_SAVED, null);
+            else {
+                changed();
+                result(id, "Name", PhoneActions.Result.ok((p.id().equals(phone.id()) ? "This phone" : p.name()) + " is now " + name + "."), null);
+            }
+        }
+
+        private static final PhoneActions.Result NOT_SAVED = PhoneActions.Result.no("refused", "The PC could not save it. Try again.");
+
+        private void remove(long id, JsonObject args) {
+            PhoneStore.Phone p = device(args);
+            if (p == null) result(id, null, GONE, null);
+            else {
+                result(id, "Remove " + p.name(), PhoneActions.Result.ok(p.name() + " was removed."), null);
+                unpair(p.id());
+            }
+        }
+
+        /**
+         * Lets in a device whose key a paired one vouches for: the player compared six digits between the two. The key pair made here is
+         * new, so the device that vouched never learns the key it helped to make.
+         */
+        private void letIn(long id, JsonObject b) {
+            long now = System.currentTimeMillis();
+            String pub = PhoneActions.text(b, "pub"), typed = cleanName(PhoneActions.text(b, "name")), name = typed == null ? "Device" : typed;
+            while (!ADDED.isEmpty() && now - ADDED.peekFirst() >= 3_600_000) ADDED.removeFirst();
+            PhoneActions.Result no = PhoneStore.known().size() >= PhoneStore.MAX_DEVICES
+                    ? PhoneActions.Result.no("refused", "At most " + PhoneStore.MAX_DEVICES + " devices. Remove one first.")
+                    : ADDED.size() >= ADDS_PER_HOUR ? PhoneActions.Result.no("rate", "At most " + ADDS_PER_HOUR + " new devices an hour.")
+                    : USED.contains(pub) ? PhoneActions.Result.no("refused", "That device was let in already.") : null;
+            if (no != null) {
+                result(id, "Let In " + name, no, null);
+                return;
+            }
+            byte[] root, mine, nonce = PhoneCrypto.random(16);
+            try {
+                byte[] theirs = PhoneCrypto.unb64(pub), n = PhoneCrypto.unb64(PhoneActions.text(b, "n"));
+                if (n.length != 16) throw new IllegalArgumentException();
+                java.security.KeyPair pair = PhoneCrypto.keyPair();
+                mine = PhoneCrypto.rawPublic(pair);
+                root = PhoneCrypto.hkdf(PhoneCrypto.agree(pair, theirs),
+                        PhoneCrypto.sha("k560phone-dev-v1", theirs, n, mine, nonce, PhoneStore.pcId()), "root", 32);
+            } catch (java.security.GeneralSecurityException | RuntimeException e) {
+                result(id, null, PhoneActions.Result.no("args", "That is not a device's key."), null);
+                return;
+            }
+            if (!PhoneStore.add(PhoneStore.Phone.of(name, root, now, 0))) {
+                result(id, null, NOT_SAVED, null);
+                return;
+            }
+            ADDED.addLast(now);
+            USED.add(pub);
+            changed();
+            JsonObject dev = new JsonObject();
+            dev.addProperty("pub", PhoneCrypto.b64(mine));
+            dev.addProperty("n", PhoneCrypto.b64(nonce));
+            dev.addProperty("pc", PhoneStore.pcId());
+            result(id, "Let In " + name, PhoneActions.Result.ok(name + " was let in."), "dev", dev);
+            ModChat.send("Phone App", ModChat.good(name + " was let in from " + phone.name() + "."), ModChat.text(" Not you? Unpair both on the Phone App card."));
         }
 
         private static PhoneActions.Result tooFast() { return PhoneActions.Result.no("rate", "Too many at once. Try again in a moment."); }
@@ -531,6 +673,10 @@ public final class PhoneApp {
         }
     }
 
+    /** New devices let in this hour, and the keys they came with since the game started (at most five an hour). */
+    private static final Deque<Long> ADDED = new ArrayDeque<>();
+    private static final java.util.Set<String> USED = new java.util.HashSet<>();
+
     /** Stop Everything presses: a plan made before one is not asked about after it. */
     private static int stops;
 
@@ -560,8 +706,9 @@ public final class PhoneApp {
         String id = PhoneCrypto.linkRoom(root);
         run(() -> {
             long now = System.currentTimeMillis();
-            PhoneStore.Phone p = new PhoneStore.Phone(id, "Test", root, now, now);
-            PhoneStore.put(p);
+            PhoneStore.Phone p = PhoneStore.known().stream().filter(x -> x.id().equals(id)).findFirst()
+                    .orElseGet(() -> PhoneStore.Phone.of("Test", root, now, now));
+            PhoneStore.add(p);
             Link l = new Link(p);
             l.wire = new Wire() {
                 @Override

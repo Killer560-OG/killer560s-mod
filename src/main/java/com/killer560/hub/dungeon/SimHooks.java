@@ -42,6 +42,8 @@ public final class SimHooks {
 
         default Boolean keyRoomMade(String roomName) { return null; }
 
+        default boolean keyRoomShown(String roomName) { return false; }
+
         default boolean keyRoomInstaReady(String roomName) { return false; }
 
         default boolean mapHeldForTest() { return false; }
@@ -116,6 +118,9 @@ public final class SimHooks {
 
     /** Whether the sim made the room's key room, or null when it has no say. */
     public static Boolean keyRoomMade(String roomName) { return sim.keyRoomMade(roomName); }
+
+    /** Whether the sim's map would show the armed key room as discovered by now. */
+    public static boolean keyRoomShown(String roomName) { return sim.keyRoomShown(roomName); }
 
     public static boolean keyRoomInstaReady(String roomName) { return sim.keyRoomInstaReady(roomName); }
 

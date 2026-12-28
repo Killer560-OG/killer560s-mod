@@ -7298,6 +7298,16 @@ public final class AutoClearFeature {
             tripEnded(player, false);
             return false;
         }
+        if (walkForKeyRoom >= 0 && walkOutKey == null && player.onGround() && keyRoomShownOnWalk()) {
+            LOGGER.info("[AutoClear] key room: the map shows {} at {} - warping on from here", walkWhat,
+                    fmt(player.position()));
+            endWalk("the map shows the key room");
+            phase = Phase.IDLE;
+            planKey = Long.MIN_VALUE;
+            walkForKeyRoom = -1;
+            travelStarted = false;
+            return false;
+        }
         bodyWanted = true;
         float pitch = walkForMob && readyCastOnWalk(client, player) ? 90f : Mth.clamp(player.getXRot(), -90f, 90f);
         ShortWalk.Status status = ShortWalk.tick(client.level, player, yaw -> BODY.turn(player, yaw, pitch));
@@ -7845,6 +7855,12 @@ public final class AutoClearFeature {
                     KEY_STAND_BACK, toDoor));
         }
         return true;
+    }
+
+    /** The key room walked into shows as discovered by now (looked up by name: the layout's numbers move as the map grows). */
+    private static boolean keyRoomShownOnWalk() {
+        DungeonLayout layout = DungeonLayout.current();
+        return KeyRooms.entered(layout, AutoClearTargets.roomByName(layout, walkWhat));
     }
 
     /** Gives up on getting into a key room on foot. Never an etherwarp in instead. @return true (the tick is spent) */

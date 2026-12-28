@@ -158,6 +158,8 @@ public final class SimModule implements ModModule {
 
         @Override public Boolean keyRoomMade(String roomName) { return SimKeyRoom.made(roomName); }
 
+        @Override public boolean keyRoomShown(String roomName) { return SimKeyRoom.shown(roomName); }
+
         @Override public boolean keyRoomInstaReady(String roomName) { return SimKeyRoom.instaReady(roomName); }
 
         @Override public boolean mapHeldForTest() { return SimKeyRoom.mapHeldForTest(); }

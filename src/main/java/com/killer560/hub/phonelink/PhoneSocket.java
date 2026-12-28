@@ -38,7 +38,7 @@ final class PhoneSocket implements WebSocket.Listener, PhoneApp.Wire {
     PhoneSocket(String kind, String room, Owner owner) {
         this.owner = owner;
         String url = ModNet.url("relay", RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL).replaceFirst("^http", "ws")
-                + "/phone/ws?role=pc&kind=" + kind + "&room=" + room);
+                + "/phone/ws?role=pc&kind=" + kind + "&room=" + room + (kind.equals("link") ? "&game=" + PhoneApp.GAME : ""));
         RelayCalls.bearer().thenCompose(token -> ModNet.webSocket(client().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
                 .header("Authorization", "Bearer " + token), URI.create(url), this)).whenComplete((w, err) -> {
             if (err != null) end(-1, "no connection to the relay");

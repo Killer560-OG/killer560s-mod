@@ -41,6 +41,9 @@ public final class SimKeyRoom {
     /** The longest map delay: each armed room draws its own in SEEN_TICKS..SEEN_TICKS_MAX. */
     static final int SEEN_TICKS_MAX = 15;
 
+    /** Server ticks from a wither door's click until Hypixel's map shows the room behind it (2 to 8, 11 at most; the blocks go 10 later). */
+    static final int SHOWN_AFTER_CLICK_TICKS = 8;
+
     /** One armed room. */
     private static final class Armed {
         final String name;
@@ -57,7 +60,7 @@ public final class SimKeyRoom {
         /** The room before it on the path to Blood (its tile boxes) and the door between, or empty / -1 (a test room). */
         List<int[]> before = List.of();
         int doorIn = -1;
-        /** Discovered: he has stood in the room before it with the door between open (the map would show it). */
+        /** Discovered (the map would show it): he stood in the room before it with the door between open or {@link #SHOWN_AFTER_CLICK_TICKS} into its opening. */
         volatile boolean discovered;
         /** Made: he has stood {@link #madeAfter} ticks in the tile in front of its door, so its mobs exist. */
         volatile boolean made;
@@ -211,6 +214,12 @@ public final class SimKeyRoom {
             return null;
         }
         return a.made || a.entered || a.lost || a.dropped;
+    }
+
+    /** For {@code KeyRooms.entered}: this armed key room is discovered, as Hypixel's map item would show it. */
+    public static boolean shown(String roomName) {
+        Armed a = roomName == null || ARMED.isEmpty() ? null : ARMED.get(key(roomName));
+        return a != null && !a.keyless && a.discovered;
     }
 
     /** Tests: this armed room's mobs are made {@code ticks} server ticks after the player enters the tile in front of its door. */
@@ -400,9 +409,10 @@ public final class SimKeyRoom {
                     }
                 }
                 if (!a.discovered && a.doorIn >= 0 && a.insideBefore(pos.x, pos.z)
-                        && SimDoors.isOpenAtCell(server.overworld(), a.doorIn)) {
+                        && (a.clickTick >= 0 && server.getTickCount() - a.clickTick >= SHOWN_AFTER_CLICK_TICKS
+                        || SimDoors.isOpenAtCell(server.overworld(), a.doorIn))) {
                     a.discovered = true;
-                    LOGGER.info("Sim key room: {} discovered (he is in the room before it and its door is open)", a.name);
+                    LOGGER.info("Sim key room: {} discovered (he is in the room before it and its door is open or opening)", a.name);
                 }
                 if (a.stay > 0) {
                     if (a.inside(pos.x, pos.z)) {

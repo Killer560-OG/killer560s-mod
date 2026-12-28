@@ -264,7 +264,8 @@ Two sim options of the sim's own data (`roomsim/SimLiveMobs`), off unless asked 
 - **Key rooms** are `SimKeyRoom` (now a map of rooms, each Wither or Blood), armed at GO: last starred death drops the key
   (`SimKeys.drop`, a named stand, picked up by walking near), a first entry by teleport insta clears the room and loses the
   key. A key room that got no mob placed drops its key at once (`dropWithoutMobs`, a WARN).
-  Once he has stood in the path room before a key room with the door between open, the key room is DISCOVERED and a
+  Once he has stood in the path room before a key room with the door between open (or 8 ticks into opening, when
+  Hypixel's map shows it), the key room is DISCOVERED, `KeyRooms.entered` reads it (`SimHooks.keyRoomShown`) and a
   teleport into it is no insta clear (the evidence: 13 of 15 undiscovered, 1 of 75 discovered). Without that, Auto Clear
   lost Museum's key to a trip that landed on Museum's roof right after opening its door (2026-11-01). The key drops where
   the room's LAST starred mob died (`DEATH_ORDER`), not at whichever mob the map listed last (a 2x2's landed 55 blocks off).

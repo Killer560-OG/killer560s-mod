@@ -26,12 +26,16 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** What the phone sees, read only while one is watching. Never an address, a path, a token or another player's name. */
 final class PhoneState {
 
+    /** All that is sent of a game the phone is not looking at. */
+    static final Set<String> BRIEF = Set.of("game", "base", "can", "where", "autos", "held");
     private static final int MAX_ORDERS = 28, MAX_AUCTIONS = 30;
 
     private static JsonObject purse;
@@ -40,6 +44,7 @@ final class PhoneState {
     private static UUID auctionsOf;
     private static JsonElement auctions = JsonNull.INSTANCE;
     private static JsonArray warps;
+    private static String instance;
 
     private PhoneState() {
     }
@@ -47,6 +52,12 @@ final class PhoneState {
     /** Client thread: only values already in memory. */
     static JsonObject collect(Minecraft mc) {
         JsonObject s = new JsonObject();
+        // First: the phone takes this line for this game only once the game has said so itself.
+        JsonObject game = new JsonObject();
+        game.addProperty("id", PhoneApp.GAME);
+        game.addProperty("inst", instance());
+        game.addProperty("pc", PhoneStore.pcId());
+        s.add("game", game);
         JsonObject base = new JsonObject();
         base.addProperty("v", 1);
         base.addProperty("mod", FabricLoader.getInstance().getModContainer("killer560smod").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse(""));
@@ -79,6 +90,29 @@ final class PhoneState {
         s.add("warps", warps);
         return s;
     }
+
+    /** The instance's name as the launcher shows it, never the folder of the PC's user. */
+    static String instance() {
+        if (instance == null) {
+            instance = instanceName(FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize(), Path.of(System.getProperty("user.home")));
+        }
+        return instance;
+    }
+
+    static String instanceName(Path dir, Path home) {
+        String name = part(dir);
+        Path up = dir.getParent();
+        if (name.equals("minecraft") || name.equals(".minecraft")) {
+            // Prism and MultiMC: instances/<name>/minecraft. Any other launcher's folder has no name of its own.
+            name = up != null && part(up.getParent()).equals("instances") ? part(up) : "";
+            dir = up;
+        }
+        name = name.replaceAll("[\\p{Cntrl}§]", "").strip();
+        if (name.isEmpty() || home.equals(dir) || name.equalsIgnoreCase(part(home))) return "Minecraft";
+        return name.length() > 40 ? name.substring(0, 40) : name;
+    }
+
+    private static String part(Path p) { return p == null || p.getFileName() == null ? "" : p.getFileName().toString(); }
 
     /** The link's thread: the parts that can read a file or walk every auction. */
     static void slow(JsonObject s, UUID me) {

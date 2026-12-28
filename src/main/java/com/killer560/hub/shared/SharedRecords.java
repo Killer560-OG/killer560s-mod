@@ -74,6 +74,12 @@ public final class SharedRecords {
         return com.killer560.hub.util.Platform.dataHome().resolve("killer560smod").resolve("shared");
     }
 
+    /** A folder of this PC user's own beside the store, for what no export of the records may carry. A test client has its own. */
+    public static Path beside(String name) {
+        Path r = root();
+        return r.resolveSibling(r.equals(defaultRoot()) ? name : r.getFileName() + "-" + name);
+    }
+
     /** Folds an old {@code %APPDATA%\killer560smod\shared} store into {@code root} (no double counting), then renames it. */
     private static void foldOldAppDataStore(Path root) {
         String appData = System.getenv("APPDATA");

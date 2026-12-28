@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The Phone App card: the switches, pairing a phone and the paired phones. See {@link PhoneApp}. */
+/** The Phone App card: the switches, pairing a phone and the paired devices. See {@link PhoneApp}. */
 public class PhoneAppTab extends BaseTab {
 
     public PhoneAppTab() {
@@ -70,7 +70,13 @@ public class PhoneAppTab extends BaseTab {
         }
         y += 4;
         for (PhoneApp.Paired p : PhoneApp.paired()) {
-            text(out, "§f" + p.name() + " §7last seen " + ago(p.seenAt()), x, y + 5, w - 78);
+            int nameW = Math.min(150, w / 3);
+            CommitEditBox name = new CommitEditBox(Minecraft.getInstance().font, x, y, nameW, 18, Component.literal("Device Name"));
+            name.setMaxLength(24);
+            name.setValue(p.name());
+            name.applies(() -> PhoneApp.rename(p.id(), name.getValue()));
+            out.add(name);
+            text(out, p.seenAt() == 0 ? "§7not seen yet" : "§7last seen " + ago(p.seenAt()), x + nameW + 6, y + 5, w - nameW - 84);
             out.add(button("Unpair", () -> PhoneApp.unpair(p.id()), x + w - 70, y, 70));
             y += 22;
         }

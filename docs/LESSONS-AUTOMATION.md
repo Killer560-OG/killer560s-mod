@@ -894,6 +894,13 @@ The sim side (`SimKeyRoom`) is in [SIM-SECRETS.md](SIM-SECRETS.md).
   DISCOVERED 1 of 75; the five walk-in "insta" clears flipped 3.6-12.5 s later (kills), every real one in 150-900 ms. So
   `autoclear/KeyRooms` rooms are walked into, never warped into, until entered. Testkit 1020-sim-ac-keyroom (with a
   control that turns the rule off and must lose the key).
+- **When "entered" comes from the map** (keyroom-walkin-1228, 118 recorded sessions): the map shows the room behind a wither
+  door as discovered 0-11 ticks after the "opened a WITHER door!" line (median 5, all 1,038 opens), about 10 ticks before the
+  door's blocks are gone (900 of 901). The Entrance's neighbor shows with the map itself (median 0 ticks, p90 6, 1,405
+  runs). Of 1,391 warps into a key room the map showed, 0 were insta cleared within 1.2 s; so on Hypixel he warps in, and
+  walked in only 8 times (the map late). The sim had no map state and walked into every key room, about 13 ticks each that he
+  never loses: `SimKeyRoom.shown` now answers for the map. A walk in ends the tick the map shows the room. A warp into a room
+  the map does not show yet has no key room recording, so it stays forbidden. Testkit 1228-sim-ac-keyroom-shown, -shownwalk.
 - A trip that moves him after a door trip finished must clear `doorTripDone`: a key that dropped after he reached the
   door sent him off for it, and back at the door `openDoor` read "arrived" and stopped "out of reach from where the map
   put you".

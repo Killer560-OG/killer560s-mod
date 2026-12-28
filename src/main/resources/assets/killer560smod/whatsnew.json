@@ -30,7 +30,9 @@
      "Mana comes back faster while automation or an auto puzzle runs: the server is told to hold your best Intelligence sword early enough to count, whatever item is in your hand",
      "Auto Clear and Pick Up Missed Secrets walk only when no warp gets them there; a trip that fails from inside a post walks out and warps on; the far Bridges chest is fetched last; Walk When Faster is now Walk When Stuck",
      "Dungeon map: a room of several tiles is drawn whole, the right way round, as soon as one of its tiles is scanned",
-     "Sell When Nearly Full sells before the inventory is full: also when the next room's item secrets would not fit and in the Quiz countdown, a mob nearby no longer puts it off once there is no room, and it clicks at Auto Sell's Min wait. Routes and Pick Up Missed Secrets no longer wait for an item a full inventory cannot take."
+     "Sell When Nearly Full sells before the inventory is full: also when the next room's item secrets would not fit and in the Quiz countdown, a mob nearby no longer puts it off once there is no room, and it clicks at Auto Sell's Min wait. Routes and Pick Up Missed Secrets no longer wait for an item a full inventory cannot take.",
+     "Auto Clear: a walk into a key room ends the moment the map shows that room as discovered, and it warps on from there",
+     "Phone App: your phone now pairs with your PC, so it stays connected when you switch instances or accounts, can show several open games, and an already paired phone can let another device in"
     ]
    }
   ]

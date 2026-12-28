@@ -23,8 +23,9 @@ import java.util.function.Predicate;
  * The rooms that still hold the key to a shut door, so no automation insta clears one. For every locked wither door
  * and the locked blood door: the room on the one side reached from the Entrance past fewer shut doors (then fewer
  * rooms), while not cleared on the map.
- * A key room is never warped into until entered ({@link #mustNotWarpInto}); "entered" is the map's state or
- * him having stood in it ({@link #observe}). Client thread, read-only.
+ * A key room is never warped into until entered ({@link #mustNotWarpInto}); "entered" is the map's state (a wither door's
+ * room shows as discovered while the door still opens, and a warp in is safe from then on) or him having stood in it
+ * ({@link #observe}). Client thread, read-only.
  */
 public final class KeyRooms {
 
@@ -250,7 +251,8 @@ public final class KeyRooms {
             return false;
         }
         String name = layout.name(room);
-        if (name != null && STOOD_IN.contains(name)) {
+        if (name != null && (STOOD_IN.contains(name) || com.killer560.hub.dungeon.SimHooks.isActive()
+                && com.killer560.hub.dungeon.SimHooks.keyRoomShown(name))) {
             return true;
         }
         for (int t : layout.tiles(room)) {
