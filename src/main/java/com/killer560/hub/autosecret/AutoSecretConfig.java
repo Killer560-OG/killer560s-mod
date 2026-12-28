@@ -47,7 +47,6 @@ public final class AutoSecretConfig {
     private boolean leaveWaterBoard = false;
     /** The Quiz, with Quiz First: Ice Fill and rooms go between two questions. */
     private boolean leaveQuiz = true;
-    private boolean predictDoors = false;
     /** Go to Ice Fill early and let Auto Ice Fill do it (only when Auto Ice Fill is on). */
     private boolean iceFillFirst = true;
     /** Start the Quiz first and answer each question the moment it opens, doing other work in between (Auto Quiz on). */
@@ -204,7 +203,6 @@ public final class AutoSecretConfig {
             cfg.leaveTicTacToe = ConfigJson.getBool(o, "leaveTicTacToe", waits || ConfigJson.getBool(o, "ticTacToeGaps", false));
             cfg.leaveWaterBoard = ConfigJson.getBool(o, "leaveWaterBoard", waits);
             cfg.leaveQuiz = ConfigJson.getBool(o, "leaveQuiz", cfg.leaveQuiz);
-            cfg.predictDoors = ConfigJson.getBool(o, "predictDoors", cfg.predictDoors);
             cfg.iceFillFirst = ConfigJson.getBool(o, "iceFillFirst", cfg.iceFillFirst);
             cfg.quizFirst = ConfigJson.getBool(o, "quizFirst", cfg.quizFirst);
             cfg.autoClearRooms = ConfigJson.getBool(o, "autoClearRooms", cfg.autoClearRooms);
@@ -290,7 +288,6 @@ public final class AutoSecretConfig {
         o.addProperty("leaveTicTacToe", leaveTicTacToe);
         o.addProperty("leaveWaterBoard", leaveWaterBoard);
         o.addProperty("leaveQuiz", leaveQuiz);
-        o.addProperty("predictDoors", predictDoors);
         o.addProperty("iceFillFirst", iceFillFirst);
         o.addProperty("quizFirst", quizFirst);
         o.addProperty("autoClearRooms", autoClearRooms);
@@ -347,10 +344,6 @@ public final class AutoSecretConfig {
     public boolean leavesTicTacToe() { return leaveRoomsEarly && leaveTicTacToe; }
     public boolean leavesWaterBoard() { return leaveRoomsEarly && leaveWaterBoard; }
     public boolean leavesQuiz() { return leaveRoomsEarly && leaveQuiz; }
-
-    /** Before ending with nothing left: look behind a door the rooms seen so far prove (livemap/DoorPredictor). */
-    public boolean isPredictDoors() { return predictDoors; }
-    public void setPredictDoors(boolean v) { predictDoors = v; }
 
     public boolean isIceFillFirst() { return iceFillFirst; }
     public void setIceFillFirst(boolean v) { iceFillFirst = v; }

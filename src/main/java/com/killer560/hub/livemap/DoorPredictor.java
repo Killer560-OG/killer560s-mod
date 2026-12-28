@@ -23,8 +23,7 @@ import java.util.Set;
  * holds is used: the tiles it has read, which piece of its room each one is, clay corners, gaps read as a door or as
  * nothing, and {@code autopilot/door-table.json}: where each room had a door on 289 recorded floors. A door is sure when,
  * without it, a known room would be cut off from another loaded part of the floor. Checked on 179 floors the rules were
- * not written from: 130 right, 0 wrong. Nothing here touches the map or the planner's layout; a caller may only go and
- * look.
+ * not written from: 130 right, 0 wrong. The map draws these; nothing here touches the planner's layout.
  */
 public final class DoorPredictor {
 
@@ -36,9 +35,6 @@ public final class DoorPredictor {
     private static final int[] ROTATIONS = {0, 90, 180, 270};
     /** Rooms with one door only. */
     private static final Set<String> ONE_DOOR = Set.of("CHAMPION", "PUZZLE", "TRAP", "BLOOD", "ENTRANCE");
-
-    /** For the testkit: a gap called sure whatever the floor says (a wrong call), or -1. */
-    public static volatile int forcedForTest = -1;
 
     /** A room as recorded, seen from its clay corner: tile centers, door cells, and the tiles each core was read on. */
     private record Shape(int[][] tiles, int[][] doors, Map<Integer, Set<Integer>> cores) {
@@ -72,9 +68,6 @@ public final class DoorPredictor {
         }
         int[] size = LiveMapFeature.currentFloorRooms();
         List<Integer> out = deduce(names, types, cores, clay, cells, size[0], size[1]);
-        if (forcedForTest >= 0 && !out.contains(forcedForTest)) {
-            out.add(forcedForTest);
-        }
         out.removeIf(i -> cells[i] != UNSEEN || layout.isDoor(i) || layout.roomOfCell(i) >= 0);
         return out;
     }

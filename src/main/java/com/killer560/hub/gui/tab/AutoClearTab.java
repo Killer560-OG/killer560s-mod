@@ -84,8 +84,7 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Quiz First", cfg::isQuizFirst, cfg::setQuizFirst, save);
         toggle(w, colB, y[0], right, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
-        toggle(w, colB, y[0], right, "Predict Doors", cfg::isPredictDoors, cfg::setPredictDoors, save);
+        toggle(w, contentX, y[0], contentWidth, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], half, "Auto Crypt", cfg::isAutoCrypt, cfg::setAutoCrypt, save);
         toggle(w, colB, y[0], right, "Save Room Before Blood", cfg::isSaveRoomBeforeBlood, cfg::setSaveRoomBeforeBlood, save);
