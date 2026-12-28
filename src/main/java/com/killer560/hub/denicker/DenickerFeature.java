@@ -151,18 +151,20 @@ public final class DenickerFeature {
         if (tickCounter % 1200 == 0) DenickCache.save();
         Set<String> teammates = new HashSet<>();
         if (dungeon) PartyTracker.teammates().forEach(n -> teammates.add(n.toLowerCase(Locale.ROOT)));
+        String self = client.player.getGameProfile().name();
         List<Observed> seen = new ArrayList<>();
         for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
             GameProfile profile = info.getProfile();
             if (profile == null || !PlayerKind.isPersonId(profile.id()) || !NAME.matcher(profile.name()).matches()) continue;
-            if (profile.id().equals(client.player.getUUID())) continue;
+            // His own name too: a quest's copy of him (Security Hall) has it under a random version-4 UUID.
+            if (profile.id().equals(client.player.getUUID()) || profile.name().equalsIgnoreCase(self)) continue;
             if (dungeon && !teammates.contains(profile.name().toLowerCase(Locale.ROOT))) continue;
             // Only a signed blob counts: the client draws no other, and only Mojang's signature makes its names proof.
             String textures = null;
             for (var p : profile.properties().get("textures")) if (p.signature() != null && !p.signature().isEmpty()) textures = p.value();
             seen.add(new Observed(profile.id(), profile.name(), textures, classNameOf(profile.name())));
         }
-        scan(seen, PartyTracker.chatNames(), client.player.getGameProfile().name(), DenickerFeature::classNameOf);
+        scan(seen, PartyTracker.chatNames(), self, DenickerFeature::classNameOf);
         if (dirty) {
             dirty = false;
             rebuildTags(cfg.isTagNames());

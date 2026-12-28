@@ -39,7 +39,8 @@
      "Mod Chat: ignore a player with /kc ignore <name> (/kc unignore <name> shows them again), lines with slurs are hidden, and a leaderboard time that waits for a check by staff tells you so",
      "The dungeon sim no longer starts a floor under its Entrance room",
      "Auto Routes: a saved path warp that cannot land is planned again from where you stand 2 ticks sooner, and the same pair is not held a second time in that room",
-     "The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim; Auto Clear, Auto Routes and Secret Aura wait for them, and warps through those rooms never stop inside one The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim, and Auto Clear, Auto Routes and Secret Aura wait for them"
+     "The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim; Auto Clear, Auto Routes and Secret Aura wait for them, and warps through those rooms never stop inside one The moving walls in Bridges and twelve other rooms now move and hurt in the dungeon sim, and Auto Clear, Auto Routes and Secret Aura wait for them",
+     "AH Flipper: Auto Relist's timed look at Your Bids waits until you have had no menu open for 5 seconds, so it no longer opens the Auction House between two songs of the harp. Denicker no longer calls you nicked when a quest puts a copy of you in the player list. The game log stays readable: no line for every block you place in other Hypixel games, every Harp note or every etherwarp with Zero Ping Etherwarp off, no false warning on each Chronomatron note at High and Grand stakes, and a settings file left at an old place is moved to the retired folder once instead of a warning at every start."
     ]
    }
   ]

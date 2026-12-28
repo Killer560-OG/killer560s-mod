@@ -59,7 +59,7 @@ import java.util.Locale;
  * a use is predicted only when its {@link ZpewSource.Group}'s switch is on (an unmarked use is {@link ZpewSource#MANUAL};
  * AP3's are never predicted). The master switch still turns all of it off.
  *
- * <p>Everything is logged (logger killer560smod-zpew): every use seen and why it was or was not predicted, every
+ * <p>Everything is logged while it is on (logger killer560smod-zpew): every use seen and why it was or was not predicted, every
  * prediction, every server answer with its error and latency, every drop.
  */
 public final class ZeroPingEtherwarp {
@@ -207,7 +207,7 @@ public final class ZeroPingEtherwarp {
         if (player == null || mc.level == null || !mc.isSameThread()) return;
         if (packet instanceof ServerboundUseItemOnPacket useOn) {
             ItemStack held = player.getItemInHand(McPackets.useItemOnHand(useOn));
-            if (etherwarpRange(held) > 0) {
+            if (on() && etherwarpRange(held) > 0) {
                 BlockPos at = McPackets.useItemOnHitResult(useOn).getBlockPos();
                 LOGGER.info("[ZPEW] use-on-block {} with an etherwarp item (not predicted: {})", at.toShortString(),
                         RightClick.takesClick(mc.level, at) ? "the block takes the click, so the use that follows is not either"
@@ -235,9 +235,11 @@ public final class ZeroPingEtherwarp {
         boolean camera = on() && zc.worksFor(source) && !poor;
         if (!camera) {
             SKIPPED[source.ordinal()]++;
-            LOGGER.info("[ZPEW] etherwarp use by {} - not predicted ({})", source.label(), source.group() == null
-                    ? "no Works For switch covers it" : poor ? "Mana Gate: not enough mana left" : on() ? "Works For: " + source.group().label() + " is off"
-                    : "Zero Ping Etherwarp is off");
+            if (on()) {
+                LOGGER.info("[ZPEW] etherwarp use by {} - not predicted ({})", source.label(), source.group() == null
+                        ? "no Works For switch covers it" : poor ? "Mana Gate: not enough mana left"
+                        : "Works For: " + source.group().label() + " is off");
+            }
             return;
         }
         // A trip's own short hop goes without sneak on purpose: the warp behind it is cast from its landing.

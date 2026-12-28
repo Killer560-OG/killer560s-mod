@@ -286,6 +286,9 @@ public final class RightClick {
         }
         clickItem = itemId(player, McPackets.useItemOnHand(p));
         lastUseOnSequence = McPackets.useItemOnSequence(p);
+        if (SkyblockGate.inOtherGame()) {
+            return;
+        }
         LOGGER.info("[RightClick] block click seq {} at {} face {} with {} (slot {}) | server look {} | shift {} | screen {}{}",
                 McPackets.useItemOnSequence(p), clickPos.toShortString(), McPackets.useItemOnHitResult(p).getDirection(), clickItem,
                 player.getInventory().getSelectedSlot() + 1, sentLook(), player.getLastSentInput().shift(), screen(),
@@ -342,7 +345,9 @@ public final class RightClick {
                         : pairs ? " -> Hypixel takes this use as that click's second half: no ability, it replays the click's verdict"
                         : sameTick && ray != null ? " -> pairs with its own block half (one right click)"
                         + (useTaken ? ": the block takes the click, no ability" : "") : "");
-        if (pairs && !spent) {
+        if (SkyblockGate.inOtherGame()) {
+            LOGGER.debug(line);
+        } else if (pairs && !spent) {
             LOGGER.warn(line);
         } else if (unpaired || ActionGate.currentTick() - clickTick <= LOG_AFTER_CLICK_TICKS) {
             LOGGER.info(line);

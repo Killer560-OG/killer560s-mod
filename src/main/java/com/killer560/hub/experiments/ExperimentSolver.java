@@ -431,10 +431,10 @@ final class ExperimentSolver {
         if (!control.itemId().equals("minecraft:clock")) return;
         List<Cell> foils = cells.stream().filter(c -> c.slot() >= 10 && c.slot() <= 43 && c.foil()).toList();
         if (!chronomatronRevealLatched && !foils.isEmpty()) {
-            // A note is a two-slot tile (slot N and N + 9) and Hypixel foils both halves, so a pair is ONE note (the top half is kept).
+            // A note is a tile two or more slots tall, one item all the way down, and Hypixel foils all of it: its top slot is the note.
             // A leftover foil of the previous round's note is dropped when another tile is lit; only a tie that survives both is logged.
             List<Cell> lit = foils;
-            foils = lit.stream().filter(f -> f.slot() / 9 % 2 != 0 || lit.stream().noneMatch(o -> o.slot() == f.slot() - 9)).toList();
+            foils = lit.stream().filter(f -> lit.stream().noneMatch(o -> o.slot() == f.slot() - 9 && o.itemId().equals(f.itemId()))).toList();
             if (foils.size() > 1 && !chronomatron.isEmpty()) {
                 int prev = chronomatron.get(chronomatron.size() - 1);
                 List<Cell> fresh = foils.stream().filter(f -> f.slot() != prev && f.slot() != prev + 9 && f.slot() != prev - 9).toList();

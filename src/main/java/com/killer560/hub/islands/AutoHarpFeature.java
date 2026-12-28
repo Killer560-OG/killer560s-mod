@@ -104,6 +104,9 @@ public final class AutoHarpFeature {
     private static int gapNext;
     private static int clicks;
     private static int earlyClicks;
+    /** {@link #clicks} and {@link #earlyClicks} when this song started. */
+    private static int songClicks;
+    private static int songEarly;
     private static int lastEarlyRows;
 
     private AutoHarpFeature() {
@@ -240,7 +243,8 @@ public final class AutoHarpFeature {
             if (active) {
                 active = false;
                 lastContainer = -1;
-                ModChat.log("Auto Harp", ModChat.text("Stopped."));
+                ModChat.log("Auto Harp", ModChat.text("Stopped: " + (clicks - songClicks) + " notes clicked, "
+                        + (earlyClicks - songEarly) + " of them early."));
             }
             return;
         }
@@ -258,6 +262,8 @@ public final class AutoHarpFeature {
             Arrays.fill(RTT_AT, 0);
             plingWaitMax = 0;
             lastEarlyRows = rowsFor(lead(), NOMINAL_STEP_MS);
+            songClicks = clicks;
+            songEarly = earlyClicks;
             ModChat.log("Auto Harp", ModChat.text("Started."));
         }
         int d = BOARD.steps() - lastSteps;
@@ -305,7 +311,6 @@ public final class AutoHarpFeature {
         if (up > 0) {
             earlyClicks++;
         }
-        ModChat.log("Auto Harp", ModChat.text("column " + col + (up > 0 ? " " + up + " row(s) early" : "")));
     }
 
     /** Ms between observed steps of the note rows, or the nominal step before one is measured / with Auto Detect Lag off. */

@@ -246,8 +246,8 @@ setting files uses `ModPaths.settingFiles()`. The client entrypoint's `ModPaths.
 create the folder (since 2026-10-26): a save creates its parent first (`Files.createDirectories(path.getParent())` or
 `ModPaths.forWrite(path)`), and a folder lister treats a missing folder as empty. `migrateAll` also moves
 `ModPaths.RETIRED_NAMES` (removed features' files) into `retired/` (never deleted, never in a profile), sweeps
-`FORMER_FOLDERS` (now including `other/`) with a WARN for a stale copy it cannot move, and removes empty category and
-feature folders. `MapLogger` keeps the newest 20 map logs.
+`FORMER_FOLDERS` (now including `other/`), puts a leftover beside the copy in use into `retired/` too (one that is newer
+than the copy in use stays, with a WARN), and removes empty category and feature folders. `MapLogger` keeps the newest 20 map logs.
 
 Every setting must survive a restart: add the field, load it, save it, and expose a getter and setter. A new config
 class's `load` also goes in `ProfileManager.reloadAllConfigs`, or applying a profile is undone by its next save (testkit

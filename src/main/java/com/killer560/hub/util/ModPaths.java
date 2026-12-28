@@ -481,7 +481,7 @@ public final class ModPaths {
             if (Files.exists(target)) {
                 if (STALE_CHECKED.add(target.toString())) {
                     adoptNewerOther(tail, target);
-                    reportStaleCopies(legacyName, tail, target);
+                    retireStaleCopies(legacyName, tail, target);
                 }
                 return target;
             }
@@ -559,30 +559,40 @@ public final class ModPaths {
     /** Targets {@link #config} has already looked for leftovers of (once a session each: it is called per save). */
     private static final Set<String> STALE_CHECKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Warns about a copy of {@code legacyName} still in the config root or a former folder while {@code target}
-     *  is the one in use. */
-    private static void reportStaleCopies(String legacyName, String tail, Path target) {
+    /** Clears away a copy of {@code legacyName} still in the config root or a former folder while {@code target} is the
+     *  one in use. */
+    private static void retireStaleCopies(String legacyName, String tail, Path target) {
         for (String former : FORMER_FOLDERS) {
             Path old = root().resolve(former).resolve(tail);
             if (!old.equals(target) && Files.exists(old)) {
-                warnStale(old, target);
+                retireStale(old, target);
             }
         }
         Path legacy = configDir().resolve(legacyName);
         if (!legacy.equals(target) && Files.exists(legacy)) {
-            warnStale(legacy, target);
+            retireStale(legacy, target);
         }
     }
 
-    /** Pairs already reported by {@link #warnStale}, so each leftover is said once a session. */
-    private static final Set<String> WARNED_STALE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Pairs {@link #retireStale} has already handled, so a leftover it leaves is said once a session. */
+    private static final Set<String> SEEN_STALE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** A copy left at an old spot because the new spot already holds one: neither is touched, but say so. */
-    private static void warnStale(Path stale, Path live) {
-        if (WARNED_STALE.add(stale + "|" + live)) {
-            Log.LOGGER.warn("[ModPaths] stale copy left at {} - {} already exists and is the one in use; neither was "
-                    + "changed", stale, live);
+    /** A copy left at an old spot because the new spot already holds the one in use: nothing reads it again, so it goes to
+     *  {@code retired/}. One newer than the copy in use may hold changes, so it stays, with a warning every session. */
+    private static void retireStale(Path stale, Path live) {
+        if (!SEEN_STALE.add(stale + "|" + live)) return;
+        Path kept = root().resolve(RETIRED).resolve(stale.getFileName().toString());
+        try {
+            if (!Files.exists(kept) && Files.getLastModifiedTime(stale).compareTo(Files.getLastModifiedTime(live)) <= 0
+                    && move(stale, kept)) {
+                Log.LOGGER.info("[ModPaths] {} is the copy in use; the old one at {} is now {}", live, stale, kept);
+                return;
+            }
+        } catch (IOException e) {
+            Log.LOGGER.debug("[ModPaths] no date for {}", stale, e);
         }
+        Log.LOGGER.warn("[ModPaths] stale copy left at {} - {} already exists and is the one in use; neither was "
+                + "changed", stale, live);
     }
 
     /** Moves {@code legacy} to {@code target}, falling back to copy-then-delete (e.g. across volumes). Never throws.
@@ -691,7 +701,7 @@ public final class ModPaths {
                     if (!Files.exists(legacy)) {
                         moved++;
                     } else {
-                        warnStale(legacy, now);
+                        retireStale(legacy, now);
                     }
                 }
             } catch (Exception e) {
@@ -742,7 +752,7 @@ public final class ModPaths {
             }
             Path target = r.resolve(RETIRED).resolve(old.getFileName().toString());
             if (Files.exists(target)) {
-                warnStale(old, target);
+                retireStale(old, target);
                 continue;
             }
             if (move(old, target)) {
@@ -858,7 +868,7 @@ public final class ModPaths {
                         if (!Files.exists(old)) {
                             moved++;
                         } else {
-                            warnStale(old, now);
+                            retireStale(old, now);
                         }
                     }
                 } catch (Exception e) {

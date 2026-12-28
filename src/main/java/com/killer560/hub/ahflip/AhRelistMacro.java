@@ -117,6 +117,9 @@ public final class AhRelistMacro {
     /** Your Bids is looked at this long after Auto Relist comes on, then this often, hint or not. */
     static final long FIRST_BIDS_CHECK_MS = 20_000L;
     static final long BIDS_CHECK_MS = 600_000L;
+    /** A timed look waits this long after his last screen: due during a harp song, it opened the Auction House before the next one. */
+    static final long AFTER_SCREEN_MS = 5_000L;
+    private static long screenSeenAtMs;
     /** Hypixel refuses every command in a server's first 4 s: none is sent until this long after a world change. */
     static final long AFTER_WORLD_MS = 5_000L;
 
@@ -469,6 +472,9 @@ public final class AhRelistMacro {
             nextBidsCheckAtMs = timedCheckOff ? Long.MAX_VALUE : now + FIRST_BIDS_CHECK_MS;
         }
         Screen screen = McCompat.screen(client);
+        if (screen != null) {
+            screenSeenAtMs = now;
+        }
         if (state != State.IDLE) {
             com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus(); // Bazaar Flip starts no step under this cycle
             menuClosed |= screen == null; // seen inside the pace too: a clicked page can close at once
@@ -541,7 +547,7 @@ public final class AhRelistMacro {
             return;
         }
         boolean known = requested || claimHint || !relist || anyToListInInventory(client);
-        if (!known && now < nextBidsCheckAtMs || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")) {
+        if (!known && (now < nextBidsCheckAtMs || now - screenSeenAtMs < AFTER_SCREEN_MS) || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")) {
             return;
         }
         if (BoosterCookie.holds(CHAT, "ah", requested)) {
@@ -1386,6 +1392,7 @@ public final class AhRelistMacro {
         COPIES.clear();
         PAID.clear();
         timedCheckOff = true;
+        screenSeenAtMs = 0L;
         nextBidsCheckAtMs = Long.MAX_VALUE;
         boughtUnclaimed = false;
         requested = false;

@@ -36,6 +36,7 @@ public final class SkyblockGate {
     private static volatile boolean enabled = false;
     private static volatile boolean loaded = false;
     private static volatile boolean onSkyblock = false;
+    private static volatile boolean otherGame = false;
     private static long noSidebarSinceMs = 0L;
     /** The sidebar title last read, and whether it said SKYBLOCK (client thread only). */
     private static net.minecraft.network.chat.Component lastTitle;
@@ -75,11 +76,15 @@ public final class SkyblockGate {
 
     public static boolean isOnSkyblock() { return onSkyblock; }
 
+    /** The sidebar is another game's: what is logged to diagnose Skyblock's rules would only fill the log there. */
+    public static boolean inOtherGame() { return otherGame; }
+
     private static void update(Minecraft client) {
         if (client.level == null || client.player == null) {
             holdOrExpire();
         } else if (isP3Sim(client)) {
             onSkyblock = true;
+            otherGame = false;
             noSidebarSinceMs = 0L;
         } else {
             Objective sidebar = client.level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
@@ -95,6 +100,7 @@ public final class SkyblockGate {
                     lastTitleLanguage = net.minecraft.locale.Language.getInstance();
                 }
                 onSkyblock = lastTitleSkyblock;
+                otherGame = !lastTitleSkyblock;
                 noSidebarSinceMs = 0L;
             }
         }
@@ -106,6 +112,7 @@ public final class SkyblockGate {
             noSidebarSinceMs = now;
         } else if (now - noSidebarSinceMs > NO_SIDEBAR_HOLD_MS) {
             onSkyblock = false;
+            otherGame = false;
         }
     }
 
