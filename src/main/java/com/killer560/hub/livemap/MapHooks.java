@@ -10,7 +10,7 @@ import com.killer560.hub.puzzlesolvers.IcePathSolverConfig;
 import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
-import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
+import com.killer560.hub.puzzlesolvers.WaterSolverFeature;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.secretwaypoints.SecretWaypointsConfig;
 
@@ -51,7 +51,7 @@ public final class MapHooks {
             LiveMapFeature.addScanConsumer("TeleportMaze", () -> TeleportMazeSolverConfig.getInstance().isEnabled());
             LiveMapFeature.addScanConsumer("IcePath", () -> IcePathSolverConfig.getInstance().isEnabled());
             LiveMapFeature.addScanConsumer("Weirdos", () -> WeirdosSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("Water", () -> WaterSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Water", WaterSolverFeature::active);
             LiveMapFeature.addScanConsumer("Beams", () -> BeamsSolverConfig.getInstance().isEnabled());
             LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isEnabled());
         }

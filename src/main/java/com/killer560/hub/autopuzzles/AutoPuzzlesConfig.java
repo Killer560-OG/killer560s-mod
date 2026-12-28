@@ -114,6 +114,7 @@ public final class AutoPuzzlesConfig {
             .add("autoPuzzlePathingEnabled", true, c -> c.autoPuzzlePathingEnabled, (c, v) -> c.autoPuzzlePathingEnabled = v);
 
     public static void load() {
+        com.killer560.hub.util.FeatureBits.changed();
         if (!Files.exists(CONFIG_PATH)) {
             instance = new AutoPuzzlesConfig();
             return;
@@ -177,6 +178,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoPuzzlesMasterEnabled(boolean enabled) {
         this.autoPuzzlesMasterEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and the master toggle - real automation. */
@@ -353,8 +355,14 @@ public final class AutoPuzzlesConfig {
         return cheat(autoWaterEnabled);
     }
 
+    /** The stored switches alone (no Skyblock Only gate): the Water Board Solver's gate. */
+    boolean isAutoWaterRaw() {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoPuzzlesMasterEnabled && autoWaterEnabled;
+    }
+
     public void setAutoWaterEnabled(boolean enabled) {
         this.autoWaterEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public boolean isAutoTicTacToeEnabled() {

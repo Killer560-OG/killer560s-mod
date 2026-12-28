@@ -46,7 +46,9 @@
      "Auto Routes: when the server sends a warp's landing twice in one tick, the route counts it instead of waiting for it (or warping again).",
      "Auto Puzzles with Etherwarp Reposition off: an auto that already acted and then has to wait for you lets go of your camera, so Auto Secret, Dungeon Autopilot, Auto Clear and Auto Routes no longer hold for it after they leave the puzzle to you",
      "A feature that was switched off after repeated errors can be brought back without a restart: turn it off and on in the menu, or change worlds once.",
-     "Online Count is counted only when somebody asks and kept for 5 minutes, so your game no longer reports every minute; the Safety List and supporter list are only downloaded again when they changed; after a relay restart games reconnect spread out instead of all at once"
+     "Online Count is counted only when somebody asks and kept for 5 minutes, so your game no longer reports every minute; the Safety List and supporter list are only downloaded again when they changed; after a relay restart games reconnect spread out instead of all at once",
+     "A clear started from the waiting room begins with more mana: while Dungeons Autopilot, Auto Clear or Auto Secret is armed before the run, the server is told to hold your best Intelligence sword, so the bar is already above your warp item's maximum when the run starts",
+     "Auto Water Board now always plays its own fastest clicks, made for its warps, whatever the Water Board Solver's settings say and with that solver off too. The solver knows that water which only just touches an outlet moves no door on Hypixel, so tight solutions no longer end with doors still shut, and an auto puzzle's warp that lands on the wrong block or never lands is noticed at once. Auto Water Board always plays the fastest clicks for the board: Optimized Solutions, Timing Precision and Replan Reaction Time are now only for solving by hand, and the auto also works with the Water Board Solver switched off."
     ]
    }
   ]

@@ -1382,7 +1382,7 @@ final class SettingTooltipsData {
         d.put("ability cooldowns/display", "How the cooldown list is drawn and how many lines it may use.");
         d.put("ability cooldowns/detection", "How the mod notices you used an ability: its sound, the action bar message, or both.");
         d.put("ability cooldowns/abilities", "Tick the abilities you want timed; the number is each one's cooldown in seconds.");
-        d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.");
+        d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.");
         d.put("puzzle times", "Adds the time each puzzle took (or has taken so far) to its row.");
         d.put("solver names", "Adds the name of the player who solved or failed each puzzle to its row.");
         d.put("invite delay", "Seconds between disbanding the party and inviting everyone back, 0 to 10 in half seconds.");
@@ -2009,9 +2009,9 @@ final class SettingTooltipsData {
         d.put("breaker aura/burst multi break (flags grim)", "Breaks every block in reach in the same tick on whatever look you have, exactly like the old Multi Break; the Cooldown waits after each burst. Flags GrimAC's experimental checks (MultiBreak, and RotationBreak on a block you are not looking at); Hypixel is not known to check it. Turning it on turns Legit Multi Break off.");
         d.put("breaker aura/pick block key", "Look at a block and press this key to pick it, or unpick it if it is already picked. Default ; (semicolon).");
         d.put("breaker aura/clear picked", "Unpicks every block in the active Breaker Aura config (the number is how many are picked).");
-        d.put("optimized solutions", "Trades room for a late click for speed: Timing Precision then sets how fast and how tight the solutions are. Off, every lever click may be 0.4 seconds off.");
-        d.put("timing precision", "How far off its time each lever click may be, 0-0.4 seconds. 0.4 is the same as Optimized Solutions off. The lower it is, the faster the solutions: less room for an early or late click and quicker walks between levers. New clicks after a mistake follow it, and a click off by more than this counts as a mistake. Auto Water Board clicks the same solutions.");
-        d.put("replan reaction time", "How long after a mistake the first new click is due once the new clicks appear, 0-3 seconds. The solver works out where the water will be by then and starts from there, with a countdown over every lever right away.");
+        d.put("optimized solutions", "Trades room for a late click for speed: Timing Precision then sets how fast and how tight the solutions are. Off, every lever click may be 0.4 seconds off. Auto Water Board ignores this row: it always plays its own fastest clicks.");
+        d.put("timing precision", "How far off its time each lever click may be, 0-0.4 seconds. 0.4 is the same as Optimized Solutions off. The lower it is, the faster the solutions: less room for an early or late click and quicker walks between levers. New clicks after a mistake follow it, and a click off by more than this counts as a mistake. Auto Water Board ignores this row: it always plays its own fastest clicks.");
+        d.put("replan reaction time", "How long after a mistake the first new click is due once the new clicks appear, 0-3 seconds. The solver works out where the water will be by then and starts from there, with a countdown over every lever right away. Auto Water Board ignores this row.");
         d.put("line color", "Color of the Ice Fill route line. Click to pick a color.");
         d.put("auto e-table", "Cheat build: plays the Experimentation Table for you - opens Chronomatron or Ultrasequencer, plays, claims and buys renews. Escape or the Emergency Cancel Key (Home) stops a run, and no other key or click does; you can finish the board by hand and the solver follows. Off by default.");
         d.put("skip grand xp bottles", "Superpairs skips Grand Experience Bottles only; Titanic bottles are still paired (cheat build).");

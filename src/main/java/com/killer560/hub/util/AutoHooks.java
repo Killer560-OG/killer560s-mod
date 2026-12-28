@@ -20,6 +20,9 @@ public final class AutoHooks {
     private AutoHooks() {
     }
 
+    /** An auto is armed in a dungeon whose run has not started. */
+    public static volatile BooleanSupplier armedForStart = () -> false;
+
     /** Blink Charge's state as the click and dig plumbing needs it. */
     public interface Blink {
         /** A shot is paused at a wall: no world action may make this a real tick. */

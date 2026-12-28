@@ -65,20 +65,26 @@ final class AutoReposition {
     private long usePositions;
 
     /**
-     * No landing can have come yet: the server has sent no position since the use, and he is where he used it or straight
-     * below it (falling). A "has not moved at all" rule never resent a warp used in the air while he fell.
+     * No landing has come: he is where he used it or straight below it (falling), whatever position the server sent meanwhile (a
+     * refusal puts him back there). A "has not moved at all" rule never resent a warp used in the air while he fell.
      */
     private boolean onlyFell(LocalPlayer player) {
         net.minecraft.world.phys.Vec3 p = player.position();
-        return AutoPuzzleUtil.serverPositions() == usePositions && Math.abs(p.x - usePos.x) < 1.0e-6
-                && Math.abs(p.z - usePos.z) < 1.0e-6 && p.y <= usePos.y + 1.0e-6;
+        return Math.abs(p.x - usePos.x) < 1.0e-6 && Math.abs(p.z - usePos.z) < 1.0e-6 && p.y <= usePos.y + 1.0e-6;
     }
 
-    /** Ticks after a use with no landing before it is sent again: twice the last measured landing time and two, or
+    /** The server has moved him since the use, and not onto the spot (asked for first): the warp was cast from the eye he
+     *  stands with and flew over the block's edge, so no other landing comes. */
+    private boolean landedElsewhere(LocalPlayer player) {
+        return usePos != null && AutoPuzzleUtil.serverPositions() != usePositions
+                && Math.hypot(player.getX() - usePos.x, player.getZ() - usePos.z) > 0.5;
+    }
+
+    /** Ticks after a use with no landing before it is sent again: the last measured landing time and three, or
      *  {@code RightClick.eatenRetryTicks} (the round trip and half again, plus 2) when that is longer. */
     private int resendTicks() {
-        int travel = lastTravelTicks >= 0 ? lastTravelTicks : 4;
-        return Math.max(com.killer560.hub.util.RightClick.eatenRetryTicks(), 2 * travel + 2);
+        int travel = lastTravelTicks >= 0 ? lastTravelTicks : 7;
+        return Math.max(com.killer560.hub.util.RightClick.eatenRetryTicks(), travel + 3);
     }
 
     /** Uses any reposition sent a second time for want of a landing - read by the testkit. */
@@ -345,10 +351,18 @@ final class AutoReposition {
                         releaseSneak(client);
                     }
                     tick(client);
+                } else if (landedElsewhere(player)) {
+                    LOGGER.info("[AutoPuzzles] {}: the warp onto {} landed at {} instead, {} tick(s) after the use - going on from there", tag,
+                            AutoPuzzleUtil.fmt(spot), String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", player.getX(), player.getY(),
+                                    player.getZ()), com.killer560.hub.util.ActionGate.currentTick() - useTick);
+                    AutoPuzzleUtil.landingTick = com.killer560.hub.util.ActionGate.currentTick();
+                    com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD,
+                            com.killer560.hub.util.ActionGate.TELEPORT_SETTLE_TICKS);
+                    cancel(client);
                 } else if (nextTick && !resent && usePos != null && onlyFell(player)
                         && com.killer560.hub.util.ActionGate.currentTick() - useTick
                         >= resendTicks() + com.killer560.hub.util.ServerLag.ticksSince(warpLag)) {
-                    // No landing by the time one is due (the measured round trip, doubled, plus any server stall): the use was dropped, so
+                    // No landing by the time one is due (the measured landing time and a little, plus any server stall): the use was dropped, so
                     // it goes again now, once per warp, aimed from where he is now. After that the full timeout applies.
                     resent = true;
                     resends++;

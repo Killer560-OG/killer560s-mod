@@ -16,7 +16,8 @@ public final class AutoPuzzlesModule implements ModModule {
         ctx.menuFile();
         PuzzleHooks.working = AutoPuzzleActivity::isWorking;
         PuzzleHooks.workingOn = AutoPuzzleActivity::isWorking;
-        PuzzleHooks.autoWater = () -> AutoPuzzlesConfig.getInstance().isAutoWaterEnabled();
+        PuzzleHooks.autoWater = () -> AutoPuzzlesConfig.getInstance().isAutoWaterRaw();
+        PuzzleHooks.waterWarps = () -> AutoPuzzlesConfig.getInstance().isEtherwarpReposition();
         PuzzleHooks.waterChest = AutoWater::playsBoard;
         PuzzleHooks.what = AutoPuzzleActivity::what;
         PuzzleHooks.note = AutoPuzzleActivity::note;

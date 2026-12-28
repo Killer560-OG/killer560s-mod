@@ -114,6 +114,16 @@ public final class WaterReplanner {
         return System.nanoTime() > deadline || stale.getAsBoolean();
     }
 
+    /** Which outlets have water coming down to them: water already cut off when it gets there (it stays 5 ticks) moves no door on Hypixel. */
+    private int fed(WaterFlowModel m) {
+        int mask = 0;
+        for (int c = 0; c < outletCells.length; c++) {
+            int i = outletCells[c];
+            if (i >= 0 && m.kind[i + m.w] == WaterFlowModel.WATER) mask |= 1 << c;
+        }
+        return mask;
+    }
+
     private int outlets(WaterFlowModel m) {
         int mask = 0;
         for (int c = 0; c < outletCells.length; c++) {
@@ -123,11 +133,12 @@ public final class WaterReplanner {
         return mask;
     }
 
-    /** One tick of {@code m}: each outlet the water newly entered flips its door. */
+    /** One tick of {@code m}: each outlet the water newly entered flips its door, unless that water was cut off already. */
     private Outcome stepOnce(WaterFlowModel m, Outcome o) {
         m.step();
         int wet = outlets(m);
         int entered = wet & ~(o.state() >> 5);
+        if (entered != 0) entered &= fed(m);
         return new Outcome((o.state() & 31 ^ entered) | wet << 5, entered == 0 ? o.moved() : m.now(), -1);
     }
 
@@ -140,6 +151,7 @@ public final class WaterReplanner {
             m.step();
             int wet = outlets(m);
             int entered = wet & ~(state >> 5);
+            if (entered != 0) entered &= fed(m);
             if (entered != 0) moved = m.now();
             state = (state & 31 ^ entered) | wet << 5;
         }

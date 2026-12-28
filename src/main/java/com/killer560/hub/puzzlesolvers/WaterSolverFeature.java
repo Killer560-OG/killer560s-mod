@@ -69,8 +69,16 @@ public final class WaterSolverFeature {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
         com.killer560.hub.util.PerTickServerClock.register();
-        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isEnabledRaw()), WaterSolverFeature::tick));
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isEnabledRaw() || forAuto()), WaterSolverFeature::tick));
         SolverEspRender.registerRender("Water Solver", () -> WaterSolverConfig.getInstance().isEnabledRaw(), WaterSolverFeature::onWorldRender);
+    }
+
+    /** Auto Water Board plays: it has its own clicks, and the solver's card only decides what is drawn. */
+    private static boolean forAuto() { return PuzzleHooks.autoWater.getAsBoolean(); }
+
+    /** Whether the board is read and solved: for him (the solver's card) or for Auto Water Board. */
+    public static boolean active() {
+        return (WaterSolverConfig.getInstance().isEnabledRaw() || forAuto()) && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     private static void tick(Minecraft client) {
@@ -96,9 +104,9 @@ public final class WaterSolverFeature {
     }
 
     private static void tickInner(Minecraft client) {
-        if (!WaterSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!active() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + WaterSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + active()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - timings and click counts cleared (" + getCountedClicks() + " clicks counted)");
             }
@@ -137,7 +145,12 @@ public final class WaterSolverFeature {
             reset();
             return;
         }
-        if (current == null || !"Water Board".equals(current.name) || patternIdentifier != -1) return;
+        if (current == null || !"Water Board".equals(current.name)) return;
+        if (readForAuto != forAuto()) {
+            readForAuto = !readForAuto;
+            if (getCountedClicks() == 0) reset(); // nothing clicked yet: read again, for the one who plays it now
+        }
+        if (patternIdentifier != -1) return;
         scan(client);
     }
 
@@ -153,7 +166,7 @@ public final class WaterSolverFeature {
         if (!roomKey.equals(LOG.roomKey)) {
             LOG.room(roomKey, "Water Board detected: clay=" + clayAndRotation[0] + "," + clayAndRotation[1]
                     + " rotation=" + clayAndRotation[2] + " optimizedPath="
-                    + WaterSolverConfig.getInstance().isOptimizedPath());
+                    + optimized() + (forAuto() ? ", for Auto Water Board" : ""));
         }
 
         StringBuilder extendedSlots = new StringBuilder();
@@ -209,7 +222,7 @@ public final class WaterSolverFeature {
         planShut = -1;
         doneAfter = -1;
         if (board == null) {
-            times = WaterBoards.solution(tolerance, identifier, slots);
+            times = WaterBoards.solution(solutionSet(), identifier, slots);
             if (times == null) {
                 LOG.scan("nosol " + identifier + " " + slots, "solution failed: board " + identifier + " slots "
                         + slots + " is not in the bundled solutions - nothing will be highlighted");
@@ -220,9 +233,10 @@ public final class WaterSolverFeature {
             WaterFlowModel model = board.model();
             planShut = 0;
             for (int i = 0; i < slots.length(); i++) planShut |= 1 << slots.charAt(i) - '0';
-            times = isStill(board, model) ? WaterBoards.solution(tolerance, identifier, slots, board.plane.gateMask()) : null;
+            int set = solutionSet();
+            times = isStill(board, model) ? WaterBoards.solution(set, identifier, slots, board.plane.gateMask()) : null;
             if (times != null) {
-                int[][] gap = leverGaps(tolerance);
+                int[][] gap = leverGaps(set);
                 List<WaterReplanner.Click> clicks = stillSeed(times, gap);
                 long done = new WaterReplanner(board.plane.outlets, gap, Long.MAX_VALUE).done(model, planShut, clicks);
                 for (WaterReplanner.Click c : clicks) if (c.lever() == LeverBlock.WATER.ordinal()) doneAfter = done - c.tick();
@@ -235,7 +249,7 @@ public final class WaterSolverFeature {
         planMargin = tolerance;
         live = board;
         patternIdentifier = identifier;
-        LOGGER.info("[WaterSolver] board {} wool slots {} optimizedPath={} tolerance={} -> {}", identifier, slots, optimized(), tolerance,
+        LOGGER.info("[WaterSolver] board {} wool slots {} optimizedPath={} tolerance={}{} -> {}", identifier, slots, optimized(), tolerance, forAuto() ? " (Auto Water Board)" : "",
                 times == null ? "solving it as it stands" : "bundled lever times " + solutions + ", done " + doneAfter + " ticks after the water");
         if (times == null) askReplan(FIRST);
     }
@@ -246,6 +260,7 @@ public final class WaterSolverFeature {
         solutions.putAll(times);
         carriedClicks = 0;
         anchor = LeverBlock.WATER;
+        orderFirst();
         remainingCache = null;
     }
 
@@ -309,8 +324,19 @@ public final class WaterSolverFeature {
         if (!aZero) return Double.compare(ta, tb);
         // A replan's anchor may be any lever: it goes after every gate it must follow.
         if ((a == anchor) != (b == anchor)) return a == anchor ? 1 : -1;
-        return Integer.compare(a.ordinal(), b.ordinal());
+        return Integer.compare(firstRank(a), firstRank(b));
     }
+
+    /** Auto Water Board sets coal last, on the spot from which it reaches the water lever too; gold and clay without quartz go the other way round in one warp less. */
+    private static boolean coalLast;
+
+    private static int firstRank(LeverBlock lever) { return coalLast && lever == LeverBlock.COAL ? LeverBlock.CLAY.ordinal() * 2 + 1 : lever.ordinal() * 2; }
+
+    private static void orderFirst() {
+        coalLast = solutionSet() == WaterBoards.AUTO && !(setFirst(LeverBlock.GOLD) && setFirst(LeverBlock.CLAY) && !setFirst(LeverBlock.QUARTZ));
+    }
+
+    private static boolean setFirst(LeverBlock lever) { return solutions.getOrDefault(lever, List.of()).contains(0.0); }
 
     public static long getOpenedWaterTick() { return openedWaterTick; }
 
@@ -603,10 +629,16 @@ public final class WaterSolverFeature {
         return WaterSolverConfig.getInstance().isOptimizedPath();
     }
 
-    /** Ticks a timed click may be off in the solutions wanted: his Timing Precision while Optimized Solutions is on. */
+    /** The board shown was read with Auto Water Board on. */
+    private static boolean readForAuto;
+
+    /** Ticks a timed click may be off in the solutions wanted: Auto Water Board's own, else his Timing Precision while Optimized Solutions is on. */
     public static int tolerance() {
-        return optimized() ? WaterSolverConfig.getInstance().getPrecisionTicks() : WaterReplanner.WIDEST;
+        return forAuto() ? WaterBoards.AUTO_TOLERANCE : optimized() ? WaterSolverConfig.getInstance().getPrecisionTicks() : WaterReplanner.WIDEST;
     }
+
+    /** Which of the bundled solutions are wanted, for {@link WaterBoards#solution}. */
+    public static int solutionSet() { return forAuto() && PuzzleHooks.waterWarps.getAsBoolean() ? WaterBoards.AUTO : tolerance(); }
 
     /** The sim built a fresh board in the same world: a read taken before its blocks arrive is not this board. */
     public static void forgetBoard() {
@@ -704,7 +736,7 @@ public final class WaterSolverFeature {
 
     /** Least ticks from new clicks for running water showing to the first of them: him seeing it and getting there. */
     private static int reaction() {
-        int ticks = PuzzleHooks.autoWater.getAsBoolean() ? REACTION_TICKS : WaterSolverConfig.getInstance().getReplanReactionTicks();
+        int ticks = forAuto() ? REACTION_TICKS : WaterSolverConfig.getInstance().getReplanReactionTicks();
         return ticks + REACTION_TICKS * Math.clamp(lateReplans - 1, 0, 2);
     }
 
@@ -767,7 +799,7 @@ public final class WaterSolverFeature {
         } else if (getCountedClicks() == carriedClicks || board.plane.outletWetAt >= lostAt || lostPlans == LOST_PLANS) {
             return false;
         }
-        int[][] gap = leverGaps(tolerance());
+        int[][] gap = leverGaps(solutionSet());
         List<List<WaterReplanner.Click>> left = carriedSeeds(board.plane.readTick(), 1, gap, 0);
         List<WaterReplanner.Click> clicks = left.isEmpty() ? List.of() : left.get(0);
         if (!clicks.isEmpty() && clicks.get(0).tick() <= gateLag) return false; // due: how late it comes decides
@@ -883,11 +915,11 @@ public final class WaterSolverFeature {
         boolean still = isStill(board, model);
         boolean moving = model.busy();
         int tolerance = tolerance();
-        int[][] gap = leverGaps(tolerance);
+        int[][] gap = solutionSet() == WaterBoards.AUTO ? WARP_GAPS : leverGaps(tolerance);
         long budget = replanWhy == FIRST && ++firstPlans == 2 ? LONG_BUDGET_MS : (long) BUDGET_MS * (1 + Math.min(3, emptyPlans));
         // Running water: the clicks show when the search ends, and the first of them is due his reaction time after that.
         long lead = moving ? budget / 50 + 1 + reaction() + (long) slowSearches * SLOW_TICKS + gateLag : 10;
-        List<List<WaterReplanner.Click>> seeds = still ? List.of() : carriedSeeds(base, lead, gap, 200);
+        List<List<WaterReplanner.Click>> seeds = still ? List.of() : carriedSeeds(base, lead, leverGaps(solutionSet()), 200);
         int job = ++replanJob;
         replanResult = null;
         replanStarted = true;
@@ -955,11 +987,29 @@ public final class WaterSolverFeature {
         return seeds;
     }
 
+    /** Least ticks between Auto Water Board's clicks when it warps: a warp, or the pause between two clicks of one lever. New clicks are looked for with these. */
+    private static final int[][] WARP_GAPS = warpGaps(8);
+    /** The same with one tick between two levers in reach of one spot: only for clicks already laid out so that no third lever needs that spot. */
+    private static final int[][] SPOT_GAPS = warpGaps(1);
+
+    private static int[][] warpGaps(int oneSpot) {
+        LeverBlock[] levers = LeverBlock.values();
+        int[][] g = new int[levers.length][levers.length];
+        for (LeverBlock a : levers) {
+            for (LeverBlock b : levers) {
+                boolean near = Math.abs(a.z - b.z) <= 5 && (a.x == b.x || a == LeverBlock.WATER || b == LeverBlock.WATER);
+                g[a.ordinal()][b.ordinal()] = a == b ? 10 : near ? oneSpot : 8;
+            }
+        }
+        return g;
+    }
+
     /**
      * Least ticks between clicks of two levers: half a second, plus the walk past reach between them. The lower the
      * tolerance, the quicker the walk, down to half a tick a block. The bundled fast sets were made with the same numbers.
      */
     private static int[][] leverGaps(int tolerance) {
+        if (tolerance == WaterBoards.AUTO) return SPOT_GAPS;
         if (GAPS[tolerance] == null) {
             LeverBlock[] levers = LeverBlock.values();
             int[][] g = new int[levers.length][levers.length];
@@ -1010,6 +1060,7 @@ public final class WaterSolverFeature {
         for (int k = from; k < clicks.size(); k++) {
             solutions.computeIfAbsent(levers[clicks.get(k).lever()], x -> new ArrayList<>()).add(Math.max(1, clicks.get(k).tick() - zero) / 20.0);
         }
+        orderFirst();
         remainingCache = null;
         planMargin = Math.max(Math.min(2, r.planner().tolerance), plan.margin());
         planShut = r.shut();

@@ -624,6 +624,14 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   8 ticks off can fail at 5, so a set has to finish at every smaller shift as well. And a board that finishes with a click a few ticks late can finish
   50 to 100 ticks later than planned: Auto Water's timed clicks land 0 to 4 ticks late, so a set is chosen by its mean time with clicks that late, not by
   its time with every click on the tick.
+- **Water that is at an outlet for only 5 ticks moves no door** (waterboard-fastest-1227, 12-28): when the cell above an outlet dries in the
+  tick the water gets there, Hypixel leaves that color alone; every recorded visit of 9.8 ticks or more moved it, 6 to 9 were never seen, so no
+  bundled set may need one under 10. A quarter of the `t0` to `t4` sets did, and Timing Precision 1 lost board 0 wool 014 with every click on time.
+- **Auto Water Board's clicks are not within a tick on Hypixel**: over 73 boards the gates moved 6 early to 7 late. A set is chosen by its time
+  INCLUDING lost boards (300 ticks or more each) under those recorded errors, never by its time when it works. The `auto` table (made for its
+  warps) is searched that way; without Etherwarp Reposition it plays `t5`.
+- **A warp used two ticks after the sneak can be cast from the standing eye** and land blocks past its spot: AutoReposition takes any landing
+  as the end of that warp and goes on from there.
 - Water Board never resets (water-good-recovery-1214, his rule: "you can never reset a board every time you just resolve"). One
   planner (`WaterReplanner.plan`) makes every re-solve from the live board: doors shut now, gates as
   they stand, water where it is. It looks first for plans whose timed clicks may each be 4+ ticks off (tiers 8/6/4/2) and

@@ -4,6 +4,7 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
+import com.killer560.hub.util.AutoHooks;
 import com.killer560.hub.util.HotbarSelect;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import net.minecraft.ChatFormatting;
@@ -106,6 +107,8 @@ public final class ManaHand {
      * whatever he holds, only the server is told the sword's slot ahead of that moment. The held item's slot goes ahead of
      * whatever the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss,
      * where every hand is planned to the tick.
+     * While an auto is armed for the run's start the sword is held all along, at a full bar too: the start raises every maximum, and
+     * the mana above the warp item's old one is still there at the first use.
      *
      * @return true while the server keeps the sword
      */
@@ -113,10 +116,11 @@ public final class ManaHand {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null) return false;
-        boolean spending = spending();
+        boolean armed = PlayerStatsFeature.manaMaxNow() > 0 && AutoHooks.armedForStart.getAsBoolean();
+        boolean spending = armed || spending();
         long ms = PlayerStatsFeature.msToManaPulse();
         boolean held = HotbarSelect.serverOnly(player);
-        String miss = held || !spending ? null : hold(client, mode, player, ms);
+        String miss = held || !spending ? null : hold(client, mode, player, ms, armed);
         held |= spending && miss == null;
         tally(player, spending, ms, held, miss);
         if (!held || !spending || !HotbarSelect.serverOnly(player)) {
@@ -132,18 +136,18 @@ public final class ManaHand {
     private static int lastShown = -1;
 
     /** Tells the server the sword if it may now. @return null when it (or his own hand) has the sword, else why not. */
-    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, long ms) {
+    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, long ms, boolean armed) {
         Inventory inv = player.getInventory();
         int shown = inv.getSelectedSlot();
         boolean changed = shown != lastShown;
         lastShown = shown;
         if (changed) return "slot just changed"; // vanilla tells the server his change first
-        if (ms < 0) return "no pulse seen yet";
-        if (ms > EARLY_MS && ms < 1000 - LATE_MS) return "between pulses";
+        if (!armed && ms < 0) return "no pulse seen yet";
+        if (!armed && ms > EARLY_MS && ms < 1000 - LATE_MS) return "between pulses";
         int best = best(inv);
         if (best == inv.getSelectedSlot()) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
         // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.
-        if (PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
+        if (!armed && PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
         if (!HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || HotbarSelect.dugInWireTick()) return "hand used that tick";
         if (hisClick(client) || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
                 || player.isUsingItem()) return "a click, dig or draw held";

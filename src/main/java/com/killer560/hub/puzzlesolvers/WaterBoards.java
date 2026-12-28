@@ -113,16 +113,25 @@ public final class WaterBoards {
         return null;
     }
 
+    /** The solutions for Auto Water Board: made for its warps where the file has one, else those of its {@link #AUTO_TOLERANCE}. */
+    public static final int AUTO = -1;
+    /**
+     * The ticks Auto Water Board's clicks may be off without it, and in new clicks. On Hypixel they come up to 6 ticks beside their time
+     * (the ping and the server's own late ticks). Tighter sets are up to 6 ticks faster and lose one board in 11 to 500, which costs 300 ticks or more; this one, 1 in 1000.
+     */
+    public static final int AUTO_TOLERANCE = 5;
+
     /**
      * The fastest lever times that finish a board as Hypixel builds it with every timed click up to {@code tolerance} ticks early or late: seconds
      * from the water lever, 0.0 for a click before it. A tolerance no faster than the next wider one is not in the file.
      *
+     * @param tolerance the ticks, or {@link #AUTO}
      * @param slots indices into {@link WoolColor#values()} of the colors pushed out, as the file's own key, e.g. {@code "012"}
      * @return null when the board is not in the file
      */
     public static Map<LeverBlock, List<Double>> solution(int tolerance, int identifier, String slots) {
-        for (int t = tolerance; t <= WaterReplanner.WIDEST; t++) {
-            Map<String, List<Double>> times = SOLUTIONS.getOrDefault("t" + t, Map.of()).getOrDefault(String.valueOf(identifier), Map.of()).get(slots);
+        for (int t = tolerance; t <= WaterReplanner.WIDEST; t = t == AUTO ? AUTO_TOLERANCE : t + 1) {
+            Map<String, List<Double>> times = SOLUTIONS.getOrDefault(t == AUTO ? "auto" : "t" + t, Map.of()).getOrDefault(String.valueOf(identifier), Map.of()).get(slots);
             if (times == null) continue;
             Map<LeverBlock, List<Double>> out = new EnumMap<>(LeverBlock.class);
             times.forEach((key, list) -> out.put(fromKey(key), new ArrayList<>(list)));

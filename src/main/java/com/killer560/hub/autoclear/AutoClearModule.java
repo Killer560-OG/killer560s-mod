@@ -31,6 +31,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.secretStop = why -> AutoSecretFeature.stop(why, true);
         ClearHooks.status = AutoClearFeature::status;
         ClearHooks.autopilotOn = DungeonsAutopilot::isOn;
+        com.killer560.hub.util.AutoHooks.armedForStart = com.killer560.hub.autosecret.GreenRoomStart::armedInDungeon;
         ClearHooks.takeOldBind = DungeonsAutopilot::takeOldBind;
         ClearHooks.holdsSecretClicks = AutoClearFeature::holdsSecretClicks;
         ClearHooks.hisUseClicksQueued = AutoClearFeature::hisUseClicksQueued;

@@ -563,7 +563,10 @@ public final class SimWaterPuzzle {
         SLOT_OUT.put(slot.face(), out);
     }
 
-    /** A color's door opens or closes each time water enters its outlet; the board is solved when all five are open. */
+    /**
+     * A color's door opens or closes each time water enters its outlet with more water coming down to it (the last drop of a stream that was
+     * cut off moves no door on Hypixel); the board is solved when all five are open.
+     */
     private static void judgeWater(ServerLevel level) {
         for (WoolColor colour : WoolColor.values()) {
             BlockPos outlet = at(colour.outletX, 58, BOARD_BEHIND_Z);
@@ -572,7 +575,7 @@ public final class SimWaterPuzzle {
                 wet.remove(colour);
                 continue;
             }
-            if (!wet.add(colour) || jammed) continue;
+            if (!wet.add(colour) || jammed || !level.getFluidState(outlet.above()).is(net.minecraft.tags.FluidTags.WATER)) continue;
             boolean shut = !closed.remove(colour);
             if (shut) closed.add(colour);
             setWool(level, colour, shut);

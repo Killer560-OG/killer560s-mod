@@ -53,7 +53,7 @@ final class FeatureSimHost {
         public void weirdosNewRound() { com.killer560.hub.puzzlesolvers.WeirdosSolverFeature.clearForNewRound(); }
 
         @Override
-        public int waterTolerance() { return com.killer560.hub.puzzlesolvers.WaterSolverFeature.tolerance(); }
+        public int waterTolerance() { return com.killer560.hub.puzzlesolvers.WaterSolverFeature.solutionSet(); }
 
         @Override
         public void waterForgetBoard() { com.killer560.hub.puzzlesolvers.WaterSolverFeature.forgetBoard(); }

@@ -3,7 +3,6 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
-import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
 import com.killer560.hub.puzzlesolvers.WaterSolverFeature;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
@@ -14,7 +13,7 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Auto Water Board: on the lever floor it flips the soonest due lever (from {@link WaterSolverFeature}'s timings) with a
+ * Auto Water Board: on the lever floor it flips the soonest due lever (from {@link WaterSolverFeature}'s timings for it, the solver's card on or off) with a
  * no-rotate interact, turning the body to the next lever early so the click goes on the tick the countdown reaches it.
  * With "Etherwarp Reposition" on it warps to a spot that reaches each lever, then to the chest spot; on a fresh room
  * visit it first walks to the room's start spot via {@link AutoPuzzleUtil#pathIfMapOn} (needs Interactive Map on).
@@ -91,7 +90,10 @@ public final class AutoWater {
     /** Where to stand for the chest he left locked after the last lever ({@code ClearHooks.leaveForChest}), else null. */
     private static BlockPos chestLeft;
     private static long chestDueTick;
-    /** Ticks from the last lever to the last gate opening: 19 to 159 on 58 real boards, 47 in the middle. */
+    /** Ticks from the last lever to the last door by the solver's plan. */
+    private static int chestWait;
+    private static final int MAX_LAST_WAIT_TICKS = 200;
+    /** The same before the board's plan is known: 19 to 159 on 58 real boards, 47 in the middle. */
     public static final int LAST_WAIT_TICKS = 47;
 
     /** The spot to open the chest from that he left for later, or null. */
@@ -111,8 +113,7 @@ public final class AutoWater {
 
     /** Whether the auto plays the board here, its chest included ({@link PuzzleHooks#waterChest}). */
     static boolean playsBoard() {
-        return AutoPuzzlesConfig.getInstance().isAutoWaterEnabled() && WaterSolverConfig.getInstance().isEnabled()
-                && !stoppedThisRoom && GUARD.fresh();
+        return AutoPuzzlesConfig.getInstance().isAutoWaterEnabled() && !stoppedThisRoom && GUARD.fresh();
     }
 
     /** Logging only: the tick this room visit began. */
@@ -160,7 +161,7 @@ public final class AutoWater {
             LOGGER.info("[AutoPuzzles] Water: entered the room - counted={} next={} reposition={} tick={}{}",
                     WaterSolverFeature.getCountedClicks(), next == null ? "none" : AutoPuzzleUtil.fmt(next.pos()),
                     cfg.isEtherwarpReposition(), roomStartTick, !atChest ? "" : ", for the chest left "
-                            + (roomStartTick - chestDueTick + LAST_WAIT_TICKS) + " tick(s) ago");
+                            + (roomStartTick - chestDueTick + chestWait) + " tick(s) ago");
         }
         wasInRoom = true;
         if (com.killer560.hub.autoclear.ClearHooks.gapAway.getAsBoolean()) {
@@ -197,9 +198,8 @@ public final class AutoWater {
             waitFor("the Interactive Map is moving him (start-area walk or another)");
             return; // still walking to the start area (ours or someone else's) - the levers can wait
         }
-        if (!GUARD.solverOn(WaterSolverConfig.getInstance().isEnabled()) || stoppedThisRoom || !GUARD.fresh()) {
-            waitFor(!WaterSolverConfig.getInstance().isEnabled() ? "Water Board Solver is off"
-                    : stoppedThisRoom ? "stopped for this room" : "the solver's data predates this world");
+        if (stoppedThisRoom || !GUARD.fresh()) {
+            waitFor(stoppedThisRoom ? "stopped for this room" : "the solver's data predates this world");
             CAMERA.release(client.player);
             return;
         }
@@ -230,7 +230,8 @@ public final class AutoWater {
             }
             // Landed this tick: carry on below - the body turns to the next lever now, so the click can go next tick.
         }
-        if (AutoPuzzleUtil.settledFeet(player) != 59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
+        double feet = AutoPuzzleUtil.settledFeet(player) - (59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset());
+        if (feet < 0.0 || feet >= AutoPuzzleUtil.LANDING_HOVER) { // a carpet on the floor is 0.0625 high
             waitFor(String.format(java.util.Locale.US, "not on the lever floor (feet y %.2f, the floor is %d)",
                     player.getY(), 59 + com.killer560.hub.livemap.DungeonLayout.simYOffset()));
             return;
@@ -348,7 +349,9 @@ public final class AutoWater {
         } else {
             BlockPos chestSpot = PuzzleCoords.real(15, 58, 22, cr);
             chestLeft = chestSpot;
-            chestDueTick = nowTick() + LAST_WAIT_TICKS;
+            long finish = WaterSolverFeature.finishTick();
+            chestWait = finish < 0 ? LAST_WAIT_TICKS : (int) Math.clamp(finish - WaterSolverFeature.getTickCounter(), 0, MAX_LAST_WAIT_TICKS);
+            chestDueTick = nowTick() + chestWait;
             if (!WaterSolverFeature.planning() && com.killer560.hub.autoclear.ClearHooks.leaveForChest.test(() -> {
                 AutoReposition.releaseSneak(client);
                 CAMERA.release(player);
@@ -379,11 +382,20 @@ public final class AutoWater {
             return true;
         }
         Vec3 eye = AutoPuzzleUtil.settledEye(player); // the landing's own tick still has the crouched one
+        BlockPos follow = reposition ? soonAfter(next) : null;
+        if (follow != null && inReach(eye, next.pos()) && !inReach(eye, follow) && warpFits(next)) {
+            // The lever due right after this one leaves no time for a warp between: he goes now where both are in reach.
+            BlockPos spot = leverSpot(client, cr, next.pos(), z, follow, true);
+            if (spot != null && REPOSITION.start(client, spot, false, false, false)) {
+                LOGGER.info("[AutoPuzzles] Water: warping onto {} for levers {} and {}, due close together, tick={}", AutoPuzzleUtil.fmt(spot),
+                        AutoPuzzleUtil.fmt(next.pos()), AutoPuzzleUtil.fmt(follow), nowTick());
+                return true;
+            }
+        }
         if (reposition && !inReach(eye, next.pos())) {
             // Warp only when the lever is NOT already in reach, and onto a spot from which it is: the center line (15,58,z)
             // is 4.52-4.54 from the side levers, past the 4.5 limit. See leverSpot.
-            BlockPos follow = soonAfter(next);
-            BlockPos spot = leverSpot(client, cr, next.pos(), z, follow);
+            BlockPos spot = leverSpot(client, cr, next.pos(), z, follow, false);
             if (spot == null) {
                 waitFor("no standable spot on the lever floor has " + AutoPuzzleUtil.fmt(next.pos()) + " in reach");
                 return true;
@@ -417,22 +429,33 @@ public final class AutoWater {
         };
     }
 
+    /** Whether a warp to another spot is over before {@code next} is due: the water lever that starts the clock waits for him. */
+    private static boolean warpFits(WaterSolverFeature.NextClick next) {
+        long opened = WaterSolverFeature.getOpenedWaterTick();
+        return opened == -1 ? next.water() : opened + Math.round(next.time() * 20) - WaterSolverFeature.getTickCounter() >= WARP_TICKS;
+    }
+
+    /** Ticks from a lever click to one from another spot, 5 to 8 on Hypixel: what Auto Water Board's own clicks leave between two spots. */
+    private static final int WARP_TICKS = 8;
+
     /**
-     * The click after {@code next}, when it is due too soon for a warp in between: the wait from the click to the use, the
+     * The click of another lever after {@code next}, when it is due too soon for a warp in between: the wait from the click to the use, the
      * server's round trip and any stall, and a tick to turn onto the lever. A spot reaching both saves that warp. Null when there is time.
+     * Before the water nothing is due, and a spot reaching both levers always saves one.
      */
     private static BlockPos soonAfter(WaterSolverFeature.NextClick next) {
         java.util.List<WaterSolverFeature.NextClick> upcoming = WaterSolverFeature.upcomingClicks();
-        if (upcoming.size() < 2 || next.time() <= 0.0) {
+        int at = 1;
+        while (at < upcoming.size() && upcoming.get(at).pos().equals(next.pos())) {
+            at++; // the same lever again, from the same spot
+        }
+        if (at >= upcoming.size()) {
             return null;
         }
-        WaterSolverFeature.NextClick then = upcoming.get(1);
-        if (then.pos().equals(next.pos()) || then.time() <= 0.0) {
-            return null;
-        }
+        WaterSolverFeature.NextClick then = upcoming.get(at);
         int travel = REPOSITION.lastTravelTicks() >= 0 ? REPOSITION.lastTravelTicks() : 4;
         long budget = com.killer560.hub.util.ClickGap.CLICK_TO_WARP_TICKS + travel + com.killer560.hub.util.ServerLag.expectedDelayTicks() + 1;
-        double gapTicks = (then.time() - next.time()) * 20.0;
+        double gapTicks = (then.time() - upcoming.get(at - 1).time()) * 20.0;
         return gapTicks <= budget ? then.pos() : null;
     }
 
@@ -457,7 +480,7 @@ public final class AutoWater {
      * The spot {@code (15, 58, spotZ)} whose STANDING eye is within {@link #SPOT_REACH} of the lever's box and onto which
      * an etherwarp can aim; read off the world, so it is the same on Hypixel and in the sim.
      */
-    private static BlockPos leverSpot(Minecraft client, int[] cr, BlockPos lever, int spotZ, BlockPos follow) {
+    private static BlockPos leverSpot(Minecraft client, int[] cr, BlockPos lever, int spotZ, BlockPos follow, boolean both) {
         java.util.List<Object[]> found = new java.util.ArrayList<>();
         for (int rx = 11; rx <= 19; rx++) {
             for (int rz = spotZ - 3; rz <= spotZ + 3; rz++) {
@@ -474,6 +497,9 @@ public final class AutoWater {
                 // as well comes first, so both go from here.
                 double penalty = follow != null
                         && com.killer560.hub.util.BlockHits.boxDistanceSq(eye, follow) > SPOT_REACH * SPOT_REACH ? 100.0 : 0.0;
+                if (both && penalty > 0.0) {
+                    continue;
+                }
                 found.add(new Object[]{penalty + Math.abs(rx - 15) + Math.abs(rz - spotZ) * 1.01, floor});
             }
         }

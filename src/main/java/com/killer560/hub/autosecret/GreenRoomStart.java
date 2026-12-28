@@ -196,6 +196,11 @@ public final class GreenRoomStart {
         return DungeonsAutopilot.isArmed() || ArmedStart.pending() != null;
     }
 
+    /** Stays true until the tick the armed auto starts, so nothing held for it is let go in between. */
+    public static boolean armedInDungeon() {
+        return armed() && DungeonState.isInDungeon() && !DungeonModel.isInBoss();
+    }
+
     private static void tick(Minecraft client) {
         if (done && !walking && !warping) {
             return;
