@@ -8280,14 +8280,22 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] the refused Hyperion hop moved him after all, to {} - its own landing, not a correction", fmt(at));
             return;
         }
-        corrections++;
-        say(ModChat.bad("Server correction"), ModChat.dim(String.format(Locale.US,
-                " (moved %.1f blocks) - carrying on from here", before == null ? 0.0 : at.distanceTo(before))));
-        ModSounds.playCorrectionAlarm();
-        LOGGER.info("[AutoClear] server correction #{}: {} -> {} during {} - replanning", corrections,
-                before == null ? "?" : fmt(before), fmt(at), phase);
+        boolean own = (phase == Phase.WALK || phase == Phase.IDLE)
+                && com.killer560.hub.util.RightClick.ownTeleport(before == null ? at : before, at);
+        if (own) {
+            planCorrections = -1; // the plan in hand starts somewhere else now
+            LOGGER.info("[AutoClear] position packet {} -> {} during {}: the last right click's own teleport, not a correction"
+                    + " - replanning", before == null ? "?" : fmt(before), fmt(at), phase);
+        } else {
+            corrections++;
+            say(ModChat.bad("Server correction"), ModChat.dim(String.format(Locale.US,
+                    " (moved %.1f blocks) - carrying on from here", before == null ? 0.0 : at.distanceTo(before))));
+            ModSounds.playCorrectionAlarm();
+            LOGGER.info("[AutoClear] server correction #{}: {} -> {} during {} - replanning", corrections,
+                    before == null ? "?" : fmt(before), fmt(at), phase);
+        }
         releaseUse(client);
-        abandonWalk("server correction - planning again from where it put him");
+        abandonWalk((own ? "his right click moved him" : "server correction") + " - planning again from where it put him");
         phase = Phase.IDLE;
         planKey = Long.MIN_VALUE;
     }

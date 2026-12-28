@@ -87,11 +87,14 @@ final class SecretFetch {
         SAID.clear();
     }
 
-    /** The secrets of {@code room} still to get that its route leaves (all of them with no route) and not given up. */
+    /**
+     * The secrets of {@code room} still to get and not given up: those its route leaves, and once the route has run every
+     * one not taken (all of them with no route).
+     */
     static List<MissedSecrets.Secret> wanted(String room) {
         Route route = RouteStore.getInstance().forRoom(room);
         List<MissedSecrets.Secret> out = new ArrayList<>(MissedSecrets.left(room));
-        if (route != null) {
+        if (route != null && !com.killer560.hub.autoroutes.RouteRunMemory.routeCompletedThisRun(room)) {
             out.retainAll(MissedSecrets.leaves(route));
         }
         out.removeIf(s -> MISSES.getOrDefault(s.key(), 0) >= MAX_MISSES || STEPS.getOrDefault(s.key(), 0) >= MAX_STEPS);

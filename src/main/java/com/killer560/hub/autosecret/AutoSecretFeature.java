@@ -4850,8 +4850,10 @@ public final class AutoSecretFeature {
         if (counted == null || counted[0] >= counted[1]) {
             return null;
         }
-        List<RouteNode> missed = com.killer560.hub.autoroutes.RouteRunMemory.missedNodes(
-                RouteStore.getInstance().forRoom(r.name()));
+        Route route = RouteStore.getInstance().forRoom(r.name());
+        int gettable = com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route, counted[1],
+                counted[1] - counted[0]);
+        List<RouteNode> missed = com.killer560.hub.autoroutes.RouteRunMemory.missedNodes(route);
         if (missed.isEmpty()) {
             if (planSaid.add("goBackAll:" + r.name())) {
                 LOGGER.info("[AutoSecret] endgame: no going back to {} ({}/{}) - every node of its route ran and every"
@@ -4860,7 +4862,8 @@ public final class AutoSecretFeature {
             }
             return null;
         }
-        return new GoBack(counted[1] - counted[0], missed);
+        // A missed node is something the route has, whatever the room's coverage says.
+        return new GoBack(gettable > 0 ? gettable : counted[1] - counted[0], missed);
     }
 
     /**
@@ -4890,11 +4893,20 @@ public final class AutoSecretFeature {
         }
         Route route = RouteStore.getInstance().forRoom(n);
         boolean routed = route != null && route.startNode() != null;
-        if (!secreted.contains(n) && !r.isType("PUZZLE")
-                || r.unfound() <= com.killer560.hub.autoroutes.RouteRunMemory.givenUpCount(route)) {
-            return null;   // never run or tried (a fresh secret pick, or no way known), or short only of what it gave up on
+        int gettable = com.killer560.hub.autoroutes.SecretCoverage.reachable(n, route, r.secrets(), r.unfound());
+        List<RouteNode> nodes = routed ? com.killer560.hub.autoroutes.RouteRunMemory.missedNodes(route) : List.of();
+        if (gettable <= 0 && !nodes.isEmpty()) {
+            gettable = r.unfound();   // a missed node is something the route has, whatever the room's coverage says
         }
-        return new GoBack(r.unfound(), routed ? com.killer560.hub.autoroutes.RouteRunMemory.sweepNodes(route) : List.of());
+        if (!secreted.contains(n) && !r.isType("PUZZLE")
+                || gettable <= com.killer560.hub.autoroutes.RouteRunMemory.givenUpCount(route)) {
+            return null;   // never run or tried, or short only of what it gave up on or cannot reach
+        }
+        // Every node ran: with Pick Up Missed Secrets on what is left is gone to on its own, not by the whole route again.
+        if (routed && nodes.isEmpty() && !(pilot && SecretFetch.on() && SecretFetch.count(r) >= r.unfound())) {
+            nodes = com.killer560.hub.autoroutes.RouteRunMemory.sweepNodes(route);
+        }
+        return new GoBack(gettable, nodes);
     }
 
     /** Whether the sweep from 300 already went back to {@code room} once (see {@link #sweepBack}). */

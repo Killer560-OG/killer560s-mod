@@ -37,6 +37,7 @@ public abstract class HeldUsePickMixin {
             // Auto Clear holds the use key with the body turned and the camera held, by the same rule.
             hit = com.killer560.hub.autoclear.ClearHooks.heldUsePick.apply(self);
         }
+        com.killer560.hub.util.HandDigAim.bodyPick = hit;
         if (hit != null) {
             self.hitResult = hit;
             self.crosshairPickEntity = null;

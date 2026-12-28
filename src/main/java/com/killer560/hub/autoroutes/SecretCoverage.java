@@ -35,7 +35,14 @@ public final class SecretCoverage {
 
     /** The unfound secrets of {@code room} that {@code route} can still give: {@code unfound} less the ones it never reaches. */
     public static int reachable(String room, Route route, int total, int unfound) {
-        return route == null ? unfound : Math.min(unfound, covered(room, route, total));
+        if (route == null) {
+            return unfound;
+        }
+        int covered = covered(room, route, total);
+        // Those out of its reach and not taken this run are among the unfound.
+        long never = covered >= total ? 0 : MissedSecrets.of(room).stream()
+                .filter(s -> !MissedSecrets.gotThisRun(s) && !MissedSecrets.reached(route, s)).count();
+        return Math.max(0, Math.min(covered, unfound - (int) Math.min(never, total - covered)));
     }
 
     /** How many of the room's {@code total} secrets the route covers. */

@@ -50,9 +50,6 @@ public final class MissedSecrets {
     private static final double BAT_MATCH = 16.0;
     /** Ticks after a route's end until what is not taken counts as left (a click or a pickup still on its way). */
     private static final int SETTLE_TICKS = 40;
-    /** Secrets he leaves on purpose: never fetched (the far chest of Bridges). */
-    private static final Set<String> NEVER_FETCH = Set.of("Bridges|chest 41,52,21");
-
     private static final CostSamples STORE = new CostSamples(RecordCatalog.MISSED_SECRETS, 9, 1500);
     private static final Map<String, List<Secret>> BY_ROOM = new HashMap<>();
     /** Keys of the secrets got this run, and of those the ones no route took. */
@@ -102,9 +99,12 @@ public final class MissedSecrets {
         if (m != null) {
             return m[2] >= 1.0 ? Verdict.TAKES : m[2] <= 0.0 ? Verdict.NEVER : Verdict.SOMETIMES;
         }
-        return route == null ? Verdict.UNKNOWN
-                : SecretCoverage.reaches(route, s.kind().ordinal() < 2 ? 0 : s.kind() == Kind.ITEM ? 1 : 2, s.rel())
-                ? Verdict.TAKES : Verdict.NEVER;
+        return route == null ? Verdict.UNKNOWN : reached(route, s) ? Verdict.TAKES : Verdict.NEVER;
+    }
+
+    /** Whether a point of {@code route} is within reach of {@code s}. */
+    static boolean reached(Route route, Secret s) {
+        return SecretCoverage.reaches(route, s.kind().ordinal() < 2 ? 0 : s.kind() == Kind.ITEM ? 1 : 2, s.rel());
     }
 
     /** The secrets {@code route} is expected to leave in its room. */
@@ -136,7 +136,7 @@ public final class MissedSecrets {
     }
 
     public static boolean fetchable(Secret s) {
-        return s.kind() != Kind.BAT && !NEVER_FETCH.contains(s.key());
+        return s.kind() != Kind.BAT;
     }
 
     public static boolean gotThisRun(Secret s) {

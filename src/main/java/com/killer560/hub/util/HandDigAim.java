@@ -3,6 +3,8 @@ package com.killer560.hub.util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -24,7 +26,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>
  * A right click on a block ({@link #beforeUse}) is turned the same way (RotationPlace flagged clicks made while a hop, a
  * walk or a route held the body), but never waits for it. So is his right click or attack on an entity: the entity packet
- * is judged by the looks the movement packets report (GrimAC Hitboxes).
+ * is judged by the looks the movement packets report (GrimAC Hitboxes). A right click that casts ({@link #casts}) takes
+ * the body onto his exact view: Hypixel casts it along the use's look, and a Hyperion went where a walk looked.
  */
 public final class HandDigAim {
 
@@ -32,6 +35,10 @@ public final class HandDigAim {
     private static boolean turned, digTick;
     private static float prevYaw, prevPitch, setYaw, setPitch;
     private static int turns, waits, useTurns, entityTurns, usesAtStart;
+    /** The pick {@code HeldUsePickMixin} put along the body's look for a use the mod holds itself (null: his own crosshair's). */
+    public static HitResult bodyPick;
+    private static final java.util.Set<String> TELEPORTS = java.util.Set.of("HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE",
+            "ASPECT_OF_THE_END", "ASPECT_OF_THE_VOID");
 
     private HandDigAim() {
     }
@@ -64,7 +71,7 @@ public final class HandDigAim {
         LocalPlayer p = mc.player;
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.level == null || mc.missTime > 0) return true;
         if (mc.hitResult instanceof EntityHitResult) { // his attack: never waits
-            if (offBody(p) && !p.isHandsBusy()) turnForClick(mc, p, "attack");
+            if (offBody(p) && !p.isHandsBusy()) turnForClick(mc, p, false);
             return true;
         }
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return true;
@@ -96,22 +103,39 @@ public final class HandDigAim {
     }
 
     /**
-     * HEAD of his right click on a block or an entity: as {@link #beforeDig}, but the click always goes. When the body may
-     * not turn (a use_item already left this tick and carries its look, BadPacketsJ; an owner that does not yield; a held
-     * walk with no walk-keyed yaw on the target) it goes with the body's look, as it always did.
+     * HEAD of his right click: as {@link #beforeDig}, but the click always goes. When the body may not turn (a use_item
+     * already left this tick and carries its look, BadPacketsJ; an owner that does not yield; a held walk with no walk-keyed
+     * yaw on the target; for a cast also a send or an aura that needs this tick's look) it goes with the body's look.
      */
     public static void beforeUse(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.level == null || !offBody(p) || p.isHandsBusy()
                 || mc.gameMode == null || mc.gameMode.isDestroying()) return;
-        turnForClick(mc, p, "right click");
+        turnForClick(mc, p, true);
     }
 
-    /** The body onto the block or entity his held camera picked, when its own look misses it and it may turn. */
-    private static void turnForClick(Minecraft mc, LocalPlayer p, String what) {
-        java.util.function.BiPredicate<Vec3, Vec3> ray;
-        double reach;
+    /**
+     * Whether his right click casts the item in his hand along a look: in the air or on an entity, and with a teleport item
+     * on a plain block too. A block Hypixel or vanilla answers itself keeps the click.
+     */
+    private static boolean casts(Minecraft mc, LocalPlayer p) {
+        var held = p.getMainHandItem();
+        if (held.isEmpty() || mc.hitResult == bodyPick) return false;
+        String id = ItemNbt.skyblockId(held);
+        if ("DUNGEONBREAKER".equals(id)) return false; // casts nothing, and the digs beside his click need the look
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return true;
+        BlockState s = mc.level.getBlockState(hit.getBlockPos());
+        return id != null && TELEPORTS.contains(id) && !RightClick.unpaired() && !RightClick.takesClick(mc.level, hit.getBlockPos())
+                && !s.is(Blocks.COAL_BLOCK) && !s.is(com.killer560.hub.compat.McBlocks.RED_TERRACOTTA) && !s.is(Blocks.REDSTONE_BLOCK);
+    }
+
+    /** The body onto the block or entity his held camera picked, when its own look misses it and it may turn; onto his view for a cast. */
+    private static void turnForClick(Minecraft mc, LocalPlayer p, boolean use) {
+        java.util.function.BiPredicate<Vec3, Vec3> ray = null;
+        double reach = 0;
         String on;
+        float[] allowed = TurnFirst.yawConstraint();
+        boolean cast = use && allowed == null && !TurnFirst.anyTurnOut() && !BeforeMove.queued() && casts(mc, p);
         boolean entity = mc.hitResult instanceof EntityHitResult;
         if (mc.hitResult instanceof EntityHitResult eh) {
             AABB box = eh.getEntity().getBoundingBox();
@@ -122,21 +146,26 @@ public final class HandDigAim {
             ray = rayOn(mc, hit.getBlockPos());
             reach = p.blockInteractionRange();
             on = hit.getBlockPos().toShortString();
+        } else if (cast) {
+            on = "the air";
         } else {
             return;
         }
         Vec3 eye = p.getEyePosition();
-        if (ray.test(eye, eye.add(TurnFirst.look(p).scale(reach)))) return;
+        if (!cast && ray.test(eye, eye.add(TurnFirst.look(p).scale(reach)))) return;
         if (RightClick.itemUsesSent() != usesAtStart || TurnFirst.bodyOwnedAgainstHand()) return;
-        float[] allowed = TurnFirst.yawConstraint();
         float[] found = allowed == null ? null : TurnFirst.walkKeyedLook(allowed, eye, p.getViewXRot(1f), ray, reach, 720);
         if (allowed != null && found == null) return;
         digTick = true;
         turnBody(p, found);
         AutoHooks.bodyTurned.accept(p); // a short walk keeps its line under the turned body
+        if (cast && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            // Hypixel casts a block half along the look it heard before, the walk's: the use goes alone, as one in the air.
+            mc.hitResult = BlockHitResult.miss(hit.getLocation(), hit.getDirection(), hit.getBlockPos());
+        }
         int n = entity ? ++entityTurns : ++useTurns;
         if (n <= 20 || n % 100 == 0) {
-            LOGGER.info("[HandDigAim] his {} on {}: body turned to yaw {} pitch {} - #{}", what, on,
+            LOGGER.info("[HandDigAim] his {} on {}: body turned to yaw {} pitch {} - #{}", cast ? "cast" : use ? "right click" : "attack", on,
                     String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch), n);
         }
     }

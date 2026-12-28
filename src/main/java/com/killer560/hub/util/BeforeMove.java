@@ -52,6 +52,7 @@ public final class BeforeMove {
      * skips sendPosition) goes out now, in the order it was written, never left for a later tick. True when it flushed.
      */
     public static boolean flushIfOwed(Minecraft client) {
+        releaseHisUse(); // another mixin canceled his right click behind its HEAD: the RETURN never came
         if (!flushOwed || holdFlush) return false;
         if (client.player == null) {
             flushOwed = false;
@@ -67,6 +68,9 @@ public final class BeforeMove {
 
     /** Queues {@code send} for the head of this tick's {@code sendPosition}. */
     public static void queue(Runnable send) { QUEUE.add(send); }
+
+    /** Whether a send waits for this tick's movement packet, whose look it may rely on. */
+    static boolean queued() { return !QUEUE.isEmpty(); }
 
     /**
      * From {@code Ap3RotationSendMixin} at the head of {@code sendPosition}. The queued packets are WRITTEN, not flushed
