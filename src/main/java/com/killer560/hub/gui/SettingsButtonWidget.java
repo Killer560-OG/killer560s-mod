@@ -454,8 +454,9 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             return;
         }
         parts();
-        // partsFor is the message's text; a §a / §7 label stays readable on a light theme
-        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(partsFor) : partsFor, w - 8);
+        String text = themeGold(partsFor); // partsFor is the message's text
+        // a §a / §7 label stays readable on a light theme
+        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(text) : text, w - 8);
         graphics.text(font, label, x0 + (w - font.width(label)) / 2, y0 + (h - 8) / 2, color, MenuStyle.TEXT_SHADOW);
     }
 
@@ -679,11 +680,17 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
                 sw.submit();
                 return;
             }
-            String v = MenuStyle.ellipsize(p.value(), c[2] - 8);
+            boolean gold = p.value().startsWith("§6") && ThemeAccent.themed() != null;
+            String v = MenuStyle.ellipsize(gold ? p.value().substring(2) : p.value(), c[2] - 8);
             int plainW = font.width(v);
             graphics.text(font, MenuStyle.LIGHT ? MenuStyle.lightReadable(v) : v, c[0] + (c[2] - plainW) / 2, vy,
-                    faded(MenuStyle.TXT_SOFT), MenuStyle.TEXT_SHADOW);
+                    faded(gold ? MenuStyle.OR : MenuStyle.TXT_SOFT), MenuStyle.TEXT_SHADOW);
         }
+    }
+
+    /** "§6" is amber's accent written into a label: under another theme it gives way to the color the text is drawn in. */
+    private static String themeGold(String s) {
+        return ThemeAccent.themed() == null ? s : s.replace("§6", "§r");
     }
 
     /** The RGB of a {@code ColorSwatch} label's "■", or null when this is not a color setting. */
