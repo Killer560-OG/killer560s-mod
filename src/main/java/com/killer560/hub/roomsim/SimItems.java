@@ -341,9 +341,10 @@ public final class SimItems {
                 // A co-op guest shoots from itself with its own fire rate (null: the host).
                 java.util.UUID guest = SimCoop.isHost(sp) ? null : sp.getUUID();
                 int base = SimTerminator.baseArrows(skyblockId);
+                int piercing = com.killer560.hub.util.ItemNbt.enchant(sp.getMainHandItem(), "piercing"); // he may swap before the arrow is made
                 SimAbilities.onClient(() -> {
                     if (SimTerminator.readyToFire(guest)) {
-                        SimAim.with(aim, () -> SimTerminator.shootBow(Minecraft.getInstance(), guest, base));
+                        SimAim.with(aim, () -> SimTerminator.shootBow(Minecraft.getInstance(), guest, base, piercing));
                     }
                 });
                 yield true;

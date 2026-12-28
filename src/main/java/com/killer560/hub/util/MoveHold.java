@@ -19,7 +19,12 @@ public final class MoveHold {
     }
 
     public static void hold() {
-        lease = LEASE;
+        hold(LEASE);
+    }
+
+    /** As {@link #hold()} for that many movement ticks, never cutting a longer hold short. */
+    public static void hold(int ticks) {
+        lease = Math.max(lease, ticks);
     }
 
     private static int keysUp;

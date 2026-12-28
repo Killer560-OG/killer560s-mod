@@ -169,6 +169,8 @@ final class Autopilot {
         laterRooms = List.of();
         laterTravel = Map.of();
         laterSites = Map.of();
+        laterKeys = Map.of();
+        underWay = List.of();
         fallingTo.clear();
         openedFor = null;
         current = null;
@@ -674,6 +676,7 @@ final class Autopilot {
                 : AutopilotPlanner.chooseFastest(party, cands, AutopilotPlanner.endingIn(tourTravel(), skipLast),
                         Math.max(secretNeed, cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
+        underWay = c == null ? List.of() : c.tour().stream().map(AutopilotPlanner.Candidate::room).distinct().toList();
         if (cryptOn && !ordered) {
             sayCrypt(c, s, pointsShort, cryptKnown, cryptWait);
         }
@@ -1373,6 +1376,21 @@ final class Autopilot {
         return path;
     }
 
+    /** The room that still holds the key to the last shut door on {@code path} which the {@code keys} at hand do not open; -1: none known. */
+    private static int keyRoom(DungeonLayout layout, List<DungeonMapPathfinder.RoomStep> path,
+                               List<com.killer560.hub.autoclear.KeyRooms.Guard> guards, int keys) {
+        int out = -1;
+        for (DungeonMapPathfinder.RoomStep step : path) {
+            if (step.door() < 0 || !layout.isLocked(step.door()) || keys-- > 0) {
+                continue;
+            }
+            for (com.killer560.hub.autoclear.KeyRooms.Guard g : guards) {
+                out = g.door() == step.door() ? g.room() : out;
+            }
+        }
+        return out;
+    }
+
     /** Rooms of this decision behind a wither door that is already falling and no other shut door: room key to door cell. */
     private static final Map<String, Integer> fallingTo = new java.util.HashMap<>();
 
@@ -1647,7 +1665,7 @@ final class Autopilot {
         double eta = AutopilotPlanner.estimateSeconds(c, tourTravel());
         for (AutopilotPlanner.Candidate k : laterWork) {
             // A room behind a door that the Solo tour already holds is in its estimate (ap-roompick-1130); the doors are added below.
-            double door = laterTravel.containsKey(k.room()) ? FRONTIER_DOOR_SECONDS : 0.0;
+            double door = laterTravel.containsKey(k.room()) ? doorSeconds() : 0.0;
             eta += k.gain() > 0 && !c.tour().contains(k) ? Math.max(0.0, k.seconds() - door) : 0.0;
         }
         if (!laterRooms.isEmpty() && Minecraft.getInstance().player != null) {
@@ -1870,6 +1888,10 @@ final class Autopilot {
         List<AutopilotPlanner.Candidate> later = new ArrayList<>();
         Map<String, Double> pastTravel = new java.util.HashMap<>();
         Map<String, RoomTour.Site> pastSites = new java.util.HashMap<>();
+        Map<String, String> pastKeys = new java.util.HashMap<>();
+        List<com.killer560.hub.autoclear.KeyRooms.Guard> guards = com.killer560.hub.autoclear.KeyRooms.guards(layout);
+        int keysNow = Math.max(DungeonKeys.witherKeys(), WitherDoorOpener.haveKey(Minecraft.getInstance().player) ? 1 : 0)
+                + (reachableKey(layout, false) != null ? 1 : 0);
         for (RoomStatus.Room r : rooms) {
             Integer steps = dist.get(r.room());
             List<AutopilotPlanner.Candidate> into = out;
@@ -1888,8 +1910,13 @@ final class Autopilot {
                     doorSeconds = doorFallLeft(falling) / 20.0;
                 } else {
                     into = later;
-                    // The door in it, as tourTravel has it: without it the planner took the door off the room's work.
-                    doorSeconds = FRONTIER_DOOR_SECONDS;
+                    doorSeconds = doorSeconds();
+                    int keyRoom = keyRoom(layout, path, guards, keysNow);
+                    for (RoomStatus.Room k : rooms) {
+                        if (k.room() == keyRoom && keyRoom != r.room()) {
+                            pastKeys.put(keyOf(r), keyOf(k));
+                        }
+                    }
                 }
             }
             Double real = into == out ? realTravel.get(keyOf(r)) : null;
@@ -1906,7 +1933,7 @@ final class Autopilot {
             } else if (!party) {
                 pastTravel.put(key, trip);
             }
-            if (doorSeconds > 0 && !party) {
+            if ((into == later || doorSeconds > 0) && !party) {
                 RoomTour.Site site = "Unknown".equals(r.name()) ? null : tileSite(r);
                 if (site != null) {
                     pastSites.put(key, site);
@@ -2077,6 +2104,7 @@ final class Autopilot {
         laterWork = later;
         laterTravel = pastTravel;
         laterSites = pastSites;
+        laterKeys = pastKeys;
         List<Integer> pastDoors = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (!dist.containsKey(r.room()) && later.stream().anyMatch(k -> k.room().equals(keyOf(r)))) {
@@ -2098,8 +2126,18 @@ final class Autopilot {
     /** Solo: the trip to each room behind a shut wither door (seconds, straight line) and its tile site, by key. */
     private static Map<String, Double> laterTravel = Map.of();
     private static Map<String, RoomTour.Site> laterSites = Map.of();
-    /** A shut wither door on the way: its own stop, the click and the server's answer (AutoClearFeature.openDoor). */
-    private static final double FRONTIER_DOOR_SECONDS = 1.5;
+    /**
+     * What a trip through a shut wither door pays for the door. Nothing in the wide order: a door is opened once in any order, and
+     * priced on a trip, each way back through it paid it again.
+     */
+    private static double doorSeconds() {
+        return AutopilotPlanner.wideOrder() ? 0.0 : 1.5;
+    }
+
+    /** Solo: the uncleared room that drops the key to each of those rooms, by key; a room a key at hand opens has none. */
+    private static Map<String, String> laterKeys = Map.of();
+    /** The rooms in the order the last decision planned, before any pick that went ahead of the plan. */
+    private static List<String> underWay = List.of();
 
     /**
      * The trip from here to each candidate room as the Interactive Map's planner searched it ({@link RoomTour}), in
@@ -2168,12 +2206,24 @@ final class Autopilot {
         List<RoomTour.Site> sites = siteList;
         Map<String, Double> past = laterTravel;
         Map<String, RoomTour.Site> pastSites = laterSites;
+        Map<String, String> pastKeys = laterKeys;
+        List<String> planned = underWay;
         AutopilotPlanner.Mana mana = mana();
         AutopilotPlanner.Charges charges = charges();
         return new AutopilotPlanner.ManaTravel() {
             @Override
             public AutopilotPlanner.Charges charges() {
                 return charges;
+            }
+
+            @Override
+            public List<String> underWay() {
+                return planned;
+            }
+
+            @Override
+            public String keyRoom(String room) {
+                return pastKeys.get(room);
             }
 
             @Override
@@ -2188,7 +2238,7 @@ final class Autopilot {
 
             private double trip(String key) {
                 Double t = travelByKey.get(key);
-                return t != null ? t : past.containsKey(key) ? past.get(key) + FRONTIER_DOOR_SECONDS : 0.0;
+                return t != null ? t : past.containsKey(key) ? past.get(key) + doorSeconds() : 0.0;
             }
 
             @Override
@@ -2204,8 +2254,7 @@ final class Autopilot {
                 if (b.equals(lastHere)) {
                     return travelByKey.getOrDefault(a, past.getOrDefault(a, 1.0));
                 }
-                // A room behind a shut wither door costs the door's stop and click once, on the way in (ap-roompick-1130).
-                double door = past.containsKey(b) && !past.containsKey(a) ? FRONTIER_DOOR_SECONDS : 0.0;
+                double door = past.containsKey(b) && !past.containsKey(a) ? doorSeconds() : 0.0;
                 RoomTour.Site from = i != null ? sites.get(i) : pastSites.get(a);
                 RoomTour.Site to = j != null ? sites.get(j) : pastSites.get(b);
                 if (from != null && to != null && lastLayout != null) {

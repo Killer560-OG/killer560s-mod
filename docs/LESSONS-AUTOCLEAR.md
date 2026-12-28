@@ -1452,3 +1452,27 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
   in that clear. Replayed with real prices that choice is 65 to 70 s of work left instead of 77 to 85.
 - `RunPlan.tripMana` turns seconds back into warps, so it is only right while a warp costs time: with a real burst it still reads low.
 - The tell in a recording: `ac mana plan` lines with the same `trip=` for every room, and `went one warp a tick` in his log.
+
+## A room behind a wither door comes after the room with its key (ac-roomorder2-1227)
+- The plan knew a room was behind a shut door but not that the door opens only once `KeyRooms.guards`' room for it is cleared, so it planned
+  such rooms first, could not go, took the first one open to him and was planned anew: 106 of 2,176 plans in his runs of 12-23 to 12-26
+  started with one. Now that stop waits on its key room's (`ManaTravel.keyRoom`), a chain of doors one after the other.
+- One nearest-neighbour start left the search in orders no single change betters; it starts from four stops with the same tries. The order under
+  way (`ManaTravel.underWay`) stays unless another saves 0.5 s: 2.5 changes of mind a floor became 0.6.
+- Model, 74 recorded floors x 12 shuffles: 54.84 to 54.25 s, 547 faster, 117 slower; 20 floors recorded later: 64.16 to 63.19. Floors as recorded
+  gain 0.2 to 0.3 s. Slower floors stay about 200 with perfect estimates too, so estimates are not what makes them slower.
+- A shut wither door was priced on every trip through it (1.5 s), so an order that came back out paid it again and rooms by the door were
+  finished first at any detour. A door is opened once in any order: no trip holds it now (dropped from the trips from here too; from between
+  rooms alone it was 0.5 s WORSE). Same 74 floors: 54.25 to 54.08 s, the 20 later ones 62.76 to 62.29.
+- The Quiz was one 25 s block of work, so the rooms by it were done first and its waits (11, 7 and 7 s) had nothing left: its steps are
+  stops of the plan now, as Tic Tac Toe's are. Recorded floors: 0.30 to 0.99 s sooner on average.
+- The plain order (no key rooms, no Quiz waits) stands unless the new one saves 0.3 s by the plan's own prices: it stands in three of four
+  decisions, and recorded floors that end later than by the old planner went from 12 to 6 of 94 (one by over a second).
+- All of it, against the planner of 12-26: 54.84 to 54.05 s and 63.67 to 62.24 s, no floor slower on average beyond noise. Single shuffles are,
+  104 of 888, 18 by over 1 s: the old planner against ITSELF with trip prices off by 2% gives 227 and 56, so that is what replanning costs.
+- The 0.3 s was picked on the floors it was judged on; picked on half of them and judged on the other half (200 splits), the gain is the same
+  0.94 s: any margin from 0 to 1 s does about as well.
+- Pick Up Missed Secrets on: the old order runs (`AutopilotPlanner.wideOrder`). There the new one is sooner on average (1.0 s over 94 floors,
+  40 draws of what the routes leave), but 11.9% of runs lose over a second, against 8.6% for the old planner with prices off by 2%. It is not
+  go-backs dropped near at hand: coming back for those costs 0.05 s a run. Most of the worst floors part at the first pick.
+- Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.

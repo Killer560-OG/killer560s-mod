@@ -119,6 +119,16 @@ public final class AutopilotPlanner {
         default Charges charges() {
             return null;
         }
+
+        /** The rooms in the order of the plan under way (null: none): kept unless another order is really better. */
+        default List<String> underWay() {
+            return null;
+        }
+
+        /** The room whose clear drops the key that {@code room} is still behind, or null: nothing past that door comes before it. */
+        default String keyRoom(String room) {
+            return null;
+        }
     }
 
     private static Mana mana(Travel travel) {
@@ -782,6 +792,16 @@ public final class AutopilotPlanner {
             public Charges charges() {
                 return AutopilotPlanner.charges(travel);
             }
+
+            @Override
+            public List<String> underWay() {
+                return travel instanceof ManaTravel t ? t.underWay() : null;
+            }
+
+            @Override
+            public String keyRoom(String room) {
+                return travel instanceof ManaTravel t ? t.keyRoom(room) : null;
+            }
         };
     }
 
@@ -1029,7 +1049,7 @@ public final class AutopilotPlanner {
             }
         }
         int[] order = mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
-                : soonest(keys, rooms, fromHere, between, travel);
+                : soonest(keys, rooms, fromHere, between, (ManaTravel) travel);
         if (mana(travel) == null && AutoSecretConfig.getInstance().leavesTicTacToe()) {
             order = tttGapOrder(order, keys, fromHere, between, rooms);
         }
@@ -1073,19 +1093,88 @@ public final class AutopilotPlanner {
         return new Visits(tour, n, TourPlanner.travel(order, fromHere, between), Math.max(0, work - saved), note.toString());
     }
 
-    /** The order {@link RunPlan} ends soonest with; Tic Tac Toe with its waits when it may be left early, so rooms are left near it to fill them. */
-    private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between, Travel travel) {
-        List<Candidate> ttt = AutoSecretConfig.getInstance().leavesTicTacToe() ? rooms.get(TTT) : null;
-        boolean board = ttt != null && ttt.stream().anyMatch(c -> c.kind() == Kind.PUZZLE);
-        List<RunPlan.Stop> stops = !board ? stops(keys, rooms, fromHere, travel, null, new double[0], 0)
-                : stops(keys, rooms, fromHere, travel, TTT, TTT_WAITS, ttt.stream().mapToDouble(Candidate::gain).sum());
-        RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
-        return java.util.Arrays.stream(plan.best()).map(i -> stops.get(i).site()).distinct().toArray();
+    /**
+     * Whether the order knows of key rooms and the Quiz's waits and is searched widely. Not with Pick Up Missed Secrets: what a route
+     * leaves is not known when the rooms are ordered, and simulated runs lost over a second more often than by chance.
+     */
+    static boolean wideOrder() {
+        return !AutoSecretConfig.getInstance().isMissedSecrets();
     }
 
-    /** One stop for each room's whole work, and the steps of {@code board}, each {@code waits} seconds after the one before (the first from now). */
+    /** The order {@link RunPlan} ends soonest with; Tic Tac Toe and the Quiz with their waits when they may be left early, so rooms are left near them to fill those. */
+    private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between,
+                                 ManaTravel travel) {
+        boolean wide = wideOrder();
+        Map<String, double[]> boards = new java.util.LinkedHashMap<>();
+        if (AutoSecretConfig.getInstance().leavesTicTacToe()) {
+            boards.put(TTT, TTT_WAITS);
+        }
+        if (wide && AutoSecretConfig.getInstance().leavesQuiz()) {
+            boards.put(QUIZ, QUIZ_WAITS);
+        }
+        boards.keySet().removeIf(b -> rooms.getOrDefault(b, List.of()).stream().noneMatch(c -> c.kind() == Kind.PUZZLE));
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, null, wide);
+        RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
+        int[] order = plan.best(wide ? underWay(plan, stops, keys, travel.underWay()) : null, wide);
+        if (!wide) {
+            return java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray();
+        }
+        boards.remove(QUIZ);
+        List<RunPlan.Stop> plain = stops(keys, rooms, fromHere, travel, boards, null, false);
+        int[] near = underWay(plan, stops, keys, java.util.Arrays.stream(new RunPlan(plain, fromHere, between, mana(travel), charges(travel))
+                .plain()).mapToObj(i -> keys.get(plain.get(i).site())).distinct().toList());
+        if (near != null && plan.cost(near) <= plan.cost(order) + SURE) {
+            order = near;
+        }
+        return java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray();
+    }
+
+    /**
+     * Seconds the order that knows of key rooms and the Quiz's waits has to save on the plain one to be taken: with it, half as many of
+     * his recorded floors ended later than by the plain order alone.
+     */
+    private static final double SURE = 0.3;
+
+    /** {@code rooms}, the plan under way, as an order of today's stops, a stop new to it where it costs least; null when most are new or it cannot be gone. */
+    private static int[] underWay(RunPlan plan, List<RunPlan.Stop> stops, List<String> keys, List<String> rooms) {
+        List<Integer> order = new ArrayList<>();
+        List<Integer> added = new ArrayList<>();
+        List<Integer> steps = new ArrayList<>();   // a board's later ones: where they cost least, not all at its first visit
+        for (int i = 0; i < stops.size(); i++) {
+            RunPlan.Stop s = stops.get(i);
+            (s.after() >= 0 && stops.get(s.after()).site() == s.site() ? steps
+                    : rooms != null && rooms.contains(keys.get(s.site())) ? order : added).add(i);
+        }
+        if (order.size() <= added.size()) {
+            return null;
+        }
+        order.sort(Comparator.comparingInt(i -> rooms.indexOf(keys.get(stops.get(i).site()))));
+        added.addAll(steps);
+        for (int stop : added) {
+            List<Integer> best = null;
+            double least = 0;
+            for (int at = 0; at <= order.size(); at++) {
+                List<Integer> with = new ArrayList<>(order);
+                with.add(at, stop);
+                double cost = plan.cost(with.stream().mapToInt(Integer::intValue).toArray());
+                if (best == null || cost < least) {
+                    best = with;
+                    least = cost;
+                }
+            }
+            order = best;
+        }
+        int[] out = order.stream().mapToInt(Integer::intValue).toArray();
+        return plan.run(out) == null ? null : out;
+    }
+
+    /**
+     * One stop for each room's whole work, but for one of {@code boards} its steps, each its seconds after the one before (the first from
+     * now): together they give {@code points}, null for what its room's work gives. {@code keyRooms}: a room behind a shut door comes after
+     * the room with its key.
+     */
     private static List<RunPlan.Stop> stops(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, Travel travel,
-                                            String board, double[] waits, double points) {
+                                            Map<String, double[]> boards, Double points, boolean keyRooms) {
         List<RunPlan.Stop> stops = new ArrayList<>();
         Mana mana = mana(travel);
         Charges charges = charges(travel);
@@ -1094,7 +1183,8 @@ public final class AutopilotPlanner {
             double use = 0;
             double gain = 0;
             List<Dig> digs = new ArrayList<>();
-            for (Candidate c : keys.get(i).equals(board) ? List.<Candidate>of() : rooms.get(keys.get(i))) {
+            double[] waits = boards.getOrDefault(keys.get(i), new double[0]);
+            for (Candidate c : rooms.getOrDefault(keys.get(i), List.of())) {
                 double s = Math.max(0, c.seconds() - fromHere[i]);
                 if (charges != null && c.kind() == Kind.SECRET) {
                     for (Dig d : charges.digs().getOrDefault(c.room(), List.of())) {
@@ -1105,13 +1195,28 @@ public final class AutopilotPlanner {
                 use += workMana(c, s, mana);
                 gain += Math.max(0, c.gain());
             }
-            if (!keys.get(i).equals(board)) {
+            if (waits.length == 0) {
                 stops.add(new RunPlan.Stop(i, seconds, use, digs, gain, -1, 0));
             }
+            for (int k = 0; k < waits.length; k++) {
+                stops.add(new RunPlan.Stop(i, BOARD_SECONDS, 0, List.of(), (points == null ? gain : points) / waits.length,
+                        k == 0 ? -1 : stops.size() - 1, waits[k]));
+            }
         }
-        for (int k = 0; k < waits.length; k++) {
-            stops.add(new RunPlan.Stop(keys.indexOf(board), BOARD_SECONDS, 0, List.of(), points / waits.length,
-                    k == 0 ? -1 : stops.size() - 1, waits[k]));
+        for (int i = 0; keyRooms && travel instanceof ManaTravel t && i < stops.size(); i++) {
+            RunPlan.Stop s = stops.get(i);
+            String key = t.keyRoom(keys.get(s.site()));
+            int first = -1;
+            for (int j = 0; key != null && s.after() < 0 && j < stops.size(); j++) {
+                first = keys.get(stops.get(j).site()).equals(key) ? j : first;
+            }
+            int back = first;   // two rooms that each wait for the other would leave no order at all
+            while (back >= 0 && back != i) {
+                back = stops.get(back).after();
+            }
+            if (first >= 0 && back < 0) {
+                stops.set(i, new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, s.gap()));
+            }
         }
         return stops;
     }
@@ -1124,6 +1229,11 @@ public final class AutopilotPlanner {
     /** Seconds until each of his squares on a new board: the first at once, the others after the computer's reply. */
     private static final double[] TTT_WAITS = {0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0, AutoSecretFeature.TTT_REPLY_TICKS / 20.0,
             AutoSecretFeature.TTT_REPLY_TICKS / 20.0};
+    private static final String QUIZ = "Quiz";
+    private static final double NEXT_QUESTION = (com.killer560.hub.puzzlesolvers.QuizState.NEXT_LINE_TICKS
+            + com.killer560.hub.puzzlesolvers.QuizState.LATER_LOCK_TICKS) / 20.0;
+    /** Seconds until Oruo's start and each of his questions. */
+    private static final double[] QUIZ_WAITS = {0, com.killer560.hub.puzzlesolvers.QuizState.FIRST_LOCK_TICKS / 20.0, NEXT_QUESTION, NEXT_QUESTION};
     /** Seconds one step at a puzzle's board takes him (a square, an answer). */
     private static final double BOARD_SECONDS = 0.45;
 
@@ -1146,12 +1256,12 @@ public final class AutopilotPlanner {
         double[] fromHere = keys.stream().mapToDouble(k -> Math.max(0, travel.fromHere(k))).toArray();
         double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> a.equals(b) ? 0
                 : Math.max(0, travel.between(a, b))).toArray()).toArray(double[][]::new);
-        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, board, waits, points);
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, Map.of(board, waits), points, wideOrder());
         int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
         stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
                 : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0));
         RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
-        int[] order = plan.best();
+        int[] order = plan.best(null, wideOrder());
         List<String> names = new ArrayList<>();
         List<Candidate> planned = new ArrayList<>();
         Candidate pick = null;

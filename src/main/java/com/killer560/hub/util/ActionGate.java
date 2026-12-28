@@ -417,6 +417,9 @@ public final class ActionGate {
     private static final String[] LAST_LOG_REASON = new String[COUNT];
 
     private static WeakReference<Screen> prevScreen = new WeakReference<>(null);
+    /** The open container as of this tick's start and the tick it changed in. */
+    private static WeakReference<AbstractContainerMenu> prevMenu = new WeakReference<>(null);
+    private static long menuTick = Long.MIN_VALUE;
     private static WeakReference<ClientLevel> prevLevel = new WeakReference<>(null);
     private static Vec3 prevPos = null;
 
@@ -577,6 +580,10 @@ public final class ActionGate {
             prevPos = null;
             settle(1);
             return;
+        }
+        if (player.containerMenu != prevMenu.get()) {
+            prevMenu = new WeakReference<>(player.containerMenu);
+            menuTick = tick;
         }
         Vec3 pos = player.position();
         if (prevPos != null && pos.distanceToSqr(prevPos) > TELEPORT_DIST_SQ) {
@@ -822,6 +829,13 @@ public final class ActionGate {
         long now = System.nanoTime();
         if (now - lastActionNanos < spacingNanos) return deny(actor, "min spacing");
         if (armed && shouldYield(actor)) return deny(actor, "yielding one tick to a higher-priority action");
+        // GrimAC MultiActionsC drops a menu click sent while the server holds his movement, except in the tick the menu opened.
+        // No screen shows, so AP3 walks on under it: one tick of blank input, asked for only once the click is otherwise ready.
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && headlessMenu != null && headlessMenu != client.player.inventoryMenu
+                && tick != menuTick && !AutoHooks.serverStill.getAsBoolean()) {
+            MoveHold.hold(1);
+            return deny(actor, "the server still has his movement input");
+        }
         undoClaimedTick = claimedTick;
         undoClaimant = claimant;
         undoLastClaimTick = lastClaimTick;

@@ -31,8 +31,14 @@ public final class SimBlazePuzzle {
     /** Distinct HP values, arbitrary but ordered so the required kill sequence reads as a plain countdown. */
     private static final float[] HEALTHS = {10f, 9f, 8f, 7f, 6f, 5f, 4f, 3f, 2f, 1f};
 
-    /** The blazes stand in a vertical chain; spacings are tried in order and the first that fits the room wins, see {@link #bindAt}. */
-    private static final int[] SPACINGS = {3, 2};
+    /**
+     * Hypixel's chain, read off the labels: in capture y they stand at 29, 33 .. 65 in Lower Blaze and 79, 83 .. 115 in
+     * Higher Blaze, two blocks out from the middle column, a quarter turn further round at each step up.
+     */
+    private static final int LOWER_LABEL_Y = 29, HIGHER_LABEL_Y = 79, ROOM_SPACING = 4;
+    private static final int[][] TURN = {{15, 13}, {13, 15}, {15, 17}, {17, 15}};
+    /** A label's height over its blaze's feet. */
+    private static final double LABEL_ABOVE = 2.0;
 
     /** The four sides of the middle bar, two blocks out from it. */
     private static final BlockPos[] SIDES = {
@@ -84,11 +90,15 @@ public final class SimBlazePuzzle {
         return h;
     }
 
-    /** How tall the chain is for a spacing, in blocks of clearance needed above the origin. */
-    private static int chainHeight(int spacing) { return (HEALTHS.length - 1) * spacing + 2; }
+    /** The bound room's ten spots, lowest first; null for a standalone arena. */
+    private static volatile BlockPos[] roomSpots = null;
 
-    /** The spacing the current arena was built with. */
-    private static volatile int spacing = SPACINGS[0];
+    /** The bound room's spots, HP shuffled against height. */
+    private static BlockPos[] roomLayout() {
+        List<BlockPos> spots = new ArrayList<>(List.of(roomSpots));
+        java.util.Collections.shuffle(spots, RNG);
+        return spots.toArray(new BlockPos[0]);
+    }
 
     /**
      * The name the solver reads: {@code BlazeSolverFeature} matches it against the entity name and orders by max HP.
@@ -111,7 +121,7 @@ public final class SimBlazePuzzle {
     private static void attachLabel(ServerLevel level, Entity blaze, float health) {
         net.minecraft.world.entity.decoration.ArmorStand tag =
                 new net.minecraft.world.entity.decoration.ArmorStand(level,
-                        blaze.getX(), blaze.getY() + blaze.getBbHeight() + 0.1, blaze.getZ());
+                        blaze.getX(), blaze.getY() + LABEL_ABOVE, blaze.getZ());
         tag.setInvisible(true);
         tag.setNoGravity(true);
         tag.setNoBasePlate(true);
@@ -266,7 +276,8 @@ public final class SimBlazePuzzle {
         final boolean higher = lowestFirst;
         server.execute(() -> {
             ServerLevel level = server.overworld();
-            final BlockPos[] placed = layoutAround(level, origin, headroomAbove(level, origin, 60));
+            final BlockPos[] placed = boundOrigin != null ? roomLayout()
+                    : layoutAround(level, origin, headroomAbove(level, origin, 60));
             UUID[] byPlacement = new UUID[HEALTHS.length];
             for (int i = 0; i < HEALTHS.length; i++) {
                 BlockPos pos = placed[i];
@@ -276,7 +287,8 @@ public final class SimBlazePuzzle {
                 blaze.setPersistenceRequired();
                 blaze.setNoAi(true);
                 // No name on the blaze itself: the label stand carries it (see attachLabel).
-                blaze.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+                double half = boundOrigin != null ? 0.0 : 0.5; // Hypixel's stand on the block corner
+                blaze.setPos(pos.getX() + half, pos.getY(), pos.getZ() + half);
                 if (!level.addFreshEntity(blaze)) {
                     // Logged so an empty arena is not mistaken for one never built.
                     com.killer560.hub.util.ModLog.get("killer560smod-roomsim")
@@ -302,7 +314,7 @@ public final class SimBlazePuzzle {
 
     /**
      * Arms this puzzle inside a real captured Higher or Lower Blaze room. Blazes are entities and not in a capture, so
-     * they are placed in an air pocket found in the room's center column; the kill order follows the room.
+     * they are placed at Hypixel's own spots ({@link #roomLayout}); the kill order follows the room.
      * Server thread only; called from {@code SimBuilder}'s post-build block.
      *
      * @param higher true for Higher Blaze (lowest HP dies first), false for Lower Blaze (highest first)
@@ -311,51 +323,15 @@ public final class SimBlazePuzzle {
     public static boolean bindAt(net.minecraft.server.level.ServerLevel level,
                                  com.killer560.hub.roomsim.SimRoomPuzzles.Placement p, boolean higher) {
         com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor = p.anchor();
-        // Anchored on the floor: find the standing floor first, then fit the chain into the air above it
-        // (the widest spacing that fits wins, and spacing 1 always does).
-        BlockPos found = null;
-        int chosenSpacing = 1;
-        // Start from the room's own band (RoomLibrary.Room.minY/maxY), from the bottom in both rooms: both are the
-        // same shaft, floor at the bottom and ceiling at the top.
-        int from = p.room().minY;
-        int step = 1;
-        int span = p.room().maxY - p.room().minY + 1;
-        BlockPos floorTop = null;
-        for (int i = 0; i < span && floorTop == null; i++) {
-            int y = from + i * step;
-            BlockPos here = anchor.world(15, y, 16);
-            // The first air with something solid under it: that is where a player stands.
-            if (level.getBlockState(here).isAir() && !level.getBlockState(here.below()).isAir()) {
-                floorTop = here;
-            }
+        int feetY = (higher ? HIGHER_LABEL_Y : LOWER_LABEL_Y) - (int) LABEL_ABOVE;
+        BlockPos found = anchor.world(15, feetY, 15);
+        BlockPos[] spots = new BlockPos[HEALTHS.length];
+        for (int i = 0; i < spots.length; i++) {
+            int[] side = TURN[i % TURN.length];
+            spots[i] = anchor.world(side[0], feetY + i * ROOM_SPACING, side[1]);
         }
-        if (floorTop == null) {
-            com.killer560.hub.util.ModLog.get("killer560smod-roomsim").warn(
-                    "Sim blaze puzzle: no standable floor in {}'s center column - not armed", p.room().name);
-            return false;
-        }
-        // How much clear air is above that floor, up to the tallest chain worth building.
-        int headroom = 0;
-        int maxNeeded = chainHeight(SPACINGS[0]);
-        while (headroom <= maxNeeded && level.getBlockState(floorTop.above(headroom)).isAir()) {
-            headroom++;
-        }
-        for (int candidateSpacing : SPACINGS) {
-            if (chainHeight(candidateSpacing) <= headroom) {
-                chosenSpacing = candidateSpacing;
-                break;
-            }
-        }
-        // Spacing 1 is the fallback: a stacked chain beats none. Logged when the room is too short.
-        if (chainHeight(chosenSpacing) > headroom) {
-            chosenSpacing = 1;
-            com.killer560.hub.util.ModLog.get("killer560smod-roomsim").warn(
-                    "Sim blaze puzzle: {} has only {} block(s) of headroom in its center column - stacking the "
-                            + "chain at 1 block apart rather than skipping the room", p.room().name, headroom);
-        }
-        found = floorTop;
-        spacing = chosenSpacing;
-        final BlockPos[] placed = layoutAround(level, floorTop, headroomAbove(level, floorTop, 60));
+        roomSpots = spots;
+        final BlockPos[] placed = roomLayout();
         despawnCurrent(Minecraft.getInstance());
         failedInRoom = false;
         storedOrigin = found;
@@ -371,7 +347,7 @@ public final class SimBlazePuzzle {
             blaze.setHealth(HEALTHS[i]);
             blaze.setPersistenceRequired();
             blaze.setNoAi(true);
-            blaze.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            blaze.setPos(pos.getX(), pos.getY(), pos.getZ()); // on the block corner, as Hypixel's
             if (!level.addFreshEntity(blaze)) {
                 com.killer560.hub.util.ModLog.get("killer560smod-roomsim")
                         .warn("Sim blaze puzzle: the level refused a blaze at {}", pos);
@@ -394,8 +370,8 @@ public final class SimBlazePuzzle {
         nextRequired = 0;
         complete = false;
         com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
-                "Sim blaze puzzle: {} blaze(s) in {} around {}, {}-HP first, on all sides of the bar at heights "
-                        + "{}, each labeled for BlazeSolverFeature",
+                "Sim blaze puzzle: {} blaze(s) in {} above {}, {}-HP first, at heights {}, each labeled for "
+                        + "BlazeSolverFeature",
                 ordered.size(), p.room().name, origin, higher ? "lowest" : "highest",
                 java.util.Arrays.stream(placed).map(b -> b.getY() - origin.getY()).sorted().toList());
         return true;

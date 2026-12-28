@@ -44,6 +44,12 @@ public final class ItemNbt {
         return tag == null ? null : tag.getStringOr("id", null);
     }
 
+    /** The level of a Skyblock enchantment ({@code "piercing"}) on {@code stack}, 0 for none. */
+    public static int enchant(ItemStack stack, String id) {
+        CompoundTag tag = view(stack);
+        return tag == null ? 0 : tag.getCompoundOrEmpty("enchantments").getIntOr(id, 0);
+    }
+
     /** Whether {@code stack} is a Spirit Leap or an InfiniLeap. */
     public static boolean isLeap(ItemStack stack) {
         String id = skyblockId(stack);

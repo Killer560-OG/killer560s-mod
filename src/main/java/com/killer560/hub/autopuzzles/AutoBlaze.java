@@ -74,7 +74,7 @@ final class AutoBlaze {
     private static final long SECRET_WALK_TIMEOUT_MS = 20_000L; // these rooms are tall - the pathfinder needs longer
     private static final int MAX_AURA_ATTEMPTS = 3;
 
-    private record BlazeHitbox(AABB aabb, boolean isTarget) {
+    record BlazeHitbox(AABB aabb, boolean isTarget) {
     }
 
     private record SecretCandidate(RoomEntry.Pos relative, boolean chest) {
@@ -102,6 +102,15 @@ final class AutoBlaze {
     private static boolean roomDone = false;
     private static boolean endedSent = false;
     private static Entity currentTarget = null;
+    /** The second blaze of a piercing shot in the air until the first is dead (then it is {@link #currentTarget}). */
+    private static Entity pierced = null;
+    private static AABB piercedBox = null;
+    private static int piercedFlight = 0;
+    /** The last shot was a piercing one. */
+    private static boolean pierceShot = false;
+    /** The pierce plan's last warp and how many blazes were left at it. */
+    private static BlockPos pierceTo = null;
+    private static int pierceToLeft = 0;
     private static int currentSpot = 0;
     private static boolean wasInRoom = false;
     private static int lastBlazeCount = 0;
@@ -278,6 +287,11 @@ final class AutoBlaze {
             // final volley the secret trip runs instead of the shooting, but the volley's arrows must still be picked up
             // as they leave his eye - they are how "the last blaze died to our volley" is known (done, below).
             VOLLEY.pickUp(client);
+            if (pierced != null && (currentTarget == null || BlazeSolverFeature.isDead(currentTarget))) {
+                currentTarget = pierced; // the first is dead: the same arrow's result at the second is what is waited for
+                pierced = null;
+                VOLLEY.onTo(currentTarget, piercedBox, piercedFlight);
+            }
         }
         if (earlyPending) {
             earlyPending = false;
@@ -322,7 +336,7 @@ final class AutoBlaze {
                 // Only when that target was the one blaze left: a list that drops several at once is the room's stands
                 // being sent again or a failed chain going, never our kill (2026-11-27: "done" one tick after a shot at
                 // the first of six, with ten alive).
-                boolean ourKill = lastBlazeCount == 1 && currentTarget != null && BlazeSolverFeature.isDead(currentTarget);
+                boolean ourKill = lastBlazeCount <= (pierceShot ? 2 : 1) && currentTarget != null && BlazeSolverFeature.isDead(currentTarget);
                 if (!ourKill
                         && emptyTicks < DONE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(emptyLag)) {
                     // The list also goes empty for a moment when a failed chain's stands are replaced, so the room
@@ -333,6 +347,10 @@ final class AutoBlaze {
                         LOGGER.info("[AutoPuzzles] Blaze: done - the volley at the last blaze killed it ({} tick(s) "
                                 + "after the shot, visit tick {})", com.killer560.hub.util.ActionGate.currentTick() - lastShotTick,
                                 ticks);
+                        if (pierceShot) {
+                            pierceShot = false;
+                            BlazePierce.result(true);
+                        }
                     } else {
                         LOGGER.info("[AutoPuzzles] Blaze: done - the solver has listed no blaze for {} ticks (waited {},"
                                 + " visit tick {})", DONE_TICKS, emptyTicks, ticks);
@@ -421,7 +439,9 @@ final class AutoBlaze {
         if (higher && player.getY() <= 75 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
             if (reposition) {
                 engageCamera(player);
-                cyclePosition(client, player, blazes, cr, higher, true);
+                if (!pierceMove(client, player, pierceStep(client, player, blazes, cr, higher), blazes)) {
+                    cyclePosition(client, player, blazes, cr, higher, true);
+                }
             } else {
                 say("waiting: below Higher Blaze's top level and Etherwarp Reposition is off");
                 AutoPuzzleActivity.waitsForHim();
@@ -437,6 +457,10 @@ final class AutoBlaze {
                     blazes.size());
             waitingForUpdate = false;
             currentTarget = null;
+            if (pierceShot) {
+                pierceShot = false;
+                BlazePierce.result(true);
+            }
         }
         if (waitingForUpdate) {
             // Never a second volley before the first one's result is known: a second shot sent while the first is in
@@ -447,6 +471,11 @@ final class AutoBlaze {
             // simulated flight plus 4 ticks).
             if (VOLLEY.resolved(client, target)) {
                 waitingForUpdate = false;
+                if (pierceShot) {
+                    pierceShot = false;
+                    pierced = null;
+                    BlazePierce.result(false);
+                }
             } else {
                 LOGGER.debug("[AutoPuzzles] Blaze: waiting for the volley at '{}' ({} tick(s) after the shot)",
                         nameOf(target), com.killer560.hub.util.ActionGate.currentTick() - lastShotTick);
@@ -475,11 +504,18 @@ final class AutoBlaze {
                     nameOf(blaze), fmt(blaze.position()), String.format("%.2f", hitboxes.get(0).aabb().getCenter().y));
         }
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
-        float[] hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, true);
+        // A blaze already shot at once is left to the usual flow.
+        BlazePierce.Step step = cfg.isEtherwarpReposition() && shotsHere == 0 ? pierceStep(client, player, blazes, cr, higher) : null;
+        if (pierceMove(client, player, step, blazes)) {
+            return;
+        }
+        float[] pierceDir = pierceAim(client, player, step, blazes);
+        float[] hitDir = pierceDir != null ? pierceDir : canHit(client, player, player.getEyePosition(), hitboxes, terminator, true);
         boolean sure = hitDir != null;
         if (!sure) {
             hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, false);
         }
+        boolean last = blazes.size() == (pierceDir != null ? 2 : 1); // the shot that finishes the room
         BlockPos standing = BlockPos.containing(player.getX(), Math.ceil(player.getY() - 1.0), player.getZ());
         boolean sameMiss = hitDir != null && repeatsMiss(shotsHere, standing, shotsFrom, hitDir, lastShotAim, !VOLLEY.struck() && VOLLEY.flew()
                 && nameOf(blaze).equals(lastShotLabel) && blaze.position().equals(lastShotTargetPos));
@@ -580,7 +616,7 @@ final class AutoBlaze {
         loggedNotShortbow = false;
         if (!com.killer560.hub.util.AttackCooldown.shotReady(client,
                 Math.min(com.killer560.hub.util.ActionGate.currentTick() - lastShotTick, 1000L) * 50L)) {
-            if (blazes.size() == 1 && cfg.isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE
+            if (last && cfg.isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE
                     && !standing.equals(plannedFrom)) {
                 // The last shot goes from here, and the trip to the chest the tick after it: searched while the bow cools down.
                 plannedFrom = standing;
@@ -608,6 +644,16 @@ final class AutoBlaze {
         shotFlightMs = flightTicks(AutoPuzzleUtil.arrowOrigin(eye, hitDir[0], terminator), hitDir[0], hitDir[1],
                 hitboxes.get(0).aabb().getCenter()) * 50L;
         VOLLEY.shot(eye, blaze, hitboxes.get(0).aabb(), (int) (shotFlightMs / 50L));
+        pierceShot = pierceDir != null;
+        pierced = pierceShot ? blazes.get(1) : null;
+        if (pierceShot) {
+            piercedBox = hitboxes.get(1).aabb();
+            piercedFlight = flightTicks(AutoPuzzleUtil.arrowOrigin(eye, hitDir[0], terminator), hitDir[0], hitDir[1],
+                    piercedBox.getCenter());
+            BlazePierce.shot();
+            LOGGER.info("[AutoPuzzles] Blaze: the same arrow goes on to '{}' (id {}), flight {} tick(s)", nameOf(pierced),
+                    pierced.getId(), piercedFlight);
+        }
         if (!sameSpot(standing, shotsFrom)) {
             shotsFrom = standing;
             shotsHere = 0;
@@ -631,13 +677,50 @@ final class AutoBlaze {
             resumePending = false;
             resumeTick = ticks;
         }
-        if (blazes.size() == 1 && cfg.isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE) {
+        if (last && cfg.isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE) {
             earlyPending = true;
             finalReleaseTick = ticks;
             finalShotFrom = returnSpot(standing);
             LOGGER.info("[AutoPuzzles] Blaze: that was the volley at the last blaze - secret trip starts next tick, back"
                     + " spot {} (visit tick {})", AutoPuzzleUtil.fmt(finalShotFrom), ticks);
         }
+    }
+
+    /** The pierce plan's next step for {@code left}, null to play on as without Piercing. */
+    private static BlazePierce.Step pierceStep(Minecraft client, LocalPlayer player, List<Entity> left, int[] cr, boolean higher) {
+        return !BlazeSolverFeature.isListSettled() ? null : BlazePierce.next(client, player, left, cr, higher,
+                AutoPuzzleUtil.hasTerminator(player), com.killer560.hub.util.ActionGate.currentTick() - lastShotTick);
+    }
+
+    /** Starts the step's warp. @return false when it is no move, or the warp would not start. */
+    private static boolean pierceMove(Minecraft client, LocalPlayer player, BlazePierce.Step step, List<Entity> left) {
+        if (step == null || step.here()) {
+            return false;
+        }
+        boolean failed = step.spot().equals(pierceTo) && left.size() == pierceToLeft; // he would stand there otherwise
+        pierceTo = step.spot();
+        pierceToLeft = left.size();
+        engageCamera(player);
+        if (!failed && REPOSITION.start(client, step.spot(), true, false, false)) {
+            BlazePierce.moving();
+            say("moving to " + AutoPuzzleUtil.fmt(step.spot()) + " for the Piercing plan");
+            return true;
+        }
+        BlazePierce.ban(step);
+        return false;
+    }
+
+    /** The aim of the step's piercing shot from where he stands, null when it is none or the live room does not allow it. */
+    private static float[] pierceAim(Minecraft client, LocalPlayer player, BlazePierce.Step step, List<Entity> left) {
+        if (step == null || !step.here() || step.pair() == null) {
+            return null;
+        }
+        float[] aim = BlazePierce.aim(client, player, step, left, AutoPuzzleUtil.hasTerminator(player));
+        if (aim == null) {
+            LOGGER.info("[AutoPuzzles] Blaze: no safe piercing line from {} - not used", AutoPuzzleUtil.fmt(step.spot()));
+            BlazePierce.ban(step);
+        }
+        return aim;
     }
 
     /**
@@ -747,6 +830,16 @@ final class AutoBlaze {
 
         boolean flew() {
             return flew;
+        }
+
+        /** The volley's result is waited for at {@code target} from here on: its arrow has gone through the one before. */
+        void onTo(Entity target, AABB targetBox, int flightTicks) {
+            targetLabel = nameOf(target);
+            targetCentre = targetBox.getCenter();
+            this.flightTicks = flightTicks;
+            struckTick = -1;
+            struckSeen = false;
+            logged = false;
         }
 
         /** The volley's arrows, picked up as they appear by his eye in the first ticks after the shot - every tick of
@@ -884,7 +977,7 @@ final class AutoBlaze {
         return String.format("%.1f,%.1f,%.1f", v.x, v.y, v.z);
     }
 
-    private static List<BlazeHitbox> hitboxes(List<Entity> blazes, Entity target) {
+    static List<BlazeHitbox> hitboxes(List<Entity> blazes, Entity target) {
         List<BlazeHitbox> out = new ArrayList<>(blazes.size());
         for (Entity e : blazes) {
             boolean isTarget = e == target;
@@ -898,7 +991,7 @@ final class AutoBlaze {
     }
 
     /** Pitch and yaw a shot with a margin must also reach its target at, either way. */
-    private static final float MARGIN_DEG = 0.4f;
+    static final float MARGIN_DEG = 0.4f;
     /** While set, {@link #canHit} only takes shots with a margin: the spot choosers run under it for {@link #seekSure}. */
     private static boolean sureOnly = false;
     /** The blaze the search for a shot with a margin is over for (moved once for it, or nothing found), and its ticks spent. */
@@ -970,7 +1063,7 @@ final class AutoBlaze {
                 && reachesTarget(client, player, origin, yaw - MARGIN_DEG, pitch, hitboxes);
     }
 
-    private static float[] canHit(Minecraft client, LocalPlayer player, Vec3 eyePos, List<BlazeHitbox> hitboxes, boolean terminator,
+    static float[] canHit(Minecraft client, LocalPlayer player, Vec3 eyePos, List<BlazeHitbox> hitboxes, boolean terminator,
                                   boolean margin) {
         BlazeHitbox target = null;
         for (BlazeHitbox h : hitboxes) {
@@ -1084,8 +1177,17 @@ final class AutoBlaze {
         }
         List<Entity> rest = new ArrayList<>(blazes);
         rest.remove(currentTarget);
+        rest.remove(pierced);
         if (rest.isEmpty() || rest.size() == blazes.size()) {
             movedAhead = true; // the target is not listed any more: the usual flow decides
+            return;
+        }
+        BlazePierce.Step step = pierceStep(client, player, rest, cr, higher);
+        if (pierceMove(client, player, step, rest)) {
+            return;
+        }
+        if (pierceAim(client, player, step, rest) != null) {
+            movedAhead = true;
             return;
         }
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
@@ -1140,7 +1242,7 @@ final class AutoBlaze {
      * Whether an arrow fired with this yaw and pitch touches no blaze but the target from leaving the bow until it
      * lands in a block. The target is ignored rather than counted as the end of the flight - see {@link #canHit}.
      */
-    private static boolean clearOfOthers(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
+    static boolean clearOfOthers(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
                                          List<BlazeHitbox> hitboxes, double speed) {
         double px = from.x, py = from.y, pz = from.z;
         double yawRad = Math.toRadians(yaw);
@@ -2242,6 +2344,10 @@ final class AutoBlaze {
         roomDone = false;
         endedSent = false;
         currentTarget = null;
+        pierced = null;
+        pierceShot = false;
+        pierceTo = null;
+        BlazePierce.reset();
         currentSpot = 0;
         lastBlazeCount = 0;
         shotsHere = 0;

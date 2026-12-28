@@ -47,7 +47,7 @@ public final class PetSummoner {
     /** Per-phase timeout (reset on each page turn): the whole summon gives up if one phase stalls this long. */
     private static final long TIMEOUT_MS = 5_000L;
 
-    private enum Stage { IDLE, AWAIT_PETS, CLICK_PET }
+    private enum Stage { IDLE, SEND_PETS, AWAIT_PETS, CLICK_PET }
 
     private static Stage stage = Stage.IDLE;
     private static PetEntry target = null;
@@ -78,6 +78,11 @@ public final class PetSummoner {
     /** Registered from {@link PetWheelFeature#register()} - this class has no entry point of its own. */
     public static void register() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PetSummoner.tick", PetSummoner::tick));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PetSummoner.send", client -> {
+            if (stage == Stage.SEND_PETS && client.player != null) {
+                sendPets(client.player, System.currentTimeMillis());
+            }
+        }));
     }
 
     public static boolean isBusy() { return stage != Stage.IDLE; }
@@ -128,8 +133,14 @@ public final class PetSummoner {
         hiddenTitle = null;
         pagedFrom = null;
         resetSettle();
-        // Sent now: this is the player's own input, so the gate is told rather than asked.
-        sendPets(client.player, startedMs);
+        // Sent now: this is the player's own input, so the gate is told rather than asked. While the server still has his
+        // movement input (AP3 drives under the wheel) GrimAC ChatC drops a command, so it goes at this tick's end, after
+        // the released input of the player tick.
+        if (com.killer560.hub.util.AutoHooks.serverStill.getAsBoolean()) {
+            sendPets(client.player, startedMs);
+        } else {
+            stage = Stage.SEND_PETS;
+        }
         return true;
     }
 
@@ -175,6 +186,7 @@ public final class PetSummoner {
         switch (stage) {
             case AWAIT_PETS -> awaitPets(client, now);
             case CLICK_PET -> clickPet(client, player, now);
+            case SEND_PETS -> { }
             default -> finish(client, "unreachable");
         }
     }

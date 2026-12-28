@@ -95,8 +95,12 @@ public final class AttackCooldown {
      * taught. Off Hypixel the same formula applies (a test server has no tab stat: the cap).
      */
     public static int shotTicks(Minecraft client) {
-        boolean spirit = client.player != null
-                && client.player.getMainHandItem().getHoverName().getString().contains("Spirit");
+        return shotTicks(client, client.player == null ? ItemStack.EMPTY : client.player.getMainHandItem());
+    }
+
+    /** The same for a shortbow that may not be in hand. */
+    public static int shotTicks(Minecraft client, ItemStack bow) {
+        boolean spirit = bow.getHoverName().getString().contains("Spirit");
         // Nothing on top on Hypixel: the server takes a shot sent exactly this long after the one before (154 of 155 recorded).
         return shotTicks(attackSpeed(client), spirit) + backoff;
     }

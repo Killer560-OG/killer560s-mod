@@ -5,7 +5,9 @@ import com.killer560.hub.autosecret.AutopilotPlanner.Charges;
 import com.killer560.hub.autosecret.AutopilotPlanner.Kind;
 import com.killer560.hub.autosecret.AutopilotPlanner.Mana;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -23,6 +25,10 @@ final class RunPlan {
     static final double SPARE = 0.3;
     /** Order changes tried before the best so far is taken. */
     private static final int TRIES = 6_000;
+    /** Orders the search starts from: from one alone it often ends in an order that no single change betters, yet not the best. */
+    private static final int STARTS = 4;
+    /** Seconds a new order has to save to replace the one under way: the trips' prices move by tenths from decision to decision. */
+    static final double KEEP = 0.5;
     /** The longest trips measured took about this many warps (a tour's end is held by a trip of 1000 s). */
     private static final int MOST_WARPS = 14;
 
@@ -80,6 +86,7 @@ final class RunPlan {
     private Stock charges;
     private final double points;
     private final double[] done;
+    private int tries;
 
     /** {@code from}, {@code between}: seconds of the trips by site. {@code mana} or {@code charges} null, or with no most known: they never run out. */
     RunPlan(List<Stop> stops, double[] from, double[][] between, Mana mana, Charges charges) {
@@ -160,30 +167,84 @@ final class RunPlan {
         return r == null ? Double.MAX_VALUE : r.end() + EARLY * r.mean() + (mana.max > 0 ? SPARE * r.used() / mana.rate : 0);
     }
 
+    /** What {@code order} costs at the least, no wait counted: turns down most changes in a fraction of {@link #cost}'s time. */
+    private double atLeast(int[] order) {
+        double t = 0;
+        double sum = 0;
+        double used = 0;
+        int at = -1;
+        for (int i : order) {
+            Stop s = stops.get(i);
+            t += (at < 0 ? from[s.site()] : between[at][s.site()]) + s.seconds();
+            used += (at < 0 ? fromMana[s.site()] : betweenMana[at][s.site()]) + s.mana();
+            sum += t * s.points();
+            at = s.site();
+        }
+        return t + EARLY * sum / points + (mana.max > 0 ? SPARE * used / mana.rate : 0);
+    }
+
     /**
      * The order to go in: the best one with charges never short, unless it waits for them and another order is {@link #WORTH} it. A wait
-     * is a guess from estimated times, so a small one is no reason to go another way.
+     * is a guess from estimated times, so a small one is no reason to go another way. {@code kept}: the order under way, or null.
+     * {@code wide}: searched from several starts, else from the nearest stop alone.
      */
-    int[] best() {
+    int[] best(int[] kept, boolean wide) {
         Stock real = charges;
         charges = new Stock(0, 0, 0);
-        int[] order = improve(nearest());
+        int[] order = wide ? search(kept) : plain();
         charges = real;
         if (run(order).charging() <= 0) {
             return order;
         }
+        tries = 0;
         int[] other = improve(order);
         return cost(order) - cost(other) > WORTH ? other : order;
     }
 
-    /** The nearest stop next, each time: a start for {@link #improve} as good as the least travel search's, in a fraction of its time. */
-    int[] nearest() {
+    /** The best order found, or {@code kept} unless that one saves {@link #KEEP} on it. */
+    private int[] search(int[] kept) {
+        tries = 0;
+        List<int[]> starts = new ArrayList<>();
+        for (int i = 0; i < stops.size(); i++) {
+            if (stops.get(i).after() < 0) {
+                starts.add(nearest(i));
+            }
+        }
+        starts.sort(Comparator.comparingDouble(this::cost));
+        if (kept != null) {
+            starts.add(0, kept);
+        }
+        int[] best = new int[0];
+        double bestCost = Double.MAX_VALUE;
+        for (int k = 0; k < Math.min(STARTS, starts.size()) && tries < TRIES; k++) {
+            int[] order = improve(starts.get(k));
+            double c = cost(order);
+            if (k == 0 || c < bestCost - 1e-6) {
+                best = order;
+                bestCost = c;
+            }
+        }
+        return kept != null && cost(kept) < bestCost + KEEP ? kept : best;
+    }
+
+    /** The order the search ends in from the nearest stop alone. */
+    int[] plain() {
+        int near = 0;
+        for (int i = 0; i < stops.size(); i++) {
+            near = stops.get(i).after() < 0 && from[stops.get(i).site()] < from[stops.get(near).site()] ? i : near;
+        }
+        tries = 0;
+        return improve(nearest(near));
+    }
+
+    /** {@code first}, then the nearest stop each time: a start for {@link #improve}. */
+    private int[] nearest(int first) {
         int[] order = new int[stops.size()];
         boolean[] in = new boolean[order.length];
         double[] trip = from;
         for (int k = 0; k < order.length; k++) {
-            int near = -1;
-            for (int i = 0; i < order.length; i++) {
+            int near = k == 0 ? first : -1;
+            for (int i = 0; k > 0 && i < order.length; i++) {
                 Stop s = stops.get(i);
                 near = !in[i] && (s.after() < 0 || in[s.after()]) && (near < 0 || trip[s.site()] < trip[stops.get(near).site()]) ? i : near;
             }
@@ -195,11 +256,10 @@ final class RunPlan {
     }
 
     /** The best order found from {@code start} by moving, swapping and turning round stretches of it (counted, never timed). */
-    int[] improve(int[] start) {
+    private int[] improve(int[] start) {
         int n = start.length;
         int[] best = start.clone();
         double bestCost = cost(best);
-        int tries = 0;
         for (boolean better = true; better && tries < TRIES; ) {
             better = false;
             for (int i = 0; i < n; i++) {
@@ -209,8 +269,11 @@ final class RunPlan {
                         if (next == null) {
                             continue;
                         }
-                        double c = cost(next);
                         tries++;
+                        if (atLeast(next) >= bestCost) {
+                            continue;
+                        }
+                        double c = cost(next);
                         if (c < bestCost - 1e-6) {
                             best = next;
                             bestCost = c;
