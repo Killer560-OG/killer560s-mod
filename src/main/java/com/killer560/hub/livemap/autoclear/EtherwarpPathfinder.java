@@ -974,12 +974,18 @@ public final class EtherwarpPathfinder {
 
     /** For the Interactive Map: the rest of a trip, from the stand {@code from} to its goal, in fewer than {@code warpsLeft} warps if possible; null when the floor graph has never been made. Any thread; own grid. */
     public static Prover remainderProver(Vec3 from, BlockPos to, int tileIdx, int warpsLeft, DungeonLayout layout) {
+        return remainderProver(from, to, tileIdx, warpsLeft, layout, null);
+    }
+
+    /** {@link #remainderProver} with {@code air} (packed blocks, or null) read as not there. */
+    public static Prover remainderProver(Vec3 from, BlockPos to, int tileIdx, int warpsLeft, DungeonLayout layout,
+                                         java.util.Set<Long> air) {
         Level level = Minecraft.getInstance().level;
         if (level == null || graphRule == null || warpsLeft < 2) {
             return null;
         }
         int tile6 = tile6(tileIdx);
-        java.util.function.Supplier<EtherSearch.Grid> grids = () -> new LevelEtherGrid(level);
+        java.util.function.Supplier<EtherSearch.Grid> grids = () -> AirOverride.wrap(new LevelEtherGrid(level), air);
         return prover(null, grids, deadEnds(layout), startHop(from), exactGoal(to, tile6), warpsLeft - 1);
     }
 

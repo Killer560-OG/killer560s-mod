@@ -51,6 +51,8 @@ final class AutoIcePath {
     /** How far off the middle of the silverfish (0.4 wide) a look may aim. */
     private static final double INSET = 0.15;
     /** Ticks from its stop on the server until the client draws the silverfish there. */
+    /** Hypixel takes the silverfish away about 3 ticks after it rests at the exit; one still there after this many is no longer waited for. */
+    private static final int EXIT_TICKS = 10;
     private static final int DRAWN_LATE = 3;
     /** Ticks after which a search for a warp that found none runs again from the same place. */
     private static final int SEARCH_AGAIN = 10;
@@ -162,7 +164,11 @@ final class AutoIcePath {
             say("waiting: a screen is open");
             return;
         }
-        if (firstShoveTick >= 0 && !CHEST.isFinished() && ((fish == null && stopsLeftAtShove <= 1) || path.size() == 1)) {
+        // At the exit but not taken away yet: the chest is locked until it is.
+        boolean leaving = fish != null && firstShoveTick >= 0 && path.size() == 1
+                && SessionRecorderSink.tick() - IcePathSolverFeature.restsAt() < EXIT_TICKS;
+        if (firstShoveTick >= 0 && !CHEST.isFinished() && !leaving
+                && ((fish == null && stopsLeftAtShove <= 1) || path.size() == 1)) {
             // Solved: the silverfish is out (Hypixel takes it away at the exit). Secret Aura skips Ice Path, so its chest is ours.
             LOGGER.info("[AutoIcePath] solved: fish={} stops left at the last hit={} pathSize={} hits at the last cell={} bow={} -"
                             + " starting the reward chest, {} tick(s) since the first hit (tick {})",
@@ -179,7 +185,7 @@ final class AutoIcePath {
             CAMERA.release(player); // gone without a hit of ours: nothing to hold his view for
             return;
         }
-        if (path.size() < 2) {
+        if (path.size() < 2 && !leaving) {
             say(path.isEmpty() ? "waiting: the solver has no path yet" : "done: the silverfish is at the exit");
             if (!path.isEmpty()) {
                 CAMERA.release(player);
@@ -202,13 +208,13 @@ final class AutoIcePath {
         }
         boolean reposition = cfg.isEtherwarpReposition();
         boolean moving = IcePathSolverFeature.isSilverfishMoving();
-        BlockPos stop = BlockPos.containing(path.get(moving ? 1 : 0)); // where it is or is going, at the solver's own ice height
+        BlockPos stop = BlockPos.containing(path.get(moving && !leaving ? 1 : 0)); // where it is or is going, at the solver's own ice height
         if (!stop.equals(shoveCell)) {
             shoveCell = stop;
             shovesAtCell = 0;
             searchedFrom = null;
         }
-        if (moving && path.size() == 2) {
+        if (leaving || moving && path.size() == 2) {
             // On its way out: he goes ahead, so that the chest's click waits for no warp and no turn.
             if (AutoPuzzleUtil.at(player, stop)) {
                 CHEST.aimAhead(player, CAMERA);

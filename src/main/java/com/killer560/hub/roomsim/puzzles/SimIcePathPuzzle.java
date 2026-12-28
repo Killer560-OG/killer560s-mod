@@ -128,6 +128,10 @@ public final class SimIcePathPuzzle {
 
     private static volatile boolean complete = false;
 
+    /** Ticks the silverfish stands at the exit before it is taken away and the chest unlocks, and what is left of them. */
+    private static final int EXIT_STAY = 3;
+    private static volatile int exitIn = 0;
+
     private static boolean registered = false;
 
     private SimIcePathPuzzle() {
@@ -151,6 +155,14 @@ public final class SimIcePathPuzzle {
             if (level.isClientSide() || chest == null || !SimState.isActive()
                     || !chest.equals(hitResult.getBlockPos())) {
                 return InteractionResult.PASS;
+            }
+            if (!complete) {
+                // Hypixel keeps it locked until the silverfish is taken away.
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.literal(com.killer560.hub.util.ChestWindows.LOCKED_LINE)
+                            .withStyle(net.minecraft.ChatFormatting.RED));
+                }
+                return InteractionResult.FAIL;
             }
             if (!rewardOpened) {
                 rewardOpened = true;
@@ -346,6 +358,7 @@ public final class SimIcePathPuzzle {
         startCell = null;
         targetCell = null;
         complete = false;
+        exitIn = 0;
         respawnCooldown = 0;
         strayCheck = false;
         lastPunch = Integer.MIN_VALUE / 2;
@@ -541,6 +554,7 @@ public final class SimIcePathPuzzle {
         cell = new int[]{at[0], at[1]};
         targetCell = null;
         complete = false;
+        exitIn = 0;
     }
 
     /** The scoreboard team the silverfish is put in so it cannot push him - see {@link #noPushTeam}. */
@@ -595,7 +609,7 @@ public final class SimIcePathPuzzle {
     private static void shove(ServerLevel level, float yaw) {
         boolean[][] b = board;
         int[] at = cell;
-        if (b == null || at == null || targetCell != null || complete) return;
+        if (b == null || at == null || targetCell != null || exitIn > 0 || complete) return;
         int[] d = directionFor(yaw);
         if (d == null) return;
         int[] to = slide(b, at[0], at[1], d[0], d[1]);
@@ -637,6 +651,16 @@ public final class SimIcePathPuzzle {
         if (strayCheck) {
             clearStrays(level, fish);
         }
+        if (exitIn > 0) {
+            if (--exitIn == 0) {
+                complete = true;
+                fishId = null;
+                fish.discard();
+                Minecraft.getInstance().execute(() ->
+                        ModChat.send("Sim", ModChat.good("Ice Path solved - the silverfish is out.")));
+            }
+            return;
+        }
         int[] to = targetCell;
         if (to == null) {
             pollForArrow(level, fish);
@@ -659,12 +683,8 @@ public final class SimIcePathPuzzle {
             targetCell = null;
             stoppedAt = server.getTickCount();
             if (isExit(to)) {
-                complete = true;
-                fishId = null;
-                fish.discard();
+                exitIn = EXIT_STAY;
                 placeRewardChest(level);
-                Minecraft.getInstance().execute(() ->
-                        ModChat.send("Sim", ModChat.good("Ice Path solved - the silverfish is out.")));
             }
             return;
         }

@@ -294,6 +294,39 @@ public final class RoutePathPlanner {
         });
     }
 
+    /**
+     * {@link #planFrom} for a plan nobody waits for yet: the exact search alone, on the path-proof thread, so that a trip never
+     * queues behind it. At most {@code most} warps.
+     */
+    private static void planAside(RouteCoords.Frame frame, RouteNode dest, Vec3 from, int most, java.util.Set<Long> air,
+                                  Consumer<List<RouteNode.PathHop>> done) {
+        BlockPos goal = dest == null ? null : goalFor(blockUnder(frame, dest));
+        EtherwarpPathfinder.Prover search = goal == null ? null
+                : EtherwarpPathfinder.remainderProver(from, goal, -1, most + 1, DungeonLayout.capture(), air);
+        if (search == null) {
+            done.accept(null);
+            return;
+        }
+        double range = ClearExecutor.hopRange();
+        proofThread().submit(() -> {
+            List<EtherwarpPathfinder.Node> path = null;
+            try {
+                path = search.run(System.nanoTime() + EtherwarpPathfinder.PATH_EXACT_NANOS);
+            } catch (Throwable e) {
+                LOGGER.warn("[AutoRoutes] Path search aside failed: {}", e.toString());
+            }
+            List<EtherwarpPathfinder.Node> result = path;
+            Minecraft.getInstance().execute(() -> {
+                List<RouteNode.PathHop> hops = new ArrayList<>();
+                done.accept(result == null || result.isEmpty()
+                        || buildHops(frame, result, range, goal, !air.isEmpty(), hops) != null ? null : hops);
+            });
+        });
+    }
+
+    /** More warps than the saved ones a repair may take. */
+    private static final int REPAIR_EXTRA = 4;
+
     /** Pairs whose proof is still running (identity): RouteExecutor holds a pair until its proof is in. */
     private static final java.util.Set<RouteNode> PROVING =
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -303,6 +336,18 @@ public final class RoutePathPlanner {
     /** Whether {@code src}'s pair is still being proved (client thread). */
     public static boolean isProving(RouteNode src) {
         return PROVING.contains(src);
+    }
+
+    private static java.util.concurrent.ExecutorService proofThread() {
+        if (proofThread == null) {
+            proofThread = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "killer560smod-pathproof");
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
+        }
+        return proofThread;
     }
 
     /**
@@ -317,17 +362,9 @@ public final class RoutePathPlanner {
             old.cancel();
         }
         PROVING.add(src);
-        if (proofThread == null) {
-            proofThread = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "killer560smod-pathproof");
-                t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
-                return t;
-            });
-        }
         Minecraft client = Minecraft.getInstance();
         long t0 = System.currentTimeMillis();
-        proofThread.submit(() -> {
+        proofThread().submit(() -> {
             List<EtherwarpPathfinder.Node> shorter = null;
             try {
                 shorter = prover.run();
@@ -412,9 +449,8 @@ public final class RoutePathPlanner {
             int number = route.indexOf(n) + 1;
             LOGGER.info("[RoutePlan] path #{} in {}: no look can land saved warp {} of {} - planning from it now (not saved)",
                     number, route.roomName(), dead + 1, saved.size());
-            RouteNode dest = route.pathDestination(n);
-            planFrom(route, frame, n, dest == null ? null : goalFor(blockUnder(frame, dest)),
-                    RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()), false, found -> {
+            planAside(frame, route.pathDestination(n), RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()),
+                    saved.size() - dead + REPAIR_EXTRA, air, found -> {
                 if (found == null || deadHop(frame, found, air) >= 0) {
                     LOGGER.info("[RoutePlan] path #{}: no other way found from warp {} - the saved warps stay", number,
                             saved.indexOf(h) + 1);

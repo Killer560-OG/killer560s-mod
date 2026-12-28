@@ -1409,7 +1409,8 @@ public final class ClearExecutor {
 
     /**
      * Searches the tile trip that may be asked for in a tick or two, from where he stands, in a trip's turn on the planner
-     * thread: that trip then starts on a finished path, or waits for this search. Client thread.
+     * thread: that trip then starts on a finished path, or waits for this search. The floor graph only, and it gives way to any
+     * other trip. Client thread.
      */
     static void planTileAhead(BlockPos to, int tileIdx, Vec3 from, DungeonLayout layout) {
         EtherwarpPathfinder.PathConfig cfg = pathConfig();
@@ -1417,16 +1418,18 @@ public final class ClearExecutor {
         inflight = new Inflight(to, tileIdx, false, from);
         tripQueued.incrementAndGet();
         TRIPS.add(new java.util.concurrent.FutureTask<>(() -> {
-            List<EtherwarpPathfinder.Node> path = null;
+            tripQueued.decrementAndGet();   // from here on only a real trip is one to give way to
+            EtherwarpPathfinder.CachePlan plan = null;
             EtherwarpPathfinder.lastWayInOnly = false;
             try {
-                path = EtherwarpPathfinder.findDungeonPathToTile(from, to, tileIdx, cfg, range, layout);
-                sleepIfTestLate();
+                if (!tripSearchWaiting()) {
+                    plan = EtherwarpPathfinder.planForCache(from, to, tileIdx, cfg, range, layout, false);
+                    sleepIfTestLate();
+                }
             } catch (Throwable e) {
                 LOGGER.warn("[Path] the search ahead to {} failed: {}", to.toShortString(), e.toString());
             }
-            tripQueued.decrementAndGet();
-            List<EtherwarpPathfinder.Node> found = EtherwarpPathfinder.lastWayInOnly ? null : path;
+            List<EtherwarpPathfinder.Node> found = plan == null || EtherwarpPathfinder.lastWayInOnly ? null : plan.path();
             Minecraft.getInstance().execute(() -> offerPreplan(from, to, tileIdx, false, found));
         }, null));
         PLANNER.execute(() -> {
