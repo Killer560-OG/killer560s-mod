@@ -9,10 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Mods Screen settings: two buttons (Themed Main Menu and pause menu) shown while the switch is ON (default ON), and
- * whether library mods are listed in {@link ModsScreen}.
- */
+/** Mods Screen: its buttons on the Themed Main Menu and the pause menu show while the switch is ON (default ON). */
 public final class ModListConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-modlist.json");
@@ -20,7 +17,6 @@ public final class ModListConfig {
     private static volatile ModListConfig instance;
 
     private boolean enabled = true;
-    private boolean showLibraries = true;
 
     private ModListConfig() {
     }
@@ -40,7 +36,6 @@ public final class ModListConfig {
             if (Files.exists(CONFIG_PATH)) {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
-                cfg.showLibraries = ConfigJson.getBool(obj, "showLibraries", cfg.showLibraries);
             }
         } catch (Exception ignored) {
             // Unparseable file: defaults for this session.
@@ -51,7 +46,6 @@ public final class ModListConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
-        obj.addProperty("showLibraries", showLibraries);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -61,13 +55,5 @@ public final class ModListConfig {
 
     public void setEnabled(boolean on) {
         this.enabled = on;
-    }
-
-    public boolean isShowLibraries() {
-        return showLibraries;
-    }
-
-    public void setShowLibraries(boolean on) {
-        this.showLibraries = on;
     }
 }

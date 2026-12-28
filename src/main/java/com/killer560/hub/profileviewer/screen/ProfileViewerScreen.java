@@ -1922,7 +1922,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             List<List<Component>> tips = new ArrayList<>();
             lines.add("Purse: " + commas(p.purse));
             tips.add(null);
-            String solo = p.personalBank > 0 ? SbpvPages.shorten(p.personalBank, 2) : null, coop = p.bank > 0 ? SbpvPages.shorten(p.bank, 2) : null;
+            String solo = p.personalBank > 0 ? PvNumbers.shorten(p.personalBank, 2) : null, coop = p.bank > 0 ? PvNumbers.shorten(p.bank, 2) : null;
             lines.add("Bank: " + (!p.bankShared() ? "Not shared" : solo != null && coop != null ? solo + "/" + coop : solo != null ? solo : coop != null ? coop : "0"));
             if (!p.bankShared()) {
                 tips.add(bankTip(p));
@@ -1954,7 +1954,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 tips.add(List.of(Component.literal(SBPV_JOIN_FULL.format(at))));
             }
             if (count > 0) {
-                lines.add("Skill Avg: " + SbpvPages.round(sum / count));
+                lines.add("Skill Avg: " + PvNumbers.round(sum / count));
                 tips.add(null);
             }
             lines.add("Fairy Souls: " + p.fairySouls);
@@ -1963,13 +1963,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 long kills = 0, deaths = 0;
                 for (long v : ex.misc.kills().values()) kills = Math.max(kills, v);
                 for (long v : ex.misc.deaths().values()) deaths = Math.max(deaths, v);
-                lines.add("K/D: " + SbpvPages.shorten(kills, 1) + "/" + SbpvPages.shorten(deaths, 1) + " ("
-                        + (deaths == 0 ? "∞" : SbpvPages.round((double) kills / deaths)) + ")");
+                lines.add("K/D: " + PvNumbers.shorten(kills, 1) + "/" + PvNumbers.shorten(deaths, 1) + " ("
+                        + (deaths == 0 ? "∞" : PvNumbers.round((double) kills / deaths)) + ")");
                 tips.add(null);
             }
             // NetworthDisplay: a * while the museum is not in it (not on Stranded, which has none)
             boolean stranded = "island".equals(p.gameMode), museum = stranded || nw != null && nw.museumIncluded();
-            lines.add("Net Worth: " + (worth >= 0 ? SbpvPages.shorten(worth, 1) + (museum ? "" : "*") : worth == -2 ? "Failed to load" : "Loading..."));
+            lines.add("Net Worth: " + (worth >= 0 ? PvNumbers.shorten(worth, 1) + (museum ? "" : "*") : worth == -2 ? "Failed to load" : "Loading..."));
             tips.add(worth >= 0 ? sbpvWorthTip(worth, nw, cookie, stranded, museum) : null);
             info = lines.toArray(new String[0]);
             infoTips = tips.toArray(new List[0]);
@@ -1990,14 +1990,14 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     values[i] = String.valueOf(lvl.level());
                     List<Component> t = new ArrayList<>();
                     t.add(Component.literal("§e" + (def != null ? def.name() : SbProfile.titleCase(id))));
-                    t.add(Component.literal("§7Exp: " + SbpvPages.shorten(xp, 1)));
+                    t.add(Component.literal("§7Exp: " + PvNumbers.shorten(xp, 1)));
                     boolean capped = def != null && cap > 0 && cap < def.maxLevel() && lvl.maxed();
                     t.add(Component.literal("§7Progress: " + (lvl.maxed() && !capped ? "§cMaxed!" : capped ? "§5Reached max skill cap!"
-                            : "§a" + SbpvPages.round((float) lvl.progress() * 100) + "% to next")));
+                            : "§a" + PvNumbers.round((float) lvl.progress() * 100) + "% to next")));
                     if (def != null && def.totalXp().length > 0 && lvl.level() != def.maxLevel()) {
                         long need = def.totalXp()[Math.min(def.maxLevel(), def.totalXp().length) - 1];
-                        t.add(Component.literal("§7Progress to max: §e" + commas(xp) + "§6/§e" + SbpvPages.shorten(need, 1)
-                                + "§a (" + SbpvPages.round((float) xp / need * 100) + "%)"));
+                        t.add(Component.literal("§7Progress to max: §e" + commas(xp) + "§6/§e" + PvNumbers.shorten(need, 1)
+                                + "§a (" + PvNumbers.round((float) xp / need * 100) + "%)"));
                     }
                     chipTips[i] = List.copyOf(t);
                 }
@@ -2026,11 +2026,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 t.add(Component.literal("§e" + SbProfile.titleCase(s.key())));
                 t.add(Component.literal(kills.toString()));
                 t.add(Component.literal("§7Exp: §e" + commas(xp) + (last > 0 && xp >= last ? " §cMaxed!"
-                        : "§6/§e" + commas(last) + "§a (" + SbpvPages.round(last <= 0 ? 0 : (float) xp / last * 100) + "%)")));
+                        : "§6/§e" + commas(last) + "§a (" + PvNumbers.round(last <= 0 ? 0 : (float) xp / last * 100) + "%)")));
                 if (!lvl.maxed() && lvl.level() < s.leveling().length) {
                     long next = s.leveling()[lvl.level()];
                     t.add(Component.literal("§7Next Level: §e" + commas(xp) + "§6/§e" + commas(next)
-                            + "§a (" + SbpvPages.round((float) xp / Math.max(1, next) * 100) + "%)"));
+                            + "§a (" + PvNumbers.round((float) xp / Math.max(1, next) * 100) + "%)"));
                 }
                 chipTips[i] = List.copyOf(t);
             }
@@ -2045,7 +2045,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     String[] ev = new String[k];
                     for (int i = 0; i < k; i++) {
                         ei[i] = essenceIcon(es.get(i).getKey());
-                        ev[i] = SbpvPages.shorten(es.get(i).getValue(), 1);
+                        ev[i] = PvNumbers.shorten(es.get(i).getValue(), 1);
                     }
                     sections.add(new SbpvChips("Essence", ei, ev, new List[k]));
                 }
@@ -2103,8 +2103,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 sbpvDunLevels[i + 1] = SbProfile.titleCase(SBPV_CLASSES[i]) + ": " + l.level();
                 sbpvDunDone[i + 1] = l.maxed() ? 1 : (float) l.progress();
             }
-            sbpvDunInfo = new String[] {"Class Average: " + SbpvPages.round(sum / 5), "Secrets: " + commas(d.secrets()),
-                    "Secrets/Run: " + SbpvPages.round(d.totalRuns() == 0 ? 0 : (double) d.secrets() / d.totalRuns())};
+            sbpvDunInfo = new String[] {"Class Average: " + PvNumbers.round(sum / 5), "Secrets: " + commas(d.secrets()),
+                    "Secrets/Run: " + PvNumbers.round(d.totalRuns() == 0 ? 0 : (double) d.secrets() / d.totalRuns())};
             sbpvDunRuns = new String[9][];
             sbpvDunRuns[0] = new String[] {"", "Cata", "Master"};
             long cTotal = 0, mTotal = 0;
@@ -3825,7 +3825,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             long[] cum = LevelTables.petCumulativeXp(sel.type, sel.tier);
             String exp = "Exp: " + commas((long) sel.exp);
             lines.add("Level: " + petLevel(sel));
-            lines.add(this.font.width(exp) <= w ? exp : "Exp: " + SbpvPages.shorten(sel.exp, 1));
+            lines.add(this.font.width(exp) <= w ? exp : "Exp: " + PvNumbers.shorten(sel.exp, 1));
             if (sel.level.maxed()) {
                 lines.add("Progress Max: Maxed");
             } else {

@@ -451,18 +451,18 @@ final class ExtraPages {
             long[] tiers = it.tiers();
             int tier = countAtOrBelow(tiers, amount);
             boolean maxed = tier >= tiers.length;
-            String next = SbpvPages.round(sbpvColNext(tiers, tier, amount) * 100) + "%";
+            String next = PvNumbers.round(sbpvColNext(tiers, tier, amount) * 100) + "%";
             g.item(ItemIcons.collectionIcon(it.id()), x, y + 1);
-            g.text(s.font(), it.name() + ": " + SbpvPages.shorten(amount, 1), x + 21, y, 0xFFFFFFFF, true);
+            g.text(s.font(), it.name() + ": " + PvNumbers.shorten(amount, 1), x + 21, y, 0xFFFFFFFF, true);
             PvStyleChrome.bar(g, x + 21, y + 10, maxed ? 1f : sbpvColNext(tiers, tier, amount));
             g.text(s.font(), maxed ? "§2Maxed" : next + " to " + (tier + 1), x + 115, y + 10, 0xFFFFFFFF, true);
             if (inView && hover(mx, my, x, y, j % cols == 0 ? w0 : w1, 19)) {
-                List<Component> tip = new ArrayList<>(List.of(Component.literal("§l" + it.name()), Component.literal("§7Collected: " + SbpvPages.fmt(amount))));
+                List<Component> tip = new ArrayList<>(List.of(Component.literal("§l" + it.name()), Component.literal("§7Collected: " + PvNumbers.fmt(amount))));
                 if (!maxed) {
                     tip.add(Component.literal("§7Progress to " + (tier + 1) + ": " + next));
                 }
                 tip.add(Component.literal("§7Progress to Max: " + (maxed ? "§2Maxed"
-                        : SbpvPages.round(Math.min(1f, (float) amount / Math.max(1, tiers[tiers.length - 1])) * 100) + "%")));
+                        : PvNumbers.round(Math.min(1f, (float) amount / Math.max(1, tiers[tiers.length - 1])) * 100) + "%")));
                 tip(tip);
             }
         }
@@ -480,8 +480,8 @@ final class ExtraPages {
     private int sbpvColWidth(ProfileExtras ex, ExtraTables.CollectionItem it) {
         long amount = ex.collections.getOrDefault(it.id(), 0L);
         int tier = countAtOrBelow(it.tiers(), amount);
-        String prog = tier >= it.tiers().length ? "Maxed" : SbpvPages.round(sbpvColNext(it.tiers(), tier, amount) * 100) + "% to " + (tier + 1);
-        return 21 + Math.max(s.font().width(it.name() + ": " + SbpvPages.shorten(amount, 1)), 94 + s.font().width(prog));
+        String prog = tier >= it.tiers().length ? "Maxed" : PvNumbers.round(sbpvColNext(it.tiers(), tier, amount) * 100) + "% to " + (tier + 1);
+        return 21 + Math.max(s.font().width(it.name() + ": " + PvNumbers.shorten(amount, 1)), 94 + s.font().width(prog));
     }
 
     private record MinionCategory(String title, ItemStack icon, List<String> minions) {
@@ -564,7 +564,7 @@ final class ExtraPages {
             if (f.tiers().length > 0 && t >= f.tiers().length) maxed++;
         }
         return List.of(Component.literal(name), Component.literal("§7Tiers: §e" + cur + "§6/§e" + max),
-                Component.literal("§7Progress: §a" + SbpvPages.round(max == 0 ? 100.0 : cur * 100.0 / max) + "%"),
+                Component.literal("§7Progress: §a" + PvNumbers.round(max == 0 ? 100.0 : cur * 100.0 / max) + "%"),
                 Component.literal("§7Mobs Maxed: §e" + maxed + "§6/§e" + mobs.size()));
     }
 
@@ -619,7 +619,7 @@ final class ExtraPages {
         sbpvBeLevel = "§7Bestiary Level: §e" + unlocked / 10 + "." + minor;
         sbpvBeMile = "§e" + minor + "§6/§e10";
         List<Component> tip = new ArrayList<>(List.of(Component.literal(sbpvBeLevel), Component.literal("§7Tiers: §e" + unlocked + "§6/§e" + possible),
-                Component.literal("§7Progress: §a" + SbpvPages.round(possible == 0 ? 100.0 : unlocked * 100.0 / possible) + "%"),
+                Component.literal("§7Progress: §a" + PvNumbers.round(possible == 0 ? 100.0 : unlocked * 100.0 / possible) + "%"),
                 Component.literal("§7Mobs Maxed: §e" + maxed + "§6/§e" + mobs)));
         if (!full) {
             tip.add(Component.literal("§7Next Milestone: " + sbpvBeMile));
@@ -718,11 +718,11 @@ final class ExtraPages {
         int max = tiers.length, required = max == 0 ? 0 : tiers[max - 1];
         double share = kills * 100.0 / required;
         List<Component> tip = new ArrayList<>(List.of(Component.literal(fam.name()), Component.literal("§7Level: §e" + level + "§6/§e" + max),
-                Component.literal("§7Kills: §e" + SbpvPages.fmt(kills) + (share >= 100 ? " §cMaxed!"
-                        : "§6/§e" + SbpvPages.fmt(required) + "§7 (§a" + SbpvPages.round(share) + "%§7)"))));
+                Component.literal("§7Kills: §e" + PvNumbers.fmt(kills) + (share >= 100 ? " §cMaxed!"
+                        : "§6/§e" + PvNumbers.fmt(required) + "§7 (§a" + PvNumbers.round(share) + "%§7)"))));
         if (level != max) {
-            tip.add(Component.literal("§7Next Level: §e" + SbpvPages.fmt(kills) + "§6/§e" + SbpvPages.fmt(tiers[level])
-                    + "§7 (§a" + SbpvPages.round(kills * 100.0 / tiers[level]) + "%§7)"));
+            tip.add(Component.literal("§7Next Level: §e" + PvNumbers.fmt(kills) + "§6/§e" + PvNumbers.fmt(tiers[level])
+                    + "§7 (§a" + PvNumbers.round(kills * 100.0 / tiers[level]) + "%§7)"));
         }
         return tip;
     }

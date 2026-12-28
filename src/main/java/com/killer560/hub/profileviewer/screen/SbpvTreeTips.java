@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.profileviewer.data.ExtraTables;
 import net.minecraft.network.chat.Component;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +42,7 @@ final class SbpvTreeTips {
                     String formula = f.getValue().getAsString();
                     // an unlevelable node with no reward formula ("0") fills %reward% with nothing
                     boolean none = type.equals("UNLEVELABLE") && (formula.isEmpty() || formula.equals("0"));
-                    values.put(f.getKey(), none ? "" : number(eval(formula, vars)));
+                    values.put(f.getKey(), none ? "" : PvNumbers.fmt(eval(formula, vars)));
                 }
             }
             for (String line : ExtraTables.strings(e.get("t"))) {
@@ -76,8 +75,8 @@ final class SbpvTreeTips {
                     out.add("§7Powder Spent");
                     for (Map.Entry<String, long[]> s : spent.entrySet()) {
                         long[] v = s.getValue();
-                        String pct = v[0] < v[1] ? " §e(" + SbpvPages.round(v[0] * 100.0 / v[1]) + "%)" : "";
-                        out.add(costColor(s.getKey()) + costName(s.getKey()) + "§7: " + commas(v[0]) + "§7/§8" + commas(v[1]) + pct);
+                        String pct = v[0] < v[1] ? " §e(" + PvNumbers.round(v[0] * 100.0 / v[1]) + "%)" : "";
+                        out.add(costColor(s.getKey()) + costName(s.getKey()) + "§7: " + PvNumbers.fmt(v[0]) + "§7/§8" + PvNumbers.fmt(v[1]) + pct);
                     }
                     out.add("");
                 }
@@ -116,15 +115,6 @@ final class SbpvTreeTips {
             case "DESERT" -> "§6";
             default -> "§7";
         };
-    }
-
-    private static String commas(long v) {
-        return NumberFormat.getIntegerInstance(Locale.US).format(v);
-    }
-
-    /** The original's number format: grouped, at most three decimals, no trailing zeros. */
-    static String number(double v) {
-        return NumberFormat.getNumberInstance(Locale.US).format(v);
     }
 
     /** The data's formulas: numbers, variables, + - * / ^, parentheses and floor/ceil/round/min/max. Unknown names read 0. */

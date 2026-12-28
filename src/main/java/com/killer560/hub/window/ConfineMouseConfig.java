@@ -69,9 +69,4 @@ public final class ConfineMouseConfig {
     public boolean isOnlyInDungeons() { return onlyInDungeons; }
 
     public void setOnlyInDungeons(boolean v) { onlyInDungeons = v; }
-
-    /** Whether he has set it himself. */
-    public boolean isExplicitlySet() {
-        return enabled != null;
-    }
 }

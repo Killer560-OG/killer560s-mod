@@ -1,5 +1,9 @@
 package com.killer560.hub.profileviewer.screen;
 
+import static com.killer560.hub.profileviewer.screen.PvNumbers.fmt;
+import static com.killer560.hub.profileviewer.screen.PvNumbers.round;
+import static com.killer560.hub.profileviewer.screen.PvNumbers.shorten;
+import static com.killer560.hub.profileviewer.screen.PvNumbers.compactFloor;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,8 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
-import java.math.RoundingMode;
-import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,29 +70,6 @@ final class SbpvPages {
     private static final ItemStack GRAY_DYE = new ItemStack(McItems.GRAY_DYE);
     /** Catppuccin Mocha text / sapphire / red / surface0, the Loadout tab's hover and divider colors. */
     private static final int MOCHA_TEXT = 0xFFCDD6F4, MOCHA_SAPPHIRE = 0xFF74C7EC, MOCHA_RED = 0xFFF38BA8, MOCHA_SURFACE0 = 0xFF313244;
-
-    /** SkyBlockPV's number helpers: toFormattedString (grouping), round() ({@code #.##}) and shorten(n) (compact, US). */
-    static String fmt(double v) {
-        return NumberFormat.getNumberInstance(Locale.US).format(v);
-    }
-
-    static String round(double v) {
-        java.text.DecimalFormat f = new java.text.DecimalFormat("#.##", java.text.DecimalFormatSymbols.getInstance(Locale.US));
-        return f.format(v);
-    }
-
-    static String shorten(double v, int digits) {
-        NumberFormat f = NumberFormat.getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
-        f.setMaximumFractionDigits(digits);
-        return f.format(v);
-    }
-
-    /** FishingScreen's stack counts: compact, no fraction, rounded down. */
-    private static String compactFloor(long v) {
-        NumberFormat f = NumberFormat.getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
-        f.setRoundingMode(RoundingMode.FLOOR);
-        return f.format(v);
-    }
 
     private int text() {
         return PvStyleChrome.sbpvText(s.pvStyle());
@@ -560,7 +539,7 @@ final class SbpvPages {
                 tip.add("");
                 tip.add("§7Progress: §e" + round(progress * 100) + "%");
                 tip.add("§2§m" + " ".repeat(green) + "§f§m" + " ".repeat(25 - green) + "§r §e" + fmt(lvl.xpIntoLevel()) + "§6/§e"
-                        + java.text.NumberFormat.getCompactNumberInstance(Locale.US, java.text.NumberFormat.Style.SHORT).format(lvl.xpForLevel()));
+                        + shorten(lvl.xpForLevel(), 0));
             }
             tip.add("");
             tip.add("§7Rewards");

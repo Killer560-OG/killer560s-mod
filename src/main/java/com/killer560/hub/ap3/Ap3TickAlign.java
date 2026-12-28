@@ -360,7 +360,6 @@ final class Ap3TickAlign {
     private static final double[][] G = new double[NR + 1][NA];
     private static final double[] OUT = new double[6];
     private static double c1x, c1z, c2x, c2z;
-    private static int crossings;
 
     /**
      * The shortest plan from s (the state at the end of the tick just played) to (tx, tz) stopped, written into out; the
