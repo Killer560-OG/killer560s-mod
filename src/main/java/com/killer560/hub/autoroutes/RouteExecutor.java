@@ -597,6 +597,9 @@ public final class RouteExecutor {
     private static int cryptSlotBefore = -1;
     /** A crypt node is holding the use key down ({@link #holdUse}); {@link #releaseUse} lets go, and so does {@link #stop}. */
     private static boolean useHeld;
+    /** Ticks of a crypt or bat node's attack time not counted because his mana could not pay the cast, and the most of them. */
+    private static int cryptManaTicks;
+    private static final int CRYPT_MANA_WAIT = 100;
     /** Legit crypt node: how long it aims for pitch 90.0 before moving on with nothing used. */
     private static final int CRYPT_AIM_GIVE_UP = 60;
     /** Crypt node: route ticks in a row that ended with the look at pitch 90.0 (the server has it once this is 2). */
@@ -6389,6 +6392,7 @@ public final class RouteExecutor {
             cryptBats.clear();
             cryptBatsSeen.clear();
             cryptHandled = false;
+            cryptManaTicks = 0;
             batUseBase = AwaitEvents.weaponUses();
             step = Step.AIM;
             stepTicks = 0;
@@ -6478,8 +6482,19 @@ public final class RouteExecutor {
             // crypt as well. If there are two or more that spawned have it do 2 bats at each before moving on." A Spirit
             // Sceptre crypt node goes on until every crypt mob it has seen is dead or has had its CRYPT_SHOTS_EACH aimed
             // uses (and their bats have landed) - not merely until the kill count, which would leave the others alive.
+            // No cast goes off without the mana (his Sarcophagus node held 35 ticks on NOT ENOUGH MANA, the crypt alive).
+            boolean noMana = kills(bat) < goal && cryptManaTicks < CRYPT_MANA_WAIT
+                    && com.killer560.hub.modules.Modules.installed("playerstats")
+                    && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem(), false);
+            if (noMana) {
+                cryptManaTicks++;
+                if (holdDue("cryptmana:", traceIndex(node))) {
+                    logHold("cryptmana:", traceIndex(node), "node {} {}: not enough mana for the cast - its attack time waits",
+                            nodeTag(node), KIND);
+                }
+            }
             // Master Mode: One Try - the first use is out (it goes on the firing tick), the route goes on, dead or not.
-            if (!bat && AwaitEvents.weaponUses() - batUseBase >= 1 && AutoRoutesConfig.getInstance().masterOneTryNow()) {
+            if (!bat && !noMana && AwaitEvents.weaponUses() - batUseBase >= 1 && AutoRoutesConfig.getInstance().masterOneTryNow()) {
                 LOGGER.info("[AutoRoutes] Node #{} CRYPT: Master Mode, One Try - {} use(s) sent, {} kill(s) counted - moving on",
                         route.indexOf(node) + 1, AwaitEvents.weaponUses() - batUseBase, kills(false));
                 RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
@@ -6507,7 +6522,7 @@ public final class RouteExecutor {
             }
             int attackTicks = bat ? AutoRoutesConfig.getInstance().getBatAttackTicks()
                     : AutoRoutesConfig.getInstance().getCryptAttackTicks();
-            boolean timeUp = stepTicks > attackTicks + serverLagTicks();
+            boolean timeUp = stepTicks > attackTicks + serverLagTicks() + cryptManaTicks;
             if (kills(bat) >= goal && seek == CryptSeek.NONE
                     && (timeUp || bat || weapon != AutoRoutesConfig.CryptWeapon.HYPERION || !cryptInBlast(client, player))) {
                 LOGGER.info("[AutoRoutes] Node #{} {}: {} kill(s) after holding use {} tick(s)", route.indexOf(node) + 1,

@@ -389,6 +389,7 @@ public final class AutoSecretFeature {
         BlessingChests.reset();
         backTo = null;
         clearsDone.clear();
+        reopenedForKey.clear();
         clearsGivenUp.clear();
         clearsToReopen.clear();
         tripFailures.clear();
@@ -598,6 +599,7 @@ public final class AutoSecretFeature {
         leftOnSentStep = null;
         LOGGER.info("[AutoSecret] puzzle {}: its last step got no answer - going back to it (phase {})", room, phase);
         cancelStep(phase, true, "Auto Secret: back to " + room);
+        forgetCutStep();
         RoomStatus.Room r = roomNamed(room);
         puzzlesDone.remove(room);
         if (r == null) {
@@ -607,6 +609,45 @@ public final class AutoSecretFeature {
         backTo = room;
         goPuzzle(DungeonLayout.capture(), r, Map.of());
     }
+
+    /** The step just stopped was marked done as it began: it is not, so it is offered again. */
+    private static void forgetCutStep() {
+        boolean tripThere = phase == Phase.TRAVEL || phase == Phase.SETTLE;
+        if (phase == Phase.AUTO_CLEAR || tripThere && (trip == Trip.CLEAR || trip == Trip.FINAL)) {
+            clearsDone.remove(target);
+        } else if (tripThere && trip == Trip.PUZZLE) {
+            puzzlesDone.remove(target);
+        }
+        if (pilot) {
+            Autopilot.dropCurrent("cut short");
+        }
+    }
+
+    /**
+     * The nearest mob room he can reach that Auto Clear was sent to and the map still shows uncleared, open again (once a room
+     * and run), or null: its last starred mob may hold the key a shut wither door wants.
+     */
+    private static String reopenUncleared(DungeonLayout layout, Map<Integer, Integer> dist) {
+        String best = null;
+        int near = Integer.MAX_VALUE;
+        for (String name : clearsDone) {
+            int room = roomIdOf(layout, name);
+            Integer away = dist.get(room);
+            if (away != null && away < near && !reopenedForKey.contains(name) && AutoClearFeature.isMobRoom(layout, room)
+                    && !com.killer560.hub.autoclear.AutoClearTargets.isClearedOnMap(layout, room)) {
+                best = name;
+                near = away;
+            }
+        }
+        if (best != null) {
+            reopenedForKey.add(best);
+            clearsDone.remove(best);
+        }
+        return best;
+    }
+
+    /** Rooms {@link #reopenUncleared} gave back this run. */
+    private static final Set<String> reopenedForKey = new HashSet<>();
 
     private static void tick(Minecraft client) {
         endTicks++;
@@ -5350,6 +5391,13 @@ public final class AutoSecretFeature {
                     setPhase(Phase.DECIDE);
                     return true;
                 }
+            }
+            String open = reopenUncleared(layout, dist);
+            if (open != null) {
+                LOGGER.info("[AutoSecret] wither door at cell {} wants a key: {} is not cleared on the map after all - back to"
+                        + " it first", best, open);
+                setPhase(Phase.DECIDE);
+                return true;
             }
             if (want == 0 && goHeldBack(layout, rooms, dist)) {
                 return true;   // a door nobody can open yet never costs him the saved room

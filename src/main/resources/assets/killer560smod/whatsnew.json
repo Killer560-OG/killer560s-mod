@@ -38,7 +38,9 @@
      "Auto Three Weirdos clicks the right chest the tick after the third talk",
      "Dungeons Autopilot with Multi Warps on now prices each trip on Hypixel by the warps and mana it really takes: near rooms come before far ones and the wait at Tic Tac Toe no longer goes to a room across the map.",
      "Auto Clear no longer stands still in a cleared room counting the mobs of a cleared room next door as its own",
-     "Secret Aura: a chest or lever is now clicked with the item you hold (standing or crouched) instead of swapping to the Dungeon Breaker, except when the swap gets the next warp out a tick sooner"
+     "Secret Aura: a chest or lever is now clicked with the item you hold (standing or crouched) instead of swapping to the Dungeon Breaker, except when the swap gets the next warp out a tick sooner",
+     "Auto Routes crypt and bat nodes no longer give up while you have no mana to cast: they wait for the mana (up to 5 more seconds).",
+     "Dungeons Autopilot no longer counts a room as cleared when it left that room to finish a puzzle, and goes back to an uncleared room before it waits at a wither door without a key"
     ]
    }
   ]
