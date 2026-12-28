@@ -119,6 +119,7 @@ public final class SimModule implements ModModule {
         // The sim's puzzles. Each owns its own arena and its own failure rule; they do nothing outside the sim.
         SimSecrets.register();
         SimRoomLevers.register();
+        SimCrushers.register();
         SimRedstoneKey.register();
         // Creeper Beams draws a beam between the two ends of each pair it has joined.
         SimCreeperPuzzle.registerRender();

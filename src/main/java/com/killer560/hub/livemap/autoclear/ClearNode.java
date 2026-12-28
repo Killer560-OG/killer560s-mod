@@ -65,6 +65,9 @@ public abstract class ClearNode {
         }
         Vec3 from = new Vec3(playerPos[0], playerPos[1] + TeleportUtils.eyeHeight(sneak), playerPos[2]);
         TeleportUtils.RaycastResult res = raycast.cast(from);
+        if (sneak) {
+            res = ClearExecutor.asPlanned(from, yaw, pitch, res);
+        }
         if (!res.succeeded() || res.pos() == null) {
             ModChat.send(ClearExecutor.CHAT, ModChat.bad("Failed"), ModChat.dim(" from "), ModChat.value(fmt(from)),
                     ModChat.dim(" yaw "), ModChat.value(String.format(java.util.Locale.US, "%.1f", yaw)),

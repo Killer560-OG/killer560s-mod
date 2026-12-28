@@ -449,6 +449,10 @@ public final class SecretAuraFeature {
                 logCand(key, "leverAnswerDue", kind, pos, distSq, "just clicked, not by this aura");
                 continue;
             }
+            if (com.killer560.hub.crushers.CrusherField.sightBlocked(eye, net.minecraft.world.phys.Vec3.atCenterOf(pos))) {
+                logCand(key, "behindCrusher", kind, pos, distSq, "a crusher is between the eye and it");
+                continue;
+            }
             logCand(key, a == null ? "eligible" : "eligibleRetry" + a.count(), kind, pos, distSq,
                     a == null ? "attempts=0" : "attempts=" + a.count());
             if (distSq < bestDist) {

@@ -376,6 +376,7 @@ public final class SimBuilder {
                 SimRoomPuzzles.armFloor(level);
                 // Lever rooms (Mines' barred door, Pressure Plates' boarded wall): blocks must stand first.
                 SimRoomLevers.armFloor(level);
+                SimCrushers.armFloor(level);
                 SimRedstoneKey.armFloor(level);
                 int still = 0;
                 StringBuilder gone = new StringBuilder();
@@ -648,8 +649,8 @@ public final class SimBuilder {
      * {@code Integer.MIN_VALUE}. Upward finds the floor, downward (Higher Blaze) the top level; the covered test
      * rejects a roof.
      */
-    private static int coveredStandable(ServerLevel level, int x, int z, boolean fromTop) {
-        int first = fromTop ? SimAltitude.maxWorldY() - 3 : SimAltitude.minWorldY();
+    private static int coveredStandable(ServerLevel level, int x, int z, boolean fromTop, int bottom) {
+        int first = fromTop ? SimAltitude.maxWorldY() - 3 : bottom;
         int last = fromTop ? SimAltitude.minWorldY() : SimAltitude.maxWorldY() - 3;
         int step = fromTop ? -1 : 1;
         for (int y = first; fromTop ? y >= last : y <= last; y += step) {
@@ -681,7 +682,7 @@ public final class SimBuilder {
                     }
                     int d = dx * dx + dz * dz;
                     if (d >= bestD) continue;
-                    int y = coveredStandable(level, x + dx, z + dz, fromTop);
+                    int y = coveredStandable(level, x + dx, z + dz, fromTop, SimAltitude.minWorldY());
                     if (y != Integer.MIN_VALUE) {
                         bestY = y;
                         bestX = x + dx;
@@ -930,7 +931,12 @@ public final class SimBuilder {
         } else {
             // Both scan directions need cover overhead (coming down finds the roof; Museum's tile centers are solid
             // pillars, so coming up found the roof too); a column with none gives way to the nearest covered one.
-            int y0 = coveredStandable(level, x, z, fromTop);
+            // With no room given (a floor's start) the scan begins at the doorway band: an Entrance can have a
+            // cavity under its floor.
+            int y0 = room == null ? coveredStandable(level, x, z, false, SimAltitude.toWorld(63)) : Integer.MIN_VALUE;
+            if (y0 == Integer.MIN_VALUE) {
+                y0 = coveredStandable(level, x, z, fromTop, SimAltitude.minWorldY());
+            }
             if (y0 != Integer.MIN_VALUE) {
                 landing = y0;
                 found = true;
@@ -1580,6 +1586,7 @@ public final class SimBuilder {
                 // Arm the puzzles as the floor path does: the solvers and autos read the puzzle's own state.
                 SimRoomPuzzles.armFloor(level);
                 SimRoomLevers.armFloor(level);
+                SimCrushers.armFloor(level);
                 SimRedstoneKey.armFloor(level);
                 SimPrince.scan(level);
                 // A reset keeps the load's mimic: the room comes back as it was loaded, not re-rolled.

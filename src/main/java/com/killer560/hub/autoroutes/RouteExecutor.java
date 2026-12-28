@@ -4618,6 +4618,9 @@ public final class RouteExecutor {
             next.addAll(found);
             liveHops = next;
             hopReplans++;
+            if (pair) {
+                RoutePathPlanner.remember(node, next);
+            }
             LOGGER.info("[AutoRoutes] Etherwarp ({}): flying {} new warp(s) from here instead (not saved)", what, found.size());
             loadHop(node, first);
         });
@@ -5251,7 +5254,8 @@ public final class RouteExecutor {
                 // same test runs every tick, so it goes the tick a look lands (he settles, a block moves); his left click
                 // sends it as it is. Before turnFirst, so a look replaced here is the one the server is told.
                 if (!running || activeNode != node || replanHops(player, node, "no look from here lands on "
-                        + warpTarget.toShortString(), warpAimHoldTicks, warpHopeless(player) ? 1 : REPLAN_AFTER,
+                        + warpTarget.toShortString(), warpAimHoldTicks,
+                        warpHopeless(player) || RoutePathPlanner.knownDead(node) ? 1 : REPLAN_AFTER,
                         node.type != RouteNode.Type.PATH) || !takeSkipClick(client)) {
                     return false;
                 }
@@ -5284,6 +5288,12 @@ public final class RouteExecutor {
                     warpAimFrom = at;
                     standingReaims++;
                 }
+            }
+            if (warpLanding != null && com.killer560.hub.crushers.CrusherField.warpBlocked(player.getEyePosition(), warpLanding)) {
+                if (holdDue("crusher:", traceIndex(node))) {
+                    logHold("crusher:", traceIndex(node), "Etherwarp ({}): held - a crusher is in the line or at the landing", what);
+                }
+                return false;
             }
             if (turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;

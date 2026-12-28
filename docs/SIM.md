@@ -54,6 +54,12 @@ Sim lessons that sit with a feature rather than the sim are in [LESSONS-AUTOCLEA
   before `makeWitherDoor`. A random floor's first key room can hold only 2 starred mobs: a Blood Rush case builds a
   new floor rather than skipping ahead (the helper shows the first key room on the rush path).
 
+## Crushers
+
+Table `crushers/Crushers` (room-relative boxes, step, period), measured from recordings. Each room starts its cycle at its
+own moment (not world time, not player presence), so `crushers/CrusherField` learns the phase from the blocks it sees and
+`roomsim/SimCrushers` picks a random start. A mover not yet seen to change counts as clear.
+
 ## Blood camp and real mob looks (simblood-1110)
 
 `SimBloodCamp` (Sim Settings "Watcher Blood Camp", default OFF) runs the Watcher's camp on the server tick; `SimMobLooks`

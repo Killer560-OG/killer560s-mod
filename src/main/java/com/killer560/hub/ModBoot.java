@@ -161,6 +161,7 @@ public final class ModBoot implements ClientModInitializer {
         if (Modules.installed("lib-dungeon")) {
             com.killer560.hub.dungeon.SecretDrops.register();
             DungeonState.register();
+            com.killer560.hub.crushers.CrusherField.register();
         }
         Modules.loadHere("posmsg");
         Modules.loadHere("thorn");

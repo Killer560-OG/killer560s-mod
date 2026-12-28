@@ -445,23 +445,44 @@ public final class RoutePathPlanner {
             }
             List<RouteNode.PathHop> saved = List.copyOf(n.pathHops);
             REPAIRS.put(n, new Repair(saved, null));   // asked once
-            RouteNode.PathHop h = saved.get(dead);
             int number = route.indexOf(n) + 1;
             LOGGER.info("[RoutePlan] path #{} in {}: no look can land saved warp {} of {} - planning from it now (not saved)",
                     number, route.roomName(), dead + 1, saved.size());
-            planAside(frame, route.pathDestination(n), RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()),
-                    saved.size() - dead + REPAIR_EXTRA, air, found -> {
-                if (found == null || deadHop(frame, found, air) >= 0) {
-                    LOGGER.info("[RoutePlan] path #{}: no other way found from warp {} - the saved warps stay", number,
-                            saved.indexOf(h) + 1);
-                    return;
+            repairFrom(frame, route.pathDestination(n), n, number, saved, dead, air);
+        }
+    }
+
+    /** Plans {@code saved}'s warps again from warp {@code from}'s spot; with no way from there, from the node's own. */
+    private static void repairFrom(RouteCoords.Frame frame, RouteNode dest, RouteNode n, int number,
+                                   List<RouteNode.PathHop> saved, int from, java.util.Set<Long> air) {
+        RouteNode.PathHop h = saved.get(from);
+        planAside(frame, dest, RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()), saved.size() - from + REPAIR_EXTRA, air,
+                found -> {
+            if (found == null || deadHop(frame, found, air) >= 0) {
+                LOGGER.info("[RoutePlan] path #{}: no other way found from warp {} - the saved warps stay", number, from + 1);
+                Repair now = REPAIRS.get(n);
+                if (from > 0 && now != null && now.flown() == null && now.saved().equals(saved)) {
+                    repairFrom(frame, dest, n, number, saved, 0, air);
                 }
-                List<RouteNode.PathHop> flown = new ArrayList<>(saved.subList(0, saved.indexOf(h)));
-                flown.addAll(found);
-                REPAIRS.put(n, new Repair(saved, List.copyOf(flown)));
-                LOGGER.info("[RoutePlan] path #{}: {} warp(s) ready in place of the {} saved", number, flown.size(),
-                        saved.size());
-            });
+                return;
+            }
+            List<RouteNode.PathHop> flown = new ArrayList<>(saved.subList(0, from));
+            flown.addAll(found);
+            REPAIRS.put(n, new Repair(saved, List.copyOf(flown)));
+            LOGGER.info("[RoutePlan] path #{}: {} warp(s) ready in place of the {} saved", number, flown.size(), saved.size());
+        });
+    }
+
+    /** Whether {@code src}'s saved warps were found unable to land: a hold on them is planned round at once. */
+    static boolean knownDead(RouteNode src) {
+        Repair r = REPAIRS.get(src);
+        return r != null && r.saved().equals(src.pathHops);
+    }
+
+    /** Warps planned on the spot for a known dead pair (a boom had opened the way): the next flight takes them unheld. */
+    static void remember(RouteNode src, List<RouteNode.PathHop> flown) {
+        if (knownDead(src)) {
+            REPAIRS.put(src, new Repair(List.copyOf(src.pathHops), List.copyOf(flown)));
         }
     }
 

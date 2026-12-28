@@ -5339,7 +5339,7 @@ public final class AutoClearFeature {
                 for (int dy = -4; dy <= 1; dy++) {
                     BlockPos pos = new BlockPos(x, y + dy, z);
                     if (!TeleportUtils.landable(pos) || pos.equals(TeleportUtils.standBlock(player.position()))
-                            || tombTrips.contains(pos)) {
+                            || tombTrips.contains(pos) || com.killer560.hub.crushers.CrusherField.inSweepOn(pos)) {
                         continue;   // never the block he stands on: his real eye found no face from here
                     }
                     Vec3 eye = new Vec3(x + 0.5, pos.getY() + 1.0 + com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING,
@@ -9317,7 +9317,7 @@ public final class AutoClearFeature {
                         if (masks.containsKey(k) || !columns.add(k)) {
                             continue;
                         }
-                        if (!TeleportUtils.standable(pos) || noExit.contains(pos)) {
+                        if (!TeleportUtils.standable(pos) || noExit.contains(pos) || com.killer560.hub.crushers.CrusherField.inSweepOn(pos)) {
                             continue;
                         }
                         Vec3 feet = new Vec3(x + 0.5, y + 1.0, z + 0.5);
@@ -9360,7 +9360,7 @@ public final class AutoClearFeature {
                         if (!reaches(weapon, feet, box)) {
                             continue;
                         }
-                        if (!TeleportUtils.standable(pos) || noExit.contains(pos)) {
+                        if (!TeleportUtils.standable(pos) || noExit.contains(pos) || com.killer560.hub.crushers.CrusherField.inSweepOn(pos)) {
                             masks.put(k, 0L);
                             continue;
                         }

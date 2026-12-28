@@ -1251,6 +1251,25 @@ public final class ClearExecutor {
     }
 
     /**
+     * {@code hit} as the planner reads it, where the client's world gives another answer: nothing (nothing within 61
+     * blocks, or a chunk the client does not have; refusing it kept his M7 Ice Fill trip from ever starting,
+     * fullclear-1016 run 036), or a crusher wall standing now, which the send waits for.
+     */
+    static TeleportUtils.RaycastResult asPlanned(Vec3 eye, float yaw, float pitch, TeleportUtils.RaycastResult hit) {
+        BlockPos at = hit.pos();
+        if (Minecraft.getInstance().level == null || at != null && com.killer560.hub.crushers.CrusherField.planFlags(
+                at.getX(), at.getY(), at.getZ(), 0, 1, 0) != 1) {
+            return hit;
+        }
+        EtherSearch planned = new EtherSearch(new LevelEtherGrid(Minecraft.getInstance().level));
+        double[] look = new double[3];
+        EtherSearch.look(yaw, pitch, look);
+        return planned.cast(eye.x, eye.y, eye.z, eye.x + look[0] * 61.0, eye.y + look[1] * 61.0,
+                eye.z + look[2] * 61.0) != EtherSearch.LANDS ? hit
+                : new TeleportUtils.RaycastResult(true, new BlockPos(planned.hitX, planned.hitY, planned.hitZ), null);
+    }
+
+    /**
      * Why a planned path cannot happen as planned, or null. Each hop is cast exactly as {@link ClearNode.EtherNode}
      * will cast it (its stand, sneaking eye, float yaw and pitch): it must land, within the hop range (the block's
      * center at most {@code range + 1} from the eye - the server refuses anything past its own reach), and on the
@@ -1265,27 +1284,11 @@ public final class ClearExecutor {
             return String.format(java.util.Locale.US, "its first warp starts %.1f blocks from him",
                     path.get(0).pos.distanceTo(from));
         }
-        EtherSearch planned = null;
         for (int i = 0; i < path.size(); i++) {
             ClearNode n = path.get(i);
             Vec3 eye = new Vec3(n.pos.x, n.pos.y + TeleportUtils.eyeHeight(true), n.pos.z);
             TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, n.yaw, n.pitch, 61.0);
-            if (hit.pos() == null && Minecraft.getInstance().level != null) {
-                // No answer from the client's world: nothing within 61 blocks, or a chunk the client does not have.
-                // The planner read the same world through LevelEtherGrid (in the sim with the server's mirror for the
-                // columns the client lacks), so ask it the same way: a hop far ahead of him is checked when he gets
-                // near it (ClearNode casts it again). Refusing it here kept his M7 Ice Fill trip - 9 warps, the 8th
-                // past the client's chunks - from ever starting (fullclear-1016 run 036).
-                if (planned == null) {
-                    planned = new EtherSearch(new LevelEtherGrid(Minecraft.getInstance().level));
-                }
-                double[] look = new double[3];
-                EtherSearch.look(n.yaw, n.pitch, look);
-                if (planned.cast(eye.x, eye.y, eye.z, eye.x + look[0] * 61.0, eye.y + look[1] * 61.0,
-                        eye.z + look[2] * 61.0) == EtherSearch.LANDS) {
-                    hit = new TeleportUtils.RaycastResult(true, new BlockPos(planned.hitX, planned.hitY, planned.hitZ), null);
-                }
-            }
+            hit = asPlanned(eye, n.yaw, n.pitch, hit);
             if (!hit.succeeded() || hit.pos() == null) {
                 return "warp " + (i + 1) + " lands nowhere" + (hit.pos() == null ? "" : " (stops at " + hit.pos().toShortString()
                         + (hit.state() == null ? "" : " " + hit.state().getBlock()) + ")") + String.format(java.util.Locale.US,
@@ -3913,6 +3916,12 @@ public final class ClearExecutor {
         }
         float yaw1 = reaim != null ? reaim[0] : yaw0;
         float pitch1 = reaim != null ? reaim[1] : pitch0;
+        if (ether != null && com.killer560.hub.crushers.CrusherField.warpBlocked(
+                aimFeet.add(0, TeleportUtils.eyeHeight(true), 0), Vec3.atBottomCenterOf(ether.above()))) {
+            waitReason = "a crusher in the hop's line or at its landing";
+            pendingHeldTicks++;
+            return;
+        }
         // A warp sent while the sneak is still fresh may be cast from his standing eye (1.62, not 1.27): aim where both eyes
         // land on the planned block, no tick spent; with no such look the hop waits one tick for the sneak to age. Not a wait
         // by default: routes never wait, so the look moves rather than the tick (zpew-standeye-senders). The look also moves

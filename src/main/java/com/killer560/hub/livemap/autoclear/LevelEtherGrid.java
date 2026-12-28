@@ -126,7 +126,9 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             lastKey = key;
             last = arr;
         }
-        return arr[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFF;
+        int f = arr[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFF;
+        return com.killer560.hub.crushers.CrusherField.planFlags(x, y, z, f,
+                EtherSearch.PASSABLE | EtherSearch.AIR, EtherSearch.BLACKLIST);
     }
 
     private byte[] localGet(long key) {
