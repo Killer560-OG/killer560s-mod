@@ -67,7 +67,8 @@
      "How Lucky Are You keeps each account's own chest bonuses after you switch accounts",
      "Dungeon sim: an etherwarp from outside into the Teleport Maze is refused as on Hypixel; its doorway still takes one",
      "Tooltips for Max Titanic Price, Auto Dialogue, Room Cleared and Map Theme now say what those settings do",
-     "Auto Sell at high ping no longer ends a visit early and lists a sold stack as refused"
+     "Auto Sell at high ping no longer ends a visit early and lists a sold stack as refused",
+     "New Arrow Poison card in HUD (off by default): shows how many Twilight and Toxic Arrow Poisons you carry, and warns you when you take out a bow with few or none left. Kit Check can now check them too (Arrow Poison At Least, off by default)."
     ]
    }
   ]

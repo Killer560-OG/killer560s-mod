@@ -52,6 +52,7 @@ public class KitCheckTab extends BaseTab {
         y = count(widgets, "Superboom TNT At Least", cfg::getBoom, cfg::setBoom, KitCheckConfig.BOOM_STEPS, cfg, contentX, y, contentWidth);
         y = count(widgets, "Decoys At Least", cfg::getDecoys, cfg::setDecoys, KitCheckConfig.BOOM_STEPS, cfg, contentX, y, contentWidth);
         y = count(widgets, "Arrows At Least", cfg::getArrows, cfg::setArrows, KitCheckConfig.ARROW_STEPS, cfg, contentX, y, contentWidth);
+        y = count(widgets, "Arrow Poison At Least", cfg::getPoison, cfg::setPoison, KitCheckConfig.POISON_STEPS, cfg, contentX, y, contentWidth);
         widgets.add(onOffButton("Check God Potion", cfg::isGodPotion, cfg::setGodPotion, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;

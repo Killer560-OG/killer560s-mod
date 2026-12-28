@@ -3,6 +3,7 @@
   "KitCheckTab": "Warns at the countdown if your kit is short."
  },
  "tooltips": {
-  "kit check": "When the dungeon countdown starts, shows a title and a chat line if your inventory is short of what you set below. It only looks: nothing is clicked or equipped for you."
+  "kit check": "When the dungeon countdown starts, shows a title and a chat line if your inventory is short of what you set below. It only looks: nothing is clicked or equipped for you.",
+  "arrow poison at least": "Warns if you carry fewer Twilight and Toxic Arrow Poisons together than this (Off = not checked, the default, 256 at most)."
  }
 }

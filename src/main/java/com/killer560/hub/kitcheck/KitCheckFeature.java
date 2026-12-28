@@ -1,14 +1,13 @@
 package com.killer560.hub.kitcheck;
 
 import com.killer560.hub.auction.BoosterCookie;
-import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.quiver.QuiverDisplayFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,9 +78,11 @@ public final class KitCheckFeature {
         List<String> refill = new ArrayList<>();
         if (kit) {
             Inventory inv = client.player.getInventory();
-            item(missing, refill, "Spirit Leap", "leap", cfg.getLeaps(), count(inv, "SPIRIT_LEAP"));
-            item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), count(inv, "SUPERBOOM_TNT"));
-            item(missing, refill, "Decoy", null, cfg.getDecoys(), count(inv, "DECOY"));
+            item(missing, refill, "Spirit Leap", "leap", cfg.getLeaps(), ItemNbt.count(inv, "SPIRIT_LEAP"));
+            item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), ItemNbt.count(inv, "SUPERBOOM_TNT"));
+            item(missing, refill, "Decoy", null, cfg.getDecoys(), ItemNbt.count(inv, "DECOY"));
+            item(missing, refill, "Arrow Poison", null, cfg.getPoison(),
+                    ItemNbt.count(inv, "TWILIGHT_ARROW_POISON") + ItemNbt.count(inv, "TOXIC_ARROW_POISON"));
             int arrows = cfg.getArrows() > 0 && com.killer560.hub.modules.Modules.installed("quiver")
                     ? QuiverDisplayFeature.arrowCount(client.player) : -1;
             if (arrows >= 0) {
@@ -119,17 +120,6 @@ public final class KitCheckFeature {
                 refill.add("/k gfs " + gfs);
             }
         }
-    }
-
-    private static int count(Inventory inv, String id) {
-        int total = 0;
-        for (int i = 0; i < 36; i++) {
-            ItemStack stack = inv.getItem(i);
-            if (id.equals(CheatUtils.skyblockId(stack))) {
-                total += stack.getCount();
-            }
-        }
-        return total;
     }
 
     /** For the testkit: forget the last check so the next countdown runs. */

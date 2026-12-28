@@ -53,6 +53,18 @@ public final class ItemNbt {
         return tag == null ? null : tag.getStringOr("id", null);
     }
 
+    /** How many of the Skyblock item {@code id} are in the hotbar and main inventory. */
+    public static int count(net.minecraft.world.entity.player.Inventory inv, String id) {
+        int total = 0;
+        for (int i = 0; i < net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (id.equals(skyblockId(stack))) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
     /** The level of a Skyblock enchantment ({@code "piercing"}) on {@code stack}, 0 for none. */
     public static int enchant(ItemStack stack, String id) {
         CompoundTag tag = view(stack);

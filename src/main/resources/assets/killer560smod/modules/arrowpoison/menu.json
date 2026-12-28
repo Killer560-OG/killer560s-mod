@@ -1,0 +1,12 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "arrow poison": "Shows how many Twilight and Toxic Arrow Poisons you carry in a HUD line, and warns you when you take out a bow with few or none left. It only counts: nothing is refilled for you.",
+  "arrow poison/count": "Which poisons are counted and warned about. With both, the warning goes by the two together.",
+  "arrow poison/only in dungeons": "Shows the count and the warning inside dungeons only. OFF shows them everywhere on SkyBlock.",
+  "arrow poison/text color": "Color of the Arrow Poison line. Right click puts it back to your menu theme's color.",
+  "arrow poison/warn when taking out a bow": "A title when you switch to a bow and have less poison than set below, or none. Each is said once a run, and again after you refill.",
+  "arrow poison/warn below": "You are warned when you have fewer poisons than this left (1 to 256).",
+  "arrow poison/warning sound": "Also plays a sound with the warning."
+ }
+}

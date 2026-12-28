@@ -1,0 +1,26 @@
+{
+  "id": "arrowpoison",
+  "name": "Arrow Poison",
+  "blurb": "Counts your arrow poisons and warns when they run low.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "arrowpoison"
+    ],
+    "classes": [
+      "gui/tab/ArrowPoisonTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/arrowpoison/**"
+  ],
+  "entry": "com.killer560.hub.arrowpoison.ArrowPoisonModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

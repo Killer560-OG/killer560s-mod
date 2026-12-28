@@ -15,9 +15,9 @@ public final class KitCheckConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-kitcheck.json");
     private static final Path ALERTS_PATH = ModPaths.config("killer560smod-dungeonalerts.json");
-    public static final int MAX_LEAPS = 16, MAX_BOOM = 64, MAX_DECOYS = 64, MAX_ARROWS = 300;
+    public static final int MAX_LEAPS = 16, MAX_BOOM = 64, MAX_DECOYS = 64, MAX_ARROWS = 300, MAX_POISON = 256;
     public static final int[] LEAP_STEPS = {0, 1, 2, 4, 8, 16}, BOOM_STEPS = {0, 1, 2, 4, 8, 16, 32, 64},
-            ARROW_STEPS = {0, 25, 50, 100, 200, 300};
+            ARROW_STEPS = {0, 25, 50, 100, 200, 300}, POISON_STEPS = {0, 16, 32, 64, 128, 256};
     private static final BoolFields<KitCheckConfig> BOOLS = new BoolFields<KitCheckConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("godPotion", true, c -> c.godPotion, (c, v) -> c.godPotion = v)
@@ -30,7 +30,7 @@ public final class KitCheckConfig {
     private static KitCheckConfig instance;
 
     private boolean enabled, godPotion = true, cookie, classChange, dupeClass, dupeSound = true, dupeParty;
-    private int leaps = MAX_LEAPS, boom = MAX_BOOM, decoys = MAX_DECOYS, arrows = MAX_ARROWS;
+    private int leaps = MAX_LEAPS, boom = MAX_BOOM, decoys = MAX_DECOYS, arrows = MAX_ARROWS, poison;
 
     public static KitCheckConfig getInstance() {
         if (instance == null) {
@@ -48,6 +48,7 @@ public final class KitCheckConfig {
             c.setBoom(ConfigJson.getInt(o, "boom", MAX_BOOM));
             c.setDecoys(ConfigJson.getInt(o, "decoys", MAX_DECOYS));
             c.setArrows(ConfigJson.getInt(o, "arrows", MAX_ARROWS));
+            c.setPoison(ConfigJson.getInt(o, "poison", 0));
         }
         instance = c;
         if (o == null || !o.has("dupeSound")) {
@@ -72,6 +73,7 @@ public final class KitCheckConfig {
         o.addProperty("boom", boom);
         o.addProperty("decoys", decoys);
         o.addProperty("arrows", arrows);
+        o.addProperty("poison", poison);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -108,4 +110,6 @@ public final class KitCheckConfig {
     public void setDecoys(int v) { decoys = Math.max(0, Math.min(MAX_DECOYS, v)); }
     public int getArrows() { return arrows; }
     public void setArrows(int v) { arrows = Math.max(0, Math.min(MAX_ARROWS, v)); }
+    public int getPoison() { return poison; }
+    public void setPoison(int v) { poison = Math.max(0, Math.min(MAX_POISON, v)); }
 }
