@@ -1,7 +1,6 @@
 package com.killer560.hub.livemap;
 
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.livemap.predict.LayoutGuesser;
 import com.killer560.hub.livemap.predict.PredictiveRoomsConfig;
@@ -9,6 +8,7 @@ import com.killer560.hub.livemap.predict.RoomDoorways;
 import com.killer560.hub.livemap.predict.RoomPredictor;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Arrays;
@@ -38,8 +38,13 @@ public final class PredictedLayout {
     private static final int TRIES = 20000;
     private static final int[] SHAPE_TILES = LayoutGuesser.SHAPE_TILES;
     /** The special rooms a one-tile dead end can be, in {@link SpecialRoomGuess}'s order. */
+    private static final String[] BLOOD_LABEL = {"Blood"};
+    private static final String[] MAYBE_BLOOD_LABEL = {"Blood?"};
+    /** The chance from which the pick is named without a "?": on held-out floors (tools/mapguess) the picks rated 70 to 80%
+     *  were right 69% of the time and those rated 80 to 90% 76%. */
+    private static final float BLOOD_SURE = 0.8f;
     private static final int[] SPECIALS = {LayoutGuesser.CHAMPION, LayoutGuesser.TRAP, LayoutGuesser.PUZZLE};
-    private static final PredictedLayout EMPTY = new PredictedLayout(LayoutGuesser.Result.NONE, null, 0, 0);
+    private static final PredictedLayout EMPTY = new PredictedLayout(LayoutGuesser.Result.NONE, null, 0, 0, false);
 
     /** From what the map shows. */
     private static final Slot SEEN = new Slot(false);
@@ -57,7 +62,11 @@ public final class PredictedLayout {
     private final int version;
     private final long key;
 
-    private PredictedLayout(LayoutGuesser.Result res, LayoutGuesser.Plan plan, int version, long key) {
+    /** The drawn Blood Room has been sure enough to be named without a "?". */
+    private final boolean bloodSure;
+
+    private PredictedLayout(LayoutGuesser.Result res, LayoutGuesser.Plan plan, int version, long key, boolean bloodSure) {
+        this.bloodSure = bloodSure;
         this.res = res;
         this.plan = plan;
         this.version = version;
@@ -98,6 +107,8 @@ public final class PredictedLayout {
         /** The floor last painted, which stays while it still fits; dropped with the map it was drawn for. */
         private LayoutGuesser.Plan drawn;
         private int drawnGeneration;
+        /** The drawn Blood Room tile once it was sure, -1 none. */
+        private int sureBlood = -1;
 
         Slot(boolean scan) {
             this.scan = scan;
@@ -173,6 +184,13 @@ public final class PredictedLayout {
             LayoutGuesser.Result res = LayoutGuesser.guess(view, key, LayoutGuesser.DRAWS, TRIES);
             LayoutGuesser.Plan plan = LayoutGuesser.plan(view, res, key, LayoutGuesser.PLAN_DRAWS, TRIES,
                     generation == drawnGeneration ? drawn : null);
+            int pick = -1;
+            for (int t = 0; plan != null && t < T; t++) {
+                if (plan.type[t] == LayoutGuesser.BLOOD) {
+                    pick = t;
+                }
+            }
+            sureBlood = sureBlood(generation == drawnGeneration ? sureBlood : -1, pick, pick < 0 ? 0 : res.blood[pick]);
             drawn = plan;
             drawnGeneration = generation;
             synchronized (PredictedLayout.class) {
@@ -180,7 +198,7 @@ public final class PredictedLayout {
                 if (key != wantedKey) {
                     return;
                 }
-                finished = new PredictedLayout(res, plan, ++published, key);
+                finished = new PredictedLayout(res, plan, ++published, key, sureBlood >= 0);
                 int blood = res.bloodTile();
                 LOGGER.debug("[LayoutGuess] floor {} puzzles {}: {} draw(s) fit{} in {} ms, blood {}", view.floor,
                         view.puzzles, res.samples, res.relaxed ? " (rules loosened)" : "",
@@ -188,6 +206,11 @@ public final class PredictedLayout {
                                 : blood % W + "," + blood / W + " " + Math.round(res.blood[blood] * 100) + "%");
             }
         }
+    }
+
+    /** The tile to name without a "?": once sure it stays so until the pick moves, so the label cannot flicker. */
+    static int sureBlood(int last, int pick, float chance) {
+        return pick >= 0 && (pick == last || chance >= BLOOD_SURE) ? pick : -1;
     }
 
     private static int cell(int tile) {
@@ -500,36 +523,38 @@ public final class PredictedLayout {
         return in < 0.001 ? -1 : (int) Math.min(99, 100 * ok / in);
     }
 
-    private static int outlineColor() {
-        return ThemeAccent.accent(0xFFCC6600) & 0x00FFFFFF | 0xC0000000;
-    }
-
     /** Everything the map's picture of the guess is painted from that the map's own key does not hold. */
     static void drawInputs(MapDrawCache.Key k) {
-        boolean on = PredictiveRoomsConfig.getInstance().isLayoutGuess();
-        k.add(on ? current().version : -1).add(on ? outlineColor() : 0);
+        k.add(PredictiveRoomsConfig.getInstance().isLayoutGuess() ? current().version : -1);
+    }
+
+    /** The guess to paint over the map, null when there is none to paint. */
+    private static PredictedLayout painted() {
+        if (!PredictiveRoomsConfig.getInstance().isLayoutGuess()) {
+            return null;
+        }
+        PredictedLayout now = current();
+        // the sim's own map shows the whole floor
+        return now.plan == null || !MapPainter.hideUnrevealed() && com.killer560.hub.dungeon.SimHooks.isActive() ? null : now;
     }
 
     /**
-     * Draws the guessed floor where the map draws none: rooms as joined shapes in their type's color, dimmer than a known
-     * room and darker the less sure, inside a thin outline in the menu theme's color; fainter doors between them where the
-     * map shows none; a "?" one-tile special room split into the kinds it can be. Inside the map's draw cache.
+     * Draws the guessed rooms where the map draws none, shaped and colored as known ones and only a little dimmer; a "?"
+     * one-tile special room split into the kinds it can be; "Blood" (or "Blood?" while unsure) on the guessed Blood Room. Inside the map's draw cache.
      */
     static void draw(GuiGraphicsExtractor graphics, LiveMapConfig cfg, float ox, float oy, float ppu) {
-        if (!PredictiveRoomsConfig.getInstance().isLayoutGuess()) {
+        PredictedLayout now = painted();
+        if (now == null) {
             return;
         }
-        PredictedLayout now = current();
         LayoutGuesser.Result res = now.res;
         LayoutGuesser.Plan plan = now.plan;
         boolean scanned = !MapPainter.hideUnrevealed();
-        if (plan == null || scanned && com.killer560.hub.dungeon.SimHooks.isActive()) {
-            return; // no guess, or the sim's own map: it shows the whole floor
-        }
         int[] settled = MapInference.current().cell();
         List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
         int[] extent = MapPainter.gridExtent(groups);
-        int outline = outlineColor();
+        int blood = -1;
+        int bloodColor = 0;
         GuiRects rects = GuiRects.begin(graphics);
         for (int t = 0; t < T; t++) {
             long mask = plan.mask[t];
@@ -543,21 +568,24 @@ public final class PredictedLayout {
                 continue; // the map draws the scanned room itself
             }
             int kind = plan.shown(res, t);
-            int color = shade(kind, res.type[t][kind], cfg);
+            int color = dim(kindColor(LayoutGuesser.TYPE_NAMES[kind], cfg), res.type[t][kind]);
             int gx = idx % G;
             int gz = idx / G;
             boolean east = t % W + 1 < W && (mask >> (t + 1) & 1) != 0;
             boolean south = t + W < T && (mask >> (t + W) & 1) != 0;
-            boolean west = t % W > 0 && (mask >> (t - 1) & 1) != 0;
-            boolean north = t >= W && (mask >> (t - W) & 1) != 0;
-            int x0 = MapPainter.px(ox, MapPainter.cellPos(gx), ppu);
-            int y0 = MapPainter.px(oy, MapPainter.cellPos(gz), ppu);
-            int x1 = MapPainter.px(ox, MapPainter.cellPos(gx) + MapPainter.cellSize(gx), ppu);
-            int y1 = MapPainter.px(oy, MapPainter.cellPos(gz) + MapPainter.cellSize(gz), ppu);
-            if (Long.bitCount(mask) == 1 && isSpecial(res.guess[t]) && HeldMap.roomShown(idx)) {
-                fillSpecial(rects, res, t, cfg, x0, y0, x1, y1);
+            int[] split = NONE;
+            if (Long.bitCount(mask) == 1 && HeldMap.roomShown(idx)) {
+                split = isSpecial(res.guess[t]) ? likely(res, t) : NONE;
+            } else if (Long.bitCount(mask) == 1 && kind != LayoutGuesser.BLOOD) {
+                split = undecided(res.type[t]);
+            }
+            if (split.length == 0) {
+                fill(rects, ox, oy, ppu, gx, gz, color);
             } else {
-                rects.fill(x0, y0, x1, y1, color);
+                fillSpecial(rects, res.type[t], split, cfg, MapPainter.px(ox, MapPainter.cellPos(gx), ppu),
+                        MapPainter.px(oy, MapPainter.cellPos(gz), ppu),
+                        MapPainter.px(ox, MapPainter.cellPos(gx) + MapPainter.cellSize(gx), ppu),
+                        MapPainter.px(oy, MapPainter.cellPos(gz) + MapPainter.cellSize(gz), ppu));
             }
             if (east) {
                 fill(rects, ox, oy, ppu, gx + 1, gz, color);
@@ -568,30 +596,91 @@ public final class PredictedLayout {
             if (east && south && (mask >> (t + W + 1) & 1) != 0) {
                 fill(rects, ox, oy, ppu, gx + 1, gz + 1, color);
             }
-            // an edge runs on across the join to the room's next tile
-            int xe = east ? MapPainter.px(ox, MapPainter.cellPos(gx + 2), ppu) : x1;
-            int ys = south ? MapPainter.px(oy, MapPainter.cellPos(gz + 2), ppu) : y1;
-            if (!west) {
-                rects.fill(x0, y0, x0 + 1, ys, outline);
-            }
-            if (!north) {
-                rects.fill(x0, y0, xe, y0 + 1, outline);
-            }
-            if (!east) {
-                rects.fill(x1 - 1, y0, x1, ys, outline);
-            }
-            if (!south) {
-                rects.fill(x0, y1 - 1, xe, y1, outline);
-            }
-        }
-        for (int e = 0; e < 2 * T; e++) {
-            if (plan.door[e] && doorGuessed(now, e, settled, extent, scanned)) {
-                int gx = e / 2 % W * 2 + ((e & 1) == 0 ? 1 : 0);
-                int gz = e / 2 / W * 2 + (e & 1);
-                fillDoor(rects, ox, oy, ppu, gx, gz, shade(plan.wither[e] ? LayoutGuesser.BLOOD : LayoutGuesser.NORMAL, 0.2f, cfg));
+            if (kind == LayoutGuesser.BLOOD) {
+                blood = idx;
+                bloodColor = color;
             }
         }
         rects.submit();
+        if (blood >= 0 && cfg.getRoomLabels() >= 3 && !bloodLabelledElsewhere(blood)) {
+            int text = MapPainter.unopenedTextColor();
+            MapPainter.drawFittedLines(graphics, Minecraft.getInstance().font, now.bloodSure ? BLOOD_LABEL : MAYBE_BLOOD_LABEL,
+                    ox + (MapPainter.cellPos(blood % G) + MapPainter.ROOM_UNITS / 2f) * ppu,
+                    oy + (MapPainter.cellPos(blood / G) + MapPainter.ROOM_UNITS / 2f) * ppu,
+                    MapPainter.ROOM_UNITS * ppu, MapPainter.ROOM_UNITS * ppu,
+                    MapPainter.LABEL_SCALE * cfg.getFontScale() * ppu, text, MapPainter.labelShadow(cfg, text, bloodColor));
+        }
+    }
+
+    /** Whether the map or the Special Room Guess writes "Blood" on this tile already. */
+    private static boolean bloodLabelledElsewhere(int idx) {
+        LiveMapFeature.RoomGroup group = MapInference.roomAt(idx);
+        return group != null && MapPainter.bloodLabelled(group)
+                || PredictiveRoomsConfig.getInstance().isSpecialGuess() && MapPainter.hideUnrevealed()
+                && PredictedRoomsPainter.shown() && HeldMap.roomShown(idx) && !HeldMap.roomOpened(idx)
+                && SpecialRoomGuess.behindBloodDoor(idx);
+    }
+
+    /** The guessed doors where the map shows none, sized, placed and colored as real ones; drawn with the map's doors. */
+    static void drawDoors(GuiRects rects, LiveMapConfig cfg, float ox, float oy, float ppu) {
+        PredictedLayout now = painted();
+        if (now == null) {
+            return;
+        }
+        int[] settled = MapInference.current().cell();
+        int[] extent = MapPainter.gridExtent(LiveMapFeature.groupsView());
+        boolean scanned = !MapPainter.hideUnrevealed();
+        for (int e = 0; e < 2 * T; e++) {
+            if (!now.plan.door[e] || !doorGuessed(now, e, settled, extent, scanned)) {
+                continue;
+            }
+            int a = e / 2;
+            int b = (e & 1) == 0 ? a + 1 : a + W;
+            String ta = now.sideType(a);
+            String tb = now.sideType(b);
+            boolean entrance = "ENTRANCE".equals(ta) || "ENTRANCE".equals(tb);
+            boolean blood = "BLOOD".equals(ta) || "BLOOD".equals(tb);
+            boolean wither = !entrance && !blood && now.plan.wither[e];
+            int color = entrance ? cfg.getColorEntrance() : blood ? cfg.color(MapThemes.BLOOD_DOOR)
+                    : wither ? cfg.getColorWitherDoor() : openDoorColor(ta, tb, cfg);
+            float sure = now.res.door[e];
+            int[] dr = MapPainter.doorPx(a % W * 2 + ((e & 1) == 0 ? 1 : 0), a / W * 2 + (e & 1), ox, oy, ppu);
+            rects.fill(dr[0], dr[1], dr[2], dr[3], dim(color, sure));
+            if (wither && cfg.isWitherDoorOutline()) {
+                MapPainter.witherDoorOutline(rects::outline, dr[0], dr[1], dr[2], dr[3], cfg,
+                        dim(cfg.drawnWitherDoorOutlineColor(), sure));
+            }
+        }
+    }
+
+    /** The type on one side of a door: as the map shows that room, else the guess's. */
+    private String sideType(int t) {
+        LiveMapFeature.RoomGroup group = MapInference.roomAt(cell(t));
+        if (group != null && MapPainter.isRevealed(group) && !"UNKNOWN".equals(MapPainter.roomType(group))) {
+            return MapPainter.roomType(group);
+        }
+        int kind = res.known[t] ? res.guess[t] : plan.shown(res, t);
+        return LayoutGuesser.TYPE_NAMES[Math.max(0, kind)];
+    }
+
+    /** An open door's color, by the rule {@link MapPainter#connectorColor} and the Fairy door follow. */
+    private static int openDoorColor(String a, String b, LiveMapConfig cfg) {
+        boolean fairy = "FAIRY".equals(a) || "FAIRY".equals(b);
+        String type = fairy ? "FAIRY" : MapPainter.typePriority(a) <= MapPainter.typePriority(b) ? a : b;
+        int own = cfg.palette()[fairy ? MapThemes.FAIRY_DOOR : MapThemes.NORMAL_DOOR];
+        return own == MapThemes.FOLLOW || !fairy && MapPainter.typePriority(type) != MapPainter.typePriority("NORMAL")
+                ? kindColor(type, cfg) : own;
+    }
+
+    /** A room type's fill, as {@link MapPainter#roomColor} picks it. */
+    private static int kindColor(String type, LiveMapConfig cfg) {
+        return "BLOOD".equals(type) ? cfg.getColorBlood()
+                : cfg.isColourByType() ? MapPainter.typeColor(type, cfg) : cfg.getColorNormal();
+    }
+
+    /** The one mark of a guess: a light dimming, a little less the surer it is. */
+    static int dim(int color, float sure) {
+        return MapPainter.multiply(color, 0.66f + 0.14f * Math.max(0, Math.min(1, sure)));
     }
 
     /** A guessed door is painted only where the map shows none: not between two cells the map already draws. */
@@ -609,49 +698,54 @@ public final class PredictedLayout {
                 && !(scanned && LiveMapFeature.effectiveTile(between) != LiveMapFeature.Tile.UNKNOWN);
     }
 
-    /** The middle half of the gap between two rooms, as a real door is drawn. */
-    private static void fillDoor(GuiRects rects, float ox, float oy, float ppu, int gx, int gz, int color) {
-        int x = MapPainter.cellPos(gx);
-        int y = MapPainter.cellPos(gz);
-        int w = MapPainter.cellSize(gx);
-        int h = MapPainter.cellSize(gz);
-        boolean across = (gx & 1) != 0;
-        rects.fill(MapPainter.px(ox, across ? x : x + w / 4, ppu), MapPainter.px(oy, across ? y + h / 4 : y, ppu),
-                MapPainter.px(ox, across ? x + w : x + w - w / 4, ppu), MapPainter.px(oy, across ? y + h - h / 4 : y + h, ppu),
-                color);
+    private static final int[] NONE = {};
+    /** An even bet: on held-out floors (tools/mapguess) a tile below it is more often a plain room. Not final: a test
+     *  lowers it, because which tiles cross it depends on the whole floor. */
+    private static float specialBet = 0.5f;
+
+    /** The kinds to mark on a guessed one-tile room: none unless puzzle, trap or miniboss is at least an even bet between
+     *  them, else each that is still possible. A kind the floor has used up has no chance left. */
+    static int[] undecided(float[] chance) {
+        float sum = 0;
+        for (int kind : SPECIALS) {
+            sum += chance[kind];
+        }
+        if (sum < specialBet) {
+            return NONE;
+        }
+        float least = sum * 0.05f;
+        return java.util.Arrays.stream(SPECIALS).filter(kind -> chance[kind] >= least).toArray();
     }
 
     private static boolean isSpecial(int kind) {
         return kind == LayoutGuesser.PUZZLE || kind == LayoutGuesser.TRAP || kind == LayoutGuesser.CHAMPION;
     }
 
-    /** The kinds a one-tile special room can be, side by side: each at least half as likely as the likeliest, and as wide as
-     *  it is likely. */
-    private static void fillSpecial(GuiRects rects, LayoutGuesser.Result res, int t, LiveMapConfig cfg, int x0, int y0, int x1,
-                                    int y1) {
-        float[] chance = res.type[t];
+    /** For a room the map shows: the special kinds at least half as likely as the likeliest. */
+    private static int[] likely(LayoutGuesser.Result res, int t) {
         float least = res.typeChance(t) / 2;
-        float sum = 0;
-        for (int kind : SPECIALS) {
-            sum += chance[kind] >= least ? chance[kind] : 0;
-        }
-        int spare = x1 - x0; // the pixels rounding leaves over go to the likeliest
-        for (int kind : SPECIALS) {
-            spare -= chance[kind] >= least ? (int) ((x1 - x0) * chance[kind] / sum) : 0;
-        }
-        int from = x0;
-        for (int kind : SPECIALS) {
-            if (chance[kind] >= least) {
-                int to = from + (int) ((x1 - x0) * chance[kind] / sum) + (kind == res.guess[t] ? spare : 0);
-                rects.fill(from, y0, to, y1, shade(kind, sum, cfg));
-                from = to;
-            }
-        }
+        return java.util.Arrays.stream(SPECIALS).filter(kind -> res.type[t][kind] >= least).toArray();
     }
 
-    private static int shade(int kind, float sure, LiveMapConfig cfg) {
-        return MapPainter.multiply(MapPainter.typeColor(LayoutGuesser.TYPE_NAMES[kind], cfg),
-                0.3f + 0.45f * Math.max(0, Math.min(1, sure)));
+    /** The kinds a one-tile special room can be, side by side, each as wide as it is likely. */
+    private static void fillSpecial(GuiRects rects, float[] chance, int[] kinds, LiveMapConfig cfg, int x0, int y0, int x1,
+                                    int y1) {
+        float sum = 0;
+        int widest = kinds[0];
+        for (int kind : kinds) {
+            sum += chance[kind];
+            widest = chance[kind] >= chance[widest] ? kind : widest; // a tie goes where the guess's does
+        }
+        int spare = x1 - x0; // the pixels rounding leaves over go to the likeliest
+        for (int kind : kinds) {
+            spare -= (int) ((x1 - x0) * chance[kind] / sum);
+        }
+        int from = x0;
+        for (int kind : kinds) {
+            int to = from + (int) ((x1 - x0) * chance[kind] / sum) + (kind == widest ? spare : 0);
+            rects.fill(from, y0, to, y1, dim(MapPainter.typeColor(LayoutGuesser.TYPE_NAMES[kind], cfg), sum));
+            from = to;
+        }
     }
 
     private static void fill(GuiRects rects, float ox, float oy, float ppu, int gx, int gz, int color) {

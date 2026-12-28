@@ -470,7 +470,10 @@ public final class MapPainter {
      * 0xFFFFAA00) are the two outlines it was always drawn with, one on the edge and one just outside.
      */
     static void witherDoorOutline(Outliner out, int x0, int y0, int x1, int y1, LiveMapConfig cfg) {
-        int color = cfg.drawnWitherDoorOutlineColor();
+        witherDoorOutline(out, x0, y0, x1, y1, cfg, cfg.drawnWitherDoorOutlineColor());
+    }
+
+    static void witherDoorOutline(Outliner out, int x0, int y0, int x1, int y1, LiveMapConfig cfg, int color) {
         for (int ring = cfg.getWitherDoorOutlineThickness() - 1; ring >= 0; ring--) {
             out.outline(x0 - ring, y0 - ring, x1 - x0 + 2 * ring, y1 - y0 + 2 * ring, color);
         }
@@ -1107,7 +1110,7 @@ public final class MapPainter {
         return new float[]{ux, uz, uw, uh};
     }
 
-    private static int[] doorPx(int gx, int gz, float ox, float oy, float ppu) {
+    static int[] doorPx(int gx, int gz, float ox, float oy, float ppu) {
         float[] b = doorUnits(gx, gz);
         return new int[]{px(ox, b[0], ppu), px(oy, b[1], ppu), px(ox, b[0] + b[2], ppu), px(oy, b[1] + b[3], ppu)};
     }
@@ -1202,6 +1205,7 @@ public final class MapPainter {
             int[] dr = doorPx(gx, gz, ox, oy, ppu);
             rects.fill(dr[0], dr[1], dr[2], dr[3], connectorColor(idx, cfg));
         }
+        PredictedLayout.drawDoors(rects, cfg, ox, oy, ppu);
         rects.submit();
     }
 

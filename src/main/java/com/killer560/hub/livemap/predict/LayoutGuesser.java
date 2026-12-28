@@ -458,10 +458,10 @@ public final class LayoutGuesser {
         public final boolean[] wither = new boolean[2 * T];
         private boolean relaxed;
 
-        /** The type to paint: a special kind only once it is at least an even bet. */
+        /** The type to paint: a special kind only once it is at least an even bet, but the floor's one Blood Room always. */
         public int shown(Result res, int t) {
             int k = type[t];
-            return k > NORMAL && res.type[t][k] < 0.5f ? NORMAL : k;
+            return k > NORMAL && k != BLOOD && res.type[t][k] < 0.5f ? NORMAL : k;
         }
 
         /** Whether nothing the view knows contradicts this floor. */

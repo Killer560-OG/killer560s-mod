@@ -22,7 +22,6 @@ import java.util.Set;
  */
 public final class PredictedRoomsPainter {
 
-    static final float GUESS_DARKEN = 0.6f;
     /**
      * The name (and secrets line) of a room he has seen into but not entered: grayer than both the #AAAAAA of an entered room
      * ({@link MapPainter#stateColor}) and the old #E0E0E0. The room's fill is unchanged.
@@ -139,7 +138,7 @@ public final class PredictedRoomsPainter {
 
     private static void drawPrediction(GuiGraphicsExtractor graphics, Font font, LiveMapConfig cfg,
                                        RoomPredictor.Prediction p, float ox, float oy, float ppu) {
-        int color = MapPainter.multiply(MapPainter.typeColor(p.type(), cfg), 0.85f);
+        int color = PredictedLayout.dim(MapPainter.typeColor(p.type(), cfg), 1);
         if (p.certainTiles().length == 0) {
             return;
         }
@@ -154,6 +153,9 @@ public final class PredictedRoomsPainter {
             }
             if (certain.contains(t + 2 * DungeonLayout.GRID)) {
                 fill(graphics, ox, oy, ppu, gx, gz + 1, color);
+                if (certain.contains(t + 2) && certain.contains(t + 2 * DungeonLayout.GRID + 2)) {
+                    fill(graphics, ox, oy, ppu, gx + 1, gz + 1, color); // a 2x2's middle
+                }
             }
         }
         // On the room's own tiles, not the center of its bounding box (an L's box center is its empty corner). MapPainter.labelBox is the one rule for both.
@@ -224,7 +226,8 @@ public final class PredictedRoomsPainter {
         if (n == 1) {
             // Only one thing it can be (the Blood Room behind its blood door, or the miniboss room once the trap and every puzzle are accounted for): filled in that room's own color.
             int solid = MapPainter.typeColor(types.get(0), cfg);
-            graphics.fill(x0, y0, x1, y1, "BLOOD".equals(types.get(0)) ? MapPainter.unexploredFill(solid, cfg) : solid);
+            graphics.fill(x0, y0, x1, y1, "BLOOD".equals(types.get(0)) ? MapPainter.unexploredFill(solid, cfg)
+                    : PredictedLayout.dim(solid, 1));
             if ("BLOOD".equals(types.get(0)) && cfg.getRoomLabels() >= 3) {
                 // Labeled like MapPainter labels it.
                 MapPainter.drawFittedLines(graphics, font, new String[]{"Blood"},
@@ -238,7 +241,7 @@ public final class PredictedRoomsPainter {
         for (int i = 0; i < n; i++) {
             int a = x0 + (x1 - x0) * i / n;
             int b = x0 + (x1 - x0) * (i + 1) / n;
-            graphics.fill(a, y0, b, y1, MapPainter.multiply(MapPainter.typeColor(types.get(i), cfg), GUESS_DARKEN));
+            graphics.fill(a, y0, b, y1, PredictedLayout.dim(MapPainter.typeColor(types.get(i), cfg), 0));
         }
         question(graphics, font, cfg, gx, gz, ox, oy, ppu);
     }

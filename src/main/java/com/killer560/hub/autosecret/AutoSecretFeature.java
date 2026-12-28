@@ -497,6 +497,7 @@ public final class AutoSecretFeature {
         }
         Phase was = phase;
         phase = Phase.IDLE;
+        HideWhenLow.cancelHome(Minecraft.getInstance(), reason);
         BlessingChests.cancel();
         AutoClearFeature.princeLast(false);
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTO_SECRET);
@@ -520,7 +521,7 @@ public final class AutoSecretFeature {
         lastStopReason = reason;
         status = "Stopped: " + reason;
         LOGGER.info("[AutoSecret] stopped: {}", reason);
-        if (reason.startsWith("nothing left to do")) {
+        if (quietStop || reason.startsWith("nothing left to do")) {
             // The run finished on its own: log only (killer560, 2026-10-17: "remove the stopped: nothing left to do line").
             ModChat.log(chatName(), ModChat.bad("Stopped"), ModChat.dim(" - " + reason));
         } else {
@@ -4271,7 +4272,7 @@ public final class AutoSecretFeature {
         }
         if (o.tryWither() && witherKeyGone != null) {
             // The only way on is a wither door no key can open any more: stop now, not after a stand at it.
-            stop(o.why() + " - no wither key left to get for the wither door, over to you", false);
+            endRun(o.why() + " - no wither key left to get for the wither door, over to you");
             return;
         }
         if (o.tryWither() && reviveDoors(layout)) {
@@ -4288,8 +4289,29 @@ public final class AutoSecretFeature {
         String why = o.why() + (Autopilot.bloodOpened() ? " - blood door open, over to you for the blood camp"
                 : " - over to you");
         logLeft(rooms);
+        endRun(why);
+    }
+
+    /** Dungeons Autopilot ran out of things to reach: a Solo run goes to the green room and ends there. */
+    private static void endRun(String why) {
+        if (AutoSecretConfig.getInstance().getRunMode() != AutoSecretConfig.RunMode.PARTY
+                && HideWhenLow.goHome(Minecraft.getInstance(), why)) {
+            say(ModChat.bad("Stopped"), ModChat.dim(" - " + why + " - going to the green room"));
+            status = "Going to the green room";
+            Autopilot.setHud("Finishing", "to the green room");
+            return;
+        }
         stop(why, false);
     }
+
+    /** Ends a run whose stop line is already in chat. */
+    static void stopQuietly(String reason) {
+        quietStop = true;
+        stop(reason, true);
+        quietStop = false;
+    }
+
+    private static boolean quietStop;
 
     /** In the room being explored, and the map has what the visit was for: which room it is and how it is turned. */
     private static boolean exploredRead() {

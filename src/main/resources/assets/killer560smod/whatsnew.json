@@ -51,7 +51,9 @@
      "Auto Water Board now always plays its own fastest clicks, made for its warps, whatever the Water Board Solver's settings say and with that solver off too. The solver knows that water which only just touches an outlet moves no door on Hypixel, so tight solutions no longer end with doors still shut, and an auto puzzle's warp that lands on the wrong block or never lands is noticed at once. Auto Water Board always plays the fastest clicks for the board: Optimized Solutions, Timing Precision and Replan Reaction Time are now only for solving by hand, and the auto also works with the Water Board Solver switched off.",
      "Auto Routes: the Dungeon Breaker linger no longer swaps to the breaker in a server tick where a use or click already went out; it swaps the next tick.",
      "Dungeon sim: passing quickly through the Fairy room or the Entrance now always counts the room.",
-     "Water Board Solver waits for a gate that is still moving instead of leaving it out; auto puzzles hold their hotbar swap a tick after a click in the same server tick; Terminal Custom GUI on Numbers ignores a later number clicked before the earlier ones; dungeon sim: no trap room on Entrance, Floor 1 and Floor 2, and Necron stays in P4 until he is hit down."
+     "Water Board Solver waits for a gate that is still moving instead of leaving it out; auto puzzles hold their hotbar swap a tick after a click in the same server tick; Terminal Custom GUI on Numbers ignores a later number clicked before the earlier ones; dungeon sim: no trap room on Entrance, Floor 1 and Floor 2, and Necron stays in P4 until he is hit down.",
+     "Dungeon map: a guessed room still undecided between puzzle, trap and miniboss is split into strips of those colors, and a guessed Blood Room reads Blood? until the guess is at least 80 percent sure Dungeon map: predicted rooms and doors now look like real ones, only a little dimmer, and the guessed Blood Room is labeled",
+     "When a Solo run has nothing left it can reach, Dungeons Autopilot now goes to the green room and waits there, out of the traps' reach"
     ]
    }
   ]

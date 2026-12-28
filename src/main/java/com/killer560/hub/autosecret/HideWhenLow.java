@@ -10,6 +10,7 @@ import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.BeforeMove;
 import com.killer560.hub.util.BodyAim;
@@ -52,7 +53,7 @@ public final class HideWhenLow {
     /** Which Dungeons Autopilot part is running (only those two hide). */
     public enum Part { NONE, RUSH, SECRETS }
 
-    private enum State { IDLE, GO, TRAVEL, WAIT, RESTORE }
+    private enum State { IDLE, GO, TRAVEL, WALK, WAIT, RESTORE }
 
     /** Ticks between two Wither Impacts while he waits: once a second (it has no cooldown, only its mana cost). */
     static final int CAST_TICKS = 20;
@@ -67,6 +68,9 @@ public final class HideWhenLow {
     private static final int TRAVEL_TICKS = 400;
     /** Longest the slot waits for a tick a swap does not follow a use (GrimAC PacketOrderE). */
     private static final int RESTORE_TICKS = 10;
+    /** The walk out of the run's last room with no mana, and the trips it takes before giving up. */
+    private static final int WALK_TICKS = 200;
+    private static final int HOME_TRIES = 4;
     /** Wait Until is held at least this far above Hide Below, so a wait never ends under the line it began at. */
     private static final int MIN_GAP = 5;
 
@@ -86,6 +90,22 @@ public final class HideWhenLow {
     private static Runnable next;
     private static Runnable nextHeld;
     private static boolean rushResume;
+    /**
+     * The end of a Solo run ({@link #goHome}): the same trip, to the Entrance only, and no wait there. {@code homeWhy} is
+     * the run's stop reason, {@code homeFrom} the room it ended in (a trap there may reach him: never the safe spot),
+     * {@code detour} goes to another safe room first after a trip that failed.
+     */
+    private static boolean home;
+    private static String homeWhy = "";
+    private static int homeFrom = -1;
+    private static int homeTries;
+    private static boolean detour;
+    private static boolean walked;
+    private static boolean useWas;
+    private static boolean attackWas;
+    /** Test hooks: the trip goes to this block (no map on the test server), and mana reads as short until the walk. */
+    private static BlockPos testHome;
+    private static boolean testNoMana;
     private static boolean unsafeSaid;
     /** Test hook: wait in place with this class forced (null = read it), never ending on health. */
     private static boolean test;
@@ -155,7 +175,8 @@ public final class HideWhenLow {
         }
         ticks++;
         if (Activities.isRunning("autoroutes")) {
-            AutoRoutesFeature.cancelForInteractiveMap("Hide When Low");   // a start node he stands on armed
+            AutoRoutesFeature.cancelForInteractiveMap(home ? "the trip to the green room"
+                    : "Hide When Low");   // a start node he stands on armed
         }
         switch (state) {
             case GO -> go(p);
@@ -165,9 +186,20 @@ public final class HideWhenLow {
                         Activities.stop("mapwarps", "");
                     }
                     ClearExecutor.setExternalOwner(false);
-                    wait(p);
+                    if (home) {
+                        arrived(p);
+                    } else {
+                        wait(p);
+                    }
+                } else if (home && ticks % 5 == 0 && manaShort(p) && !walked
+                        && DungeonLayout.capture().currentRoom() == homeFrom) {
+                    Activities.stop("mapwarps", "");
+                    ClearExecutor.setExternalOwner(false);
+                    state = State.GO;
+                    ticks = 0;
                 }
             }
+            case WALK -> walk(client, p);
             case WAIT -> heal(client, p);
             case RESTORE -> restore(client, p);
             default -> {
@@ -176,8 +208,155 @@ public final class HideWhenLow {
         return true;
     }
 
+    /**
+     * Solo ended with nothing left it can reach: to the Entrance (the green room) and stay, the trip starting in this tick.
+     * The run stays on, held, until he is there, so his movement keys, the switch and Escape end it as they end any step.
+     *
+     * @return false when there is nowhere to go (already there, or Dungeons Autopilot is off): the run stops where it is
+     */
+    static boolean goHome(Minecraft client, String why) {
+        LocalPlayer p = client.player;
+        if (p == null || state != State.IDLE || !DungeonsAutopilot.isOn()) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        int here = layout.currentRoom();
+        if (here >= 0 && RoomStatus.rooms().stream().anyMatch(r -> r.room() == here && r.isType("ENTRANCE"))) {
+            return false;
+        }
+        home = true;
+        homeWhy = why;
+        homeFrom = here;
+        homeTries = 0;
+        detour = false;
+        walked = false;
+        useWas = client.options.keyUse.isDown();
+        attackWas = client.options.keyAttack.isDown();
+        part = Part.SECRETS;
+        ticks = 0;
+        slotBefore = p.getInventory().getSelectedSlot();
+        state = State.GO;
+        LOGGER.info("{} the run is over ({}) - going to the green room from {}", WHO, why,
+                here >= 0 ? layout.name(here) : "?");
+        go(p);
+        return true;
+    }
+
+    /** A fresh use or attack click of his ends the trip to the green room for good (a held one counts from its release). */
+    private static boolean hisClick(Minecraft client) {
+        if (com.killer560.hub.compat.McCompat.screen(client) != null) {
+            return false;
+        }
+        boolean use = client.options.keyUse.isDown();
+        boolean attack = client.options.keyAttack.isDown();
+        boolean his = use && !useWas || attack && !attackWas || ActionGate.hisClickQueued(client.options.keyUse)
+                || ActionGate.hisClickQueued(client.options.keyAttack);
+        useWas = use;
+        attackWas = attack;
+        if (his) {
+            AutoSecretFeature.stop("you clicked", true);
+            cancel(client, "you clicked");
+        }
+        return his;
+    }
+
+    /** The run stopped (his key, click or switch, the boss, the world): the trip to the green room ends with it. */
+    static void cancelHome(Minecraft client, String why) {
+        if (home) {
+            cancel(client, why);
+        }
+    }
+
+    private static boolean manaShort(LocalPlayer p) {
+        if (testNoMana) {
+            return true;
+        }
+        int slot = ItemIdentity.findEtherwarpSlot(p);
+        return slot >= 0 && com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(p.getInventory().getItem(slot));
+    }
+
+    /** No mana to warp out of the room the run ended in: on foot to its nearest open door, which is out of its traps. */
+    private static boolean startWalk(Minecraft client, LocalPlayer p, DungeonLayout layout) {
+        walked = true;
+        testNoMana = false;
+        if (!ShortWalk.mixinApplied() || Activities.isRunning("shortwalk")) {
+            return false;
+        }
+        List<BlockPos> doors = new java.util.ArrayList<>();
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+            int step = (idx % DungeonLayout.GRID) % 2 != 0 ? 1 : DungeonLayout.GRID;
+            if (layout.isDoor(idx) && !layout.isLocked(idx) && idx - step >= 0 && idx + step < DungeonLayout.GRID
+                    * DungeonLayout.GRID && (layout.roomOfCell(idx - step) == homeFrom
+                    || layout.roomOfCell(idx + step) == homeFrom)) {
+                doors.add(DungeonLayout.doorBlock(idx));
+            }
+        }
+        doors.sort(java.util.Comparator.comparingDouble(d -> d.distSqr(p.blockPosition())));
+        for (BlockPos door : doors) {
+            ShortWalk.Plan plan = ShortWalk.plan(client.level, p, door, null, true);
+            if (plan != null) {
+                LOGGER.info("{} mana is short - walking to the door at {} first", WHO, door.toShortString());
+                ShortWalk.start(plan, WHO);
+                state = State.WALK;
+                ticks = 0;
+                return true;
+            }
+        }
+        LOGGER.info("{} mana is short and no walk leads to a door - warping when it is back", WHO);
+        return false;
+    }
+
+    private static void walk(Minecraft client, LocalPlayer p) {
+        BODY.tick(p, true);
+        float pitch = net.minecraft.util.Mth.clamp(p.getXRot(), -90f, 90f);
+        ShortWalk.Status s = ShortWalk.tick(client.level, p, yaw -> BODY.turn(p, yaw, pitch));
+        if (s != ShortWalk.Status.WALKING || ticks > WALK_TICKS) {
+            Activities.stop("shortwalk", WHO);
+            BODY.giveBack(p);
+            state = State.GO;
+            ticks = 0;
+        }
+    }
+
+    /** A trip to the green room ended: there, or one step of the way to it, or it failed and another room is tried. */
+    private static void arrived(LocalPlayer p) {
+        if (testHome != null) {
+            finishHome(p, p.blockPosition().distSqr(testHome) <= 4 ? "arrived" : "short of it");
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        int here = layout.currentRoom();
+        boolean there = RoomStatus.rooms().stream().anyMatch(r -> r.room() == here && r.isType("ENTRANCE"));
+        if (there) {
+            finishHome(p, "in the green room");
+        } else if (++homeTries > HOME_TRIES) {
+            ModChat.send("Autopilot", ModChat.bad("Could not reach the green room"), ModChat.dim(" - stopping here"));
+            finishHome(p, "could not reach it");
+        } else {
+            detour = !detour;
+            LOGGER.info("{} at {} instead of the green room - trying {}", WHO, here >= 0 ? layout.name(here) : "?",
+                    detour ? "another safe room first" : "the green room again");
+            state = State.GO;
+            ticks = 0;
+        }
+    }
+
+    private static void finishHome(LocalPlayer p, String how) {
+        LOGGER.info("{} the run's end trip is over: {}", WHO, how);
+        String why = homeWhy;
+        home = false;
+        test = false;
+        testHome = null;
+        lastRoom = how;
+        state = State.IDLE;
+        part = Part.NONE;
+        AutoSecretFeature.stopQuietly(why + " - " + how);
+    }
+
     private static void begin(LocalPlayer p, Part running, Boolean forceHealer) {
         hides++;
+        home = false;
         part = running;
         ticks = 0;
         lastCast = -CAST_TICKS;
@@ -203,8 +382,18 @@ public final class HideWhenLow {
 
     /** The nearest safe room (the Entrance, or a cleared room that is no puzzle, trap or blood room), pathed by the map. */
     private static void go(LocalPlayer p) {
+        if (testHome != null) {
+            ClearExecutor.setExternalOwner(true);
+            ClearExecutor.etherPath(testHome.below(), null);
+            state = State.TRAVEL;
+            ticks = 0;
+            return;
+        }
         DungeonLayout layout = DungeonLayout.capture();
         int here = layout.currentRoom();
+        if (home && !walked && here == homeFrom && manaShort(p) && startWalk(Minecraft.getInstance(), p, layout)) {
+            return;
+        }
         RoomStatus.Room best = null;
         int bestSteps = Integer.MAX_VALUE;
         if (here >= 0) {
@@ -212,10 +401,13 @@ public final class HideWhenLow {
                 if (!(r.isType("ENTRANCE") || r.cleared()) || r.isType("PUZZLE") || r.isType("TRAP") || r.isType("BLOOD")) {
                     continue;
                 }
+                if (home && (detour ? r.room() == here || r.room() == homeFrom : !r.isType("ENTRANCE"))) {
+                    continue;
+                }
                 List<DungeonMapPathfinder.RoomStep> path = r.room() == here ? null
                         : DungeonMapPathfinder.findPath(layout, here, r.room(), false);
                 int steps = r.room() == here ? 0 : path == null ? Integer.MAX_VALUE : path.size() - 1;
-                if (steps < bestSteps) {
+                if (steps < bestSteps && !(home && steps == Integer.MAX_VALUE)) {
                     bestSteps = steps;
                     best = r;
                 }
@@ -223,22 +415,30 @@ public final class HideWhenLow {
         }
         if (best != null && bestSteps == 0) {
             lastRoom = best.name();
-            LOGGER.info("{} already in {}, a safe room - healing here", WHO, best.name());
-            wait(p);
+            LOGGER.info("{} already in {}, a safe room", WHO, best.name());
+            if (home) {
+                arrived(p);
+            } else {
+                wait(p);
+            }
             return;
         }
         if (best != null) {
             ClearExecutor.setExternalOwner(true);
             if (AutoClearUtils.pathToRoom(layout, best.room(), best.mainTile(), 0)) {
                 lastRoom = best.name();
-                LOGGER.info("{} pathing to {} ({} room step(s)) to heal", WHO, best.name(), bestSteps);
+                LOGGER.info("{} pathing to {} ({} room step(s)){}", WHO, best.name(), bestSteps, home ? "" : " to heal");
                 state = State.TRAVEL;
                 ticks = 0;
                 return;
             }
             ClearExecutor.setExternalOwner(false);
         }
-        if (ticks > GO_TICKS) {
+        if (home) {
+            if (ticks > (detour ? GO_TICKS : GO_TICKS / 8)) {
+                arrived(p);
+            }
+        } else if (ticks > GO_TICKS) {
             lastRoom = here >= 0 ? layout.name(here) : "?";
             LOGGER.info("{} no path to a safe room from {} - healing where he stands", WHO, lastRoom);
             wait(p);
@@ -313,6 +513,10 @@ public final class HideWhenLow {
     static void tickStart() {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer p = client.player;
+        // Here, before the keybinds take a queued press: a click of his ends the trip to the green room.
+        if (home && p != null && hisClick(client)) {
+            return;
+        }
         // His click waiting for this tick's keybinds: the body goes back to his look now, before any packet of this tick,
         // so his use or attack carries the look the server hears (GrimAC RotationPlace); our action waits.
         if (p != null && BODY.isHeld() && (client.options.keyUse.isDown() || client.options.keyAttack.isDown()
@@ -420,6 +624,12 @@ public final class HideWhenLow {
         if (state == State.TRAVEL) {
             ClearExecutor.setExternalOwner(false);
         }
+        if (state == State.WALK) {
+            Activities.stop("shortwalk", why);
+        }
+        home = false;
+        testHome = null;
+        testNoMana = false;
         releaseSneak(client);
         BODY.giveBack(client.player);
         state = State.IDLE;
@@ -448,6 +658,32 @@ public final class HideWhenLow {
         begin(mc.player, Part.NONE, healer);
         lastRoom = "test";
         wait(mc.player);
+    }
+
+    /** Testkit: the run-end trip to {@code goal} with Dungeons Autopilot off; null ends it. */
+    public static void testGoHome(BlockPos goal) {
+        Minecraft mc = Minecraft.getInstance();
+        cancel(mc, "test");
+        if (goal == null || mc.player == null) {
+            return;
+        }
+        test = true;
+        home = true;
+        testHome = goal;
+        homeWhy = "test";
+        homeFrom = -1;
+        homeTries = 0;
+        useWas = mc.options.keyUse.isDown();
+        attackWas = mc.options.keyAttack.isDown();
+        part = Part.NONE;
+        ticks = 0;
+        slotBefore = mc.player.getInventory().getSelectedSlot();
+        state = State.GO;
+    }
+
+    /** Testkit: mana reads as short until the walk out of the room has started. */
+    public static void testNoMana() {
+        testNoMana = true;
     }
 
     public static int hides() {

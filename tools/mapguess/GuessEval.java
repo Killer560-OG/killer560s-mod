@@ -30,6 +30,19 @@ public final class GuessEval {
     private static final int T = LayoutGuesser.T;
     private static final String LETTERS = "NPTCBFRE";
     private static final String[] LEVELS = {"start", "25%", "50%", "75%"};
+    /** The drawn floor's Blood Room by the chance the guess gives that tile, in tenths: times drawn, times right. */
+    private static final int[] DRAWN_BLOOD = new int[10];
+    private static final int[] DRAWN_BLOOD_HIT = new int[10];
+    /** Guessed one-tile rooms by the chance of puzzle + trap + miniboss, in tenths: tiles, and tiles that are one. */
+    private static final int[] SPECIAL = new int[10];
+    private static final int[] SPECIAL_HIT = new int[10];
+    /** Per level: what the guessed one-tile rooms with one door are on the real floor (N P T C B F R E, none last). */
+    private static final int[][] DEAD_END = new int[4][9];
+    /** Per level, the same rooms: tiles; plain or one color as it was drawn: right; with strips: right. */
+    private static final int[] PAINTS = new int[4];
+    private static final int[] PAINT_BEFORE = new int[4];
+    private static final int[] PAINT_AFTER = new int[4];
+    private static int level;
 
     static final class Floor {
         String name;
@@ -168,6 +181,7 @@ public final class GuessEval {
                         s.doorLoss / Math.max(1, s.doorEdges)));
             }
         }
+        drawnBlood();
     }
 
     /** H held out, T tuned on; for choosing without the held-out floors, V is a fifth of T and U the rest of it. A all. */
@@ -336,6 +350,7 @@ public final class GuessEval {
         while (level < 4) {
             double need = new double[]{0, 0.25, 0.5, 0.75}[level] * f.n;
             if (opened >= Math.max(1, need)) {
+                GuessEval.level = level;
                 plan = score(f, open, scores[level++], draws, tries, seed, plan);
                 continue;
             }
@@ -369,6 +384,34 @@ public final class GuessEval {
             n += at[d] ? 1 : 0;
         }
         return n == 2 && at[0] == at[2] ? RoomDoorways.STRAIGHT : n == 2 ? RoomDoorways.CORNER : n;
+    }
+
+    private static void drawnBlood() {
+        System.out.println();
+        System.out.println("guessed 1x1 | puzzle+trap+miniboss chance | tiles | is one of them%");
+        for (int b = 0; b < 10; b++) {
+            System.out.println(String.format("special %3d-%3d%% | %6d | %5.1f", b * 10, b * 10 + 10, SPECIAL[b], pct(SPECIAL_HIT[b], SPECIAL[b])));
+        }
+        System.out.println("guessed 1x1 with one door | level | tiles | normal puzzle trap miniboss blood fairy rare entrance none %");
+        for (int lv = 0; lv < 4; lv++) {
+            int n = java.util.Arrays.stream(DEAD_END[lv]).sum();
+            StringBuilder sb = new StringBuilder("dead-end " + LEVELS[lv] + " | " + n);
+            for (int c : DEAD_END[lv]) {
+                sb.append(String.format(" %.1f", pct(c, n)));
+            }
+            System.out.println(sb);
+        }
+        System.out.println("guessed 1x1 | level | tiles | mark right%: one color from an even bet (before) | strips (after)");
+        for (int lv = 0; lv < 4; lv++) {
+            System.out.println(String.format("paint %-5s | %6d | %5.1f | %5.1f", LEVELS[lv], PAINTS[lv], pct(PAINT_BEFORE[lv], PAINTS[lv]),
+                    pct(PAINT_AFTER[lv], PAINTS[lv])));
+        }
+        System.out.println();
+        System.out.println("the drawn floor's Blood Room | chance band | drawn | right%");
+        for (int b = 0; b < 10; b++) {
+            System.out.println(String.format("blood %3d-%3d%% | %5d | %5.1f", b * 10, b * 10 + 10, DRAWN_BLOOD[b],
+                    pct(DRAWN_BLOOD_HIT[b], DRAWN_BLOOD[b])));
+        }
     }
 
     private static LayoutGuesser.Plan score(Floor f, boolean[] open, Score s, int draws, int tries, long seed,
@@ -445,6 +488,39 @@ public final class GuessEval {
                 shown[t] = plan.shown(res, t);
             }
             picture(f, open, s, plan.mask, shown, plan.door);
+            for (int t = 0; t < T; t++) {
+                int id = f.roomAt[t];
+                if (t % W >= f.cols || t / W >= f.rows || id >= 0 && open[id] || Long.bitCount(plan.mask[t]) != 1
+                        || plan.type[t] == LayoutGuesser.BLOOD || plan.shown(res, t) == LayoutGuesser.FAIRY) {
+                    continue;
+                }
+                int truth = id < 0 ? 8 : f.type[id];
+                boolean special = truth >= LayoutGuesser.PUZZLE && truth <= LayoutGuesser.CHAMPION;
+                float sum = res.type[t][LayoutGuesser.PUZZLE] + res.type[t][LayoutGuesser.TRAP] + res.type[t][LayoutGuesser.CHAMPION];
+                int b = Math.min(9, (int) (sum * 10));
+                SPECIAL[b]++;
+                SPECIAL_HIT[b] += special ? 1 : 0;
+                int doors = 0;
+                for (int o : sides(f, t)) {
+                    doors += o >= 0 && plan.door[LayoutGuesser.edgeOf(t, o)] ? 1 : 0;
+                }
+                if (doors == 1) {
+                    DEAD_END[level][truth]++;
+                }
+                int mark = plan.shown(res, t);
+                boolean plain = truth == LayoutGuesser.NORMAL || truth == LayoutGuesser.RARE;
+                PAINTS[level]++;
+                PAINT_BEFORE[level] += mark >= LayoutGuesser.PUZZLE && mark <= LayoutGuesser.CHAMPION ? (truth == mark ? 1 : 0)
+                        : plain ? 1 : 0;
+                PAINT_AFTER[level] += sum >= 0.5f ? (special && res.type[t][truth] >= 0.05f * sum ? 1 : 0) : plain ? 1 : 0;
+            }
+            for (int t = 0; !open[f.blood] && t < T; t++) {
+                if (plan.type[t] == LayoutGuesser.BLOOD) {
+                    int b = Math.min(9, (int) (res.blood[t] * 10));
+                    DRAWN_BLOOD[b]++;
+                    DRAWN_BLOOD_HIT[b] += f.mask[f.blood] == 1L << t ? 1 : 0;
+                }
+            }
             s.misfit += plan.fits(v) ? 0 : 1;
             if (!plan.fits(v) && System.getProperty("mapguess.debug") != null) {
                 System.out.println("MISFIT " + f.name + " relaxed=" + res.relaxed + " " + java.util.Arrays.toString(plan.mask)
