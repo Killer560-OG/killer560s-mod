@@ -51,7 +51,8 @@
      "Leap menus clicked behind the scenes while AP3 is walking now pause the walk for one tick instead of losing the click, and a pet picked from the wheel while AP3 walks no longer loses its /pets command.",
      "Auto Blaze with a shortbow that has Piercing now kills two blazes with one arrow where they line up in the right order, planned over the whole room so it only does it when the room finishes sooner; a bow without Piercing plays as before. The dungeon sim's blazes stand at Hypixel's heights and its shortbows pierce like Hypixel's",
      "Auto Quiz now leaves on the press for a likely answer too (not for counts or guesses), about 3 ticks sooner each time",
-     "Safety list: if a feature or setting in a released version turns out to get players banned, it can now be turned off remotely until a fixed version is out. The list can only turn things off, is signed, says why on the row and in chat, sends nothing about you, and never changes your saved settings"
+     "Safety list: if a feature or setting in a released version turns out to get players banned, it can now be turned off remotely until a fixed version is out. The list can only turn things off, is signed, says why on the row and in chat, sends nothing about you, and never changes your saved settings",
+     "Profile Viewer: a bought barn skin on the Garden page shows its own name and icon instead of a barrier and Unknown Barn Skin"
     ]
    }
   ]

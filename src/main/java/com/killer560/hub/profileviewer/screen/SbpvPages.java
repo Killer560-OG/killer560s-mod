@@ -1851,8 +1851,11 @@ final class SbpvPages {
         JsonObject skins = t.has("barn_skins") ? t.getAsJsonObject("barn_skins") : new JsonObject();
         String skin = garden.has("selected_barn_skin") ? garden.get("selected_barn_skin").getAsString() : "";
         JsonArray sk = skins.has(skin) ? skins.getAsJsonArray(skin) : null;
-        f.plots[12] = sk == null ? new ItemStack(Items.BARRIER) : ItemIcons.forId(sk.get(1).getAsString());
-        f.plotTips[12] = lines(List.of(sk == null ? "§cUnknown Barn Skin (" + skin + ")" : sk.get(0).getAsString()));
+        // The table holds the free skins only; a bought skin is its own item, its id the saved value + _BARN_SKIN.
+        String sold = skin.toUpperCase(java.util.Locale.ROOT) + "_BARN_SKIN";
+        boolean item = sk == null && SkyblockItemRepository.findById(sold) != null;
+        f.plots[12] = sk != null ? ItemIcons.forId(sk.get(1).getAsString()) : item ? ItemIcons.catalogIcon(sold) : new ItemStack(Items.BARRIER);
+        f.plotTips[12] = lines(List.of(sk != null ? sk.get(0).getAsString() : item ? itemName(sold, true) : "§cUnknown Barn Skin (" + skin + ")"));
     }
 
     /** StaticComposterData.getTooltipForLevel: the tooltip with its reward (PERCENTAGE as a whole number, INTEGER grouped). */
