@@ -16,6 +16,9 @@ paths:
   (2026-11-01). How Lucky Are You's drop table (`assets/killer560smod/rngtracker/drop-table.json`) is built from that by
   `tools/rng-table/fetch.sh`; rebuild it there, never hand-edit chances. Dungeon chest odds are the `/Loot` and
   `/Master_Mode_Loot` subpages' per-chest averages; Revenant's page has weights only (chance = weight/(token+main)).
+- How Lucky Are You's chest bonuses (Treasure accessory, Boss Luck) are facts read about one account's profile: they are kept in the
+  per-account `LuckStore` beside the slayer levels, never in `LuckConfig`, whose file rides in mod profiles. An API answer is filed
+  only while the account it is about is still signed in. Testkit 1223-logic-luck-accounts.
 - How Lucky Are You never counts a dungeon chest itself: chest attempts and drops are derived from the Croesus claim log
   (`CroesusProfitLog.allClaims`, resets ignored), so a new chest-counting hook would double count. Its own record
   (`RecordCatalog.LUCK`, `luck.json`) holds slayer and mob kills, Kuudra / Nucleus / Superpairs claims, drop lines, dye

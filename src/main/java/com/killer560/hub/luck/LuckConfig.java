@@ -1,6 +1,5 @@
 package com.killer560.hub.luck;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -9,8 +8,6 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * How Lucky Are You settings ({@code config/killer560/skyblock/luck/killer560smod-luck.json}). The records themselves
@@ -39,8 +36,6 @@ public final class LuckConfig {
     private boolean announce = false;
     private MagicFindMode magicFindMode = MagicFindMode.AUTO;
     private int manualMagicFind = 0;
-    /** Best chest bonuses read per SkyBlock profile: {Treasure accessory tier, Boss Luck level}. */
-    private final Map<String, int[]> bonuses = new HashMap<>();
     /** An old "Chest Odds: S+ Max Bonuses" choice, kept: it assumed every chest bonus. */
     private boolean assumeAllBonuses;
     /** Sends a summary of your luck to the mod users in your relay room. Off until he turns it on (opt-in). */
@@ -66,18 +61,6 @@ public final class LuckConfig {
                 cfg.announce = ConfigJson.getInt(o, "version", 1) >= 2 && ConfigJson.getBool(o, "announce", false);
                 cfg.assumeAllBonuses = "MAX".equals(ConfigJson.getString(o, "chestOdds", null))
                         || ConfigJson.getBool(o, "assumeAllBonuses", false);
-                JsonObject b = ConfigJson.getObject(o, "chestBonuses");
-                if (b != null) {
-                    for (String profile : b.keySet()) {
-                        try {
-                            var two = b.getAsJsonArray(profile);
-                            cfg.bonuses.put(profile, new int[]{Math.max(0, Math.min(3, two.get(0).getAsInt())),
-                                    Math.max(0, Math.min(4, two.get(1).getAsInt()))});
-                        } catch (RuntimeException ignored) {
-                            // One bad entry costs only that profile's bonuses.
-                        }
-                    }
-                }
                 cfg.magicFindMode = ConfigJson.getEnum(o, "magicFindMode", MagicFindMode.class, MagicFindMode.AUTO);
                 cfg.manualMagicFind = clampMf(ConfigJson.getInt(o, "manualMagicFind", 0));
                 cfg.shareMyLuck = ConfigJson.getBool(o, "shareMyLuck", false);
@@ -94,14 +77,6 @@ public final class LuckConfig {
         o.addProperty("version", 2);
         o.addProperty("announce", announce);
         o.addProperty("assumeAllBonuses", assumeAllBonuses);
-        JsonObject b = new JsonObject();
-        bonuses.forEach((profile, two) -> {
-            JsonArray a = new JsonArray();
-            a.add(two[0]);
-            a.add(two[1]);
-            b.add(profile, a);
-        });
-        o.add("chestBonuses", b);
         o.addProperty("magicFindMode", magicFindMode.name());
         o.addProperty("manualMagicFind", manualMagicFind);
         o.addProperty("shareMyLuck", shareMyLuck);
@@ -129,31 +104,17 @@ public final class LuckConfig {
     }
 
     public int treasure(String profile) {
-        int seen = bonuses.getOrDefault(profile, new int[2])[0];
+        int seen = Math.clamp(LuckStore.bonus(profile, LuckStore.TREASURE), 0, 3);
         return seen == 0 && assumeAllBonuses ? 3 : seen;
     }
 
     public int bossLuck(String profile) {
-        int seen = bonuses.getOrDefault(profile, new int[2])[1];
+        int seen = Math.clamp(LuckStore.bonus(profile, LuckStore.BOSS_LUCK), 0, 4);
         return seen == 0 && assumeAllBonuses ? 4 : seen;
     }
 
-    /** Changes whenever a bonus does (the screen's rows are cached). */
-    String bonusKey() {
-        return bonuses.values().stream().mapToInt(a -> a[0] * 8 + a[1]).sum() + "" + assumeAllBonuses;
-    }
-
-    /** Keeps the higher of what was stored and what was just read; true when something went up. */
-    boolean raiseBonuses(String profile, int treasure, int bossLuck) {
-        if (profile == null) {
-            return false;
-        }
-        int[] two = bonuses.getOrDefault(profile, new int[2]);
-        if (treasure <= two[0] && bossLuck <= two[1]) {
-            return false;
-        }
-        bonuses.put(profile, new int[]{Math.max(treasure, two[0]), Math.max(bossLuck, two[1])});
-        return true;
+    boolean isAssumeAllBonuses() {
+        return assumeAllBonuses;
     }
 
     public MagicFindMode getMagicFindMode() {

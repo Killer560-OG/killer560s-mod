@@ -63,7 +63,8 @@
      "Your own right click now waits one tick when Arrow Align Aura, Terminal Aura or an empty-hand Auto Routes node clicks in the same tick, instead of drawing an anticheat flag.",
      "Saved settings and records now reach the disk before replacing the old file, so a crash or power cut no longer leaves them empty, and one bad entry no longer loses a whole data file",
      "A fragged item now counts as the item it is: Auto Blaze, trajectories, door opening, No Shortbow Swing and item values treat it like the unfragged one",
-     "Phone App: Watch and play connects from more mobile networks and says why when it cannot"
+     "Phone App: Watch and play connects from more mobile networks and says why when it cannot",
+     "How Lucky Are You keeps each account's own chest bonuses after you switch accounts"
     ]
    }
   ]

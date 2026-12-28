@@ -60,7 +60,8 @@ public final class LuckStore {
     static final class Bucket extends Counters {
         /** Mob kills and drops. */
         final Counters mobs = new Counters();
-        /** Slayer level per boss ("revenant" -> 7), read from Hypixel's "Zombie Slayer LVL 7" line after a kill. */
+        /** Slayer level per boss ("revenant" -> 7), read from Hypixel's "Zombie Slayer LVL 7" line after a kill, and the
+         *  {@link #bonus} levels. */
         final Map<String, Long> levels = new HashMap<>();
         /** RNG Meter per meter key ("slayer:revenant"): the selected drop, stored meter XP and the XP it needs. */
         final Map<String, Meter> meters = new HashMap<>();
@@ -198,6 +199,27 @@ public final class LuckStore {
         }
     }
 
+    /** The chest bonuses: the best Treasure accessory (1 Talisman to 3 Artifact) and the Boss Luck perk. */
+    static final String TREASURE = "treasure", BOSS_LUCK = "bossLuck";
+
+    /** The best level of a chest bonus read on this account's {@code profile}, 0 for none. */
+    static synchronized int bonus(String profile, String name) {
+        ensure();
+        Bucket b = PROFILES.get(profile);
+        return b == null ? 0 : b.levels.getOrDefault(name, 0L).intValue();
+    }
+
+    /** Both bonuses only ever go up, so the best read is kept; true when it rose. */
+    static synchronized boolean raiseBonus(String profile, String name, int level) {
+        if (level <= bonus(profile, name)) {
+            return false;
+        }
+        bucket(profile).levels.put(name, (long) level);
+        revision++;
+        saveAsync();
+        return true;
+    }
+
     /** The RNG Meter remembered for {@code meterKey} on this profile, or null. */
     public static synchronized Meter meter(String meterKey) {
         ensure();
@@ -278,7 +300,7 @@ public final class LuckStore {
     public static synchronized List<Row> rows(String profile, boolean plainOdds) {
         ensure();
         String cacheKey = profile + "|" + plainOdds + "|" + revision + "|"
-                + LuckConfig.getInstance().bonusKey() + "|" + CroesusProfitLog.revision()
+                + LuckConfig.getInstance().isAssumeAllBonuses() + "|" + CroesusProfitLog.revision()
                 + "|" + ProfitScope.currentAccountId();
         if (cacheKey.equals(cachedKey)) {
             return cachedRows;

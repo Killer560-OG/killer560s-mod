@@ -63,14 +63,18 @@ public final class LuckBonuses {
         };
     }
 
-    /** Both bonuses only ever go up, so the best seen is kept. */
     private static void seen(String profile, int treasure, int bossLuck) {
-        LuckConfig cfg = LuckConfig.getInstance();
-        if (cfg.raiseBonuses(profile, Math.min(3, treasure), Math.min(4, bossLuck))) {
-            cfg.save();
+        boolean rose = LuckStore.raiseBonus(profile, LuckStore.TREASURE, treasure);
+        if (LuckStore.raiseBonus(profile, LuckStore.BOSS_LUCK, bossLuck) || rose) {
+            LuckConfig cfg = LuckConfig.getInstance();
             LOGGER.info("[Luck] Chest bonuses on {}: Treasure tier {}, Boss Luck {}", profile,
                     cfg.treasure(profile), cfg.bossLuck(profile));
         }
+    }
+
+    /** The half hour is each account's own: the next screen asks for this one. */
+    static void accountChanged() {
+        askedAt = 0;
     }
 
     /** Asks the profile API (off thread, at most every half hour) for the Boss Luck perk and the bag. */
@@ -97,7 +101,11 @@ public final class LuckBonuses {
             int bossLuck = perks != null && perks.has("catacombs_boss_luck") ? perks.get("catacombs_boss_luck").getAsInt() : 0;
             p.inventories().thenAccept(inv -> {
                 int best = inv.accessories().stream().flatMap(List::stream).mapToInt(LuckBonuses::treasureTier).max().orElse(0);
-                Minecraft.getInstance().execute(() -> seen(p.cuteName, best, bossLuck));
+                Minecraft.getInstance().execute(() -> {
+                    if (p.member.equals(Minecraft.getInstance().getUser().getProfileId())) { // else he switched accounts since
+                        seen(p.cuteName, best, bossLuck);
+                    }
+                });
             });
         }
     }
