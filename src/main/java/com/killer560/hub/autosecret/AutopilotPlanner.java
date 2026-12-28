@@ -1130,7 +1130,7 @@ public final class AutopilotPlanner {
 
     /**
      * Seconds the order that knows of key rooms and the Quiz's waits has to save on the plain one to be taken: with it, half as many of
-     * his recorded floors ended later than by the plain order alone.
+     * his recorded floors ended later than by the plain order alone. Also what a room taken in a wait has to save ({@link #fill}).
      */
     private static final double SURE = 0.3;
     /** How the last plan's two orders differ (which one it used, their prices, the first stop they part at), or null: for the log. */
@@ -1263,6 +1263,27 @@ public final class AutopilotPlanner {
                 : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0));
         RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
         int[] order = plan.best(null);
+        String stay = "";
+        if (stops.get(order[0]).site() == keys.size() - 1) {
+            double[] rounds = new double[keys.size() - 1];   // there, the work and back; endless for a room shut to him
+            for (int i = 0; i < rounds.length; i++) {
+                rounds[i] = can.test(keys.get(i)) ? fromHere[i] + between[i][rounds.length] : Double.MAX_VALUE;
+            }
+            for (RunPlan.Stop s : stops) {
+                if (s.site() < rounds.length) {
+                    rounds[s.site()] += s.seconds();
+                }
+            }
+            int near = -1;
+            for (int i = 0; i < rounds.length; i++) {
+                near = rounds[i] < Double.MAX_VALUE && (near < 0 || rounds[i] < rounds[near]) ? i : near;
+            }
+            int[] filled = fill(plan, order, stops, rounds, waits[0] * FILL);
+            stay = near < 0 ? "; no room is open to him" : rounds[near] > waits[0] * FILL ? String.format(Locale.US,
+                    "; no trip fits the %.1f s, the shortest is %s at %.1f s", waits[0], keys.get(near), rounds[near])
+                    : "; a trip fits but none ends the run sooner";
+            order = filled == null ? order : filled;
+        }
         List<String> names = new ArrayList<>();
         List<Candidate> planned = new ArrayList<>();
         Candidate pick = null;
@@ -1279,8 +1300,36 @@ public final class AutopilotPlanner {
             }
         }
         RunPlan.Run run = plan.run(order);
-        return new Choice(pick, String.format(Locale.US, "%s, all in %.1f s%s%s", String.join(" > ", names), run.end(),
-                waiting(run.waited(), "mana"), waiting(run.charging(), "breaker charges")), tour, planned);
+        return new Choice(pick, String.format(Locale.US, "%s, all in %.1f s%s%s%s", String.join(" > ", names), run.end(),
+                waiting(run.waited(), "mana"), waiting(run.charging(), "breaker charges"), pick == null ? stay : ""), tour, planned);
+    }
+
+    /** Share of a wait a room's round trip may take and still fill it: the trips are estimates. */
+    private static final double FILL = 0.8;
+
+    /**
+     * {@code order} with one room of a round trip within {@code limit} seconds moved to its head, the one that ends the run soonest: by
+     * {@link #SURE} at least, with no more waiting for mana. Judged by the end alone: mana's standing price kept him at the board.
+     * Null when there is none.
+     */
+    private static int[] fill(RunPlan plan, int[] order, List<RunPlan.Stop> stops, double[] rounds, double limit) {
+        RunPlan.Run stay = plan.run(order);
+        int[] best = null;
+        double soonest = stay.end() - SURE;
+        for (int room = 0; room < rounds.length; room++) {
+            int site = room;
+            if (rounds[site] > limit) {
+                continue;
+            }
+            int[] next = java.util.stream.IntStream.concat(java.util.Arrays.stream(order).filter(i -> stops.get(i).site() == site),
+                    java.util.Arrays.stream(order).filter(i -> stops.get(i).site() != site)).toArray();
+            RunPlan.Run run = plan.run(next);
+            if (run != null && run.end() < soonest && run.waited() <= stay.waited() + 0.05) {
+                best = next;
+                soonest = run.end();
+            }
+        }
+        return best;
     }
 
     private static String waiting(double seconds, String what) {

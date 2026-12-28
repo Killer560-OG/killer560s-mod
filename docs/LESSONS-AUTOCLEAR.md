@@ -1483,3 +1483,4 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `[Autopilot] order:` in his log names both prices whenever the two orders differ: judge the 0.3 s and the real gain by those lines.
 - Pricing a likely miss into the room choice gains nothing: the new order went from 0.83 s sooner to 0.76, and to 0.82 when told the true rates.
 - Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.
+- Quiz wait (quiz-idle-1227): mana's standing price (`SPARE`) kept him at the board through 7 s waits, though the run ended later for it. `fill` moves one room whose round trip is within 0.8 of the wait to the head when the run ends 0.3 s sooner. With no fit limit more simulated runs end later than sooner.
