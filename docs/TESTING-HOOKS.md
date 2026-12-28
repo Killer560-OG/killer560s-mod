@@ -262,7 +262,11 @@ trip through the shut entrance gate is, primed each tick and let go the tick eve
 `ClearExecutor.testLateSearch(boolean)`: while on, every etherwarp search hands its result back 60 ms late, so it misses
 the START's 4 ms wait and comes in between ticks (the late hand-back that tl1127-trip-firstuse sends from the next START;
 testkit 62-argrim-1127-same-latesearch-*). Switching it either way forgets a hand-back not yet sent, so a search left
-over from an earlier case is never counted in the next one.
+over from an earlier case is never counted in the next one. The search ahead of a tile trip (`planTileAhead`) is held as long
+(testkit 1226-sim-beams-exit-slowsearch).
+
+`autopuzzles/AutoBeams.testLiveOrder(boolean)`: Melee plays the lit pairs nearest first, as for a room the hit order file has
+nothing for (testkit 1226-beams-melee-layouts plays each layout both ways, 1225-sim-beams-exit-* need a last hit in the air).
 
 `ClearExecutor.testSearchEveryTrip(boolean)`: while on, no one-warp trip skips the planner (`etherDirectFast` declines),
 so every Auto Clear trip is searched. 62-argrim-1127-same-latesearch-* turn it on with testLateSearch: their arena's

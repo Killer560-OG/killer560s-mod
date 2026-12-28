@@ -351,6 +351,18 @@ public final class AutoClearUtils {
         return goal;
     }
 
+    /** {@link #pathToRoom} of a whole tile may be asked for in a tick or two: its path is searched now. */
+    public static void planTileAhead(DungeonLayout layout, int room, int tileIdx) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || room < 0 || !canPath(layout) || overrideGoal(layout, room, tileIdx, true) != null) {
+            return;
+        }
+        BlockPos goal = TeleportUtils.etherwarpableInTile(DungeonLayout.cellCenter(tileIdx), player.position());
+        if (goal != null) {
+            ClearExecutor.planTileAhead(goal, tileIdx, player.position(), layout);
+        }
+    }
+
     /**
      * The reference {@code pathToRoom}. Type 0: the room's override spot (by name, or by tile core) when the rotation is known,
      * else the etherwarpable block nearest the tile center. Type 1 (route start ring) falls back to type 0.

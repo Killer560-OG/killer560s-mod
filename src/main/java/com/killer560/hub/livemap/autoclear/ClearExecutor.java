@@ -771,13 +771,7 @@ public final class ClearExecutor {
             List<EtherwarpPathfinder.Node> result = path;
             String refused = EtherwarpPathfinder.lastRefusal;
             boolean wayIn = EtherwarpPathfinder.lastWayInOnly;
-            if (testLateSearch) {
-                try {
-                    Thread.sleep(60);   // testkit: the result misses the START's wait and comes between ticks
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
+            sleepIfTestLate();
             back.set(() -> {
                 if (gen == pendingGen) {
                     pathPending = false; // only the search that set it clears it
@@ -982,6 +976,17 @@ public final class ClearExecutor {
     public static void testLateSearch(boolean on) {
         testLateSearch = on;
         handedBackLate = false;   // a search handed back before the switch is not counted after it
+    }
+
+    private static void sleepIfTestLate() {
+        if (!testLateSearch) {
+            return;
+        }
+        try {
+            Thread.sleep(60);   // testkit: the result misses the START's wait and comes between ticks
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Test hook (docs/TESTING-HOOKS.md): no one-warp trip skips the search ({@link #etherDirectFast} declines). */
@@ -1399,6 +1404,32 @@ public final class ClearExecutor {
                 }
                 chosen.accept(to);
             });
+        });
+    }
+
+    /**
+     * Searches the tile trip that may be asked for in a tick or two, from where he stands, in a trip's turn on the planner
+     * thread: that trip then starts on a finished path, or waits for this search. Client thread.
+     */
+    static void planTileAhead(BlockPos to, int tileIdx, Vec3 from, DungeonLayout layout) {
+        EtherwarpPathfinder.PathConfig cfg = pathConfig();
+        double range = hopRange();
+        inflight = new Inflight(to, tileIdx, false, from);
+        tripQueued.incrementAndGet();
+        TRIPS.add(new java.util.concurrent.FutureTask<>(() -> {
+            List<EtherwarpPathfinder.Node> path = null;
+            EtherwarpPathfinder.lastWayInOnly = false;
+            try {
+                path = EtherwarpPathfinder.findDungeonPathToTile(from, to, tileIdx, cfg, range, layout);
+                sleepIfTestLate();
+            } catch (Throwable e) {
+                LOGGER.warn("[Path] the search ahead to {} failed: {}", to.toShortString(), e.toString());
+            }
+            tripQueued.decrementAndGet();
+            List<EtherwarpPathfinder.Node> found = EtherwarpPathfinder.lastWayInOnly ? null : path;
+            Minecraft.getInstance().execute(() -> offerPreplan(from, to, tileIdx, false, found));
+        }, null));
+        PLANNER.execute(() -> {
         });
     }
 

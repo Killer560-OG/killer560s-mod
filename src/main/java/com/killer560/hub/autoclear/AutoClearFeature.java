@@ -7202,6 +7202,13 @@ public final class AutoClearFeature {
         if (spawnTrip(client, player, layout, room)) {
             return;
         }
+        final int chosen = nearestTile(player, layout, room);
+        action = "etherwarp to " + roomName;
+        LOGGER.info("[AutoClear] trip to room {} (tile {})", roomName, chosen);
+        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0));
+    }
+
+    private static int nearestTile(LocalPlayer player, DungeonLayout layout, int room) {
         int[] tiles = layout.tiles(room);
         int tile = tiles[0];
         double best = Double.MAX_VALUE;
@@ -7213,10 +7220,7 @@ public final class AutoClearFeature {
                 tile = t;
             }
         }
-        final int chosen = tile;
-        action = "etherwarp to " + roomName;
-        LOGGER.info("[AutoClear] trip to room {} (tile {})", roomName, chosen);
-        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0));
+        return tile;
     }
 
     /** The room (by {@link #targetsRoom}) its spawn spots were tried for: one trip a room, then the tile trip. */
@@ -7263,6 +7267,8 @@ public final class AutoClearFeature {
         long now = ClearExecutor.clientTick();
         if (unseen != 0 && spawnJob < 0) {
             askSpawnPlan(client, player, player.position(), unseen);
+            // The tile trip that goes when that plan is late: searched after the wait, its path came a tick or two later still.
+            AutoClearUtils.planTileAhead(layout, room, nearestTile(player, layout, room));
         }
         KillPlanner.Plan p = KillPlanner.latest();
         boolean in = p != null && spawnJob >= 0 && p.job() >= spawnJob && p.room() == targetsRoom;
