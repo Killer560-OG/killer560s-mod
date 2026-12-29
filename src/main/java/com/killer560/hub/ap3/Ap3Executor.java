@@ -1283,6 +1283,17 @@ public final class Ap3Executor {
         LOGGER.info("[AP3] Route ended on {} - carrying on with it instead of stopping.", node.describe());
     }
 
+    /**
+     * A finished route's node he stands in counts as entered. The box scan skips the nodes a route drives, so it would
+     * read his standing there as a fresh entry and run the end node again as a route of its own, with one more key tick
+     * while he still slides.
+     */
+    static void reached(Ap3Node node, LocalPlayer player) {
+        if (node.contains(player.position())) {
+            inside.add(node);
+        }
+    }
+
     /** Queues a triggered node in priority order. A node already waiting or being performed is not queued again -
      *  stepping out and back in while it waits its turn must not fire it twice. */
     private static void trigger(Ap3Node node) {

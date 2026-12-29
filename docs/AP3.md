@@ -73,7 +73,9 @@ Route nodes, the align planners and their measured physics. Split out of the pro
 - A speed change in the middle of a route: the push it moves is never learned as push scale too (`observePush`; the model reads the
   new speed itself, so it counted twice and planned 23% too fast). The old plan's keys go on until the re-plan lands, a re-plan
   waiting for its step is not asked for again, and one that comes late (or a plan for the old speed) is `stale`: one more is asked
-  for, and the route ends only on its last node. Testkit 63-ap3-path-speed*. A re-plan that runs out of its 300 ms
+  for, and the route ends only on its last node. The box scan skips a running route's nodes, so `finishLeg` marks the ones
+  he stands in as entered: else the end node fires again as a one-tick route and pushes him while he slides (testkit
+  63-ap3-path-end*, 63-ap3-path-speed*). A re-plan that runs out of its 300 ms
   unfinished (beam 2000 reaches a few ticks, ran out, and the 4 s first-plan search then stood him 75 ticks) narrows the next
   re-plan's beam to a quarter, floor 100.
 - The route planner runs headless: `Ap3RoutePlanner`, `Ap3RouteMath`, `Ap3RouteCollide`, `Ap3DiscretePlanner` and

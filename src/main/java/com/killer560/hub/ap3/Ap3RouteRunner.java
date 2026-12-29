@@ -1251,6 +1251,9 @@ final class Ap3RouteRunner {
 
     private static boolean finishLeg(Minecraft client, LocalPlayer player) {
         Ap3Node last = route.isEmpty() ? null : route.get(route.size() - 1);
+        for (Ap3Node n : route) {
+            Ap3Executor.reached(n, player);
+        }
         if (last != null && last.termWait) {
             waitingForTerm = true;
             waitingForTermTicks = 0;
