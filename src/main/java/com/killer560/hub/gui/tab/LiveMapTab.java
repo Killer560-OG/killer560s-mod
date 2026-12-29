@@ -35,10 +35,14 @@ public class LiveMapTab extends BaseTab {
         super("Dungeon Map");
     }
 
+    /** The Scheme row, relabeled while its name is typed. */
+    private SettingsButtonWidget schemeRow;
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         LiveMapConfig cfg = LiveMapConfig.getInstance();
+        schemeRow = null;
         MappingConfig mapping = MappingConfig.getInstance();
         int gap = 8;
         int colW = (contentWidth - gap) / 2;
@@ -148,11 +152,12 @@ public class LiveMapTab extends BaseTab {
         y += 20;
         if (cfg.getMapTheme() == MapThemes.Theme.CUSTOM && cfg.getActiveScheme() >= 0) {
             // Room colors can only be adjusted under Custom.
-            widgets.add(SettingsButtonWidget.cycling(schemeText(cfg), (btn, dir) -> {
+            schemeRow = SettingsButtonWidget.cycling(schemeText(cfg), (btn, dir) -> {
                         cfg.useScheme(SettingsButtonWidget.step(cfg.getActiveScheme(), dir, cfg.getSchemes().size()));
                         cfg.save();
                         requestRebuild.run();
-                    }).bounds(contentX, y, full, 18).build());
+                    }).bounds(contentX, y, full, 18).build();
+            widgets.add(schemeRow);
             y += 20;
             widgets.add(SettingsButtonWidget.builder(Component.literal("Edit Scheme"), btn -> openEditor(cfg.getActiveScheme()))
                     .bounds(contentX, y, colW, 18).build());
@@ -171,6 +176,19 @@ public class LiveMapTab extends BaseTab {
                     }).bounds(contentX, y, full, 18).build());
         }
         y += 20;
+        boolean custom = cfg.getMapTheme() == MapThemes.Theme.CUSTOM && cfg.getActiveScheme() >= 0;
+        if (custom || isSearchScan()) {
+            // The scheme's name and colors; the sample floor stays in the editor.
+            widgets.add(new net.minecraft.client.gui.components.StringWidget(contentX, y, full, 12,
+                    Component.literal("Scheme name"), Minecraft.getInstance().font));
+            y = MapSchemeEditorScreen.rows(widgets, custom ? cfg.getActiveScheme() : -1, contentX, y + 12, full, 2,
+                    requestRebuild,
+                    () -> {
+                        if (schemeRow != null) {
+                            schemeRow.setMessage(schemeText(cfg));
+                        }
+                    }, requestRebuild);
+        }
         widgets.add(colour("Map Background", cfg::getMapBackground, cfg::setMapBackground,
                 LiveMapConfig.DEFAULT_MAP_BACKGROUND, cfg, contentX, y, colW));
         widgets.add(colour("Border Color", cfg::getMapBorderColor, cfg::setMapBorderColor, LiveMapConfig.DEFAULT_MAP_BORDER,

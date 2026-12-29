@@ -79,19 +79,9 @@ public class StorageSearchScreen extends WindowScreen implements com.killer560.h
                 .wellAlpha((int) Math.round(cfg.getSearchBoxOpacity() * 255 / 100.0));
         searchBox.setResponder(text -> refilter());
         focus(searchBox);
-        add(SettingsButtonWidget.cycling(sortText(cfg), (btn, dir) -> {
-            cfg.setSortMode(dir > 0 ? cfg.getSortMode().next() : cfg.getSortMode().previous());
-            cfg.save();
-            btn.setMessage(sortText(cfg));
-            refilter();
-        }), "Orders the results: storage order, name, stack size, newest seen, or nearest chest. Left click forward, right click back.",
+        add(sortRow(this::refilter), "Orders the results: storage order, name, stack size, newest seen, or nearest chest. Left click forward, right click back.",
                 sortX, top, sortW);
-        add(SettingsButtonWidget.cycling(sourceText(cfg), (btn, dir) -> {
-            cfg.setSourceFilter(dir > 0 ? cfg.getSourceFilter().next() : cfg.getSourceFilter().previous());
-            cfg.save();
-            btn.setMessage(sourceText(cfg));
-            refilter();
-        }), "Searches everywhere, or only storage, chests, your inventory, or wardrobe and pets. Left click forward, right click back.",
+        add(sourceRow(this::refilter), "Searches everywhere, or only storage, chests, your inventory, or wardrobe and pets. Left click forward, right click back.",
                 right - sourceW, top, sourceW);
 
         int foot = footer(CONTROL_H);
@@ -227,6 +217,28 @@ public class StorageSearchScreen extends WindowScreen implements com.killer560.h
         long age = System.currentTimeMillis() - updatedMs;
         if (age < 3_600_000L) return MenuStyle.OR;
         return age < 86_400_000L ? MenuStyle.DIM : ScreenChrome.bad();
+    }
+
+    /** The Sort choice, here and on the Storage Search card. */
+    public static SettingsButtonWidget.Builder sortRow(Runnable after) {
+        StorageSearchConfig cfg = StorageSearchConfig.getInstance();
+        return SettingsButtonWidget.cycling(sortText(cfg), (btn, dir) -> {
+            cfg.setSortMode(dir > 0 ? cfg.getSortMode().next() : cfg.getSortMode().previous());
+            cfg.save();
+            btn.setMessage(sortText(cfg));
+            after.run();
+        });
+    }
+
+    /** The Show choice (which sources are searched), here and on the Storage Search card. */
+    public static SettingsButtonWidget.Builder sourceRow(Runnable after) {
+        StorageSearchConfig cfg = StorageSearchConfig.getInstance();
+        return SettingsButtonWidget.cycling(sourceText(cfg), (btn, dir) -> {
+            cfg.setSourceFilter(dir > 0 ? cfg.getSourceFilter().next() : cfg.getSourceFilter().previous());
+            cfg.save();
+            btn.setMessage(sourceText(cfg));
+            after.run();
+        });
     }
 
     private static Component sortText(StorageSearchConfig cfg) {

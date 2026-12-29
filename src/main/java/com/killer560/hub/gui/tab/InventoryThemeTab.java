@@ -18,7 +18,8 @@ import java.util.Locale;
 
 /** Custom Inventory Overlay settings - see {@link com.killer560.hub.inventorytheme.InventoryThemeFeature}'s class doc for which vanilla
  *  screens it re-skins. The first row is the Theme (Default follows the mod menu's theme, then the menu's themes, Vanilla and Custom);
- *  on Custom a Customize row opens {@link InventoryCustomizeScreen}. */
+ *  on Custom the look's rows follow, also in
+ *  {@link InventoryCustomizeScreen}, which the Customize row opens. */
 public class InventoryThemeTab extends BaseTab {
 
     public InventoryThemeTab() {
@@ -65,6 +66,9 @@ public class InventoryThemeTab extends BaseTab {
                         McCompat.setScreen(client, new InventoryCustomizeScreen(McCompat.screen(client)));
                     }).bounds(contentX, y, contentWidth, 20).build());
             y += 26;
+        }
+        if (cfg.isCustom() || isSearchScan()) {
+            y = InventoryCustomizeScreen.rows(widgets, contentX, y, contentWidth, requestRebuild) + 2;
         }
 
         widgets.add(SettingsButtonWidget.cycling(scopeText(cfg), (btn, dir) -> {

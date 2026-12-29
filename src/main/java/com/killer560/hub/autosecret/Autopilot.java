@@ -66,7 +66,7 @@ final class Autopilot {
     /** What Auto Secret should do next. */
     /** DOOR_FIRST: a wither door (or the key room for it) may go before the pick, which waits unbegun ({@link #beginDeferred}). */
     /** GO_BACK: back to a room whose route ran, for only the nodes that missed ({@link AutopilotPlanner#goBack}). */
-    enum Type { SECRET, CLEAR, PUZZLE, EXPLORE, DOOR, FINISH, KEY, DOOR_FIRST, GO_BACK }
+    enum Type { SECRET, CLEAR, PUZZLE, EXPLORE, DOOR, FINISH, KEY, DOOR_FIRST, GO_BACK, DOOR_AHEAD }
 
     /**
      * @param room       the target room (SECRET, CLEAR, PUZZLE, EXPLORE)
@@ -181,6 +181,7 @@ final class Autopilot {
         underWay = List.of();
         fallingTo.clear();
         openedFor = null;
+        aheadTried.clear();
         current = null;
         currentFailed = false;
         currentPaused = false;
@@ -797,6 +798,11 @@ final class Autopilot {
                 LOGGER.info("[Autopilot] tour: {} | {} | trips: {} searched, {} estimated", tourNames(c), c.why(),
                         lastMatrix == null ? 0 : lastMatrix.searched(), lastMatrix == null ? 0 : lastMatrix.estimated());
             }
+            Order ahead = party || cfg.isBloodRushOn() ? null : doorAhead(layout, rooms, c, secreted);
+            if (ahead != null) {
+                LOGGER.info("{} | pick DOOR cell {} (wither) - {}", head, ahead.door(), ahead.why());
+                return ahead;
+            }
             return begin(layout, head, c, rooms);
         }
         // killer560, 2026-11-29: a room its chest counted as cleared that the map does not show is cleared before the finish
@@ -899,6 +905,53 @@ final class Autopilot {
 
     /** The room key a wither door was opened for (its work goes next once the door is open), or null. */
     private static String openedFor;
+
+    /** Doors crossed for a room path's length, which counts the room it starts in. */
+    private static int hops(int rooms) {
+        return rooms == 0 || rooms == Integer.MAX_VALUE ? rooms : rooms - 1;
+    }
+
+    /** Wither doors already visited ahead of their turn: one try each, the ordinary visit remains. */
+    private static final Set<Integer> aheadTried = new HashSet<>();
+
+    /**
+     * A wither door the tour needs later, clicked now when that adds no room step (he stands beside it, or it is on the way
+     * to the next room), this side's work running while its blocks fall. Null otherwise.
+     */
+    private static Order doorAhead(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c,
+                                   Set<String> secreted) {
+        Map<String, Integer> roomOf = new java.util.HashMap<>();
+        for (RoomStatus.Room r : rooms) {
+            roomOf.put(keyOf(r), r.room());
+        }
+        int here = layout.currentRoom();
+        int next = roomOf.getOrDefault(c.pick().room(), -1);
+        if (here < 0 || next < 0 || c.pick().kind() == AutopilotPlanner.Kind.KEY) {
+            return null;
+        }
+        for (AutopilotPlanner.Candidate k : c.tour()) {
+            if (!AutopilotPlanner.isLater(k, laterWork)) {
+                continue;
+            }
+            int door = witherDoorToward(layout, roomOf.getOrDefault(k.room(), -1));
+            if (door < 0 || aheadTried.contains(door) || DungeonLayout.doorOpening(door)
+                    || secreted.contains(AutoSecretFeature.doorName(door)) || AutoSecretFeature.doorRefused(door, false)
+                    || !WitherDoorOpener.haveKey(Minecraft.getInstance().player)
+                    || com.killer560.hub.autoclear.KeyRooms.unmadeBehind(door)) {
+                return null;
+            }
+            int there = hops(DungeonMapPathfinder.getDistToDoor(layout, here, door, false));
+            int on = hops(DungeonMapPathfinder.getDistToDoor(layout, next, door, false));
+            int direct = hops(roomSteps(layout, here, next));
+            if (there == Integer.MAX_VALUE || on == Integer.MAX_VALUE || there + on > direct) {
+                return null;
+            }
+            aheadTried.add(door);
+            return new Order(Type.DOOR_AHEAD, null, door, false, false, false, "on the way, ahead of " + k.room()
+                    + " behind it", null);
+        }
+        return null;
+    }
 
     /**
      * The way to {@code pick}, behind a shut wither door: that door (the first shut one on the way) when a key is held, or

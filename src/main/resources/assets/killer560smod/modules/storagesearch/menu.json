@@ -25,6 +25,8 @@
   "storage search/search island chests": "Also searches island chests you have opened.",
   "storage search/search lore": "Also matches the text in an item's lore, not just its name.",
   "storage search/search wardrobe & pets": "Also searches your wardrobe, equipment and pets menus once you have opened them.",
+  "storage search/show": "Searches everywhere, or only storage, chests, your inventory, or wardrobe and pets. Left click forward, right click back.",
+  "storage search/sort": "Orders the search results: storage order, name, stack size, newest seen, or nearest chest. Left click forward, right click back.",
   "storage search/storage search": "Run /search to find items across all your cached storages, chests and menus.",
   "storage search/theme": "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Viridian or your Custom colors for this screen alone."
  }

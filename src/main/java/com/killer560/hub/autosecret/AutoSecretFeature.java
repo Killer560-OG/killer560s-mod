@@ -4144,6 +4144,11 @@ public final class AutoSecretFeature {
                 }
             }
             case DOOR -> goToDoor(layout, o.door(), o.blood(), o.why());
+            case DOOR_AHEAD -> {
+                aheadNext = true;
+                goToDoor(layout, o.door(), false, o.why());
+                aheadNext = false;
+            }
             case FINISH -> finishPilot(layout, rooms, dist, o);
             case KEY -> goKey(o.key(), o.why());
             default -> setPhase(Phase.SETTLE);
@@ -5583,6 +5588,7 @@ public final class AutoSecretFeature {
         if (cell != doorCell || blood != doorBlood) {
             resetDoor();
         }
+        doorAhead = aheadNext;
         doorCell = cell;
         doorBlood = blood;
         doorGoal = goal;
@@ -5650,6 +5656,7 @@ public final class AutoSecretFeature {
         WitherDoorOpener.cancel();
         doorCell = -1;
         doorBlood = false;
+        doorAhead = false;
         doorGoal = null;
         doorLock = null;
         doorClicks = 0;
@@ -5753,6 +5760,14 @@ public final class AutoSecretFeature {
         // The blood key is the team's sidebar tick; with no Keys line to read, one click is how to find out.
         boolean key = doorBlood ? com.killer560.hub.doorkeys.DungeonKeys.bloodKey() != 0
                 : WitherDoorOpener.haveKey(client.player);
+        // A visit ahead of the door's turn never waits: no key, an unmade room behind or a click not taken, and back to work.
+        if (doorAhead && (doorClicks == 0 ? !key || KeyRooms.unmadeBehind(doorCell)
+                : phaseTicks - doorLastClickTick >= doorGapTicks())) {
+            LOGGER.info("[AutoSecret] the wither door at cell {} did not open on the way past - left for its turn", doorCell);
+            resetDoor();
+            setPhase(Phase.DECIDE);
+            return;
+        }
         // An unknown blood key count (-1) spends a round of clicks to find out; a key picked up after that round
         // (acgaps2-1121-fix: the Blood Key came after 12 clicks at the door, which then waited to the end of the run)
         // starts a new round.
@@ -5832,6 +5847,10 @@ public final class AutoSecretFeature {
             setPhase(Phase.DECIDE);
         }
     }
+
+    /** This door trip is a visit ahead of the door's turn ({@link Autopilot.Type#DOOR_AHEAD}). */
+    private static boolean doorAhead;
+    private static boolean aheadNext;
 
     /** The wither door he stands at while {@link #leaveOpeningDoor} picks the next work, or -1. */
     private static int openingDoor = -1;
@@ -6354,6 +6373,12 @@ public final class AutoSecretFeature {
 
     /** A trip that did not get there. Two more tries from wherever he is, then that room is left out this run. */
     private static void tripFailed0(String why, boolean counted) {
+        if (trip == Trip.DOOR && doorAhead) {
+            LOGGER.info("[AutoSecret] no way to the wither door at cell {} ahead of its turn ({})", doorCell, why);
+            resetDoor();   // not a failure of the door: it is tried again when its turn comes
+            setPhase(Phase.SETTLE);
+            return;
+        }
         if (pilot) {
             Autopilot.noteFailed();
         }

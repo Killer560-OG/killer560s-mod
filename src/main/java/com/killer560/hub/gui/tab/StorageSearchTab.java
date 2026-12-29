@@ -94,6 +94,10 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
                 null, colBX, y, colW, 18));
         y += 22;
 
+        widgets.add(StorageSearchScreen.sortRow(() -> { }).bounds(contentX, y, colW, 18).build());
+        widgets.add(StorageSearchScreen.sourceRow(() -> { }).bounds(colBX, y, colW, 18).build());
+        y += 22;
+
         widgets.add(onOffButton("Open on Click", cfg::isOpenOnClick, cfg::setOpenOnClick, cfg::save,
                 null, contentX, y, colW, 18));
 

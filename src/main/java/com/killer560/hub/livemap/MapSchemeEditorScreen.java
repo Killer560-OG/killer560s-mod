@@ -10,9 +10,15 @@ import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
 import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.hud.GuiRects;
+import com.killer560.hub.gui.SettingTooltips;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The Custom map scheme editor.
@@ -30,7 +36,7 @@ public class MapSchemeEditorScreen extends WindowScreen implements com.killer560
     private final int scheme;
     /** The sample map's width and height. */
     private int side;
-    private long deleteArmedAt = 0L;
+    private static long deleteArmedAt = 0L;
 
     public MapSchemeEditorScreen(Screen parent, int scheme) {
         super("Map Scheme", parent, 560, 250);
@@ -74,16 +80,8 @@ public class MapSchemeEditorScreen extends WindowScreen implements com.killer560
         }
         int foot = footer(CONTROL_H);
         say("Saved as you change it.", MenuStyle.DIM);
-        boolean armed = System.currentTimeMillis() - deleteArmedAt <= ARM_MS;
-        add(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm Delete" : "Delete Scheme"), btn -> {
-            if (System.currentTimeMillis() - deleteArmedAt > ARM_MS) {
-                deleteArmedAt = System.currentTimeMillis();
-                rebuildWidgets();
-                return;
-            }
-            change(cfg -> cfg.deleteScheme(scheme));
-            onClose();
-        }).danger(armed), "Deletes this color scheme. Click once, then Confirm Delete within a few seconds.", right - 96, foot, 96);
+        add(deleteButton(scheme, this::rebuildWidgets, this::onClose),
+                "Deletes this color scheme. Click once, then Confirm Delete within a few seconds.", right - 96, foot, 96);
         danger("Reset to Real Map", "Sets every color of this scheme back to Hypixel's own map colors.", right - 96 - GAP - 110, foot,
                 110, () -> {
                     change(cfg -> cfg.resetScheme(scheme));
@@ -101,15 +99,66 @@ public class MapSchemeEditorScreen extends WindowScreen implements com.killer560
         int y = Math.min(top + LABEL_H + CONTROL_H + PAD, bottom + 2 - (MapThemes.COUNT + 2) / 3 * COLOR_STEP);
         int third = (w - 2 * GAP) / 3;
         for (int i = 0; i < MapThemes.COUNT; i++) {
-            int slot = i;
-            int argb = MapThemes.effective(s.colors, i);
-            add(SettingsButtonWidget.builder(ColorSwatch.label(MapThemes.SLOT_NAMES[i], argb), btn ->
-                            McCompat.setScreen(this.minecraft, new ColorPickerScreen(this, MapThemes.SLOT_NAMES[slot], argb,
-                                    MapThemes.effective(MapThemes.REAL, slot),
-                                    picked -> change(cfg -> cfg.setSchemeColor(scheme, slot, picked))))),
+            add(colorButton(scheme, s.colors, i),
                     "Color " + MapThemes.SLOT_NAMES[i] + " rooms (or doors) are drawn in on the map with this scheme. Click to pick it.",
                     x + i % 3 * (third + GAP), y + i / 3 * COLOR_STEP, third);
         }
+    }
+
+    private static SettingsButtonWidget.Builder colorButton(int scheme, int[] colors, int slot) {
+        int argb = MapThemes.effective(colors, slot);
+        return SettingsButtonWidget.builder(ColorSwatch.label(MapThemes.SLOT_NAMES[slot], argb), btn -> {
+            Minecraft client = Minecraft.getInstance();
+            McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), MapThemes.SLOT_NAMES[slot], argb,
+                    MapThemes.effective(MapThemes.REAL, slot),
+                    picked -> change(cfg -> cfg.setSchemeColor(scheme, slot, picked))));
+        });
+    }
+
+    /** A second click within a few seconds deletes. */
+    private static SettingsButtonWidget.Builder deleteButton(int scheme, Runnable rebuild, Runnable deleted) {
+        boolean armed = System.currentTimeMillis() - deleteArmedAt <= ARM_MS;
+        return SettingsButtonWidget.builder(Component.literal(armed ? "Confirm Delete" : "Delete Scheme"), btn -> {
+            if (System.currentTimeMillis() - deleteArmedAt > ARM_MS) {
+                deleteArmedAt = System.currentTimeMillis();
+                rebuild.run();
+                return;
+            }
+            deleteArmedAt = 0L;
+            change(cfg -> cfg.deleteScheme(scheme));
+            deleted.run();
+        }).danger(armed);
+    }
+
+    /** A scheme's name, colors, reset and delete on the Dungeon Map card (its search passes -1 for none);
+     *  returns the y under them. */
+    public static int rows(List<AbstractWidget> out, int scheme, int x, int y, int w, int cols, Runnable rebuild,
+            Runnable renamed, Runnable deleted) {
+        List<MapThemes.Scheme> schemes = LiveMapConfig.getInstance().getSchemes();
+        MapThemes.Scheme s = scheme >= 0 && scheme < schemes.size() ? schemes.get(scheme) : null;
+        ThemedEditBox name = new ThemedEditBox(Minecraft.getInstance().font, x, y, w, 18, Component.literal("Scheme name"));
+        name.setMaxLength(MapThemes.MAX_SCHEME_NAME);
+        name.setValue(s == null ? "" : s.name);
+        name.setResponder(text -> {
+            change(cfg -> cfg.renameScheme(scheme, text));
+            renamed.run();
+        });
+        name.enterRunsResponder();
+        out.add(name);
+        y += 24;
+        int colW = (w - (cols - 1) * 4) / cols;
+        for (int i = 0; i < MapThemes.COUNT; i++) {
+            out.add(colorButton(scheme, s == null ? MapThemes.REAL : s.colors, i)
+                    .bounds(x + i % cols * (colW + 4), y + i / cols * 17, colW, 16).build());
+        }
+        y += (MapThemes.COUNT + cols - 1) / cols * 17 + 3;
+        int half = (w - 6) / 2;
+        out.add(SettingsButtonWidget.builder(Component.literal("Reset to Real Map"), btn -> {
+            change(cfg -> cfg.resetScheme(scheme));
+            rebuild.run();
+        }).bounds(x, y, half, 18).build());
+        out.add(deleteButton(scheme, rebuild, deleted).bounds(x + half + 6, y, half, 18).build());
+        return y + 22;
     }
 
     @Override

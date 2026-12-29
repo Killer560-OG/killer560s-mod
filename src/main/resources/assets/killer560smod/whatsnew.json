@@ -60,7 +60,9 @@
      "Auto Tic Tac Toe fetches a chest it has to walk to right after your square, so your next square is no longer held up",
      "Bazaar lists SkyBlock 0.28's new product groups; Profile Viewer counts Tier V Wolf kills and non-cosmetic networth leaves out helmet and backpack skins; Personal Deletor and Compactor tooltips show their slots again; the boss sim has one boss bar; Blessings HUD does less work each frame; long sessions use less RAM with Connected Textures",
      "Interactive Map: a trip pressed while an Auto Route warp is still unanswered now starts from where that warp lands, so it no longer casts warps from the old spot",
-     "Reset on a card now works where cards share a settings file, such as the Dungeon Map: it puts back that card's own settings and leaves the others alone"
+     "Reset on a card now works where cards share a settings file, such as the Dungeon Map: it puts back that card's own settings and leaves the others alone",
+     "Dungeon Autopilot clicks a wither door on the way past when it holds the key, so the door is already open when the room behind it is next",
+     "Inventory Theme's Custom look, the Dungeon Map's custom scheme and Storage Search's Sort and Show now sit on their cards"
     ]
    }
   ]
