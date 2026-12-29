@@ -73,7 +73,8 @@
      "Auto Routes: a path planned again on the way is found much faster in rooms with Dungeon Breaker nodes, so you stand held for less time",
      "Auto Routes: a crypt or bat node no longer right clicks with your own item after you pick another hotbar slot",
      "Interactive Map: a trip planned ahead no longer takes one warp more than planning it when you press",
-     "Dungeons Autopilot no longer stands about two seconds in a room it left Tic Tac Toe or Water Board for before it starts clearing."
+     "Dungeons Autopilot no longer stands about two seconds in a room it left Tic Tac Toe or Water Board for before it starts clearing.",
+     "Your own left click in the air now shoots where you look while a feature holds your camera."
     ]
    }
   ]

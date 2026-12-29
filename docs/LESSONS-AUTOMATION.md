@@ -618,6 +618,12 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   2, one each way. So a bare `use_item` may be turned and fired in one tick (`AutoPuzzleUtil.useItemRotated`, the sim's
   `SimAbilities.etherwarp`), a click on a block in reach goes where the last movement packet looked. The older note here (heard
   look for every etherwarp) came from two mid-turn Ice Fill warps on 2026-11-02 (use at 61.66 and 18.18, heard 49.30 and 25.10,
+  both landed a tile off along the heard look). Which look Ice Fill's Etherwarp Protection judges a click by has its own entry
+  (testkit 1102-pz-icefill-flick, 1222-pz-icefill-airflick).
+- **A left click in the air carries no look at all**: whatever it shoots goes along the look the server has, the walk's while a
+  feature holds his camera. `HandDigAim.beforeAttack` turns the body onto his view and `owedSwing` sends the swing the next tick,
+  once the server has heard it. Not while AP3 holds the walk to its yaw, nor in a tick whose look something else needs: there it
+  goes at once, as before. A screen opened while it waits (no handleKeybinds then) sends it from the next tick's START. Which look Hypixel shoots along is not measured: his logs hold no such click.
   both landed a tile off along the heard look). Ice Fill's Etherwarp Protection still judges every click by the heard look
   (`EtherwarpOverlayFeature.resolveTargetAlong` + `RightClick.heardLook/heardFeet`, testkit 1102-pz-icefill-flick).
 - **His own Hyperion or Aspect teleport is no server correction**: a feature that reports corrections reads

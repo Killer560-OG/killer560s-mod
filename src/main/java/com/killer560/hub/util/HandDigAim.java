@@ -1,5 +1,6 @@
 package com.killer560.hub.util;
 
+import com.killer560.hub.compat.McCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -28,14 +29,18 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * walk or a route held the body), but never waits for it. So is his right click or attack on an entity: the entity packet
  * is judged by the looks the movement packets report (GrimAC Hitboxes), and an attack the body may not turn for is not
  * sent (an AP3 align owns the body). A right click that casts ({@link #casts}) takes
- * the body onto his exact view: Hypixel casts it along the use's look, and a Hyperion went where a walk looked.
+ * the body onto his exact view: Hypixel casts it along the use's look, and a Hyperion went where a walk looked. His left
+ * click in the air ({@link #beforeAttack}) waits a tick for that: a swing carries no look at all.
  */
 public final class HandDigAim {
 
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-turnfirst");
     private static boolean turned, digTick;
     private static float prevYaw, prevPitch, setYaw, setPitch;
-    private static int turns, waits, useTurns, entityTurns, usesAtStart;
+    private static int turns, waits, useTurns, entityTurns, swingTurns, usesAtStart;
+    /** His swing held back, in ticks since the click (0: none), and whether it went out this tick. */
+    private static int swingOwed;
+    private static boolean swung;
     /** The pick {@code HeldUsePickMixin} put along the body's look for a use the mod holds itself (null: his own crosshair's). */
     public static HitResult bodyPick;
     private static final java.util.Set<String> TELEPORTS = java.util.Set.of("HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE",
@@ -44,13 +49,21 @@ public final class HandDigAim {
     private HandDigAim() {
     }
 
-    /** Next tick's START (from {@link BeforeMove#register}): the body back where it was, unless something wrote it since. */
+    /** Next tick's START (from {@link BeforeMove#register}). */
     static void tick(Minecraft mc) {
         digTick = false;
+        swung = false;
         usesAtStart = RightClick.itemUsesSent();
+        restore(mc.player);
+        if (mc.player == null) swingOwed = 0;
+        // A screen (a menu the server opened) keeps handleKeybinds from running: his click goes from here, not lost.
+        if (swingOwed > 0 && ++swingOwed > 1 && McCompat.screen(mc) != null) owedSwing(mc);
+    }
+
+    /** The body back where it was, unless something wrote it since. */
+    private static void restore(LocalPlayer p) {
         if (!turned) return;
         turned = false;
-        LocalPlayer p = mc.player;
         if (p == null || p.getYRot() != setYaw || p.getXRot() != setPitch) return;
         float yaw = p.getYRot() + Mth.wrapDegrees(prevYaw - p.getYRot());
         p.setYRot(yaw);
@@ -65,6 +78,65 @@ public final class HandDigAim {
     }
 
     static boolean offBody(LocalPlayer p) { return p.getViewYRot(1f) != p.getYRot() || p.getViewXRot(1f) != p.getXRot(); }
+
+    /** A swing whose look the server never confirms (a teleport's answer told the walk's again, tick after tick) goes anyway. */
+    private static final int SWING_WAIT_TICKS = 4;
+
+    /**
+     * HEAD of his left click: {@link #beforeDig}, except in the air with an item that may shoot or cast. The swing carries no
+     * look, so the server takes the one it last heard, the walk's: the body turns onto his view now, and the swing goes next
+     * tick ({@link #owedSwing}) when this tick's movement packet has told it, or at once behind a use of his in the same
+     * tick ({@link #swingBehindUse}). False: held back.
+     */
+    public static boolean beforeAttack(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.gameMode == null || mc.missTime > 0
+                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.MISS || mc.hitResult == bodyPick
+                || p.isHandsBusy() || p.getMainHandItem().isEmpty()
+                || "DUNGEONBREAKER".equals(ItemNbt.skyblockId(p.getMainHandItem()))) return beforeDig(mc);
+        boolean heard = RightClick.heard(p, p.getViewYRot(1f), p.getViewXRot(1f));
+        if (!turnForSwing(p) || heard && !swung) return true;
+        afterDig(); // nothing is written: the held flush goes
+        swingOwed = 1;
+        if (mc.gameMode.hasMissTime()) mc.missTime = 10; // what vanilla does for a miss
+        p.resetAttackStrengthTicker();
+        if (++swingTurns <= 20 || swingTurns % 100 == 0) {
+            LOGGER.info("[HandDigAim] his left click in the air: body turned to yaw {} pitch {}, the swing goes next tick - #{}",
+                    String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch), swingTurns);
+        }
+        return false;
+    }
+
+    /** HEAD of handleKeybinds, ahead of his hotbar keys: the swing held back, once the server has heard the look it waits for. */
+    public static void owedSwing(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (swingOwed == 0 || p == null) return;
+        boolean heard = RightClick.heard(p, setYaw, setPitch);
+        turnForSwing(p);
+        if (heard || swingOwed >= SWING_WAIT_TICKS) swingNow(p);
+        afterDig();
+    }
+
+    /** TAIL of handleKeybinds: his use that went behind the held swing told the server his view, so the swing goes now. */
+    public static void swingBehindUse(Minecraft mc) {
+        if (swingOwed == 1 && mc.player != null && RightClick.itemUsesSent() != usesAtStart) swingNow(mc.player);
+    }
+
+    private static void swingNow(LocalPlayer p) {
+        swingOwed = 0;
+        swung = true;
+        McCompat.swingAttack(p);
+    }
+
+    /** The body onto his view for a swing in the air; false when it already looks there or something else needs this tick's look. */
+    private static boolean turnForSwing(LocalPlayer p) {
+        if (!offBody(p) || TurnFirst.yawConstraint() != null || TurnFirst.anyTurnOut() || BeforeMove.queued()
+                || RightClick.itemUsesSent() != usesAtStart || TurnFirst.bodyOwnedAgainstHand()) return false;
+        digTick = true;
+        turnBody(p, null);
+        AutoHooks.bodyTurned.accept(p);
+        return true;
+    }
 
     /** HEAD of his dig: turns the body onto his block when its look misses it, and holds the dig's flush to the move.
      *  False: the dig waits this tick (a held walk has no walk-keyed yaw on his block). */
@@ -215,6 +287,9 @@ public final class HandDigAim {
 
     /** His clicks and attacks on an entity turned for (only goes up) - read by the testkit. */
     public static int entityTurns() { return entityTurns; }
+
+    /** His left clicks in the air held a tick for his view (only goes up) - read by the testkit. */
+    public static int swingTurns() { return swingTurns; }
 
     /** His digs held back for want of a walk-keyed look (only goes up) - read by the testkit. */
     public static int waits() { return waits; }

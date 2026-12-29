@@ -19,7 +19,13 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
     private void killer560smod$leftClickEwPending(CallbackInfo ci) {
+        com.killer560.hub.util.HandDigAim.owedSwing((Minecraft) (Object) this);
         LeftClickEtherwarp.beforeKeybinds((Minecraft) (Object) this);
+    }
+
+    @Inject(method = "handleKeybinds", at = @At("TAIL"))
+    private void killer560smod$swingBehindUse(CallbackInfo ci) {
+        com.killer560.hub.util.HandDigAim.swingBehindUse((Minecraft) (Object) this);
     }
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
@@ -31,7 +37,7 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
             cir.setReturnValue(false);
             return;
         }
-        if (!com.killer560.hub.util.HandDigAim.beforeDig((Minecraft) (Object) this)) { // his dig under a held camera
+        if (!com.killer560.hub.util.HandDigAim.beforeAttack((Minecraft) (Object) this)) { // his dig or shot under a held camera
             cir.setReturnValue(false);
         }
     }
