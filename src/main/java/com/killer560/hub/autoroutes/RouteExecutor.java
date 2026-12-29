@@ -2004,7 +2004,8 @@ public final class RouteExecutor {
             }
             net.minecraft.client.gui.screens.Screen screen = McCompat.screen(client);
             if (screen == lateChestWindow || (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
-                    && AwaitEvents.chestClickedWithin(LATE_CHEST_WINDOW_TICKS))) {
+                    && (AwaitEvents.chestClickedWithin(LATE_CHEST_WINDOW_TICKS)
+                    || com.killer560.hub.util.ChestWindows.owedToAutomation()))) {
                 // The window of a chest he just clicked, arriving after the route moved on. An await is met by the
                 // click itself (his rule), and Hypixel credits the chest on that click - the window is only its view, a
                 // round trip behind - so with any ping the route can warp before it arrives. That is not him opening

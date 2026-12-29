@@ -231,7 +231,7 @@ final class AutoBlaze {
     }
 
     static void tick(Minecraft client, String roomName) {
-        closeSecretWindow(client); // before the room check: the click's window arrives after he may have left
+        SECRET_WINDOW.tick(client); // before the room check: the click's window arrives after he may have left
         // The solver's order, less any blaze whose kill the server has already reported: the solver re-reads the room after
         // this tick, so its list still holds the one just killed, and aiming at that one sends the volley through its
         // empty spot at the next blaze up, out of order. Dropping it here moves on to the next in order at once.
@@ -2199,9 +2199,7 @@ final class AutoBlaze {
             return;
         }
         secretAuraTick = ticks;
-        secretWindowMark = windowMark;
-        secretWindowSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
-        secretWindowMs = System.currentTimeMillis();
+        SECRET_WINDOW.arm(windowMark);
         LOGGER.info("[AutoPuzzles] Blaze: aura'd the secret at {} from {} (tick {}), {} from his eye, attempt {}/{},"
                         + " holding {}", AutoPuzzleUtil.fmt(target),
                 fmt(player.position()), ticks, String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)),
@@ -2232,39 +2230,8 @@ final class AutoBlaze {
     /** The block the walk to the secret was last searched ahead from. */
     private static BlockPos plannedFrom;
 
-    /** {@code ChestWindows.count} before the secret chest click, -1 once its window is closed or 2 s went by. */
-    private static int secretWindowMark = -1;
-    private static long secretWindowMs;
-    private static int secretWindowSeq = -1;
-
-    /**
-     * Closes the chest window the secret click opened, once (blazechest-1202): left open (Auto Close Chest off) it releases
-     * the sneak and every etherwarp after it waits on a sneak the server never hears. Only a window that ARRIVED after
-     * the click is ours; a chest window he opens himself later is never closed (the mark is spent after one close).
-     */
-    private static void closeSecretWindow(Minecraft client) {
-        if (secretWindowMark < 0) {
-            return;
-        }
-        if (System.currentTimeMillis() - secretWindowMs > 2_000L) {
-            secretWindowMark = -1;
-        } else if (com.killer560.hub.util.RightClick.lastUseOnSequence() != secretWindowSeq) {
-            secretWindowMark = -1; // a block click of his went out after ours: the window on screen may be his, never closed
-        } else if (com.killer560.hub.util.ChestWindows.since(secretWindowMark)) {
-            int arrived = com.killer560.hub.util.ChestWindows.count() - secretWindowMark;
-            if (arrived > 1) {
-                secretWindowMark = -1; // two windows since our click: his is one of them, and one is what stays on screen
-            } else if (com.killer560.hub.util.ChestWindows.acked(secretWindowSeq)) {
-                // Ours only if it came ahead of the ack of our click (the server sends the window first, the ack at its tick's end)
-                if (com.killer560.hub.util.ChestWindows.openedBeforeAck(secretWindowSeq)
-                        && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
-                    secretWindowMark = -1;
-                } else if (!com.killer560.hub.util.ChestWindows.openedBeforeAck(secretWindowSeq)) {
-                    secretWindowMark = -1; // a window of his that came after our click was answered
-                }
-            }
-        }
-    }
+    /** The secret chest click and its window, closed once (left open it releases the sneak and every etherwarp after it waits). */
+    private static final com.killer560.hub.util.ChestWindows.OwnClick SECRET_WINDOW = new com.killer560.hub.util.ChestWindows.OwnClick();
 
     /** testkit (a Grim session, no room): the secret click on {@code pos} as {@link #auraSecret} sends it, arming the close. */
     static boolean secretClickForTest(BlockPos pos) {
@@ -2274,15 +2241,13 @@ final class AutoBlaze {
             return false;
         }
         secretAuraTick = ticks;
-        secretWindowMark = mark;
-        secretWindowSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
-        secretWindowMs = System.currentTimeMillis();
+        SECRET_WINDOW.arm(mark);
         return true;
     }
 
     /** testkit: one tick of the window close, at START where the autos run. */
     static void closeTickForTest() {
-        closeSecretWindow(Minecraft.getInstance());
+        SECRET_WINDOW.tick(Minecraft.getInstance());
     }
 
     private static void reset(Minecraft client) {

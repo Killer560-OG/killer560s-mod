@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public final class AutoCloseChestFeature {
 
-    static final Set<String> SECRET_CHEST_TITLES = Set.of("Chest", "Large Chest", "Trapped Chest");
+    static final Set<String> SECRET_CHEST_TITLES = com.killer560.hub.util.ChestWindows.SECRET_TITLES;
     static final Set<MenuType<?>> SECRET_CHEST_MENU_TYPES = Set.of(
             MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3,
             MenuType.GENERIC_9x4, MenuType.GENERIC_9x5, MenuType.GENERIC_9x6,

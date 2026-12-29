@@ -14,20 +14,28 @@ import java.util.Set;
  * answer; automation reads it with {@link #count} before the click and {@link #since} after.
  *
  * <p>Fed by {@code autoclosechest.mixin.AutoCloseChestMixin} for every open-screen packet, in every build. The hook runs
- * twice for a packet that is not canceled (network thread, then render thread) with the same packet object, so the
+ * twice for a packet that is not canceled (network thread, then render thread) with the same packet object, so a
  * second sighting is not counted. Not deduplicated by container id: a server numbers windows per player from 1, so a
  * new world's first chest reuses the last world's id.
  */
 public final class ChestWindows {
+
+    private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-chestwindows");
 
     private static final Set<MenuType<?>> CHEST_TYPES = Set.of(
             MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3,
             MenuType.GENERIC_9x4, MenuType.GENERIC_9x5, MenuType.GENERIC_9x6,
             MenuType.GENERIC_3x3);
 
+    /** The titles of a dungeon secret or reward chest's window. */
+    public static final Set<String> SECRET_TITLES = Set.of("Chest", "Large Chest", "Trapped Chest");
+    /** The way out: how long such a window may hold an automation before it is closed. */
+    private static final int STUCK_TICKS = 100;
+
     private static volatile int count;
-    /** The last packet counted, by identity only. */
-    private static ClientboundOpenScreenPacket lastPacket;
+    private static volatile int levels;
+    /** The last few packets counted, by identity: after lag, windows arrive back to back, ahead of their second sightings. */
+    private static final ClientboundOpenScreenPacket[] SEEN = new ClientboundOpenScreenPacket[8];
 
     private ChestWindows() {
     }
@@ -36,8 +44,10 @@ public final class ChestWindows {
     public static void noteOpenPacket(ClientboundOpenScreenPacket packet) {
         if (packet == null || !CHEST_TYPES.contains(packet.getType())) return;
         synchronized (ChestWindows.class) {
-            if (packet == lastPacket) return;
-            lastPacket = packet;
+            for (ClientboundOpenScreenPacket seen : SEEN) {
+                if (packet == seen) return;
+            }
+            SEEN[count % SEEN.length] = packet;
             ackedAtOpen = ackedUpTo;
             count++;
         }
@@ -73,6 +83,7 @@ public final class ChestWindows {
         ackedUpTo = -1;
         appliedUpTo = -1;
         ackedAtOpen = -1;
+        levels++;
     }
 
     /** Whether the server has acked the block click with this sequence. */
@@ -120,25 +131,50 @@ public final class ChestWindows {
         return false;
     }
 
+    /** {@link #closeOwn} for a secret chest only: never a storage, Croesus or other menu. */
+    private static boolean closeSecret(net.minecraft.client.Minecraft client) {
+        return secretOnScreen(client) && closeOwn(client);
+    }
+
+    private static boolean secretOnScreen(net.minecraft.client.Minecraft client) {
+        net.minecraft.client.gui.screens.Screen s = com.killer560.hub.compat.McCompat.screen(client);
+        return s != null && SECRET_TITLES.contains(s.getTitle().getString().trim());
+    }
+
     /**
-     * One block click of ours on a chest, and the close of the window that click opens (mazechest-1202, the way
-     * AutoBlaze.closeSecretWindow proves it): the window is closed only when it provably came from our click - no block
-     * click of his went out after ours, exactly one window arrived since, and it came ahead of the ack of our click. Spent
-     * after one close or 2 s, so a chest he opens later is never closed. {@link #arm} after the click, {@link #tick} each tick.
+     * One block click of ours on a chest, and the close of the window that click opens. The window is matched to the click,
+     * however late the server answers: it is ours when it came ahead of the ack of our click, he has clicked no container
+     * since, and no more windows arrived than our clicks can open. Spent once the server has answered, so a chest he opens
+     * later is never closed. {@link #arm} after the click, {@link #tick} each tick.
      */
     public static final class OwnClick {
         private int mark = -1;
         private int seq = -1;
         /** Windows our clicks may open: a second own click that left before the first one's window came opens one more. */
         private int windows;
-        private long ms;
+        /** {@code RightClick.containerClicks} with our click: any more is his. */
+        private int clicks;
+        private int level;
 
         /** After the click went out; {@code markBefore} is {@link ChestWindows#count} taken just before it. */
         public void arm(int markBefore) {
-            windows = mark == markBefore ? windows + 1 : 1;
-            mark = markBefore;
+            if (mark < 0 || level != levels || RightClick.containerClicks() != clicks + 1) {
+                mark = markBefore;
+                windows = 0;
+            }
+            windows++;
+            clicks = RightClick.containerClicks();
+            level = levels;
             seq = RightClick.lastUseOnSequence();
-            ms = System.currentTimeMillis();
+        }
+
+        private boolean lastContainerClick() {
+            return seq >= 0 && level == levels && RightClick.containerClicks() == clicks;
+        }
+
+        /** Our window is here (or on its way to the screen) and not closed yet. */
+        private boolean owed() {
+            return mark >= 0 && lastContainerClick() && since(mark) && openedBeforeAck(seq);
         }
 
         /** @return whether the window was closed this call */
@@ -146,16 +182,16 @@ public final class ChestWindows {
             if (mark < 0) {
                 return false;
             }
-            if (System.currentTimeMillis() - ms > 2_000L || RightClick.lastUseOnSequence() != seq
-                    || count() - mark > windows) {
-                mark = -1; // too late, or a click or window of his is in play: never closed
-            } else if (since(mark) && acked(seq)) {
-                if (openedBeforeAck(seq) && closeOwn(client)) {
-                    mark = -1;
+            if (!lastContainerClick() || count() - mark > windows) {
+                mark = -1; // a new world, or a click or window of his is in play: never closed
+            } else if (acked(seq)) { // unacked: the server has not run the click yet
+                if (!since(mark) || !openedBeforeAck(seq)) {
+                    mark = -1; // the click opened nothing: a window from here on is not its answer
+                } else if (closeSecret(client)) {
+                    if (count() - mark >= windows) {
+                        mark = -1;
+                    }
                     return true;
-                }
-                if (!openedBeforeAck(seq)) {
-                    mark = -1; // a window of his that came after our click was answered
                 }
             }
             return false;
@@ -164,6 +200,15 @@ public final class ChestWindows {
 
     /** The chest click of an aura or a route while an automation runs, and its window. */
     private static final OwnClick AUTOMATION = new OwnClick();
+    private static int stuckTicks;
+
+    private static boolean automating() {
+        return Activities.isRunning("autoclear") || Activities.isRunning("autosecret")
+                || Activities.isRunning("autoroutes") || Activities.isRunning("ap3");
+    }
+
+    /** Whether the chest window on screen answers the automation's chest click: a route waits under it, however late it came. */
+    public static boolean owedToAutomation() { return AUTOMATION.owed(); }
 
     /**
      * After an automation's block click ({@code markBefore} = {@link #count} just before it): if it hit a chest while Auto
@@ -172,8 +217,7 @@ public final class ChestWindows {
      */
     public static void armAutomation(net.minecraft.client.Minecraft client, net.minecraft.core.BlockPos pos, int markBefore) {
         if (client.level != null && client.level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock
-                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret")
-                || Activities.isRunning("autoroutes") || Activities.isRunning("ap3"))) {
+                && automating()) {
             AUTOMATION.arm(markBefore);
         }
     }
@@ -182,7 +226,22 @@ public final class ChestWindows {
     public static void armForTest(int markBefore) { AUTOMATION.arm(markBefore); }
 
     /** Every client tick, at START where the autos run. */
-    public static void tickAutomation(net.minecraft.client.Minecraft client) { AUTOMATION.tick(client); }
+    public static void tickAutomation(net.minecraft.client.Minecraft client) {
+        if (AUTOMATION.tick(client)) {
+            return;
+        }
+        // The way out: a secret chest window left up in a dungeon, with the last container clicked being the automation's.
+        if (secretOnScreen(client) && AUTOMATION.lastContainerClick() && automating()
+                && com.killer560.hub.modules.Modules.installed("lib-dungeon")
+                && com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+            if (++stuckTicks >= STUCK_TICKS && closeOwn(client)) {
+                LOGGER.warn("[ChestWindows] closed a chest window that held the automation for {} ticks", stuckTicks);
+                stuckTicks = 0;
+            }
+        } else {
+            stuckTicks = 0;
+        }
+    }
 
     /** Hypixel's whole answer to a click on a chest it keeps shut (a puzzle's reward before the puzzle is done). */
     public static final String LOCKED_LINE = "That chest is locked!";

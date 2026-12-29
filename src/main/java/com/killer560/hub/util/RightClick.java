@@ -16,7 +16,11 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
@@ -85,6 +89,10 @@ public final class RightClick {
 
     /** The prediction sequence of the last block click that left this client (the server acks it, util/ChestWindows). */
     public static int lastUseOnSequence() { return lastUseOnSequence; }
+    private static int containerClicks;
+
+    /** Block clicks sent on a block that opens a chest window. */
+    public static int containerClicks() { return containerClicks; }
 
     private static volatile int lastUseSequence = -1;
 
@@ -280,6 +288,10 @@ public final class RightClick {
         clickTaken = takesClick(player.level(), clickPos);
         usesAtClick = itemUsesSent;
         BlockState clicked = player.level().getBlockState(clickPos);
+        if (clicked.getBlock() instanceof ChestBlock || clicked.getBlock() instanceof EnderChestBlock
+                || clicked.getBlock() instanceof BarrelBlock || clicked.getBlock() instanceof ShulkerBoxBlock) {
+            containerClicks++;
+        }
         // Sneaking with an item in hand uses the item, not the lever.
         if (clicked.getBlock() instanceof LeverBlock && !(unpaired && player.getLastSentInput().shift())) {
             long now = System.currentTimeMillis();
