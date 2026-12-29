@@ -46,6 +46,9 @@ public final class TerminalAuraFeature {
     /** The stand the body was turned to last tick, clicked this tick; null when nothing is pending. */
     private static ArmorStand pendingStand;
     private static int pendingTicks;
+    /** The last tick his left click was queued, and how long he still counts as clicking after it. */
+    private static long lastAttackTick = -100L;
+    private static final int CLICKING_TICKS = 4;
     /** Clicks the gate refused after a one-packet look, since the last one sent or the last look left out. */
     private static int refusedLooks;
     /** Clicks on {@link #lastStandId} with no screen opened since; past {@link #RETRY_FREE} they go once a second. */
@@ -60,6 +63,8 @@ public final class TerminalAuraFeature {
     public static void register() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return;
         TerminalAuraConfig.getInstance();
+        // No other aim between the turn and the click a tick later: it would leave the server facing elsewhere.
+        com.killer560.hub.util.TurnFirst.registerBodyOwner(() -> pendingStand != null, () -> false);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, snd, c) -> com.killer560.hub.util.GrimHitBuffer.reset());
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("TerminalAuraFeature.tick", TerminalAuraFeature::tick));
         com.killer560.hub.util.ChatObserver.subscribe(TerminalAuraFeature::onChat);
@@ -90,7 +95,17 @@ public final class TerminalAuraFeature {
             pendingStand = null;
             return;
         }
+        boolean attack = ActionGate.hisClickQueued(client.options.keyAttack);
+        if (attack) {
+            lastAttackTick = ActionGate.currentTick();
+        }
         if (pendingStand != null) {
+            if (attack) {
+                // His click goes this tick: with the body still turned it would miss what he sees (Hitboxes).
+                AIM.giveBack(player);
+                pendingStand = null;
+                return;
+            }
             clickPending(client, player);
             return;
         }
@@ -173,7 +188,12 @@ public final class TerminalAuraFeature {
             }
         }
         if (!t.lookHits() && cfg.isTurnToTerminal() && !keys && !Activities.isRunning("ap3")) {
-            // Turn now, click next tick, after this tick's movement packet reports the turned look.
+            // Turn now, click next tick, after this tick's movement packet reports the turned look. While he is left
+            // clicking, only on a tick of his click: the next one is then free for ours.
+            if (!attack && ActionGate.currentTick() - lastAttackTick <= CLICKING_TICKS) {
+                logGate("between his clicks");
+                return;
+            }
             float[] aim = aimAt(player, t.stand());
             AIM.turnTo(player, aim[0], aim[1]);
             pendingStand = t.stand();
@@ -252,8 +272,8 @@ public final class TerminalAuraFeature {
     }
 
     /**
-     * A chosen terminal, the point on its box the line from the eye meets, and whether the current look ray already
-     * hits that box (when it does not, the click needs the body turned to it first - see the class doc).
+     * A chosen terminal, the point on its box the line from the eye meets, and whether both the current look and the one
+     * the server last heard hit that box (when not, the click needs the body turned to it first - see the class doc).
      */
     public record Target(ArmorStand stand, Vec3 hit, boolean lookHits) {
     }
@@ -344,7 +364,11 @@ public final class TerminalAuraFeature {
             AABB box = stand.getBoundingBox().inflate(TerminalStands.INFLATE);
             Vec3 hit = boxHit(box, eyes, center);
             if (hit == null) continue;
-            boolean lookHits = boxHit(box, eyes, eyes.add(look.scale(range + 1.0))) != null;
+            // The look the server has as well as the body's: another aura's aim can still be on the wire.
+            float[] heard = com.killer560.hub.util.RightClick.heardLook();
+            Vec3 sent = heard == null ? look : Vec3.directionFromRotation(heard[1], heard[0]);
+            boolean lookHits = boxHit(box, eyes, eyes.add(look.scale(range + 1.0))) != null
+                    && boxHit(box, eyes, eyes.add(sent.scale(range + 1.0))) != null;
             return new Target(stand, hit, lookHits);
         }
         return null;

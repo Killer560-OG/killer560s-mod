@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-29",
+  "summary": "Terminal Aura no longer draws an anticheat flag beside Break",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Terminal Aura no longer draws an anticheat flag beside Breaker Aura or while you are fighting"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-28",
   "summary": "Legit GFS: a second item can be asked for as soon as Hypixel",
   "sections": [
