@@ -113,6 +113,9 @@ public final class SimHost {
     /** Mod users' names for the co-op invite list (friends and best friends come from lib-social). */
     public static Consumer<Consumer<String>> modUsers = add -> { };
 
+    /** Score Calculator: the sim put up another floor or room, maybe in the same world, so the run's state goes. */
+    public static Runnable newMap = () -> { };
+
     private SimHost() {
     }
 

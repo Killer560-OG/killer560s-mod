@@ -482,6 +482,7 @@ public final class LiveMapFeature {
     public static void publishSimFloor(int[] roomCells, int[] doorCells, String[] names, int[][] clay,
                                        boolean fitToRooms) {
         resetGrid("Sim floor built");
+        com.killer560.hub.dungeon.SimHost.newMap.run();
         for (int idx = 0; idx < GRID * GRID; idx++) {
             int room = idx < roomCells.length ? roomCells[idx] : -1;
             if (room >= 0 && room < names.length) {

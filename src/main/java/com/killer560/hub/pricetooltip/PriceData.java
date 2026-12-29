@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.killer560.hub.util.Backoff;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
@@ -28,6 +29,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Every price and item fact the Price Tooltip reads, fetched off the render thread and swapped in as immutable maps, so a tooltip
@@ -47,7 +50,10 @@ public final class PriceData {
 
     private static final long ITEMS_TTL_MS = 12L * 60 * 60 * 1000;
     private static final long IDLE_AFTER_MS = 15L * 60 * 1000;
+    /** Wait after a first failed fetch, doubled by each further one ({@link Backoff}): up to the refresh period for the
+     *  prices, up to this for the items resource. */
     private static final long RETRY_MS = 60_000L;
+    private static final long ITEMS_RETRY_MAX_MS = 60 * 60_000L;
     private static final Path CACHE_DIR = ModPaths.config("killer560smod-pricetooltip-cache");
     private static final Gson GSON = new Gson();
 
@@ -84,11 +90,11 @@ public final class PriceData {
     private static final AtomicLong GENERATION = new AtomicLong();
     private static volatile long itemsFetchedAt = 0;
     private static volatile long pricesFetchedAt = 0;
-    private static volatile long lastAttemptAt = 0;
+    private static final Part ITEMS = new Part(PriceData::fetchItems, () -> ITEMS_RETRY_MAX_MS);
+    private static final Part PRICES = new Part(PriceData::fetchPrices, PriceData::periodMs);
     private static volatile long lastUseAt = 0;
     /** Last use by a feature that needs prices with the Price Tooltip off (the AH Price Buttons). */
     private static volatile long lastOtherUseAt = 0;
-    private static volatile String lastError = null;
     private static final AtomicBoolean refreshing = new AtomicBoolean();
     private static final AtomicBoolean started = new AtomicBoolean();
 
@@ -175,7 +181,12 @@ public final class PriceData {
 
     public static boolean isRefreshing() { return refreshing.get(); }
 
-    public static String lastError() { return lastError; }
+    /** What the last try of either part could not fetch, or null. */
+    public static String lastError() {
+        String i = ITEMS.error;
+        String p = PRICES.error;
+        return i == null ? p : p == null ? i : i + "; " + p;
+    }
 
 
     /** Called by every tooltip that wants a price: notes the use and the first time loads the disk cache and starts the refresh loop. Never blocks. */
@@ -202,10 +213,10 @@ public final class PriceData {
             long now = System.currentTimeMillis();
             boolean tooltipWants = cfg.isEnabledRaw() && now - lastUseAt <= IDLE_AFTER_MS;
             if (!tooltipWants && now - lastOtherUseAt > IDLE_AFTER_MS) return;
-            boolean pricesDue = now - pricesFetchedAt >= cfg.getRefreshMinutes() * 60_000L;
-            boolean itemsDue = now - itemsFetchedAt >= ITEMS_TTL_MS;
-            if ((pricesDue || itemsDue) && now - lastAttemptAt >= RETRY_MS) {
-                refreshNow(itemsDue);
+            boolean pricesDue = now - pricesFetchedAt >= periodMs() && now >= PRICES.retryAt;
+            boolean itemsDue = now - itemsFetchedAt >= ITEMS_TTL_MS && now >= ITEMS.retryAt;
+            if (pricesDue || itemsDue) {
+                refresh(pricesDue, itemsDue);
             }
         } catch (Throwable t) {
             LOGGER.warn("[PriceTooltip] refresh check failed: {}", t.toString());
@@ -220,80 +231,119 @@ public final class PriceData {
 
     /** Fetches everything on the CALLING thread; true when at least one source answered. Never call it on the render thread. */
     public static boolean refreshNow(boolean includeItems) {
+        return refresh(true, includeItems);
+    }
+
+    private static boolean refresh(boolean prices, boolean includeItems) {
         if (!refreshing.compareAndSet(false, true)) return false;
-        lastAttemptAt = System.currentTimeMillis();
-        boolean any = false;
-        List<String> errors = new ArrayList<>();
         try {
-            if (includeItems) {
-                Map<String, ItemInfo> parsed = fetchItems(errors);
-                if (parsed != null && !parsed.isEmpty()) {
-                    items = parsed;
-                    itemsFetchedAt = System.currentTimeMillis();
-                    any = true;
-                }
-            }
-            JsonObject bz = getJson(ModNet.url("hypixel", BAZAAR_URL), errors, "bazaar");
-            if (bz != null && bz.has("products") && bz.get("products").isJsonObject()) {
-                Map<String, Double> buy = new HashMap<>();
-                Map<String, Double> sell = new HashMap<>();
-                for (Map.Entry<String, JsonElement> e : bz.getAsJsonObject("products").entrySet()) {
-                    if (!e.getValue().isJsonObject()) continue;
-                    JsonElement qsEl = e.getValue().getAsJsonObject().get("quick_status");
-                    if (qsEl == null || !qsEl.isJsonObject()) continue;
-                    JsonObject qs = qsEl.getAsJsonObject();
-                    buy.put(e.getKey(), num(qs.get("buyPrice")));
-                    sell.put(e.getKey(), num(qs.get("sellPrice")));
-                }
-                if (!buy.isEmpty()) {
-                    bazaarBuy = Collections.unmodifiableMap(buy);
-                    bazaarSell = Collections.unmodifiableMap(sell);
-                    any = true;
-                }
-            }
-            Map<String, Double> lbin = flatMap(getJson(ModNet.url("hysky", LBIN_URL), errors, "lowest BIN"));
-            if (lbin.isEmpty()) {
-                lbin = fromNeu(flatMap(getJson(ModNet.url("coflnet", COFL_URL), errors, "lowest BIN (Coflnet)")));
-            }
-            if (!lbin.isEmpty()) {
-                lowestBin = lbin;
-                any = true;
-            }
-            Map<String, Double> a3 = flatMap(getJson(ModNet.url("hysky", AVG_URL + 3), errors, "3 day average"));
-            if (!a3.isEmpty()) {
-                average3 = a3;
-                any = true;
-            }
-            if (PriceTooltipConfig.getInstance().getAverageDays() <= 1) {
-                Map<String, Double> a1 = flatMap(getJson(ModNet.url("hysky", AVG_URL + 1), errors, "1 day average"));
-                if (!a1.isEmpty()) {
-                    average1 = a1;
-                    any = true;
-                }
-            }
-            if (any) {
-                pricesFetchedAt = System.currentTimeMillis();
+            boolean gotItems = includeItems && ITEMS.fetch();
+            boolean gotPrices = prices && PRICES.fetch();
+            if (gotItems || gotPrices) {
                 GENERATION.incrementAndGet();
-                saveDiskCache(includeItems);
+                saveDiskCache(gotPrices, gotItems);
             }
-            lastError = errors.isEmpty() ? null : String.join("; ", errors);
+            String failed = lastError();
             LOGGER.info("[PriceTooltip] refresh: {} items, {} bazaar, {} BIN, {} avg{}", items.size(), bazaarBuy.size(),
-                    lowestBin.size(), average3.size(), errors.isEmpty() ? "" : " (failed: " + lastError + ")");
-            return any;
-        } catch (Throwable t) {
-            lastError = t.toString();
-            LOGGER.warn("[PriceTooltip] refresh failed: {}", t.toString());
-            return false;
+                    lowestBin.size(), average3.size(), failed == null ? "" : " (failed: " + failed + ")");
+            return gotItems || gotPrices;
         } finally {
             refreshing.set(false);
         }
     }
 
+    /** What fails and is tried again on its own: while only the items resource is down, the prices are not fetched with
+     *  every try of it. Fetched only while {@link #refreshing} is held. */
+    private static final class Part {
+        private final Predicate<List<String>> source;
+        private final LongSupplier maxRetryMs;
+        private int failures;
+        private volatile long retryAt;
+        private volatile String error;
 
-    private static Map<String, ItemInfo> fetchItems(List<String> errors) {
+        Part(Predicate<List<String>> source, LongSupplier maxRetryMs) {
+            this.source = source;
+            this.maxRetryMs = maxRetryMs;
+        }
+
+        boolean fetch() {
+            List<String> errors = new ArrayList<>();
+            boolean got = false;
+            try {
+                got = source.test(errors);
+            } catch (Throwable t) {
+                errors.add(t.toString());
+            }
+            set(got ? 0 : failures + 1, errors.isEmpty() ? null : String.join("; ", errors));
+            return got;
+        }
+
+        void set(int failures, String error) {
+            this.failures = failures;
+            this.error = error;
+            retryAt = failures == 0 ? 0 : System.currentTimeMillis() + Backoff.ms(failures, RETRY_MS, maxRetryMs.getAsLong());
+        }
+    }
+
+    private static long periodMs() {
+        return PriceTooltipConfig.getInstance().getRefreshMinutes() * 60_000L;
+    }
+
+    private static boolean fetchItems(List<String> errors) {
         JsonObject root = getJson(ModNet.url("hypixel", ITEMS_URL), errors, "items");
-        if (root == null || !root.has("items") || !root.get("items").isJsonArray()) return null;
-        return parseItems(root.getAsJsonArray("items"));
+        if (root == null || !root.has("items") || !root.get("items").isJsonArray()) return false;
+        Map<String, ItemInfo> parsed = parseItems(root.getAsJsonArray("items"));
+        if (parsed.isEmpty()) return false;
+        items = parsed;
+        itemsFetchedAt = System.currentTimeMillis();
+        return true;
+    }
+
+    /** Bazaar, lowest BINs and averages; true when at least one of them answered. */
+    private static boolean fetchPrices(List<String> errors) {
+        boolean any = false;
+        JsonObject bz = getJson(ModNet.url("hypixel", BAZAAR_URL), errors, "bazaar");
+        if (bz != null && bz.has("products") && bz.get("products").isJsonObject()) {
+            Map<String, Double> buy = new HashMap<>();
+            Map<String, Double> sell = new HashMap<>();
+            for (Map.Entry<String, JsonElement> e : bz.getAsJsonObject("products").entrySet()) {
+                if (!e.getValue().isJsonObject()) continue;
+                JsonElement qsEl = e.getValue().getAsJsonObject().get("quick_status");
+                if (qsEl == null || !qsEl.isJsonObject()) continue;
+                JsonObject qs = qsEl.getAsJsonObject();
+                buy.put(e.getKey(), num(qs.get("buyPrice")));
+                sell.put(e.getKey(), num(qs.get("sellPrice")));
+            }
+            if (!buy.isEmpty()) {
+                bazaarBuy = Collections.unmodifiableMap(buy);
+                bazaarSell = Collections.unmodifiableMap(sell);
+                any = true;
+            }
+        }
+        Map<String, Double> lbin = flatMap(getJson(ModNet.url("hysky", LBIN_URL), errors, "lowest BIN"));
+        if (lbin.isEmpty()) {
+            lbin = fromNeu(flatMap(getJson(ModNet.url("coflnet", COFL_URL), errors, "lowest BIN (Coflnet)")));
+        }
+        if (!lbin.isEmpty()) {
+            lowestBin = lbin;
+            any = true;
+        }
+        Map<String, Double> a3 = flatMap(getJson(ModNet.url("hysky", AVG_URL + 3), errors, "3 day average"));
+        if (!a3.isEmpty()) {
+            average3 = a3;
+            any = true;
+        }
+        if (PriceTooltipConfig.getInstance().getAverageDays() <= 1) {
+            Map<String, Double> a1 = flatMap(getJson(ModNet.url("hysky", AVG_URL + 1), errors, "1 day average"));
+            if (!a1.isEmpty()) {
+                average1 = a1;
+                any = true;
+            }
+        }
+        if (any) {
+            pricesFetchedAt = System.currentTimeMillis();
+        }
+        return any;
     }
 
     /** Hypixel's raw items array (or the cache's copy of the fields kept) to {@link ItemInfo}s. */
@@ -466,18 +516,20 @@ public final class PriceData {
     }
 
 
-    private static void saveDiskCache(boolean includeItems) {
+    private static void saveDiskCache(boolean pricesToo, boolean itemsToo) {
         try {
             Files.createDirectories(CACHE_DIR);
-            JsonObject prices = new JsonObject();
-            prices.addProperty("fetchedAt", pricesFetchedAt);
-            prices.add("bazaarBuy", GSON.toJsonTree(bazaarBuy));
-            prices.add("bazaarSell", GSON.toJsonTree(bazaarSell));
-            prices.add("lowestBin", GSON.toJsonTree(lowestBin));
-            prices.add("average1", GSON.toJsonTree(average1));
-            prices.add("average3", GSON.toJsonTree(average3));
-            write(CACHE_DIR.resolve("prices.json"), GSON.toJson(prices));
-            if (includeItems && !items.isEmpty()) {
+            if (pricesToo) {
+                JsonObject prices = new JsonObject();
+                prices.addProperty("fetchedAt", pricesFetchedAt);
+                prices.add("bazaarBuy", GSON.toJsonTree(bazaarBuy));
+                prices.add("bazaarSell", GSON.toJsonTree(bazaarSell));
+                prices.add("lowestBin", GSON.toJsonTree(lowestBin));
+                prices.add("average1", GSON.toJsonTree(average1));
+                prices.add("average3", GSON.toJsonTree(average3));
+                write(CACHE_DIR.resolve("prices.json"), GSON.toJson(prices));
+            }
+            if (itemsToo) {
                 JsonObject wrap = new JsonObject();
                 wrap.addProperty("fetchedAt", itemsFetchedAt);
                 JsonArray arr = new JsonArray();
@@ -626,7 +678,8 @@ public final class PriceData {
         average3 = Map.of();
         itemsFetchedAt = 0;
         pricesFetchedAt = 0;
-        lastAttemptAt = 0;
+        ITEMS.set(0, null);
+        PRICES.set(0, null);
         GENERATION.incrementAndGet();
     }
 

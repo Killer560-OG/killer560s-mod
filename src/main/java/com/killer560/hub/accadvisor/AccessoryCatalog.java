@@ -3,6 +3,7 @@ package com.killer560.hub.accadvisor;
 import com.google.gson.JsonElement;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.profileviewer.api.ProfileViewerApi;
+import com.killer560.hub.util.Backoff;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import org.slf4j.Logger;
@@ -23,7 +24,9 @@ public final class AccessoryCatalog {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-accadvisor");
     static final String MISC_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/misc.json";
+    /** Wait after a first failed download, doubled by each further one up to {@link #FAMILY_RETRY_MAX_MS}. */
     private static final long FAMILY_RETRY_MS = 60_000L;
+    private static final long FAMILY_RETRY_MAX_MS = 60 * 60_000L;
     /** Numbered chains the upgrade table stops short of (Master Skull 8-10) or leaves out (Crux): id prefix -> top tier. */
     private static final Map<String, Integer> CHAINS = Map.of("MASTER_SKULL_TIER_", 10, "CRUX_TALISMAN_", 7);
 
@@ -32,7 +35,9 @@ public final class AccessoryCatalog {
     private static volatile Set<String> ignored = Set.of();
     private static volatile boolean familiesLoaded;
     private static volatile int familiesVersion;
-    private static volatile long familiesTriedAt;
+    /** Failed downloads in a row, and when the next may start. Written while {@link #familiesLoading} is set. */
+    private static int familiesFailed;
+    private static volatile long familiesRetryAt;
     private static volatile boolean familiesLoading;
 
     // The catalog, rebuilt only when PriceData swaps its items map.
@@ -92,14 +97,13 @@ public final class AccessoryCatalog {
         return familiesVersion;
     }
 
-    /** Fetches the upgrade families once (retried after a minute on failure), off the render thread. */
+    /** Fetches the upgrade families once, off the render thread; a failed try is repeated after a minute, then ever later
+     *  up to an hour. */
     public static void loadFamilies() {
-        long now = System.currentTimeMillis();
-        if (familiesLoaded || familiesLoading || now - familiesTriedAt < FAMILY_RETRY_MS) {
+        if (familiesLoaded || familiesLoading || System.currentTimeMillis() < familiesRetryAt) {
             return;
         }
         familiesLoading = true;
-        familiesTriedAt = now;
         ProfileViewerApi.getKeylessJson(ModNet.url("github-raw", MISC_URL)).thenAcceptAsync(json -> {
             try {
                 if (json != null && json.has("talisman_upgrades") && json.get("talisman_upgrades").isJsonObject()) {
@@ -116,10 +120,13 @@ public final class AccessoryCatalog {
                         json.getAsJsonArray("ignored_talisman").forEach(x -> skip.add(x.getAsString()));
                     }
                     setFamilies(upgrades, skip);
-                } else {
-                    LOGGER.warn("[AccessoryAdvisor] upgrade families unavailable, retrying in a minute");
                 }
             } finally {
+                if (!familiesLoaded) {
+                    long wait = Backoff.ms(++familiesFailed, FAMILY_RETRY_MS, FAMILY_RETRY_MAX_MS);
+                    familiesRetryAt = System.currentTimeMillis() + wait;
+                    LOGGER.warn("[AccessoryAdvisor] upgrade families unavailable, next try in {} min", wait / 60_000);
+                }
                 familiesLoading = false;
             }
         }, ProfileViewerApi.EXECUTOR);

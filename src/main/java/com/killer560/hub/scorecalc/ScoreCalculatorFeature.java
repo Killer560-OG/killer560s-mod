@@ -904,6 +904,10 @@ public final class ScoreCalculatorFeature {
 
     // Read-only accessors for the Dungeon Map's Extra Info panel: it reads what this class tracks and never re-derives the formula.
 
+    static void newMap() {
+        resetRun();
+    }
+
     public static boolean isMimicKilled() { return DungeonState.isInDungeon() && mimicKilled; }
 
     public static boolean isPrinceKilled() { return DungeonState.isInDungeon() && princeKilled; }

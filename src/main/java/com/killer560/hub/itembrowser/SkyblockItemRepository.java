@@ -1,5 +1,6 @@
 package com.killer560.hub.itembrowser;
 
+import com.killer560.hub.util.Backoff;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonArray;
@@ -49,7 +50,9 @@ public final class SkyblockItemRepository {
     /** Bump when the cache gains a field. An older cache is still served but treated as stale, so one refresh rewrites it
      *  (schema 2 added leather {@code color}, 3 added {@code unstackable}, 4 {@code durability}). */
     private static final int CACHE_SCHEMA = 4;
-    private static final long SCHEMA_RETRY_MS = 5L * 60 * 1000;
+    /** Wait after a first failed download, doubled by each further one up to {@link #RETRY_MAX_MS}. */
+    private static final long RETRY_MS = 5L * 60 * 1000;
+    private static final long RETRY_MAX_MS = 60L * 60 * 1000;
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
@@ -72,12 +75,13 @@ public final class SkyblockItemRepository {
     private static volatile List<SkyblockItemEntry> items = List.of();
     private static volatile Map<String, SkyblockItemEntry> byId = Map.of();
     private static volatile long lastFetchAtMs = 0;
-    private static volatile long lastAttemptAtMs = 0;
+    /** Failed downloads in a row, and when the next may start by itself. Written while {@link #refreshing} is held. */
+    private static int failures;
+    private static volatile long retryAtMs = 0;
     private static final AtomicBoolean refreshing = new AtomicBoolean(false);
     private static volatile boolean triedCache = false;
     /** True while the loaded cache was written by an older {@link #CACHE_SCHEMA}; cleared by a successful refresh. */
     private static volatile boolean schemaStale = false;
-    private static volatile long schemaRetryAtMs = 0;
 
     /**
      * Ids the catalog marks {@code unstackable} or {@code has_uuid} (each copy is unique, so none stack). Kept beside the
@@ -120,16 +124,14 @@ public final class SkyblockItemRepository {
     }
 
     /** The catalog entry for {@code id} from the on-disk cache alone (the compactor preview reads it). A cache older than
-     *  {@link #CACHE_SCHEMA} starts a single refresh (retried at most every {@link #SCHEMA_RETRY_MS}) so leather color
-     *  reaches the disk even with the Item Browser off; everything else here stays download-free. */
+     *  {@link #CACHE_SCHEMA} starts a single refresh so leather color reaches the disk even with the Item Browser off;
+     *  everything else here stays download-free. */
     public static SkyblockItemEntry findOnDisk(String id) {
         if (id == null) {
             return null;
         }
         loadCacheOnce();
-        long now = System.currentTimeMillis();
-        if (schemaStale && now - schemaRetryAtMs > SCHEMA_RETRY_MS) {
-            schemaRetryAtMs = now;
+        if (schemaStale && System.currentTimeMillis() >= retryAtMs) {
             refreshAsync();
         }
         return byId.get(id);
@@ -146,9 +148,9 @@ public final class SkyblockItemRepository {
 
     private static void ensureLoaded() {
         loadCacheOnce();
-        // A failed refresh leaves lastFetchAtMs where it was, so without the attempt gate every frame would start another request.
+        // A failed refresh leaves lastFetchAtMs where it was, so without retryAtMs every frame would start another request.
         long now = System.currentTimeMillis();
-        if (now - lastFetchAtMs > CACHE_TTL_MS && now - lastAttemptAtMs > SCHEMA_RETRY_MS) {
+        if (now - lastFetchAtMs > CACHE_TTL_MS && now >= retryAtMs) {
             refreshAsync();
         }
     }
@@ -157,17 +159,24 @@ public final class SkyblockItemRepository {
         if (!refreshing.compareAndSet(false, true)) {
             return;
         }
-        lastAttemptAtMs = System.currentTimeMillis();
         CompletableFuture.supplyAsync(SkyblockItemRepository::fetchAndParse).whenComplete((fetched, error) -> {
-            refreshing.set(false);
-            if (error != null || fetched == null || fetched.isEmpty()) {
-                LOGGER.warn("[ItemBrowser] Real item catalog refresh failed - keeping previous data.", error);
-                return;
+            boolean ok = error == null && fetched != null && !fetched.isEmpty();
+            long now = System.currentTimeMillis();
+            if (ok) {
+                setItems(fetched);
+                lastFetchAtMs = now;
+                schemaStale = false;
             }
-            setItems(fetched);
-            lastFetchAtMs = System.currentTimeMillis();
-            schemaStale = false;
-            saveToDisk(fetched);
+            failures = ok ? 0 : failures + 1;
+            long wait = ok ? 0 : Backoff.ms(failures, RETRY_MS, RETRY_MAX_MS);
+            retryAtMs = now + wait;
+            refreshing.set(false); // last: every frame asks
+            if (ok) {
+                saveToDisk(fetched);
+            } else {
+                LOGGER.warn("[ItemBrowser] Real item catalog refresh failed - keeping previous data, next try in {} min.",
+                        wait / 60_000, error);
+            }
         });
     }
 
