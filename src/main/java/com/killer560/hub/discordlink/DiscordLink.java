@@ -2,6 +2,7 @@ package com.killer560.hub.discordlink;
 
 import com.google.gson.JsonObject;
 import com.killer560.hub.relay.RelayCalls;
+import com.killer560.hub.shared.SharedRecords;
 import net.minecraft.client.Minecraft;
 
 import java.util.concurrent.CompletableFuture;
@@ -26,9 +27,13 @@ public final class DiscordLink {
     private static volatile long codeExpiresAt;
     private static volatile String discordName = "";
     private static volatile String error = "";
-    /** Bumped by every start, refresh and unlink, so an older reply is dropped and an older poll loop stops. */
+    /** Bumped by every start, refresh, unlink and account switch, so an older reply is dropped and an older poll loop stops. */
     private static volatile int generation;
     private static volatile Runnable watcher;
+
+    static {
+        SharedRecords.onAccountChange(DiscordLink::forget); // the link, the code and the name belong to one account
+    }
 
     private DiscordLink() {
     }
@@ -174,20 +179,24 @@ public final class DiscordLink {
     private static void set(State s) {
         state = s;
         Runnable w = watcher;
-        Minecraft mc = Minecraft.getInstance();
-        if (w != null && mc != null) {
-            mc.execute(w);
+        if (w != null) { // with no card open there is nobody to tell, and a reset off the game thread must not ask for the client
+            Minecraft.getInstance().execute(w);
         }
     }
 
-    /** Test hook: back to "not checked yet", no code, no watcher, and any poll loop stopped. */
-    public static void resetForTest() {
+    /** Back to "not checked yet": no code, no name, and any reply or poll loop on its way stopped. */
+    private static void forget() {
         generation++;
-        state = State.UNKNOWN;
         code = "";
         codeExpiresAt = 0;
         discordName = "";
         error = "";
+        set(State.UNKNOWN);
+    }
+
+    /** Test hook: {@link #forget}, and no watcher. */
+    public static void resetForTest() {
         watcher = null;
+        forget();
     }
 }

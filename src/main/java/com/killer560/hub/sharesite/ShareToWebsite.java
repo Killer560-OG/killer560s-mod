@@ -4,12 +4,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.killer560.hub.relay.RelayCalls;
 import com.killer560.hub.runsummary.RunRecord;
+import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,8 +43,20 @@ public final class ShareToWebsite {
     /** Uploads waiting for the relay (one per run); the oldest goes first when more pile up. */
     private static final int MAX_PENDING = 10;
 
-    private static final JsonArray TERMS = new JsonArray();
-    private static final Deque<JsonObject> PENDING = new ArrayDeque<>();
+    /** An upload waiting for the relay, with the account that played it: the relay credits whoever's token sends it, so it
+     *  goes out only while that account is signed in. */
+    record Waiting(String account, JsonObject body) {
+        /** The signed-in account's oldest in {@code queue}, or null. */
+        static Waiting next(Deque<Waiting> queue) {
+            String account = SharedRecords.accountId();
+            for (Waiting w : queue) if (w.account.equals(account)) return w;
+            return null;
+        }
+    }
+
+    /** Terminal solves since the last upload, by the account that solved them. */
+    private static final Map<String, JsonArray> TERMS = new HashMap<>();
+    private static final Deque<Waiting> PENDING = new ArrayDeque<>();
     private static boolean inFlight;
     private static int uploadsSent;
     private static int deletesSent;
@@ -79,9 +94,9 @@ public final class ShareToWebsite {
         if (!on) {
             synchronized (ShareToWebsite.class) {
                 PENDING.clear();
-                while (!TERMS.isEmpty()) TERMS.remove(0);
+                TERMS.clear();
             }
-            cfg.setPendingDelete(true);
+            cfg.deleteFor.add(SharedRecords.accountId());
         }
         cfg.save();
         flush();
@@ -91,11 +106,12 @@ public final class ShareToWebsite {
     public static synchronized void onTerminalSolved(String type, double seconds) {
         long ms = Math.round(seconds * 1000.0);
         if (!active() || !BoardTimes.realRun() || !TERMINALS.contains(type) || ms < TERM_MIN_MS || ms > TERM_MAX_MS) return;
-        if (TERMS.size() >= MAX_TERMS) TERMS.remove(0);
+        JsonArray terms = TERMS.computeIfAbsent(SharedRecords.accountId(), a -> new JsonArray());
+        if (terms.size() >= MAX_TERMS) terms.remove(0);
         JsonObject t = new JsonObject();
         t.addProperty("type", type);
         t.addProperty("ms", ms);
-        TERMS.add(t);
+        terms.add(t);
     }
 
     /** A finished run from Run Summary's tracker and the player's own secret count from the end-of-run Stats block (-1
@@ -106,6 +122,7 @@ public final class ShareToWebsite {
         String floor = record.floor();
         boolean usable = floor != null && FLOORS.contains(floor) && record.totalMs() >= RUN_MIN_MS
                 && record.totalMs() <= RUN_MAX_MS && ownSecrets >= 0 && ownSecrets <= MAX_SECRETS;
+        String account = SharedRecords.accountId();
         synchronized (ShareToWebsite.class) {
             JsonArray runs = new JsonArray();
             if (usable) {
@@ -117,28 +134,30 @@ public final class ShareToWebsite {
                 if (record.effectiveScore() >= 0) run.addProperty("score", record.effectiveScore());
                 runs.add(run);
             }
-            if (runs.isEmpty() && TERMS.isEmpty()) return;
+            JsonArray terms = TERMS.getOrDefault(account, new JsonArray());
+            if (runs.isEmpty() && terms.isEmpty()) return;
+            TERMS.remove(account);
             JsonObject body = new JsonObject();
             body.addProperty("v", 1);
             body.addProperty("batch", record.startedAtMs() + "-" + (++seq & 0xffff));
             body.add("runs", runs);
-            body.add("terms", TERMS.deepCopy());
-            while (!TERMS.isEmpty()) TERMS.remove(0);
+            body.add("terms", terms);
             if (PENDING.size() >= MAX_PENDING) PENDING.removeFirst();
-            PENDING.addLast(body);
+            PENDING.addLast(new Waiting(account, body));
         }
         flush();
     }
 
-    /** Sends a waiting delete first, then the waiting uploads, one at a time; a failure waits for the next run or join. */
+    /** Sends the signed-in account's waiting delete first, then its uploads, one at a time; a failure waits for the next run or join. */
     public static void flush() {
         BoardTimes.flush();
-        JsonObject next;
+        String account = SharedRecords.accountId();
+        Waiting next;
         boolean delete;
         synchronized (ShareToWebsite.class) {
             ShareToWebsiteConfig cfg = ShareToWebsiteConfig.getInstance();
-            delete = cfg.isPendingDelete();
-            next = delete ? null : PENDING.peekFirst();
+            delete = cfg.deleteFor.contains(account);
+            next = delete ? null : Waiting.next(PENDING);
             if (inFlight || (!delete && (next == null || !cfg.isEnabled()))) return;
             inFlight = true;
             if (delete) deletesSent++;
@@ -151,7 +170,7 @@ public final class ShareToWebsite {
                     inFlight = false;
                     if (done) {
                         ShareToWebsiteConfig cfg = ShareToWebsiteConfig.getInstance();
-                        cfg.setPendingDelete(false);
+                        cfg.deleteFor.remove(account);
                         cfg.save();
                     }
                 }
@@ -164,7 +183,7 @@ public final class ShareToWebsite {
             });
             return;
         }
-        RelayCalls.call(SERVICE, "POST", "/site/stats", next).thenAccept(r -> {
+        RelayCalls.call(SERVICE, "POST", "/site/stats", next.body()).thenAccept(r -> {
             // 200 = stored, 4xx other than 401/429 = the relay will never take it: either way it is done with.
             boolean drop = r.ok() || (r.status() >= 400 && r.status() < 500 && r.status() != 401 && r.status() != 429);
             synchronized (ShareToWebsite.class) {
@@ -178,11 +197,11 @@ public final class ShareToWebsite {
 
     /** Test hooks: the waiting uploads as JSON, and counts of requests started. */
     public static synchronized String pendingForTest() {
-        return PENDING.toString();
+        return PENDING.stream().map(Waiting::body).toList().toString();
     }
 
     public static synchronized int termsForTest() {
-        return TERMS.size();
+        return termsNow().size();
     }
 
     public static void setNoticeForTest(boolean shown) {
@@ -190,7 +209,11 @@ public final class ShareToWebsite {
     }
 
     public static synchronized String termsJsonForTest() {
-        return TERMS.toString();
+        return termsNow().toString();
+    }
+
+    private static JsonArray termsNow() {
+        return TERMS.getOrDefault(SharedRecords.accountId(), new JsonArray());
     }
 
     public static synchronized int[] sentForTest() {
@@ -213,7 +236,7 @@ public final class ShareToWebsite {
     public static synchronized void resetForTest() {
         BoardTimes.resetForTest();
         PENDING.clear();
-        while (!TERMS.isEmpty()) TERMS.remove(0);
+        TERMS.clear();
         inFlight = false;
         uploadsSent = 0;
         deletesSent = 0;

@@ -48,7 +48,8 @@
      "Auto Routes: warps and paths across crushers wait for them to move instead of planning a way round or stopping",
      "Dungeon sim: on a real floor's map code, a room standing in the empty quarter of an L room is on the map again, so the floor gets its wither doors and keys",
      "Auto Boulder, Auto Fairy Souls and Auto Secret no longer announce your own Hyperion or Aspect teleport as a server correction.",
-     "Auto Routes Superboom, use and Dungeon Breaker nodes go with their own item when you change hotbar slots while the look turns."
+     "Auto Routes Superboom, use and Dungeon Breaker nodes go with their own item when you change hotbar slots while the look turns.",
+     "After switching accounts in game, Discord Link and Share To Website use the new account: no more of the last account's code, link, board times or unfinished delete."
     ]
    }
   ]

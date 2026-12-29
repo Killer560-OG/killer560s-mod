@@ -1002,7 +1002,7 @@ public final class ProfileManager {
             // Auto Crash Reports likewise: the switch, the name consent and the send history are his alone.
             "killer560smod-crashreport.json", Set.of("enabled", "shareName", "enabledAt", "reported", "sentAt"),
             // Share To Website: publishing his stats is his own choice too.
-            "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown"),
+            "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "deleteFor", "noticeShown"),
             "killer560smod-shorts.json", Set.of("site", "customUrl", "toggleKey"),
             // Share Extra Data: his consent and its upload state.
             "killer560smod-shareextra.json", Set.of("enabled", "shareIdent", "shareNames", "namesKnown", "skipNotice",

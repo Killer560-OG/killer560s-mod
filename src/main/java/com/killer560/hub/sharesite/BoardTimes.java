@@ -43,7 +43,7 @@ import java.util.TreeSet;
  * trusted), the floor, the run's start and end, the party's uuids and size at start and end and whether it changed (solo
  * means one player from start to end), and a team key {@code runId} (floor + hash of the sorted party uuids: every party
  * member's client computes the same one; the relay merges entries with the same runId whose endedAt are close). A failed
- * upload (network, 401, 429, 5xx) waits for the next run or world join; the relay drops a repeat by runId + startedAt.
+ * upload (network, 401, 429, 5xx) waits for its account's next run or world join; the relay drops a repeat by runId + startedAt.
  * Never from the sim, never off Hypixel ({@link #realRun}).
  */
 final class BoardTimes {
@@ -57,7 +57,7 @@ final class BoardTimes {
             "f7solo", "F7 Solo Clear", "m7solo", "M7 Solo Clear");
     /** The one-time P3 re-upload mark (the old P3 meant Terminals + Goldor): a BOARD_BESTS key, which is a record, not a setting. */
     private static final String P3_RESYNC_MARK = "p3-terminals-resync";
-    private static final Deque<JsonObject> PENDING = new ArrayDeque<>();
+    private static final Deque<ShareToWebsite.Waiting> PENDING = new ArrayDeque<>();
     /** Test hook: counts a local server as Hypixel SkyBlock (the sim checks stay in force). */
     private static volatile boolean anyHostForTest;
     private static boolean inFlight;
@@ -157,18 +157,19 @@ final class BoardTimes {
     static void onRun(RunRecord r) {
         Map<String, Time> times = times(r);
         if (times.isEmpty()) return;
+        String account = SharedRecords.accountId();
         synchronized (BoardTimes.class) {
-            for (Map.Entry<String, Time> t : times.entrySet()) queue(body(t.getKey(), t.getValue(), r));
+            for (Map.Entry<String, Time> t : times.entrySet()) queue(account, body(t.getKey(), t.getValue(), r));
         }
         flush();
     }
 
-    private static synchronized void queue(JsonObject b) {
-        for (JsonObject w : PENDING) {
-            if (w.get("cat").equals(b.get("cat")) && w.get("startedAt").equals(b.get("startedAt"))) return;
+    private static synchronized void queue(String account, JsonObject b) {
+        for (ShareToWebsite.Waiting w : PENDING) {
+            if (w.body().get("cat").equals(b.get("cat")) && w.body().get("startedAt").equals(b.get("startedAt"))) return;
         }
         if (PENDING.size() >= MAX_PENDING) PENDING.removeFirst();
-        PENDING.addLast(b);
+        PENDING.addLast(new ShareToWebsite.Waiting(account, b));
     }
 
     /** Once per account (the mark is in the shared board-bests record): the P3 board used to be Terminals + Goldor, so the
@@ -176,8 +177,10 @@ final class BoardTimes {
      *  replace it. Called at a world join on Hypixel; the history read runs off the main thread. */
     static void resyncP3() {
         if (!ShareToWebsite.active() || !realRun()) return;
+        String account = SharedRecords.accountId();
         SharedWriter.submit(() -> {
-            if (SharedRecords.load(SharedRecords.file(RecordCatalog.BOARD_BESTS)).has(P3_RESYNC_MARK)) return;
+            if (!account.equals(SharedRecords.accountId())
+                    || SharedRecords.load(SharedRecords.file(RecordCatalog.BOARD_BESTS)).has(P3_RESYNC_MARK)) return;
             Map<String, JsonObject> best = new LinkedHashMap<>();
             for (RunRecord r : RunHistoryStore.runs()) {
                 for (String cat : List.of("p3", "m7p3")) {
@@ -187,7 +190,7 @@ final class BoardTimes {
                 }
             }
             synchronized (BoardTimes.class) {
-                best.values().forEach(BoardTimes::queue);
+                best.values().forEach(b -> queue(account, b));
             }
             JsonObject mark = new JsonObject();
             JsonObject entry = new JsonObject();
@@ -203,20 +206,20 @@ final class BoardTimes {
         return b.has("ticks") ? b.get("ticks").getAsLong() : b.get("ms").getAsLong();
     }
 
-    /** Sends the waiting uploads one at a time; sharing off drops them. */
+    /** Sends the signed-in account's waiting uploads one at a time; sharing off drops them. */
     static void flush() {
-        JsonObject next;
+        ShareToWebsite.Waiting next;
         synchronized (BoardTimes.class) {
             if (!ShareToWebsite.active()) {
                 PENDING.clear();
                 return;
             }
-            if (inFlight || PENDING.isEmpty()) return;
-            next = PENDING.peekFirst();
+            next = inFlight ? null : ShareToWebsite.Waiting.next(PENDING);
+            if (next == null) return;
             inFlight = true;
             sent++;
         }
-        RelayCalls.call(ShareToWebsite.SERVICE, "POST", PATH, next).thenAccept(r -> {
+        RelayCalls.call(ShareToWebsite.SERVICE, "POST", PATH, next.body()).thenAccept(r -> {
             // 200 = the relay has it (or has a better one); another 4xx but 401/429 = it never will: drop it.
             boolean drop = r.ok() || (r.status() >= 400 && r.status() < 500 && r.status() != 401 && r.status() != 429);
             synchronized (BoardTimes.class) {
@@ -224,7 +227,7 @@ final class BoardTimes {
                 if (drop) PENDING.remove(next);
             }
             if (r.ok() && r.body() != null && "pending".equals(ConfigJson.getString(r.body(), "status", ""))) {
-                String cat = next.get("cat").getAsString();
+                String cat = next.body().get("cat").getAsString();
                 Minecraft.getInstance().execute(() -> ModChat.send("Leaderboards", ModChat.dim("Your "), ModChat.value(BOARD_NAMES.getOrDefault(cat, cat)),
                         ModChat.dim(" time is far ahead of first place, so it is waiting for a check by staff before it shows on the website.")));
             }
@@ -239,7 +242,7 @@ final class BoardTimes {
 
     static synchronized List<String> pendingForTest() {
         List<String> out = new ArrayList<>();
-        PENDING.forEach(b -> out.add(b.get("cat").getAsString()));
+        PENDING.forEach(w -> out.add(w.body().get("cat").getAsString()));
         return out;
     }
 
