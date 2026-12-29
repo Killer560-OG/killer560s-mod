@@ -2,9 +2,11 @@ package com.killer560.hub.pathfinding;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 
@@ -147,44 +149,110 @@ public final class TrapWalk {
         }
     };
 
+    /** The longest climb, in blocks on foot: the steps beside the point, never a way round through the room. */
+    private static final double CLIMB_LENGTH = 8.0;
+
+    /** How far a climb ({@link #beginClimb}) is; null: the walk is the planner's. */
+    private static Phase climb;
+    private static BlockPos climbTo;
+    private static String climbWhat;
+
+    /**
+     * Up to the feet block {@code to} over his head, by the few steps and jumps {@link ShortWalk} finds at once: the align
+     * knows no blocks and slides under it, and the planner's search runs out of time on them. It is over once he stands on
+     * that block; the keys go out through {@link #tick}.
+     *
+     * @return false when no short way on foot leads up there
+     */
+    public static boolean beginClimb(Minecraft client, LocalPlayer player, BlockPos to, String what) {
+        cancel("a climb begins");
+        ShortWalk.Plan plan = ShortWalk.isActive() ? null : ShortWalk.plan(client.level, player, to, null);
+        if (plan == null || plan.length() > CLIMB_LENGTH) {
+            return false;
+        }
+        climb = Phase.WALKING;
+        climbTo = to;
+        climbWhat = what;
+        ShortWalk.startCallerKeys(plan, what);
+        return true;
+    }
+
+    public static boolean climbing() {
+        return climb == Phase.WALKING;
+    }
+
+    private static void climbOver(Phase end, String why) {
+        if (climb == Phase.WALKING) {
+            ShortWalk.stop(why);
+        }
+        climb = end;
+    }
+
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double half, String what, SavedWalk saved,
                              Consumer<SavedWalk> planned) {
-        impl.begin(client, player, to, half, half, what, saved, planned, null, false, null);
+        begin(client, player, to, half, half, what, saved, planned, null, false, null);
     }
 
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
                              SavedWalk saved, Consumer<SavedWalk> planned, IntFunction<SavedWalk> bySpeed,
                              boolean passThrough, double[][] viaReal) {
+        climbOver(null, "another walk begins");
         impl.begin(client, player, to, halfX, halfZ, what, saved, planned, bySpeed, passThrough, viaReal);
     }
 
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what) {
-        impl.beginAlign(client, player, to, halfX, halfZ, what, false);
+        beginAlign(client, player, to, halfX, halfZ, what, false);
     }
 
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
                                   boolean rewalk) {
+        climbOver(null, "an align begins");
         impl.beginAlign(client, player, to, halfX, halfZ, what, rewalk);
     }
 
     public static void cancel(String why) {
+        climbOver(null, why);
         impl.cancel(why);
     }
 
     public static void onCorrection(Minecraft client, LocalPlayer player) {
-        impl.onCorrection(client, player);
+        if (climb == null) {
+            impl.onCorrection(client, player);
+        } else if (climb == Phase.WALKING && !beginClimb(client, player, climbTo, climbWhat)) {
+            climb = Phase.REFUSED; // nothing to climb from where the server put him
+        }
     }
 
     public static Drive tick(Minecraft client, LocalPlayer player) {
-        return impl.tick(client, player);
+        return tick(client, player, true);
+    }
+
+    /** {@code turns} false: the body keeps its yaw this tick, so a climb picks its keys for that one. */
+    public static Drive tick(Minecraft client, LocalPlayer player, boolean turns) {
+        if (climb == null) {
+            return impl.tick(client, player);
+        }
+        if (climb != Phase.WALKING) {
+            return null;
+        }
+        boolean up = player.onGround()
+                && climbTo.equals(BlockPos.containing(player.getX(), player.getY() + 0.01, player.getZ()));
+        ShortWalk.Status s = up ? ShortWalk.Status.ARRIVED
+                : ShortWalk.drive(client.level, player, yaw -> turns ? yaw : player.getYRot());
+        if (s == ShortWalk.Status.WALKING) {
+            return new Drive(ShortWalk.wantForward(), ShortWalk.wantBack(), ShortWalk.wantLeft(), ShortWalk.wantRight(),
+                    ShortWalk.wantJump(), ShortWalk.wantSneak(), false, ShortWalk.wantYaw());
+        }
+        climbOver(s == ShortWalk.Status.ARRIVED ? Phase.ARRIVED : Phase.REFUSED, s.name().toLowerCase(Locale.ROOT));
+        return null;
     }
 
     public static Phase phase() {
-        return impl.phase();
+        return climb != null ? climb : impl.phase();
     }
 
     public static String refusal() {
-        return impl.refusal();
+        return climb != null ? "the climb got no further" : impl.refusal();
     }
 
     public static void runOut() {

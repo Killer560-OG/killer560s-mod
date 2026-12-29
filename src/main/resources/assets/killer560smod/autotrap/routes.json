@@ -1,5 +1,5 @@
 {
-  "_note": "Auto Trap bundled Just Cleared routes: {\"routes\": {\"<trap room>\": {\"CLEARED\": <route>}}}, each route in the Auto Routes file format (room-relative). Full Trap is never bundled: it exists only as the player's own capture.",
+  "_note": "Auto Trap built-in paths: {\"routes\": {\"<trap room>\": {\"CLEARED\": <route>}}}, each route in the Auto Routes file format (room-relative).",
   "routes": {
     "New Trap": {
       "CLEARED": {

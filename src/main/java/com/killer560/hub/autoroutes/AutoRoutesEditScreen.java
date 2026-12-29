@@ -561,7 +561,6 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             src.walkSteps.clear();
             src.pathHops.clear();
             RouteStore.getInstance().save();
-            com.killer560.hub.autotrap.AutoTrap.saveIfOurs(route);
             status = "§aTrap room: the saved walk is dropped - AP3 plans the walk on the next run (no etherwarps).";
             rebuildWidgets();
             return;

@@ -293,3 +293,7 @@ Set the public static `rotationHiddenForTest` to a room name and `DungeonLayout.
 ## Boulder on a dedicated server (`autopuzzles/AutoBoulder.testRoom`)
 
 Set the public static `testRoom` to `{clay x, clay z, degrees}` and Auto Boulder plays that spot as Boulder with no dungeon map around it; null gives the live map's room back. Used by testkit `1223-grim-boulder-step`, which builds only the roof, the log, the bars and the chest. Nothing in the mod sets it.
+
+## Pearl look (`autoroutes/PearlAim`)
+
+`PearlAim.legacyForTest(Boolean)` (package-private, reached by reflection): TRUE makes the pick fly Hypixel's throw, FALSE a current server's, whatever server the client is on; null goes back to `PerTickServerClock.onHypixel()`. Set and cleared on the client thread by testkit `1222-sim-trap-pearl-margin`, which judges the look thrown by its own copy of Hypixel's flight. Nothing in the mod sets it.

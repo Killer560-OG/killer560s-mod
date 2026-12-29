@@ -286,6 +286,48 @@ public final class RouteExecutor {
         return zpFeet == null ? player.getBoundingBox() : player.getBoundingBox().move(zpFeet.subtract(player.position()));
     }
 
+    /** The pearl of a trap room put him over {@code node}: a breaker needs no ground under him. Not low over it in a climb's jump, which goes on to its middle. */
+    private static boolean dropsOnto(RouteNode node, Vec3 at, LocalPlayer player) {
+        double over = player.getY() - at.y;
+        return pearlThrown != null && (!walkGapWalk || over > 1.3) && node.type == RouteNode.Type.DUNGEON_BREAKER && !node.awaitEnabled && inTrapRoom()
+                && !AutoRoutesConfig.getInstance().isLegitMode() && !player.onGround() && over > 0 && over < 6
+                && Math.hypot(player.getX() - at.x, player.getZ() - at.z) < 1.7
+                && node.breakerBlocks.stream().allMatch(b -> com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(),
+                        RouteCoords.toRealBlock(frame, b)) < 4.4 * 4.4);
+    }
+
+    /** How far a walk node's yaw turns so the walk still ends at the next node from where he stands, off its own spot (a pearl's landing). */
+    private static float offsetTurn(LocalPlayer player, RouteNode walk) {
+        int i = ordered.indexOf(walk);
+        while (i >= 0 && ++i < ordered.size()) {
+            if (!ordered.get(i).sameTile(walk)) {
+                Vec3 from = RouteCoords.toReal(frame, walk.relativePos());
+                Vec3 to = RouteCoords.toReal(frame, ordered.get(i).relativePos());
+                return from.distanceTo(to) < 4 || from.distanceTo(to) > 16 ? 0f : Mth.wrapDegrees((float) Math.toDegrees(
+                        Math.atan2(player.getX() - to.x, to.z - player.getZ()) - Math.atan2(from.x - to.x, to.z - from.z)));
+            }
+        }
+        return 0f;
+    }
+
+    /** A trap room's held walk to a breaker that waits for a secret, with Secret Aura's chest already in reach. */
+    private static boolean chestOnTheWay(Minecraft client, RouteNode node, Vec3 at, LocalPlayer player) {
+        return walkHoldYaw != null && walkHoldBody && walkAlignNode == null && node.type == RouteNode.Type.DUNGEON_BREAKER
+                && waitsForSecret(node) && node.awaitAmount <= 1 && inTrapRoom() && player.onGround()
+                && !AutoRoutesConfig.getInstance().isLegitMode() && Math.abs(at.y - player.getY()) <= 1.1
+                && at.distanceToSqr(player.position()) < 64
+                && com.killer560.hub.cheatutils.SecretAuraFeature.takingForRouteAwait(client) != null;
+    }
+
+    /**
+     * He is in {@code node}'s ring at {@code at}. After a pearl of the route in a trap room his feet have to be up there too:
+     * one that strikes the side of New Trap's platform leaves him on the ledge under it, with only his head in the ring.
+     */
+    private static boolean standsIn(RouteNode node, Vec3 at, LocalPlayer player) {
+        return (pearlThrown == null || !inTrapRoom() || at.y - feet(player).y <= player.maxUpStep())
+                && node.contains(frame, at, AutoRoutesConfig.getInstance().getHeight(), feetBox(player));
+    }
+
     private static void clearZeroPing(String why) {
         if (!inFlight.isEmpty() || zpFeet != null) {
             LOGGER.info("[AutoRoutes] Zero Ping Chain cleared ({}): {} warp(s) were still in flight, predicted feet {}", why,
@@ -833,7 +875,7 @@ public final class RouteExecutor {
      */
     public static boolean awaitingWalk() {
         return running && step == null && chainRefire.isEmpty() && route != null && route.path().isEmpty() && plannedNext != null
-                && !plannedInPlace && execTicks >= pearlUntil && walkHoldYaw == null && walkAlignNode == null;
+                && !plannedInPlace && execTicks >= pearlUntil && !TrapRun.active() && walkHoldYaw == null && walkAlignNode == null;
     }
 
     /**
@@ -885,6 +927,13 @@ public final class RouteExecutor {
     private static long pearlUntil;
     /** The longest a thrown pearl is waited on for its teleport before the route counts as idle again. */
     private static final int PEARL_FLIGHT_MAX = 100;
+    /** The pearl node the route last threw, until a node off its tile fires; and how often this run went back to one. */
+    private static RouteNode pearlThrown;
+    private static int pearlRethrows;
+    private static final int PEARL_RETHROWS = 3;
+    /** A pearl missed when its landing node is this far over or under him while its own node is on his floor, this near. */
+    private static final double PEARL_MISS_HEIGHT = 3.0;
+    private static final double PEARL_BACK_REACH = 6.0;
 
     /** The room of the route being played, or null when none is (Auto Trap stops a trap route the moment he leaves). */
     /** CRYPT nodes the running route has still to fire (the acting one included); 0 while idle. */
@@ -989,6 +1038,7 @@ public final class RouteExecutor {
             trapWalk = false;
         }
         pearlUntil = 0;
+        TrapRun.clear();
         stackQueue.clear();
         stackTrigger = null;
         activeNode = null;
@@ -1143,6 +1193,8 @@ public final class RouteExecutor {
         stackTrigger = null;
         firedInRun.clear();
         goBackDone.clear();
+        pearlThrown = null;
+        pearlRethrows = 0;
         breakerRerunWarp = null;
         if (carry) {
             firedInRun.addAll(carryFired);
@@ -1208,7 +1260,7 @@ public final class RouteExecutor {
         if (r == null || f == null) {
             return null;
         }
-        if (com.killer560.hub.autotrap.AutoTrap.isEnabled() && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(f.roomName())) {
+        if (com.killer560.hub.autotrap.AutoTrap.plays(f.roomName())) {
             return trapDoor(f).at(); // Auto Trap ends it there
         }
         List<RouteNode> order = r.runOrder(r.startNode(), false);
@@ -2085,9 +2137,10 @@ public final class RouteExecutor {
                 // A trap walk or align still takes this tick's step, or its plan falls a step behind him; at the body's
                 // current yaw, since a turn after that use is GrimAC BadPacketsJ. An end it reaches is handled next tick.
                 clearMovement();
-                applyDrive(player, TrapWalk.tick(client, player), false);
+                applyDrive(player, TrapWalk.tick(client, player, false), false);
                 heldTrapSteps++;
             }
+            driveTrapRun(player, false);
             if (sneakAheadOfMetAwait()) {
                 // tl1127-await-confirm: the block click that meets this node's await is already out, so its warp's sneak
                 // goes in this tick's input packet, behind the click (the server takes the click unsneaked, as a vanilla
@@ -2131,7 +2184,56 @@ public final class RouteExecutor {
             stop("internal error (see log)");
             return;
         }
+        tickTrapRun(client, player);
         applyFallbackKeys(client);
+    }
+
+    /** The tick the look of an action rides this tick's movement packet: {@link TrapRun} leaves the body on it. */
+    private static long runLookTick = -1;
+    /** The path node a run to the chest stands in for: played as its own walk when the run gets nowhere. */
+    private static RouteNode runBack;
+    /** The look {@link #throwOnTheRun} found for the pearl node it fires, taken by {@link #aimPearl}. */
+    private static float[] runLook;
+
+    private static void tickTrapRun(Minecraft client, LocalPlayer player) {
+        if (!TrapRun.active()) {
+            return;
+        }
+        if (!running || trapWalk) {
+            TrapRun.clear();
+            return;
+        }
+        if (TrapRun.stuck()) {
+            boolean in = TrapRun.toChest();
+            LOGGER.info("[AutoRoutes] trap run: no further at {} - the route's own walk goes on", fmt(player.position()));
+            TrapRun.clear();
+            if (in && runBack != null && activeNode != null && !awaitPhaseDone) {
+                firedInRun.remove(activeNode);
+                stackQueue.clear();
+                stackTrigger = runBack;
+                beginAction(runBack);
+            }
+            return;
+        }
+        // To the chest and out the look is the run's own; elsewhere a node acting (its click, its digs) has the body.
+        driveTrapRun(player, execTicks != runLookTick && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()
+                && (activeNode == null || !awaitPhaseDone || TrapRun.toChest() || TrapRun.leaving()));
+    }
+
+    private static void driveTrapRun(LocalPlayer player, boolean looks) {
+        TrapRun.Keys k = TrapRun.active() ? TrapRun.keys(player, looks) : null;
+        if (k == null) {
+            TrapRun.clear();
+            return;
+        }
+        turnBody(player, k.yaw(), k.pitch());
+        clearMovement();
+        wantSneak = false;
+        wantForward = k.forward() > 0;
+        wantBackward = k.forward() < 0;
+        wantLeft = k.left() > 0;
+        wantRight = k.left() < 0;
+        wantSprint = k.sprint() && !player.isInWater();
     }
 
     /** The nodes that go in the tick the one before them finished in. */
@@ -2197,7 +2299,16 @@ public final class RouteExecutor {
             }
             RouteNode node = ordered.get(nextNode);
             Vec3 nodeAt = RouteCoords.toReal(frame, node.relativePos());
-            if (walkAlignNode == node || node.contains(frame, nodeAt, cfg.getHeight(), feetBox(player))) {
+            if (dropsOnto(node, nodeAt, player)) {
+                beginStack(node); // its digs go while he falls the last blocks of the pearl
+                return;
+            }
+            if (chestOnTheWay(client, node, nodeAt, player) && TrapRun.beginNew(frame, node, player)) {
+                LOGGER.info("[AutoRoutes] node {} begins on the run to it - its chest is in reach from {}", nodeTag(node), fmt(pos));
+                beginStack(node);
+                return;
+            }
+            if (walkAlignNode == node || standsIn(node, nodeAt, player)) {
                 if (walkAlignOnto(client, player, node, nodeAt)) {
                     return;
                 }
@@ -2205,7 +2316,7 @@ public final class RouteExecutor {
                     return;
                 }
                 beginStack(node);
-            } else if (steppedOntoOther(player, cfg)) {
+            } else if (steppedOntoOther(player)) {
                 return;
             } else if (++idleTicks == IDLE_SAY_TICKS && walkHoldYaw == null && !idleSaid) {
                 // Normal while he walks to it himself; after a warp it names a landing that missed the next ring.
@@ -2423,14 +2534,13 @@ public final class RouteExecutor {
      * node in order fires any OTHER node he steps into, and carries on in order from it. Not while Auto Secret / Dungeon
      * Autopilot drives (their chain stays in order) and not for the node that just fired while he still stands in it.
      */
-    private static boolean steppedOntoOther(LocalPlayer player, AutoRoutesConfig cfg) {
+    private static boolean steppedOntoOther(LocalPlayer player) {
         if (Activities.isRunning("autosecret") || Activities.isRunning("autoclear")) {
             return false;
         }
-        net.minecraft.world.phys.AABB box = feetBox(player);
         for (RouteNode n : ordered) {
             if (n != lastFired && !n.sameTile(lastFired) && !givenUpNode(n)
-                    && n.contains(frame, RouteCoords.toReal(frame, n.relativePos()), cfg.getHeight(), box)) {
+                    && standsIn(n, RouteCoords.toReal(frame, n.relativePos()), player)) {
                 nextNode = ordered.indexOf(n);
                 LOGGER.info("[AutoRoutes] stepped onto node #{} ({}) out of order - firing it", route.indexOf(n) + 1, n.type);
                 beginStack(n);
@@ -2477,8 +2587,7 @@ public final class RouteExecutor {
                     walkStills = 0;
                     return true;
                 }
-                if (wallAhead(player, player.position(), 0.0, 0.0)
-                        && node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player))) {
+                if (wallAhead(player, player.position(), 0.0, 0.0) && standsIn(node, nodeAt, player)) {
                     return false;
                 }
                 if (++walkStills <= WALK_STILL_MAX) {
@@ -2511,12 +2620,17 @@ public final class RouteExecutor {
             walkAlignNode = null;
             TrapWalk.cancel("his attacks held it");
             trapWalk = false;
-            return false;
+            boolean outside = walkGapWalk && !standsIn(node, nodeAt, player);
+            walkGapWalk = false;
+            return outside;
         }
-        if (walkGapWalk && player.onGround()
-                && node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player))) {
+        if (walkGapWalk && node != pearlThrown && !TrapWalk.climbing() && player.onGround()
+                && standsIn(node, nodeAt, player)) {
             // A gap walk only has to bring him into the node, as his own walk would: standing in it, it fires (an align
-            // carried down a drop stood 0.28 off at the bottom until the 5 s timeout, 1129-sim-trap-nowarp r90).
+            // carried down a drop stood 0.28 off at the bottom until the 5 s timeout, 1129-sim-trap-nowarp r90). Not a
+            // pearl thrown again: its look is picked for the spot he stands on, so it waits for him to stand on the point.
+            // Nor a climb, which goes on to the node's own block: from the ring's edge the walk node after New Trap's #4
+            // starts a block beside the opening it runs through.
             LOGGER.info("[AutoRoutes] walk onto node #{}: in the node at ({}, {}) - firing it", route.indexOf(node) + 1,
                     String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()));
             walkAlignNode = null;
@@ -2530,7 +2644,7 @@ public final class RouteExecutor {
         if (phase == TrapWalk.Phase.ARRIVED || phase == TrapWalk.Phase.REFUSED) {
             // A gap walk fires the node only from inside it: one that ends over a drop onto the node (or was refused)
             // goes back to the walk step, which fires the node when he lands in it.
-            boolean fire = !walkGapWalk || node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player));
+            boolean fire = !walkGapWalk || standsIn(node, nodeAt, player);
             LOGGER.info("[AutoRoutes] walk onto node #{}: {} at ({}, {}) - {}", route.indexOf(node) + 1,
                     phase == TrapWalk.Phase.ARRIVED ? "on the point" : "align refused (" + TrapWalk.refusal() + ")",
                     String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()),
@@ -2568,6 +2682,11 @@ public final class RouteExecutor {
     private static int trapGapWalks;
     /** A node this close (flat) is aligned onto, also when it lies down a drop; further out AP3's walk planner goes. */
     private static final double GAP_ALIGN_REACH = 1.5;
+    /**
+     * A node over him this close (flat) is climbed onto ({@link TrapWalk#beginClimb}): the ledge a missed pearl leaves him on.
+     * Not the pearl node: a climb ends anywhere on the block, a pearl is thrown from its point.
+     */
+    private static final double GAP_CLIMB_REACH = 3.0;
 
     public static int trapGapWalks() {
         return trapGapWalks;
@@ -2579,7 +2698,8 @@ public final class RouteExecutor {
      * ({@link AutoRoutesFeature#warpOntoWalkNode}) was refused by the server and the run stopped (killer560's run 9,
      * 2026-11-29 01:45:02: New Trap #6 fired 0.61 beside the hole it drops through, and #7 lies at its bottom). The
      * route walks him onto the node itself: AP3's align when the node is close (his feet reach the hole and he drops
-     * onto it), AP3's walk planner otherwise - the same discrete keys and body turn as every trap-room walk.
+     * onto it), a climb when it is close but over him, AP3's walk planner otherwise - the same discrete keys and body
+     * turn as every trap-room walk.
      * @return true when the walk was started
      */
     public static boolean walkGapInTrapRoom() {
@@ -2588,12 +2708,16 @@ public final class RouteExecutor {
         if (!awaitingWalk() || !inTrapRoom() || player == null || nextNode >= ordered.size()) {
             return false;
         }
+        backToMissedPearl(player);
         RouteNode node = ordered.get(nextNode);
         Vec3 to = RouteCoords.toReal(frame, node.relativePos());
         com.killer560.hub.autotrap.TrapPrePlans.WayOut out = bundledWayOut(route, ordered, frame, node,
                 com.killer560.hub.autotrap.TrapPrePlans.speedOf(player));
         if (out != null) {
             to = new Vec3(out.walk().x(), to.y, out.walk().z()); // land where the walk out starts, not in the node's middle
+        }
+        if (player.getY() - to.y > player.maxUpStep()) {
+            to = new Vec3(clearOfEdge(to.x), to.y, clearOfEdge(to.z));
         }
         int rot = frame.rotation();
         double hx = node.halfRealX(rot);
@@ -2608,12 +2732,58 @@ public final class RouteExecutor {
         LOGGER.info("[AutoRoutes] walk gap in a trap room: walking onto #{} ({}) {} off ({} below) - no warp works here",
                 route.indexOf(node) + 1, node.type, String.format(Locale.US, "%.3f", flat),
                 String.format(Locale.US, "%.2f", player.getY() - to.y));
-        if (flat <= GAP_ALIGN_REACH) {
+        boolean over = to.y - player.getY() > player.maxUpStep();
+        if (over && node != pearlThrown && flat <= GAP_CLIMB_REACH
+                && TrapWalk.beginClimb(client, player, BlockPos.containing(to.x, to.y + 0.01, to.z), what)) {
+            return true;
+        }
+        if (!over && flat <= GAP_ALIGN_REACH) {
             TrapWalk.beginAlign(client, player, to, hx, hz, what, true);
         } else {
             TrapWalk.begin(client, player, to, Math.min(hx, hz) * 0.8, what, null, null);
         }
         return true;
+    }
+
+    /** {@code v}, moved so his box's sides there stay off a block's line: a hair over it, a ledge beside the hole holds him up. */
+    private static double clearOfEdge(double v) {
+        for (int side = -1; side <= 1; side += 2) {
+            double edge = v + side * 0.3;
+            double line = Math.rint(edge);
+            if (Math.abs(edge - line) < EDGE_CLEAR) {
+                return line - side * (0.3 + EDGE_CLEAR);
+            }
+        }
+        return v;
+    }
+
+    private static final double EDGE_CLEAR = 0.02;
+
+    /**
+     * A pearl that struck a block on its way up leaves him on the floor it was thrown from, far under the node it was to
+     * carry him to, and no walk leads there. The gap walk goes back onto the pearl node instead: it throws again from its
+     * own point, with its look picked afresh.
+     */
+    private static void backToMissedPearl(LocalPlayer player) {
+        RouteNode pearl = pearlThrown;
+        int at = pearl == null ? -1 : ordered.indexOf(pearl);
+        if (at < 0 || at >= nextNode || pearlRethrows >= PEARL_RETHROWS
+                || ItemIdentity.findHotbarSlot(player, pearl.item) < 0) {
+            return;
+        }
+        RouteNode land = ordered.get(nextNode);
+        Vec3 from = RouteCoords.toReal(frame, pearl.relativePos());
+        double off = RouteCoords.toReal(frame, land.relativePos()).y - player.getY();
+        if (Math.abs(off) < PEARL_MISS_HEIGHT || Math.abs(from.y - player.getY()) > 1.5
+                || Math.hypot(from.x - player.getX(), from.z - player.getZ()) > PEARL_BACK_REACH) {
+            return;
+        }
+        pearlRethrows++;
+        firedInRun.remove(pearl);
+        nextNode = at;
+        LOGGER.info("[AutoRoutes] pearl node {} missed {} (he stands {} {} it): back onto {} to throw again ({} of {})",
+                nodeTag(pearl), nodeTag(land), String.format(Locale.US, "%.2f", Math.abs(off)), off > 0 ? "under" : "over",
+                nodeTag(pearl), pearlRethrows, PEARL_RETHROWS);
     }
 
     /** One tick of TrapWalk's keys and body yaw (null = at rest or re-planning: no keys). */
@@ -2761,6 +2931,9 @@ public final class RouteExecutor {
                     execTicks);
         }
         RouteTimes.began(route, node, execTicks);
+        if (pearlThrown != null && node != pearlThrown && !node.sameTile(pearlThrown)) {
+            pearlThrown = null; // the route acts somewhere else: that throw landed, or he walked on himself
+        }
         lastHoldKey = prevHoldKey = null; // a new node: its first wait logs at once
         activeNode = node;
         step = Step.PREP;
@@ -3126,7 +3299,7 @@ public final class RouteExecutor {
                 RouteNode n = ordered.get(nextNode);
                 ahead = stackFor(n);
                 inPlace = pathless
-                        ? n.contains(frame, RouteCoords.toReal(frame, n.relativePos()), cfg.getHeight(), feetBox(player))
+                        ? standsIn(n, RouteCoords.toReal(frame, n.relativePos()), player)
                         : n.pathIndex <= cursor;
             }
         }
@@ -3168,6 +3341,9 @@ public final class RouteExecutor {
 
     private static void tickAction(Minecraft client, LocalPlayer player) {
         RouteNode node = activeNode;
+        if (TrapRun.leaving()) {
+            return; // on his way out: the node he took the chest on ends with the route at the door
+        }
         if (++stepTicks == 1) {
             stepLag = com.killer560.hub.util.ServerLag.mark();
         }
@@ -3200,7 +3376,7 @@ public final class RouteExecutor {
                 step = Step.PREP;
                 stepTicks = 0;
             }
-            if (!awaitPhaseDone || activeNode != node) {
+            if (!awaitPhaseDone || activeNode != node || TrapRun.leaving()) {
                 return;
             }
             awaitDoneAge = actionAge;
@@ -3254,6 +3430,7 @@ public final class RouteExecutor {
                     walkHoldStallTicks = 0;
                     walkHoldBody = inTrapRoom();
                     if (walkHoldBody) {
+                        walkHoldYaw += offsetTurn(player, node);
                         // The body goes onto the walk now, before any key: this tick's move (and every one after it) is
                         // along the node's yaw from the first tick, the camera held where he had it (AP3's Freeze View).
                         float before = player.getYRot();
@@ -3728,6 +3905,10 @@ public final class RouteExecutor {
             actionFromTick = AwaitEvents.now();
             step = Step.PREP;
             stepTicks = 0;
+            if (TrapRun.toChest()) {
+                TrapRun.leave(client.player);
+                LOGGER.info("[AutoRoutes] trap run: the chest is taken - on out from {}", fmt(client.player.position()));
+            }
         } else if (waitBegins && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()
                 && !Activities.isRunning("blinkcharge")) {
             com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);
@@ -3778,7 +3959,7 @@ public final class RouteExecutor {
         long ticks = waitedMs / 50L;
         boolean driven = autoSecretDrivesForTest || Activities.isRunning("autosecret");
         // On a route he runs himself only a full inventory lets go: that item cannot come.
-        if (letGoTooSoon(ticks) || !driven && com.killer560.hub.util.PickupRoom.free(player) > 0) {
+        if (TrapRun.toChest() || letGoTooSoon(ticks) || !driven && com.killer560.hub.util.PickupRoom.free(player) > 0) {
             return false;
         }
         String item = itemLetGo(client, player, ticks);
@@ -4017,7 +4198,7 @@ public final class RouteExecutor {
                 // An arrival is only real where he stands. Node #14 was stacked on #1's tile and "arrived" 24 blocks away
                 // (22:10:48 in the Mod Only Test run), so the route walked on into its bat node from the wrong place.
                 double off = feet(player).distanceTo(RouteCoords.toReal(frame, node.relativePos()));
-                if (off > LANDING_TOLERANCE) {
+                if (off > LANDING_TOLERANCE && !TrapRun.toChest()) {
                     stop("not at path #" + (route.indexOf(node) + 1) + " - "
                             + (Math.round(off * 10) / 10.0) + " blocks away");
                     return;
@@ -4033,6 +4214,14 @@ public final class RouteExecutor {
                         + " has no later path node to go to - add one with /ar add path.");
                 logActed(node, " (no destination path node)");
                 finishAction();
+                return;
+            }
+            if (TrapRun.toChest() && node == runBack) {
+                logActed(node, " (on the run since the boom)");
+                finishAction();
+                if (running) {
+                    beginStack(dest);
+                }
                 return;
             }
             if (inTrapRoom()) {
@@ -4053,7 +4242,7 @@ public final class RouteExecutor {
                 com.killer560.hub.autotrap.TrapPrePlans.WayOut past = leads ? bundledWayOut(route, order, frame, node, speed) : null;
                 // Auto Trap ends the route once he is out: the walk ends on the first tick the server has him there. A pair that
                 // climbs out of the pit onto a tile round the corner from the door keeps its own walk; the walk node after it goes on.
-                Door door = com.killer560.hub.autotrap.AutoTrap.isEnabled()
+                Door door = com.killer560.hub.autotrap.AutoTrap.plays(frame.roomName())
                         && (wayOut || past != null || leads && !dest.awaitEnabled
                         && (levelWithDoor(node) || Math.abs(dest.x - TRAP_DOOR.x) <= 1)) ? trapDoor(frame) : null;
                 boolean through = wayOut || past != null || door != null;
@@ -4330,7 +4519,7 @@ public final class RouteExecutor {
 
     /**
      * Keeps a fresh first plan of a trap walk on the pair's first node, room-relative, and saves the routes file - like a
-     * path's warps (RoutePathPlanner). An Auto Trap route is saved through Auto Trap, whose captures it lives in.
+     * path's warps (RoutePathPlanner). A built-in Auto Trap path keeps it until the game closes.
      */
     private static void saveWalk(Route r, RouteCoords.Frame f, RouteNode src, RouteNode dest, TrapWalk.SavedWalk w) {
         if (r == null || f == null || w == null || w.steps().isEmpty()
@@ -4359,9 +4548,8 @@ public final class RouteExecutor {
         src.walkToY = dest.y;
         src.walkToZ = dest.z;
         RouteStore.getInstance().save();
-        boolean trap = com.killer560.hub.autotrap.AutoTrap.saveIfOurs(r);
-        LOGGER.info("[AutoRoutes] Node #{} PATH: trap walk saved with the route ({} tick(s)){}", r.indexOf(src) + 1,
-                src.walkSteps.size(), trap ? " - in Auto Trap's captures" : "");
+        LOGGER.info("[AutoRoutes] Node #{} PATH: trap walk saved with the route ({} tick(s))", r.indexOf(src) + 1,
+                src.walkSteps.size());
     }
 
     /**
@@ -4406,7 +4594,7 @@ public final class RouteExecutor {
 
     /** {@code node} and the walk nodes right after it only run him out of the trap room he is in: the last one's line goes through the doorway. */
     private static boolean walksOut(LocalPlayer player, RouteNode node) {
-        if (!com.killer560.hub.autotrap.AutoTrap.isEnabled() || !route.path().isEmpty() || !inTrapRoom() || !levelWithDoor(node)
+        if (frame == null || !com.killer560.hub.autotrap.AutoTrap.plays(frame.roomName()) || !route.path().isEmpty() || !levelWithDoor(node)
                 || !com.killer560.hub.livemap.DungeonLayout.inServerRoom(player.getX(), player.getZ())) {
             return false;
         }
@@ -4468,7 +4656,69 @@ public final class RouteExecutor {
         return exit == null || exit.awaitEnabled ? null : com.killer560.hub.autotrap.TrapPrePlans.wayOut(f, node, exit, speed);
     }
 
+    /**
+     * A trap walk whose second node throws a pearl throws it on the way there, from the first place a look lands him past
+     * every block with room to spare: the server takes his place, not his speed, into the throw. Else it goes from the point.
+     */
+    private static boolean throwOnTheRun(Minecraft client, LocalPlayer player, RouteNode node) {
+        RouteNode dest = route.isPathSource(node) ? route.pathDestination(node) : null;
+        if (dest == null || AutoRoutesConfig.getInstance().isLegitMode() || !route.path().isEmpty()
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag()
+                || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
+                || com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)
+                || player.getLastSentInput().shift()) {
+            return false;
+        }
+        RouteNode pearl = null;
+        for (RouteNode n : route.stackOf(dest)) {
+            if (n.awaitEnabled) {
+                return false;
+            }
+            if (n.type == RouteNode.Type.USE_ITEM && n.item != null && n.item.toUpperCase(Locale.ROOT).contains("PEARL")) {
+                pearl = n;
+            }
+        }
+        int at = pearl == null ? -1 : ordered.indexOf(pearl);
+        while (at >= 0 && ++at < ordered.size() && ordered.get(at).sameTile(pearl)) {
+            // the landing is the next node in order off the pearl's tile
+        }
+        if (at < 0 || at >= ordered.size() || ItemIdentity.findHotbarSlot(player, pearl.item) < 0) {
+            return false;
+        }
+        RouteNode over = ordered.get(at);
+        Vec3 land = RouteCoords.toReal(frame, over.relativePos());
+        if (over.type != RouteNode.Type.DUNGEON_BREAKER || over.breakerBlocks.isEmpty()) {
+            return false;
+        }
+        Vec3 gate = Vec3.ZERO;
+        for (BlockPos b : over.breakerBlocks) {
+            gate = gate.add(Vec3.atCenterOf(RouteCoords.toRealBlock(frame, b)));
+        }
+        float[] look = PearlAim.onTheRun(player, land, gate.scale(1.0 / over.breakerBlocks.size()));
+        if (look == null) {
+            return false;
+        }
+        LOGGER.info("[AutoRoutes] pearl node {} thrown on the run from {} ({} off its point)", nodeTag(pearl), fmt(player.position()),
+                String.format(Locale.US, "%.2f", player.position().distanceTo(RouteCoords.toReal(frame, pearl.relativePos()))));
+        TrapWalk.cancel("its pearl goes on the run");
+        logActed(node, " (walked by AP3 in a trap room, its pearl on the run)");
+        finishAction();
+        if (running) {
+            firedInRun.add(dest);
+            stackQueue.clear();
+            stackTrigger = pearl;
+            landedFrom = null;
+            runLook = look;
+            beginAction(pearl);
+            runLook = null;
+        }
+        return true;
+    }
+
     private static void tickTrapWalk(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (throwOnTheRun(client, player, node)) {
+            return;
+        }
         TrapWalk.Drive d = TrapWalk.tick(client, player);
         TrapWalk.Phase phase = TrapWalk.phase();
         RouteNode dest = route.pathDestination(node);
@@ -6019,9 +6269,9 @@ public final class RouteExecutor {
     private static float usePitch;
 
     /**
-     * An ender pearl node throws with the look near its saved one that best survives the server's random throw spread
-     * (New Trap's saved look struck the lip of its hole about one throw in ten). The landing it is judged by is the
-     * next node in order that is not on this tile; with none, or no better look, the saved look stays.
+     * An ender pearl node throws with the look near its saved one that passes every block by the most of the server's
+     * random throw spread ({@link PearlAim}). The landing it is judged by is the next node in order that is not on this
+     * tile; with none, or no look that lands, the saved look stays.
      */
     private static void aimPearl(LocalPlayer player, RouteNode node) {
         int at = node.item == null || !node.item.toUpperCase(Locale.ROOT).contains("PEARL") ? -1 : ordered.indexOf(node);
@@ -6030,13 +6280,13 @@ public final class RouteExecutor {
             Vec3 land = RouteCoords.toReal(frame, n.x, n.y, n.z);
             if (land.distanceToSqr(player.position()) > 9) {
                 long t0 = System.nanoTime();
-                float[] look = PearlAim.pick(player, useYaw, usePitch, land);
-                LOGGER.info("[AutoRoutes] Node {} pearl look {} / {}: lands on node {} with a spread score of {} of {} (saved "
-                                + "look {} / {}: {}) - {} look(s) flown in {} ms", nodeTag(node),
+                float[] look = runLook != null ? runLook : PearlAim.pick(player, useYaw, usePitch, land);
+                LOGGER.info("[AutoRoutes] Node {} pearl look {} / {}: lands on node {} clear of every block by {} deviation(s) "
+                                + "of the throw spread (saved look {} / {}: {}) - {} throw(s) flown in {} ms", nodeTag(node),
                         String.format(Locale.ROOT, "%.2f", look[0]), String.format(Locale.ROOT, "%.2f", look[1]), nodeTag(n),
-                        (int) look[2], PearlAim.FULL, String.format(Locale.ROOT, "%.2f", useYaw),
-                        String.format(Locale.ROOT, "%.2f", usePitch), (int) look[3], (int) look[4],
-                        (System.nanoTime() - t0) / 1_000_000);
+                        String.format(Locale.ROOT, "%.2f", look[2]), String.format(Locale.ROOT, "%.2f", useYaw),
+                        String.format(Locale.ROOT, "%.2f", usePitch), String.format(Locale.ROOT, "%.2f", look[3]),
+                        (int) look[4], (System.nanoTime() - t0) / 1_000_000);
                 useYaw = look[0];
                 usePitch = look[1];
                 return;
@@ -6124,6 +6374,7 @@ public final class RouteExecutor {
                 // the right item in hand, is the confirmation; the interact delay follows.
                 if (node.item != null && node.item.toUpperCase(Locale.ROOT).contains("PEARL")) {
                     pearlUntil = execTicks + PEARL_FLIGHT_MAX;
+                    pearlThrown = node;
                 }
                 finishAction();
                 return;
@@ -7296,6 +7547,7 @@ public final class RouteExecutor {
             logActed(node, "");
             step = Step.CONFIRM;
             stepTicks = 0;
+            runFromBoom(node, legit);
             return;
         }
         if (step == Step.CONFIRM) {
@@ -7359,6 +7611,22 @@ public final class RouteExecutor {
                 boomUnblownFrom = player.blockPosition();
                 finishAction();
             }
+        }
+    }
+
+    /** Old Trap's tap is out: he runs at the crypt it opens now, not once the server has answered. */
+    private static void runFromBoom(RouteNode boom, boolean legit) {
+        runLookTick = execTicks;
+        if (legit || TrapRun.active() || !com.killer560.hub.autotrap.AutoTrap.plays(frame.roomName())
+                || !com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isSecretAuraEnabled()) {
+            return;
+        }
+        RouteNode path = stackQueue.peek();
+        RouteNode dest = path != null && route.isPathSource(path) ? route.pathDestination(path) : null;
+        if (dest != null && route.stackOf(dest).stream().anyMatch(RouteExecutor::waitsForSecret)
+                && TrapRun.beginOld(frame, boom, dest)) {
+            runBack = path;
+            LOGGER.info("[AutoRoutes] trap run: on to the chest behind node {} while the boom is answered", nodeTag(boom));
         }
     }
 
@@ -8293,6 +8561,7 @@ public final class RouteExecutor {
         if (inReach.isEmpty()) {
             LOGGER.debug("[AutoRoutes] Breaker linger: none of {} block(s) in reach yet ({} tick(s) in)",
                     lingerBlocks.size(), lingerTicks);
+            aimAhead(player);
             return;
         }
         // Nearest first, whatever order the node lists them (newtrap-fall-1127): falling through a column listed bottom-up,
@@ -8389,6 +8658,33 @@ public final class RouteExecutor {
         swingAfterDig(player);
         LOGGER.info("[AutoRoutes] Breaker linger: {} block(s) broken {} tick(s) after the node, eye y {}", sentNow,
                 lingerTicks, String.format(java.util.Locale.US, "%.2f", eye.y));
+    }
+
+    /** How far past the reach a block below him in a fall is already looked at. */
+    private static final double AIM_AHEAD = 4;
+
+    /**
+     * Falling toward blocks still out of reach: the look for the nearest goes out now, so its dig goes the first tick it is
+     * in reach and it is gone before he lands on it. A look a tick or two later stops his fall on every block.
+     */
+    private static void aimAhead(LocalPlayer player) {
+        if (player.onGround() || player.getDeltaMovement().y > -0.3 || AutoRoutesConfig.getInstance().isLegitMode()) {
+            return;
+        }
+        Vec3 eye = player.getEyePosition();
+        BlockPos next = null;
+        double best = Mth.square(Math.sqrt(BREAKER_RANGE_SQ) + AIM_AHEAD);
+        for (BlockPos pos : lingerBlocks) {
+            double d = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
+            if (pos.getY() < player.getY() && !lingerSentAt.containsKey(pos) && d < best) {
+                best = d;
+                next = pos;
+            }
+        }
+        if (next != null && !com.killer560.hub.util.DigAim.strikes(player.position(), player.getEyeHeight(), player.getYRot(),
+                player.getXRot(), next)) {
+            turnBodyToward(player, digPoint(player, next));
+        }
     }
 
     /**
@@ -8830,7 +9126,7 @@ public final class RouteExecutor {
     /** Secret Aura is about to turn for the click this node waits on: gives the body back now, as {@link #tickView} does later
      *  in the same tick. Never in a tick that carried a use or click (its look must be the one the next move reports). */
     public static void handBackForAwait(Minecraft client) {
-        if ((awaitHeld || !running) && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+        if ((awaitHeld || !running) && !TrapRun.active() && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             tickView(client);
         }
     }
@@ -8889,7 +9185,7 @@ public final class RouteExecutor {
         boolean acting = MimicKiller.isBusy() || breakerLingering() || (running && walkHoldYaw == null && !(activeNode != null && awaitHeld)
                 && (activeNode != null || !stackQueue.isEmpty() || settleTicks > 0 || landedFrom != null))
                 // A trap room's held walk keeps the body on the walk and the camera held for as long as it lasts.
-                || (running && walkHoldYaw != null && walkHoldBody);
+                || (running && (walkHoldYaw != null && walkHoldBody || TrapRun.active()));
         BODY.tick(client.player, acting && !com.killer560.hub.util.ActionGate.heldAttackGoesNow());
     }
 

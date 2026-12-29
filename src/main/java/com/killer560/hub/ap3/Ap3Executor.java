@@ -4312,6 +4312,16 @@ public final class Ap3Executor {
         return m;
     }
 
+    /** {@link #routeModel} for a trap walk: the sprint modifier can stay on the speed a tick after the sprint itself ends. */
+    static Ap3DiscretePlanner.Model trapModel(LocalPlayer player) {
+        Ap3DiscretePlanner.Model m = routeModel(player);
+        var speed = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (!player.isSprinting() && speed != null && speed.hasModifier(SPRINT_MODIFIER)) {
+            m.baseSpeedAttr /= Ap3AlignMath.SPRINT_MULTIPLIER;
+        }
+        return m;
+    }
+
     /**
      * The movement model a regular camera-method ALIGN plans its finish with ({@link #driveDiscrete}), at the configured
      * Align Tolerance, for a caller that holds sprint off itself (Ap3TrapWalk's stop on a trap walk's second node).

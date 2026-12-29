@@ -85,9 +85,9 @@ public final class ProfileData {
 
     /** Content the player BUILDS, kept as ONE copy shared by every profile: a profile never saves it and applying one never replaces it. Names are after PREFIX; SharedContent folds older profile copies in once. */
     static final Set<String> SHARED_NAMES = Set.of(
-            // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Auto Trap captures, Waypoint Routes, Etherwarp
+            // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Waypoint Routes, Etherwarp
             // Waypoints, Breaker Aura configs.
-            "ap3", "ap3.json", "autoroutes.json", "autotrap-routes.json", "waypointroutes-routes.json", "secretroutes-own.json", "etherwarp-waypoints.json", "breakeraura",
+            "ap3", "ap3.json", "autoroutes.json", "waypointroutes-routes.json", "secretroutes-own.json", "etherwarp-waypoints.json", "breakeraura",
             // Inventory Sorter layouts (crosshair presets stay per profile).
             "invsort",
             // Files he imported: map check-mark sprites, fonts, menu click sounds, theme music.

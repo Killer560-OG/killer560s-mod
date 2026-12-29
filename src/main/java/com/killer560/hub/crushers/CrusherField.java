@@ -173,15 +173,16 @@ public final class CrusherField {
         return true;
     }
 
-    /** A solid slice is, or is a tick from being, between the eye and the target. */
+    /** A solid slice is, or is a tick from being, between the eye and the target (a mover not learned yet: is). */
     public static boolean sightBlocked(Vec3 eye, Vec3 target) {
         if (live.isEmpty()) return false;
         long now = PerTickServerClock.now();
         for (Live l : live) {
-            if (!l.known || l.volume.clip(eye, target).isEmpty() && !l.volume.contains(eye)) continue;
+            if (l.volume.clip(eye, target).isEmpty() && !l.volume.contains(eye)) continue;
             for (int i = 0; i < l.slices.length; i++) {
                 if (l.slices[i].clip(eye, target).isPresent()
-                        && (l.mover.solid(i, now - l.t0) || l.mover.solid(i, now + 1 - l.t0))) {
+                        && (l.known ? l.mover.solid(i, now - l.t0) || l.mover.solid(i, now + 1 - l.t0)
+                                : l.mask > 0 && (l.mask >> i & 1) != 0)) {
                     // The target's own face on a slice is not in the way.
                     if (!l.slices[i].inflate(0.01).contains(target)) return true;
                 }

@@ -92,13 +92,13 @@ final class AutopilotEstimates {
         FACTORS.add(key, Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, work / uncorrected)));
     }
 
-    /** New Trap's Just Cleared route until it has run whole once: his finished runs of it, which its nodes price at a third. */
-    static final double NEW_TRAP_SECONDS = 8.2;
+    /** New Trap's built-in path until it has run whole once: what it takes, landing to way out, which its nodes price at half. */
+    static final double NEW_TRAP_SECONDS = 6.0;
 
-    /** A trap room's route work; {@code cleared} for its Just Cleared route. */
-    static double trapRouteWork(String room, boolean cleared, Route route, double offStart) {
+    /** A trap room's route work. */
+    static double trapRouteWork(String room, Route route, double offStart) {
         double work = routeWork(route, offStart);
-        return cleared && "New Trap".equals(room) && !RouteTimes.timed(route) ? Math.max(NEW_TRAP_SECONDS, work) : work;
+        return "New Trap".equals(room) && !RouteTimes.timed(route) ? Math.max(NEW_TRAP_SECONDS, work) : work;
     }
 
     /** Seconds each Auto Puzzles auto takes standing in the room: his measured times (11-29), Ice Fill and Quiz unmeasured. */

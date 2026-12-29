@@ -1666,10 +1666,8 @@ final class Autopilot {
                     + " crypts %d)", p.kind() == AutopilotPlanner.Kind.PRINCE ? "the Prince" : "a tomb", room.name(), p.gain(),
                     p.seconds(), cryptsAtBegin));
         }
-        if (p.kind() == AutopilotPlanner.Kind.SECRET && room != null && trapModes.containsKey(p.room())) {
-            com.killer560.hub.autotrap.AutoTrap.Mode m = trapModes.get(p.room());
-            com.killer560.hub.autotrap.AutoTrap.chooseForRun(room.name(), m);
-            LOGGER.info("[Autopilot] trap {}: Auto Trap plays its {} route", room.name(), m.label());
+        if (p.kind() == AutopilotPlanner.Kind.SECRET && room != null && trapRooms.contains(p.room())) {
+            LOGGER.info("[Autopilot] trap {}: Auto Trap plays its path", room.name());
         }
         String verb = switch (p.kind()) {
             case SECRET -> "Secreting";
@@ -1818,7 +1816,7 @@ final class Autopilot {
     /** The action under way is a room's secret route (a fresh one or a go-back), not a trap room's Auto Trap route. */
     static boolean currentIsSecretRoute() {
         AutopilotPlanner.Candidate c = current;
-        return c != null && c.kind() == AutopilotPlanner.Kind.SECRET && !trapModes.containsKey(c.room());
+        return c != null && c.kind() == AutopilotPlanner.Kind.SECRET && !trapRooms.contains(c.room());
     }
 
     /** The action is left before it is over and taken up again later (Leave Rooms Early). */
@@ -1843,9 +1841,6 @@ final class Autopilot {
         AutopilotPlanner.Kind kind = r.isType("PUZZLE") ? AutopilotPlanner.Kind.PUZZLE : AutopilotPlanner.Kind.SECRET;
         if (lastTour.stream().noneMatch(k -> k.kind() == kind && k.gain() > 0 && !k.goBack() && k.room().equals(key))) {
             return false;
-        }
-        if (trapModes.containsKey(key)) {
-            com.killer560.hub.autotrap.AutoTrap.chooseForRun(r.name(), trapModes.get(key));
         }
         return true;
     }
@@ -1902,7 +1897,7 @@ final class Autopilot {
         Map<String, Double> travelAll = new java.util.HashMap<>();
         digsIn.clear();
         travelByKey.clear();
-        trapModes.clear();
+        trapRooms.clear();
         trapRoomPart.clear();
         secretsIn.clear();
         fallingTo.clear();
@@ -2321,7 +2316,7 @@ final class Autopilot {
         long warp = slot < 0 ? 0 : com.killer560.hub.playerstats.PlayerStatsFeature.abilityCost(player.getInventory().getItem(slot), true);
         return new AutopilotPlanner.Mana(Math.max(0, com.killer560.hub.playerstats.PlayerStatsFeature.manaNow()),
                 com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow(), warp > 0 ? warp : ETHERWARP_MANA,
-                Set.copyOf(trapModes.keySet()));
+                Set.copyOf(trapRooms));
     }
 
     /** The Dungeon Breaker's charges, whatever he holds (its hotbar stack says them), and what each route breaks; null without one. */
@@ -2339,7 +2334,7 @@ final class Autopilot {
                                List<AutopilotPlanner.Candidate> behindDoors) {
         return !party && mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR
                 && java.util.stream.Stream.concat(open.stream(), behindDoors.stream()).anyMatch(c ->
-                c.kind() == AutopilotPlanner.Kind.SECRET && c.gain() > 0 && !trapModes.containsKey(c.room()));
+                c.kind() == AutopilotPlanner.Kind.SECRET && c.gain() > 0 && !trapRooms.contains(c.room()));
     }
 
     /** Work left in another room than {@code room}: a secret route of {@code take} (null: any), a trap, a clear, a puzzle, a room to explore. */
@@ -2347,7 +2342,7 @@ final class Autopilot {
                                      String room, Set<String> take) {
         return java.util.stream.Stream.concat(open.stream(), behindDoors.stream()).anyMatch(k -> k.gain() > 0
                 && !k.room().equals(room) && k.kind() != AutopilotPlanner.Kind.KEY
-                && (k.kind() == AutopilotPlanner.Kind.SECRET && !trapModes.containsKey(k.room())
+                && (k.kind() == AutopilotPlanner.Kind.SECRET && !trapRooms.contains(k.room())
                 ? take == null || take.contains(k.room()) : !k.teammateInside()));
     }
 
@@ -2384,7 +2379,7 @@ final class Autopilot {
 
     /** The trap candidates (Kind.SECRET, routes through Auto Trap) read as clears, so a fixed order plans them with the clears. */
     private static List<AutopilotPlanner.Candidate> trapsAsClears(List<AutopilotPlanner.Candidate> cands) {
-        return cands.stream().map(k -> k.kind() == AutopilotPlanner.Kind.SECRET && trapModes.containsKey(k.room())
+        return cands.stream().map(k -> k.kind() == AutopilotPlanner.Kind.SECRET && trapRooms.contains(k.room())
                 ? new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, k.room(), k.gain(), k.seconds(),
                 k.teammateInside(), k.rushIndex(), k.goBack()) : k).toList();
     }
@@ -2396,7 +2391,7 @@ final class Autopilot {
         }
         Map<String, AutopilotPlanner.Candidate> trap = new java.util.HashMap<>();
         for (AutopilotPlanner.Candidate k : orig) {
-            if (k.kind() == AutopilotPlanner.Kind.SECRET && trapModes.containsKey(k.room())) {
+            if (k.kind() == AutopilotPlanner.Kind.SECRET && trapRooms.contains(k.room())) {
                 trap.put(k.room(), k);
             }
         }
@@ -2406,69 +2401,47 @@ final class Autopilot {
                 c.tour().stream().map(back).toList());
     }
 
-    /** The Auto Trap mode each trap candidate of the last decision would play, by {@link #keyOf}. */
-    private static final Map<String, com.killer560.hub.autotrap.AutoTrap.Mode> trapModes = new java.util.HashMap<>();
+    /** The trap candidates of the last decision, by {@link #keyOf}. */
+    private static final Set<String> trapRooms = new HashSet<>();
     /** The room score in each trap candidate's gain (an uncleared trap is a room 300 needs), by {@link #keyOf}. */
     private static final Map<String, Double> trapRoomPart = new java.util.HashMap<>();
 
     /**
-     * A trap room as a route target through Auto Trap. Which of its two routes: Party plays his selected mode; Solo picks
-     * per score - Full Trap only while the S+ still needs secrets and the trap has some (and a Full Trap route exists),
-     * else Just Cleared (if there is one). Worth the room (if not cleared yet), plus - Full Trap only - its secrets, plus
-     * its crypt nodes.
+     * A trap room as a route target through Auto Trap: worth the room (if not cleared yet) plus its crypt nodes.
      */
     private static void trapCandidate(List<AutopilotPlanner.Candidate> out, RoomStatus.Room r, String key, double travel,
                                       AutopilotScore.State s, boolean party, boolean routes, Set<String> secreted,
                                       boolean mate, int rushIndex, double offStart) {
-        if (!routes || secreted.contains(r.name()) && !trapAgain(r) || !com.killer560.hub.autotrap.AutoTrap.isEnabled()) {
+        if (!routes || secreted.contains(r.name()) && !trapAgain(r) || !com.killer560.hub.autotrap.AutoTrap.plays(r.name())) {
             return;
         }
-        com.killer560.hub.autotrap.AutoTrap.Mode full = com.killer560.hub.autotrap.AutoTrap.Mode.FULL;
-        com.killer560.hub.autotrap.AutoTrap.Mode cleared = com.killer560.hub.autotrap.AutoTrap.Mode.CLEARED;
-        com.killer560.hub.autotrap.AutoTrap.Mode m;
-        if (party) {
-            m = com.killer560.hub.autotrap.AutoTrap.selectedMode(r.name());
-        } else {
-            boolean wantSecrets = AutopilotScore.usefulSecrets(s) > 0 && r.unfound() > 0
-                    && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), full);
-            m = wantSecrets ? full : com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), cleared) ? cleared : full;
-        }
-        // A trap route stopped by an item he lacks strands him inside the trap: the other mode if it can fly, else none.
-        String lacks = com.killer560.hub.autotrap.AutoTrap.missingItem(r.name(), m);
+        // A trap route stopped by an item he lacks strands him inside the trap: not taken.
+        String lacks = com.killer560.hub.autotrap.AutoTrap.missingItem(r.name());
         if (lacks != null) {
-            com.killer560.hub.autotrap.AutoTrap.Mode other = m == full ? cleared : full;
-            boolean otherFlies = !party && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), other)
-                    && com.killer560.hub.autotrap.AutoTrap.missingItem(r.name(), other) == null;
             if (trapItemSaid.add(r.name() + ":" + lacks)) {
-                LOGGER.info("[Autopilot] trap {}: its {} route needs {}, not in the hotbar - {}", r.name(), m.label(), lacks,
-                        otherFlies ? "playing its " + other.label() + " route" : "not taking its route");
+                LOGGER.info("[Autopilot] trap {}: its path needs {}, not in the hotbar - not taking it", r.name(), lacks);
             }
-            if (!otherFlies) {
-                return;
-            }
-            m = other;
+            return;
         }
-        com.killer560.hub.autotrap.AutoTrap.Entry e = com.killer560.hub.autotrap.AutoTrap.entry(r.name(), m);
-        if (e == null || e.route().startNode() == null) {
+        com.killer560.hub.autoroutes.Route route = com.killer560.hub.autotrap.AutoTrap.routeFor(r.name());
+        if (route == null || route.startNode() == null) {
             return;
         }
         int crypts = 0;
-        for (com.killer560.hub.autoroutes.RouteNode n : e.route().nodes()) {
+        for (com.killer560.hub.autoroutes.RouteNode n : route.nodes()) {
             crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
         }
-        double gain = (r.cleared() ? 0 : AutopilotScore.roomValue(s))
-                + (m == full ? AutopilotScore.secretGain(s, r.unfound(), party) : 0)
-                + AutopilotScore.cryptGain(s, crypts);
+        double gain = (r.cleared() ? 0 : AutopilotScore.roomValue(s)) + AutopilotScore.cryptGain(s, crypts);
         if (gain <= 0) {
             return;
         }
-        trapModes.put(key, m);
-        digsIn.put(key, RouteTimes.digs(e.route(), e.route().nodes()));
+        trapRooms.add(key);
+        digsIn.put(key, RouteTimes.digs(route, route.nodes()));
         if (!r.cleared()) {
             trapRoomPart.put(key, AutopilotScore.roomValue(s));
         }
         out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key, gain,
-                travel + AutopilotEstimates.trapRouteWork(r.name(), m == cleared, e.route(), offStart), mate, rushIndex));
+                travel + AutopilotEstimates.trapRouteWork(r.name(), route, offStart), mate, rushIndex));
     }
 
     /**

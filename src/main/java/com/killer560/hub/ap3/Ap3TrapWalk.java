@@ -77,7 +77,7 @@ public final class Ap3TrapWalk {
      * more than {@link #ALIGN_REACH} short of {@code to} (horizontally).
      */
     public static boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {
-        Ap3DiscretePlanner.Model m = Ap3Executor.routeModel(player);
+        Ap3DiscretePlanner.Model m = Ap3Executor.trapModel(player);
         if (w.speed() > 0) {
             // Flat ground misjudges a walk that jumps up steps (it stays in the air there), so the speed decides.
             return Math.abs(m.baseSpeedAttr - w.speed()) > w.speed() * SPEED_FIT;
@@ -308,7 +308,7 @@ public final class Ap3TrapWalk {
                 LOGGER.info("[TrapWalk] {}: using the saved {}-tick walk ({} from where it was planned, {} off its way, planned at "
                                 + "speed {}, he has {}) - no search", label, saved.steps().size(),
                         f(Math.hypot(from.x - saved.x(), from.z - saved.z())), f(off), f4(saved.speed()),
-                        f4(Ap3Executor.routeModel(player).baseSpeedAttr));
+                        f4(Ap3Executor.trapModel(player).baseSpeedAttr));
                 return;
             }
             LOGGER.info("[TrapWalk] {}: he is {} off the saved walk's way - planning afresh", label, f(off));
@@ -324,7 +324,7 @@ public final class Ap3TrapWalk {
         startOver();
         line = Ap3WalkFit.lineThrough(from, chain, gate);
         readStrip(from);
-        Ap3WalkFit f = new Ap3WalkFit(from, Ap3Executor.routeModel(player), strip, gate, line);
+        Ap3WalkFit f = new Ap3WalkFit(from, Ap3Executor.trapModel(player), strip, gate, line);
         f.addChases();
         if (f.cost() >= Ap3WalkFit.UNFINISHED) {
             line = null;
@@ -340,7 +340,7 @@ public final class Ap3TrapWalk {
 
     /** Goes the way of {@code steps}, a walk from {@code start} at {@code speed} (0 = his own): {@link #walk} fits it to him. */
     private static void follow(LocalPlayer player, Ap3RouteMath.RouteState start, List<Ap3RoutePlanner.Step> steps, double speed) {
-        Ap3DiscretePlanner.Model m = Ap3Executor.routeModel(player);
+        Ap3DiscretePlanner.Model m = Ap3Executor.trapModel(player);
         line = Ap3WalkFit.lineOf(start, steps, speed > 0 ? m.at(speed) : m, world(), gate);
         followed = new Known(steps, line);
         plan = new Ap3RoutePlanner.Plan();
@@ -604,7 +604,7 @@ public final class Ap3TrapWalk {
      */
     private static Drive walk(Minecraft client, LocalPlayer player) {
         Ap3RouteMath.RouteState now = Ap3RouteRunner.stateOf(player);
-        Ap3DiscretePlanner.Model m = Ap3Executor.routeModel(player);
+        Ap3DiscretePlanner.Model m = Ap3Executor.trapModel(player);
         double off = predicted == null ? 0
                 : Math.hypot(Math.hypot(now.x - predicted.x, now.z - predicted.z), now.y - predicted.y);
         if (strip == null || off > 1 || off > MODEL_OFF && ticks >= stripTick + REREAD_TICKS) {
@@ -760,7 +760,7 @@ public final class Ap3TrapWalk {
         java.util.regex.Matcher g = GRANTED_SPEED.matcher(plain);
         if (g.find()) {
             granted = Double.parseDouble(g.group(1));
-            double speed = Ap3Executor.routeModel(player).baseSpeedAttr;
+            double speed = Ap3Executor.trapModel(player).baseSpeedAttr;
             expectSpeed(speed, speed + granted * perGranted);
         }
     }
@@ -1000,7 +1000,7 @@ public final class Ap3TrapWalk {
         Search s = new Search();
         s.from = start.copy();
         s.first = first;
-        Ap3DiscretePlanner.Model model = Ap3Executor.routeModel(player);
+        Ap3DiscretePlanner.Model model = Ap3Executor.trapModel(player);
         s.speed = model.baseSpeedAttr;
         Ap3RoutePlanner.Gate to = gate;
         Ap3RoutePlanner.Options options = options(model, start, to, true);
@@ -1263,7 +1263,7 @@ public final class Ap3TrapWalk {
             return false;
         }
         start.y = floor;
-        Ap3DiscretePlanner.Model model = Ap3Executor.routeModel(player);
+        Ap3DiscretePlanner.Model model = Ap3Executor.trapModel(player);
         Ap3RoutePlanner.Options options = options(model, start, g, true);
         List<Ap3RoutePlanner.Gate> gates = List.of(g);
         prePlanning = true;

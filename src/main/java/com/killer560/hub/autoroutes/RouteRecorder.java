@@ -419,6 +419,9 @@ public final class RouteRecorder {
         if (f == null) {
             return bad("Room not identified yet - stand in a scanned room.");
         }
+        if (AutoRoutesFeature.trapLocked(f.roomName())) {
+            return bad(AutoRoutesFeature.TRAP_LOCKED);
+        }
         Route target = recording ? route : RouteStore.getInstance().forRoomOrCreate(f.roomName());
         if (!recording) {
             warnIfSimRotationUncertain(f.roomName(), false);

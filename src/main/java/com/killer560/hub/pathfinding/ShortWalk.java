@@ -85,6 +85,9 @@ public final class ShortWalk {
     private static int teleportTick = Integer.MIN_VALUE;
     private static boolean pressed;
     private static boolean reminderWait;
+    /** The caller presses the want-keys and turns to {@link #wantYaw} itself ({@link TrapWalk#beginClimb}), the input mixin does not. */
+    private static boolean callerKeys;
+    private static float wantYaw;
     /** Testkit counters. */
     private static int walksStarted;
     private static int teleportHolds;
@@ -164,6 +167,7 @@ public final class ShortWalk {
 
     /** {@code waitReminder}: the first key waits out the tick that resends his standing position (GrimAC Simulation .196 on a sprint step that lands on it, about 1 walk start in 20). */
     public static void start(Plan plan, String who, boolean sprint, boolean waitReminder) {
+        callerKeys = false;
         reminderWait = waitReminder;
         sprintAllowed = sprint;
         active = plan;
@@ -183,6 +187,15 @@ public final class ShortWalk {
         LOGGER.info("[ShortWalk] {}: walking to {} - {}, sprinting {} (sprint pressed from the first tick)", who,
                 plan.goal().toShortString(), plan.describe(), sprinting() ? "already" : "not yet");
     }
+
+    /** As {@link #start}, never sprinting, for a caller with an input of its own ({@link #callerKeys}). */
+    static void startCallerKeys(Plan plan, String who) {
+        start(plan, who, false, true);
+        callerKeys = true;
+    }
+
+    /** The yaw this tick's keys were picked for. */
+    static float wantYaw() { return wantYaw; }
 
     /** Ends the walk (any reason); the keys go up on the next input tick. */
     public static void stop(String why) {
@@ -209,7 +222,7 @@ public final class ShortWalk {
     }
 
     /** The mixin asks: is a walk driving the keys right now. */
-    public static boolean isDriving() { return active != null; }
+    public static boolean isDriving() { return active != null && !callerKeys; }
 
     public static void onMixinApplied() { mixinApplied = true; }
 
@@ -225,9 +238,18 @@ public final class ShortWalk {
 
     /** One START_CLIENT_TICK of the walk: picks the carrot, turns the body to it, sets the keys. */
     public static Status tick(Level level, LocalPlayer player, java.util.function.Consumer<Float> turnBody) {
+        return drive(level, player, yaw -> {
+            turnBody.accept(yaw);
+            return player.getYRot();
+        });
+    }
+
+    /** {@link #tick}; {@code turned} is given the yaw toward the way and answers with the yaw the body gets this tick. */
+    static Status drive(Level level, LocalPlayer player, java.util.function.UnaryOperator<Float> turned) {
         Plan plan = active;
         if (plan == null) return Status.ARRIVED;
         clearKeys();
+        wantYaw = player.getYRot();
         if (!pressed && player.tickCount == teleportTick) {
             // The first keys and turn wait out the tick that answers a teleport (sprinting off the new spot draws Simulation).
             teleportHolds++;
@@ -271,10 +293,10 @@ public final class ShortWalk {
         if (atEnd && model.speed() < 0.12 && (!plan.doneAtEnd() || plan.doneAt().test(pos))) {
             return Status.ARRIVED;
         }
-        // Up a ladder (or jumping into one over his head) toward a higher point: height is the progress.
+        // Height is progress too, up a ladder or on a higher floor landed on: jumps against a step gain nothing horizontal.
         boolean climbing = pts.get(next).y > pos.y + 0.5
                 && (player.onClimbable() || WalkTerrain.climbable(level, player.blockPosition().above()));
-        if (climbing && pos.y > climbY + 0.05) {
+        if ((climbing || player.onGround()) && pos.y > climbY + 0.05) {
             climbY = pos.y;
             sinceProgress = 0;
         }
@@ -310,7 +332,7 @@ public final class ShortWalk {
         }
         if (horizontal > 0.3) {
             float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
-            turnBody.accept(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()));
+            wantYaw = turned.apply(wantYaw + Mth.wrapDegrees(yaw - wantYaw));
         }
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(toGo, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
@@ -318,20 +340,20 @@ public final class ShortWalk {
         wantX = ux * allowed;
         wantZ = uz * allowed;
         sprintOk = sprintAllowed && !player.isInWater() && toGo > 1.5;
-        chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk);
+        chooseKeys(model, wantYaw, wantX, wantZ, sprintOk);
         // At a high Speed one key press from a stand overshoots a short stretch, so no key scores best and he never moves: crouch it.
         wantSneak = false;
         if (!(wantForward || wantBack || wantLeft || wantRight) && player.onGround() && model.speed() < 0.05
                 && toGo > ARRIVED) {
             model.inputScale = model.sneakScale;
-            chooseKeys(model, player.getYRot(), wantX, wantZ, false);
+            chooseKeys(model, wantYaw, wantX, wantZ, false);
             wantSneak = wantForward || wantBack || wantLeft || wantRight;
         }
         // At rest (his slide over), no key brings him nearer and the caller's test fails here: waiting changes nothing.
         if (atEnd && model.speed() < 0.005 && !(wantForward || wantBack || wantLeft || wantRight)) {
             return Status.STUCK;
         }
-        double heading = Math.toRadians(player.getYRot());
+        double heading = Math.toRadians(wantYaw);
         double hx = -Math.sin(heading);
         double hz = Math.cos(heading);
         double riseAhead = WalkTerrain.riseAhead(level, pos, hx, hz);

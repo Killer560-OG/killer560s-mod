@@ -49,7 +49,7 @@ final class CardBlurbsData {
         d.put("AutoMaskTab", "Swaps masks and Phoenix.");
         d.put("AutoRoutesTab", "Records and replays room routes.");
         d.put("AutoTerminalTab", "Clicks terminals for you.");
-        d.put("AutoTrapTab", "Plays your trap-room routes.");
+        d.put("AutoTrapTab", "Completes the trap rooms.");
         d.put("BreakerAuraTab", "Breaks picked boss blocks.");
         d.put("DungeonBreakerTab", "Breaker secret guard.");
         d.put("FastLeapTab", "Leaps without the menu.");

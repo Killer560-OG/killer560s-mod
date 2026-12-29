@@ -91,7 +91,8 @@
      "Dungeons Autopilot: Hide When Low now also hits a mob that follows you into melee reach while it waits and heals",
      "A map room or Autopilot trip into a room the server has not sent yet now goes to the route start instead of ending short and skipping the room, and a press right after a canceled one is no longer ignored",
      "Phone App: the picture is back to full size a few seconds after a weak signal, and larger on a middling one.",
-     "Auto Croesus: its fallback left click on the NPC now swings like a real one and waits out your own right click, so it no longer draws an anticheat flag"
+     "Auto Croesus: its fallback left click on the NPC now swings like a real one and waits out your own right click, so it no longer draws an anticheat flag",
+     "Auto Trap now runs both trap rooms without lining up or stopping. Old Trap: it booms the crypt, runs to the first spot the chest is in reach from and turns back out the moment it is taken. New Trap: the pearl is thrown while running, and it drops down the shaft without stopping over it, half a second to a second faster. Auto Trap is now just three switches: Auto Trap, New Trap and Old Trap. Each trap uses its built-in path, which only completes the trap (no secrets); capturing or recording your own trap path is gone. Map warps, Auto Clear and Autopilot now wait for a crusher to move out of the way instead of stopping Auto Routes: the first pearl in New Trap now flies through the middle of its gap, a missed pearl is thrown again from its spot, and a pearl that lands you on the ledge under the platform is climbed back up from. Auto Trap and the trap rooms of Auto Clear and Dungeons Autopilot do the same."
     ]
    }
   ]

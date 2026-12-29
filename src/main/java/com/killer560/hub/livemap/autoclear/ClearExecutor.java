@@ -2150,6 +2150,8 @@ public final class ClearExecutor {
 
     /** Ticks the queued hop has waited for the server to hear its look (util/RightClick). */
     private static int pendingHeldTicks;
+    /** The longest crusher cycle ({@code Crushers.ALL}) and a little: past it the hop times out like any other. */
+    private static final int CRUSHER_WAIT_TICKS = 330;
     private static long pendingQueuedTick;
 
     /**
@@ -3854,6 +3856,17 @@ public final class ClearExecutor {
                 }
             }
         }
+        // A crusher in the way leaves by itself, so the hop waits for it as long as one cycle lasts instead of timing out
+        // and planning the same hop again. Before the aim below, whose ray would meet the crusher and rule the hop out.
+        if (plain == null && pendingBlock != null && com.killer560.hub.crushers.CrusherField.warpBlocked(
+                (pendingFrom != null && player.position().distanceTo(pendingFrom) >= 1.0 ? pendingFrom : player.position())
+                        .add(0, TeleportUtils.eyeHeight(true), 0), Vec3.atBottomCenterOf(pendingBlock.above()))) {
+            waitReason = "a crusher in the hop's line or at its landing";
+            if (++pendingHeldTicks <= CRUSHER_WAIT_TICKS) {
+                ticksSinceProgress = 0;
+            }
+            return;
+        }
         // A hop that waited a tick is aimed again from where he stands when it goes: it is planned from a landing 1.05 up
         // and he rests 0.05 lower a few ticks later (Auto Routes' reaimIfMoved does the same).
         if (pendingHeldTicks > 0 && pendingBlock != null && pendingFrom != null && plain == null) {
@@ -3916,12 +3929,6 @@ public final class ClearExecutor {
         }
         float yaw1 = reaim != null ? reaim[0] : yaw0;
         float pitch1 = reaim != null ? reaim[1] : pitch0;
-        if (ether != null && com.killer560.hub.crushers.CrusherField.warpBlocked(
-                aimFeet.add(0, TeleportUtils.eyeHeight(true), 0), Vec3.atBottomCenterOf(ether.above()))) {
-            waitReason = "a crusher in the hop's line or at its landing";
-            pendingHeldTicks++;
-            return;
-        }
         // A warp sent while the sneak is still fresh may be cast from his standing eye (1.62, not 1.27): aim where both eyes
         // land on the planned block, no tick spent; with no such look the hop waits one tick for the sneak to age. Not a wait
         // by default: routes never wait, so the look moves rather than the tick (zpew-standeye-senders). The look also moves

@@ -250,15 +250,22 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /** The route a delete, undo, node edit or breaker pick changes: what is shown, except Auto Trap's bundled route in a room he has no own route for, which first becomes his own copy. */
+    /** Said instead of changing a trap room's built-in path. */
+    static final String TRAP_LOCKED = "Auto Trap's built-in path plays here - it cannot be changed.";
+
+    /** Auto Trap's built-in path is what plays in {@code room}: nothing of it can be edited or recorded over. */
+    static boolean trapLocked(String room) {
+        return com.killer560.hub.autotrap.AutoTrap.routeFor(room) != null;
+    }
+
+    /** The route a delete, undo, node edit or breaker pick changes: what is shown, null (after saying why) on a built-in trap path. */
     private static Route editTarget() {
-        Route shown = currentRoute();
         RouteCoords.Frame f = RouteCoords.Frame.current();
-        RouteStore store = RouteStore.getInstance();
-        if (shown == null || RouteRecorder.isRecording() || f == null || store.ownRoute(f.roomName()) != null) {
-            return shown;
+        if (!RouteRecorder.isRecording() && f != null && trapLocked(f.roomName())) {
+            chatBad(TRAP_LOCKED);
+            return null;
         }
-        return store.forRoomOrCreate(f.roomName());
+        return currentRoute();
     }
 
     /** {@code /ar delete} with no number: nearest node within this many blocks... */
@@ -381,7 +388,7 @@ public final class AutoRoutesFeature {
         return currentRoute();
     }
 
-    /** The route the node editor opens on: his own copy when the shown one is Auto Trap's bundled route. */
+    /** The route the node editor opens on. */
     static Route editRouteForEditor() {
         return editTarget();
     }
@@ -606,7 +613,7 @@ public final class AutoRoutesFeature {
             RouteExecutor.stop("route cleared");
         }
         editBreakerNode = null;
-        Route saved = RouteStore.getInstance().forRoom(frame.roomName());
+        Route saved = RouteStore.getInstance().ownRoute(frame.roomName());
         boolean removed = RouteStore.getInstance().remove(frame.roomName());
         if (removed) {
             RouteHistory.cleared(saved); // /ar undo puts the whole route back
@@ -708,8 +715,8 @@ public final class AutoRoutesFeature {
         LocalPlayer player = Minecraft.getInstance().player;
         int[] clayRotation = layout.clayRotation(room);
         String name = layout.name(room);
-        if (player == null || clayRotation == null || RouteExecutor.isRunning() || !com.killer560.hub.autotrap.AutoTrap.isEnabled()
-                || !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(name)) {
+        if (player == null || clayRotation == null || RouteExecutor.isRunning()
+                || !com.killer560.hub.autotrap.AutoTrap.plays(name)) {
             return false;
         }
         RouteCoords.Frame frame = new RouteCoords.Frame(name, clayRotation[0], clayRotation[1], clayRotation[2]);
@@ -1079,7 +1086,7 @@ public final class AutoRoutesFeature {
 
     /** Auto Trap is on and plays {@code room}, a trap room: with Auto Routes off too. */
     static boolean trapPlays(String room) {
-        return com.killer560.hub.autotrap.AutoTrap.isEnabled() && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(room);
+        return com.killer560.hub.autotrap.AutoTrap.plays(room);
     }
 
     /** Routes play in {@code room}: Auto Routes is on, or Auto Trap plays it. */
@@ -1824,10 +1831,9 @@ public final class AutoRoutesFeature {
      *  room's route, else the nearest in the room. */
     private static void pickEditBreakerNode() {
         editBreakerNode = null;
-        editTarget(); // breaker picks land on his own copy of a shown bundled route
         Minecraft client = Minecraft.getInstance();
         RouteCoords.Frame frame = RouteCoords.Frame.current();
-        Route route = frame == null ? null : RouteStore.getInstance().forRoom(frame.roomName());
+        Route route = frame == null || trapLocked(frame.roomName()) ? null : RouteStore.getInstance().forRoom(frame.roomName());
         if (route == null || client.player == null) {
             return;
         }

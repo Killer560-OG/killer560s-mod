@@ -95,7 +95,8 @@ public final class ModPaths {
             "killer560smod-roompreview.json",                                  // Room Preview, removed (roompreviewdel-1109)
             "killer560smod-bloodrush-spots.json",                             // Blood Rush learned spots, removed (brboxes-only-1117)
             "killer560smod-deathpatterns-settings.json", "killer560smod-death-patterns.json", // Death Patterns, removed 12-09
-            "killer560smod-floor-sizes.json"                                   // Floor Size chat line and samples, removed (floorsize-del-1209)
+            "killer560smod-floor-sizes.json",                                  // Floor Size chat line and samples, removed (floorsize-del-1209)
+            "killer560smod-autotrap-routes.json"                               // Auto Trap captures, removed (trap-settings-1227)
     );
 
     /** Whether {@code name} is one of {@link #RETIRED_NAMES}. */
@@ -128,7 +129,7 @@ public final class ModPaths {
         // Auto Secret, and its insta-clear evidence (killer560smod-autosecret/insta-clear.json).
         t.put("autosecret", "dungeons/autosecret");
         t.put("communityroutes", "dungeons/secrets");
-        // Auto Trap's trap routes (killer560smod-autotrap.json).
+        // Auto Trap's switches (killer560smod-autotrap.json).
         t.put("autotrap", "dungeons/autotrap");
         t.put("blink", "dungeons/blink");
         t.put("terminatorclicker", "dungeons/terminatorclicker");

@@ -285,7 +285,7 @@ public final class RouteStore {
     }
 
     /**
-     * Routes another feature supplies for rooms this file has none for (Auto Trap's). Never used while recording.
+     * Routes another feature supplies (Auto Trap's built-in paths). Never used while recording.
      */
     private static volatile java.util.function.Function<String, Route> overlay;
 
@@ -294,8 +294,7 @@ public final class RouteStore {
     }
 
     /**
-     * @return the route for this room, or null. The overlay (Auto Trap's, for a room he has no own route for) wins
-     * over his own. Never while recording.
+     * @return the route for this room, or null. The overlay (Auto Trap's) wins over his own. Never while recording.
      */
     public Route forRoom(String roomName) {
         if (roomName == null) {
@@ -337,7 +336,7 @@ public final class RouteStore {
         return roomName == null ? null : routes.get(roomName);
     }
 
-    /** A route from the routes file's JSON shape (Auto Trap stores its routes in it). Null when unreadable. */
+    /** A route from the routes file's JSON shape (Auto Trap's bundled paths use it). Null when unreadable. */
     public static Route routeFromJson(String roomName, JsonObject obj) {
         try {
             Route r = readRoute(roomName, obj);
@@ -357,18 +356,13 @@ public final class RouteStore {
     }
 
     /**
-     * His own route for this room, created if missing (not saved until {@link #save()}): a copy of the overlay route shown
-     * there (Auto Trap's bundled one), so a node he adds lands after the nodes he sees, else empty.
+     * His own route for this room, created empty if missing (not saved until {@link #save()}).
      */
     public Route forRoomOrCreate(String roomName) {
         Route route = routes.get(roomName);
         if (route == null) {
-            java.util.function.Function<String, Route> o = overlay;
-            Route shown = o == null || RouteRecorder.isRecording() ? null : o.apply(roomName);
-            route = shown == null ? null : routeFromJson(roomName, routeToJson(shown));
-            LOGGER.info("[RouteStore] new route created for \"{}\": {}", roomName,
-                    route == null ? "empty" : "a copy of the shown overlay route (" + route.nodes().size() + " node(s))");
-            route = route == null ? new Route(roomName) : route;
+            LOGGER.info("[RouteStore] new route created for \"{}\"", roomName);
+            route = new Route(roomName);
             routes.put(roomName, route);
             parseFailed = false; // an explicit new route is the user's own decision to start over
         }
