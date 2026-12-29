@@ -9,7 +9,8 @@
     "items": [
      "Terminal Aura no longer draws an anticheat flag beside Breaker Aura or while you are fighting",
      "The Auction House, market price and Bazaar downloads run only on Skyblock while something reads them, and market prices are read from the scan already made instead of downloading the whole Auction House a second time",
-     "AP3 Path: a route that has reached its last node no longer runs that node a second time while you slide on it"
+     "AP3 Path: a route that has reached its last node no longer runs that node a second time while you slide on it",
+     "Auto Clear no longer opens a spare crypt while the Prince it is still going to kill makes the fifth"
     ]
    }
   ]

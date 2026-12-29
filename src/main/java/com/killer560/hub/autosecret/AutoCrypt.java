@@ -94,6 +94,8 @@ public final class AutoCrypt {
     private static String princeRoom;
     /** The last decision had a way to him: only then he counts as had. */
     private static boolean wayToHim;
+    /** And it is one nothing speaks against: a door way to his room and no trip to him tried. */
+    private static boolean sureOfHim;
     /** A route still to run has a crypt node on his tomb (the last decision's answer); the rooms with a route to come, null before the first. */
     private static boolean byRoute;
     private static Set<String> routesToCome;
@@ -114,6 +116,7 @@ public final class AutoCrypt {
         NOTHING_OPENED.clear();
         princeRoom = null;
         wayToHim = false;
+        sureOfHim = false;
         byRoute = false;
         routesToCome = null;
         cryptsBefore = -1;
@@ -347,6 +350,28 @@ public final class AutoCrypt {
                 ? ScoreCalculator.PRINCE_BONUS : 0;
     }
 
+    /**
+     * Crypts past {@code tab} that are as good as had: those heard dying, and {@code owed} for the Prince. With the Prince
+     * alive a kill heard is another crypt than his; once he is dead it may be him.
+     */
+    static int cryptsAhead(int tab, int owed) {
+        int heard = ScoreCalculatorFeature.cryptsHeard();
+        return ScoreCalculatorFeature.isPrinceKilled() ? Math.max(owed, heard)
+                : Math.min(owed + heard, Math.max(owed, AutopilotScore.CRYPT_CAP - tab));
+    }
+
+    /**
+     * {@link #cryptsAhead} for a tomb opened on the way. A living Prince counts only when the plan is sure of him and would
+     * make a trip for the crypt should he fail (Solo 300): in any doubt the tomb is opened.
+     */
+    public static int cryptsAheadBeside(int tab) {
+        ScoreCalculator.Inputs in = ScoreCalculatorFeature.currentInputs();
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        boolean owes = in != null && sureOfHim && !ScoreCalculatorFeature.isPrinceKilled()
+                && cfg.getRunMode() != AutoSecretConfig.RunMode.PARTY && cfg.getMode() == AutoSecretConfig.Mode.SOLO_300;
+        return cryptsAhead(tab, owes ? cryptOwed(in) : 0);
+    }
+
     private static boolean counts() {
         return AutoSecretConfig.getInstance().isAutoCrypt() && AutoSecretFeature.isAutopilot();
     }
@@ -390,6 +415,7 @@ public final class AutoCrypt {
         }
         routesToCome = routes;
         byRoute = false;
+        sureOfHim = false;
         if (princeRoom == null) {
             return null;
         }
@@ -424,6 +450,9 @@ public final class AutoCrypt {
         best = by == null ? best : null;
         princeRoom = best != null ? best.room() : princeRoom;
         wayToHim = by != null || best != null;
+        RoomStatus.Room at = wayToHim ? roomOf(rooms, princeRoom) : null;
+        sureOfHim = at != null && dist.containsKey(at.room()) && TRIES.getOrDefault(princeRoom, 0) == 0
+                && !AutoSecretFeature.noPathFromHere(princeRoom);
         String line = by != null ? by : best != null ? "a trip to " + best.room() + " takes him" : "no way to him yet";
         if (!line.equals(said)) {
             said = line;

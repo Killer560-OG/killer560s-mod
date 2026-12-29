@@ -5619,7 +5619,7 @@ public final class AutoClearFeature {
     /** Whether the tab's crypt count (read fresh) is known and short of the five the score counts. */
     private static boolean cryptsShort() {
         int n = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance());
-        return n >= 0 && n + com.killer560.hub.scorecalc.ScoreCalculatorFeature.cryptsHeard()
+        return n >= 0 && n + com.killer560.hub.autosecret.AutoCrypt.cryptsAheadBeside(n)
                 < com.killer560.hub.autosecret.AutopilotScore.CRYPT_CAP;
     }
 

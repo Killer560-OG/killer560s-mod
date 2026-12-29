@@ -3019,11 +3019,7 @@ final class Autopilot {
         int deathPenalty = Math.max(0, in.deaths() * 2 - (in.assumeSpiritPet() ? 1 : 0));
         // The Prince Auto Crypt still takes counts as had: he replaces a secret or a crypt on the way to 300.
         // A crypt whose kill was heard counts too: a trip planned before the tab has it opens a tomb for nothing.
-        // With the Prince alive the kill heard is another crypt than his; once he is dead it may be him.
-        int owed = AutoCrypt.cryptOwed(in);
-        int heard = ScoreCalculatorFeature.cryptsHeard();
-        int crypt = ScoreCalculatorFeature.isPrinceKilled() ? Math.max(owed, heard)
-                : Math.min(owed + heard, Math.max(owed, AutopilotScore.CRYPT_CAP - in.crypts()));
+        int crypt = AutoCrypt.cryptsAhead(in.crypts(), AutoCrypt.cryptOwed(in));
         return new AutopilotScore.State(in.floor(), totalRooms, Math.max(in.completedRooms(), mapCleared), totalSecrets,
                 Math.max(in.secretsFound(), mapFound), res.bonus() + AutoCrypt.princeOwed(in) + crypt, deathPenalty,
                 in.puzzlesFailed(), res.speed(), res.total(), in.crypts() + crypt);
