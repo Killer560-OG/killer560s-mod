@@ -1351,7 +1351,19 @@ The sim side (`SimKeyRoom`) is in [SIM-SECRETS.md](SIM-SECRETS.md).
   sim was the LOOK, not the table: it cast along `TeleportUtils.getLook` (Math.sin) while the overlay casts along vanilla
   `getLookAngle` (Mth's sine table, ~1e-4 rad apart). A ray at a carpet meets the full-cube carpet voxels a block or more
   before the carpet looked at, grazing voxel corners, so the sim landed one carpet off the box 2 of 23 times in real rooms.
-  The sim now casts along `getLookAngle`. Any two etherwarp models must share the look formula, not only the block table.
+  Any two etherwarp models must share the look formula, not only the block table. Since acwarp-1229 all of them (planner, sim,
+  overlay box) use Math.sin, Hypixel's form: in 28,852 recorded casts the two forms land apart in 30, and the clean ones go
+  about 8 to 2 to Math.sin.
+- What put his Auto Clear warps off their aim (acwarp-1229, 22 corrections of 12-27 replayed against the recorded blocks):
+  - A hopper is a full cube to a PLAIN teleport's line of sight on Hypixel (1.8 shape), so the teleport stops before it: 4 of 22.
+  - The standing eye right after the sneak: 8 of 22. From two ticks after the sneak a warp with no look for both eyes goes as
+    planned. Leave it: of recorded first warps that tell the eyes apart, 2 of 238 at age 2 and 2 of 298 at age 3 were cast
+    standing (7 of 310 at age 1). A miss costs about 4 ticks, so a tick waited on every such warp loses far more than it saves.
+    Another first landing that both eyes hit and that keeps the warp count was there in 1 to 3 of 35 to 39 sim trips: on a
+    flat floor both eyes meet the same block only within about 3 blocks. Built twice (executor, planner) and dropped.
+  - A trip pressed in the tick another feature sent a warp is planned from before that warp, whose landing then reads as a
+    miss of warp 1: 1 of 22 (Autopilot stopping a route, 00:10:42).
+  - A landing's 0.05 of height is not a cause: where it mattered, 105 of 105 took the lower height.
 - **Spring Boots charge is countable from sound alone**: `dungeonalerts.SpringBootsOverlay` (the pitch table) counts
   `note_block.pling` notes while crouched in Spring Boots; AP3's Crystal node reads `chargedHeight()` and asks it to
   count with the HUD off (`setCountForAp3`). Its handler is behind the Skyblock gate (DungeonAlertsPackets.guard).
