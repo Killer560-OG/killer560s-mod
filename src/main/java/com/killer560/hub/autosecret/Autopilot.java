@@ -2011,10 +2011,10 @@ final class Autopilot {
                     AutopilotPlanner.Kind kind = secretKind(layout.clayRotation(r.room()) == null, explored.contains(r.mainTile()));
                     if (kind != null) {
                         digsIn.put(key, RouteTimes.digs(route, route.nodes()));
-                        secretsIn.put(key, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route, r.secrets(), r.unfound()));
+                        int worth = com.killer560.hub.autoroutes.SecretCoverage.worth(r.name(), route, r.secrets(), r.unfound());
+                        secretsIn.put(key, worth);
                         into.add(new AutopilotPlanner.Candidate(kind, key,
-                                AutopilotScore.secretGain(s, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route,
-                                r.secrets(), r.unfound()), party) + AutopilotScore.cryptGain(s, crypts),
+                                AutopilotScore.secretGain(s, worth, party) + AutopilotScore.cryptGain(s, crypts),
                                 kind == AutopilotPlanner.Kind.EXPLORE ? travel : secs, mate, rushIndex)
                                 .withCrypts((int) AutopilotScore.cryptGain(s, crypts)));
                     }

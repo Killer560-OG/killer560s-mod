@@ -350,12 +350,7 @@ public final class SimDoors {
             if (sp != null && hand != null) {
                 sp.getItemInHand(hand).shrink(1);
             }
-            ServerLevel level = server.overworld();
-            SimDoorFall.drop(level, door.blocks());
-            for (BlockPos p : door.blocks()) {
-                level.setBlockAndUpdate(p, Blocks.BARRIER.defaultBlockState());
-            }
-            SimKeyRoom.doorClicked(server, door.blocks());
+            drop(client, server, door);
         });
         // counted down by the server tick listener in register()
         PENDING.put(door, OPEN_DELAY_TICKS);
@@ -369,16 +364,24 @@ public final class SimDoors {
         if (door == null || PENDING.containsKey(door)) return false;
         var server = client.getSingleplayerServer();
         if (server == null) return false;
-        server.execute(() -> {
-            ServerLevel level = server.overworld();
-            SimDoorFall.drop(level, door.blocks());
-            for (BlockPos p : door.blocks()) {
-                level.setBlockAndUpdate(p, Blocks.BARRIER.defaultBlockState());
-            }
-            SimKeyRoom.doorClicked(server, door.blocks());
-        });
+        server.execute(() -> drop(client, server, door));
         PENDING.put(door, OPEN_DELAY_TICKS);
         return true;
+    }
+
+    /** The door falls: barrier blocks until {@link #OPEN_DELAY_TICKS} have passed. Server thread. */
+    private static void drop(Minecraft client, net.minecraft.server.MinecraftServer server, Door door) {
+        ServerLevel level = server.overworld();
+        SimDoorFall.drop(level, door.blocks());
+        for (BlockPos p : door.blocks()) {
+            level.setBlockAndUpdate(p, Blocks.BARRIER.defaultBlockState());
+        }
+        SimKeyRoom.doorClicked(server, door.blocks());
+        tellMap(client, door);
+    }
+
+    private static void tellMap(Minecraft client, Door door) {
+        client.execute(() -> com.killer560.hub.livemap.HeldMap.simDoorOpened(door.blocks().get(0)));
     }
 
     /** Takes the green room's gate down as a run starts: the registered entrance door opens, then every recorded entrance-door block goes. Returns how many blocks were removed. */
@@ -395,6 +398,7 @@ public final class SimDoors {
             // Clear the blocks recorded at carve time (no grid scan; a room can have several gated doorways, and a scan could hit decorative infested brick).
             for (Door door : DOORS) {
                 if (door.type() != DungeonLayout.DOOR_ENTRANCE) continue;
+                tellMap(client, door);
                 SimDoorFall.drop(level, door.blocks());
                 for (BlockPos at : door.blocks()) {
                     if (!level.getBlockState(at).isAir()) {

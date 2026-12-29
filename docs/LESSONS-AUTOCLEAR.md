@@ -1529,3 +1529,9 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 
 - His mob only exists once the altar is boomed. All logged automated flips of King Midas (12-27 stores, 84 entries) had the boom; its "INSTA" entries were our own kills: the flip arrives while the dead mob's name stand still shows health (stars 1, kills 0, alive 1). `InstaClearStore.excludedRoom` keeps it out of the store's answers, the planner and Bad Rooms.
 - The same lag touched other rooms (148 of 1128 logged INSTA lines on his PC had our death line in that second): INSTA now needs a starred stand still up 1.5 s after the flip. Entries already saved cannot be told apart and were left as they are.
+
+## A route that counted nothing once is run again (tworaces-1229)
+
+- `SecretCoverage` learned "0 secrets" from one run and the Autopilot then valued the room at nothing in every later run ("1 candidate(s), none
+  worth score"), so nothing ever measured it again. `worth` keeps it at one secret until three runs counted nothing; the go-back in the
+  same run still goes by `reachable`. The route hash leaves out saved landings, so the coverage cache keys on the route's points too.

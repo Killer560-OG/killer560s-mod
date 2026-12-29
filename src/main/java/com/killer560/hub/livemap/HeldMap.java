@@ -2,9 +2,13 @@ package com.killer560.hub.livemap;
 
 import com.killer560.hub.roomdatabase.RoomEntry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -12,10 +16,11 @@ import java.util.Set;
  * Wither Doors without Show All Doors, the Fairy door inference, and Predictive Rooms' "which tiles are already opened".
  * On Hypixel every answer is {@link DungeonMapScanner}'s reading of the map item; nothing here reads the world.
  *
- * <p><b>The sim</b> sends no map item, so a stand-in follows the real map's rule: the Entrance and every room someone has
- * stood in are opened, a room joined to an opened room by a door is shown unopened, and a door is shown once one of its
- * rooms is opened. A door's color is the sim's door (coal = wither, red terracotta = blood), except the door into an
- * unentered Fairy room, which Hypixel draws black. {@link #emulated()} is false whenever the sim is not active.
+ * <p><b>The sim</b> sends no map item, so a stand-in follows the real map's rules (measured, docs/SIM-MAP.md). Opened: the
+ * Entrance, every room someone has stood in, and the rooms on both sides of a door that has opened (the gate as the run
+ * starts, a wither or blood door), with nobody in them. An unopened room is one tile, the one beside the door to an opened
+ * room. A door is shown once one of its rooms is opened: red for blood, black for a shut wither door and for the door into
+ * an unentered Fairy room. {@link #emulated()} is false whenever the sim is not active.
  */
 public final class HeldMap {
 
@@ -26,17 +31,22 @@ public final class HeldMap {
     private static final int GRID = DungeonLayout.GRID;
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-livemap");
 
-    /** Sim stand-in: rooms (by layout room id) someone has stood in this floor. */
-    private static final Set<Integer> SIM_VISITED = new HashSet<>();
-    /** The snapshot {@link #SIM_VISITED}'s room ids are numbered by. */
+    /** Ticks from a door opening to the map drawing its rooms opened: Hypixel's median (2 to 9 measured), after its chat line. */
+    private static final int DOOR_DRAW_TICKS = 5;
+
+    /** Sim stand-in: the rooms (by layout room id) opened this floor. */
+    private static final Set<Integer> SIM_OPENED = new HashSet<>();
+    /** Sim stand-in: cells of doors that have opened -> the tick the map draws it. */
+    private static final Map<Integer, Integer> SIM_DOORS_OPENED = new HashMap<>();
+    /** The snapshot {@link #SIM_OPENED}'s room ids are numbered by. */
     private static DungeonLayout simNumberedBy;
     private static int simGeneration = Integer.MIN_VALUE;
     private static int simTick = Integer.MIN_VALUE;
-    /** Bumped whenever {@link #SIM_VISITED} changes (the Dungeon Map's draw cache keys on it). */
+    /** Bumped whenever {@link #SIM_OPENED} changes (the Dungeon Map's draw cache keys on it). */
     private static int simVersion = 0;
 
     private static boolean simAdd(int room) {
-        if (SIM_VISITED.add(room)) {
+        if (SIM_OPENED.add(room)) {
             simVersion++;
             return true;
         }
@@ -128,7 +138,7 @@ public final class HeldMap {
             DungeonLayout layout = DungeonLayout.current();
             int[] t = sides(idx);
             int a = layout.roomOfCell(t[0]);
-            return a >= 0 && a == layout.roomOfCell(t[1]) && layout.roomOfCell(idx) == a && simRoomState(t[0]) != STATE_NOT_SHOWN;
+            return a >= 0 && a == layout.roomOfCell(t[1]) && layout.roomOfCell(idx) == a && simOpened(a);
         }
         return DungeonMapScanner.kindAt(idx) == DungeonMapScanner.KIND_SEPARATOR;
     }
@@ -170,16 +180,51 @@ public final class HeldMap {
     }
 
 
+    private static void simNewFloor() {
+        int gen = LiveMapFeature.resetGeneration();
+        if (gen != simGeneration) {
+            LOGGER.info("[HeldMap] sim: new floor generation {} - forgetting {} opened room(s)", gen, SIM_OPENED.size());
+            simGeneration = gen;
+            SIM_OPENED.clear();
+            SIM_DOORS_OPENED.clear();
+            simVersion++;
+        }
+    }
+
+    /** The sim opened the door this block is part of. Client thread. */
+    public static void simDoorOpened(BlockPos block) {
+        simNewFloor();
+        int gx = Math.round((block.getX() - LiveMapFeature.START_X) / (float) LiveMapFeature.HALF_ROOM);
+        int gz = Math.round((block.getZ() - LiveMapFeature.START_Z) / (float) LiveMapFeature.HALF_ROOM);
+        if (gx >= 0 && gz >= 0 && gx < GRID && gz < GRID && isDoorCell(gz * GRID + gx)) {
+            SIM_DOORS_OPENED.putIfAbsent(gz * GRID + gx, LiveMapFeature.tickCount() + DOOR_DRAW_TICKS);
+        }
+    }
+
+    /** Opens the rooms of the doors whose time has come. The door into Fairy has no lock on Hypixel: only standing in Fairy opens it. */
+    private static void simDrawDoors(DungeonLayout layout, int tick) {
+        for (Iterator<Map.Entry<Integer, Integer>> it = SIM_DOORS_OPENED.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Integer, Integer> door = it.next();
+            if (tick < door.getValue()) {
+                continue;
+            }
+            it.remove();
+            int[] s = sides(door.getKey());
+            int a = layout.roomOfCell(s[0]);
+            int b = layout.roomOfCell(s[1]);
+            if (a < 0 || b < 0 || isFairy(layout, a) && !SIM_OPENED.contains(a) || isFairy(layout, b) && !SIM_OPENED.contains(b)) {
+                continue;
+            }
+            if (simAdd(a) | simAdd(b)) {
+                LOGGER.info("[HeldMap] sim: {} and {} opened by the door between them", layout.name(a), layout.name(b));
+            }
+        }
+    }
+
     /** Rooms someone stands in become opened; ticked from whoever asks first each client tick. */
     private static void simRefresh() {
         int tick = LiveMapFeature.tickCount();
-        int gen = LiveMapFeature.resetGeneration();
-        if (gen != simGeneration) {
-            LOGGER.info("[HeldMap] sim: new floor generation {} - forgetting {} opened room(s)", gen, SIM_VISITED.size());
-            simGeneration = gen;
-            SIM_VISITED.clear();
-            simVersion++;
-        }
+        simNewFloor();
         if (simFrozen || tick == simTick) {
             return;
         }
@@ -188,7 +233,7 @@ public final class HeldMap {
         DungeonLayout layout = DungeonLayout.current();
         if (!layout.numbersLike(simNumberedBy)) {
             // A new snapshot numbers its rooms afresh: map the opened rooms over by their cells.
-            layout.sameRooms(simNumberedBy, SIM_VISITED);
+            layout.sameRooms(simNumberedBy, SIM_OPENED);
             simVersion++;
         }
         simNumberedBy = layout;
@@ -213,12 +258,13 @@ public final class HeldMap {
                         Math.round(m.z()));
             }
         }
+        simDrawDoors(layout, tick);
     }
 
     /** Inside the room's walls, not just in its doorway: a step into the gap does not open the room on Hypixel. */
     private static boolean insideRoom(DungeonLayout layout, int room, double x, double z) {
         for (int t : layout.tiles(room)) {
-            net.minecraft.core.BlockPos c = DungeonLayout.cellCenter(t);
+            BlockPos c = DungeonLayout.cellCenter(t);
             if (Math.abs(Math.floor(x) - c.getX()) <= 14 && Math.abs(Math.floor(z) - c.getZ()) <= 14) {
                 return true;
             }
@@ -226,9 +272,9 @@ public final class HeldMap {
         return false;
     }
 
-    private static boolean simVisited(int room) {
+    private static boolean simOpened(int room) {
         simRefresh();
-        return room >= 0 && SIM_VISITED.contains(room);
+        return room >= 0 && SIM_OPENED.contains(room);
     }
 
     static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -239,24 +285,20 @@ public final class HeldMap {
         if (r < 0) {
             return STATE_NOT_SHOWN;
         }
-        if (simVisited(r)) {
+        if (simOpened(r)) {
             return STATE_OPENED;
         }
-        // Shown unopened when a door joins it to an opened room.
-        for (int t : layout.tiles(r)) {
-            int gx = t % GRID;
-            int gz = t / GRID;
-            for (int[] d : DIRS) {
-                int nx = gx + 2 * d[0];
-                int nz = gz + 2 * d[1];
-                if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) {
-                    continue;
-                }
-                int door = (gz + d[1]) * GRID + gx + d[0];
-                int other = layout.roomOfCell(nz * GRID + nx);
-                if (other >= 0 && other != r && layout.isDoor(door) && simVisited(other)) {
-                    return STATE_UNOPENED;
-                }
+        int gx = tile % GRID;
+        int gz = tile / GRID;
+        for (int[] d : DIRS) {
+            int nx = gx + 2 * d[0];
+            int nz = gz + 2 * d[1];
+            if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) {
+                continue;
+            }
+            int other = layout.roomOfCell(nz * GRID + nx);
+            if (other >= 0 && other != r && layout.isDoor((gz + d[1]) * GRID + gx + d[0]) && simOpened(other)) {
+                return STATE_UNOPENED;
             }
         }
         return STATE_NOT_SHOWN;
@@ -270,23 +312,19 @@ public final class HeldMap {
         int[] s = sides(idx);
         int a = layout.roomOfCell(s[0]);
         int b = layout.roomOfCell(s[1]);
-        boolean aOpen = simVisited(a);
-        boolean bOpen = simVisited(b);
+        boolean aOpen = simOpened(a);
+        boolean bOpen = simOpened(b);
         if (!aOpen && !bOpen) {
             return DungeonLayout.DOOR_NONE;
         }
         int type = layout.doorType(idx);
-        if (type == DungeonLayout.DOOR_WITHER) {
-            // An opened wither door turns the color of its rooms on the map.
-            return layout.isLocked(idx) ? DungeonLayout.DOOR_WITHER : DungeonLayout.DOOR_NORMAL;
+        if (type == DungeonLayout.DOOR_BLOOD) {
+            return type;
         }
-        if (type == DungeonLayout.DOOR_NORMAL && com.killer560.hub.dungeon.SimHooks.witherDoorTheoretical(idx)) {
-            int fairy = isFairy(layout, a) ? a : isFairy(layout, b) ? b : -1;
-            if (fairy >= 0 && !simVisited(fairy)) {
-                return DungeonLayout.DOOR_WITHER;
-            }
-        }
-        return type;
+        // An opened door is the color of its rooms on the map, and the Entrance's gate has no color of its own.
+        boolean black = type == DungeonLayout.DOOR_WITHER
+                || com.killer560.hub.dungeon.SimHooks.witherDoorTheoretical(idx) && isFairy(layout, aOpen ? b : a);
+        return black && !(aOpen && bOpen) ? DungeonLayout.DOOR_WITHER : DungeonLayout.DOOR_NORMAL;
     }
 
     private static boolean isFairy(DungeonLayout layout, int room) {
@@ -304,14 +342,15 @@ public final class HeldMap {
         simFrozen = frozen;
     }
 
-    /** Test hook: forget who has stood where in the sim (a new run without rebuilding the floor). */
+    /** Test hook: forget every opened room and door of the sim (a new run without rebuilding the floor). */
     public static void resetSimVisits() {
-        SIM_VISITED.clear();
+        SIM_OPENED.clear();
+        SIM_DOORS_OPENED.clear();
         simVersion++;
         simTick = Integer.MIN_VALUE;
     }
 
-    /** Test hook: the sim stand-in counts layout room {@code room} as stood in (opened). */
+    /** Test hook: the sim stand-in counts layout room {@code room} as opened. */
     public static void simVisit(int room) {
         simRefresh();
         simAdd(room);
@@ -320,6 +359,6 @@ public final class HeldMap {
     /** Test hook: the sim stand-in's opened rooms, by layout room id. */
     public static int[] simVisitedRooms() {
         simRefresh();
-        return SIM_VISITED.stream().mapToInt(Integer::intValue).sorted().toArray();
+        return SIM_OPENED.stream().mapToInt(Integer::intValue).sorted().toArray();
     }
 }

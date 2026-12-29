@@ -35,6 +35,24 @@ Part of the sim docs: [SIM.md](SIM.md).
   emptiest tile otherwise, with a warning) and its connectors. Market is the one L with no empty quarter (its emptiest,
   tile 0,1, still holds 18,311 blocks); whether that is its real missing quarter is not verified.
 
+## What the held map shows, and the sim's stand-in (`HeldMap`)
+
+Measured on 921 runs of 195 logger sessions (2026-11-16 to 12-22) from the scanner's "map cells changed" lines, his
+position and the chat; `HeldMap` answers the same in the sim, where there is no map item.
+
+- **A room opens when the door to it opens, not only when someone stands in it.** The Entrance has one door, the gate (835 of
+  835 runs), and the room behind it reads opened 5 to 13 ticks after Mort hands over the map, before anyone stood in it in 831
+  of 834: on the first reading in 367 runs, one redraw later in the rest. The room behind a wither door opens 2 to 9 ticks
+  (median 5) after "<name> opened a WITHER door!" (2672 of 2685), Blood 3 to 8 ticks after "The BLOOD DOOR has been
+  opened!". So a rule built on "the next room is still unopened" does nothing on Hypixel behind any of those doors.
+- The door into Fairy is black and has no lock: Fairy opens when someone stands in it.
+- **An unopened room is one gray tile, the one beside the door, whatever its size** (4815 of 4963; the others had two doors to
+  opened rooms). Its other tiles and the bars that join them come when it opens.
+- A door to an unopened room is gray (85) and takes the color of the room behind it once that opens. The gate does the same: it is
+  never the Entrance's green. A shut wither door is black (119), a blood door red (18) for good.
+- Hypixel looks where each player stands every 10 ticks and redraws the map every 10 ticks, so a room he walks into opens 0 to
+  20 ticks later, and a first pass shorter than 10 ticks often leaves it unopened (357 of 499). The stand-in opens it at once.
+
 ## Unreproduced: "this room is not part of supertall it is its on 1x1"
 
 His 2026-09-30 screenshot showed a 1x1 drawn as part of the neighboring 2x2 Supertall. Measured, it did not happen:

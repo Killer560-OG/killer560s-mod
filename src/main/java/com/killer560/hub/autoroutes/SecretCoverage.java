@@ -27,7 +27,9 @@ public final class SecretCoverage {
     private static final double EYE = 1.62;
 
     private static final CostSamples LEARNED = new CostSamples(RecordCatalog.COVERED_SECRETS, 5, 160);
-    /** room -> {route hash, covered}; at most one per room name. */
+    /** Runs in a row that counted nothing before a route is taken to give nothing. */
+    private static final int ZERO_RUNS = 3;
+    /** room -> {route key, covered, total}; at most one per room name. */
     private static final Map<String, Object[]> CACHE = new HashMap<>();
 
     private SecretCoverage() {
@@ -45,11 +47,25 @@ public final class SecretCoverage {
         return Math.max(0, Math.min(covered, unfound - (int) Math.min(never, total - covered)));
     }
 
+    /**
+     * {@link #reachable} of a room whose route has yet to run. A route whose runs counted nothing is still worth one secret
+     * until {@link #ZERO_RUNS} did: worth nothing it would never run again, so one bad run would decide for good.
+     */
+    public static int worth(String room, Route route, int total, int unfound) {
+        int n = reachable(room, route, total, unfound);
+        if (n > 0 || unfound <= 0 || covered(room, route, total) > 0) {
+            return n;
+        }
+        double[] m = LEARNED.median(room);
+        return m == null || m[1] < ZERO_RUNS || m[2] > 0 ? 1 : 0;
+    }
+
     /** How many of the room's {@code total} secrets the route covers. */
     public static int covered(String room, Route route, int total) {
         String hash = RouteTimes.hash(route);
+        String key = hash + java.util.Arrays.deepHashCode(points(route)); // the hash leaves out the saved landings
         Object[] c = CACHE.get(room);
-        if (c != null && hash.equals(c[0]) && (int) c[2] == total) {
+        if (c != null && key.equals(c[0]) && (int) c[2] == total) {
             return (int) c[1];
         }
         int n = fromData(room, route, total);
@@ -57,7 +73,7 @@ public final class SecretCoverage {
             double[] m = hash.equals(LEARNED.tag(room)) ? LEARNED.median(room) : null;
             n = m == null ? total : (int) Math.max(0, Math.min(total, Math.round(m[0])));
         }
-        CACHE.put(room, new Object[]{hash, n, total});
+        CACHE.put(room, new Object[]{key, n, total});
         return n;
     }
 

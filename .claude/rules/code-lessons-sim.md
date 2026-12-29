@@ -21,6 +21,10 @@ paths:
   A generated floor arms the 3 s countdown by itself (`SimRun.autoStart`), so a test that waits a fixed 40 ticks after the build
   races GO under load: 1018-predict-hypixel's walk ran pre-GO, nothing counted as opened, and the predictor recorded the late
   glance's room (premise "167 in Mines") about one run in three under load (mapfail-1104; it now waits for GO and `emulated()`).
+- The held map opens a room when the DOOR to it opens (the gate at the run start, a wither or blood door), not only when someone
+  stands in it, and draws an unopened room as one tile whatever its size; `HeldMap` answers the same in the sim
+  (sim-map-next-room-opened-1222, docs/SIM-MAP.md "What the held map shows"). It used to open rooms by standing alone, so a
+  rule built on "the next room is unopened" passed in the sim and did nothing on Hypixel.
 - A sim change to the world's SHAPE can silently blind a scanner: the 2026-10-12 seam fill walled the door's middle seam
   column up to the roofs, so every door scanner on the usual rule (top block 73/74/81/82) found no doors in the sim, and the 538/678
   failures were later blamed on 26.3 (doors263-1101: they had failed on 26.1.2 since 2026-10-15). Before blaming a port,

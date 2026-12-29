@@ -26,7 +26,9 @@
      "Etherwarp trips and Auto Secret now wait for your open menu to close instead of giving up",
      "A running route no longer swaps the Architect's First Draft out of your hand while Auto Restart is about to use it",
      "Blood Rush Helper now boxes the miniboss's spawn spot in the big miniboss rooms (Mossy, Market, Melon, Hallway and 15 more) and the starred spots in the yellow rooms. Auto Clear knows those spots from afar, the dungeon sim puts the room's one miniboss there instead of several mobs, and the Dungeon Map's Mini Boss marker now has Melon.",
-     "Party Finder: a chat line says who just joined your party (Joiner Stats), you can keep your own Player Blacklist with warnings and kicks, and Auto Kick can require levels, secrets, runs and items (all off by default)"
+     "Party Finder: a chat line says who just joined your party (Joiner Stats), you can keep your own Player Blacklist with warnings and kicks, and Auto Kick can require levels, secrets, runs and items (all off by default)",
+     "Dungeon sim: the map in hand opens the room behind the green room's gate as the run starts and the room behind a wither or blood door as that door opens, as Hypixel's map does, and draws a room not opened yet as one tile.",
+     "Dungeons Autopilot: a room whose route once counted none of its secrets is no longer left out of every later run"
     ]
    }
   ]

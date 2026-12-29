@@ -221,7 +221,7 @@ hurts and kills them like the host's (vanilla `hurtServer`), so kills, room clea
 The dungeon map: a guest's client is not in the sim, so its map features read a Hypixel map item in hotbar slot 9.
 `SimCoopMap` paints one from the host's stand-in (`HeldMap`, `SimRoomState`) in Hypixel's format (16 px rooms, 20 px
 pitch, corner 5,5; room colors 30/18/66/74/82/62/63, unopened 85 with a 119 center, checks 34/30, failed 18, doors
-119/18/30/63/85 as 4x4 in the gap, separators fill it) and sends it to the guests only: map id 1234560, a
+119/18/63/85 as 4x4 in the gap, separators fill it) and sends it to the guests only: map id 1234560, a
 `filled_map` put in slot 9 if that slot is empty (never over his own item), one `ClientboundMapItemDataPacket` when the
 picture changed or a guest has not had it. Painted every 10 client ticks while guests are present and the run has
 started (Hypixel hands the map over at the start). Its calibration assumes the F5-F7 corner; E-F4 floors read 6x6

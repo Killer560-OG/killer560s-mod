@@ -132,7 +132,6 @@ public final class SimCoopMap {
                     int color = switch (type) {
                         case DungeonLayout.DOOR_WITHER -> 119;
                         case DungeonLayout.DOOR_BLOOD -> 18;
-                        case DungeonLayout.DOOR_ENTRANCE -> 30;
                         default -> HeldMap.roomOpened(sides[0]) && HeldMap.roomOpened(sides[1]) ? 63 : 85;
                     };
                     if (roomX) fill(c, px + 6, pz, 4, 4, color); else fill(c, px, pz + 6, 4, 4, color);
