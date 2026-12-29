@@ -1,5 +1,6 @@
 package com.killer560.hub.auction;
 
+import com.killer560.hub.util.FeedLoop;
 import com.killer560.hub.util.ModNet;
 import java.io.InputStreamReader;
 import com.killer560.hub.util.ModPaths;
@@ -13,8 +14,8 @@ import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
 import com.killer560.hub.itembrowser.SkyblockItemStackFactory;
 import com.killer560.hub.profileviewer.item.LegacyItems;
+import com.killer560.hub.rngmeter.HypixelMarketPrices;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
@@ -37,9 +38,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.ObjLongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -47,8 +47,8 @@ import java.util.zip.GZIPOutputStream;
 
 /**
  * Hypixel Auction House scanner: pages {@code /skyblock/auctions} sequentially on one background thread (never
- * render/tick), {@link #PAGE_DELAY_MS} apart, every {@link #AUTO_RESCAN_MINUTES} minutes; BIN and bid auctions are
- * kept. Icons: a live scan decodes {@code item_bytes}; a cache-only listing, and a live one while
+ * render/tick), {@link #PAGE_DELAY_MS} apart, every {@link #AUTO_RESCAN_MS} while something uses it ({@link #FEED}: a
+ * scan is almost 60 MB and 35 s); BIN and bid auctions are kept. Icons: a live scan decodes {@code item_bytes}; a cache-only listing, and a live one while
  * {@link DetectedMods#isPackDisablerActive()} (its {@code item_model} needs Hypixel's pack), use the catalog icon.
  */
 public final class AuctionHouseApi {
@@ -58,15 +58,18 @@ public final class AuctionHouseApi {
     /** The documented v2 path (keyless). */
     private static final String AUCTIONS_URL = "https://api.hypixel.net/v2/skyblock/auctions";
     private static final Path CACHE_PATH = ModPaths.config("killer560smod-auction-cache.json");
-    private static final long AUTO_RESCAN_MINUTES = 5;
+    private static final long AUTO_RESCAN_MS = 5 * 60_000L;
     /** Pause between page fetches during a scan. */
     private static final long PAGE_DELAY_MS = 250;
     /** Hard safety cap so a Hypixel response reporting a bogus totalPages can't scan forever. */
     private static final int MAX_PAGES = 400;
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
-    private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(daemon("killer560smod-auction-schedule"));
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(daemon("killer560smod-auction-scan"));
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "killer560smod-auction-scan");
+        t.setDaemon(true);
+        return t;
+    });
 
     /** Known Ultimate enchant display names, longest first so "Ultimate Wise" is not cut short by a shorter prefix. */
     private static final List<String> ULTIMATE_ENCHANT_NAMES = List.of(
@@ -86,28 +89,34 @@ public final class AuctionHouseApi {
     private static volatile String lastScanError = null;
     private static final AtomicBoolean scanning = new AtomicBoolean(false);
     private static volatile boolean triedDiskCache = false;
-    private static volatile boolean autoScanStarted = false;
     /** Page 0's {@code lastUpdated} of the last complete scan: an unchanged one means Hypixel has not refreshed its
      *  snapshot yet, so the other pages are not fetched again. */
     private static volatile long lastSnapshotUpdated = 0;
+    /** When {@link #listings} was last the whole house as Hypixel sent it; 0: a part of it, an old cache, or nothing. */
+    private static volatile long wholeScanMs = 0;
     /** Every listing of the last scan by uuid: an auction's item never changes, so a rescan decodes only new ones. */
     private static volatile java.util.Map<UUID, AuctionListing> byUuid = java.util.Map.of();
+    /** The full scan's loop: a feature that reads the listings while it is on registers here. */
+    public static final FeedLoop FEED = new FeedLoop("Auction House scan", () -> AUTO_RESCAN_MS, () -> lastScanFinishedMs,
+            AuctionHouseApi::autoScan);
+
+    static {
+        FEED.whenIdle(AuctionHouseApi::release);
+        HypixelMarketPrices.houseScan = AuctionHouseApi::eachRecentBin;
+    }
 
     private AuctionHouseApi() {
     }
 
-    private static java.util.concurrent.ThreadFactory daemon(String name) {
-        return r -> {
-            Thread t = new Thread(r, name);
-            t.setDaemon(true);
-            return t;
-        };
+    /** Current cached listings for a menu that shows them (keeps the scan going, {@link FeedLoop#used}); never blocks,
+     *  empty until the first scan lands on a fresh install. */
+    public static List<AuctionListing> getListings() {
+        FEED.used();
+        return listings;
     }
 
-    /** Current cached listings; never blocks, empty until the first scan lands on a fresh install. Starts the
-     *  auto-scan on first use. */
-    public static List<AuctionListing> getListings() {
-        ensureAutoScanStarted();
+    /** {@link #getListings} for a feature that keeps the scan going by its own switch on {@link #FEED}. */
+    public static List<AuctionListing> peekListings() {
         return listings;
     }
 
@@ -131,29 +140,35 @@ public final class AuctionHouseApi {
         return Math.min(100, (int) (100L * lastScanPagesDone / lastScanTotalPages));
     }
 
+    /** A menu that shows the listings opened: see {@link FeedLoop#used}. */
     public static void ensureAutoScanStarted() {
-        if (autoScanStarted || !com.killer560.hub.util.JoinDefer.settled()) {
-            return;
-        }
-        autoScanStarted = true;
+        FEED.used();
+    }
+
+    private static void autoScan() {
         if (!triedDiskCache) {
             triedDiskCache = true;
             WORKER.execute(AuctionHouseApi::loadFromDisk);
         }
-        runAutoScanCycle();
+        refreshAsync();
     }
 
-    private static void runAutoScanCycle() {
-        // No world or Skyblock gate shut: nothing can use the listings, so skip this cycle instead of paging for nobody.
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || !com.killer560.hub.util.SkyblockGate.allows()
-                || !com.killer560.hub.util.JoinDefer.settled()) {
-            // Look again soon, not in a full period, so the first scan follows him into Skyblock.
-            SCHEDULER.schedule(AuctionHouseApi::runAutoScanCycle, 30, TimeUnit.SECONDS);
-            return;
+    /** Forgets a scan nothing uses any more (tens of thousands of decoded items, and prices the flipper must not buy by):
+     *  the next user starts like a new session does, from the disk cache and a full scan. */
+    private static void release() {
+        if (!scanning.compareAndSet(false, true)) {
+            return; // a manual scan is about to replace it
         }
-        refreshAsync().whenComplete((v, e) ->
-                SCHEDULER.schedule(AuctionHouseApi::runAutoScanCycle, AUTO_RESCAN_MINUTES, TimeUnit.MINUTES));
+        try {
+            listings = List.of();
+            byUuid = java.util.Map.of();
+            lastSnapshotUpdated = 0;
+            wholeScanMs = 0;
+            triedDiskCache = false;
+            com.killer560.hub.auction.ah.AhMarket.clear();
+        } finally {
+            scanning.set(false);
+        }
     }
 
     /** Manual refresh and the auto-scan both go through here; {@link #scanning} stops two scans at once. */
@@ -220,8 +235,23 @@ public final class AuctionHouseApi {
         }
         publish(collected);
         lastSnapshotUpdated = missed > 0 ? 0 : updated;
+        wholeScanMs = missed > 0 ? 0 : System.currentTimeMillis();
         saveToDisk(listings);
         LOGGER.info("[AuctionHouse] Scan finished: {} listings (BIN + auction) across {} pages.", collected.size(), totalPages);
+    }
+
+    /** See {@link HypixelMarketPrices#houseScan}. A scan serves until the next one has had the time to end. */
+    private static boolean eachRecentBin(ObjLongConsumer<ItemStack> bin) {
+        List<AuctionListing> scan = listings;
+        if (scan.isEmpty() || System.currentTimeMillis() - wholeScanMs > AUTO_RESCAN_MS * 3 / 2) {
+            return false;
+        }
+        for (AuctionListing l : scan) {
+            if (l.bin()) {
+                bin.accept(l.icon(), l.startingBid());
+            }
+        }
+        return true;
     }
 
     /** Installs a finished scan and hands it to the market index (lowest BIN per item, hourly history). */

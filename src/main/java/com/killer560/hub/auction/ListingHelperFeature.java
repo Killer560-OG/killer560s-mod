@@ -3,6 +3,7 @@ package com.killer560.hub.auction;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.ahflip.AhItemKey;
 import com.killer560.hub.ahflip.AhMarketIndex;
+import com.killer560.hub.auction.ah.AhPages;
 import com.killer560.hub.profileviewer.item.LegacyItems;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -58,6 +59,9 @@ public final class ListingHelperFeature {
             return;
         }
         copyButtonRect = null;
+        if (active() && AhPages.titleCandidate(plainTitle(screen))) {
+            AuctionHouseApi.FEED.used(); // a scan takes half a minute: begin at the first Auction House menu
+        }
         com.killer560.hub.gui.BelowTooltip.register(screen, (s, graphics, mouseX, mouseY, partialTick) -> {
             try {
                 render(containerScreen, graphics, mouseX, mouseY);
@@ -76,6 +80,11 @@ public final class ListingHelperFeature {
             }
             return true;
         });
+    }
+
+    private static String plainTitle(Screen screen) {
+        String s = ChatFormatting.stripFormatting(screen.getTitle().getString());
+        return s == null ? "" : s.trim();
     }
 
     private static void copyLowestMinusOne(AbstractContainerScreen<?> screen) {
@@ -143,8 +152,7 @@ public final class ListingHelperFeature {
         if (!active() || McCompat.screen(Minecraft.getInstance()) != screen) {
             return;
         }
-        String title = ChatFormatting.stripFormatting(screen.getTitle().getString()).trim();
-        if (!SCREEN_TITLE.equalsIgnoreCase(title)) {
+        if (!SCREEN_TITLE.equalsIgnoreCase(plainTitle(screen))) {
             return;
         }
         ItemStack listed = findListedItem(screen);
@@ -157,7 +165,9 @@ public final class ListingHelperFeature {
         List<String> lines = new ArrayList<>();
         lines.add("Listing Helper");
         if (best == null) {
-            lines.add("No listing of this exact item scanned yet.");
+            int done = AuctionHouseApi.getScanProgressPercent();
+            lines.add(AhMarketIndex.size() > 0 || done < 0 ? "No listing of this exact item scanned yet."
+                    : "Reading the Auction House: " + done + "%");
         } else {
             lines.add("Lowest BIN: " + com.killer560.hub.croesus.DungeonChestValuer.formatCoins(best) + " coins");
             lines.add("(same item, stars, recomb and pet level)");

@@ -134,7 +134,6 @@ public final class AhPriceButtons {
         }
         // Keep the price lists fetching even with the Price Tooltip off, and the AH scan indexed.
         PriceData.touchFromOtherFeature();
-        AuctionHouseApi.ensureAutoScanStarted();
         AhMarketIndex.refreshIfStale();
         List<Quote> out = compute(stack);
         quotedFor = stack.copy();

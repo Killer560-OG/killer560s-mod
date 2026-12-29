@@ -119,8 +119,8 @@ public final class BazaarFlipScanner {
 
     /**
      * One fetch-and-cost pass. The HTTP request runs off the client thread; the costing runs on whatever thread the
-     * future completes on. Not hooked to {@link BazaarApi#ensureAutoStarted()}'s timer: {@link BazaarFlipFeature}
-     * calls it only while running.
+     * future completes on. Not hooked to {@link BazaarApi#FEED}'s timer: {@link BazaarFlipFeature} calls it
+     * only while running.
      *
      * @param purse           coins available to spend, so the result is the best flip he can afford
      * @param npcCoinsLeft    coins the NPCs will still pay today ({@link BazaarFlipNpcLimit#remaining()}): no candidate

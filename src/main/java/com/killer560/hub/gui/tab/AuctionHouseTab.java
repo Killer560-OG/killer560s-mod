@@ -69,7 +69,10 @@ public class AuctionHouseTab extends BaseTab implements KeyCaptureTab {
                 null, contentX, y, colW, 18));
 
         widgets.add(SettingsButtonWidget.builder(Component.literal(AuctionHouseApi.isScanning() ? "Refreshing..." : "Refresh Now"),
-                        btn -> AuctionHouseApi.refreshAsync())
+                        btn -> {
+                            AuctionHouseApi.ensureAutoScanStarted();
+                            AuctionHouseApi.refreshAsync();
+                        })
                 .bounds(colBX, y, colW, 18).build());
         y += 26;
 

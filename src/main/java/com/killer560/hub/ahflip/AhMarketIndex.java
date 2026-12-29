@@ -36,7 +36,7 @@ public final class AhMarketIndex {
 
     /** Starts a rebuild when the scan changed since the last one. Cheap; call it every tick. */
     public static void refreshIfStale() {
-        List<AuctionListing> now = AuctionHouseApi.getListings();
+        List<AuctionListing> now = AuctionHouseApi.peekListings();
         if (now == builtFrom || now.isEmpty() || !com.killer560.hub.util.JoinDefer.settled() || !building.compareAndSet(false, true)) {
             return;
         }
@@ -49,6 +49,12 @@ public final class AhMarketIndex {
                 building.set(false);
             }
         });
+    }
+
+    /** The scan this was built from was dropped as too old: nothing has a price until the next one. */
+    static void clear() {
+        markets = Map.of();
+        builtFrom = null;
     }
 
     /** Indexes {@code listings} now, on the calling thread (the testkit's way in). */
@@ -112,7 +118,7 @@ public final class AhMarketIndex {
             return m.lowest();
         }
         if (key != null && !key.isEmpty() && !AhItemKey.isPet(key) && key.indexOf('*') < 0 && key.indexOf('+') < 0) {
-            return com.killer560.hub.auction.ah.AhMarket.lowestBin(key);
+            return com.killer560.hub.auction.ah.AhMarket.liveLowestBin(key);
         }
         return -1;
     }

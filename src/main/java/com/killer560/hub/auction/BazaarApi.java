@@ -1,5 +1,6 @@
 package com.killer560.hub.auction;
 
+import com.killer560.hub.util.FeedLoop;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,26 +20,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Hypixel Bazaar scanner: one GET to {@code /v2/skyblock/bazaar} returns every product, off the render/tick thread, on
- *  the auto-refresh schedule. Names, categories and rarity from {@link BazaarCatalog} (then {@link
+/** Hypixel Bazaar scanner: one GET to {@code /v2/skyblock/bazaar} returns every product, off the render/tick thread, every
+ *  {@link #AUTO_RESCAN_MS} while something uses it ({@link #FEED}). Names, categories and rarity from {@link BazaarCatalog} (then {@link
  *  SkyblockItemRepository}); icons from {@link BazaarIcons}. */
 public final class BazaarApi {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bazaar");
     private static final String BAZAAR_URL = ModNet.url("hypixel", "https://api.hypixel.net/v2/skyblock/bazaar");
-    private static final long AUTO_RESCAN_MINUTES = 5;
-
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
-    private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "killer560smod-bazaar-schedule");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final long AUTO_RESCAN_MS = 5 * 60_000L;
 
     private static volatile List<BazaarProduct> products = List.of();
     private static volatile long lastFetchedMs = 0;
@@ -46,18 +38,27 @@ public final class BazaarApi {
     private static volatile long productsUpdatedMs = 0;
     private static volatile String lastError = null;
     private static final AtomicBoolean refreshing = new AtomicBoolean(false);
-    private static volatile boolean autoStarted = false;
+    /** The five-minute loop: a feature that reads the products while it is on registers here. */
+    public static final FeedLoop FEED = new FeedLoop("Bazaar", () -> AUTO_RESCAN_MS, () -> lastFetchedMs, BazaarApi::refreshAsync);
+
+    static {
+        FEED.whenIdle(() -> { // the Bazaar Advisor must not size a buy by hours old prices
+            products = List.of();
+            productsUpdatedMs = 0;
+        });
+    }
 
     private BazaarApi() {
     }
 
+    /** The products for something that shows them now (keeps the loop going, {@link FeedLoop#used}). */
     public static List<BazaarProduct> getProducts() {
-        ensureAutoStarted();
+        FEED.used();
         return products;
     }
 
-    /** The last fetched products WITHOUT starting the five-minute background loop: for the Bazaar Flipper's autopilot,
-     *  which refreshes on its own schedule ({@link #refreshAsync()}) only while it runs. */
+    /** The last fetched products WITHOUT keeping the five-minute loop going: for the Bazaar Flipper's autopilot, which
+     *  refreshes on its own schedule ({@link #refreshAsync()}) only while it runs. */
     public static List<BazaarProduct> peekProducts() {
         return products;
     }
@@ -82,18 +83,6 @@ public final class BazaarApi {
 
     public static String getLastError() {
         return lastError;
-    }
-
-    public static void ensureAutoStarted() {
-        if (autoStarted) {
-            return;
-        }
-        autoStarted = true;
-        runCycle();
-    }
-
-    private static void runCycle() {
-        refreshAsync().whenComplete((v, e) -> SCHEDULER.schedule(BazaarApi::runCycle, AUTO_RESCAN_MINUTES, TimeUnit.MINUTES));
     }
 
     public static CompletableFuture<Void> refreshAsync() {

@@ -110,6 +110,9 @@ public final class Networth {
                                List<ItemStack> museumItems) {
         Map<String, Double> bins = lbin == null ? Map.of() : lbin;
         PriceData.touchFromOtherFeature();
+        if (PriceData.pricing() == PriceData.Pricing.ITEM_VALUE) {
+            com.killer560.hub.rngmeter.HypixelMarketPrices.FEED.used(); // price() reads it; stale() runs this again once it lands
+        }
         boolean ready = PriceData.lowestBinCount() > 0;
         List<Acc> cats = new ArrayList<>();
         Acc currency = new Acc("Purse / Bank");

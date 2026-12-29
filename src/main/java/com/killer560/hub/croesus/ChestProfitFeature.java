@@ -137,6 +137,10 @@ public final class ChestProfitFeature {
 
     public static void register() {
         CroesusProfitLog.load();
+        com.killer560.hub.rngmeter.HypixelMarketPrices.FEED.neededBy("Croesus", () -> {
+            CroesusConfig cfg = CroesusConfig.getInstance();
+            return active() || cfg.isRerollProtection() || cfg.isRerollAdvice();
+        });
         panelElement = com.killer560.hub.hud.ContainerOverlayElement.register(PANEL_ELEMENT_ID, "Croesus Chest Profit",
                 120, panelHeight(lastLines), 10, 30, // no font yet at registration: a width guess until drawn
                 () -> CroesusConfig.getInstance().isChestProfitEnabled(),

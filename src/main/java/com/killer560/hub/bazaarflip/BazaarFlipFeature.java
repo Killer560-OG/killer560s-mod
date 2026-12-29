@@ -42,8 +42,8 @@ import com.killer560.hub.compat.McCompat;
  * {@code BuildVariant.CHEAT_FEATURES_ENABLED}, so the whole thing folds out of the legit jar).
  *
  * <h2>Scanning only while running</h2>
- * One scan on start, then one every {@link #RESCAN_INTERVAL_MS} while running only; this path never calls
- * {@code BazaarApi.ensureAutoStarted()}'s always-on loop.
+ * One scan on start, then one every {@link #RESCAN_INTERVAL_MS} while running only; this path never uses
+ * {@code BazaarApi.FEED}'s loop.
  *
  * <h2>Starting and stopping</h2>
  * The configured bind starts it. Escape, the mod-wide Emergency Cancel Key or a fresh press of the bind stop it.

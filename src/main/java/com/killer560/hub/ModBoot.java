@@ -146,9 +146,6 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("spotify");
         Modules.loadHere("rngmeter");
         Modules.loadHere("luck");
-        if (Modules.installed("lib-items")) {
-            part("market prices", () -> com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.startAutoRefresh());
-        }
         part("outgoing chat", () -> com.killer560.hub.util.OutgoingChat.register());
         Modules.loadHere("gifplayer");
         Modules.loadHere("dvd");

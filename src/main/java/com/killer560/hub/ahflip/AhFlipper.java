@@ -81,14 +81,21 @@ public final class AhFlipper {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("AhFlipper.tick", AhFlipper::tick));
+        AuctionHouseApi.FEED.neededBy("AH Advisor, Flipper, Auto Relist or Price Buttons", AhFlipper::readsMarket);
+        AuctionHouseApi.FEED.whenIdle(AhMarketIndex::clear);
         AhFlipMacro.register();
         AhPriceCopier.register();
         AhPriceButtons.register();
     }
 
+    /** Whether a feature that prices items by the full Auction House scan is on. */
+    private static boolean readsMarket() {
+        AhFlipConfig cfg = AhFlipConfig.getInstance();
+        return cfg.isPriceButtonsEnabled() || cfg.isAdvisorEnabled() || cfg.isFlipperEnabled() || cfg.isRelistActive();
+    }
+
     private static void tick(Minecraft client) {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
-        boolean copier = cfg.isPriceButtonsEnabled();
         boolean scan = cfg.isAdvisorEnabled() || cfg.isFlipperEnabled();
         if (!scan) {
             capTicks = 0; // read anew the tick the scan is back
@@ -97,15 +104,13 @@ public final class AhFlipper {
                 lastModified = null;
             }
         }
-        if (!copier && !scan && !cfg.isRelistActive()) {
+        if (!readsMarket()) {
             FOUND.clear();
             return;
         }
         if (client.player == null) {
             return;
         }
-        // All of them read the full scan: make sure it runs even with the Auction House browser off.
-        AuctionHouseApi.ensureAutoScanStarted();
         AhMarketIndex.refreshIfStale();
         if (!scan) {
             FOUND.clear();

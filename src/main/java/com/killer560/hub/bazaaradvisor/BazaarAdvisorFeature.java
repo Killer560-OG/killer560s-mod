@@ -34,6 +34,7 @@ public final class BazaarAdvisorFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("BazaarAdvisorFeature.tick", BazaarAdvisorFeature::tick));
+        BazaarApi.FEED.neededBy("Bazaar Advisor", () -> BazaarAdvisorConfig.getInstance().isEnabled());
     }
 
     private static void tick(Minecraft client) {

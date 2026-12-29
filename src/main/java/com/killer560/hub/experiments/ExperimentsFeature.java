@@ -125,6 +125,11 @@ public final class ExperimentsFeature {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ExperimentsFeature", client -> tick()));
+        com.killer560.hub.rngmeter.HypixelMarketPrices.FEED.neededBy("Experiments", () -> {
+            ExperimentsConfig cfg = ExperimentsConfig.getInstance();
+            return cfg.isProfitTrackerEnabled()
+                    || cfg.isSuperpairsExploreFirst() && (cfg.isEnabled() || cfg.isAutonomousMode()); // weighs rewards by coins
+        });
         // Escape and the Emergency Cancel Key stop a run; the press is swallowed so the board stays open.
         com.killer560.hub.macrostop.MacroStop.register("Auto E-Table", com.killer560.hub.macrostop.MacroStop.Kind.CLICK,
                 () -> armed, ExperimentsFeature::stopRun, com.killer560.hub.macrostop.MacroStop.SWALLOW_STOP);

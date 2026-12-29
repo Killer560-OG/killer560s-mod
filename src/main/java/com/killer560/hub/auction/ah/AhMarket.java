@@ -66,6 +66,8 @@ public final class AhMarket {
     }
 
     private static volatile Map<String, Stats> stats = Map.of();
+    /** Whether {@link #stats} is from a scan of this session: the disk cache's prices can be days old. */
+    private static volatile boolean live;
     /** {@code <TIER>_<TYPE>} -> bare pets on BIN (no held item, no skin) by level, from the last scan. */
     private static volatile Map<String, PetBins> petBins = Map.of();
 
@@ -109,6 +111,19 @@ public final class AhMarket {
         return s == null || s.binCount() == 0 ? -1 : s.lowestBin();
     }
 
+    /** {@link #lowestBin} for something that acts on it: -1 while only an earlier session's prices are known. */
+    public static long liveLowestBin(String skyblockId) {
+        return live ? lowestBin(skyblockId) : -1;
+    }
+
+    /** The scan was dropped: every lowest BIN is unknown until the next one. History and sales stay. */
+    public static void clear() {
+        live = false;
+        stats = Map.of();
+        petBins = Map.of();
+        com.killer560.hub.auction.MarketHooks.pricesChanged.run();
+    }
+
     public static synchronized List<Point> binHistory(String skyblockId) {
         ArrayDeque<Point> d = skyblockId == null ? null : BIN_HISTORY.get(skyblockId);
         return d == null ? List.of() : List.copyOf(d);
@@ -148,6 +163,7 @@ public final class AhMarket {
             dirty = true;
         }
         stats = Map.copyOf(out);
+        live = fresh;
         petBins = indexPets(listings);
         com.killer560.hub.auction.MarketHooks.pricesChanged.run();
         saveIfDue(now);

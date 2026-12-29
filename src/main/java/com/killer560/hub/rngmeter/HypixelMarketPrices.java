@@ -2,6 +2,8 @@ package com.killer560.hub.rngmeter;
 
 import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
+import com.killer560.hub.util.FeedLoop;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -11,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -27,13 +30,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ObjLongConsumer;
+import java.util.function.Predicate;
 
 /**
  * Live Bazaar and Auction House lowest-BIN prices: the Bazaar in one GET, the AH by paging the auctions endpoint and
- * decoding each BIN listing's gzip NBT {@code item_bytes} with {@link NbtIo} to read its item ID.
+ * decoding each BIN listing's gzip NBT {@code item_bytes} with {@link NbtIo} to read its item ID. That is almost 60 MB a
+ * time, so it repeats only while something uses it ({@link #FEED}), and a scan the Auction House just made is read
+ * instead ({@link #houseScan}).
  */
 public final class HypixelMarketPrices {
 
@@ -74,6 +79,16 @@ public final class HypixelMarketPrices {
 
     /** The one price feed every feature reads. */
     public static final HypixelMarketPrices SHARED = new HypixelMarketPrices();
+    /** Its loop: a feature that prices by {@link #SHARED} while it is on registers here, a menu marks its use. */
+    public static final FeedLoop FEED = new FeedLoop("Market prices",
+            () -> RngMeterConfig.getInstance().getRefreshIntervalMinutes() * 60_000L, () -> SHARED.lastRefreshedAtMs,
+            () -> SHARED.refresh(true));
+
+    /**
+     * Hands every BIN (the decoded item, the whole stack's price) of a complete and recent scan of the house to its
+     * argument, or returns false when there is none. {@code auction/AuctionHouseApi} sets it: this library cannot name it.
+     */
+    public static volatile Predicate<ObjLongConsumer<ItemStack>> houseScan = bin -> false;
 
     private volatile boolean refreshing = false;
     private volatile long lastRefreshedAtMs = 0;
@@ -144,35 +159,20 @@ public final class HypixelMarketPrices {
 
     private static final long STALE_AFTER_MS = 10 * 60 * 1000L;
 
-    private final ScheduledExecutorService autoRefreshScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "killer560smod-rngmeter-autorefresh");
-        t.setDaemon(true);
-        return t;
-    });
-    private volatile boolean autoRefreshStarted = false;
-
-    /** Refreshes now, then again the configured interval after each refresh starts; only the first call has an effect. */
-    public void startAutoRefresh() {
-        if (autoRefreshStarted) return;
-        autoRefreshStarted = true;
-        runAutoRefreshCycle();
-    }
-
-    private void runAutoRefreshCycle() {
-        refreshAsync();
-        autoRefreshScheduler.schedule(this::runAutoRefreshCycle,
-                RngMeterConfig.getInstance().getRefreshIntervalMinutes(), TimeUnit.MINUTES);
-    }
-
     /** Refreshes only if never fetched yet or the last fetch is older than 10 minutes. */
     public void refreshIfStale() {
         if (!refreshing && (lastRefreshedAtMs == 0 || System.currentTimeMillis() - lastRefreshedAtMs > STALE_AFTER_MS)) {
-            refreshAsync();
+            refresh(true);
         }
     }
 
-    /** Background refresh of both price maps; no-op while one runs. */
+    /** Background refresh of both price maps from Hypixel itself; no-op while one runs. */
     public void refreshAsync() {
+        refresh(false);
+    }
+
+    /** {@code shareScan}: a scan that is a few minutes old will do for the auction prices. */
+    private void refresh(boolean shareScan) {
         synchronized (this) {
             if (refreshing) return;
             refreshing = true;
@@ -181,7 +181,7 @@ public final class HypixelMarketPrices {
         ahPagesFailed.set(0);
         long startedAt = System.currentTimeMillis();
         CompletableFuture.runAsync(this::fetchBazaarPrices, IO)
-                .thenCompose(v -> fetchAhLowestBins())
+                .thenCompose(v -> fetchAhLowestBins(shareScan))
                 .whenComplete((v, err) -> {
                     if (err != null) {
                         lastError = err.getMessage() != null ? err.getMessage() : err.toString();
@@ -226,7 +226,7 @@ public final class HypixelMarketPrices {
         }
     }
 
-    private CompletableFuture<Void> fetchAhLowestBins() {
+    private CompletableFuture<Void> fetchAhLowestBins(boolean shareScan) {
         // Every item id, so Bazaar-sourced items have an AH fallback.
         Set<String> wantedIds = new HashSet<>();
         for (List<RngItem> category : RngItemData.ALL_CATEGORIES) {
@@ -241,6 +241,10 @@ public final class HypixelMarketPrices {
         }
 
         ahScanInFlight = new ConcurrentHashMap<>();
+        if (shareScan && houseScan.test((stack, bid) -> offer(ahItem(ItemNbt.view(stack), stack.getCount()), bid, wantedIds))) {
+            LOGGER.info("AH prices read from the Auction House's own scan");
+            return CompletableFuture.completedFuture(null);
+        }
 
         return CompletableFuture.supplyAsync(() -> getJson(auctionsUrl(0)), IO)
                 .thenCompose(first -> {
@@ -284,17 +288,21 @@ public final class HypixelMarketPrices {
             if (!auction.has("bin") || !auction.get("bin").getAsBoolean()) continue;
             String itemBytes = auction.has("item_bytes") ? auction.get("item_bytes").getAsString() : null;
             if (itemBytes == null) continue;
-            AhItem item = extractItem(itemBytes);
-            if (item == null) continue;
-            String id = item.id();
-            // Rune and pet ids are synthesized from menu names, so they cannot be listed ahead; always kept (small).
-            boolean alwaysWanted = id.startsWith("RUNE_") || id.startsWith("PET_");
-            if (!alwaysWanted && !wantedIds.contains(id)) continue;
-            long price = auction.get("starting_bid").getAsLong() / item.count(); // a stack listing: one item's price
-            ahScanInFlight.merge(id, price, Math::min);
-            if (item.petTierId() != null) {
-                ahScanInFlight.merge(item.petTierId(), price, Math::min);
-            }
+            offer(extractItem(itemBytes), auction.get("starting_bid").getAsLong(), wantedIds);
+        }
+    }
+
+    /** One BIN of the scan in flight; {@code item} null when it could not be read. */
+    private void offer(AhItem item, long startingBid, Set<String> wantedIds) {
+        if (item == null) return;
+        String id = item.id();
+        // Rune and pet ids are synthesized from menu names, so they cannot be listed ahead; always kept (small).
+        boolean alwaysWanted = id.startsWith("RUNE_") || id.startsWith("PET_");
+        if (!alwaysWanted && !wantedIds.contains(id)) return;
+        long price = startingBid / item.count(); // a stack listing: one item's price
+        ahScanInFlight.merge(id, price, Math::min);
+        if (item.petTierId() != null) {
+            ahScanInFlight.merge(item.petTierId(), price, Math::min);
         }
     }
 
@@ -304,8 +312,7 @@ public final class HypixelMarketPrices {
 
     /**
      * Decodes a base64 gzip NBT item_bytes blob into the item ID. {@link NbtIo#readCompressed} gunzips itself, so it
-     * must get the compressed bytes. Pets (id "PET") become {@code PET_<TYPE>} (any rarity) plus {@code PET_<TYPE>_<TIER>}
-     * from petInfo, runes (id "RUNE") become {@code RUNE_<TYPE>_<LEVEL>}.
+     * must get the compressed bytes.
      */
     private static AhItem extractItem(String base64ItemBytes) {
         try {
@@ -314,10 +321,21 @@ public final class HypixelMarketPrices {
             ListTag items = root.getListOrEmpty("i");
             if (items.size() == 0) return null;
             CompoundTag item = items.getCompoundOrEmpty(0);
-            CompoundTag tag = item.getCompoundOrEmpty("tag");
-            CompoundTag extraAttributes = tag.getCompoundOrEmpty("ExtraAttributes");
+            return ahItem(item.getCompoundOrEmpty("tag").getCompoundOrEmpty("ExtraAttributes"),
+                    Math.max(1, item.getByteOr("Count", (byte) 1)));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * The price ids of an item by its SkyBlock data ({@code null}: none). Pets (id "PET") become {@code PET_<TYPE>} (any
+     * rarity) plus {@code PET_<TYPE>_<TIER>} from petInfo, runes (id "RUNE") become {@code RUNE_<TYPE>_<LEVEL>}.
+     */
+    private static AhItem ahItem(CompoundTag extraAttributes, int count) {
+        if (extraAttributes == null) return null;
+        try {
             String id = extraAttributes.getStringOr("id", null);
-            int count = Math.max(1, item.getByteOr("Count", (byte) 1));
             if ("PET".equals(id)) {
                 String petInfo = extraAttributes.getStringOr("petInfo", null);
                 if (petInfo == null) return null;

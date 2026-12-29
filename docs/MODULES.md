@@ -206,8 +206,8 @@ register it, and its `register` has no guard yet). Testkit 1206-modules-libdunge
 `modules/lib-items.json` (library, strict, requires core and lib-dungeon) owns what many features read about items: item ids
 (`ItemIdentity`, `ItemKeys`), the item repository and its stacks, rarity, Bazaar data (`BazaarApi`, `BazaarProduct`,
 `BazaarCatalog`, `BazaarOrderLevel`), market and RNG item prices, item looks and icons, Container Cover and Item Protect's
-checks, and the settings those read (Price Tooltip, RNG Meter, Item Protect, Item Browser). Two hooks keep it free of
-features: the price settings stamp lives in `PriceTooltipConfig` (`PriceTooltipFeature.invalidate` forwards to it), and
+checks, and the settings those read (Price Tooltip, RNG Meter, Item Protect, Item Browser). Three hooks keep it free of
+features and of the market library: `HypixelMarketPrices.houseScan` is set by `AuctionHouseApi` (one auction scan serves both), the price settings stamp lives in `PriceTooltipConfig` (`PriceTooltipFeature.invalidate` forwards to it), and
 `SkyblockItemStackFactory.packsOff` is set by `LegacyItemHooks` from Pack Disabler. Left out on purpose: the Profile
 Viewer's data and API (`profileviewer/api`, `profileviewer/data`, `PetIcons`: they go with the social library),
 `ItemValueCalc` (it reads the Auction House market) and `DungeonChestValuer` (Croesus and RNG Meter). core still names the

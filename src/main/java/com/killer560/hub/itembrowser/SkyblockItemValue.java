@@ -28,6 +28,7 @@ public final class SkyblockItemValue {
         if (id == null || id.isEmpty()) {
             return null;
         }
+        com.killer560.hub.rngmeter.HypixelMarketPrices.FEED.used();
         return com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(new RngItem("", "", id, RngSource.BAZAAR, 0, false));
     }
 

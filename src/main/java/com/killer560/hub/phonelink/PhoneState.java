@@ -231,7 +231,7 @@ final class PhoneState {
 
     private static JsonObject auctions(long scan, UUID me) {
         JsonArray items = new JsonArray();
-        for (AuctionListing l : AuctionHouseApi.getListings()) {
+        for (AuctionListing l : AuctionHouseApi.peekListings()) {
             if (!me.equals(l.auctioneer())) continue;
             JsonObject o = new JsonObject();
             o.addProperty("name", cut(l.itemName()));

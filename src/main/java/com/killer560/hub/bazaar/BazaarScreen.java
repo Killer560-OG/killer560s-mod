@@ -25,7 +25,7 @@ public final class BazaarScreen extends Screen {
     public BazaarScreen(Screen parent) {
         super(Component.literal("Bazaar"));
         this.parent = parent;
-        BazaarApi.ensureAutoStarted();
+        BazaarApi.FEED.used();
         if (!BazaarCatalog.isLoaded()) {
             CompletableFuture.runAsync(BazaarCatalog::ensureLoaded);
         }

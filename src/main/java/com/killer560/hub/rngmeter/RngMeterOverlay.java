@@ -86,6 +86,7 @@ public final class RngMeterOverlay {
     }
 
     public static void register() {
+        HypixelMarketPrices.FEED.neededBy("RNG Meter", () -> RngMeterConfig.getInstance().isEnabled());
         HudElementRegistry.register(new HudElement() {
             @Override
             public String id() { return ELEMENT_ID; }
@@ -128,8 +129,8 @@ public final class RngMeterOverlay {
         // Once-per-open price refresh; drawing happens in the mixin.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             try {
-                String title = screen.getTitle().getString();
-                if (title.toLowerCase(Locale.US).contains("rng")) {
+                if (RngMeterConfig.getInstance().isEnabled()
+                        && screen.getTitle().getString().toLowerCase(Locale.US).contains("rng")) {
                     RngMeterEngine.PRICES.refreshIfStale();
                 }
             } catch (Exception e) {

@@ -100,6 +100,8 @@ public final class ItemBrowserFeature {
     }
 
     public static void register() {
+        com.killer560.hub.rngmeter.HypixelMarketPrices.FEED.neededBy("Item Browser",
+                () -> ItemBrowserConfig.getInstance().isEnabled());
         ScreenEvents.AFTER_INIT.register(ItemBrowserFeature::onScreenInit);
     }
 

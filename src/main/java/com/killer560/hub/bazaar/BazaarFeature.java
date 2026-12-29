@@ -27,6 +27,7 @@ public final class BazaarFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BazaarFeature.tick", BazaarFeature::tick));
+        BazaarApi.FEED.neededBy("Bazaar", () -> AuctionConfig.getInstance().isBazaarEnabled());
         BazaarReskin.register();
         BazaarHud.register();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
@@ -81,8 +82,6 @@ public final class BazaarFeature {
             keyWasDown = false;
             return;
         }
-        // Rescans the AH and Bazaar fairly often by default.
-        BazaarApi.ensureAutoStarted();
         if (cfg.isTrackBazaarOrders()) {
             BazaarOrders.tick(client);
         }

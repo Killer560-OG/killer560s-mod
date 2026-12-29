@@ -22,10 +22,18 @@ public final class JoinDefer {
 
     public static boolean settled() {
         Minecraft mc = Minecraft.getInstance();
-        Screen s = mc == null ? null : McCompat.screen(mc);
         return settled(mc == null || mc.player == null ? null : mc.level,
-                s instanceof LevelLoadingScreen || s instanceof ProgressScreen || s instanceof ConnectScreen,
-                System.currentTimeMillis());
+                mc != null && loading(McCompat.screen(mc)), System.currentTimeMillis());
+    }
+
+    /** In no world and joining none: what a menu opened from the title screen asks for has nothing to compete with. */
+    public static boolean noWorld() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.level == null && !loading(McCompat.screen(mc));
+    }
+
+    private static boolean loading(Screen s) {
+        return s instanceof LevelLoadingScreen || s instanceof ProgressScreen || s instanceof ConnectScreen;
     }
 
     /** The rule with its inputs given (the testkit's way in): {@code level} null = not in a world. */

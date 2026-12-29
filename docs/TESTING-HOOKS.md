@@ -16,6 +16,9 @@ default)` and goes out through `ModNet.send` / `sendAsync` / `open` / `webSocket
   dead network gives, so each caller's own failure path runs. Hosts named by a `killer560.net.<service>`
   override are still reachable, so a harness can run offline with only its fakes. Read on every call.
 
+Every request asks for gzip and its body handler gets the unpacked bytes, at most 64 MB of them (packed or not); a fake may
+answer plain. Only a request that sets `Accept-Encoding` itself (`AutoUpdater.download`) gets the bytes as they were sent.
+
 Service keys: `hypixel`, `noamm`, `odin-ws`, `devonian-ws`, `pv-backend`, `mojang`,
 `minecraftservices`, `microsoft`, `xboxlive`, `github-raw`, `jsdelivr`, `coflnet`, `hysky`, `github-api`, `relay`,
 `pf-relay`, `lfg-relay`, `discordlink-relay`, `sharesite-relay` (Share To Website's `/site/stats`; `sharesite/ShareToWebsite` has `pendingForTest`, `termsForTest`, `sentForTest`, `boardsPendingForTest`, `boardsSentForTest`, `resetForTest`; board uploads go to `/site/leaderboards/mod-entry` on the same fake, and need `mc.hypixel.net` as the server address, the Skyblock gate on and no sim), `shareextra-relay` (Share Extra Data's `/share/wishes`, `/share/upload`, `/share/delete`; `-Dkiller560.shareextra.testPubKey=<base64 SPKI or raw Ed25519 key>` replaces the shipped wish-list key, honored only inside a client gametest; `shareextra/ShareExtra` has `resetForTest`, `fetchNowForTest`, `offerForTest`, `setDayForTest`, `countsForTest`, `gateForTest`, `timeOffersForTest`, `deleteForTest`, `readNamesForTest`), `guild-relay` (the relay's `/hypixel/guild` read for Auto Accept Invites' guild list, read on every call; `GuildListRequest.apiCallsForTest()` counts the reads), `lrclib`, `google-translate`, `mymemory`, `vosk`, `maven-central`, `github-download`, `theme-assets`, `quiz-answers` (the website's Quiz answer list; `puzzlesolvers/QuizAnswers` has `resetForTest`, `updateForTest`). `ModNet`'s javadoc says which host and

@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Terminal Aura no longer draws an anticheat flag beside Breaker Aura or while you are fighting"
+     "Terminal Aura no longer draws an anticheat flag beside Breaker Aura or while you are fighting",
+     "The Auction House, market price and Bazaar downloads run only on Skyblock while something reads them, and market prices are read from the scan already made instead of downloading the whole Auction House a second time"
     ]
    }
   ]

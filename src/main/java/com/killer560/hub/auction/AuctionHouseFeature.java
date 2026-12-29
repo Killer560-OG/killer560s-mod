@@ -28,6 +28,7 @@ public final class AuctionHouseFeature {
         AuctionConfig.getInstance();
         AuctionHouseConfig.getInstance();
         com.killer560.hub.auction.ah.AhReskin.register();
+        AuctionHouseApi.FEED.neededBy("Auction House", () -> AuctionConfig.getInstance().isAhEnabled());
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AuctionHouseFeature.tick", AuctionHouseFeature::tick));
         // "/bazaar sugar" and "/ah hype" typed with a Bazaar or Auction House menu open search that menu (MenuSearch.allowCommand).
         ClientSendMessageEvents.ALLOW_COMMAND.register(MenuSearch::allowCommand);
@@ -80,9 +81,6 @@ public final class AuctionHouseFeature {
             keyWasDown = false;
             return;
         }
-        // Start the background scan loop as soon as the feature is usable, not on first browser open;
-        // ensureAutoScanStarted() is a no-op after its first call.
-        AuctionHouseApi.ensureAutoScanStarted();
         int code = cfg.getOpenAhKeyCode();
         if (code == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
             keyWasDown = false;

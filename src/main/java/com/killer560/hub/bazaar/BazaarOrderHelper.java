@@ -51,6 +51,7 @@ public final class BazaarOrderHelper {
 
     /** The live product for an order, or null when there is none or it is too old to judge by. */
     static BazaarProduct live(BazaarOrderParser.Order o) {
+        BazaarApi.FEED.used(); // the outbid check needs prices with the Bazaar Browser off too
         if (!pricesFresh()) {
             return null;
         }
@@ -112,9 +113,6 @@ public final class BazaarOrderHelper {
             AhPages.Kind kind = AhPages.kindOf(BazaarOrderParser.strip(screen.getTitle().getString()));
             cachedIsAuctions = kind == AhPages.Kind.MANAGE || kind == AhPages.Kind.BIDS;
             cachedIsOrders = ORDERS_TITLE.matcher(BazaarOrderParser.strip(screen.getTitle().getString())).matches();
-            if (cachedIsOrders) {
-                BazaarApi.ensureAutoStarted(); // prices for the outbid check even with the Bazaar Browser off
-            }
         }
         return cachedIsOrders;
     }

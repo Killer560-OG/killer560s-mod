@@ -1,8 +1,6 @@
 package com.killer560.hub.croesus;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.auction.BazaarApi;
-import com.killer560.hub.auction.BazaarProduct;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestType;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestValue;
 import com.killer560.hub.hud.HudElement;
@@ -351,7 +349,7 @@ public final class AutoCroesusFeature {
     /**
      * The profit floor a second chest must clear before a Dungeon Chest Key is spent on it. SET_PROFIT keeps the fixed
      * {@link CroesusConfig#getAutoKeyMinProfitK()}; the other two modes use the key's live Bazaar price from
-     * {@link BazaarApi} and fall back to the fixed number while it is not in the feed.
+     * the shared market prices and fall back to the fixed number while they have none.
      */
     private static long keyModeThreshold(CroesusConfig cfg) {
         Long live = switch (cfg.getChestKeyMode()) {
@@ -362,23 +360,11 @@ public final class AutoCroesusFeature {
         return live != null ? live : cfg.getAutoKeyMinProfitK() * 1000L;
     }
 
-    /** @return the Dungeon Chest Key's live Bazaar insta-buy ({@code instaBuy=true}) or buy-offer price, or null if not in the feed yet. */
+    /** @return the Dungeon Chest Key's live Bazaar insta-buy ({@code instaBuy=true}) or buy-offer price, or null if not known yet. */
     private static Long keyBazaarPrice(boolean instaBuy) {
-        // Asked per drawn slot per frame, so the feed scan is done once per feed (BazaarApi replaces its list on every refresh).
-        List<BazaarProduct> feed = BazaarApi.getProducts();
-        if (feed != keyFeed) {
-            BazaarProduct found = feed.stream().filter(product -> product.productId().equals(DungeonChestValuer.DUNGEON_CHEST_KEY_ID))
-                    .findFirst().orElse(null);
-            keyInstaBuy = found == null ? null : Math.round(found.buyPrice());
-            keyBuyOffer = found == null ? null : Math.round(found.sellPrice());
-            keyFeed = feed;
-        }
-        return instaBuy ? keyInstaBuy : keyBuyOffer;
+        // What an insta-buy pays is what a sell offer asks.
+        return com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(DungeonChestValuer.DUNGEON_CHEST_KEY_ID, instaBuy);
     }
-
-    private static List<BazaarProduct> keyFeed = null;
-    private static Long keyInstaBuy = null;
-    private static Long keyBuyOffer = null;
 
     /** The body turn for re-opening Croesus when the reported look misses him (util/TurnFirst); camera never moves. */
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst();
