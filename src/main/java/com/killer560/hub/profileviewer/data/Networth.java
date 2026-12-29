@@ -256,10 +256,12 @@ public final class Networth {
     public static boolean isCosmeticItem(String id) {
         if (id == null || id.isEmpty()) return false;
         String u = id.toUpperCase(Locale.ROOT);
+        if (u.endsWith("_SACK") || u.equals("ALLIGATOR_SKIN") || u.equals("WEREWOLF_SKIN")) return false; // the rune sacks and two mob drops
         PriceData.ItemInfo info = PriceData.item(u);
         if (info != null && info.cosmetic()) return true;
         return u.startsWith("PET_SKIN_") || u.startsWith("DYE_") || u.equals("RUNE") || u.equals("UNIQUE_RUNE")
-                || u.startsWith("RUNE_") || u.contains("_RUNE") || u.startsWith("SKIN_") || u.contains("_SKIN");
+                || u.startsWith("RUNE_") || u.contains("_RUNE") || u.startsWith("SKIN_") || u.contains("_SKIN")
+                || u.endsWith("_PERSONALITY");
     }
 
     /** One stack's value: Est. Item Value per unit times the count (a pet counts once), falling back to the plain base-price lookup where the calculator has no base price. */
@@ -310,7 +312,7 @@ public final class Networth {
         }
         double total = unit * count;
         boolean soulbound = isSoulbound(s);
-        if (isCosmeticItem(id)) return new ItemValue(total, total, soulbound);
+        if (isCosmeticItem(id) || loreHas(s, "COSMETIC")) return new ItemValue(total, total, soulbound); // the rarity line: "MYTHIC COSMETIC"
         return new ItemValue(total, Math.min(total, cosmetic * count), soulbound);
     }
 
@@ -318,6 +320,10 @@ public final class Networth {
     static boolean isSoulbound(ItemStack s) {
         CompoundTag tag = ItemNbt.view(s);
         return ItemNbt.isSoulbound(s) || tag != null && tag.contains("donated_museum");
+    }
+
+    private static boolean loreHas(ItemStack s, String word) {
+        return ItemNbt.lore(s).stream().anyMatch(l -> l.contains(word));
     }
 
     private static double petPrice(String type, String tier, Map<String, Double> bins) {

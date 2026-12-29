@@ -2421,6 +2421,11 @@ public final class BossFight {
         public void checkDespawn() {
         }
 
+        /** Vanilla adds its own "Wither" bar here, which also darkens the sky. */
+        @Override
+        public void startSeenByPlayer(ServerPlayer player) {
+        }
+
         @Override
         public boolean shouldBeSaved() {
             return false;

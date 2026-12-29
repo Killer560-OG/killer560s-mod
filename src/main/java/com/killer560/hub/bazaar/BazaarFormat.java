@@ -35,7 +35,7 @@ final class BazaarFormat {
             ids.put(p.productId(), p);
             String key = p.displayName().toLowerCase(Locale.ROOT);
             BazaarProduct old = names.get(key);
-            // Two names belong to two ids each (Enchanted Hay Bale, Enchanted Carrot on a Stick): keep the busier.
+            // A few names belong to two ids each (Enchanted Hay Bale, Looting VI): keep the busier.
             if (old == null || p.weeklyVolume() > old.weeklyVolume()) {
                 names.put(key, p);
             }
@@ -56,7 +56,7 @@ final class BazaarFormat {
 
     /**
      * The live product a menu item names. By NAME over the live list rather than through {@link BazaarCatalog#idForName},
-     * because two names belong to two ids each and the catalog's pick need not be the one the API lists.
+     * because a few names belong to two ids each and the catalog's pick need not be the one the API lists.
      */
     static BazaarProduct byName(String name) {
         if (name == null) {

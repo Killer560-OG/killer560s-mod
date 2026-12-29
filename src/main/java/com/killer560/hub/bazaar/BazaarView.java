@@ -925,8 +925,8 @@ public final class BazaarView {
     }
 
     /**
-     * Two names belong to two ids each (Enchanted Hay Bale: ENCHANTED_HAY_BALE and the dead ENCHANTED_HAY_BLOCK; Enchanted
-     * Carrot on a Stick likewise). Hypixel's menu lists the name once, so the list keeps only the busier of the two.
+     * A few names belong to two ids each (Enchanted Hay Bale: ENCHANTED_HAY_BALE and the dead ENCHANTED_HAY_BLOCK).
+     * Hypixel's menu lists the name once, so the list keeps only the busier of the two.
      */
     private static boolean shown(BazaarProduct p) {
         BazaarProduct same = BazaarFormat.byName(p.displayName());
@@ -1153,17 +1153,11 @@ public final class BazaarView {
         // At the NPC without a Booster Cookie: one menu click per click of his, each a step toward the product.
         BazaarProduct p = BazaarFormat.byId(productId);
         BazaarPages.Page page = st.page;
+        if (p != null && openEntry(st, p)) {
+            return;
+        }
         if (page.kind() == BazaarPages.Kind.CATEGORY && p != null) {
-            if (p.category().equals(page.heading())) {
-                BazaarPages.Item group = named(page.content(), p.group());
-                if (group == null) {
-                    group = groupListing(page, name);
-                }
-                if (group != null && clickItem(st, group)) {
-                    say("Opening " + group.name() + " - " + name + " is highlighted there");
-                    return;
-                }
-            } else {
+            if (!p.category().equals(page.heading())) {
                 BazaarPages.Item cat = named(page.sidebar(), p.category());
                 if (cat != null && clickItem(st, cat)) {
                     tab = p.category();
@@ -1180,6 +1174,29 @@ public final class BazaarView {
             return;
         }
         say("Without a Booster Cookie, open " + name + " from the Bazaar's main page");
+    }
+
+    /**
+     * Clicks the entry of the open category or group page that leads to {@code p}: the one whose lines list it, else the
+     * one its group names ("Minion Upgrades › Fuel" is a page inside a page). False when this page is not on its way.
+     */
+    private static boolean openEntry(BazaarReskin.State st, BazaarProduct p) {
+        BazaarPages.Page page = st.page;
+        if (page.kind() != BazaarPages.Kind.CATEGORY && page.kind() != BazaarPages.Kind.GROUP
+                || !(p.category() + " › " + p.group()).startsWith(page.heading())) {
+            return false;
+        }
+        BazaarPages.Item listing = groupListing(page, p.displayName());
+        BazaarPages.Item entry = listing;
+        for (String part : p.group().split(" › ")) {
+            entry = entry != null ? entry : named(page.content(), part);
+        }
+        if (entry == null || !clickItem(st, entry)) {
+            return false;
+        }
+        say("Opening " + entry.name() + " - " + (listing != null ? p.displayName() + " is highlighted there"
+                : "click " + p.displayName() + " again to go on"));
+        return true;
     }
 
     private static boolean clickItem(BazaarReskin.State st, BazaarPages.Item it) {
@@ -1202,7 +1219,7 @@ public final class BazaarView {
         return found;
     }
 
-    /** The category page's group whose "▶ Name" lines list the product. */
+    /** The page's group whose "▶ Name" lines list the product. */
     private static BazaarPages.Item groupListing(BazaarPages.Page page, String name) {
         for (BazaarPages.Item it : page.content()) {
             for (String line : it.lore()) {

@@ -1,10 +1,10 @@
 package com.killer560.hub.connectedtextures;
 
+import com.google.common.collect.MapMaker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -31,7 +31,8 @@ public final class FallingSheet {
     }
 
     private static final int MAX = 512;
-    private static final Map<BlockPos, FallingBlockEntity> FALLING = new HashMap<>();
+    /** Weak: an entity holds its whole world, and this fills with the switch off too. */
+    private static final Map<BlockPos, FallingBlockEntity> FALLING = new MapMaker().weakValues().makeMap();
     private static final BlockPos.MutableBlockPos PROBE = new BlockPos.MutableBlockPos();
     private static int stamp = 1;
 

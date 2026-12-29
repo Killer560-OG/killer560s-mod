@@ -7,11 +7,12 @@ Inputs (download them into one folder, pass it as the only argument):
   items.json      https://api.hypixel.net/v2/resources/skyblock/items        (names, tiers, skins, materials)
   neu.zip         NotEnoughUpdates-REPO master archive (MIT, Moulberry)      (enchantments, shards, essences, factions)
   vanilla_items.txt  one vanilla item id per line (assets/minecraft/items/*.json of the main version's client jar; every id must also exist on 26.2)
-And tools/bazaar/bazaar_tree.txt (Hypixel's Bazaar menu taxonomy, from the wiki).
+And tools/bazaar/bazaar_tree.txt (Hypixel's Bazaar menu; its header names the sources).
 
 Run:  python -X utf8 tools/bazaar/gen_bazaar_data.py <data folder>
 It prints the products with no icon source in the shared table; those are what still draw as paper.
 """
+import collections
 import json
 import os
 import re
@@ -68,27 +69,27 @@ ROMAN_NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X
                   'XVI', 'XVII', 'XVIII', 'XIX', 'XX']
 
 
+# A book's rarity by level, as in all but 4 of the item repo's files; for the levels the repo has no file for.
+BOOK_TIERS = [None] + ['COMMON'] * 4 + ['UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC', 'MYTHIC']
+
+
 def enchant_entry(pid):
     """ENCHANTMENT_<NAME>_<LEVEL>: always an enchanted book. NEU has most levels; where it lacks this one (the
-    Bazaar sells levels NEU never recorded), borrow the enchantment's name and rarity from any level it has."""
+    Bazaar sells levels NEU never recorded), take the enchantment's name from any level it has."""
     body = pid[len('ENCHANTMENT_'):]
     ench, _, level = body.rpartition('_')
     lvl = int(level) if level.isdigit() else 0
     base = None
-    tier = None
     for k in [ench + ';' + level] + [ench + ';' + str(i) for i in range(1, 11)]:
-        it = neu.get(k)
-        if not it:
-            continue
-        lore = it.get('lore') or []
+        lore = neu.get(k, {}).get('lore') or []
         if len(lore) > 2:
-            line = strip(lore[2])
-            base = re.sub(r'\s+[IVXL]+$', '', line)
-            if k == ench + ';' + level:
-                tier = None
-            code = (it.get('displayname') or '  ')[1:2]
-            tier = TIER_BY_CODE.get(code)
+            base = re.sub(r'\s+[IVXL]+$', '', strip(lore[2]))
             break
+    own = neu.get(ench + ';' + level)
+    if own:
+        tier = TIER_BY_CODE.get((own.get('displayname') or '  ')[1:2])
+    else:
+        tier = BOOK_TIERS[lvl] if lvl < len(BOOK_TIERS) else None
     if not base:
         words = ench.split('_')
         if words[0] == 'ULTIMATE':
@@ -137,66 +138,27 @@ for line in open(os.path.join(HERE, 'bazaar_tree.txt'), encoding='utf-8'):
                 by_name.setdefault(it.lower(), gi)
 groups.append(('Oddities', 'Other'))  # always last
 
-ROMAN = {'I': 1, 'V': 5, 'X': 10}
-
-
-def add_group(category, gname):
-    for i, g in enumerate(groups):
-        if g == (category, gname):
-            return i
-    groups.insert(len(groups) - 1, (category, gname))
-    return len(groups) - 2
-
-
-def supplemental_group(pid, c):
-    """NOT from the wiki: the wiki's list predates these products (Garden mutations, Galatea, fossils...). Each
-    rule places a product by what Hypixel's own item catalog says about it (category, or the folder of its
-    resource-pack model); anything none of them covers stays in Oddities > Other."""
-    model = (c or {}).get('item_model') or ''
-    category = (c or {}).get('category') or ''
-    if category == 'MUTATION' or '/garden/' in model or pid.endswith('_GARDEN_CHIP'):
-        return ('Farming', 'Garden')
-    if any(x in model for x in ('foraging_2', 'foraging_3', 'collections/lotus', 'lotus_atoll')):
-        return ('Woods & Fishes', 'Galatea')
-    if 'glacite/fossils' in model or pid.endswith('_FOSSIL'):
-        return ('Mining', 'Glacite Tunnels')
-    if '/boosters/' in model or '_BOOSTER' in pid:
-        return ('Oddities', 'Modifiers')
-    if '/reforge_stones/' in model:
-        return ('Oddities', 'Reforge Stones')
-    if '/power_stones/' in model:
-        return ('Oddities', 'Power Stones')
-    if pid.startswith('GENERATOR_UPGRADE_STONE_'):
-        return ('Oddities', 'Minion Upgrades')
-    if category == 'PET_ITEM' or pid.startswith('GRIFFIN_UPGRADE_STONE_'):
-        return ('Oddities', 'Pet Upgrades')
-    if 'community_center/mayor' in model:
-        return ('Oddities', 'Events')
-    if '/fishing/' in model:
-        return ('Woods & Fishes', 'Mob Drops')
-    if '/safari/' in model:
-        return ('Combat', 'Hunting')
-    if '/slayer/' in model:
-        return ('Combat', 'Slayers')
-    if 'crimson_isle' in model:
-        return ('Combat', 'Crimson Isle')
-    return None
+# For a product no name in the tree covers: Hypixel's own category for the item, in its items resource.
+BY_CATEGORY = {'MUTATION': ('Farming', 'Garden'), 'GARDEN_CHIP': ('Farming', 'Garden'), 'BAIT': ('Woods & Fishes', 'Baits'),
+               'BOOSTER': ('Oddities', 'Modifiers'), 'ABILITY_SCROLL': ('Oddities', 'Modifiers'),
+               'PET_ITEM': ('Oddities', 'Pet Upgrades'), 'REFORGE_STONE': ('Oddities', 'Reforge Stones')}
 
 
 def group_of(pid, name):
     for pre, gi in prefix_rules.items():
-        if pid.startswith(pre + '_') or (pre == 'GEM' and pid.endswith('_GEM')) or (pre == 'MYTHOS' and 'MYTHOS' in pid):
+        if pid.startswith(pre + '_') or (pre == 'GEM' and re.fullmatch(r'(ROUGH|FLAWED|FINE|FLAWLESS|PERFECT)_\w+_GEM', pid)):
             return gi
-    n = name.lower()
-    if n in by_name:
-        return by_name[n]
-    for alt in (n.replace('-', ' '), n.replace("'", ''), n.replace(' block', ''), 'enchanted ' + n):
-        if alt in by_name:
-            return by_name[alt]
-    sup = supplemental_group(pid, catalog.get(pid))
-    if sup:
-        return add_group(*sup)
-    return len(groups) - 1
+    if name.lower() in by_name:
+        return by_name[name.lower()]
+    item = catalog.get(pid) or {}
+    model = item.get('item_model') or ''
+    if '/power_stones/' in model:  # their category is REFORGE_STONE
+        place = ('Oddities', 'Power Stones')
+    elif '/fishing/bait/' in model:  # a bait box has no category
+        place = ('Woods & Fishes', 'Baits')
+    else:
+        place = BY_CATEGORY.get(item.get('category'))
+    return groups.index(place) if place else len(groups) - 1
 
 
 products = {}
@@ -263,15 +225,23 @@ for pid in sorted(bazaar):
         after_paper.append(pid + ' (' + name + ')' + (' [pack model ' + look['m'] + ']' if look.get('m') else ''))
     products[pid] = entry
 
+
+def trades(pid):
+    q = bazaar[pid]['quick_status']
+    return q['buyMovingWeek'] + q['sellMovingWeek'] + q['buyOrders'] + q['sellOrders'] > 0
+
+
+# BazaarCatalog gives a name two products share to the first it reads: the one that trades goes before the dead one.
+shared = collections.Counter(e['n'].lower() for e in products.values())
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 out = {
     'source': 'tools/bazaar/gen_bazaar_data.py: Hypixel /v2/skyblock/bazaar + /v2/resources/skyblock/items, '
-              'NotEnoughUpdates-REPO (MIT) master and 26169fe, hypixelskyblock.minecraft.wiki Bazaar/Item List',
+              'NotEnoughUpdates-REPO (MIT), hypixelskyblock.minecraft.wiki; groups: tools/bazaar/bazaar_tree.txt',
     'groups': [{'c': g[0], 'g': g[1]} for g in groups],
-    'products': products,
+    'products': dict(sorted(products.items(), key=lambda p: (shared[p[1]['n'].lower()] > 1 and not trades(p[0]), p[0]))),
 }
 with open(OUT, 'w', encoding='utf-8') as f:
-    json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
 print('products', len(products), 'file', os.path.getsize(OUT), 'bytes')
 print('BEFORE (old code, pack not loaded): paper', len(before_paper))
 print('AFTER: no icon source', len(after_paper))

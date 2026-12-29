@@ -63,11 +63,7 @@ public final class BlessingsFeature {
         @Override
         public int width() {
             // The drawn lines only.
-            int w = 1;
-            for (Row line : lines()) {
-                w = Math.max(w, Minecraft.getInstance().font.width(line.text()));
-            }
-            return w;
+            return lines().isEmpty() ? 1 : rowsWidth;
         }
 
         @Override
@@ -78,33 +74,49 @@ public final class BlessingsFeature {
         private record Row(String text, int color) {
         }
 
-        /** The rows render() draws; render() and the box both read it. */
+        private static final Blessing[] ALL = Blessing.values();
+        /** What the rows show: each blessing's level (-1 hidden) and color, then Roman Numerals and the font. */
+        private static final int[] NOW = new int[ALL.length * 2 + 2];
+        private static int[] built;
+        private static java.util.List<Row> rows;
+        private static int rowsWidth;
+
+        /** The rows render() draws; render() and the box both read it. Built again only when what they show changed. */
         private static java.util.List<Row> lines() {
             Minecraft client = Minecraft.getInstance();
             BlessingsConfig cfg = BlessingsConfig.getInstance();
             boolean editor = McCompat.screen(client) instanceof HudEditorScreen;
-            java.util.List<Row> out = new java.util.ArrayList<>();
             if (!editor && !cfg.isHudEnabled()) {
-                return out;
+                return java.util.List.of();
             }
             // Boss Only: the floor's boss room (any floor), latched by the map's boss detection until the next run.
             if (!editor && cfg.isBossOnly() && !com.killer560.hub.dungeon.DungeonModel.isInBoss()) {
-                return out;
+                return java.util.List.of();
             }
             // A shown blessing keeps its line at level 0, so only draw inside a dungeon.
             if (!editor && !com.killer560.hub.secrets.DungeonState.isInDungeon()) {
-                return out;
+                return java.util.List.of();
             }
-            Blessing[] all = Blessing.values();
-            for (int i = 0; i < all.length; i++) {
-                Blessing blessing = all[i];
-                if (!cfg.isShown(blessing)) {
-                    continue;
+            for (int i = 0; i < ALL.length; i++) {
+                NOW[i * 2] = !cfg.isShown(ALL[i]) ? -1 : editor ? EXAMPLE[i] : BlessingTracker.level(ALL[i]);
+                NOW[i * 2 + 1] = cfg.getColor(ALL[i]);
+            }
+            NOW[NOW.length - 2] = cfg.isRomanNumerals() ? 1 : 0;
+            NOW[NOW.length - 1] = com.killer560.hub.gui.UiHooks.fontVersion.getAsInt();
+            if (java.util.Arrays.equals(NOW, built)) {
+                return rows;
+            }
+            built = NOW.clone();
+            rows = new java.util.ArrayList<>();
+            rowsWidth = 1;
+            for (int i = 0; i < ALL.length; i++) {
+                if (NOW[i * 2] >= 0) {
+                    String text = lineFor(ALL[i], NOW[i * 2], cfg);
+                    rows.add(new Row(text, NOW[i * 2 + 1]));
+                    rowsWidth = Math.max(rowsWidth, client.font.width(text));
                 }
-                int level = editor ? EXAMPLE[i] : BlessingTracker.level(blessing);
-                out.add(new Row(lineFor(blessing, level, cfg), cfg.getColor(blessing)));
             }
-            return out;
+            return rows;
         }
 
         @Override
