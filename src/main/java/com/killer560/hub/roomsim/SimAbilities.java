@@ -374,17 +374,15 @@ public final class SimAbilities {
 
     /**
      * Teleports onto the block being looked at, if it is a place you could stand, from the server's copy of him. The ray
-     * is the planner's walk ({@code TeleportUtils.traverseVoxels}, sneaking eye height) along the Etherwarp Overlay's
-     * look, run on the server's level, so a hop lands where the overlay's box and the planners say; a chained hop
+     * is the planner's walk ({@code TeleportUtils.traverseVoxels}, sneaking eye height) along {@link #castLook}, run on
+     * the server's level, so a hop lands where the overlay's box and the planners say; a chained hop
      * resolves from where the last one put him. The feet land at the target's collision top plus
      * {@link #ETHERWARP_LANDING_OFFSET}, and gravity does the rest.
      */
     private static boolean etherwarp(ServerPlayer sp, ItemStack held) {
         ServerLevel level = (ServerLevel) sp.level();
         double range = ETHERWARP_RANGE + tuners(held);
-        // The look is the overlay's (vanilla getLookAngle, Mth's sine table), not TeleportUtils.getLook (Math.sin): they
-        // differ by ~1e-4 rad, which on a carpeted floor lands one carpet off the box the overlay drew.
-        Vec3 look = sp.getLookAngle();
+        Vec3 look = castLook(sp);
         double eyeForTest = etherwarpEyeForTest;
         Vec3 from = new Vec3(sp.getX(), sp.getY() + (Double.isNaN(eyeForTest)
                 ? com.killer560.hub.dungeon.SimHost.ether.eye() : eyeForTest), sp.getZ());
@@ -427,7 +425,12 @@ public final class SimAbilities {
     }
 
     private static Vec3 plainLanding(ServerPlayer sp, double range) {
-        return com.killer560.hub.dungeon.DashModel.plainLanding(sp.level(), sp.position(), sp.getEyeHeight(), sp.getLookAngle(), range);
+        return com.killer560.hub.dungeon.DashModel.plainLanding(sp.level(), sp.position(), sp.getEyeHeight(), castLook(sp), range);
+    }
+
+    /** Hypixel casts teleports along Math.sin's look, not vanilla's sine table: ~1e-4 rad apart, a block apart at a corner. */
+    private static Vec3 castLook(ServerPlayer sp) {
+        return com.killer560.hub.util.RightClick.look(sp.getYRot(), sp.getXRot());
     }
 
     /** Testkit knobs (server thread reads them): every Instant Transmission goes this many blocks short, and this many

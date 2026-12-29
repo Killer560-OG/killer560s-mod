@@ -168,7 +168,7 @@ public final class EtherwarpOverlayFeature {
             // The spot the server's ray meets: where it enters the voxel it stopped on (a zpew-predicted cast starts
             // somewhere the camera is not, so there is no crosshair to move for it).
             Vec3 start = castStart(castFeet, client.player);
-            Vec3 look = client.player.getLookAngle();
+            Vec3 look = com.killer560.hub.util.RightClick.look(client.player.getYRot(), client.player.getXRot());
             serverAim = new AABB(etherPos.pos()).clip(start, start.add(look.scale(distance + 2.0))).orElse(null);
         }
         if (!etherPos.succeeded() && !cfg.isShowWhenFailed()) {
@@ -431,7 +431,7 @@ public final class EtherwarpOverlayFeature {
         double eyeHeight = player.getPose() == Pose.SWIMMING ? 0.4
                 : sneaking ? com.killer560.hub.livemap.autoclear.TeleportUtils.sneakEye() : 1.62;
         Vec3 start = new Vec3(feet.x, feet.y + eyeHeight, feet.z);
-        Vec3 look = Vec3.directionFromRotation(pitch, yaw);
+        Vec3 look = com.killer560.hub.util.RightClick.look(yaw, pitch);
         EtherPos pos = traverseVoxels(level, start, start.add(look.x * distance, look.y * distance, look.z * distance));
         return pos != null && pos.succeeded() ? pos.pos() : null;
     }
@@ -517,7 +517,7 @@ public final class EtherwarpOverlayFeature {
     private static EtherPos getEtherPos(Level level, Vec3 position, net.minecraft.world.entity.player.Player player,
                                          double distance) {
         Vec3 start = castStart(position, player);
-        Vec3 lookAngle = player.getLookAngle();
+        Vec3 lookAngle = com.killer560.hub.util.RightClick.look(player.getYRot(), player.getXRot());
         Vec3 end = start.add(lookAngle.x * distance, lookAngle.y * distance, lookAngle.z * distance);
         return traverseVoxels(level, start, end);
     }

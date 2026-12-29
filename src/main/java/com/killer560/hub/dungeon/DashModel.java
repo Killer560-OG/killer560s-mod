@@ -9,6 +9,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseTorchBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -92,7 +93,7 @@ public final class DashModel {
         return s.getBlock() instanceof CarpetBlock || s.getBlock() instanceof LadderBlock;
     }
 
-    /** The plain teleport's line of sight: Minecraft's block clip, seeing past carpets and ladders. */
+    /** The plain teleport's line of sight: Minecraft's block clip, seeing past carpets and ladders; a hopper is a whole block there, as in 1.8. */
     private static final class PlainSight extends ClipContext {
         PlainSight(Vec3 from, Vec3 to) {
             super(from, to, Block.COLLIDER, Fluid.NONE, CollisionContext.empty());
@@ -100,7 +101,7 @@ public final class DashModel {
 
         @Override
         public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
-            return letsThrough(state) ? Shapes.empty() : super.getBlockShape(state, level, pos);
+            return letsThrough(state) ? Shapes.empty() : state.is(Blocks.HOPPER) ? Shapes.block() : super.getBlockShape(state, level, pos);
         }
     }
 
