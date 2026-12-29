@@ -225,7 +225,9 @@ public final class DungeonLayout {
         if (client.level != null && ChunkCacheManager.isLoadedOrCached(client.level, pos)) {
             return !client.level.getBlockState(pos).isAir();
         }
-        return type == DOOR_BLOOD || DungeonMapScanner.doorTileAt(idx) == LiveMapFeature.Tile.DOOR_WITHER;
+        // The sim sends no map item: its own record of fallen doors answers instead.
+        return type == DOOR_BLOOD || (com.killer560.hub.dungeon.SimHooks.isActive() && !DungeonMapScanner.isCalibrated()
+                ? HeldMap.simDoorStands(idx) : DungeonMapScanner.doorTileAt(idx) == LiveMapFeature.Tile.DOOR_WITHER);
     }
 
     /**

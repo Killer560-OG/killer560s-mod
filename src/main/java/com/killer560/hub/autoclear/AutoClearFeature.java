@@ -3766,7 +3766,8 @@ public final class AutoClearFeature {
         }
         final boolean blood = door == layout.bloodDoor();
         BlockPos target = doorClickBlock(client, door);
-        if (target == null && doorOnly && layout.isLocked(door)) {
+        if (target == null && layout.isLocked(door) && (doorOnly
+                || !com.killer560.hub.chunkcache.ChunkCacheManager.isLoadedOrCached(client.level, DungeonLayout.doorBlock(door)))) {
             target = DungeonLayout.doorBlock(door).above();   // a door rooms away is not loaded yet: go toward it
         }
         if (target == null) {

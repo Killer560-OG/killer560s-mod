@@ -38,6 +38,7 @@ public final class HeldMap {
     private static final Set<Integer> SIM_OPENED = new HashSet<>();
     /** Sim stand-in: cells of doors that have opened -> the tick the map draws it. */
     private static final Map<Integer, Integer> SIM_DOORS_OPENED = new HashMap<>();
+    private static final java.util.Set<Integer> SIM_FALLEN = new java.util.HashSet<>();
     /** The snapshot {@link #SIM_OPENED}'s room ids are numbered by. */
     private static DungeonLayout simNumberedBy;
     private static int simGeneration = Integer.MIN_VALUE;
@@ -187,8 +188,15 @@ public final class HeldMap {
             simGeneration = gen;
             SIM_OPENED.clear();
             SIM_DOORS_OPENED.clear();
+            SIM_FALLEN.clear();
             simVersion++;
         }
+    }
+
+    /** Whether the sim has not opened the wither door at cell {@code idx} on this floor. */
+    static boolean simDoorStands(int idx) {
+        simNewFloor();
+        return !SIM_FALLEN.contains(idx);
     }
 
     /** The sim opened the door this block is part of. Client thread. */
@@ -198,6 +206,7 @@ public final class HeldMap {
         int gz = Math.round((block.getZ() - LiveMapFeature.START_Z) / (float) LiveMapFeature.HALF_ROOM);
         if (gx >= 0 && gz >= 0 && gx < GRID && gz < GRID && isDoorCell(gz * GRID + gx)) {
             SIM_DOORS_OPENED.putIfAbsent(gz * GRID + gx, LiveMapFeature.tickCount() + DOOR_DRAW_TICKS);
+            SIM_FALLEN.add(gz * GRID + gx);
         }
     }
 
