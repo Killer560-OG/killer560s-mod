@@ -197,7 +197,7 @@ public final class SimBuilder {
                 final RoomLibrary.Room fr = room;
                 // After the whole map is placed: a secret written before the paste reaches its cell is pasted over.
                 afterBuild.add(() -> SimSecrets.place(level, fr, fgx, fgz, rot));
-                cutNotch(mapCells, gx, gz, RoomLShape.missingTilePasted(room, rot));
+                cutNotch(mapCells, nameIndex, gx, gz, RoomLShape.missingTilePasted(room, rot));
                 // For Secret Waypoints, on the cells the map gives the room.
                 int[] footprintCells = footprint.stream().mapToInt(Integer::intValue)
                         .filter(c -> mapCells[c] == nameIndex).toArray();
@@ -1658,17 +1658,18 @@ public final class SimBuilder {
                 put(cellRoom, gx, gz);
             }
         }
-        cutNotch(cellRoom, centre, centre, RoomLShape.missingTilePasted(room, 0));
+        cutNotch(cellRoom, 0, centre, centre, RoomLShape.missingTilePasted(room, 0));
         return cellRoom;
     }
 
     /** Takes an L's missing quarter ({@link RoomLShape#missingTilePasted}, null for any other room) out of the room
-     *  anchored at {@code gx, gz}: that tile, its two connectors and the box's middle cell. */
-    private static void cutNotch(int[] cellRoom, int gx, int gz, int[] missing) {
+     *  anchored at {@code gx, gz}: that tile, its two connectors and the box's middle cell. On a real floor another room
+     *  can stand in that quarter: only {@code id}'s own cells go. */
+    private static void cutNotch(int[] cellRoom, int id, int gx, int gz, int[] missing) {
         if (missing == null) return;
         for (int x = gx + missing[0] * 2 - 1; x <= gx + missing[0] * 2 + 1; x++) {
             for (int z = gz + missing[1] * 2 - 1; z <= gz + missing[1] * 2 + 1; z++) {
-                if (x >= gx && x <= gx + 2 && z >= gz && z <= gz + 2) {
+                if (x >= gx && x <= gx + 2 && z >= gz && z <= gz + 2 && cellRoom[z * DungeonLayout.GRID + x] == id) {
                     cellRoom[z * DungeonLayout.GRID + x] = MapCode.NO_ROOM;
                 }
             }

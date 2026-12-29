@@ -34,6 +34,8 @@ Part of the sim docs: [SIM.md](SIM.md).
   Withermancer). `SimBuilder.singleRoomCells` drops the capture's empty quarter (no block in y 66..99, RoomTileAudit's test;
   emptiest tile otherwise, with a warning) and its connectors. Market is the one L with no empty quarter (its emptiest,
   tile 0,1, still holds 18,311 blocks); whether that is its real missing quarter is not verified.
+  On a real floor another room can stand in an L's missing quarter: `cutNotch` takes only the L's own cells (it cut the
+  neighbor off the map, and Blood was then unreachable, so the floor got no wither doors or keys).
 
 ## What the held map shows, and the sim's stand-in (`HeldMap`)
 
