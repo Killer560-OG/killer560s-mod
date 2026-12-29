@@ -182,7 +182,7 @@ public final class SimLiveMobs {
                 Map<BlockPos, SimMobLooks.Look> lookAt = new HashMap<>();
                 var frame = frames.get(e.getKey());
                 // Keep only spots a mob can walk to; walled-in or sealed-off spots are ones Hypixel never spawns at.
-                Set<Long> reach = reachable(level, layout, room, walkStart(level, layout, room, e.getValue()));
+                Set<Long> reach = walkable(level, layout, room, e.getValue());
                 if (boxes != null) {
                     for (int[] bx : boxes) {
                         BlockPos feet = spotIn(level, frame, bx, reach);
@@ -258,7 +258,7 @@ public final class SimLiveMobs {
                 if (withFels && !got.isEmpty()) {
                     // A Fel lies a few blocks from a starred mob: starred in about 2 rooms of 5, unstarred in 1 of 3.
                     if (rng.nextInt(5) < 2) {
-                        BlockPos f = besideSpot(level, layout, room, got.get(rng.nextInt(got.size())), got, rng);
+                        BlockPos f = besideSpot(level, layout, room, got.get(rng.nextInt(got.size())), got, rng, reach);
                         if (f != null) {
                             SimMobs.spawnFelLive(level, f, true);
                             got.add(f);
@@ -268,7 +268,7 @@ public final class SimLiveMobs {
                         }
                     }
                     if (rng.nextInt(3) == 0) {
-                        BlockPos f = besideSpot(level, layout, room, got.get(rng.nextInt(got.size())), got, rng);
+                        BlockPos f = besideSpot(level, layout, room, got.get(rng.nextInt(got.size())), got, rng, reach);
                         if (f != null) {
                             SimMobs.spawnFelLive(level, f, false);
                             plainFels++;
@@ -310,7 +310,34 @@ public final class SimLiveMobs {
         return null;
     }
 
-    /** Where the walk check of {@code room} starts; with no start there is no check at all. */
+    /** The floor cells of {@code room} one can walk to from its doorways; a room with no door is walked from its middle. */
+    private static Set<Long> walkable(ServerLevel level, DungeonLayout layout, int room, List<BlockPos> centers) {
+        List<BlockPos> starts = new ArrayList<>();
+        int grid = DungeonLayout.GRID;
+        for (int t : layout.tiles(room)) {
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = t % grid + d[0];
+                int z = t / grid + d[1];
+                if (x < 0 || z < 0 || x >= grid || z >= grid || !layout.isDoor(z * grid + x)) continue;
+                BlockPos door = DungeonLayout.cellCenter(x, z);
+                // Past the door's own blocks, shut at GO: the first floor of the room inside it.
+                for (int in = 2; in <= 5; in++) {
+                    BlockPos feet = standable(level, door.offset(-d[0] * in, -1, -d[1] * in));
+                    if (feet != null) {
+                        starts.add(feet);
+                        break;
+                    }
+                }
+            }
+        }
+        if (starts.isEmpty()) {
+            BlockPos middle = walkStart(level, layout, room, centers);
+            return middle == null ? null : reachable(level, layout, room, List.of(middle));
+        }
+        return reachable(level, layout, room, starts);
+    }
+
+    /** Where the walk check of a {@code room} with no door starts; with no start there is no check at all. */
     private static BlockPos walkStart(ServerLevel level, DungeonLayout layout, int room, List<BlockPos> centers) {
         for (BlockPos c : centers) {
             BlockPos feet = standable(level, c);
@@ -330,7 +357,7 @@ public final class SimLiveMobs {
                                 || layout.roomAtWorld(c.getX() + dx + 0.5, c.getZ() + dz + 0.5) != room) continue;
                         BlockPos feet = standable(level, c.offset(dx, 0, dz));
                         if (feet == null || done.contains(feet.asLong())) continue;
-                        Set<Long> island = reachable(level, layout, room, feet);
+                        Set<Long> island = reachable(level, layout, room, List.of(feet));
                         done.addAll(island);
                         floods++;
                         if (island.size() > bestSize) {
@@ -371,24 +398,26 @@ public final class SimLiveMobs {
         return null;
     }
 
-    /** Floor cells a mob can walk to inside {@code room} from {@code start} (steps up 1, drops up to 3), or null with no start. */
-    private static Set<Long> reachable(ServerLevel level, DungeonLayout layout, int room, BlockPos start) {
-        if (start == null) return null;
+    /** Floor cells one can get to on foot inside {@code room} from {@code starts}: steps up 1, any drop, ladders and vines. */
+    private static Set<Long> reachable(ServerLevel level, DungeonLayout layout, int room, List<BlockPos> starts) {
         Set<Long> seen = new HashSet<>();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        seen.add(start.asLong());
-        queue.add(start);
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>(starts);
+        starts.forEach(p -> seen.add(p.asLong()));
         while (!queue.isEmpty() && seen.size() < 60000) {
             BlockPos p = queue.poll();
+            if (climbable(level, p) && open(level, p.above()) && seen.add(p.above().asLong())) {
+                queue.add(p.above());
+            }
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                 int x = p.getX() + d[0];
                 int z = p.getZ() + d[1];
                 if (layout.roomAtWorld(x + 0.5, z + 0.5) != room) continue;
-                for (int dy = 1; dy >= -3; dy--) {
-                    BlockPos f = new BlockPos(x, p.getY() + dy, z);
-                    if (solid(level, f.below()) && !solid(level, f) && !solid(level, f.above())
-                            && (dy >= 0 || !solid(level, p.offset(d[0], 0, d[1])) && !solid(level, p.offset(d[0], 1, d[1])))
-                            && (dy <= 0 || !solid(level, p.above(2)))) {
+                boolean headroom = open(level, p.above(2));
+                boolean level0 = open(level, new BlockPos(x, p.getY(), z)) && open(level, new BlockPos(x, p.getY() + 1, z));
+                for (int y = headroom ? p.getY() + 1 : p.getY(); y > level.getMinY(); y--) {
+                    if (y < p.getY() && !level0) break;
+                    BlockPos f = new BlockPos(x, y, z);
+                    if (open(level, f) && open(level, f.above()) && (climbable(level, f) || !open(level, f.below()))) {
                         if (seen.add(f.asLong())) queue.add(f);
                         break;
                     }
@@ -398,12 +427,20 @@ public final class SimLiveMobs {
         return seen;
     }
 
+    private static boolean open(ServerLevel level, BlockPos p) {
+        return !solid(level, p) || climbable(level, p);
+    }
+
+    private static boolean climbable(ServerLevel level, BlockPos p) {
+        return level.getBlockState(p).is(net.minecraft.tags.BlockTags.CLIMBABLE);
+    }
+
     /** The rooms whose mobs stood on spawn-box spots at the last GO, and those spots, for tests. */
     public static Map<String, List<BlockPos>> boxSpotsPlaced() { return Map.copyOf(BOX_SPOTS_IN); }
 
     /** An open floor spot 2-4 blocks from {@code near}, in the same room and clear of {@code taken}, or null. */
     private static BlockPos besideSpot(ServerLevel level, DungeonLayout layout, int room, BlockPos near, List<BlockPos> taken,
-                                       java.util.Random rng) {
+                                       java.util.Random rng, Set<Long> reach) {
         // Never below the doorway floor less one: a key dropped in a pit cannot be reached.
         int floorMin = DungeonLayout.doorBlock(0).getY() - 1;
         for (int tries = 0; tries < 60; tries++) {
@@ -415,7 +452,8 @@ public final class SimLiveMobs {
             for (int y = Math.max(near.getY() - 2, floorMin); y <= Math.min(near.getY() + 2, floorMin + 5); y++) {
                 BlockPos feet = new BlockPos(x, y, z);
                 if (solid(level, feet.below()) && !solid(level, feet) && !solid(level, feet.above())
-                        && !solid(level, feet.above(2)) && level.getFluidState(feet).isEmpty()) {
+                        && !solid(level, feet.above(2)) && level.getFluidState(feet).isEmpty()
+                        && (reach == null || reach.contains(feet.asLong()))) {
                     boolean far = true;
                     for (BlockPos o : taken) {
                         far &= o.distSqr(feet) >= 4;

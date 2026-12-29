@@ -35,7 +35,8 @@
      "Dungeon sim: an L room on a drawn floor or map code shows as one room on the map, and no door opens into the empty quarter of its box",
      "Auto Routes: after a warp is refused or corrected mid-chain, a node no longer fires again before the answers of warps already sent arrive, so it no longer lands a couple of blocks off",
      "Interactive Map, Dungeons Autopilot and Auto Clear: a warp trip early in a run, or right after rooms change, starts up to 0.7 s sooner while the floor is still being mapped; a press the half-mapped floor had no time for is planned another way instead of failing",
-     "Map trips are no longer one warp longer when the PC is busy"
+     "Map trips are no longer one warp longer when the PC is busy",
+     "Dungeon sim: mobs and the keys they drop are only placed where you can get to from a door of their room"
     ]
    }
   ]
