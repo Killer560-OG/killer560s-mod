@@ -19,20 +19,6 @@ public final class BazaarFlipConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-bazaarflip.json");
 
-    /** How the scanner picks between candidates. */
-    public enum RankingMode {
-        /** Realized profit as a percentage of what was actually spent. */
-        PERCENTAGE_MARGIN("Percentage Margin"),
-        /** Raw coins of profit for one buy-and-sell cycle. */
-        TOTAL_PROFIT_PER_RUN("Total Profit Per Run");
-
-        public final String display;
-
-        RankingMode(String display) {
-            this.display = display;
-        }
-    }
-
     /** Lowest and highest speed-slider positions. 1 is the most cautious, 10 the fastest. */
     public static final int MIN_SPEED = 1;
     public static final int MAX_SPEED = 10;
@@ -41,7 +27,6 @@ public final class BazaarFlipConfig {
 
     private boolean enabled = false;
     private int startKeyCode = KeyUtil.NONE;
-    private RankingMode rankingMode = RankingMode.TOTAL_PROFIT_PER_RUN;
     /** Stop once the purse reaches this. 0 means no target ({@link #parseCoins}). */
     private long targetPurse = 0L;
     /** Menu speed, 1 to 10. */
@@ -95,7 +80,6 @@ public final class BazaarFlipConfig {
             // sanitizeBind, not sanitize: a mouse button is a legal bind here and is stored as a negative
             // code (see KeyUtil.MOUSE_CODE_BASE); plain sanitize would throw it away on every load.
             cfg.startKeyCode = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "startKeyCode", cfg.startKeyCode));
-            cfg.rankingMode = ConfigJson.getEnum(obj, "rankingMode", RankingMode.class, cfg.rankingMode);
             cfg.targetPurse = clampPurse(ConfigJson.getLong(obj, "targetPurse", cfg.targetPurse));
             cfg.speed = clampSpeed(ConfigJson.getInt(obj, "speed", cfg.speed));
             cfg.autopilot = ConfigJson.getBool(obj, "autopilot", cfg.autopilot);
@@ -115,7 +99,6 @@ public final class BazaarFlipConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("startKeyCode", startKeyCode);
-        obj.addProperty("rankingMode", rankingMode.name());
         obj.addProperty("targetPurse", targetPurse);
         obj.addProperty("speed", speed);
         obj.addProperty("autopilot", autopilot);
@@ -153,24 +136,6 @@ public final class BazaarFlipConfig {
 
     public void setStartKeyCode(int code) {
         this.startKeyCode = KeyUtil.sanitizeBind(code);
-    }
-
-    public RankingMode getRankingMode() {
-        return rankingMode;
-    }
-
-    public void setRankingMode(RankingMode mode) {
-        this.rankingMode = mode == null ? RankingMode.TOTAL_PROFIT_PER_RUN : mode;
-    }
-
-    /** Cycles to the next mode, for a one-button GUI row. */
-    public void cycleRankingMode() {
-        cycleRankingMode(1);
-    }
-
-    public void cycleRankingMode(int dir) {
-        RankingMode[] all = RankingMode.values();
-        rankingMode = all[Math.floorMod(rankingMode.ordinal() + dir, all.length)];
     }
 
     public long getTargetPurse() {

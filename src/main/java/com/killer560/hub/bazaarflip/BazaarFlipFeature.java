@@ -359,7 +359,7 @@ public final class BazaarFlipFeature {
         beginScan(purse, "starting");
         ModChat.send("Bazaar Flip", ModChat.text("Scanning the Bazaar... purse "),
                 ModChat.value(String.format(Locale.US, "%,.0f", purse)),
-                ModChat.dim(", ranking by " + cfg.getRankingMode().display));
+                ModChat.dim(", most profit first"));
         return null;
     }
 
@@ -516,7 +516,7 @@ public final class BazaarFlipFeature {
             setState(State.SCANNING);
         }
         BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
-        BazaarFlipScanner.scanAsync(purse, cfg.getRankingMode(), BazaarFlipNpcLimit.remaining())
+        BazaarFlipScanner.scanAsync(purse, BazaarFlipNpcLimit.remaining())
                 .whenComplete((result, error) -> {
                     if (generation == scanGeneration) {
                         scanPending = false;

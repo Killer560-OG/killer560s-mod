@@ -74,12 +74,11 @@ public final class BazaarFlipCommands {
                     ModChat.text("stand somewhere the Purse line is shown."));
             return;
         }
-        BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
         ModChat.send(FEATURE, ModChat.text("Scanning with purse "),
                 ModChat.value(String.format(Locale.US, "%,.0f", purse)),
-                ModChat.dim(", ranking by " + cfg.getRankingMode().display + ", NPCs pay "
+                ModChat.dim(", most profit first, NPCs pay "
                         + String.format(Locale.US, "%,.0f", BazaarFlipNpcLimit.remaining()) + " more today..."));
-        BazaarFlipScanner.scanAsync(purse, cfg.getRankingMode(), BazaarFlipNpcLimit.remaining())
+        BazaarFlipScanner.scanAsync(purse, BazaarFlipNpcLimit.remaining())
                 .thenAccept(result -> net.minecraft.client.Minecraft.getInstance().execute(() -> print(result, top)));
     }
 

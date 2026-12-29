@@ -51,7 +51,7 @@ public final class BazaarFlipScanner {
             long atMs,
             int productsWithNpcPrice,
             int profitableCount,
-            /** Every candidate with a net profit above 0, best first by the requested ranking mode. */
+            /** Every candidate with a net profit above 0, most profit per run first. */
             List<BazaarFlipCandidate> ranked,
             String error
     ) {
@@ -123,12 +123,10 @@ public final class BazaarFlipScanner {
      * calls it only while running.
      *
      * @param purse           coins available to spend, so the result is the best flip he can afford
-     * @param mode            how to order the survivors
      * @param npcCoinsLeft    coins the NPCs will still pay today ({@link BazaarFlipNpcLimit#remaining()}): no candidate
      *                        is sized past what can be sold
      */
-    public static CompletableFuture<ScanResult> scanAsync(double purse, BazaarFlipConfig.RankingMode mode,
-                                                          double npcCoinsLeft) {
+    public static CompletableFuture<ScanResult> scanAsync(double purse, double npcCoinsLeft) {
         List<BazaarFlipCandidate> fixed = testHooksAllowed() ? testCandidates : null;
         if (fixed != null) {
             List<BazaarFlipCandidate> list = new ArrayList<>();
@@ -163,7 +161,7 @@ public final class BazaarFlipScanner {
                     } else if (fresh.error() != null) {
                         result = new ScanResult(System.currentTimeMillis(), 0, 0, List.of(), fresh.error());
                     } else {
-                        result = cost(fresh.books().books(), purse, mode, npcCoinsLeft);
+                        result = cost(fresh.books().books(), purse, npcCoinsLeft);
                     }
                     last = result;
                     return result;
@@ -205,8 +203,7 @@ public final class BazaarFlipScanner {
     /**
      * The costing itself, separate from the fetch so a known book can drive it.
      */
-    public static ScanResult cost(Map<String, List<BazaarOrderLevel>> books, double purse,
-                                  BazaarFlipConfig.RankingMode mode, double npcCoinsLeft) {
+    public static ScanResult cost(Map<String, List<BazaarOrderLevel>> books, double purse, double npcCoinsLeft) {
         if (books == null || books.isEmpty()) {
             return new ScanResult(System.currentTimeMillis(), 0, 0, List.of(),
                     "the Bazaar returned no order books");
@@ -241,19 +238,14 @@ public final class BazaarFlipScanner {
             profitable++;
             survivors.add(candidate);
         }
-        survivors.sort(comparator(mode));
+        survivors.sort(MOST_PROFIT_FIRST);
         return new ScanResult(System.currentTimeMillis(), withNpcPrice, profitable, List.copyOf(survivors), null);
     }
 
-    /** Ranking. Ties broken by the other metric so the order is stable rather than input-order-dependent. */
-    private static Comparator<BazaarFlipCandidate> comparator(BazaarFlipConfig.RankingMode mode) {
-        if (mode == BazaarFlipConfig.RankingMode.PERCENTAGE_MARGIN) {
-            return Comparator.comparingDouble(BazaarFlipCandidate::marginPercent).reversed()
-                    .thenComparing(Comparator.comparingDouble(BazaarFlipCandidate::profit).reversed());
-        }
-        return Comparator.comparingDouble(BazaarFlipCandidate::profit).reversed()
-                .thenComparing(Comparator.comparingDouble(BazaarFlipCandidate::marginPercent).reversed());
-    }
+    /** The coins one buy-and-sell run makes, then the margin, so equal profits never list in catalog order. */
+    private static final Comparator<BazaarFlipCandidate> MOST_PROFIT_FIRST =
+            Comparator.comparingDouble(BazaarFlipCandidate::profit).reversed()
+                    .thenComparing(Comparator.comparingDouble(BazaarFlipCandidate::marginPercent).reversed());
 
     /**
      * Walks one product's instant-buy book cheapest-first and reports what a real purchase would do.
