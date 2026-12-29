@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Report Bans' settings: the switch (OFF by default, import-locked so only the player turns it on) and the bookkeeping that makes a ban reported once (hashed keys of bans sent, send times). */
+/** Auto Report Bans' settings: the switch (OFF by default; import-locked, so a profile never changes it) and the bookkeeping that makes a ban reported once (hashed keys of bans sent, send times). */
 public final class BanReportConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-banreport.json");

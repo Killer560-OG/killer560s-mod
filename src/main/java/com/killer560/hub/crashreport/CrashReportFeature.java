@@ -43,8 +43,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Crash Reports: opt-in, OFF by default. After a crash ONE report (the crash file, mod version, commit, variant,
- * Minecraft version, other mods and features on) goes through the relay ({@code POST /crash-report}) to the admins.
+ * Auto Crash Reports: OFF by default; a yes in the first-launch tour, skipping that tour unanswered or the card's switch
+ * turns it on. After a crash ONE report (the crash file, mod version, commit, variant, Minecraft version, other mods and
+ * features on) goes through the relay ({@code POST /crash-report}) to a private staff channel.
  *
  * <p>Sent as it crashes, from {@code mixin.CrashReportSaveMixin} (the crashing thread waits up to {@link #LIVE_WAIT_S}
  * s), else on the next start for the NEWEST crash file only (a JVM crash never reaches Java code). Each file is sent
@@ -394,7 +395,7 @@ public final class CrashReportFeature {
         if (mc != null) {
             mc.execute(() -> {
                 if (status == 200) {
-                    ModChat.send(FEATURE, ModChat.good("Crash report sent"), ModChat.text(" to killer560's admins."));
+                    ModChat.send(FEATURE, ModChat.good("Crash report sent"), ModChat.text(" to killer560's staff."));
                 } else {
                     ModChat.send(FEATURE, ModChat.bad("Crash report not sent: "),
                             ModChat.text(why.isEmpty() ? "relay returned HTTP " + status : why));

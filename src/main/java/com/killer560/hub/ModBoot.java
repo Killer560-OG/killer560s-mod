@@ -134,13 +134,13 @@ public final class ModBoot implements ClientModInitializer {
         part("Warp Out", () -> com.killer560.hub.warpout.WarpOutCommand.register());
         part("Hypixel join watcher", () -> HypixelJoinWatcher.register());
         part("account activity", () -> com.killer560.hub.accounts.AccountActivity.register());
-        // Auto Report Bans (opt-in, OFF by default): loads its switch, which starts the session log tap when on.
+        // Auto Report Bans (OFF by default): loads its switch, which starts the session log tap when on.
         part("Auto Report Bans", () -> com.killer560.hub.banreport.BanReportFeature.register());
-        // Auto Crash Reports (opt-in, OFF by default): one tick listener that looks for a new crash file once per start.
+        // Auto Crash Reports (OFF by default): one tick listener that looks for a new crash file once per start.
         part("Auto Crash Reports", () -> com.killer560.hub.crashreport.CrashReportFeature.register());
         // Share To Website (ON by default): uploads a finished run off-thread; a world join retries a waiting upload or delete.
         part("Share To Website", () -> com.killer560.hub.sharesite.ShareToWebsite.register());
-        // Share Extra Data (opt-in through the tour, OFF in a fresh config): one join listener; nothing runs before a join.
+        // Share Extra Data (OFF in a fresh config): one join listener; nothing runs before a join.
         part("Share Extra Data", () -> com.killer560.hub.shareextra.ShareExtra.register());
         // Online Count (always on, no setting): an anonymous session id and the island, once a minute on Hypixel.
         part("Online Count", () -> com.killer560.hub.onlinecount.OnlinePresence.register());

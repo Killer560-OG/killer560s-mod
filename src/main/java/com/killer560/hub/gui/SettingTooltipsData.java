@@ -220,7 +220,7 @@ final class SettingTooltipsData {
         d.put("party tracker", "Shows each teammate's Simon Says progress and ETA from party chat.");
         d.put("announce key", "Keybind that sends your reset message to party chat.");
         d.put("auto message", "Sends your reset message in party chat whenever the device resets.");
-        d.put("reset message", "The party chat text sent when Simon Says resets or restarts.");
+        d.put("reset message", "The party chat text sent when Simon Says resets or restarts, or when you press the Announce Key.");
         d.put("dungeon/trigger bot", "Clicks the next correct Simon Says button once your crosshair is on it (cheat build only).");
         d.put("trigger bot", "Clicks the correct target once your crosshair is on it (cheat build only).");
         d.put("auto solve", "Clicks the whole Simon Says sequence for you each round (cheat build only).");
@@ -938,8 +938,8 @@ final class SettingTooltipsData {
         d.put("swap slot", "Hotbar slot (1-9) to switch to before clicking a secret.");
         d.put("notify me of updates", "Tells you once per launch, when you join a world, if a newer release of the mod exists.");
         d.put("auto update", "Installs new versions for you, on by default. It follows its Channel: Full Release or Beta (the newest dev build).");
-        d.put("ban reports", "Opt-in, off by default. If you get banned on Hypixel, sends one report to killer560's staff so they can tell whether the mod was the cause.");
-        d.put("ban reports/auto report bans", "Off by default. If you're ever banned, sends the Discord admins: the features you had on and their settings, this session's mod log, the ban message and mod version. Never: tokens, passwords, session IDs, other players' names or chat, your IP or API keys. Once per ban.");
+        d.put("ban reports", "Off by default; skipping the first-launch tour without answering turns it on. If you get banned on Hypixel, sends one report to killer560's staff so they can tell whether the mod was the cause.");
+        d.put("ban reports/auto report bans", "Off by default; skipping the first-launch tour without answering turns it on. If you're ever banned, sends killer560's staff: the ban message, your Minecraft name, the mod version, the features you had on and their settings, and this session's mod log. Taken out first: tokens, passwords, session IDs, API keys, your IP, other players' chat and the player names it knows. Once per ban.");
         d.put("auto update/channel", "Which release Auto Update follows: Full Release (the newest numbered release) or Beta (the rolling dev build, newer and less tested). Left click forward, right click back.");
         d.put("tell me about new features", "When an update brings new features, asks on the title screen whether to add them to this build.");
         d.put("add more modules", "Pick features to add to this build, or take some out. They change after a restart.");

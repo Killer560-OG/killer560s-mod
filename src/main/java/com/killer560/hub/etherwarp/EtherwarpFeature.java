@@ -10,8 +10,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModChat;
@@ -31,7 +29,6 @@ import com.killer560.hub.compat.McRender;
 public final class EtherwarpFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-etherwarp");
-    private static final double MAX_LOOK_DISTANCE = 64.0;
 
     private EtherwarpFeature() {
     }
@@ -322,23 +319,7 @@ public final class EtherwarpFeature {
         return addAt(name, below);
     }
 
-    /** @return a user-facing status message for the command/GUI to show. */
-    public static String addAtLookTarget(String name) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.level == null) {
-            return "§c[Etherwarp] You need to be in a world to add a waypoint.";
-        }
-        if (!EtherwarpWaypointsConfig.getInstance().isHighlightBlocks()) {
-            return "§c[Etherwarp] Etherwarp Waypoints is off (Secrets > Etherwarp Waypoints).";
-        }
-        Vec3 pos = resolveLookTarget(client);
-        if (pos == null) {
-            return "§c[Etherwarp] Not looking at anything within " + (int) MAX_LOOK_DISTANCE + " blocks.";
-        }
-        return addAt(name, BlockPos.containing(pos.x, pos.y, pos.z));
-    }
-
-    /** Shared by {@link #addAtFeet} and {@link #addAtLookTarget}: converts the real block you picked into a
+    /** Converts the real block you picked into a
      *  room-relative position for the room you're currently standing in, and saves it. */
     private static String addAt(String name, BlockPos real) {
         RoomContext ctx = currentRoomContext();
@@ -521,24 +502,6 @@ public final class EtherwarpFeature {
         LOGGER.info("[Etherwarp] Deleted \"{}\" (#{}) in room \"{}\"", w.name, w.order, w.roomName);
         ModChat.send(CHAT, ModChat.text("Deleted "), ModChat.value(label(w)), ModChat.dim(" from " + w.roomName));
         return true;
-    }
-
-    /** Prefers the block/entity under your crosshair (vanilla's hit result); falls back to a point a few blocks in front of you. */
-    private static Vec3 resolveLookTarget(Minecraft client) {
-        HitResult hit = client.hitResult;
-        if (hit != null && hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit) {
-            var blockPos = blockHit.getBlockPos();
-            return new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5);
-        }
-        if (hit != null && hit.getType() != HitResult.Type.MISS) {
-            return hit.getLocation();
-        }
-        if (client.player != null) {
-            Vec3 eye = client.player.getEyePosition();
-            Vec3 look = client.player.getLookAngle();
-            return eye.add(look.scale(5));
-        }
-        return null;
     }
 
     /** For the GUI tab: every waypoint saved for the room you're in, in placement order; empty while you aren't in an identified room. */

@@ -35,7 +35,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +45,8 @@ import java.util.Map;
  * The first-launch tour: killer560, as a 3D player model in his own skin ({@link Guide}), walks the new player through the mod in a few scenes with a themed
  * speech bubble ({@link SpeechBubble}) whose tail comes from his mouth. It runs once per instance, over the title
  * screen ({@link IntroLauncher}); Home's Replay Intro runs it again. Escape asks before skipping; Skip Guide skips at
- * once. Skipping an auto-opened tour turns on each question left unanswered (a replay changes nothing).
+ * once. Skipping an auto-opened tour turns on each question left unanswered (a replay changes nothing); a note above
+ * Skip Guide and the Escape question name what that is and where to turn it off.
  *
  * <p>Scenes: welcome (time estimate, Skip Guide), how to open the mod (the real Open Menu key), the menu with a theme and
  * a main menu style to pick (nothing changes until a choice is clicked), "change it anytime", which variant this is, the
@@ -68,18 +71,30 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     /** The same on a window without that room, where the row has no dots and its buttons are smaller. */
     private static final int NAV_SMALL_W = 170;
     private static final String TIME_TEXT = "About 1 minute";
+    /** The page dots: a dot's size, the current page's width, the gap between two and the box's padding. */
+    private static final int DOT = 3;
+    private static final int DOT_NOW = 8;
+    private static final int DOT_GAP = 2;
+    private static final int DOT_PAD = 5;
+    private static final int NOTE_PAD = 10;
+    private static final int CONFIRM_W = 232;
 
     private final Screen parent;
     private final List<Scene> scenes = new ArrayList<>();
     private int index;
     private final Guide guide = new Guide();
     private final SpeechBubble bubble = new SpeechBubble();
+    /** What skipping now would turn on ("" = nothing), and its laid-out words: above Skip Guide, or in the Escape question. */
+    private String skipNote = "";
+    private final SpeechBubble note = new SpeechBubble();
+    /** {x, y, w, h} of the note above the nav row, null while there is none. */
+    private int[] noteBox;
     /** Waiting for the guide to arrive before the bubble pops in. */
     private boolean bubbleWaiting = true;
     private boolean confirmingSkip;
     private boolean finished;
 
-    /** The answers to the two questions, null until one is clicked (Next waits for it). */
+    /** The answers to the questions, null until one is clicked (Next waits for it). */
     private Boolean banChoice;
     private Boolean crashChoice;
     private Boolean shareExtraChoice;
@@ -182,23 +197,24 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                     + "If you didn't mean to, delete this one and download the proper one."
                     : "You're on the {legit} version.\n"
                     + "If you ever feel like being naughty and using the cheat version, update to it.";
-            case BAN_LOGS -> "Want to share your ban logs? If Hypixel ever bans you, {Auto Report Bans} sends the ban "
-                    + "and this session's mod log to my staff, so we can find what caused it. Nothing is sent unless you "
-                    + "say yes.";
-            case CRASH_REPORTS -> "Want to send crash reports? If the game ever crashes, {Auto Crash Reports} sends "
-                    + "the crash report, your mods and the features you had on to my admins, with your Minecraft name "
-                    + "(you can turn that off in {Home}) and no tokens or IPs, so we can fix it. Nothing is sent unless you "
-                    + "say yes.";
+            case BAN_LOGS -> "Want to share your ban logs? If Hypixel ever bans you, {Auto Report Bans} sends my staff the "
+                    + "ban message, your Minecraft name, your mod settings and this session's mod log, so we can find what "
+                    + "caused it." + answers("Home > Ban Reports");
+            case CRASH_REPORTS -> "Want to send crash reports? If the game ever crashes, {Auto Crash Reports} sends my staff "
+                    + "the crash report, your other mods and the features you had on, with your Minecraft name and linked "
+                    + "Discord (you can leave those out), so we can fix it. Tokens and IPs are taken out first."
+                    + answers("Home > Crash Reports");
             case SHARE_EXTRA -> "Want to share extra data? {Share Extra Data} sends game data we ask for under a random "
                     + "id: the dungeon maps you see, for an exact map predictor, and the names of players in your lobbies, for "
-                    + "name suggestions. Never your account, tokens or chat. Turn it off anytime in {Misc > " + ShareExtraDataTab.NAME + "}.";
+                    + "name suggestions. Never tokens or chat, and your account only if you add it."
+                    + answers("Misc > " + ShareExtraDataTab.NAME);
             case DISCORD_LINK -> discordLinkText();
             case AUTO_UPDATE -> "{Auto Update} keeps the mod up to date by itself, installing new versions when you close "
-                    + "the game. Want it on? You can change it anytime in {Home}.";
+                    + "the game. It's on by default. Want it? You can change it anytime in {Home > Auto Update}.";
             case SHARE_WEBSITE -> ShareToWebsiteConfig.getInstance().isEnabled()
-                    ? "{Share To Website} is on: after each dungeon run, your floor times, secrets and terminal times go to "
-                    + "your page on my website, so you and your friends can look them up. Never anyone else's name. "
-                    + "Turn it off anytime in {Home > " + ShareToWebsiteTab.NAME + "}; that deletes your page and your own board rows "
+                    ? "{Share To Website} is on: after each dungeon run, stats like your floor times, secrets and terminal "
+                    + "times go to your page on my website, where anyone can look you up by name. The leaderboards also name "
+                    + "the party you ran with. Turn it off anytime in {Home > " + ShareToWebsiteTab.NAME + "}; that deletes your page and your own board rows "
                     + "(your name can still show in a teammate's shared run)."
                     : "{Share To Website} is off: nothing is sent, and your page on my website is deleted. You can turn it "
                     + "back on anytime in {Home > " + ShareToWebsiteTab.NAME + "}.";
@@ -207,6 +223,40 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             case COMMUNITY -> "Last thing! Join the {Discord} if you're not in it already, and subscribe to my "
                     + "{YouTube} channel.\nFound a bug? DM me or make a report on the Discord. Have fun!";
         };
+    }
+
+    /** How a question page ends: what a no and a skip do, and where the setting is. A skip answers only an auto-opened tour. */
+    private String answers(String where) {
+        return "\nSay no and nothing is sent. If you skip " + (autoOpened ? "the tour without answering, it turns on."
+                : "without answering, it stays as it is.") + " Turn it off anytime in {" + where + "}.";
+    }
+
+    /** What {@code button} turns on if clicked now and where to turn it off, "" when a skip changes nothing. */
+    private String skipNote(String button) {
+        Map<String, String> on = new LinkedHashMap<>();
+        if (autoOpened) {
+            if (banChoice == null && !BanReportConfig.getInstance().isEnabled()) {
+                on.put("{Auto Report Bans}", "{Home}");
+            }
+            if (crashChoice == null && !CrashReportConfig.getInstance().isEnabled()) {
+                on.put("{Auto Crash Reports}", "{Home}");
+            }
+            if (shareExtraChoice == null && !ShareExtraConfig.getInstance().isEnabled()) {
+                on.put("{" + ShareExtraDataTab.NAME + "}", "{Misc}");
+            }
+            if (updateChoice == null && !AutoUpdateConfig.getInstance().isEnabled()) {
+                on.put("{Auto Update}", "{Home}");
+            }
+        }
+        return on.isEmpty() ? "" : button + " turns on " + and(on.keySet()) + ". Turn " + (on.size() == 1 ? "it" : "them")
+                + " off anytime in " + and(new LinkedHashSet<>(on.values())) + ".";
+    }
+
+    /** "a", "a and b", "a, b and c". */
+    private static String and(Collection<String> words) {
+        String all = String.join(", ", words);
+        int last = all.lastIndexOf(", ");
+        return last < 0 ? all : all.substring(0, last) + " and " + all.substring(last + 2);
     }
 
     /** The Discord Link scene's words, by the link's state (a relay that cannot be reached never stops the tour). */
@@ -247,7 +297,8 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     private float spotX(Spot s) {
         return switch (s) {
             case LEFT -> 16;
-            case NEAR -> Math.min(this.width * 0.16f, 90);
+            // Never so far right that the bubble beside him runs off a small screen.
+            case NEAR -> Math.max(16, Math.min(Math.min(this.width * 0.16f, 90), this.width - Guide.BOX_W - NAV_MIN_W - 26));
             case RIGHT -> this.width - Guide.BOX_W - 16;
         };
     }
@@ -306,14 +357,18 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         bubbleWidgets.clear();
         nextButton = null;
         long now = MenuAnim.now();
+        noteBox = null;
+        skipNote = skipNote(confirmingSkip ? "Skip Tour" : "Skip Guide");
         if (confirmingSkip) {
+            layOutNote(CONFIRM_W, now);
+            int[] box = confirmBox();
             int cx = this.width / 2;
-            int cy = this.height / 2;
-            add(new IntroButton(cx - 104, cy + 8, 100, NAV_H, "Keep Going", IntroButton.Kind.PRIMARY, () -> {
+            int cy = box[1] + box[3] - NAV_H - 6;
+            add(new IntroButton(cx - 104, cy, 100, NAV_H, "Keep Going", IntroButton.Kind.PRIMARY, () -> {
                 confirmingSkip = false;
                 rebuildWidgets();
             }), false);
-            add(new IntroButton(cx + 4, cy + 8, 100, NAV_H, "Skip Tour", IntroButton.Kind.PLAIN, this::finish), false);
+            add(new IntroButton(cx + 4, cy, 100, NAV_H, "Skip Tour", IntroButton.Kind.PLAIN, this::finish), false);
             return;
         }
         Scene s = scene();
@@ -411,6 +466,12 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         int bh = bubble.textHeight() + 2 * SpeechBubble.padY() + (lines.isEmpty() ? 0 : lines.size() * (CHIP_H + GAP) + 4);
         int bottom = navY() - 10;
         int bx = guideOnLeft() ? lane[0] : lane[1] - bw;
+        if (!skipNote.isEmpty()) {
+            layOutNote(bw, now);
+            int h = note.textHeight() + 10;
+            noteBox = new int[]{bx, navY() - GAP - h, bw, h};
+            bottom = noteBox[1] - 8;
+        }
         int by = bottom - bh;
         bubble.setTarget(bx, by, bw, bh, now);
         int cy = by + SpeechBubble.padY() + bubble.textHeight() + 6;
@@ -455,6 +516,12 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         if (!last) {
             add(new IntroButton(navX0, ny, navSmall ? 60 : 74, NAV_H, "Skip Guide", IntroButton.Kind.PLAIN, this::finish), false);
         }
+    }
+
+    /** Wraps the skip note for a box {@code boxW} wide. */
+    private void layOutNote(int boxW, long now) {
+        note.setText(skipNote, boxW - 2 * NOTE_PAD, now);
+        note.finishTyping();
     }
 
     /**
@@ -802,14 +869,20 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             if (index == 0) {
                 drawTimeBox(g, timeBox()[0], navY());
             } else {
-                drawDots(g, middleX(dotsWidth()), navY());
+                drawDots(g);
+            }
+            if (noteBox != null) {
+                int[] fill = SpeechBubble.fill();
+                SpeechBubble.roundBox(g, noteBox[0], noteBox[1], noteBox[2], noteBox[3], NAV_H / 2f, fill[0], fill[1],
+                        MenuStyle.alpha(MenuStyle.OR, 0xB0), 1f, true);
+                note.drawText(g, now, noteBox[0] + NOTE_PAD, noteBox[1] + 6, 255);
             }
         }
 
         super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         if (confirmingSkip) {
-            drawConfirm(g);
+            drawConfirm(g, now);
             super.extractRenderState(g, mouseX, mouseY, partialTick);
         }
     }
@@ -829,9 +902,10 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         return left + Math.max(GAP, (right - left - w) / 2);
     }
 
-    private int dotsWidth() {
-        int n = scenes.size();
-        return 8 + (n - 1) * 4 + (n - 1) * 3 + 14;
+    /** {x, y, w, h} of the page dots' box (on every scene but the first). */
+    public int[] dotsBox() {
+        int w = 2 * DOT_PAD + DOT_NOW + (scenes.size() - 1) * (DOT + DOT_GAP);
+        return new int[]{middleX(w), navY(), w, NAV_H};
     }
 
     private void drawTimeBox(GuiGraphicsExtractor g, int x, int y) {
@@ -842,34 +916,41 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         g.text(this.font, TIME_TEXT, x + 8, y + (NAV_H - 8) / 2 + 1, MenuStyle.DIM, MenuStyle.TEXT_SHADOW);
     }
 
-    private void drawDots(GuiGraphicsExtractor g, int x, int y) {
+    private void drawDots(GuiGraphicsExtractor g) {
         int n = scenes.size();
-        int w = dotsWidth();
+        int[] box = dotsBox();
         int[] fill = SpeechBubble.fill();
-        SpeechBubble.roundBox(g, x, y, w, NAV_H, NAV_H / 2f, fill[0], fill[1], MenuStyle.alpha(MenuStyle.OR, 0xB0), 1f,
-                true);
-        int dx = x + 7;
-        int dy = y + NAV_H / 2 - 2;
+        SpeechBubble.roundBox(g, box[0], box[1], box[2], NAV_H, NAV_H / 2f, fill[0], fill[1],
+                MenuStyle.alpha(MenuStyle.OR, 0xB0), 1f, true);
+        int dx = box[0] + DOT_PAD;
+        float dy = box[1] + (NAV_H - DOT) / 2f;
         for (int i = 0; i < n; i++) {
             int c = i == index ? MenuStyle.OR : i < index ? MenuStyle.alpha(MenuStyle.OR, 0x90) : MenuStyle.DIM2;
-            int dw = i == index ? 8 : 4;
-            SpeechBubble.roundBox(g, dx, dy, dw, 4, 2f, c, c, 0, 0f, false);
-            dx += dw + 3;
+            int dw = i == index ? DOT_NOW : DOT;
+            SpeechBubble.roundBox(g, dx, dy, dw, DOT, DOT / 2f, c, c, 0, 0f, false);
+            dx += dw + DOT_GAP;
         }
     }
 
-    private void drawConfirm(GuiGraphicsExtractor g) {
+    /** {x, y, w, h} of the Escape question's box, taller while it names what the skip turns on. */
+    public int[] confirmBox() {
+        int h = 64 + (skipNote.isEmpty() ? 0 : note.textHeight() + 8);
+        return new int[]{(this.width - CONFIRM_W) / 2, (this.height - h) / 2, CONFIRM_W, h};
+    }
+
+    private void drawConfirm(GuiGraphicsExtractor g, long now) {
         GuiRects r = GuiRects.begin(g);
         r.fill(0, 0, this.width, this.height, 0x80000000);
         r.submit();
-        int w = 232;
-        int h = 64;
-        int x = this.width / 2 - w / 2;
-        int y = this.height / 2 - 32;
+        int[] box = confirmBox();
         int[] fill = SpeechBubble.fill();
-        SpeechBubble.roundBox(g, x, y, w, h, 14f, fill[0], fill[1], MenuStyle.OR, 1.5f, true);
-        ScreenChrome.centered(g, "Skip the tour?", this.width / 2, y + 8, MenuStyle.TXT);
-        ScreenChrome.centered(g, "You can replay it from Home > Mod & HUD.", this.width / 2, y + 22, MenuStyle.DIM);
+        SpeechBubble.roundBox(g, box[0], box[1], box[2], box[3], 14f, fill[0], fill[1], MenuStyle.OR, 1.5f, true);
+        ScreenChrome.centered(g, "Skip the tour?", this.width / 2, box[1] + 8, MenuStyle.TXT);
+        if (!skipNote.isEmpty()) {
+            note.drawText(g, now, (this.width - note.textWidth()) / 2, box[1] + 23, 255);
+        }
+        ScreenChrome.centered(g, "You can replay it from Home > Mod & HUD.", this.width / 2, box[1] + box[3] - 42,
+                MenuStyle.DIM);
     }
 
     /** The menus scene steps through a few categories in the picture of the menu. */
@@ -976,6 +1057,16 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     /** The bubble's words for the current scene, markup removed. */
     public String bubbleText() {
         return bubble.plainText();
+    }
+
+    /** What the note above Skip Guide (or the Escape question) says a skip turns on, markup removed; "" when nothing. */
+    public String skipNoteText() {
+        return skipNote.isEmpty() ? "" : note.plainText();
+    }
+
+    /** {x, y, w, h} of the note above Skip Guide, GUI units of this screen, or null while there is none. */
+    public int[] skipNoteBox() {
+        return noteBox == null ? null : noteBox.clone();
     }
 
     /** The current scene's buttons by label ("Next", "Previous", "Skip Guide", a theme name, ...). */

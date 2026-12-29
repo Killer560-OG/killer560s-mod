@@ -46,7 +46,7 @@ public class DisconnectedScreenMixin {
 
     @Unique
     private void killer560smod$handle(Component reason) {
-        // Auto Report Bans (opt-in) reads every disconnect screen, joined or not; it does its own Hypixel and ban checks.
+        // Auto Report Bans reads every disconnect screen, joined or not; it does its own Hypixel and ban checks.
         com.killer560.hub.banreport.BanReportFeature.onDisconnectScreen(this, reason);
         if (!PendingConnection.isPending()) {
             return;

@@ -43,7 +43,6 @@ public class AccountProxyConfigScreen extends ProxyFormScreen {
             // No address: the same as Remove, rather than saving a profile that could never connect.
             AccountProxyStore.remove(account.uuid());
         }
-        onClose();
     }
 
     @Override

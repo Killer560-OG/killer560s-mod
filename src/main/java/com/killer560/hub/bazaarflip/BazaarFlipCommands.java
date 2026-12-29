@@ -26,6 +26,9 @@ public final class BazaarFlipCommands {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
+        for (String root : new String[]{"bazaarflip", "bzscan"}) {
+            com.killer560.hub.util.OffCommands.gate(root, FEATURE, BazaarFlipCommands::on);
+        }
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("bazaarflip")
                         .executes(context -> {
@@ -33,6 +36,7 @@ public final class BazaarFlipCommands {
                             return 1;
                         })
                         .then(ClientCommands.literal("start").executes(context -> {
+                            if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
                             String refusal = BazaarFlipFeature.start();
                             if (refusal != null) {
                                 ModChat.send(FEATURE, ModChat.bad("Can't start: "), ModChat.text(refusal));
@@ -47,9 +51,9 @@ public final class BazaarFlipCommands {
                             }
                             return 1;
                         }))
-                        , () -> BazaarFlipConfig.getInstance().isEnabled())));
+                        , BazaarFlipCommands::on)));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("bzscan")
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("bzscan")
                         .executes(context -> {
                             scan(DEFAULT_TOP);
                             return 1;
@@ -58,7 +62,12 @@ public final class BazaarFlipCommands {
                                 .executes(context -> {
                                     scan(IntegerArgumentType.getInteger(context, "top"));
                                     return 1;
-                                }))));
+                                })), BazaarFlipCommands::on)));
+    }
+
+    /** The flipper's own switch. Skyblock Only is not part of it: that is a different answer than "turned off". */
+    private static boolean on() {
+        return BazaarFlipConfig.getInstance().isEnabledRaw() && com.killer560.hub.fliphub.FlipHubConfig.on();
     }
 
     private static void help() {
@@ -68,6 +77,9 @@ public final class BazaarFlipCommands {
 
     /** One scan, printed. Uses the real purse, so what it prints is what the bot would actually pick. */
     private static void scan(int top) {
+        if (com.killer560.hub.util.SkyblockGate.blocksCommand()) {
+            return;
+        }
         Double purse = BazaarFlipFeature.readPurse();
         if (purse == null) {
             ModChat.send(FEATURE, ModChat.bad("Couldn't read your purse off the scoreboard - "),

@@ -1,19 +1,16 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.crashreport.CrashReportConfig;
-import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Crash Reports section: the same loud opt-in switch as Auto Report Bans, whether his name may go on a report, and what is
- * and is not sent. See {@code crashreport/CrashReportFeature}.
+ * Home's Crash Reports section: the same loud switch as Auto Report Bans, whether his name may go on a report, and what is sent
+ * and what is taken out. See {@code crashreport/CrashReportFeature}.
  */
 public class CrashReportTab extends BaseTab {
 
@@ -43,28 +40,21 @@ public class CrashReportTab extends BaseTab {
         }
 
         for (String line : LINES) {
-            String color = line.substring(0, 2);
-            String body = line.substring(2);
-            List<String> parts = MenuStyle.wrap(body, Math.max(40, contentWidth - 2), 4);
-            for (int i = 0; i < parts.size(); i++) {
-                String text = color + (i > 0 && body.startsWith("• ") ? "  " : "") + parts.get(i);
-                widgets.add(new StringWidget(contentX, y, contentWidth, 10, Component.literal(text), Minecraft.getInstance().font));
-                y += 11;
-            }
+            y = textLine(widgets, line, contentX, y, contentWidth);
         }
         dependents(widgets, requestRebuild, "Auto Crash Reports", cfg.isEnabled(), "Include My Minecraft Name", "Include My Discord");
         return widgets;
     }
 
-    /** What a report holds and never holds; kept to what {@code CrashReportFeature.buildPayload} really sends. */
+    /** What a report holds and what is taken out of it; kept to what {@code CrashReportFeature.buildPayload} really sends. */
     public static final String[] LINES = {
-            "§eIf the game crashes, this sends the Discord admins:",
+            "§eIf the game crashes, this sends killer560's staff:",
             "§7• the crash report",
             "§7• mod version, your other mods and features on",
-            "§eIt never sends:",
-            "§7• tokens, keys or your IP",
-            "§7• server addresses or other players' names",
-            "§7• your Minecraft name or linked Discord, if you turn them off above"
+            "§7• your Minecraft name and linked Discord, unless turned off above",
+            "§eTaken out first:",
+            "§7• tokens, keys and your IP",
+            "§7• server addresses and the player names it knows"
     };
 
     /** "Auto Crash Reports: ON" in bold green, or OFF in bold red. */

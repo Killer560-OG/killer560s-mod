@@ -45,8 +45,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Report Bans: opt-in, OFF by default. When a player who switched it on is banned on Hypixel, one report goes through the relay ({@code POST /ban-report}) to a private staff channel: the ban screen's text (Ban ID hidden), mod version and variant, features on, settings and that session's mod log.
- * Never leaves: tokens and session IDs, other players' chat, names and UUIDs, IP and e-mail addresses, the Hypixel key, the home folder. Starts only from a Hypixel ban disconnect screen ({@code accounts.mixin.DisconnectedScreenMixin}, {@link BanDetector}) on a connection to hypixel.net;
+ * Auto Report Bans: OFF by default; a yes in the first-launch tour, skipping that tour unanswered or the card's switch turns it on. When the player is banned on Hypixel while it is on, one report goes through the relay ({@code POST /ban-report}) to a private staff channel: the ban screen's text (Ban ID hidden), mod version and variant, features on, settings and that session's mod log.
+ * Taken out first: tokens and session IDs, other players' chat, UUIDs and the names the mod knows, IP and e-mail addresses, the Hypixel key, the home folder. Starts only from a Hypixel ban disconnect screen ({@code accounts.mixin.DisconnectedScreenMixin}, {@link BanDetector}) on a connection to hypixel.net;
  * once per ban (hashed key in {@link BanReportConfig}, checked by the relay), at most one send per 10 minutes and three a day.
  */
 public final class BanReportFeature {

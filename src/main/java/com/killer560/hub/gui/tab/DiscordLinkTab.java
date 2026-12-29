@@ -2,11 +2,9 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.discordlink.DiscordLink;
-import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -45,7 +43,7 @@ public class DiscordLinkTab extends BaseTab {
         DiscordLink.State s = DiscordLink.state();
         List<String> status = statusLines();
         for (String line : status) {
-            y = text(widgets, line, contentX, y, contentWidth);
+            y = textLine(widgets, line, contentX, y, contentWidth);
         }
         y += 4;
 
@@ -65,7 +63,7 @@ public class DiscordLinkTab extends BaseTab {
             y += 24;
         }
         for (String line : LINES) {
-            y = text(widgets, line, contentX, y, contentWidth);
+            y = textLine(widgets, line, contentX, y, contentWidth);
         }
         return widgets;
     }
@@ -98,17 +96,5 @@ public class DiscordLinkTab extends BaseTab {
 
     private static SettingsButtonWidget button(String label, Runnable action, int x, int y, int w) {
         return SettingsButtonWidget.builder(Component.literal(label), btn -> action.run()).bounds(x, y, w, 20).build();
-    }
-
-    private static int text(List<AbstractWidget> widgets, String line, int x, int y, int w) {
-        String color = line.startsWith("§") ? line.substring(0, 2) : "";
-        String body = line.substring(color.length());
-        List<String> parts = MenuStyle.wrap(body, Math.max(40, w - 2), 4);
-        for (int i = 0; i < parts.size(); i++) {
-            String t = color + (i > 0 && body.startsWith("• ") ? "  " : "") + parts.get(i);
-            widgets.add(new StringWidget(x, y, w, 10, Component.literal(t), Minecraft.getInstance().font));
-            y += 11;
-        }
-        return y;
     }
 }

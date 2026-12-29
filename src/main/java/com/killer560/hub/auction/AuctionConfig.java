@@ -83,7 +83,6 @@ public final class AuctionConfig {
     /** Held, shows Hypixel's own Bazaar menu instead of the reskin. Left Alt by default; -1 = none. */
     private int bazaarVanillaKeyCode = 342;
     private int openAhKeyCode = -1;
-    private int openBazaarKeyCode = -1;
     private SortMode lastSort = SortMode.PRICE_LOW;
     /** Last-picked rarity filter, uppercase Hypixel tier name (e.g. "LEGENDARY"), or "" for Any. */
     private String lastRarityFilter = "";
@@ -127,7 +126,6 @@ public final class AuctionConfig {
             }
             cfg.bazaarVanillaKeyCode = ConfigJson.getInt(obj, "bazaarVanillaKeyCode", 342);
             cfg.openAhKeyCode = ConfigJson.getInt(obj, "openAhKeyCode", -1);
-            cfg.openBazaarKeyCode = ConfigJson.getInt(obj, "openBazaarKeyCode", -1);
             cfg.lastSort = ConfigJson.getEnum(obj, "lastSort", SortMode.class, SortMode.PRICE_LOW);
             cfg.lastRarityFilter = ConfigJson.getString(obj, "lastRarityFilter", "");
             cfg.lastMinPetLevel = ConfigJson.getInt(obj, "lastMinPetLevel", 0);
@@ -177,7 +175,6 @@ public final class AuctionConfig {
         obj.addProperty("overrideAhCommand", overrideAhCommand);
         obj.addProperty("bazaarVanillaKeyCode", bazaarVanillaKeyCode);
         obj.addProperty("openAhKeyCode", openAhKeyCode);
-        obj.addProperty("openBazaarKeyCode", openBazaarKeyCode);
         obj.addProperty("lastSort", lastSort.name());
         obj.addProperty("lastRarityFilter", lastRarityFilter);
         obj.addProperty("lastMinPetLevel", lastMinPetLevel);
@@ -248,14 +245,6 @@ public final class AuctionConfig {
 
     public synchronized void setOpenAhKeyCode(int v) {
         openAhKeyCode = v;
-    }
-
-    public synchronized int getOpenBazaarKeyCode() {
-        return openBazaarKeyCode;
-    }
-
-    public synchronized void setOpenBazaarKeyCode(int v) {
-        openBazaarKeyCode = v;
     }
 
     public synchronized SortMode getLastSort() {

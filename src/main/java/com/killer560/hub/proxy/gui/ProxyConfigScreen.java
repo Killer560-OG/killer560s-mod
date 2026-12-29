@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 public class ProxyConfigScreen extends ProxyFormScreen {
 
     private final ProxyConfig target;
-    /** Editing the instance proxy while the universal proxy is ON (Apply republishes it); read when the notes are. */
+    /** Editing the instance proxy while the universal proxy is ON (saving republishes it); read when the notes are. */
     private boolean universalOn;
 
     public ProxyConfigScreen(Screen parent) { this(parent, ProxyConfig.getInstance()); }
@@ -35,7 +35,7 @@ public class ProxyConfigScreen extends ProxyFormScreen {
         target.setUsername(username);
         target.setPassword(password);
         // Instance proxy: enable only when there is actually somewhere to connect. The universal proxy has its own
-        // on/off toggle in the account switcher, so Apply only turns it off if the address was cleared.
+        // on/off toggle in the account switcher, so saving only turns it off when there is no address.
         if (target.isUniversal()) {
             if (!target.hasValidAddress()) {
                 target.setEnabled(false);
@@ -45,7 +45,6 @@ public class ProxyConfigScreen extends ProxyFormScreen {
         }
         target.save();
         syncUniversal();
-        onClose();
     }
 
     @Override
@@ -68,7 +67,7 @@ public class ProxyConfigScreen extends ProxyFormScreen {
         }
     }
 
-    /** The warning, and what Apply reaches (left out when editing the shared file directly). */
+    /** The warning, and what a change reaches (left out when editing the shared file directly). */
     @Override
     protected String[] notes() {
         universalOn = !target.isUniversal() && ProxyConfig.isUniversalActive();
@@ -76,7 +75,7 @@ public class ProxyConfigScreen extends ProxyFormScreen {
         if (target.isUniversal()) {
             return new String[]{warning};
         }
-        return new String[]{warning, universalOn ? "Universal is ON - Apply also updates every instance."
+        return new String[]{warning, universalOn ? "Universal is ON - changes also reach every instance."
                 : "Universal is OFF - only this instance uses this proxy."};
     }
 

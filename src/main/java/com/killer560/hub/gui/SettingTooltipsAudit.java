@@ -9,7 +9,7 @@ final class SettingTooltipsAudit {
     }
 
     static void register(Map<String, String> d) {
-        d.put("crash reports/auto crash reports", "ON: if the game crashes, the crash report, the mod version and your other mods and features are sent to the mod's developers. Never tokens, keys, your IP or server addresses. OFF: nothing is sent.");
+        d.put("crash reports/auto crash reports", "Off by default; skipping the first-launch tour without answering turns it on. ON: if the game crashes, the crash report, the mod version and your other mods and features are sent to killer560's staff, with your Minecraft name and linked Discord unless you turn those off. Taken out first: tokens, keys, your IP and server addresses. OFF: nothing is sent.");
         d.put("croesus/reroll advice", "Over the Reroll button in a dungeon reward chest, shows whether a new chest of this floor and type is worth more than the one on screen, from your own claims. Needs 10 claims of that floor and chest; it only shows text and never clicks.");
         String preset = "Built-in crosshair preset: replaces your crosshair settings with ";
         d.put("custom crosshair/classic", preset + "the default, a white cross with a black outline.");

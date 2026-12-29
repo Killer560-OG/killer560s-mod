@@ -65,7 +65,8 @@
      "Inventory Theme's Custom look, the Dungeon Map's custom scheme and Storage Search's Sort and Show now sit on their cards",
      "Auto puzzles now work with their puzzle solvers switched off; a solver's switch only decides what is drawn and said. Auto Ice Fill no longer refuses when the solver's Alternate Path is on.",
      "Menu: a setting that belongs to a switch or a mode now hides and shows with it on more pages, and search finds settings that only show in another mode. What's New headings are whole phrases instead of cut lines.",
-     "Auto Clear: after fetching a far key, a blood rush goes to the shut wither door even when it is out of loaded range, instead of giving up the rooms behind it first."
+     "Auto Clear: after fetching a far key, a blood rush goes to the shut wither door even when it is out of loaded range, instead of giving up the rooms behind it first.",
+     "Proxy pages stay open while you type the login; the first-launch tour says what skipping it turns on; /bzscan goes off with the Bazaar Flipper; Simon Says shows its Reset Message box when only the Announce Key is set"
     ]
    }
   ]

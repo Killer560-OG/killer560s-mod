@@ -216,7 +216,7 @@ In a client gametest run (`fabric.client.gametest` set) the tour never opens on 
 title screen are not interrupted; `-Dkiller560.test.intro=show` lets it open as for a player (testkit
 1101-ui-intro-first-show). `IntroLauncher.autoShown()` counts how often it opened on its own this session,
 `resetSessionForTest()` re-arms it, `replay(parent)` opens it now. On an open `IntroScreen`: `currentScene()`, `sceneList()`, `bubbleText()`, `buttons()` (label
--> widget), `confirmingSkip()`, `settled()`, `bubbleRect()`, `guideBox()`, `finish()`; `IntroScreen.guideFrames()` counts
+-> widget), `confirmingSkip()`, `settled()`, `bubbleRect()`, `guideBox()`, `skipNoteText()` / `skipNoteBox()` (what a skip turns on, above Skip Guide), `confirmBox()`, `dotsBox()`, `finish()`; `IntroScreen.guideFrames()` counts
 frames the 3D guide was submitted and `guideTurn()` is his last body turn. With `killer560.test.menuAnimClock=instant` the
 bubble appears at once with all its text; driving `MenuAnim.setClockForTest` gives the real pop-in, typing and walk.
 

@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The Bazaar screen with no Hypixel menu behind it: /killer560bz, the keybind and the settings button, only with an
+ * The Bazaar screen with no Hypixel menu behind it: the settings tab's Open Bazaar button, only with an
  * active Booster Cookie (see {@link BazaarFeature}). It draws {@link BazaarView} - the same frame a reskinned Hypixel
  * menu draws - so when a product is opened and Hypixel's menu replaces this screen, nothing on screen moves.
  */

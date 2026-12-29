@@ -144,7 +144,9 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
 
         dependents(widgets, requestRebuild, "Show Highlights", cfg.isSolverEnabled(), "Style");
         dependents(widgets, requestRebuild, "Show Highlights|Show Numbers", cfg.isSolverEnabled() || cfg.isNumberOverlay(), "1st Color", "2nd Color", "3rd Color");
-        dependents(widgets, requestRebuild, "Auto Message", cfg.isAutoSendResetMessage(), "Reset Message");
+        // The Announce Key sends the same text.
+        dependents(widgets, requestRebuild, "Auto Message", cfg.isAutoSendResetMessage()
+                || cfg.getAnnounceKeyCode() != com.killer560.hub.util.KeyUtil.NONE, "Reset Message");
         return widgets;
     }
 

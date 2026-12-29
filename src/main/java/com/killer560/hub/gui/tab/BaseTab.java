@@ -83,6 +83,22 @@ public abstract class BaseTab {
         return y + 12;
     }
 
+    /** One line of help text wrapped to {@code w}: a leading color code colors all of it, a wrapped "• " bullet stays indented
+     *  (and the indent fits). Returns the y under it. */
+    protected static int textLine(List<AbstractWidget> widgets, String line, int x, int y, int w) {
+        String color = line.startsWith("§") ? line.substring(0, 2) : "";
+        String body = line.substring(color.length());
+        boolean bullet = body.startsWith("• ");
+        List<String> parts = com.killer560.hub.gui.MenuStyle.wrap(body, Math.max(40, w - (bullet ? 10 : 2)), 4);
+        for (int i = 0; i < parts.size(); i++) {
+            widgets.add(new net.minecraft.client.gui.components.StringWidget(x, y, w, 10,
+                    Component.literal(color + (i > 0 && bullet ? "  " : "") + parts.get(i)),
+                    net.minecraft.client.Minecraft.getInstance().font));
+            y += 11;
+        }
+        return y;
+    }
+
     protected static SettingsButtonWidget onOffButton(String label, BooleanSupplier get, Consumer<Boolean> set,
             Runnable save, Runnable rebuild, int x, int y, int w, int h) {
         return SettingsButtonWidget.builder(onOff(label, get.getAsBoolean()), btn -> {

@@ -1,5 +1,9 @@
 package com.killer560.hub.proxy.gui;
 
+import com.killer560.hub.gui.CommitEditBox;
+import com.killer560.hub.util.Keys;
+import com.killer560.hub.compat.McInput;
+import net.minecraft.client.input.KeyEvent;
 import com.killer560.hub.accounts.gui.AccountWindowScreen;
 import com.killer560.hub.gui.HostPortBoxes;
 import com.killer560.hub.gui.MenuStyle;
@@ -35,7 +39,7 @@ public abstract class ProxyFormScreen extends AccountWindowScreen {
 
     protected abstract Saved saved();
 
-    /** Saves and closes; {@code address} is "host:port", or "" for none. */
+    /** {@code address} is "host:port", or "" for none. */
     protected abstract void save(ProxyType type, String address, String username, String password);
 
     /** The label of the destructive button, and what it does. */
@@ -107,7 +111,7 @@ public abstract class ProxyFormScreen extends AccountWindowScreen {
 
     /** Saves once both address parts are typed: moving from the host box to the port box is not an error. */
     private void applyWhenWhole() {
-        if (address.host.getValue().isBlank() || address.port.getValue().isBlank()) {
+        if (address.host().isBlank() || address.port().isBlank()) {
             return;
         }
         if (address.badPort()) {
@@ -117,6 +121,19 @@ public abstract class ProxyFormScreen extends AccountWindowScreen {
             return;
         }
         save(selectedType, address.address(), usernameField.getValue(), passwordField.getValue());
+    }
+
+    /** Leaving a box keeps the page open for the next one; Enter is the player saying he is done. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        boolean inBox = getFocused() instanceof CommitEditBox;
+        boolean handled = super.keyPressed(event);
+        int key = McInput.key(event);
+        if (inBox && (key == Keys.ENTER || key == Keys.KP_ENTER) && !address.host().isBlank() && !address.port().isBlank()
+                && !address.badPort()) {
+            onClose();
+        }
+        return handled;
     }
 
     private void clearAndRemove() {

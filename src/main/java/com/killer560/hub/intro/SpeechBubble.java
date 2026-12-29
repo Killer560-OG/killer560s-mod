@@ -51,18 +51,22 @@ final class SpeechBubble {
     }
 
     private String source = "";
+    private int wrapW;
     private List<Line> lines = List.of();
     private int textW;
     private int chars;
     private long typeStart;
 
-    /** Parses the markup into styled words and wraps them to {@code maxW}. */
+    /** Parses the markup into styled words and wraps them to {@code maxW}; only new words are typed in again. */
     void setText(String text, int maxW, long now) {
-        if (text.equals(source) && !lines.isEmpty()) {
+        if (text.equals(source) && maxW == wrapW) {
             return;
         }
-        source = text;
-        typeStart = now;
+        if (!text.equals(source)) {
+            source = text;
+            typeStart = now;
+        }
+        wrapW = maxW;
         Font font = MenuStyle.font();
         List<Line> out = new ArrayList<>();
         int widest = 0;
@@ -72,18 +76,22 @@ final class SpeechBubble {
             List<Seg> cur = new ArrayList<>();
             List<Integer> curX = new ArrayList<>();
             int x = 0;
-            for (Seg w : words) {
+            for (int i = 0; i < words.size(); i++) {
+                Seg w = words.get(i);
                 boolean space = w.text.equals(" ");
                 int ww = width(font, w);
                 if (space && cur.isEmpty()) {
                     continue;
                 }
-                if (!space && x + ww > maxW && !cur.isEmpty()) {
-                    // drop a trailing space before wrapping
-                    if (cur.get(cur.size() - 1).text.equals(" ")) {
-                        x -= width(font, cur.remove(cur.size() - 1));
-                        curX.remove(curX.size() - 1);
-                    }
+                // What follows with no space between ("{Home}.") wraps with the word.
+                int glued = ww;
+                for (int j = i + 1; !space && j < words.size() && !words.get(j).text.equals(" "); j++) {
+                    glued += width(font, words.get(j));
+                }
+                if (!space && x + glued > maxW && !cur.isEmpty() && cur.get(cur.size() - 1).text.equals(" ")) {
+                    // drop the trailing space before wrapping
+                    x -= width(font, cur.remove(cur.size() - 1));
+                    curX.remove(curX.size() - 1);
                     out.add(line(cur, curX, x));
                     widest = Math.max(widest, x);
                     cur = new ArrayList<>();
@@ -176,7 +184,6 @@ final class SpeechBubble {
         if (word.length() > 0) {
             out.add(new Seg(word.toString(), Seg.PLAIN));
         }
-        // Punctuation after a marked run ("{Mod}!") is wrapped apart from it, which is acceptable for single characters.
         return out;
     }
 
@@ -396,7 +403,7 @@ final class SpeechBubble {
         g.pose().popMatrix();
     }
 
-    private void drawText(GuiGraphicsExtractor g, long now, int left, int top, int alpha) {
+    void drawText(GuiGraphicsExtractor g, long now, int left, int top, int alpha) {
         Font font = MenuStyle.font();
         int budget = typedChars(now);
         int text = MenuStyle.TXT;
