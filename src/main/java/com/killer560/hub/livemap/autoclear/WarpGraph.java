@@ -1831,6 +1831,8 @@ public final class WarpGraph {
     /** The bound on total warps each node was pushed with (its f), for the preferred-landing search. */
     private int[] fW = new int[1024];
 
+    /** A tile's landings reach this far either side of its center ({@code TeleportUtils.etherwarpableInTile}). */
+    private static final int TILE_REACH = 14;
     /** How long a click may spend, after it found its fewest warps, looking for the landing nearest the center. */
     private static final long PREFER_NANOS = 5_000_000L;
     /** The last region search's landing, as the larger of its x and z offsets from the preferred point; or -1. */
@@ -2583,9 +2585,12 @@ public final class WarpGraph {
         double gz = goal.z + 0.5;
         // A tile click: ties among equally few warps go to the landing nearest the tile's center, not the clicked block (the tile's block nearest HIM).
         boolean preferOn = !anyLanding && region != null && !Double.isNaN(goal.preferX) && !Double.isNaN(goal.preferZ);
-        if (preferOn) {
-            gx = goal.preferX;
-            gz = goal.preferZ;
+        if (region != null && !Double.isNaN(goal.preferX) && !Double.isNaN(goal.preferZ)) {
+            // Not goal.x/y/z: a press names the tile's block nearest him, TripCache its center, and equal paths
+            // shortcut differently, so both must break ties alike. The first pass aims at the tile's side nearest him.
+            gx = preferOn ? goal.preferX : Math.max(goal.preferX - TILE_REACH, Math.min(goal.preferX + TILE_REACH, sx));
+            gz = preferOn ? goal.preferZ : Math.max(goal.preferZ - TILE_REACH, Math.min(goal.preferZ + TILE_REACH, sz));
+            gy = sy;
         }
         lastDepth = -1;
         if (region != null) {
