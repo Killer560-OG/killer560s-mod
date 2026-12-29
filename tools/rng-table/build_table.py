@@ -107,6 +107,7 @@ def add_kill(key, name, c, text, **more):
     is listed but not tracked: its drops arrive without a line and could not be counted."""
     if c >= 1:
         return
+    text = re.sub(r"\[\[[^]]*#Quality System\|\*\]\]", " with enough Quality", text)
     told = c <= 0.05 + 1e-12
     add(name=name, activity=key, chance=round(c, 12) if told else None,
         chanceText=None if told else f"{text} (no drop message; not counted)", mf=True, **more)
@@ -190,6 +191,18 @@ for title in sorted(mobs):
         for name, c, text, _ in rows:
             add_kill(key, name, c, text, cat="dye" if name.endswith(" Dye") else "mob", mob=base,
                      level=int(lv) if lv else None)
+
+# ---------------------------------------------------------------- End bosses whose loot needs Quality
+# Books: the December 8th, 2026 patch notes. A kill's Quality is not read, so a book shows its odds and gives no expectation.
+# The dye needs no Quality (Dyes page, its odds doubled by SkyBlock 0.28).
+for boss, level, page, book, need, dye in (
+        ("Superior Dragon", 367, "Ender_Dragon", "Power VII", 450, 0.00008),
+        ("End Stone Protector", 310, "End_Stone_Protector", "Protection VII", 240, 0.00002)):
+    key = f"mob:{boss}"
+    activity(key, boss, "Mobs", BASE + page)
+    add(name=f"Enchanted Book ({book})", activity=key, chanceText=f"1% per kill with {need} Quality or more", mf=True, cat="mob",
+        mob=boss, level=level)
+    add(name="Pearlescent Dye", activity=key, chance=dye, mf=True, cat="dye", mob=boss, level=level)
 
 # ---------------------------------------------------------------- Kuudra paid chests (Kuudra/Loot)
 # One activity per tier: one opened Paid Chest. Its two slots roll separately, so an item's chance per chest is the

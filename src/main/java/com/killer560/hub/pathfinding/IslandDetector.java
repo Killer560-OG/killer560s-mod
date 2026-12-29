@@ -47,6 +47,7 @@ public final class IslandDetector {
             Map.entry("the barn", "THE_FARMING_ISLANDS"),
             Map.entry("gold mine", "GOLD_MINES"),
             Map.entry("gold mines", "GOLD_MINES"),
+            Map.entry("golemforge", "GOLD_MINES"), // the Gold Mine's name since 0.28; its graph kept the old file name
             Map.entry("deep caverns", "DEEP_CAVERNS"),
             Map.entry("dwarven mines", "DWARVEN_MINES"),
             Map.entry("glacite tunnels", "GLACITE_TUNNELS"),

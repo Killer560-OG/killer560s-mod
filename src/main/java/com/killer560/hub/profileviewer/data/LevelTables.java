@@ -118,31 +118,47 @@ public final class LevelTables {
     /** One background refresh per session from Hypixel's keyless skills resource. */
     private static void requestLiveSkills() {
         if (!LIVE_SKILLS_REQUESTED.compareAndSet(false, true)) return;
-        ProfileViewerApi.getKeylessJson(ModNet.url("hypixel", "https://api.hypixel.net/v2/resources/skyblock/skills")).thenAccept(json -> {
-            if (json == null || !json.has("skills") || !json.get("skills").isJsonObject()) return;
-            try {
-                JsonObject in = json.getAsJsonObject("skills");
-                JsonObject converted = new JsonObject();
-                for (Map.Entry<String, JsonElement> e : in.entrySet()) {
-                    JsonObject s = e.getValue().getAsJsonObject();
-                    JsonObject c = new JsonObject();
-                    c.addProperty("name", s.get("name").getAsString());
-                    c.addProperty("maxLevel", s.get("maxLevel").getAsInt());
-                    JsonArray xp = new JsonArray();
-                    for (JsonElement lvl : s.getAsJsonArray("levels")) {
-                        xp.add(lvl.getAsJsonObject().get("totalExpRequired").getAsLong());
-                    }
-                    c.add("xp", xp);
-                    converted.add(e.getKey(), c);
+        ProfileViewerApi.getKeylessJson(ModNet.url("hypixel", "https://api.hypixel.net/v2/resources/skyblock/skills")).thenAccept(LevelTables::applyLiveSkills);
+    }
+
+    private static void applyLiveSkills(JsonObject json) {
+        if (json == null || !json.has("skills") || !json.get("skills").isJsonObject()) return;
+        try {
+            JsonObject in = json.getAsJsonObject("skills");
+            JsonObject converted = new JsonObject();
+            for (Map.Entry<String, JsonElement> e : in.entrySet()) {
+                JsonObject s = e.getValue().getAsJsonObject();
+                JsonObject c = new JsonObject();
+                c.addProperty("name", s.get("name").getAsString());
+                c.addProperty("maxLevel", s.get("maxLevel").getAsInt());
+                JsonArray xp = new JsonArray();
+                for (JsonElement lvl : s.getAsJsonArray("levels")) {
+                    xp.add(lvl.getAsJsonObject().get("totalExpRequired").getAsLong());
                 }
-                Map<String, Skill> parsed = parseSkills(converted);
-                if (!parsed.isEmpty()) {
-                    skills = parsed;
-                }
-            } catch (Exception e) {
-                LOGGER.debug("[ProfileViewer] live skills table unparseable, keeping bundled copy");
+                c.add("xp", xp);
+                converted.add(e.getKey(), c);
             }
-        });
+            Map<String, Skill> parsed = parseSkills(converted);
+            if (!parsed.isEmpty() && covers(parsed, skills)) {
+                skills = parsed;
+            } else {
+                LOGGER.warn("[ProfileViewer] live skills table incomplete, keeping the bundled copy");
+            }
+        } catch (Exception e) {
+            LOGGER.debug("[ProfileViewer] live skills table unparseable, keeping bundled copy");
+        }
+    }
+
+    /** True when {@code live} has every skill of {@code known} with no fewer levels, each costing more than the last. */
+    private static boolean covers(Map<String, Skill> live, Map<String, Skill> known) {
+        for (Map.Entry<String, Skill> e : known.entrySet()) {
+            Skill s = live.get(e.getKey());
+            if (s == null || s.maxLevel() < e.getValue().maxLevel() || s.totalXp().length < e.getValue().totalXp().length) return false;
+            for (int i = 1; i < s.totalXp().length; i++) {
+                if (s.totalXp()[i] <= s.totalXp()[i - 1]) return false;
+            }
+        }
+        return true;
     }
 
     private static Map<String, Skill> parseSkills(JsonObject obj) {

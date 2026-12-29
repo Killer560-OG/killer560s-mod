@@ -11,7 +11,8 @@
      "The Auction House, market price and Bazaar downloads run only on Skyblock while something reads them, and market prices are read from the scan already made instead of downloading the whole Auction House a second time",
      "AP3 Path: a route that has reached its last node no longer runs that node a second time while you slide on it",
      "Auto Clear no longer opens a spare crypt while the Prince it is still going to kill makes the fifth",
-     "Your class ability (drop key), an offhand swap or a bow you let go no longer lands behind a click of an aura, route or Auto Clear in the same tick, and Goldor Triggerbot's right click mode, Blood Camp and the puzzle solvers hold a bow drawn for a tick when they shoot it"
+     "Your class ability (drop key), an offhand swap or a bow you let go no longer lands behind a click of an aura, route or Auto Clear in the same tick, and Goldor Triggerbot's right click mode, Blood Camp and the puzzle solvers hold a bow drawn for a tick when they shoot it",
+     "Game data is up to SkyBlock 0.28: new minions, Garden visitor names, SkyBlock Level totals, dye odds, enchants and egg spots, plus Power VII and Protection VII in the Luck Tracker. The RNG Meter prices about 45 more rewards (Master Stars, Necromancer's Brooch, ultimate books), prices no longer turn wrong when the Auction House or Bazaar answers only in part, and dungeon room names survive a broken room data download."
     ]
    }
   ]

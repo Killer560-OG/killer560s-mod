@@ -198,11 +198,12 @@ public final class AuctionHouseApi {
     /** Runs on {@link #WORKER}: HTTP + NBT decode of every listing, page by page. Never the render/tick thread. */
     private static void scanAllPagesBlocking() throws IOException, InterruptedException {
         JsonObject first = getJson(pageUrl(0));
-        if (first == null || !first.has("success") || !first.get("success").getAsBoolean()) {
+        // Without its page count, page 0 would be published as the whole house.
+        if (first == null || !first.has("success") || !first.get("success").getAsBoolean() || !first.has("totalPages")) {
             lastScanError = "Auction House fetch failed on page 0.";
             return;
         }
-        int totalPages = Math.min(MAX_PAGES, first.has("totalPages") ? first.get("totalPages").getAsInt() : 1);
+        int totalPages = Math.min(MAX_PAGES, first.get("totalPages").getAsInt());
         lastScanTotalPages = Math.max(1, totalPages);
         long updated = first.has("lastUpdated") ? first.get("lastUpdated").getAsLong() : 0;
         if (updated != 0 && updated == lastSnapshotUpdated && !listings.isEmpty()) {

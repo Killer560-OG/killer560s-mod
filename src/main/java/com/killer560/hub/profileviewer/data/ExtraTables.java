@@ -201,9 +201,11 @@ public final class ExtraTables {
                     arr[k] = to == null ? 0 : (long) SbProfile.num(to.get("amountRequired"));
                 }
                 java.util.Arrays.sort(arr);
+                if (arr.length == 0 || arr[0] <= 0) continue; // a tier with no amount would read as reached by everyone
                 list.add(new CollectionItem(i.getKey(), SbProfile.str(it, "name", SbProfile.titleCase(i.getKey())),
                         (int) SbProfile.num(it.get("maxTiers")), arr));
             }
+            if (list.isEmpty()) continue;
             list.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
             out.add(new CollectionCategory(c.getKey(), SbProfile.str(cat, "name", SbProfile.titleCase(c.getKey())), list));
         }
@@ -334,7 +336,7 @@ public final class ExtraTables {
     private static final Remote<MuseumTables> MUSEUM = new Remote<>(() ->
             ProfileViewerApi.getKeylessJson(MUSEUM_URL).thenApplyAsync(json -> {
                 JsonObject items = json == null ? null : SbProfile.asObj(json.get("items"));
-                if (items == null) return null;
+                if (items == null || items.isEmpty()) return null;
                 Map<String, List<String>> cats = new LinkedHashMap<>();
                 for (Map.Entry<String, JsonElement> e : items.entrySet()) {
                     cats.put(e.getKey(), strings(e.getValue()));

@@ -490,8 +490,9 @@ final class ExtraPages {
     private List<MinionCategory> minionCats;
     private List<ItemStack> minionIcons;
     private Set<String> minionMax11;
+    private int minionRows;
 
-    /** SkyBlockPV's Minion tab: a category icon each, then that category's minions in a 5 x 4 carousel page, each the
+    /** SkyBlockPV's Minion tab: a category icon each, then that category's minions in a carousel page 5 wide, each the
      *  highest crafted tier's item with the tier on it (green at its max tier), a gray dye while never crafted. */
     private void drawSbpvMinions(GuiGraphicsExtractor g, ProfileExtras ex, int mx, int my) {
         if (minionCats == null) {
@@ -505,12 +506,13 @@ final class ExtraPages {
                         ExtraTables.strings(c.get("minions")));
                 minionCats.add(cat);
                 minionIcons.add(cat.icon());
+                minionRows = Math.max(minionRows, (Math.max(20, cat.minions().size()) + 4) / 5);
             }
         }
         int n = minionCats.size();
         if (n == 0) return;
         s.subPage = Math.floorMod(s.subPage, n);
-        int y = s.panelY + (s.panelH - 20 - 10 - 94) / 2;
+        int y = s.panelY + (s.panelH - 20 - 10 - (minionRows * 20 + 14)) / 2;
         int over = s.carouselIcons(g, minionIcons, s.subPage, y, false, i -> s.subPage = i, mx, my);
         if (over >= 0) {
             tip(List.of(Component.literal(minionCats.get(over).title())));

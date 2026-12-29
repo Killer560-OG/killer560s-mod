@@ -606,7 +606,8 @@ public final class ExperimentsProfitTracker {
                 }
             }
         }
-        return toIdToken(name);
+        String known = RngItemNames.lookup(name);
+        return known != null ? known : toIdToken(name);
     }
 
     /** The coin value of a Superpairs reward named {@code name} (color codes stripped; a book as its enchant, "Power VII"), priced like a claimed reward, or null when unpriceable (prices not loaded, an XP tile, an unknown name). For {@link ExperimentSolver}'s Explore Before Claiming threshold. */

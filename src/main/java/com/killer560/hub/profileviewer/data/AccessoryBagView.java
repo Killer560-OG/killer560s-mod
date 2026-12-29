@@ -58,6 +58,8 @@ public final class AccessoryBagView {
     }
 
     static List<Slot> build(List<ItemStack> owned, Map<String, AccessoryRanker.Acc> catalog, boolean rift, int sort) {
+        AccessoryCatalog.loadFamilies();
+        Map<String, String> familyOf = AccessoryCatalog.families(catalog);
         List<Slot> out = new ArrayList<>();
         Set<String> ownedFamilies = new HashSet<>();
         if (owned != null) {
@@ -65,7 +67,7 @@ public final class AccessoryBagView {
                 if (s == null || s.isEmpty()) continue;
                 CompoundTag tag = ItemNbt.view(s);
                 String id = tag == null ? null : tag.getStringOr("id", null);
-                if (id != null) ownedFamilies.add(AccessoryCatalog.familyKey(id));
+                if (id != null) ownedFamilies.add(familyOf.getOrDefault(id, id));
                 boolean off = tag != null && tag.getIntOr("accessory_disabled", 0) != 0
                         || com.killer560.hub.autopuzzles.AutoPuzzleUtil.loreContains(s, "Enabled: Off");
                 String tier = tierOf(id);
@@ -73,11 +75,12 @@ public final class AccessoryBagView {
                 out.add(new Slot(s, id, s.getHoverName().getString(), tier, off ? State.DISABLED : State.OWNED));
             }
         }
-        // One missing slot per family nobody owns: its lowest tier, then by name.
+        // One missing slot per family nobody owns: its lowest tier, then by name. None before the families are known, when
+        // every lower tier of an owned accessory would read as missing.
         Map<String, AccessoryRanker.Acc> missing = new java.util.HashMap<>();
-        for (AccessoryRanker.Acc a : catalog.values()) {
+        for (AccessoryRanker.Acc a : AccessoryCatalog.familiesLoaded() ? catalog.values() : List.<AccessoryRanker.Acc>of()) {
             if (AccessoryCatalog.isIgnored(a.id()) || isRift(a.id()) != rift) continue;
-            String fam = AccessoryCatalog.familyKey(a.id());
+            String fam = familyOf.getOrDefault(a.id(), a.id());
             if (ownedFamilies.contains(fam)) continue;
             AccessoryRanker.Acc best = missing.get(fam);
             if (best == null || LOWEST.compare(a, best) < 0) missing.put(fam, a);

@@ -58,7 +58,7 @@ public final class EnchantColorsDefaults {
         t.put("blast protection", new int[]{5, 7});
         t.put("blessing", new int[]{5, 6});
         t.put("bug blender", new int[]{0, 5});
-        t.put("butcher", new int[]{4, 6});
+        t.put("butcher", new int[]{5, 7});
         t.put("caster", new int[]{5, 6});
         t.put("cayenne", new int[]{3, 5});
         t.put("chance", new int[]{3, 5});
@@ -138,7 +138,7 @@ public final class EnchantColorsDefaults {
         t.put("smarty pants", new int[]{0, 5});
         t.put("smelting touch", new int[]{1, 1});
         t.put("smite", new int[]{5, 7});
-        t.put("smoldering", new int[]{0, 5});
+        t.put("smoldering", new int[]{5, 6});
         t.put("snipe", new int[]{3, 4});
         t.put("spiked hook", new int[]{5, 7});
         t.put("stealth", new int[]{0, 6});

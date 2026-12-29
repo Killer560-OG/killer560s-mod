@@ -46,7 +46,7 @@ public final class AnvilBooks {
         // Enchantment-table enchants whose table goes I-V: two IV make V, two V make nothing.
         for (String id : new String[]{
                 // swords
-                "bane_of_arthropods", "cleave", "critical", "cubism", "ender_slayer", "execute", "giant_killer",
+                "bane_of_arthropods", "butcher", "cleave", "critical", "cubism", "ender_slayer", "execute", "giant_killer",
                 "gravity", "lethality", "luck", "prosecute", "sharpness", "smite", "thunderbolt", "thunderlord",
                 "titan_killer", "vampirism", "venomous",
                 // bows

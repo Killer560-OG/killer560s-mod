@@ -431,6 +431,9 @@ public final class DungeonChestValuer {
             }
         }
         if (id == null) {
+            id = RngItemNames.lookup(name);
+        }
+        if (id == null) {
             // Last resort: uppercase, drop apostrophes and " -", spaces -> underscores.
             id = name.toUpperCase(Locale.US).replace("'", "").replace(" -", "").replace(" ", "_");
         }

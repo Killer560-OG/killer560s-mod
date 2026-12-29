@@ -1,11 +1,8 @@
 package com.killer560.hub.rngmeter;
 
-import com.killer560.hub.itembrowser.SkyblockItemEntry;
-import com.killer560.hub.itembrowser.SkyblockItemRepository;
 import com.killer560.hub.util.FeedLoop;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModNet;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -24,10 +21,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -116,7 +110,12 @@ public final class HypixelMarketPrices {
         if (bazaar == null) {
             bazaar = bazaarSellPrice.get(id); // a feed from before both sides were kept
         }
-        return bazaar != null ? bazaar : ahLowestBin.get(id);
+        return orAuction(bazaar, id);
+    }
+
+    /** The feed writes 0 for a Bazaar side with no orders: that is no price, not a price of 0. */
+    private Long orAuction(Long bazaar, String id) {
+        return bazaar != null && bazaar > 0 ? bazaar : ahLowestBin.get(id);
     }
 
     /** Testkit only. */
@@ -133,11 +132,10 @@ public final class HypixelMarketPrices {
         bazaarSellPrice.remove(id);
     }
 
+    /** Whatever market sells it now, not {@link RngItem#source()}: Hypixel moves items to the Bazaar, and the Auction House then has none. */
     public Long getPrice(RngItem item) {
-        if (item.source() == RngSource.AH) return ahLowestBin.get(item.id());
         syncBazaarMode();
-        Long bazaarPrice = bazaarSellPrice.get(item.id());
-        return bazaarPrice != null ? bazaarPrice : ahLowestBin.get(item.id());
+        return orAuction(bazaarSellPrice.get(item.id()), item.id());
     }
 
     /** The Bazaar mode {@link #bazaarSellPrice} was filled for: -1 not read yet, else 0/1. */
@@ -186,9 +184,13 @@ public final class HypixelMarketPrices {
                     if (err != null) {
                         lastError = err.getMessage() != null ? err.getMessage() : err.toString();
                     }
-                    // Swap in only a non-empty scan; one with a missing page is laid over the old prices instead.
+                    int failed = ahPagesFailed.get();
+                    if (failed > 1 && lastError == null) { // the last page alone may be gone: the house shrank meanwhile
+                        lastError = failed + " Auction House pages failed";
+                    }
+                    // Swap in only a non-empty scan; a partial one is laid over the old prices instead.
                     if (!ahScanInFlight.isEmpty()) {
-                        if (ahPagesFailed.get() == 0) {
+                        if (err == null && failed == 0) {
                             ahLowestBin.clear();
                         }
                         ahLowestBin.putAll(ahScanInFlight);
@@ -201,6 +203,8 @@ public final class HypixelMarketPrices {
     }
 
     private void fetchBazaarPrices() {
+        // Its first use reads a 4 MB file: here, so no menu does that on the render thread, and a list over 12 h old is fetched again.
+        com.killer560.hub.itembrowser.SkyblockItemRepository.getItems();
         try {
             JsonObject resp = getJson(BAZAAR_URL);
             if (resp == null || !resp.has("success") || !resp.get("success").getAsBoolean()) {
@@ -227,33 +231,21 @@ public final class HypixelMarketPrices {
     }
 
     private CompletableFuture<Void> fetchAhLowestBins(boolean shareScan) {
-        // Every item id, so Bazaar-sourced items have an AH fallback.
-        Set<String> wantedIds = new HashSet<>();
-        for (List<RngItem> category : RngItemData.ALL_CATEGORIES) {
-            for (RngItem item : category) {
-                wantedIds.add(item.id());
-            }
-        }
-        wantedIds.addAll(RngItemNames.BY_NAME.values());
-        // The Item Browser and price tooltip show the full catalog.
-        for (SkyblockItemEntry entry : SkyblockItemRepository.getItems()) {
-            wantedIds.add(entry.id());
-        }
-
         ahScanInFlight = new ConcurrentHashMap<>();
-        if (shareScan && houseScan.test((stack, bid) -> offer(ahItem(ItemNbt.view(stack), stack.getCount()), bid, wantedIds))) {
+        if (shareScan && houseScan.test((stack, bid) -> offer(ahItem(ItemNbt.view(stack), stack.getCount()), bid))) {
             LOGGER.info("AH prices read from the Auction House's own scan");
             return CompletableFuture.completedFuture(null);
         }
 
         return CompletableFuture.supplyAsync(() -> getJson(auctionsUrl(0)), IO)
                 .thenCompose(first -> {
-                    if (first == null || !first.has("success") || !first.get("success").getAsBoolean()) {
+                    // Without its page count, one page would pass for the whole house and its lowest BINs read too high.
+                    if (first == null || !first.has("success") || !first.get("success").getAsBoolean() || !first.has("totalPages")) {
                         lastError = "AH fetch failed: unexpected response on page 0";
                         return CompletableFuture.completedFuture(null);
                     }
-                    processAuctionPage(first, wantedIds);
-                    int totalPages = first.has("totalPages") ? first.get("totalPages").getAsInt() : 1;
+                    processAuctionPage(first);
+                    int totalPages = first.get("totalPages").getAsInt();
 
                     CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
                     for (int start = 1; start < totalPages; start += PAGE_BATCH_SIZE) {
@@ -265,13 +257,7 @@ public final class HypixelMarketPrices {
                                 int page = p;
                                 pageFutures[p - batchStart] = CompletableFuture
                                         .supplyAsync(() -> getJson(auctionsUrl(page)), IO)
-                                        .thenAccept(pageJson -> {
-                                            if (pageJson != null) {
-                                                processAuctionPage(pageJson, wantedIds);
-                                            } else {
-                                                ahPagesFailed.incrementAndGet();
-                                            }
-                                        });
+                                        .thenAccept(this::processAuctionPage);
                             }
                             return CompletableFuture.allOf(pageFutures);
                         });
@@ -280,27 +266,30 @@ public final class HypixelMarketPrices {
                 });
     }
 
-    private void processAuctionPage(JsonObject page, Set<String> wantedIds) {
-        JsonArray auctions = page.getAsJsonArray("auctions");
-        if (auctions == null) return;
-        for (JsonElement el : auctions) {
-            JsonObject auction = el.getAsJsonObject();
-            if (!auction.has("bin") || !auction.get("bin").getAsBoolean()) continue;
-            String itemBytes = auction.has("item_bytes") ? auction.get("item_bytes").getAsString() : null;
-            if (itemBytes == null) continue;
-            offer(extractItem(itemBytes), auction.get("starting_bid").getAsLong(), wantedIds);
+    private void processAuctionPage(JsonObject page) {
+        if (page == null || !page.has("auctions")) {
+            ahPagesFailed.incrementAndGet();
+            return;
+        }
+        for (JsonElement el : page.getAsJsonArray("auctions")) {
+            try {
+                addListing(el.getAsJsonObject());
+            } catch (RuntimeException e) {
+                // One malformed listing must not end the scan.
+            }
         }
     }
 
+    private void addListing(JsonObject auction) {
+        if (!auction.has("bin") || !auction.get("bin").getAsBoolean() || !auction.has("item_bytes")) return;
+        offer(extractItem(auction.get("item_bytes").getAsString()), auction.get("starting_bid").getAsLong());
+    }
+
     /** One BIN of the scan in flight; {@code item} null when it could not be read. */
-    private void offer(AhItem item, long startingBid, Set<String> wantedIds) {
+    private void offer(AhItem item, long startingBid) {
         if (item == null) return;
-        String id = item.id();
-        // Rune and pet ids are synthesized from menu names, so they cannot be listed ahead; always kept (small).
-        boolean alwaysWanted = id.startsWith("RUNE_") || id.startsWith("PET_");
-        if (!alwaysWanted && !wantedIds.contains(id)) return;
         long price = startingBid / item.count(); // a stack listing: one item's price
-        ahScanInFlight.merge(id, price, Math::min);
+        ahScanInFlight.merge(item.id(), price, Math::min);
         if (item.petTierId() != null) {
             ahScanInFlight.merge(item.petTierId(), price, Math::min);
         }

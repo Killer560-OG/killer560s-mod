@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The accessory data the Accessory Advisor and the Profile Viewer's bag view share: every accessory in the
@@ -29,6 +30,15 @@ public final class AccessoryCatalog {
     private static final long FAMILY_RETRY_MAX_MS = 60 * 60_000L;
     /** Numbered chains the upgrade table stops short of (Master Skull 8-10) or leaves out (Crux): id prefix -> top tier. */
     private static final Map<String, Integer> CHAINS = Map.of("MASTER_SKULL_TIER_", 10, "CRUX_TALISMAN_", 7);
+
+    /** The word a chain's tiers differ by: "Fish Affinity Talisman", "Fish Affinity Ring". */
+    private static final Pattern TIER_WORD = Pattern.compile(" (?:Talisman|Ring|Artifact|Relic|Heirloom)$");
+
+    /** The joined families of one catalog at one {@link #familiesVersion()}. */
+    private record Joined(Map<String, AccessoryRanker.Acc> catalog, int version, Map<String, String> familyOf) {
+    }
+
+    private static volatile Joined joined = new Joined(null, -1, Map.of());
 
     // Upgrade families (NEU misc.json); replaced whole off-thread.
     private static volatile Map<String, String> familyOf = Map.of();
@@ -68,15 +78,33 @@ public final class AccessoryCatalog {
         return catalog;
     }
 
-    /** The upgrade family an accessory belongs to (its own id when it has none). Starts the family download once. */
-    public static String familyKey(String id) {
-        loadFamilies();
-        return familyOf.getOrDefault(id, id);
+    /** Id -> family key over {@link #catalogView()} as loaded so far (no download started). */
+    public static Map<String, String> families() {
+        return families(catalogView());
     }
 
-    /** Id -> family key as loaded so far (no download started). */
-    public static Map<String, String> families() {
-        return familyOf;
+    /** Id -> family key; an accessory the upgrade table does not know yet joins the one in {@code cat} it shares its name with. */
+    public static Map<String, String> families(Map<String, AccessoryRanker.Acc> cat) {
+        Joined j = joined;
+        int version = familiesVersion;
+        if (j.catalog() != cat || j.version() != version) {
+            Map<String, String> table = familyOf;
+            Map<String, String> out = new HashMap<>(table);
+            Map<String, String> byStem = new HashMap<>();
+            for (AccessoryRanker.Acc a : cat.values()) {
+                if (a.name() != null && table.containsKey(a.id())) {
+                    byStem.put(TIER_WORD.matcher(a.name()).replaceFirst(""), table.get(a.id()));
+                }
+            }
+            for (AccessoryRanker.Acc a : cat.values()) {
+                String stem = a.name() == null || table.containsKey(a.id()) ? null : TIER_WORD.matcher(a.name()).replaceFirst("");
+                if (stem != null && !stem.equals(a.name())) {
+                    out.put(a.id(), byStem.computeIfAbsent(stem, k -> a.id()));
+                }
+            }
+            joined = j = new Joined(cat, version, out);
+        }
+        return j.familyOf();
     }
 
     /** Ids the upgrade table marks as not real bag accessories. */
@@ -106,7 +134,8 @@ public final class AccessoryCatalog {
         familiesLoading = true;
         ProfileViewerApi.getKeylessJson(ModNet.url("github-raw", MISC_URL)).thenAcceptAsync(json -> {
             try {
-                if (json != null && json.has("talisman_upgrades") && json.get("talisman_upgrades").isJsonObject()) {
+                if (json != null && json.has("talisman_upgrades") && json.get("talisman_upgrades").isJsonObject()
+                        && !json.getAsJsonObject("talisman_upgrades").isEmpty()) {
                     Map<String, List<String>> upgrades = new HashMap<>();
                     for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("talisman_upgrades").entrySet()) {
                         List<String> to = new ArrayList<>();

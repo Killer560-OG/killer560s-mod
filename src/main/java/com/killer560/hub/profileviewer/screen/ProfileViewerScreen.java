@@ -3314,6 +3314,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         if (!accRift && invFind.active()) {
             String f = found(PvSearch.ACCESSORIES);
             tx(g, "Accessories" + f, rx + 124, by + 4, ACCENT);
+        } else if (!com.killer560.hub.accadvisor.AccessoryCatalog.familiesLoaded()) {
+            tx(g, "Missing ones not loaded yet", rx + 124, by + 4, DIM);
         }
         int from = invPage * AccessoryBagView.PAGE;
         int rows = (AccessoryBagView.PAGE + 8) / 9;

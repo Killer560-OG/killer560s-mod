@@ -149,7 +149,7 @@ final class NeuLevelPage {
         JsonObject core = c.getAsJsonObject("core_task");
         int skillXp = 0;
         if (p.skillXp != null) {
-            for (String id : List.of("TAMING", "MINING", "FORAGING", "ENCHANTING", "CARPENTRY", "FARMING", "COMBAT", "FISHING", "ALCHEMY")) {
+            for (String id : List.of("TAMING", "MINING", "FORAGING", "ENCHANTING", "CARPENTRY", "FARMING", "COMBAT", "FISHING", "ALCHEMY", "HUNTING")) {
                 int lv = LevelTables.skillLevel(id, p.skillXp.getOrDefault(id, 0L), p.skillCaps.getOrDefault(id, -1)).level();
                 for (int n = 1; n <= lv; n++) skillXp += n <= 10 ? 5 : n <= 25 ? 10 : n <= 50 ? 20 : n <= 60 ? 30 : 0;
             }
@@ -417,7 +417,6 @@ final class NeuLevelPage {
             }
         }
         int fossils = size(p.memberArr("glacite_player_data.fossils_donated")) * i(mining, "fossil_research_xp");
-        int rock = milestone(p.memberNum("player_stats.pets.milestone.ores_mined"), mining.getAsJsonArray("rock_milestone_required"), i(mining, "rock_milestone_xp"));
         JsonObject farming = sk.getAsJsonObject("farming");
         int anita = (int) (p.memberNum("jacobs_contest.perks.double_drops") + p.memberNum("jacobs_contest.perks.farming_level_cap"))
                 * i(farming, "anita_shop_upgrades_xp");
@@ -432,8 +431,6 @@ final class NeuLevelPage {
                 for (int n = 0; n < 4; n++) if (e.getKey().endsWith(tiers[n])) trophy += at(tfXp, n);
             }
         }
-        int dolphin = milestone(p.memberNum("player_stats.pets.milestone.sea_creatures_killed"), fishing.getAsJsonArray("dolphin_milestone_required"),
-                i(fishing, "dolphin_milestone_xp"));
         int nucleus = (int) p.memberNum("leveling.completions.NUCLEUS_RUNS") * i(mining, "crystal_nucleus_xp");
         List<String> tasks = new ArrayList<>();
         tasks.add(lore("Heart of the Mountain", hotmXp, i(mining, "hotm"), false));
@@ -443,16 +440,8 @@ final class NeuLevelPage {
         tasks.add(lore("Peak of the Mountain", potm, i(mining, "potm"), false));
         tasks.add(lore("Fossil Research", fossils, i(mining, "fossil_research"), false));
         tasks.add(lore("Trophy Fish", trophy, i(fishing, "trophy_fish"), false));
-        tasks.add(lore("Rock Milestone", rock, i(mining, "rock_milestone"), false));
-        tasks.add(lore("Dolphin Milestone", dolphin, i(fishing, "dolphin_milestone"), false));
-        int total = (int) (hotmXp + commissions + anita + potm + trophy + rock + dolphin + nucleus + fossils);
+        int total = (int) (hotmXp + commissions + anita + potm + trophy + nucleus + fossils);
         return bar("Skill Related Task", new ItemStack(Items.DIAMOND_SWORD), 23, 115, 0, total, i(cat, "skill_related_task"), true, tasks);
-    }
-
-    private static int milestone(double have, JsonArray required, int each) {
-        int xp = 0;
-        if (required != null) for (JsonElement e : required) if (have >= e.getAsInt()) xp += each;
-        return xp;
     }
 
     private static final int[] BOSS_LOW = {25, 50, 100, 150, 250, 1000}, THORN = {25, 50, 150, 250, 400, 1000},

@@ -69,7 +69,6 @@ public final class AccessoryAdvisor {
     private static final Pattern SLOTS = Pattern.compile("Current Accessory Bag Slots: (\\d{1,4})/(\\d{1,4})");
     private static final Pattern POWER = Pattern.compile("^Accessory Power: \\+(\\d{1,3})\\b");
     private static final Pattern TOKEN = Pattern.compile("\\{([a-z_]+)(?::([^}|]*)(\\|s)?)?}");
-    private static final Pattern TIER_WORD = Pattern.compile(" (?:Talisman|Ring|Artifact|Relic|Heirloom)$");
     private static final int MAX_PROFILES = 6;
     private static final int PAD = SidePanel.PAD;
     private static final int LINE = 12;
@@ -112,10 +111,6 @@ public final class AccessoryAdvisor {
         }
     };
 
-    // The upgrade families plus accessories they do not list yet, put with the members of the same name ("Bingo Heirloom").
-    private static Map<String, String> families = Map.of();
-    private static int familiesBuiltFrom = -1;
-    private static Map<String, AccessoryRanker.Acc> familiesCatalog;
 
     // The built panel, rebuilt only when one of its inputs moved.
     private static long builtKey;
@@ -526,32 +521,6 @@ public final class AccessoryAdvisor {
         return info == null || info.accessory() == null ? "COMMON" : info.accessory().tier();
     }
 
-    /** The families with every accessory the upgrade table does not know joined to the one it shares its name with. */
-    private static Map<String, String> families() {
-        Map<String, AccessoryRanker.Acc> cat = AccessoryCatalog.catalogView();
-        if (cat != familiesCatalog || familiesBuiltFrom != AccessoryCatalog.familiesVersion()) {
-            Map<String, String> familyOf = AccessoryCatalog.families();
-            Map<String, String> out = new HashMap<>(familyOf);
-            Map<String, String> byStem = new HashMap<>();
-            for (AccessoryRanker.Acc a : cat.values()) {
-                if (a.name() != null && familyOf.containsKey(a.id())) {
-                    byStem.put(TIER_WORD.matcher(a.name()).replaceFirst(""), familyOf.get(a.id()));
-                }
-            }
-            for (AccessoryRanker.Acc a : cat.values()) {
-                String stem = a.name() == null || familyOf.containsKey(a.id()) ? null
-                        : TIER_WORD.matcher(a.name()).replaceFirst("");
-                if (stem != null && !stem.equals(a.name())) {
-                    out.put(a.id(), byStem.computeIfAbsent(stem, k -> a.id()));
-                }
-            }
-            families = out;
-            familiesCatalog = cat;
-            familiesBuiltFrom = AccessoryCatalog.familiesVersion();
-        }
-        return families;
-    }
-
     private static AccessoryRanker.Facts facts(String id) {
         PriceData.ItemInfo info = PriceData.item(id);
         PriceData.Accessory a = info == null ? null : info.accessory();
@@ -569,7 +538,7 @@ public final class AccessoryAdvisor {
                 skip.add(id);
             }
         }
-        return new AccessoryRanker.Input(cat, families(), skip, bag.owned(), PriceData::unitPrice, AccessoryRecipes.all(),
+        return new AccessoryRanker.Input(cat, AccessoryCatalog.families(), skip, bag.owned(), PriceData::unitPrice, AccessoryRecipes.all(),
                 AccessoryAdvisor::facts, AccessoryAdvisorConfig.getInstance().getSlotCoins(ProfileTracker.key()), bag.free());
     }
 
@@ -694,7 +663,7 @@ public final class AccessoryAdvisor {
         int ownedMp = 0;
         Map<String, Integer> fam = new HashMap<>();
         for (Map.Entry<String, AccessoryRanker.Owned> e : owned.entrySet()) {
-            fam.merge(families().getOrDefault(e.getKey(), e.getKey()), e.getValue().mp(e.getKey()), Math::max);
+            fam.merge(AccessoryCatalog.families().getOrDefault(e.getKey(), e.getKey()), e.getValue().mp(e.getKey()), Math::max);
         }
         for (int v : fam.values()) {
             ownedMp += v;
@@ -857,13 +826,13 @@ public final class AccessoryAdvisor {
         Map<String, String> familyOf = AccessoryCatalog.families();
         Set<String> have = new HashSet<>();
         for (String id : owned) {
-            have.add(families().getOrDefault(id, id));
+            have.add(AccessoryCatalog.families().getOrDefault(id, id));
         }
         Set<String> out = new HashSet<>();
         for (Set<String> names : bag.gaps.values()) {
             for (String n : names) {
                 String id = idByName.get(n);
-                String fam = id == null ? n : families().getOrDefault(id, id);
+                String fam = id == null ? n : AccessoryCatalog.families().getOrDefault(id, id);
                 if (!have.contains(fam)) {
                     out.add(fam);
                 }

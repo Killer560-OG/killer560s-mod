@@ -1,9 +1,11 @@
 package com.killer560.hub.roomdatabase;
 
+import com.killer560.hub.util.BoundedDownload;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.CachedChunks;
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
@@ -11,13 +13,17 @@ import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
@@ -36,8 +42,8 @@ import com.killer560.hub.compat.McBlocks;
 public final class RoomDatabase {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomdatabase");
-    private static final String VERSION_URL = ModNet.url("noamm", "https://api.noamm.org/na/data/version");
-    private static final String DOWNLOAD_URL = ModNet.url("noamm", "https://api.noamm.org/na/data/download");
+    private static final String VERSION_URL = "https://api.noamm.org/na/data/version";
+    private static final String DOWNLOAD_URL = "https://api.noamm.org/na/data/download";
     private static final Gson GSON = new Gson();
 
     private static final Set<String> IGNORED_CORE_BLOCKS = Set.of(
@@ -48,9 +54,8 @@ public final class RoomDatabase {
 
     private static final long BASE_RETRY_BACKOFF_MS = 30_000L;
     private static final long MAX_RETRY_BACKOFF_MS = 10 * 60_000L;
-    /** Zip caps: far above the real archive (a few MB), so they only fire on a broken mirror or a zip bomb. */
-    private static final long MAX_ZIP_BYTES = 64L * 1024 * 1024;
-    private static final long MAX_EXTRACTED_BYTES = 256L * 1024 * 1024;
+    /** Cap on the archive and on its room list: far above the real ones, so it only fires on a broken mirror or a zip bomb. */
+    private static final int MAX_BYTES = 64 * 1024 * 1024;
 
     /** Cores the downloaded database lacks, by room name (Ice Fill's layouts change blocks in the tile's center column). */
     private static final Map<Integer, String> EXTRA_CORES = Map.of(640497648, "Ice Fill");
@@ -102,28 +107,36 @@ public final class RoomDatabase {
         try {
             Path dir = dataDir();
             Path versionFile = dir.resolve("version.txt");
-            String localHash = Files.exists(versionFile) ? Files.readString(versionFile, StandardCharsets.UTF_8).trim() : null;
+            Path rooms = dir.resolve("rooms-modern.json");
+            // The copy already here comes first: a damaged one counts as none, so it is downloaded again.
+            RoomEntry[] entries = null;
+            if (Files.exists(rooms)) {
+                try {
+                    entries = parse(Files.readString(rooms, StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    LOGGER.warn("[RoomDatabase] The local copy cannot be read ({}) - downloading it again", e.toString());
+                }
+            }
+            String localHash = entries != null && Files.exists(versionFile) ? Files.readString(versionFile, StandardCharsets.UTF_8).trim() : null;
             String remoteHash;
-            boolean cachedFallback = false;
             try {
-                remoteHash = fetchText(VERSION_URL);
+                remoteHash = fetchText(ModNet.url("noamm", VERSION_URL));
+                if (!remoteHash.equals(localHash)) {
+                    LOGGER.info("[RoomDatabase] Downloading real room database (local={}, remote={})...", localHash, remoteHash);
+                    String json = downloadRooms();
+                    entries = parse(json); // before the write: an answer that is no room list leaves the copy here alone
+                    Files.createDirectories(dir);
+                    Files.writeString(rooms, json, StandardCharsets.UTF_8);
+                    Files.writeString(versionFile, remoteHash, StandardCharsets.UTF_8);
+                }
             } catch (IOException e) {
-                // An unreachable version endpoint keeps the previously downloaded copy.
-                if (!Files.exists(dir.resolve("rooms-modern.json"))) throw e;
-                LOGGER.warn("[RoomDatabase] Version check failed ({}) - using cached local room database (version={})",
+                // A failed check or download keeps the previously downloaded copy; the next start asks again.
+                if (entries == null) throw e;
+                LOGGER.warn("[RoomDatabase] Update failed ({}) - using cached local room database (version={})",
                         e.toString(), localHash);
                 remoteHash = localHash;
-                cachedFallback = true;
             }
 
-            if (!cachedFallback && (!remoteHash.equals(localHash) || !Files.exists(dir.resolve("rooms-modern.json")))) {
-                LOGGER.info("[RoomDatabase] Downloading real room database (local={}, remote={})...", localHash, remoteHash);
-                downloadAndExtract(dir);
-                Files.writeString(versionFile, remoteHash, StandardCharsets.UTF_8);
-            }
-
-            String json = Files.readString(dir.resolve("rooms-modern.json"), StandardCharsets.UTF_8);
-            RoomEntry[] entries = GSON.fromJson(json, RoomEntry[].class);
             Map<Integer, RoomEntry> map = new HashMap<>();
             Map<String, RoomEntry> nameMap = new HashMap<>();
             for (RoomEntry entry : entries) {
@@ -171,43 +184,38 @@ public final class RoomDatabase {
         }
     }
 
-    private static void downloadAndExtract(Path dir) throws IOException {
-        Files.createDirectories(dir);
-        Path zipFile = dir.resolve("download.zip");
-        java.net.URLConnection conn = ModNet.open(DOWNLOAD_URL);
+    /** The room list out of the downloaded archive, in memory: a cut-off archive ends in an exception with nothing written. */
+    private static String downloadRooms() throws IOException {
+        java.net.URLConnection conn = ModNet.open(ModNet.url("noamm", DOWNLOAD_URL));
         conn.setConnectTimeout(10_000);
         conn.setReadTimeout(60_000);
+        byte[] archive;
         try (InputStream in = conn.getInputStream()) {
-            com.killer560.hub.util.BoundedDownload.toFile(in, zipFile, MAX_ZIP_BYTES, "room database download");
+            archive = in.readNBytes(MAX_BYTES);
         }
-        long extracted = 0;
-        try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(zipFile))) {
-            ZipEntry entry;
-            String rootPrefix = null;
-            while ((entry = zip.getNextEntry()) != null) {
-                String name = entry.getName();
-                if (rootPrefix == null) {
-                    int slash = name.indexOf('/');
-                    rootPrefix = slash >= 0 ? name.substring(0, slash + 1) : "";
-                }
-                String relative = name.startsWith(rootPrefix) ? name.substring(rootPrefix.length()) : name;
-                if (relative.isEmpty()) continue;
-                Path target = dir.resolve(relative).normalize();
-                if (!target.startsWith(dir)) {
-                    continue; // zip-slip guard
-                }
-                if (entry.isDirectory()) {
-                    Files.createDirectories(target);
-                } else {
-                    Files.createDirectories(target.getParent());
-                    try (java.io.OutputStream out = Files.newOutputStream(target)) {
-                        extracted += com.killer560.hub.util.BoundedDownload.copyCapped(zip, out,
-                                MAX_EXTRACTED_BYTES - extracted, "room database extraction");
-                    }
-                }
+        ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive));
+        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+            if (("/" + entry.getName()).endsWith("/rooms-modern.json")) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                BoundedDownload.copyCapped(zip, out, MAX_BYTES, "room database download");
+                return out.toString(StandardCharsets.UTF_8);
             }
         }
-        Files.deleteIfExists(zipFile);
+        throw new IOException("room database download held no room list");
+    }
+
+    /** The rooms in {@code json}; text in another shape is an error, never a list without rooms. */
+    private static RoomEntry[] parse(String json) throws IOException {
+        RoomEntry[] entries;
+        try {
+            entries = GSON.fromJson(json, RoomEntry[].class);
+        } catch (JsonParseException e) {
+            throw new IOException("unreadable room list", e);
+        }
+        if (entries == null || Arrays.stream(entries).noneMatch(r -> r != null && r.name != null && r.cores != null)) {
+            throw new IOException("a room list without rooms");
+        }
+        return Arrays.stream(entries).filter(Objects::nonNull).toArray(RoomEntry[]::new);
     }
 
     /** Room core hash: {@code hash = hash*31 + tokenHash} over y=140..12, matching the database's own hashes. */

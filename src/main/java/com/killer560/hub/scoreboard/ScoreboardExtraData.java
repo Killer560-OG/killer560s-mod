@@ -683,6 +683,10 @@ public final class ScoreboardExtraData {
     private static void maybeFetchElection() {
         long now = System.currentTimeMillis();
         if (electionInFlight) return;
+        if (mayor != null && termEndedSince(electionFetchedAtMs)) {
+            mayor = null;
+            minister = null;
+        }
         boolean stale = mayor == null || now - electionFetchedAtMs > ELECTION_REFRESH_MS;
         if (!stale || now - electionAttemptAtMs < ELECTION_RETRY_MS) return;
         electionAttemptAtMs = now;
@@ -744,6 +748,11 @@ public final class ScoreboardExtraData {
         return new Perk(ConfigJson.getString(obj, "name", "?"), ConfigJson.getString(obj, "description", ""));
     }
 
+    /** Whether a new mayor has taken office since that time: an election answer from before it names the last one. */
+    private static boolean termEndedSince(long fetchedAtMs) {
+        return fetchedAtMs < System.currentTimeMillis() + timeUntilNextMayorMs() - SKYBLOCK_YEAR_MS;
+    }
+
     /** Milliseconds until the next mayor takes office (Late Spring 27th). */
     static long timeUntilNextMayorMs() {
         long now = System.currentTimeMillis();
@@ -790,11 +799,12 @@ public final class ScoreboardExtraData {
             jerryMayor = ConfigJson.getString(obj, "jerryMayor", null);
             jerryMayorExpiresAtMs = ConfigJson.getLong(obj, "jerryMayorExpiresAtMs", 0L);
             String election = ConfigJson.getString(obj, "electionJson", null);
-            if (election != null) {
+            long fetchedAt = ConfigJson.getLong(obj, "electionFetchedAtMs", 0L);
+            if (election != null && !termEndedSince(fetchedAt)) {
                 try {
                     if (parseElection(election)) {
                         electionJson = election;
-                        electionFetchedAtMs = ConfigJson.getLong(obj, "electionFetchedAtMs", 0L);
+                        electionFetchedAtMs = fetchedAt;
                     }
                 } catch (RuntimeException ignored) {
                     // stale/garbled cache: refetch

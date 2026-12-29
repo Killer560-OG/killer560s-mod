@@ -26,7 +26,7 @@ public enum ItemAbility {
     /** A 3 s placed phase then a 17 s cooldown, see {@link AbilityCooldownState}. */
     TACTICAL_INSERTION("Tactical Insertion", 20, true, false),
     WEIRD_TUBA("Weird Tuba", 20, true, false),
-    WEIRDER_TUBA("Weirder Tuba", 30, true, false),
+    WEIRDER_TUBA("Weirder Tuba", 20, true, false),
     SOUL_ESOWARD("Soul Esoward", 20, true, false),
     SWORD_OF_BAD_HEALTH("Sword of Bad Health", 5, true, false),
     STARLIGHT_WAND("Starlight Wand", 2, true, false),
@@ -34,9 +34,9 @@ public enum ItemAbility {
 
     SOS_FLARE("SOS Flare", 10, false, false),
     ALERT_FLARE("Alert Flare", 20, false, false, "WARNING_FLARE"),
-    GOLEM_SWORD("Golem Sword", 3, false, false),
+    GOLEM_SWORD("Golem Sword", 60, false, false),
     END_STONE_SWORD("End Stone Sword", 5, false, false),
-    PIGMAN_SWORD("Pigman Sword", 5, false, false),
+    PIGMAN_SWORD("Piglin Sword", 5, false, false),
     EMBER_ROD("Ember Rod", 30, false, false),
     STAFF_OF_THE_VOLCANO("Staff of the Volcano", 30, false, false),
     VOODOO_DOLL("Voodoo Doll", 5, false, false),

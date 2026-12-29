@@ -1,6 +1,9 @@
 package com.killer560.hub.rngmeter;
 
+import com.killer560.hub.itembrowser.SkyblockItemRepository;
+
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -10,6 +13,13 @@ import java.util.Map;
 public final class RngItemNames {
 
     public static final Map<String, String> BY_NAME = build();
+
+    /** An id for a name {@link #BY_NAME} lacks: the one item Hypixel's list gives that name, or a dye by its color. Null if neither. */
+    public static String lookup(String name) {
+        String id = SkyblockItemRepository.idForName(name);
+        return id == null && name.endsWith(" Dye")
+                ? "DYE_" + name.substring(0, name.length() - 4).toUpperCase(Locale.US).replace(' ', '_') : id;
+    }
 
     /** Items found by menu scans that {@link RngItemData} lacks. */
     private static Map<String, String> extra() {

@@ -10,6 +10,8 @@ import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
+import net.minecraft.ChatFormatting;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -74,6 +76,8 @@ public final class SkyblockItemRepository {
 
     private static volatile List<SkyblockItemEntry> items = List.of();
     private static volatile Map<String, SkyblockItemEntry> byId = Map.of();
+    /** Display name -> id, for names only one item has. */
+    private static volatile Map<String, String> idByName = Map.of();
     private static volatile long lastFetchAtMs = 0;
     /** Failed downloads in a row, and when the next may start by itself. Written while {@link #refreshing} is held. */
     private static int failures;
@@ -121,6 +125,12 @@ public final class SkyblockItemRepository {
         }
         ensureLoaded();
         return byId.get(id);
+    }
+
+    /** The id of the only item with this display name; null when none, or more than one, has it. */
+    public static String idForName(String name) {
+        ensureLoaded();
+        return name == null ? null : idByName.get(name);
     }
 
     /** The catalog entry for {@code id} from the on-disk cache alone (the compactor preview reads it). A cache older than
@@ -183,10 +193,16 @@ public final class SkyblockItemRepository {
     private static void setItems(List<SkyblockItemEntry> newItems) {
         items = newItems;
         Map<String, SkyblockItemEntry> index = new HashMap<>(newItems.size() * 2);
+        Map<String, String> names = new HashMap<>(newItems.size() * 2);
         for (SkyblockItemEntry entry : newItems) {
             index.put(entry.id(), entry);
+            if (entry.name() != null) {
+                names.merge(ChatFormatting.stripFormatting(entry.name()), entry.id(), (a, b) -> "");
+            }
         }
+        names.values().removeIf(String::isEmpty);
         byId = index;
+        idByName = names;
     }
 
     private static List<SkyblockItemEntry> fetchAndParse() {

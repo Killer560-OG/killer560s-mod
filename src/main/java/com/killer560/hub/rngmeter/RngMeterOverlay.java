@@ -589,7 +589,7 @@ public final class RngMeterOverlay {
 
     /**
      * Resolves a menu item's SkyBlock ID: {@link RngItemNames}, then {@code ENCHANTMENT_<NAME>_<TIER>} for
-     * "Enchanted Book (X)" and bare enchant names. Some enchants show without their "Ultimate " prefix, so the id
+     * "Enchanted Book (X)" and bare enchant names, then {@link RngItemNames#lookup}. Some enchants show without their "Ultimate " prefix, so the id
      * that exists as a Bazaar product wins; the bare id is the fallback before prices load.
      */
     private static String resolveId(String name) {
@@ -609,7 +609,7 @@ public final class RngMeterOverlay {
         // The Experimentation Table shows enchants bare ("Cleave VI"); a wrong guess just leaves the item unpriced.
         Matcher bare = BARE_ENCHANT_NAME.matcher(name);
         if (bare.find()) return resolveEnchantId(bare.group(1), bare.group(2));
-        return null;
+        return RngItemNames.lookup(name);
     }
 
     private static String resolveEnchantId(String enchantNameRaw, String romanTier) {

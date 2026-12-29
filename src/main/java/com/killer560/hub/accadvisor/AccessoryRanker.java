@@ -20,7 +20,7 @@ import java.util.function.ToDoubleFunction;
  * Works out which accessories to buy next, from what the bag holds, the accessory list, recipes and prices. Pure: no game
  * state, so the testkit can call it with fixture data.
  * <p>
- * Magical Power per rarity is Hypixel's table (Common 3 ... Mythic 22, Divine 28, Special 0, Very Special 5; patch 0.27.3
+ * Magical Power per rarity is Hypixel's table (Common 3 ... Mythic 22, Divine 28, Special and Very Special 0; patch 0.27.3
  * "Removed Accessory Power from SPECIAL tier accessories"). Only the best member of an upgrade family counts, so a buy gains
  * the difference to the best owned member's own "Accessory Power" line. Hegemony Artifact counts twice. An accessory
  * crafted out of a recombobulated one is taken to keep the recombobulation; a bought or forged one starts at its base
@@ -87,8 +87,8 @@ public final class AccessoryRanker {
 
     public static int mp(String id, String tier) {
         int base = switch (tier == null ? "COMMON" : tier.toUpperCase(Locale.ROOT).replace(' ', '_')) {
-            case "SPECIAL" -> 0;
-            case "UNCOMMON", "VERY_SPECIAL" -> 5;
+            case "SPECIAL", "VERY_SPECIAL" -> 0;
+            case "UNCOMMON" -> 5;
             case "RARE" -> 8;
             case "EPIC" -> 12;
             case "LEGENDARY" -> 16;

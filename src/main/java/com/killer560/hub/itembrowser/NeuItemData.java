@@ -45,6 +45,9 @@ public final class NeuItemData {
     }
 
     private static final Map<String, CompletableFuture<Info>> CACHE = new ConcurrentHashMap<>();
+    /** When a fetch came back with nothing: it is asked for again after {@link #RETRY_MS}, so one failure does not last all session. */
+    private static final Map<String, Long> EMPTY_AT = new ConcurrentHashMap<>();
+    private static final long RETRY_MS = 5 * 60_000L;
 
     private NeuItemData() {
     }
@@ -73,13 +76,23 @@ public final class NeuItemData {
     public static CompletableFuture<Info> future(String id) {
         if (CACHE.size() > MAX_CACHED) {
             CACHE.clear();
+            EMPTY_AT.clear();
+        }
+        Long emptyAt = EMPTY_AT.get(id);
+        if (emptyAt != null && System.currentTimeMillis() - emptyAt > RETRY_MS && EMPTY_AT.remove(id, emptyAt)) {
+            CACHE.remove(id);
         }
         return CACHE.computeIfAbsent(id, NeuItemData::fetch);
     }
 
     private static CompletableFuture<Info> fetch(String id) {
         String url = NEU_ITEMS + URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20") + ".json";
-        return ProfileViewerApi.getKeylessJson(url).thenApply(NeuItemData::parse).exceptionally(t -> null);
+        return ProfileViewerApi.getKeylessJson(url).thenApply(NeuItemData::parse).exceptionally(t -> null).thenApply(info -> {
+            if (info == null) {
+                EMPTY_AT.put(id, System.currentTimeMillis());
+            }
+            return info;
+        });
     }
 
     /** Parses one the reference repo item JSON. @return null for a null/non-item object. Public for the testkit. */
