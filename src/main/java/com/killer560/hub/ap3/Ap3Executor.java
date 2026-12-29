@@ -710,9 +710,8 @@ public final class Ap3Executor {
             return;
         }
         if (isInputOverridden()) {
-            // the echo landed between a tick-exact plan's tick and aiStep: put back the sprint the plan started from
             if (tickPlayedAt == tickCounter && !tickOff) {
-                repairSprint(p, tickFrom.sprint);
+                echoInTickAlign(p);
             }
             return;
         }
@@ -728,16 +727,52 @@ public final class Ap3Executor {
 
     private static final boolean AUTO_SPRINT = com.killer560.hub.modules.Modules.installed("autosprint");
 
-    /** The same echo inside a tick-exact align, which would lose the replica: flag and speed modifier back to {@code sprint}. */
-    private static void repairSprint(LocalPlayer p, boolean sprint) {
+    /**
+     * The same echo between a tick-exact plan's tick and aiStep. Where the planned push is still the one the server expects,
+     * the sprint the plan started from goes back and the plan holds. Where it is not (an old flags byte took the sprint flag
+     * and this tick was to stop the sprint: no stop happens, the modifier stays and both sides move him at sprint speed),
+     * putting it back moved him at the other speed and GrimAC flagged Simulation by 0.3 of a walk push. That tick goes at its
+     * real speed and END plans again from where it leaves him.
+     */
+    private static void echoInTickAlign(LocalPlayer p) {
         AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (a != null && (p.isSprinting() != sprint || a.hasModifier(SPRINT_MODIFIER) != sprint)) {
-            if (AUTO_SPRINT) {
-                com.killer560.hub.autosprint.AutoSprintFeature.restoreSprint(p, sprint);
-            } else {
-                p.setSprinting(sprint);
-            }
+        if (a == null) {
+            return;
+        }
+        boolean sprint = p.isSprinting(), mod = a.hasModifier(SPRINT_MODIFIER);
+        if (sprint == tickFrom.sprint && mod == tickFrom.mod) {
+            return;
+        }
+        if (wantForward != playedFw > 0 || wantBackward != playedFw < 0 || wantLeft != playedSt > 0 || wantRight != playedSt < 0
+                || wantSneak != playedSh || wantSprint != playedSk) {
+            return; // a guard changed the plan's keys: the live sprint is the one both sides use
+        }
+        if (Ap3TickAlign.sameSpeed(sprint, mod, tickExpect)) {
+            repairSprint(p, tickFrom.sprint);
             echoSprintClears++;
+            return;
+        }
+        tickFrom.sprint = sprint;
+        tickFrom.mod = mod;
+        tickExpect.set(tickFrom);
+        Ap3TickAlign.step(tickExpect, playedFw, playedSt, playedSh, playedSk, playedYaw);
+        boolean drop = !supportedAt(p, tickExpect.x, p.getY(), tickExpect.z) || hazardAt(p, tickExpect.x, p.getY(), tickExpect.z);
+        if (drop) { // the other push leaves the floor: no keys this tick
+            clearMovement();
+            playedFw = playedSt = 0;
+            playedSh = playedSk = false;
+            tickExpect.set(tickFrom);
+            Ap3TickAlign.step(tickExpect, 0, 0, false, false, playedYaw);
+        }
+        LOGGER.info("[AP3] Fast Align: the server's late copy of his sprint changed this tick's speed (sprint {}, modifier {}){}",
+                sprint, mod, drop ? " - no keys, its move would leave the floor" : "");
+    }
+
+    private static void repairSprint(LocalPlayer p, boolean sprint) {
+        if (AUTO_SPRINT) {
+            com.killer560.hub.autosprint.AutoSprintFeature.restoreSprint(p, sprint);
+        } else {
+            p.setSprinting(sprint);
         }
     }
 
@@ -3505,6 +3540,7 @@ public final class Ap3Executor {
         s.vx = v.x;
         s.vz = v.z;
         s.sprint = p.isSprinting();
+        s.mod = sprintMod;
         s.shiftPrev = p.input.keyPresses.shift();
         s.fwdPrev = p.input.hasForwardImpulse();
         s.speed = p.getSpeed();
@@ -3512,8 +3548,10 @@ public final class Ap3Executor {
         s.trig = ((com.killer560.hub.ap3.mixin.Ap3SprintTriggerAccessor) p).killer560$sprintTriggerTime();
         s.canSprint = p.getFoodData().getFoodLevel() > 6 || p.getAbilities().mayfly;
         s.driven = true;
-        // getSpeed() must be what the replica computes, or something it does not know is changing the speed
-        return sprintMod == s.sprint && Math.abs(s.speed - Ap3TickAlign.attrSpeed(s.u, s.sprint)) < 1.0e-6f;
+        // getSpeed() (his last tick's, so maybe from before a late sprint copy) must be what the replica computes, or something
+        // it does not know is changing the speed
+        return Math.abs(s.speed - Ap3TickAlign.attrSpeed(s.u, sprintMod)) < 1.0e-6f
+                || Math.abs(s.speed - Ap3TickAlign.attrSpeed(s.u, !sprintMod)) < 1.0e-6f;
     }
 
     /** Which part of {@link #tickCapture}'s test said no (cold path: the hand-off line). */
@@ -3576,11 +3614,12 @@ public final class Ap3Executor {
             // The idle tick leaves a resting player where he is, so the plan for the tick after it is searched now (its own
             // budget); the next tick plays it, or searches again on other first directions.
             if (tickCapture(player, tickState, true) && tickState.vx * tickState.vx + tickState.vz * tickState.vz < 1.0e-8) {
+                tickState.mod &= !tickState.sprint;
                 tickState.sprint = false;
                 tickState.shiftPrev = false;
                 tickState.fwdPrev = false;
                 tickState.trig = Math.max(0, tickState.trig - 1);
-                tickState.speed = Ap3TickAlign.attrSpeed(tickState.u, false);
+                tickState.speed = Ap3TickAlign.attrSpeed(tickState.u, tickState.mod);
                 if (!tickSolve(player.getYRot(), node, Math.min(Ap3TickAlign.TOL, alignTolerance), 1)) {
                     tickPlan.n = 0;
                     tickMisses++;
@@ -3589,17 +3628,13 @@ public final class Ap3Executor {
             writeDiscrete(player, 0, 0, false, false, player.getYRot(), null, player.input.keyPresses.shift());
             return true;
         }
-        // Where the plan said, only the sprint state not: the server's echo of an older one (see clearEchoedSprint).
-        if (tickExpectValid && Math.abs(player.getX() - tickExpect.x) < 1.0e-7 && Math.abs(player.getZ() - tickExpect.z) < 1.0e-7) {
-            repairSprint(player, tickExpect.sprint);
-        }
         if (!tickCapture(player, tickState)) {
             return tickLost(node, "not walking on flat ground at his plain speed (" + tickWhy(player) + ")");
         }
         if (tickExpectValid) {
             double miss = Math.max(Math.max(Math.abs(tickState.x - tickExpect.x), Math.abs(tickState.z - tickExpect.z)),
                     Math.max(Math.abs(tickState.vx - tickExpect.vx), Math.abs(tickState.vz - tickExpect.vz)));
-            if (miss > 1.0e-7 || tickState.sprint != tickExpect.sprint) {
+            if (miss > 1.0e-7) {
                 return tickLost(node, String.format(Locale.US, "the game moved him %.2g off the replica%s [played keys %d/%d%s%s at"
                                 + " yaw %.4f, yaw now %.4f; from sprint %b trig %d fwd %b; expected d(%+.5f, %+.5f) sprint %b trig %d, got"
                                 + " d(%+.5f, %+.5f) sprint %b trig %d; can sprint %b]", miss, tickState.sprint != tickExpect.sprint ? " (sprint differs)" : "",
@@ -3608,6 +3643,9 @@ public final class Ap3Executor {
                         tickExpect.sprint, tickExpect.trig, tickState.x - tickFrom.x, tickState.z - tickFrom.z, tickState.sprint,
                         tickState.trig, tickState.canSprint));
             }
+            // where the plan said, only the sprint state not: a late copy; echoInTickAlign settles it when the tick runs
+            tickState.sprint = tickExpect.sprint;
+            tickState.mod = tickExpect.mod;
         }
         float yaw = player.getYRot();
         if (tickPrePending > 0) {

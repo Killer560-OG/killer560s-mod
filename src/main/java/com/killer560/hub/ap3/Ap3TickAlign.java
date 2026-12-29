@@ -105,6 +105,9 @@ final class Ap3TickAlign {
         double x, z, vx, vz;
         /** Sprinting; the shift key of the tick just ended (the next tick's crouch); its forward impulse. */
         boolean sprint, shiftPrev, fwdPrev;
+        /** The sprint speed modifier: with {@link #sprint}, but for the ticks between two late copies from the server (flags
+         *  byte, attribute). A tick that starts or stops the sprint sets it, any other leaves it, and it gives the push. */
+        boolean mod;
         /** getSpeed() as set at the end of the tick just ended (the push uses the speed of its own tick's sprint state). */
         float speed;
         /** MOVEMENT_SPEED without the sprint modifier. */
@@ -118,7 +121,7 @@ final class Ap3TickAlign {
         boolean driven = true;
 
         S set(S o) {
-            x = o.x; z = o.z; vx = o.vx; vz = o.vz; sprint = o.sprint; shiftPrev = o.shiftPrev; fwdPrev = o.fwdPrev;
+            x = o.x; z = o.z; vx = o.vx; vz = o.vz; sprint = o.sprint; mod = o.mod; shiftPrev = o.shiftPrev; fwdPrev = o.fwdPrev;
             speed = o.speed; u = o.u; trig = o.trig; canSprint = o.canSprint; driven = o.driven;
             return this;
         }
@@ -193,16 +196,19 @@ final class Ap3TickAlign {
             if (!s.fwdPrev) {
                 if (s.trig > 0) {
                     s.sprint = !s.driven;
+                    s.mod |= s.sprint;
                 } else {
                     s.trig = 7;
                 }
             }
             if (sprintKey) {
                 s.sprint = true;
+                s.mod = true;
             }
         }
         if (s.sprint && (!fwd || !s.canSprint)) {
             s.sprint = false;
+            s.mod = false;
         }
         s.fwdPrev = fwd;
     }
@@ -223,7 +229,7 @@ final class Ap3TickAlign {
                 ix /= n;
                 iz /= n;
             }
-            float sp = attrSpeed(s.u, s.sprint);
+            float sp = attrSpeed(s.u, s.mod);
             double mx = ix * sp, mz = iz * sp;
             float r = yaw * (float) (Math.PI / 180.0);
             float sn = Mth.sin(r), cs = Mth.cos(r);
@@ -238,8 +244,17 @@ final class Ap3TickAlign {
         }
         s.vx *= FRICTION;
         s.vz *= FRICTION;
-        s.speed = attrSpeed(s.u, s.sprint);
+        s.speed = attrSpeed(s.u, s.mod);
         s.shiftPrev = shift;
+    }
+
+    /**
+     * Whether a tick the plan has ending as {@code end} pushes the same when it starts from this live sprint flag and speed
+     * modifier. A sprint started or stopped in the tick sets the modifier; otherwise the live one is the speed, for vanilla
+     * and for GrimAC, which has seen the same two copies.
+     */
+    static boolean sameSpeed(boolean sprint, boolean mod, S end) {
+        return (sprint == end.sprint ? mod : end.sprint) == end.mod;
     }
 
     /** The float yaw that points keys (fw, st) along world angle phi. */
@@ -269,7 +284,7 @@ final class Ap3TickAlign {
     private static void after(S s, int c, S out) {
         out.set(s);
         sprintLogic(out, FW[c], out.shiftPrev, SK[c]);
-        out.speed = attrSpeed(out.u, out.sprint);
+        out.speed = attrSpeed(out.u, out.mod);
         out.shiftPrev = SH[c];
     }
 
@@ -279,7 +294,7 @@ final class Ap3TickAlign {
     private static boolean dup(S s, int c, double k, S n) {
         for (int o = 0; o < c; o++) {
             after(s, o, DUP);
-            if (mag(o, s) == k && DUP.sprint == n.sprint && DUP.shiftPrev == n.shiftPrev && DUP.speed == n.speed
+            if (mag(o, s) == k && DUP.sprint == n.sprint && DUP.mod == n.mod && DUP.shiftPrev == n.shiftPrev && DUP.speed == n.speed
                     && DUP.trig == n.trig && DUP.fwdPrev == n.fwdPrev) {
                 return true;
             }
@@ -436,7 +451,7 @@ final class Ap3TickAlign {
         /** The same search: the decision state as predicted before (to 1e-9) and the same keys, yaw and target. */
         boolean same(S o, float yaw, int fw, int st, boolean shift, boolean sprintKey, double tx, double tz) {
             return Math.abs(o.x - s.x) < 1e-9 && Math.abs(o.z - s.z) < 1e-9 && Math.abs(o.vx - s.vx) < 1e-9
-                    && Math.abs(o.vz - s.vz) < 1e-9 && o.sprint == s.sprint && o.shiftPrev == s.shiftPrev && o.speed == s.speed
+                    && Math.abs(o.vz - s.vz) < 1e-9 && o.sprint == s.sprint && o.mod == s.mod && o.shiftPrev == s.shiftPrev && o.speed == s.speed
                     && o.trig == s.trig && o.fwdPrev == s.fwdPrev && o.canSprint == s.canSprint && yaw == this.yaw && fw == this.fw && st == this.st
                     && shift == this.shift && sprintKey == this.sprintKey && tx == this.tx && tz == this.tz;
         }
