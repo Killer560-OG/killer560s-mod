@@ -1383,7 +1383,9 @@ public final class SimonSaysFeature {
     /** Manual restart keybind (only while at the device, and not while a menu/chat is open). */
     private static void tickRestartKeybind(Minecraft client, SimonSaysConfig cfg) {
         int key = cfg.getRestartKeyCode();
-        if (key == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
+        // The key is Auto Simon Says's row: with that switch off it must not click.
+        if (!(com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isAutoSimonSaysEnabled())
+                || key == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
             restartKeyWasDown = false;
             return;
         }
@@ -1401,7 +1403,7 @@ public final class SimonSaysFeature {
         if (!isWithinAutoAnchor(client)) {
             return; // out of the 2-block anchor: solver only, nothing clicks
         }
-        if ((!cfg.isAutoStartEnabled() && !autoStartIsRestart) || !autoStartRunning) return;
+        if (!cfg.isAutoSimonSaysEnabled() || (!cfg.isAutoStartEnabled() && !autoStartIsRestart) || !autoStartRunning) return;
         if (autoStartClicksSent >= cfg.getAutoStartClicks()) {
             autoStartRunning = false;
             autoStartIsRestart = false;
@@ -1481,6 +1483,12 @@ public final class SimonSaysFeature {
         }
         if (++startWatchTicks < (startWatchLit ? START_RETRY_AFTER_LIGHT_TICKS : START_RETRY_TICKS)) return;
         startWatchTicks = -1;
+        // Auto Solve off, so no press will tell: buttons up means it runs, round 1 was shown before the burst ended. With it on,
+        // its missing press decides (buttons can come back on a device a press reset mid-show).
+        if (!cfg.isAutoSolveEnabled() && !allButtonsGone(client)) {
+            startRetries = 0;
+            return;
+        }
         // After a light only Auto Solve's missing press tells a stopped device from his own slow one.
         if (startRetries >= START_RETRIES || startWatchLit && !cfg.isAutoSolveEnabled()) return;
         startRetries++;
@@ -1494,6 +1502,8 @@ public final class SimonSaysFeature {
     /** @param restartReason non-null for Auto Restart SS / Restart Key (runs even with Auto Start off);
      *  @param extraInitialTicks extra wait before the first click (lets a just-broken device settle). */
     private static void beginAutoStart(SimonSaysConfig cfg, String restartReason, int extraInitialTicks) {
+        // A retry booked before the switch went off must not press.
+        if (!cfg.isAutoSimonSaysEnabled()) return;
         // The Goldor line (or a restart) always starts a new attempt, but tickStartButton's reset is skipped while a burst runs
         // and the grid-reset fallback needs zero landed clicks; reset here what a start-button press resets, before the burst.
         resetSolveState();
