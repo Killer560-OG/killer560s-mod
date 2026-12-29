@@ -36,6 +36,7 @@ public final class BeforeMove {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear()); // a held write never outlives its connection
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> {
+            HeldKeys.tickStart(client);
             HandDigAim.tick(client);
             if (!EARLY.isEmpty() || !QUEUE.isEmpty()) {
                 sentLate += EARLY.size() + QUEUE.size();

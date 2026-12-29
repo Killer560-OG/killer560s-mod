@@ -282,7 +282,7 @@ public final class TurnFirst {
     }
 
     private static boolean hisAttackThisTick() {
-        return ActionGate.hisClickQueued(net.minecraft.client.Minecraft.getInstance().options.keyAttack);
+        return ActionGate.hisActGoesThisTick(net.minecraft.client.Minecraft.getInstance());
     }
 
     /** His right click goes this tick, and before a turn: one in every tick holds an aura up for {@link #MAX_WAIT} ticks, no longer. */

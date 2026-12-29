@@ -1366,7 +1366,7 @@ public final class BloodCampFeature {
     private static Click click(Minecraft client, Entity melee) {
         BloodCampStats.noteAction(client);
         if (com.killer560.hub.util.AttackCooldown.isShortbow(client.player.getMainHandItem())) {
-            client.gameMode.useItem(client.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            com.killer560.hub.util.HeldKeys.useItem(client, client.player);
             CLICKS_BY_KIND[Click.USE.ordinal()]++;
             return Click.USE;
         }

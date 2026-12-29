@@ -5332,8 +5332,9 @@ public final class RouteExecutor {
                         + (warpTarget == null ? "?" : warpTarget.toShortString()),
                         Math.max(warpAimHoldTicks, lineWaitTicks), true);
             }
+            // His drop key and his bow let go hold it too (ActionGate.hisActGoesThisTick).
             if (!AutoRoutesConfig.getInstance().isLegitMode() && blockWaitTicks == 0 && pickWaitBlock == null
-                    && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
+                    && com.killer560.hub.util.ActionGate.hisActGoesThisTick(client)) {
                 BODY.giveBack(player);
                 if (holdDue("hisattack:", traceIndex(node))) {
                     logHold("hisattack:", traceIndex(node), "Etherwarp ({}): your attack goes out this tick - the body faces "

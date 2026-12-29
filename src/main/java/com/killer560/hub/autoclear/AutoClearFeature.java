@@ -3992,8 +3992,8 @@ public final class AutoClearFeature {
             action = "his click goes this tick";
             return;
         }
-        if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
-            // His attack goes out after ours in this tick's handleKeybinds: vanilla sends none after a use (PacketOrderI).
+        if (com.killer560.hub.util.ActionGate.hisActGoesThisTick(client)) {
+            // His attack or drop key goes out after ours in this tick's handleKeybinds: vanilla sends none after a use (PacketOrderI / G).
             action = "letting his attack go first";
             return;
         }

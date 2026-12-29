@@ -10,7 +10,6 @@ import com.killer560.hub.util.ViewAim;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.phys.AABB;
@@ -129,7 +128,7 @@ public final class GoldorTriggerbotFeature {
             // call AutoI4Feature fires the bow with. useItem does its own swing handling, so none is sent here. A block
             // click unpaired on the server gets vanilla's block half first (util/RightClick).
             com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[Goldor] Shot");
-            client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            com.killer560.hub.util.HeldKeys.useItem(client, player);
         }
         // From the due tick, not from now, so the band's average survives tick rounding; a click held back (gate,
         // reach) carries at most a tick of backlog, so it never comes out as a burst.

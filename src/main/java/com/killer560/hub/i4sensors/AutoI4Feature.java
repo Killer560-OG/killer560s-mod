@@ -1,6 +1,5 @@
 package com.killer560.hub.i4sensors;
 
-import com.killer560.hub.islands.Islands;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.i4sensors.I4SensorsConfig.Weapon;
@@ -13,7 +12,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -768,38 +766,24 @@ public final class AutoI4Feature {
                 // A block click unpaired on the server gets vanilla's block half first (util/RightClick).
                 com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
                 markAimed(client, shot);
-                use(client, player);
+                HeldKeys.useItem(client, player);
                 onFired(shot);
             }
             // The shot stays current (No Rotate marked it in fireNoRotate): the next one starts above, once its arrow is out.
         } else if (cfg.isAutoI4Rotate()) {
             // Mid-turn (or nothing to aim at yet): a plain click wherever the camera is pointing.
             com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
-            use(client, player);
+            HeldKeys.useItem(client, player);
         }
     }
 
-    private static boolean shotHeld;
-
-    /** Gives the use key back after a shot's tick, so vanilla releases the bow later in this one; true when it did. */
+    /** The tick after a shot, in which vanilla lets the bow go ({@link HeldKeys#useItem}): true, and no shot in it. */
     private static boolean releaseShot(Minecraft client) {
-        if (!shotHeld) {
+        if (!HeldKeys.letGoThisTick()) {
             return false;
         }
-        shotHeld = false;
-        HeldKeys.press(client.options.keyUse, Islands.physical(client, client.options.keyUse));
         TURN.tick(client.player);
         return true;
-    }
-
-    /** A shot's use. A bow starts drawing, and vanilla would release it in this same tick (experimental GrimAC
-     *  PacketOrderI), so the use key is held until the next tick, as a real click does. */
-    private static void use(Minecraft client, LocalPlayer player) {
-        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-        if (player.isUsingItem()) {
-            HeldKeys.press(client.options.keyUse, true);
-            shotHeld = true;
-        }
     }
 
     /** No Rotate's body turn (util/TurnFirst): the camera is held, the body turns, the shot goes out once a movement packet
@@ -818,7 +802,7 @@ public final class AutoI4Feature {
         }
         com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
         markAimed(client, shot);
-        use(client, player);
+        HeldKeys.useItem(client, player);
         onFired(shot);
         return true;
     }

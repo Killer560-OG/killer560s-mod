@@ -553,7 +553,7 @@ public final class HideWhenLow {
         // His click waiting for this tick's keybinds: the body goes back to his look now, before any packet of this tick,
         // so his use or attack carries the look the server hears (GrimAC RotationPlace); our action waits.
         if (p != null && BODY.isHeld() && (client.options.keyUse.isDown() || client.options.keyAttack.isDown()
-                || ActionGate.hisClickQueued(client.options.keyUse) || ActionGate.hisClickQueued(client.options.keyAttack))) {
+                || ActionGate.hisClickQueued(client.options.keyUse) || ActionGate.hisActGoesThisTick(client))) {
             BODY.giveBack(p);
             turning = false;
             if (next != null) {

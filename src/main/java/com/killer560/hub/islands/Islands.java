@@ -38,13 +38,7 @@ public final class Islands {
 
     /** Whether the key bound to {@code m} is physically held now (keyboard or mouse), whatever the mod set it to. */
     public static boolean physical(Minecraft mc, net.minecraft.client.KeyMapping m) {
-        com.mojang.blaze3d.platform.InputConstants.Key key = com.mojang.blaze3d.platform.InputConstants.getKey(m.saveString());
-        if (key == null || key == com.mojang.blaze3d.platform.InputConstants.UNKNOWN || mc.getWindow() == null) {
-            return false;
-        }
-        return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE
-                ? com.killer560.hub.compat.McInput.isNativeButtonDown(mc.getWindow(), key.getValue())
-                : com.killer560.hub.compat.McInput.isNativeKeyDown(mc.getWindow(), key.getValue());
+        return com.killer560.hub.util.HeldKeys.physical(mc, m);
     }
 
     /** One press of {@code m}, as a human tap: the mapping's click count goes up once and vanilla handles it this tick.

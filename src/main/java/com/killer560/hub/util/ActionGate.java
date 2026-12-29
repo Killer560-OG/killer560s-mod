@@ -501,9 +501,13 @@ public final class ActionGate {
     /**
      * A use of ours is due and his attack is queued: one tick cannot carry both (an attack after a use is GrimAC
      * PacketOrderI, a use after an attack PacketOrderJ). His goes first and the use the tick after; queued again then (he
-     * attacks every tick), his click waits one tick instead, as under AP3's held-back act. True = send nothing this tick.
+     * attacks every tick), his click waits one tick instead, as under AP3's held-back act. It also waits behind his drop or
+     * offhand key and a bow let go. True = send nothing this tick.
      */
     public static boolean useWaitsForHisAttack(Minecraft client) {
+        if (hisKeyGoesThisTick(client)) {
+            return true;
+        }
         if (!hisClickQueued(client.options.keyAttack)) {
             return false;
         }
@@ -519,10 +523,39 @@ public final class ActionGate {
     /** His attack held last tick goes in this one: a body still turned for our use is given back before it. */
     public static boolean heldAttackGoesNow() { return heldAttackTick == tick - 1; }
 
-    /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
-     *  a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
+    /** Ticks in a row his drop or offhand key may hold our acts back: a key held down comes again every tick. */
+    private static final int KEY_YIELD_MAX = 3;
+    private static long keyYieldTick = Long.MIN_VALUE / 4;
+    private static int keyYields;
+
+    /** His drop key (a class ability in a dungeon) or offhand key goes out in this tick's handleKeybinds, after us:
+     *  vanilla sends neither behind a use, block click or attack in one tick (GrimAC PacketOrderG). */
+    public static boolean hisDropQueued(Minecraft client) {
+        if (!hisClickQueued(client.options.keyDrop) && !hisClickQueued(client.options.keySwapOffhand)) {
+            return false;
+        }
+        if (keyYieldTick != tick) {
+            keyYields = keyYieldTick == tick - 1 ? keyYields + 1 : 1;
+            keyYieldTick = tick;
+        }
+        return keyYields <= KEY_YIELD_MAX;
+    }
+
+    /** {@link #hisDropQueued}, or a drawn bow let go: this tick's handleKeybinds releases it behind us (GrimAC PacketOrderI). */
+    private static boolean hisKeyGoesThisTick(Minecraft client) {
+        return hisDropQueued(client) || client.player != null && client.player.isUsingItem()
+                && !client.options.keyUse.isDown() && McCompat.screen(client) == null;
+    }
+
+    /** His attack, or a key of his that no use, block click or attack of ours may go ahead of in one tick either. */
+    public static boolean hisActGoesThisTick(Minecraft client) {
+        return hisClickQueued(client.options.keyAttack) || hisKeyGoesThisTick(client);
+    }
+
+    /** His attack, drop key or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends none after a
+     *  use or a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
     public static boolean hisAttackOrSwapQueued(Minecraft client) {
-        return hisClickQueued(client.options.keyAttack) || hisSwapQueued(client);
+        return hisClickQueued(client.options.keyAttack) || hisDropQueued(client) || hisSwapQueued(client);
     }
 
     /** Whether a hotbar key press of his is queued for this tick's {@code handleKeybinds}. */
@@ -800,6 +833,9 @@ public final class ActionGate {
                 // (grimsame-1105, 1105-same-termaura-attack). His click goes first; we act next tick.
                 if (hisClickQueued(client.options.keyAttack)) {
                     return deny(actor, "his own attack click goes this tick");
+                }
+                if (hisKeyGoesThisTick(client)) {
+                    return deny(actor, "his own key goes this tick");
                 }
             }
             case SCREEN -> {

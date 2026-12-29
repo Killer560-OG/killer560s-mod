@@ -199,7 +199,7 @@ public final class AutoPuzzleUtil {
                 player.isShiftKeyDown(), logTick());
         com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(com.killer560.hub.zpew.ZpewSource.AUTO_PUZZLES);
         try {
-            client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            com.killer560.hub.util.HeldKeys.useItem(client, player);
         } finally {
             com.killer560.hub.zpew.ZeroPingEtherwarp.done(zpew);
         }

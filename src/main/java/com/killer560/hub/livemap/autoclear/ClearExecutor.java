@@ -3985,9 +3985,9 @@ public final class ClearExecutor {
             turnEarly(client, player, serverFeet, yaw, pitch);
             return;
         }
-        if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
-            // His attack goes out in this tick's handleKeybinds, after us: vanilla sends none after a use in one tick
-            // (GrimAC PacketOrderI, 62-argrim-1122-same-plan-attack). His goes now, the hop next tick.
+        if (com.killer560.hub.util.ActionGate.hisActGoesThisTick(client)) {
+            // His attack or drop key goes out in this tick's handleKeybinds, after us: vanilla sends none after a use in one
+            // tick (GrimAC PacketOrderI / G, 62-argrim-1122-same-plan-attack). His goes now, the hop next tick.
             waitReason = "letting his attack go first";
             pendingHeldTicks++;
             return;
