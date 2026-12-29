@@ -38,7 +38,8 @@
      "Map trips are no longer one warp longer when the PC is busy",
      "Dungeon sim: mobs and the keys they drop are only placed where you can get to from a door of their room",
      "Auto Fairy Souls: a soul click or pearl throw now waits a tick behind your own right click, left click or hotbar change, so it no longer draws an anticheat flag",
-     "Auto Water Board, Auto Ice Fill and Auto Blaze each take about one tick less on their puzzle: the chest click no longer holds back the next warp, the Ice Fill chest is clicked the moment it is solved, and Blaze sneaks ahead for its first warp. Puzzle reward chests are also claimed while you keep right clicking."
+     "Auto Water Board, Auto Ice Fill and Auto Blaze each take about one tick less on their puzzle: the chest click no longer holds back the next warp, the Ice Fill chest is clicked the moment it is solved, and Blaze sneaks ahead for its first warp. Puzzle reward chests are also claimed while you keep right clicking.",
+     "Short walks (to a mob, key or missed secret) are no longer planned into a moving crusher wall; a warp is used instead"
     ]
    }
   ]

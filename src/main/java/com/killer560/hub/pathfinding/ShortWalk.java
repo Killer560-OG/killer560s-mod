@@ -1,5 +1,6 @@
 package com.killer560.hub.pathfinding;
 
+import com.killer560.hub.crushers.CrusherField;
 import com.killer560.hub.util.ServerLag;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -149,7 +150,29 @@ public final class ShortWalk {
         return push / (1.0 - model.friction * WalkPhysics.FRICTION_SCALE);
     }
 
+    /** Whether a way goes into a crusher's sweep from outside one; such a way is no plan. From inside one any way is taken. */
+    private static boolean entersSweep(Vec3 from, List<Vec3> points) {
+        if (!CrusherField.any() || CrusherField.inSweep(from.x, from.y, from.z)) {
+            return false;
+        }
+        for (Vec3 p : points) {
+            Vec3 step = p.subtract(from);
+            int samples = (int) Math.ceil(step.horizontalDistance() / 0.5);
+            for (int i = 1; i <= samples; i++) {
+                Vec3 at = from.add(step.scale((double) i / samples));
+                if (CrusherField.inSweep(at.x, at.y, at.z)) {
+                    return true;
+                }
+            }
+            from = p;
+        }
+        return false;
+    }
+
     private static Plan planOf(LocalPlayer player, List<Vec3> points, BlockPos goalFeet, Predicate<Vec3> doneAt) {
+        if (entersSweep(player.position(), points)) {
+            return null;
+        }
         double top = topSpeed(player);
         double length = 0;
         double toDone = -1;
