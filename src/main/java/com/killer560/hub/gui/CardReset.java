@@ -13,9 +13,18 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
-import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.constantpool.ClassEntry;
+import java.lang.classfile.constantpool.MemberRefEntry;
+import java.lang.classfile.constantpool.PoolEntry;
+import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -33,9 +42,9 @@ import java.util.Set;
 /**
  * "Reset to defaults" of a feature card: every setting goes back to its default, the card's on/off switches stay as they were.
  *
- * <p>A card owns the {@code *Config} classes only its own tab class and its {@link BaseTab#sections} refer to (found once, off
- * the render thread, by reading the constant pool of each tab class); a config two cards share belongs to neither, so a
- * reset never reaches another card.
+ * <p>A card's tab classes are read once, off the render thread. A {@code *Config} only one card refers to is that card's whole.
+ * Of a config several cards share, a card owns the fields written by the methods its own rows call (getters write none), so a
+ * reset never reaches another card's setting; lists a player fills are only added to, never written, and stay.
  *
  * <p>Left out: folder/category tabs, Menu Theme and the Profiles/Modules pages, and every config in gui/hud/proxy/profiles/intro
  * packages; keybinds, shared routes and other data files are not touched (only profile setting files are).
@@ -51,10 +60,11 @@ public final class CardReset {
     private CardReset() {
     }
 
-    private record Cfg(Class<?> type, List<Path> files) {
+    /** {@code fields}: what a shared config gives this card; null when the card owns it whole. */
+    private record Cfg(Class<?> type, List<Path> files, List<Field> fields) {
     }
 
-    /** Tab -> the configs only it uses; null until the scan thread is done. */
+    /** Tab -> the configs and fields it resets; null until the scan thread is done. */
     private static volatile Map<BaseTab, List<Cfg>> owned;
     private static boolean scanning;
     /** Starts the ownership scan for the menu's tab list (a daemon thread, once per tab list). */
@@ -103,9 +113,13 @@ public final class CardReset {
                 call(c.type, "save");
                 SharedWriter.drainSettings(3000); // a queued write would land after the reload and bring the old values back
                 synchronized (ProfileManager.LIVE_FILES) {
-                    startOver(c);
+                    if (c.fields == null) {
+                        startOver(c);
+                    } else {
+                        resetFields(c);
+                    }
                 }
-                if (com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
+                if (c.fields == null && com.killer560.hub.modules.Modules.installed("leapmenu") && c.type == LeapMenuConfig.class) {
                     LeapMenuConfig.getInstance().resetSettings();
                 }
             } catch (Throwable t) {
@@ -147,13 +161,58 @@ public final class CardReset {
                 .findFirst().ifPresent(SettingsButtonWidget::press));
     }
 
-    /** The configs a card resets, by class name (tests). */
+    /** Puts a shared config's {@code fields} back: their defaults are read off a fresh start, then everything else returns. */
+    private static void resetFields(Cfg c) throws ReflectiveOperationException, IOException {
+        Map<Path, byte[]> was = new LinkedHashMap<>();
+        for (Path p : c.files) {
+            if (Files.isRegularFile(p)) {
+                was.put(p, Files.readAllBytes(p));
+            }
+        }
+        Object[] defaults = new Object[c.fields.size()];
+        try {
+            startOver(c);
+            Object fresh = call(c.type, "getInstance");
+            for (int i = 0; i < defaults.length; i++) {
+                defaults[i] = c.fields.get(i).get(fresh);
+            }
+        } finally {
+            for (Map.Entry<Path, byte[]> e : was.entrySet()) {
+                Files.write(e.getKey(), e.getValue());
+            }
+            call(c.type, "load");
+        }
+        Object cfg = call(c.type, "getInstance");
+        for (int i = 0; i < defaults.length; i++) {
+            c.fields.get(i).set(cfg, defaults[i]);
+        }
+        call(c.type, "save");
+        SharedWriter.drain(3000);
+    }
+
+    /** The configs a card resets whole, by class name (tests). */
     public static List<String> configsOf(BaseTab tab) {
         Map<BaseTab, List<Cfg>> m = owned;
         List<String> out = new ArrayList<>();
         if (m != null && m.get(tab) != null) {
             for (Cfg c : m.get(tab)) {
-                out.add(c.type.getName());
+                if (c.fields == null) {
+                    out.add(c.type.getName());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The settings a card resets in configs it shares, as {@code class#field} (tests). */
+    public static List<String> sharedFieldsOf(BaseTab tab) {
+        Map<BaseTab, List<Cfg>> m = owned;
+        List<String> out = new ArrayList<>();
+        if (m != null && m.get(tab) != null) {
+            for (Cfg c : m.get(tab)) {
+                if (c.fields != null) {
+                    c.fields.forEach(f -> out.add(c.type.getName() + "#" + f.getName()));
+                }
             }
         }
         return out;
@@ -223,35 +282,174 @@ public final class CardReset {
     private static Map<BaseTab, List<Cfg>> ownership(List<BaseTab> leaves) {
         Set<String> known = new java.util.HashSet<>(BlankProfile.configClassNames());
         known.removeIf(n -> NOT_RESETTABLE.stream().anyMatch(n::startsWith));
-        Map<BaseTab, Set<String>> uses = new IdentityHashMap<>();
+        Map<BaseTab, Map<String, Set<String>>> uses = new IdentityHashMap<>();
         Map<String, Integer> users = new HashMap<>();
-        Map<Class<?>, Set<String>> byClass = new HashMap<>();
+        Map<Class<?>, Refs> byClass = new HashMap<>();
+        Set<Class<?>> cards = new java.util.HashSet<>();
+        leaves.forEach(t -> cards.add(t.getClass()));
         for (BaseTab t : leaves) {
             if (t.isMenuThemePage() || t.getClass().getName().startsWith("com.killer560.hub.testing.")) {
                 continue;
             }
-            Set<String> refs = new java.util.TreeSet<>(byClass.computeIfAbsent(t.getClass(), k -> configRefs(k, known)));
+            Map<String, Set<String>> refs = new java.util.TreeMap<>();
+            gather(t.getClass(), cards, known, byClass, new java.util.HashSet<>(), refs);
             for (BaseTab s : t.sections()) {
-                refs.addAll(byClass.computeIfAbsent(s.getClass(), k -> configRefs(k, known)));
+                gather(s.getClass(), cards, known, byClass, new java.util.HashSet<>(), refs);
             }
             uses.put(t, refs);
-            for (String r : refs) {
+            for (String r : refs.keySet()) {
                 users.merge(r, 1, Integer::sum);
             }
         }
+        Map<String, Map<String, Set<String>>> writes = new HashMap<>();
         Map<BaseTab, List<Cfg>> out = new IdentityHashMap<>();
-        for (Map.Entry<BaseTab, Set<String>> e : uses.entrySet()) {
+        for (Map.Entry<BaseTab, Map<String, Set<String>>> e : uses.entrySet()) {
             List<Cfg> list = new ArrayList<>();
-            for (String name : e.getValue()) {
-                if (users.get(name) == 1) {
-                    Cfg c = describe(name);
-                    if (c != null) {
-                        list.add(c);
+            e.getValue().forEach((name, called) -> {
+                Cfg whole = describe(name);
+                if (whole == null) {
+                    return;
+                }
+                Cfg c = whole;
+                if (users.get(name) > 1) {
+                    List<Field> fields = fieldsWritten(c.type, called, writes.computeIfAbsent(name, k -> writeMap(whole.type)));
+                    c = fields.isEmpty() ? null : new Cfg(c.type, c.files, fields);
+                }
+                if (c != null) {
+                    list.add(c);
+                }
+            });
+            if (!list.isEmpty()) {
+                out.put(e.getKey(), list);
+            }
+        }
+        return out;
+    }
+
+    /** What one class refers to: each known config with the methods it calls on it, and the row helpers beside it. */
+    private record Refs(Map<String, Set<String>> configs, Set<String> helpers) {
+    }
+
+    /** Adds the configs of a tab class, its nested classes and the row helpers of the tab package to {@code out}. */
+    private static void gather(Class<?> cls, Set<Class<?>> cards, Set<String> known, Map<Class<?>, Refs> byClass, Set<Class<?>> seen,
+            Map<String, Set<String>> out) {
+        if (!seen.add(cls)) {
+            return;
+        }
+        Refs r = byClass.computeIfAbsent(cls, k -> refs(k, known));
+        r.configs.forEach((k, v) -> out.computeIfAbsent(k, x -> new java.util.HashSet<>()).addAll(v));
+        for (String name : r.helpers) {
+            try {
+                Class<?> h = Class.forName(name, false, CardReset.class.getClassLoader());
+                // Not another card (even as the outer class of a helper); a tab folded into this card is no card of its own.
+                if (!cards.contains(h) && h != BaseTab.class) {
+                    gather(h, cards, known, byClass, seen, out);
+                }
+            } catch (ClassNotFoundException | LinkageError e) {
+                LOGGER.warn("[CardReset] {} not scanned", name, e);
+            }
+        }
+    }
+
+    private static final String TAB_PACKAGE = BaseTab.class.getPackageName() + ".";
+
+    private static ClassModel parse(Class<?> cls) throws IOException {
+        String res = "/" + cls.getName().replace('.', '/') + ".class";
+        try (InputStream in = cls.getResourceAsStream(res)) {
+            return ClassFile.of().parse(in.readAllBytes());
+        }
+    }
+
+    private static Refs refs(Class<?> cls, Set<String> known) {
+        Refs out = new Refs(new HashMap<>(), new java.util.HashSet<>());
+        try {
+            ClassModel model = parse(cls);
+            // A public field a row assigns itself, without a setter: "=name".
+            for (MethodModel m : model.methods()) {
+                for (CodeElement el : m.code().map(k -> k.elementList()).orElse(List.of())) {
+                    if (el instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD) {
+                        String name = f.owner().asInternalName().replace('/', '.');
+                        if (known.contains(name)) {
+                            out.configs.computeIfAbsent(name, k -> new java.util.HashSet<>()).add("=" + f.name().stringValue());
+                        }
                     }
                 }
             }
-            if (!list.isEmpty()) {
-                out.put(e.getKey(), list);
+            for (PoolEntry p : model.constantPool()) {
+                if (p instanceof ClassEntry c) {
+                    String name = c.asInternalName().replace('/', '.');
+                    if (known.contains(name)) {
+                        out.configs.computeIfAbsent(name, k -> new java.util.HashSet<>());
+                    } else if (name.startsWith(TAB_PACKAGE)) {
+                        out.helpers.add(name);
+                    }
+                } else if (p instanceof MemberRefEntry m) {
+                    String name = m.owner().asInternalName().replace('/', '.');
+                    if (known.contains(name)) {
+                        out.configs.computeIfAbsent(name, k -> new java.util.HashSet<>()).add(m.name().stringValue());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[CardReset] {} not scanned", cls.getName(), e);
+        }
+        return out;
+    }
+
+    /** Method name -> the instance fields it writes, itself or through the config's own methods. */
+    private static Map<String, Set<String>> writeMap(Class<?> type) {
+        Map<String, Set<String>> direct = new HashMap<>();
+        Map<String, Set<String>> calls = new HashMap<>();
+        String self = type.getName().replace('.', '/');
+        try {
+            for (MethodModel m : parse(type).methods()) {
+                String name = m.methodName().stringValue();
+                if (name.startsWith("<") || name.equals("load") || name.equals("save") || name.equals("getInstance")
+                        || name.equals("reload") || m.code().isEmpty()) {
+                    continue;
+                }
+                for (CodeElement el : m.code().get()) {
+                    if (el instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD
+                            && f.owner().asInternalName().equals(self)) {
+                        direct.computeIfAbsent(name, k -> new java.util.HashSet<>()).add(f.name().stringValue());
+                    } else if (el instanceof InvokeInstruction i && i.owner().asInternalName().equals(self)) {
+                        calls.computeIfAbsent(name, k -> new java.util.HashSet<>()).add(i.name().stringValue());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[CardReset] {} not scanned", type.getName(), e);
+        }
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (Map.Entry<String, Set<String>> c : calls.entrySet()) {
+                for (String callee : c.getValue()) {
+                    Set<String> more = direct.get(callee);
+                    if (more != null && !callee.equals(c.getKey())) {
+                        grew |= direct.computeIfAbsent(c.getKey(), k -> new java.util.HashSet<>()).addAll(List.copyOf(more));
+                    }
+                }
+            }
+        }
+        return direct;
+    }
+
+    private static List<Field> fieldsWritten(Class<?> type, Set<String> called, Map<String, Set<String>> writes) {
+        Set<String> names = new java.util.TreeSet<>();
+        for (String m : called) {
+            names.addAll(m.startsWith("=") ? Set.of(m.substring(1)) : writes.getOrDefault(m, Set.of()));
+        }
+        List<Field> out = new ArrayList<>();
+        for (String n : names) {
+            try {
+                Field f = type.getDeclaredField(n);
+                if (!Modifier.isStatic(f.getModifiers()) && !Modifier.isFinal(f.getModifiers())) {
+                    f.setAccessible(true);
+                    out.add(f);
+                }
+            } catch (NoSuchFieldException e) {
+                LOGGER.warn("[CardReset] {} has no field {}", type.getSimpleName(), n);
             }
         }
         return out;
@@ -274,47 +472,9 @@ public final class CardReset {
                     }
                 }
             }
-            return files.isEmpty() ? null : new Cfg(type, files);
+            return files.isEmpty() ? null : new Cfg(type, files, null);
         } catch (Throwable t) {
             return null;
         }
-    }
-
-    /** Names of the known config classes in a class's constant pool. */
-    private static Set<String> configRefs(Class<?> cls, Set<String> known) {
-        Set<String> out = new java.util.TreeSet<>();
-        String res = "/" + cls.getName().replace('.', '/') + ".class";
-        try (InputStream raw = cls.getResourceAsStream(res); DataInputStream in = new DataInputStream(raw)) {
-            in.skipBytes(8);
-            int n = in.readUnsignedShort();
-            String[] utf = new String[n];
-            int[] classIdx = new int[n];
-            for (int i = 1; i < n; i++) {
-                int tag = in.readUnsignedByte();
-                switch (tag) {
-                    case 1 -> utf[i] = in.readUTF();
-                    case 7 -> classIdx[i] = in.readUnsignedShort();
-                    case 8, 16, 19, 20 -> in.skipBytes(2);
-                    case 15 -> in.skipBytes(3);
-                    case 3, 4, 9, 10, 11, 12, 17, 18 -> in.skipBytes(4);
-                    case 5, 6 -> {
-                        in.skipBytes(8);
-                        i++;
-                    }
-                    default -> throw new java.io.IOException("constant tag " + tag);
-                }
-            }
-            for (int i = 1; i < n; i++) {
-                if (classIdx[i] != 0 && utf[classIdx[i]] != null) {
-                    String name = utf[classIdx[i]].replace('/', '.');
-                    if (known.contains(name)) {
-                        out.add(name);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            LOGGER.warn("[CardReset] {} not scanned", cls.getName(), e);
-        }
-        return out;
     }
 }
