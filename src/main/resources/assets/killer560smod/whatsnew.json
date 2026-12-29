@@ -86,7 +86,8 @@
      "Dungeon Mob Highlight (Starred Mob Hitboxes), Thorn ESP and Teammate Highlight: three new Mob styles (Mob Outline, Mob Fill, Mob Fill + Outline) draw the highlight on the mob's or player's model instead of its hitbox; Wither Style and Teammate Highlight now offer all seven styles, and the wither's Hitbox Fill is now Fill + Outline. With Improved Transparency on, the spheres of Door Keys, Gyrokinetic Wand Overlay and Maxor Aggro Sphere and the Custom Mage Beam are no longer drawn twice as solid as their color",
      "Phone App: a direct line that can't come up is tried again sooner, and the log tells how good the picture was.",
      "Item prices, the Item Browser catalog and accessory lists wait longer after each failed download instead of asking again at a fixed pace",
-     "Dungeon sim: a floor or room built while you are already in the sim no longer keeps the last one's Score Calculator state"
+     "Dungeon sim: a floor or room built while you are already in the sim no longer keeps the last one's Score Calculator state",
+     "Auto Secret and Autopilot now say a start node needs a Superboom when its cracked wall is out of reach from where the warps land"
     ]
    }
   ]

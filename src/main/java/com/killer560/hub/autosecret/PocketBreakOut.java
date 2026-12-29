@@ -262,7 +262,7 @@ final class PocketBreakOut {
         LOGGER.info("[AutoSecret] wall check: pocket {} cells, shell {}, wallBlocks {}, best {}", around.pocket().size(), shell.size(), wallBlocks.size(), best);
         boolean boom = ItemIdentity.superboomSlot(p) >= 0;
         moveTo = null;
-        if (best == null && boom) {
+        if (best == null) {
             // None of it shows from here (he landed beside it): warp to where it does.
             CrackedWall.Stand stand = around.stand(level, p, REACH, refused::contains);
             if (stand != null) {
