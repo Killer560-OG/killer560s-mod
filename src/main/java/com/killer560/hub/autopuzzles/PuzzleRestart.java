@@ -253,6 +253,7 @@ public final class PuzzleRestart {
      * @return 1 a swap was sent, 2 the use was sent, 0 nothing this tick
      */
     private static int useStep(Minecraft client, LocalPlayer player) {
+        com.killer560.hub.util.HotbarSelect.claimHand();
         Inventory inv = player.getInventory();
         if (inv.getSelectedSlot() != hotbarDraft(inv)) {
             if (AutoPuzzleUtil.swapTo(client, player, PuzzleRestart::isDraft)) {
@@ -277,7 +278,8 @@ public final class PuzzleRestart {
             giveBack(client, player);
             return;
         }
-        if (!room.equals(roomName) || !player.isAlive()) {
+        // Once the draft is clicked a route may carry him off: the count still says whether it was used up.
+        if (stage != Stage.RESET && !room.equals(roomName) || !player.isAlive()) {
             giveUp(player.isAlive() ? "you left the room" : "you died");
             return;
         }
@@ -310,6 +312,7 @@ public final class PuzzleRestart {
             }
             case USE -> {
                 int slot = hotbarDraft(inv);
+                com.killer560.hub.util.HotbarSelect.claimHand(); // before he stands still: a route would walk him on
                 if (slot < 0) {
                     to(Stage.FETCH);
                 } else if (waited > FETCH_TICKS) {

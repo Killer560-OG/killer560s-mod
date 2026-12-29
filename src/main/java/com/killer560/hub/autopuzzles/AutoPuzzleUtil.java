@@ -342,6 +342,7 @@ public final class AutoPuzzleUtil {
             if (stack.isEmpty() || !predicate.test(stack)) {
                 continue;
             }
+            com.killer560.hub.util.HotbarSelect.claimHand();
             if (inv.getSelectedSlot() == i) {
                 return true;
             }

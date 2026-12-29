@@ -687,7 +687,11 @@ public final class AutoSecretFeature {
         if (holdForPuzzle() || holdForMimic()) {
             return;
         }
-        phaseTicks++;
+        if (AutoRoutesFeature.screenBlocks(client) && (phase == Phase.TRAVEL || phase == Phase.AWAIT_ROUTE || phase == Phase.FETCH_WAIT)) {
+            phaseTicks = 0;   // his open menu holds the warps, the route and Secret Aura: what this waits for is not late
+        } else {
+            phaseTicks++;
+        }
         if (keyTarget != null && (phase == Phase.TRAVEL || phase == Phase.KEY_WAIT) && keyGone(client)) {
             return;
         }
@@ -6544,6 +6548,8 @@ public final class AutoSecretFeature {
                 routeActions = actions;
                 routeIdleTicks = 0;
                 walkWaitTicks = 0;
+            } else if (AutoRoutesFeature.screenBlocks(Minecraft.getInstance())) {
+                walkWaitTicks = 0;   // his open menu holds the route: it is neither stuck nor waiting for a walk
             } else if (++routeIdleTicks > AutoSecretConfig.getInstance().getRouteStallSeconds() * 20
                     || (walkWaitTicks = walkWaiting() ? walkWaitTicks + 1 : 0) >= WALK_WAIT_TICKS) {
                 // A path-less route waits for him to walk to its next node; he is not going to while this runs it

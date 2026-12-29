@@ -56,10 +56,19 @@ public final class HotbarSelect {
 
     private static void tick(Minecraft client, boolean start) {
         inTick = start;
+        if (start) ticks++;
         if (client.player != null) {
             hisPicks(client.player);
         }
     }
+
+    private static int ticks;
+    private static int claimedAt = -2;
+
+    /** An automation's item has to stay in hand until its click is out: call every tick until then. A running route waits. */
+    public static void claimHand() { claimedAt = ticks; }
+
+    public static boolean handClaimed() { return ticks - claimedAt <= 1; }
 
     /** How often he changed the held slot himself (hotbar key, scroll, or the server for him). */
     static int hisPicks(LocalPlayer player) {

@@ -3180,7 +3180,8 @@ public final class ClearExecutor {
         // With a sent warp still unanswered the server may have refused it, and every hop behind was planned from its
         // landing: none goes until it lands (manaHolds, doInteract) and the clock runs on it.
         manaDoubt = inFlight && (manaDoubt || noMana);
-        if (noMana && !inFlight && pendingInteract != null) {
+        // His open menu holds the next hop unsent as well: the path waits for him to close it instead of giving up.
+        if (!inFlight && (noMana && pendingInteract != null || !offStart && hisMenuHolds())) {
             ticksSinceProgress = 0;
             return true;
         }
@@ -4190,10 +4191,16 @@ public final class ClearExecutor {
         return false;
     }
 
-    private static boolean canNext() {
+    /** His open container keeps the sneak up ({@link #forceSneakNow}) and his own inventory the hop ({@link #canNext}). */
+    private static boolean hisMenuHolds() {
         net.minecraft.client.gui.screens.Screen open = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
-        if (open instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
-                && (!com.killer560.hub.util.ModScreens.walkInventory.test(open) || com.killer560.hub.pathfinding.MoveHooks.invWalkHeld.getAsInt() > 0)) {
+        return open instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
+                && (!com.killer560.hub.util.ModScreens.walkInventory.test(open) || com.killer560.hub.pathfinding.MoveHooks.invWalkHeld.getAsInt() > 0);
+    }
+
+    private static boolean canNext() {
+        if (com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance())
+                instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen && hisMenuHolds()) {
             // His own inventory is open: a click in it on a tick that carries a hop (the mod's sneak, his click) is GrimAC
             // MultiActionsC (testkit 62-argrim-1110-mapchain-same-click); the path waits for him to close it.
             waitReason = "his inventory is open";

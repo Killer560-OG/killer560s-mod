@@ -1928,6 +1928,17 @@ public final class RouteExecutor {
         if (!inFlight.isEmpty()) {
             zeroPingTimeout(client, player);
         }
+        if (com.killer560.hub.util.HotbarSelect.handClaimed()) {
+            // Another automation's item is in hand for its click: swapping back now, neither of the two ever clicks.
+            clearMovement();
+            wantSneak = false;
+            applyFallbackKeys(client);
+            if (step == Step.AIM) { // the sneak went up: the node's ladder again
+                step = Step.PREP;
+                stepTicks = 0;
+            }
+            return;
+        }
         if (com.killer560.hub.util.ChestWindows.ran(chainHoldSeq)) {
             chainHoldFrom = Long.MIN_VALUE / 2; // the last use of the broken chain is answered: nothing of it is still to come
             chainHoldSeq = -1;
@@ -8494,6 +8505,7 @@ public final class RouteExecutor {
 
     /** Every client tick from the feature, whether a route runs or not. See the fields above. */
     static void tickBreakerLinger(Minecraft client) {
+        if (com.killer560.hub.util.HotbarSelect.handClaimed()) return;
         if (lingerNode == null) {
             return;
         }

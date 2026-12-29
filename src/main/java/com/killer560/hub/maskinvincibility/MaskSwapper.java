@@ -247,6 +247,7 @@ public final class MaskSwapper {
             abort("timeout");
             return;
         }
+        if (stage == Stage.ROD_CAST) com.killer560.hub.util.HotbarSelect.claimHand(); // the rod stays in hand until thrown
         // Each step waits out the inter-step delay; ActionGate's one-action-per-tick pacing applies on top.
         if (tickNo < nextActionTick) return;
         switch (stage) {
@@ -324,6 +325,7 @@ public final class MaskSwapper {
             com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, slot);
         }
         rodSlot = slot;
+        com.killer560.hub.util.HotbarSelect.claimHand();
         stage = Stage.ROD_CAST;
         nextActionTick = tickNo + stepDelayTicks();
     }

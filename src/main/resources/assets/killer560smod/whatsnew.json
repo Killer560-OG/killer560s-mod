@@ -22,7 +22,9 @@
      "Auto Clear no longer gives a room up while a gate beside you is still opening",
      "Solo from 300 goes back for Tic Tac Toe's far secret chest, which is not loaded until you are near it, and waits for a just finished puzzle before stopping. In the sim a solved puzzle whose chest is still shut shows a white check, not green",
      "New Room Times card (off by default): times how long you are in each dungeon room until it is cleared and its secrets are done, keeps your best and average per floor, tells you when you beat a best, and lists every room Split Timers: new Best Run Pace (off by default) shows next to every split how far ahead of or behind your best run on that floor you are, and the finish time you are heading for; the M7 P5 lines on the right no longer stand on the split times with Lagless Times on Dungeon Alerts: new Stacking Alert (off by default) tells you when you and a teammate are clearing the same room, so one of you can move on",
-     "Every screen the mod opens now has the same window look, follows the menu theme, fits small windows, and has Back in its header"
+     "Every screen the mod opens now has the same window look, follows the menu theme, fits small windows, and has Back in its header",
+     "Etherwarp trips and Auto Secret now wait for your open menu to close instead of giving up",
+     "A running route no longer swaps the Architect's First Draft out of your hand while Auto Restart is about to use it"
     ]
    }
   ]
