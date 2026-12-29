@@ -178,6 +178,15 @@ public final class FloorGraphs {
         // The full graph is not warm. The quick graph is brought up to date first.
         if (!quick.warmDone()) {
             long q0 = System.nanoTime();
+            if (giveWay == null && !knowsFloor()) {
+                // On the quick graph as it is: finishing it took up to 600 ms on a busy PC, for a path of the same length.
+                List<EtherSearch.Hop> now = quick.planNow(grid, start, goal, TRY_NANOS, maxWarps);
+                if (now != null) {
+                    used = quick;
+                    usedName = "quick";
+                    return now;
+                }
+            }
             quick.finishWarm(grid, grids, workers, threads, start.x, start.y, start.z,
                     Math.max(1, Math.min(QUICK_FINISH_NANOS, t0 + timeout - System.nanoTime())), stop);
             nanosQuickFinish = System.nanoTime() - q0;
@@ -189,7 +198,7 @@ public final class FloorGraphs {
             gaveWay = true;
             return null;
         }
-        floorKnown = full.warmedOnce() && quick.warmDone() && full.warmedNodes() >= KNOWN_RATIO * quick.nodeCount();
+        floorKnown = quick.warmDone() && knowsFloor();
         if (floorKnown || !quick.warmDone()) {
             // Blocks changed since the floor was warm (a door, a crypt, a puzzle): the changes re-check only the aims near
             // them, so finishing is quick; do it now rather than search without the exact heuristic.
@@ -229,6 +238,11 @@ public final class FloorGraphs {
         usedName = "full, not warm";
         return onFull(grid, start, goal, exactFallback, Math.max(System.nanoTime() + COLD_BUDGET_NANOS / 4,
                 Math.min(t0 + timeout, System.nanoTime() + COLD_BUDGET_NANOS)), maxWarps);
+    }
+
+    /** Whether the full graph has been warm on most of the floor. */
+    private boolean knowsFloor() {
+        return full.warmedOnce() && full.warmedNodes() >= KNOWN_RATIO * quick.nodeCount();
     }
 
     private List<EtherSearch.Hop> onFull(EtherSearch.Grid grid, EtherSearch.Hop start, WarpGraph.Goal goal,
