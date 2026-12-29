@@ -75,7 +75,10 @@ final class FreeCam {
     /** Every tick of the run: renews the lease. Does nothing when not engaged. */
     void keep(LocalPlayer player) {
         if (engaged && player != null) {
-            PuzzleHooks.note.accept(tag);
+            // Renews a spell and never starts one: a spell released or ended with the camera still held stays over.
+            if (PuzzleHooks.working.getAsBoolean()) {
+                PuzzleHooks.note.accept(tag);
+            }
             ViewFreeze.hold(player.getYRot(), player.getXRot());
         }
     }
