@@ -39,12 +39,14 @@ public final class BestFriendsStore {
     private static SharedFile file;
 
     static {
-        // The in-game account switcher: save what this account has, then read the new account's players.
+        // The in-game account switcher: queue what this account has for its own file, then read the new account's players.
         SharedRecords.onAccountChange(() -> {
             synchronized (BestFriendsStore.class) {
                 if (BestFriendsStore.loaded) {
-                    saveNow();
-                    load();
+                    saveAsync();
+                    BestFriendsStore.loaded = false;
+                    BestFriendsStore.file = null;
+                    prefetch();
                 }
             }
         });
@@ -91,12 +93,31 @@ public final class BestFriendsStore {
     }
 
     public static synchronized void load() {
+        SharedFile f = SharedRecords.file(RecordCatalog.BEST_FRIENDS);
+        adopt(f, SharedRecords.load(f));
+    }
+
+    /** Reads the players off the client thread (world join); used first, the store reads in place. */
+    public static void prefetch() {
+        if (!loaded) {
+            com.killer560.hub.shared.SharedWriter.submit(() -> {
+                SharedFile f = SharedRecords.file(RecordCatalog.BEST_FRIENDS);
+                JsonObject root = SharedRecords.load(f);
+                synchronized (BestFriendsStore.class) {
+                    if (!loaded) {
+                        adopt(f, root);
+                    }
+                }
+            });
+        }
+    }
+
+    /** This account's players from every instance; the old per-instance file is folded in. */
+    private static void adopt(SharedFile f, JsonObject root) {
         RECORDS.clear();
         loaded = true;
         try {
-            // This account's players from every instance; the old per-instance file is folded in.
-            file = SharedRecords.file(RecordCatalog.BEST_FRIENDS);
-            JsonObject root = SharedRecords.load(file);
+            file = f;
             JsonArray players = ConfigJson.getArray(root, "players");
             if (players != null) {
                 for (JsonElement element : players) {
@@ -114,7 +135,7 @@ public final class BestFriendsStore {
         }
     }
 
-    private static void ensureLoaded() {
+    private static synchronized void ensureLoaded() {
         if (!loaded) {
             load();
         }

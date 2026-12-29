@@ -13,5 +13,6 @@ public final class LuckModule implements ModModule {
         ctx.card("Misc", LuckTab::new);
         ctx.config(LuckConfig::load);
         LuckFeature.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> LuckStore.prefetch());
     }
 }

@@ -182,7 +182,7 @@ final class BoardTimes {
             if (!account.equals(SharedRecords.accountId())
                     || SharedRecords.load(SharedRecords.file(RecordCatalog.BOARD_BESTS)).has(P3_RESYNC_MARK)) return;
             Map<String, JsonObject> best = new LinkedHashMap<>();
-            for (RunRecord r : RunHistoryStore.runs()) {
+            for (RunRecord r : RunHistoryStore.runsLoaded()) {
                 for (String cat : List.of("p3", "m7p3")) {
                     Time t = times(r).get(cat);
                     JsonObject b = t == null ? null : body(cat, t, r);

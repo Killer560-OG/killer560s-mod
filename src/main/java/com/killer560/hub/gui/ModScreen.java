@@ -251,6 +251,7 @@ public class ModScreen extends Screen {
         tabs = null;
         openFeature = null;
         FeatureCards.clear();
+        hasAdvanced.clear();
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (com.killer560.hub.compat.McCompat.screen(mc) instanceof ModScreen screen) {
             ensureTabs();

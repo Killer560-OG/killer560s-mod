@@ -9,6 +9,7 @@
 		"FingerprintAnvilMixin",
 		"FingerprintConnectionMixin",
 		"FingerprintKeyMixin",
+		"FingerprintLanguageMixin",
 		"FingerprintMouseMixin",
 		"FingerprintPackMixin",
 		"FingerprintReadbackMixin",

@@ -7,6 +7,7 @@ import com.killer560.hub.shared.SharedFile;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ItemNbt;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -62,6 +63,9 @@ public final class CfData {
     private static CfData instance;
     /** The account's file {@link #instance} was read from. */
     private static SharedFile file;
+    /** Handed out while the store is read on SharedWriter (a read can wait seconds on another instance's lock). */
+    private static CfData pending;
+    private static int generation;
     private static boolean dirty;
 
     static {
@@ -69,20 +73,47 @@ public final class CfData {
         SharedRecords.onAccountChange(() -> {
             save();
             instance = null;
+            pending = null;
+            dirty = false;
+            generation++;
         });
     }
 
+    /** Client thread. The saved record is read on SharedWriter; an empty one stands in until it lands. */
     public static CfData get() {
-        if (instance == null) {
-            CfData d = null;
-            file = SharedRecords.file(RecordCatalog.CHOCOLATE);
-            try {
-                d = GSON.fromJson(SharedRecords.load(file), CfData.class);
-            } catch (Exception ignored) {
-            }
-            instance = d == null ? new CfData() : d;
+        if (instance != null) {
+            return instance;
         }
-        return instance;
+        if (pending == null) {
+            pending = new CfData();
+            int g = generation;
+            SharedFile from = file = SharedRecords.file(RecordCatalog.CHOCOLATE);
+            SharedWriter.submit(() -> {
+                CfData d = read(from);
+                Minecraft.getInstance().execute(() -> land(g, d));
+            });
+        }
+        return pending;
+    }
+
+    private static CfData read(SharedFile from) {
+        CfData d = null;
+        try {
+            d = GSON.fromJson(SharedRecords.load(from), CfData.class);
+        } catch (Exception ignored) {
+        }
+        return d == null ? new CfData() : d;
+    }
+
+    private static void land(int g, CfData loaded) {
+        if (g != generation || pending == null) {
+            return;
+        }
+        // Strays caught meanwhile are counters; the menu readings are read again on the next look.
+        pending.strayCount.forEach((k, v) -> loaded.strayCount.merge(k, v, Long::sum));
+        pending.strayChoc.forEach((k, v) -> loaded.strayChoc.merge(k, v, Long::sum));
+        instance = loaded;
+        pending = null;
     }
 
     static void changed() {
@@ -91,8 +122,15 @@ public final class CfData {
 
     /** Writes off the render thread, only when something changed. */
     static void save() {
-        if (!dirty || instance == null) {
+        if (!dirty) {
             return;
+        }
+        if (instance == null) {
+            if (pending == null) {
+                return;
+            }
+            // Rare: something must be written before the background read landed, so it is read here.
+            land(generation, read(file));
         }
         dirty = false;
         JsonObject root = GSON.toJsonTree(instance).getAsJsonObject();

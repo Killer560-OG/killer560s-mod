@@ -12,6 +12,7 @@ public final class ExperimentsModule implements ModModule {
     @Override
     public void register(ModuleContext ctx) {
         ExperimentsFeature.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> ExperimentsProfitTracker.prefetch());
         ctx.config(ExperimentsConfig::load);
         ctx.card("Misc", ExperimentsTab::new);
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {

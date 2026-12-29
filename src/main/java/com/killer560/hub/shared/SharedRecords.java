@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.fabricmc.loader.api.FabricLoader;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
@@ -163,8 +164,28 @@ public final class SharedRecords {
         return f;
     }
 
+    /** Reads on the client thread, where another instance's lock can stall a frame for seconds (testkit counts them). */
+    private static volatile int clientThreadLoads;
+    /** Which files those were (at most one entry per record kind). */
+    private static final java.util.Set<String> CLIENT_THREAD_FILES = ConcurrentHashMap.newKeySet();
+
+    public static int clientThreadLoads() { return clientThreadLoads; }
+
+    public static java.util.Set<String> clientThreadFiles() { return java.util.Set.copyOf(CLIENT_THREAD_FILES); }
+
+    /** Reads {@code kind} on {@link SharedWriter} and hands it to {@code apply} there, so a store's first read is no
+     *  client-thread file read. {@code apply} takes the store's own lock and skips when the store loaded meanwhile. */
+    public static void prefetch(RecordCatalog.Kind kind, java.util.function.Consumer<JsonObject> apply) {
+        SharedWriter.submit(() -> apply.accept(load(file(kind))));
+    }
+
     /** Reads {@code kind}, never throwing: an empty object when there is nothing, what was last read when it failed. */
     public static JsonObject load(SharedFile f) {
+        // Not Minecraft.getInstance(): it throws on the client gametest's thread.
+        if (RenderSystem.isOnRenderThread()) {
+            clientThreadLoads++;
+            CLIENT_THREAD_FILES.add(f.path().getFileName().toString());
+        }
         try {
             return f.load();
         } catch (Exception e) {
@@ -237,11 +258,12 @@ public final class SharedRecords {
     /**
      * Runs {@code reload} after the account changes (the in-game account switcher), so ACCOUNT records follow it. {@link #file}
      * is the new account's from then on: a store keeps the file its data was read from and saves to that one, and a change
-     * queued on the writer names its file when it is made.
+     * queued on the writer names its file when it is made. It runs on the switching thread, so it never reads or waits there.
      */
     public static void onAccountChange(Runnable reload) { ACCOUNT_LISTENERS.add(reload); }
 
-    /** Called by {@code AccountApplier} after it swapped the signed-in account. */
+    /** Called by {@code AccountApplier} after it swapped the signed-in account; never blocks the caller (a reload can wait
+     *  seconds on another instance's file lock). */
     public static void accountChanged() {
         for (Runnable r : ACCOUNT_LISTENERS) {
             try {

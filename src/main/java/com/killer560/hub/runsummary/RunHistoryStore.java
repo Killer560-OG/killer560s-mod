@@ -34,15 +34,15 @@ public final class RunHistoryStore {
     private static SharedFile file;
 
     static {
-        // The in-game account switcher: finish this account's writes, then read the new account's runs.
+        // The in-game account switcher: the new account's runs are read on WRITER, after this account's queued writes.
         SharedRecords.onAccountChange(() -> {
-            try {
-                RunHistoryStore.WRITER.submit(() -> { }).get(5, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Exception ignored) {
-            }
             synchronized (RunHistoryStore.class) {
-                if (RunHistoryStore.loaded) {
-                    load();
+                if (RunHistoryStore.loaded || RunHistoryStore.loading) {
+                    RunHistoryStore.RUNS.clear();
+                    RunHistoryStore.loaded = false;
+                    RunHistoryStore.loading = false;
+                    RunHistoryStore.generation++;
+                    requestLoad();
                 }
             }
         });
@@ -63,6 +63,9 @@ public final class RunHistoryStore {
 
     private static final List<RunRecord> RUNS = new ArrayList<>();
     private static boolean loaded = false;
+    private static boolean loading;
+    /** Bumped by an account switch, so a read for the old account never lands. */
+    private static int generation;
 
     /** What a freshly finished run beat, if anything. */
     public record BestFlags(boolean time, boolean score) {
@@ -72,32 +75,89 @@ public final class RunHistoryStore {
     private RunHistoryStore() {
     }
 
+    /** Reads the history now, on the caller's thread (it can wait seconds on another instance's file lock). */
     public static synchronized void load() {
-        RUNS.clear();
-        loaded = true;
+        SharedFile f = SharedRecords.file(RecordCatalog.RUN_HISTORY);
+        adopt(f, read(f));
+    }
+
+    /** Starts a read on WRITER if none is loaded or on its way; readers see what is in memory meanwhile. Holds the class lock. */
+    private static void requestLoad() {
+        if (loaded || loading) {
+            return;
+        }
+        loading = true;
+        int g = generation;
+        WRITER.submit(() -> {
+            SharedFile f = SharedRecords.file(RecordCatalog.RUN_HISTORY);
+            List<RunRecord> runs = read(f);
+            synchronized (RunHistoryStore.class) {
+                if (g == generation && !loaded) {
+                    adopt(f, runs);
+                }
+            }
+        });
+    }
+
+    /** For a background thread that needs the whole history now (never the client thread): reads it first if needed. */
+    public static List<RunRecord> runsLoaded() {
+        int g;
+        synchronized (RunHistoryStore.class) {
+            if (loaded) {
+                return List.copyOf(RUNS);
+            }
+            g = generation;
+        }
+        SharedFile f = SharedRecords.file(RecordCatalog.RUN_HISTORY);
+        List<RunRecord> runs = read(f);
+        synchronized (RunHistoryStore.class) {
+            if (g != generation) {
+                return runs;
+            }
+            if (!loaded) {
+                adopt(f, runs);
+            }
+            return List.copyOf(RUNS);
+        }
+    }
+
+    /** Starts the read early (world join), so the menu and HUDs find the history loaded. */
+    public static synchronized void prefetch() {
+        requestLoad();
+    }
+
+    /** This account's runs from every instance (the old per-instance file is folded in); empty when unreadable. */
+    private static List<RunRecord> read(SharedFile f) {
         try {
-            // This account's runs from every instance; the old per-instance file is folded in.
-            file = SharedRecords.file(RecordCatalog.RUN_HISTORY);
-            JsonObject root = SharedRecords.load(file);
-            JsonArray runs = ConfigJson.getArray(root, "runs");
+            List<RunRecord> out = new ArrayList<>();
+            JsonArray runs = ConfigJson.getArray(SharedRecords.load(f), "runs");
             if (runs != null) {
                 for (JsonElement element : runs) {
                     RunRecord record = RunRecord.fromJson(element);
                     if (record != null) {
-                        RUNS.add(record);
+                        out.add(record);
                     }
                 }
             }
-            trim();
-            if (repairBogusBests()) {
-                saveAsync();
-            }
-            LOGGER.info("[RunSummary] Loaded {} run(s) from {}", RUNS.size(), file.path());
+            return out;
         } catch (Exception e) {
             // An unreadable shared file is copied aside by SharedFile before anything replaces it.
             LOGGER.warn("[RunSummary] Could not read the run history - starting a fresh one", e);
-            RUNS.clear();
+            return List.of();
         }
+    }
+
+    private static void adopt(SharedFile f, List<RunRecord> runs) {
+        file = f;
+        RUNS.clear();
+        RUNS.addAll(runs);
+        loaded = true;
+        loading = false;
+        trim();
+        if (repairBogusBests()) {
+            saveAsync();
+        }
+        LOGGER.info("[RunSummary] Loaded {} run(s) from {}", RUNS.size(), f.path());
     }
 
     private static int pbMin() { return RunSummaryConfig.getInstance().getPbMinScore(); }
@@ -173,17 +233,17 @@ public final class RunHistoryStore {
 
     /** Newest first. */
     public static synchronized List<RunRecord> runs() {
-        ensureLoaded();
+        requestLoad();
         return List.copyOf(RUNS);
     }
 
     public static synchronized RunRecord latest() {
-        ensureLoaded();
+        requestLoad();
         return RUNS.isEmpty() ? null : RUNS.get(0);
     }
 
     public static synchronized int size() {
-        ensureLoaded();
+        requestLoad();
         return RUNS.size();
     }
 
@@ -202,7 +262,7 @@ public final class RunHistoryStore {
 
     /** Fastest stored {@code totalMs} for a floor key, or -1 when nothing is stored for it. */
     public static synchronized long bestTimeMs(String floorKey) {
-        ensureLoaded();
+        requestLoad();
         long best = -1L;
         for (RunRecord r : RUNS) {
             if (floorKey(r).equals(floorKey) && r.countsForPb(pbMin()) && r.totalMs() > 0 && (best < 0 || r.totalMs() < best)) {
@@ -214,7 +274,7 @@ public final class RunHistoryStore {
 
     /** Highest stored score for a floor key (Hypixel's when known, otherwise the estimate), or -1. */
     public static synchronized int bestScore(String floorKey) {
-        ensureLoaded();
+        requestLoad();
         int best = -1;
         for (RunRecord r : RUNS) {
             if (floorKey(r).equals(floorKey) && r.countsForPb(pbMin()) && r.hypixelScore() > best) {
@@ -226,7 +286,7 @@ public final class RunHistoryStore {
 
     /** Per-floor bests for the tab's summary line, newest floors in insertion order. */
     public static synchronized Map<String, long[]> bestsByFloor() {
-        ensureLoaded();
+        requestLoad();
         Map<String, long[]> out = new LinkedHashMap<>();
         for (RunRecord r : RUNS) {
             if (!r.countsForPb(pbMin())) continue;

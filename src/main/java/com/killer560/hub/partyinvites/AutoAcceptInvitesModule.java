@@ -13,5 +13,6 @@ public final class AutoAcceptInvitesModule implements ModModule {
         ctx.card("Social", AutoAcceptInvitesTab::new);
         ctx.config(AutoAcceptInvitesConfig::load);
         AutoAcceptInvitesFeature.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> GuildMembers.prefetch());
     }
 }

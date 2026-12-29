@@ -37,13 +37,13 @@ final class CroesusRunMemory {
 
     static {
         // The in-game account switcher: read the new account's runs (the old one's are already saved).
-        SharedRecords.onAccountChange(() -> {
+        SharedRecords.onAccountChange(() -> com.killer560.hub.shared.SharedWriter.submit(() -> {
             synchronized (CroesusRunMemory.class) {
                 if (CroesusRunMemory.loaded) {
                     load();
                 }
             }
-        });
+        }));
     }
 
     /** The shared file, for the testkit (CroesusTrackCases writes a fixture here). */

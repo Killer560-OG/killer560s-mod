@@ -26,10 +26,29 @@ public final class RngItemLog {
     private RngItemLog() {
     }
 
-    public static synchronized void load() {
+    private static boolean loaded;
+
+    /** Reads the log on the shared writer (boot); a merge before it lands reads it in place first. */
+    public static void prefetch() {
+        SharedRecords.prefetch(RecordCatalog.RNG_ITEM_LOG, root -> {
+            synchronized (RngItemLog.class) {
+                if (!loaded) {
+                    adopt(root);
+                }
+            }
+        });
+    }
+
+    private static void ensureLoaded() {
+        if (!loaded) {
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.RNG_ITEM_LOG)));
+        }
+    }
+
+    private static void adopt(JsonObject root) {
+        loaded = true;
         LOG.clear();
         try {
-            JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.RNG_ITEM_LOG));
             for (String group : root.keySet()) {
                 JsonObject items = ConfigJson.getObject(root, group);
                 if (items == null) continue;
@@ -47,6 +66,7 @@ public final class RngItemLog {
     /** Merges scanned items into a group (overwriting known names) and saves. */
     public static synchronized void merge(String group, Map<String, Long> items) {
         if (items.isEmpty()) return;
+        ensureLoaded();
         Map<String, Long> groupMap = LOG.computeIfAbsent(group, k -> new ConcurrentHashMap<>());
         groupMap.putAll(items);
         save();

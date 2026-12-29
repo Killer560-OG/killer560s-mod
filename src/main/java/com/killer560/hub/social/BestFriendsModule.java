@@ -13,6 +13,7 @@ public final class BestFriendsModule implements ModModule {
         ctx.card("Social", BestFriendsTab::new);
         ctx.config(BestFriendsConfig::load);
         BestFriendsTracker.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> BestFriendsStore.prefetch());
         BestFriendsCommands.register();
     }
 }

@@ -159,15 +159,9 @@ public final class SimBuilder {
                 }
                 // The placement's footprint; its top-left cell is the anchor the capture measured from.
                 java.util.List<Integer> footprint = floodFill(decoded.cellRoom(), handled, cell, nameIndex);
-                int anchor = footprint.get(0);
-                for (int fc : footprint) {
-                    if (fc % DungeonLayout.GRID <= anchor % DungeonLayout.GRID
-                            && fc / DungeonLayout.GRID <= anchor / DungeonLayout.GRID) {
-                        anchor = fc;
-                    }
-                }
-                int gx = anchor % DungeonLayout.GRID;
-                int gz = anchor / DungeonLayout.GRID;
+                int[] corner = cornerOf(footprint);
+                int gx = corner[0];
+                int gz = corner[1];
                 // The reserved footprint and the paste must agree on which way is long (a 65x33 capture needs 2x1
                 // cells at rotation 0/180, 1x2 at 90/270), else half the room lands outside its cells. They come
                 // from different places (flood fill vs capture size), so check; warn rather than refuse the floor.
@@ -189,15 +183,19 @@ public final class SimBuilder {
                                     + " of it will land outside its own cells.",
                             name, tilesX, tilesZ, rotation0, wantX, wantZ, haveX, haveZ, gx, gz);
                 }
-                SimBuildQueue.submit(level, room, gx, gz, decoded.cellRotation()[cell]);
                 final int rot = decoded.cellRotation()[cell];
                 final int fgx = gx;
                 final int fgz = gz;
-                final int anchorCell = anchor;
                 final RoomLibrary.Room fr = room;
+                int[] emptyTile = RoomLShape.missingTilePasted(room, rot);
+                int notch = emptyTile == null ? -1 : (gz + emptyTile[1] * 2) * DungeonLayout.GRID + gx + emptyTile[0] * 2;
+                // Another room stands in the L's empty quarter: what the capture holds there is not pasted over it.
+                boolean taken = notch >= 0 && notch < decoded.cellRoom().length && decoded.cellRoom()[notch] >= 0
+                        && decoded.cellRoom()[notch] != nameIndex;
+                SimBuildQueue.submit(level, room, gx, gz, rot, taken ? notchBox(room, gx, gz, emptyTile) : null);
                 // After the whole map is placed: a secret written before the paste reaches its cell is pasted over.
                 afterBuild.add(() -> SimSecrets.place(level, fr, fgx, fgz, rot));
-                cutNotch(mapCells, nameIndex, gx, gz, RoomLShape.missingTilePasted(room, rot));
+                cutNotch(mapCells, nameIndex, gx, gz, emptyTile);
                 // For Secret Waypoints, on the cells the map gives the room.
                 int[] footprintCells = footprint.stream().mapToInt(Integer::intValue)
                         .filter(c -> mapCells[c] == nameIndex).toArray();
@@ -213,11 +211,11 @@ public final class SimBuilder {
                     clayByRoom[nameIndex] = new int[]{clay[0], clay[1], dbRotation};
                 }
                 if (firstPlacedCell[0] < 0) {
-                    firstPlacedCell[0] = anchorCell;
+                    firstPlacedCell[0] = cell;
                 }
                 for (int fc : footprint) {
                     if ("Entrance".equalsIgnoreCase(name)) {
-                        entranceCell[0] = anchorCell;
+                        entranceCell[0] = cell;
                     }
                 }
                 roomsPlaced[0]++;
@@ -1320,17 +1318,30 @@ public final class SimBuilder {
 
     /** The top-left room cell of the placement a cell belongs to (a doorway belongs to one cell of a 2x2). */
     private static int[] anchorOf(int[] cellRoom, int cell, int nameIndex) {
-        int gx = cell % DungeonLayout.GRID;
-        int gz = cell / DungeonLayout.GRID;
-        int minX = gx;
-        int minZ = gz;
-        while (minX - 2 >= 0 && cellRoom[gz * DungeonLayout.GRID + (minX - 2)] == nameIndex) {
-            minX -= 2;
+        int[] corner = cornerOf(floodFill(cellRoom, new boolean[cellRoom.length], cell, nameIndex));
+        return new int[]{corner[0] / 2, corner[1] / 2};
+    }
+
+    /** The top-left cell {x, z} of the box round these cells: not one of them when an L's missing quarter is there. */
+    private static int[] cornerOf(java.util.List<Integer> cells) {
+        int x = DungeonLayout.GRID;
+        int z = DungeonLayout.GRID;
+        for (int c : cells) {
+            x = Math.min(x, c % DungeonLayout.GRID);
+            z = Math.min(z, c / DungeonLayout.GRID);
         }
-        while (minZ - 2 >= 0 && cellRoom[(minZ - 2) * DungeonLayout.GRID + gx] == nameIndex) {
-            minZ -= 2;
-        }
-        return new int[]{minX / 2, minZ / 2};
+        return new int[]{x, z};
+    }
+
+    /** World {minX, minZ, maxX, maxZ} of an L's missing quarter, outer edge to the seam: the seam row and column are the
+     *  L's wall. */
+    private static int[] notchBox(RoomLibrary.Room room, int gx, int gz, int[] missing) {
+        var origin = DungeonLayout.cellCenter(gz * DungeonLayout.GRID + gx);
+        int x0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
+        int z0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
+        int inner = room.margin + RoomLibrary.TILE + 1;
+        return new int[]{missing[0] == 0 ? x0 : x0 + inner, missing[1] == 0 ? z0 : z0 + inner,
+                missing[0] == 0 ? x0 + inner - 2 : x0 + room.sizeX - 1, missing[1] == 0 ? z0 + inner - 2 : z0 + room.sizeZ - 1};
     }
 
     private static void wipeWholeGrid(ServerLevel level) {
@@ -1558,21 +1569,14 @@ public final class SimBuilder {
             SimRoomIndex.add(room, centre, centre, rotation, cellsOf(singleRoomCells(room, centre)));
             SimAltitude.plan(level, new String[]{room.name});
             wipeWholeGrid(level);
-            SimBuildQueue.submit(level, room, centre, centre, rotation);
+            SimBuildQueue.submit(level, room, centre, centre, rotation, null);
             // An L's fourth quarter is not the room: its capture holds whatever stood beside it (a piece of another
             // room). Cleared after the paste, outer edge to the seam; the seam row and column are the L's wall, kept.
             int[] missing = RoomLShape.missingTilePasted(room, 0);
             int[] skip = null;
             if (missing != null) {
-                int boxX0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
-                int boxZ0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
-                int pitch = RoomLibrary.TILE + 1;
-                int qx0 = missing[0] == 0 ? boxX0 : boxX0 + room.margin + pitch;
-                int qx1 = missing[0] == 0 ? boxX0 + room.margin + RoomLibrary.TILE - 1 : boxX0 + room.sizeX - 1;
-                int qz0 = missing[1] == 0 ? boxZ0 : boxZ0 + room.margin + pitch;
-                int qz1 = missing[1] == 0 ? boxZ0 + room.margin + RoomLibrary.TILE - 1 : boxZ0 + room.sizeZ - 1;
-                SimBuildQueue.submitClearAfter(level, qx0, qz0, qx1, qz1);
-                skip = new int[]{qx0, qz0, qx1, qz1};
+                skip = notchBox(room, centre, centre, missing);
+                SimBuildQueue.submitClearAfter(level, skip[0], skip[1], skip[2], skip[3]);
             }
             // After the paste (the ring it inspects is the room's real wall). The room's real bounds, same corner as
             // the paste: not centered on the origin for anything bigger than one tile.
@@ -1737,7 +1741,7 @@ public final class SimBuilder {
             ServerLevel level = server.overworld();
             var origin = DungeonLayout.cellCenter(centre * DungeonLayout.GRID + centre);
             wipeWholeGrid(level);
-            SimBuildQueue.submit(level, room, centre, centre, 0);
+            SimBuildQueue.submit(level, room, centre, centre, 0, null);
             SimBuildQueue.whenDone(() -> {
                 snapPlayerTo(client, level, centre, centre);
                 client.execute(() -> {

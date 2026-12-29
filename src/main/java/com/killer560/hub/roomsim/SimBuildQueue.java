@@ -260,11 +260,11 @@ public final class SimBuildQueue {
     /** Work from jobs that have already finished and left the queue. */
     private static long finishedWork;
 
-    /** Queues a room. Safe to call from the server thread while the queue is already running. */
+    /** Queues a room, nothing of it inside {@code skip} ({@code {minX, minZ, maxX, maxZ}} or null). Safe to call from the server thread while the queue is already running. */
     public static synchronized void submit(ServerLevel level, RoomLibrary.Room room, int gridX, int gridZ,
-                                           int rotation) {
+                                           int rotation, int[] skip) {
         markStart();
-        submitJob(new RoomPlacer.PasteJob(level, room, gridX, gridZ, rotation));
+        submitJob(new RoomPlacer.PasteJob(level, room, gridX, gridZ, rotation, skip));
     }
 
     /** Queues any job (the boss arena is one), so it shares the budget, the bar and the stage timings. */

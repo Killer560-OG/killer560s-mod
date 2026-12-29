@@ -40,6 +40,7 @@ public final class EggTracker {
                 EggTracker.loaded = false;
                 HUNTS.clear();
             }
+            prefetch();
         });
     }
     private static boolean huntWasActive;
@@ -53,10 +54,12 @@ public final class EggTracker {
 
     /** Called on the client tick: starts a new hunt record when a hunt has just begun. */
     static void tick(long now) {
-        if (!enabled()) {
+        if (!enabled() || !loaded) {
+            if (!loaded && enabled()) {
+                requestLoad();
+            }
             return;
         }
-        ensureLoaded();
         boolean active = HoppityCalendar.huntActive(now);
         if (active && !huntWasActive) {
             Hunt h = new Hunt();
@@ -126,14 +129,37 @@ public final class EggTracker {
         save();
     }
 
-    private static synchronized void ensureLoaded() {
-        if (loaded) {
-            return;
+    private static boolean requested;
+
+    /** The tick's first look: one background read, the tick waits for it instead of reading on the client thread. */
+    private static synchronized void requestLoad() {
+        if (!requested) {
+            requested = true;
+            prefetch();
         }
+    }
+
+    private static synchronized void ensureLoaded() {
+        if (!loaded) {
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.EGG_TRACKER)));
+        }
+    }
+
+    /** Reads this account's hunts off the client thread (world join, account switch). */
+    public static void prefetch() {
+        SharedRecords.prefetch(RecordCatalog.EGG_TRACKER, o -> {
+            synchronized (EggTracker.class) {
+                if (!loaded) {
+                    adopt(o);
+                }
+            }
+        });
+    }
+
+    /** This account's hunts from every instance. */
+    private static void adopt(JsonObject obj) {
         loaded = true;
         try {
-            // This account's hunts from every instance.
-            JsonObject obj = SharedRecords.load(SharedRecords.file(RecordCatalog.EGG_TRACKER));
             JsonArray arr = obj.getAsJsonArray("hunts");
             if (arr == null) {
                 return;

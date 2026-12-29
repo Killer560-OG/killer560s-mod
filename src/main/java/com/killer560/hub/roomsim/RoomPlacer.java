@@ -163,6 +163,8 @@ public final class RoomPlacer {
         private final int rotation;
         private final int worldX0;
         private final int worldZ0;
+        /** World box {minX, minZ, maxX, maxZ} another room stands in, or null. */
+        private final int[] skip;
 
         private int y;
         private int x;
@@ -171,7 +173,8 @@ public final class RoomPlacer {
         /** Where the "never captured" marker goes: {@link #MARKER_Y} clamped into this room's band, else no marker is placed. */
         private final int markerY;
 
-        public PasteJob(ServerLevel level, RoomLibrary.Room room, int gridX, int gridZ, int rotation) {
+        public PasteJob(ServerLevel level, RoomLibrary.Room room, int gridX, int gridZ, int rotation, int[] skip) {
+            this.skip = skip;
             if (room == null) throw new IllegalArgumentException("room is null");
             this.level = level;
             this.room = room;
@@ -225,6 +228,15 @@ public final class RoomPlacer {
         @Override
         public String stage() { return "Placing rooms"; }
 
+        private static final short SKIP = -2;
+
+        private boolean skipped() {
+            if (skip == null) return false;
+            int wx = worldX0 + rotatedX(x, z, room.sizeX, room.sizeZ, rotation);
+            int wz = worldZ0 + rotatedZ(x, z, room.sizeX, room.sizeZ, rotation);
+            return wx >= skip[0] && wx <= skip[2] && wz >= skip[1] && wz <= skip[3];
+        }
+
         /** Places up to {@code budget} blocks and returns how many were WRITTEN; skipped (never captured) positions are not charged to the budget. */
         @Override
         public int step(int budget) {
@@ -244,8 +256,8 @@ public final class RoomPlacer {
                     }
                     return placed;
                 }
-                short paletteIdx = room.at(x, y, z);
-                if (paletteIdx < 0 && y == markerY && !room.seenColumn[z * room.sizeX + x]) {
+                short paletteIdx = skipped() ? SKIP : room.at(x, y, z);
+                if (paletteIdx < 0 && paletteIdx != SKIP && y == markerY && !room.seenColumn[z * room.sizeX + x]) {
                     // A never-captured column gets red concrete: something to stand on that visibly is not the dungeon.
                     int lx = rotatedX(x, z, room.sizeX, room.sizeZ, rotation);
                     int lz = rotatedZ(x, z, room.sizeX, room.sizeZ, rotation);

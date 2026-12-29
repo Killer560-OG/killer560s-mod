@@ -25,12 +25,14 @@ public class PackDisablerTab extends BaseTab {
                     cfg.save();
                     btn.setMessage(packDisablerText());
                 }).bounds(contentX, contentY, 220, 20).build());
-        widgets.add(SettingsButtonWidget.builder(paperMenuButtonsText(), btn -> {
-                    PackDisablerConfig cfg = PackDisablerConfig.getInstance();
-                    cfg.setPaperMenuButtons(!cfg.isPaperMenuButtons());
-                    cfg.save();
-                    btn.setMessage(paperMenuButtonsText());
-                }).bounds(contentX, contentY + 24, 220, 20).build());
+        if (com.killer560.hub.compat.McItems.MAPS_DRAWN_AS_MAPS) { // 26.2 still draws them as paper by itself
+            widgets.add(SettingsButtonWidget.builder(paperMenuButtonsText(), btn -> {
+                        PackDisablerConfig cfg = PackDisablerConfig.getInstance();
+                        cfg.setPaperMenuButtons(!cfg.isPaperMenuButtons());
+                        cfg.save();
+                        btn.setMessage(paperMenuButtonsText());
+                    }).bounds(contentX, contentY + 24, 220, 20).build());
+        }
         dependents(widgets, requestRebuild, "Pack Disabler", com.killer560.hub.packdisabler.PackDisablerConfig.getInstance().isEnabled(), "*");
         return widgets;
     }

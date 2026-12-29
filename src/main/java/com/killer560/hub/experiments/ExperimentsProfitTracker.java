@@ -861,15 +861,29 @@ public final class ExperimentsProfitTracker {
     }
 
     private static void ensureLoaded() {
-        if (loaded) {
-            migrateAccounts();
-            return;
+        if (!loaded) {
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.EXPERIMENTS)));
         }
+        migrateAccounts();
+    }
+
+    /** Reads the profit file off the client thread at world join; it lands on the client thread unless used first. */
+    public static void prefetch() {
+        if (!loaded) {
+            SharedRecords.prefetch(RecordCatalog.EXPERIMENTS, root -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                if (!loaded) {
+                    adopt(root);
+                    migrateAccounts();
+                }
+            }));
+        }
+    }
+
+    /** Every instance's sessions in one shared file, this one's old file folded in. */
+    private static void adopt(JsonObject root) {
         loaded = true;
         trackingSinceMs = System.currentTimeMillis();
         try {
-            // Every instance's sessions in one shared file, this one's old file folded in.
-            JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.EXPERIMENTS));
             JsonObject totals = root.has("totals") ? root.getAsJsonObject("totals") : new JsonObject();
             trackingSinceMs = totals.has("trackingSinceMs") ? totals.get("trackingSinceMs").getAsLong() : trackingSinceMs;
             lastSummary = totals.has("lastSummary") ? totals.get("lastSummary").getAsString() : "";
@@ -897,7 +911,6 @@ public final class ExperimentsProfitTracker {
         } catch (Exception e) {
             LOGGER.warn("Couldn't read the experiments profit file - starting fresh totals", e);
         }
-        migrateAccounts();
     }
 
     /** Gives every bucket and logged session without an account UUID (or mod profile) one, as {@link ProfitScope#migrated} decides, once the current account is known. Saves when anything changed. */

@@ -59,7 +59,10 @@ public final class AutoAcceptInvitesFeature {
             }
         }));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> GuildListRequest.onJoin());
-        SharedRecords.onAccountChange(GuildMembers::reload);
+        SharedRecords.onAccountChange(() -> {
+            GuildMembers.reload();
+            GuildMembers.prefetch();
+        });
         SharedRecords.onAccountChange(GuildListRequest::resetSession);
     }
 

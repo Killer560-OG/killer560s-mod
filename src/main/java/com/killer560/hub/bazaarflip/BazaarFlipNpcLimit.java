@@ -49,6 +49,7 @@ public final class BazaarFlipNpcLimit {
             synchronized (BazaarFlipNpcLimit.class) {
                 loaded = false;
             }
+            prefetch();
         });
     }
 
@@ -61,8 +62,7 @@ public final class BazaarFlipNpcLimit {
 
     private static synchronized void roll() {
         if (!loaded) {
-            loaded = true;
-            load();
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.NPC_SOLD)));
         }
         String now = today();
         String acc = ProfitScope.currentAccountKey();
@@ -132,9 +132,22 @@ public final class BazaarFlipNpcLimit {
         save();
     }
 
-    private static void load() {
+    /** Reads today's count off the client thread at world join. */
+    public static void prefetch() {
+        if (!loaded) {
+            SharedRecords.prefetch(RecordCatalog.NPC_SOLD, o -> {
+                synchronized (BazaarFlipNpcLimit.class) {
+                    if (!loaded) {
+                        adopt(o);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void adopt(JsonObject o) {
+        loaded = true;
         try {
-            JsonObject o = SharedRecords.load(SharedRecords.file(RecordCatalog.NPC_SOLD));
             day = o.has("day") ? o.get("day").getAsString() : "";
             account = o.has("account") ? o.get("account").getAsString() : "";
             others = 0;

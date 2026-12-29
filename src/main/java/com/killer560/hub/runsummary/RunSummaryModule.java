@@ -13,5 +13,6 @@ public final class RunSummaryModule implements ModModule {
         ctx.card("Dungeons", RunSummaryTab::new);
         com.killer560.hub.runsummary.RunSummaryFeature.register();
         com.killer560.hub.runsummary.RunLogCommands.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> RunHistoryStore.prefetch());
     }
 }

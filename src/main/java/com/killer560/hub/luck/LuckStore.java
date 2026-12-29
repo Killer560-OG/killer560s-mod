@@ -86,19 +86,54 @@ public final class LuckStore {
     }
 
     public static synchronized void load() {
-        loaded = true;
+        flushPending();
+        file = SharedRecords.file(RecordCatalog.LUCK);
+        adopt(SharedRecords.load(file));
+    }
+
+    /** Drops the last account's counts at once, so none is saved to the new account's file, then reads that one. */
+    static synchronized void accountChanged() {
+        flushPending();
+        loaded = false;
         revision++;
-        if (savePending) { // an account switch: the last counts of the account before
+        PROFILES.clear();
+        LOG.clear();
+        SEEN_MF.clear();
+        prefetch();
+    }
+
+    /** The last counts of the account before an account switch go to its own file. */
+    private static void flushPending() {
+        if (savePending) {
             savePending = false;
             JsonObject before = toJson();
             SharedFile its = file;
             SharedWriter.submit(() -> SharedRecords.save(its, before));
         }
+    }
+
+    /** Reads the store off the client thread (world join); used first, it reads in place. */
+    public static void prefetch() {
+        if (!loaded) {
+            SharedWriter.submit(() -> {
+                SharedFile f = SharedRecords.file(RecordCatalog.LUCK);
+                JsonObject root = SharedRecords.load(f);
+                synchronized (LuckStore.class) {
+                    if (!loaded) {
+                        file = f;
+                        adopt(root);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void adopt(JsonObject root) {
+        loaded = true;
+        revision++;
         PROFILES.clear();
         LOG.clear();
         SEEN_MF.clear();
-        file = SharedRecords.file(RecordCatalog.LUCK);
-        JsonObject root = SharedRecords.load(file);
         if (root.has("profiles") && root.get("profiles").isJsonObject()) {
             JsonObject ps = root.getAsJsonObject("profiles");
             for (String p : ps.keySet()) {

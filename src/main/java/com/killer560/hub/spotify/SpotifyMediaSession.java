@@ -150,6 +150,7 @@ public final class SpotifyMediaSession {
             early.clear();
             if (!hookAdded) {
                 hookAdded = true;
+                coverFile.toFile().deleteOnExit();   // runs after the hook below, so the helper no longer holds it
                 Runtime.getRuntime().addShutdownHook(new Thread(this::killHelper, "killer560smod-spotify-session-stop"));
             }
             Thread reader = new Thread(() -> read(p, piped ? pipe : null), "killer560smod-spotify-session");

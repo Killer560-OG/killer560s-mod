@@ -197,15 +197,31 @@ public final class BazaarFlipProfitLog {
         ensureLoaded();
     }
 
-    private static void ensureLoaded() {
-        if (loaded) {
-            migrate();
-            return;
+    private static synchronized void ensureLoaded() {
+        if (!loaded) {
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.BAZAAR_FLIP)));
         }
+        migrate();
+    }
+
+    /** Reads the profit log off the client thread at world join. */
+    public static void prefetch() {
+        if (!loaded) {
+            SharedRecords.prefetch(RecordCatalog.BAZAAR_FLIP, root -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                synchronized (BazaarFlipProfitLog.class) {
+                    if (!loaded) {
+                        adopt(root);
+                        migrate();
+                    }
+                }
+            }));
+        }
+    }
+
+    private static void adopt(JsonObject root) {
         loaded = true;
         try {
             {
-                JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.BAZAAR_FLIP));
                 if (root.has("cycles")) {
                     for (JsonElement e : root.getAsJsonArray("cycles")) {
                         try {
@@ -223,7 +239,6 @@ public final class BazaarFlipProfitLog {
         } catch (Exception e) {
             LOGGER.warn("[BazaarFlip] Couldn't read the profit log - starting an empty one", e);
         }
-        migrate();
     }
 
     /** Records written before the account was known get one, as {@link ProfitScope#migrated} decides. */

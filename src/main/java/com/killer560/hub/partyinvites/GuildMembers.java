@@ -160,12 +160,28 @@ public final class GuildMembers {
     }
 
     private static synchronized void ensureLoaded() {
-        if (loaded) {
-            return;
+        if (!loaded) {
+            adopt(SharedRecords.load(SharedRecords.file(RecordCatalog.GUILD_LIST)));
         }
+    }
+
+    /** Reads the guild list off the client thread at world join. */
+    public static void prefetch() {
+        if (!loaded) {
+            SharedRecords.prefetch(RecordCatalog.GUILD_LIST, o -> {
+                synchronized (GuildMembers.class) {
+                    if (!loaded) {
+                        adopt(o);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void adopt(JsonObject root) {
         loaded = true;
         try {
-            JsonArray a = ConfigJson.getArray(SharedRecords.load(SharedRecords.file(RecordCatalog.GUILD_LIST)), "members");
+            JsonArray a = ConfigJson.getArray(root, "members");
             if (a != null) {
                 a.forEach(e -> {
                     JsonObject o = e.getAsJsonObject();

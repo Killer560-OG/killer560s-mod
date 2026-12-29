@@ -2318,7 +2318,7 @@ final class ExtraPages {
             neuGardenLevel = thresholdLevel(ExtraTables.tableCumulative(tables.get("garden_level")), (long) SbProfile.num(garden.get("garden_experience")));
             neuGardenLevelText = "§aGarden Level " + neuGardenLevel.level();
             neuCopperText = commas(fa.copper());
-            List<String> unlocked = ExtraTables.tableStrings(garden.get("unlocked_plots_ids"));
+            List<String> unlocked = ExtraTables.strings(garden.get("unlocked_plots_ids")); // API data: never the identity cache
             for (int i = 0; i < NEU_PLOTS.length; i++) {
                 neuPlotOpen[i] = unlocked.contains(NEU_PLOTS[i]);
             }

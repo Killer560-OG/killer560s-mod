@@ -69,7 +69,9 @@ public final class Fingerprint {
     private static float chunkBase;
     private static float chunkRate;
     private static volatile CompletableFuture<Language> vanillaLang;
-    private static boolean readingBack;
+    /** The thread inside {@link #readback} and the language it reads with; every other thread keeps the player's. */
+    private static volatile Thread readbackThread;
+    private static Language readbackLang;
     /** Counters the testkit reads: brand, payload dropped, info, chunk rate, debug/ping dropped, pack held, readback, query. */
     private static final int[] STATS = new int[8];
 
@@ -213,21 +215,24 @@ public final class Fingerprint {
             return c.getString();
         }
         STATS[6]++;
-        Language lang = vanillaLanguage().join();
-        Language prev = Language.getInstance();
-        Language.inject(lang);
-        readingBack = true;
+        readbackLang = vanillaLanguage().join();
+        readbackThread = Thread.currentThread();
         try {
             return c.getString();
         } finally {
-            readingBack = false;
-            Language.inject(prev);
+            readbackThread = null;
         }
     }
 
-    /** True while {@link #readback} resolves a line (render thread). */
+    /** True on the thread inside {@link #readback} while it resolves a line. */
     public static boolean readingBack() {
-        return readingBack;
+        Thread t = readbackThread;
+        return t != null && t == Thread.currentThread();
+    }
+
+    /** What {@code Language.getInstance()} answers on the readback thread meanwhile (FingerprintLanguageMixin); null elsewhere. */
+    public static Language readbackLanguage() {
+        return readingBack() ? readbackLang : null;
     }
 
     /** Vanilla's text for binding {@code m} left at its default on a US layout; a binding vanilla lacks reads raw. */

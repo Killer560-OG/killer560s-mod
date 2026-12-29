@@ -44,6 +44,7 @@ public final class TradingModule implements ModModule {
         ctx.config(com.killer560.hub.bazaar.BazaarConfig::load);
         ctx.config(com.killer560.hub.bazaar.BazaarOrderHelperConfig::load);
         ctx.config(com.killer560.hub.bazaarflip.BazaarFlipConfig::load);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { com.killer560.hub.bazaarflip.BazaarFlipProfitLog.prefetch(); com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.prefetch(); });
         ctx.config(com.killer560.hub.ahflip.AhFlipConfig::load);
         ctx.config(com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load);
         ctx.config(com.killer560.hub.fliphub.FlipHubConfig::load);

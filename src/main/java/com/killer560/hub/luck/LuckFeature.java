@@ -32,7 +32,7 @@ public final class LuckFeature {
         LuckKuudra.register();
         LuckShare.register();
         SharedRecords.onAccountChange(() -> {
-            LuckStore.load();
+            LuckStore.accountChanged();
             LuckBonuses.accountChanged();
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->

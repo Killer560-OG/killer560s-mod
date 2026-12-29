@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -655,12 +656,18 @@ public final class LuckDetector {
         };
     }
 
+    private static boolean tableAsked;
+
     private static void onTick(Minecraft mc) {
         if (mc.player == null || !active()) {
             snapshot = null;
             PENDING_DROPS.clear();
             UNPROVEN.clear();
             return;
+        }
+        if (!tableAsked) {
+            tableAsked = true;
+            CompletableFuture.runAsync(DropTable::get); // 440 KB of JSON: at the first drop line it would freeze the game for a moment
         }
         if (++ticks % 20 == 0) {
             refreshQuest();

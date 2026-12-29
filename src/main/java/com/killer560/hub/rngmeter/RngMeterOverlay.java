@@ -124,7 +124,7 @@ public final class RngMeterOverlay {
             }
         });
 
-        RngItemLog.load();
+        RngItemLog.prefetch();
 
         // Once-per-open price refresh; drawing happens in the mixin.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
