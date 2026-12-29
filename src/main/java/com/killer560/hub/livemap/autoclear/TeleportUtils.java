@@ -597,6 +597,12 @@ public final class TeleportUtils {
         return null;
     }
 
+    /** Whether a warp can land on {@code pos} in the planner's view of the level, which keeps chunks the client no longer has. */
+    public static boolean etherwarpablePlanned(BlockPos pos) {
+        Level level = level();
+        return level != null && new EtherSearch(new LevelEtherGrid(level)).etherwarpable(pos.getX(), pos.getY(), pos.getZ());
+    }
+
     /** {@link #nearestEtherwarpable(BlockPos)} read through the planner's view of the level (see the overload below). */
     public static BlockPos nearestEtherwarpablePlanned(BlockPos center) {
         return nearestEtherwarpablePlanned(center, null);

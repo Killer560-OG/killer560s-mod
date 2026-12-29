@@ -254,11 +254,12 @@ public final class RoutePathPlanner {
 
     /**
      * The block warps meant for {@code below} end on: it, else the nearest etherwarpable. A chunk the server has not sent reads
-     * as air, so there the recorded block stands.
+     * as air: the recorded block stands if the planner knows that room, else it would search nothing and he would stand there.
      */
     static BlockPos goalFor(BlockPos below) {
         Level level = Minecraft.getInstance().level;
-        return level != null && !level.isLoaded(below) || TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+        boolean lands = level != null && !level.isLoaded(below) ? TeleportUtils.etherwarpablePlanned(below) : TeleportUtils.etherwarpable(below);
+        return lands ? below : TeleportUtils.nearestEtherwarpable(below);
     }
 
     /**
