@@ -310,7 +310,8 @@ public final class DungeonKeys {
         return ownPickups;
     }
 
-    /** Where he stood when the last of {@link #ownPickups} came: a reader that looks later may find him in another room. */
+    /** Where the key of the last of {@link #ownPickups} lay (where he stood, when no stand of it shows): he picks one up
+     *  from 6 blocks, so an earlier room's leftover can be taken while standing in the next. */
     public static Vec3 ownPickupAt() {
         return ownPickupAt;
     }
@@ -321,6 +322,15 @@ public final class DungeonKeys {
         String name = msg.substring(msg.startsWith("[") ? msg.indexOf("] ") + 2 : 0, msg.indexOf(" has obtained "));
         if (p != null && name.equals(p.getGameProfile().name())) {
             ownPickupAt = p.position();
+            double near = pickupRange(DEFAULT_BASE_RANGE) + 1.0;
+            for (Dropped k : dropped(Minecraft.getInstance())) {
+                Vec3 lies = new Vec3(k.x(), k.y(), k.z());
+                double d = p.position().distanceTo(lies);
+                if (k.blood() == msg.contains("Blood Key") && d < near) {
+                    near = d;
+                    ownPickupAt = lies;
+                }
+            }
             ownPickups++;
         }
     }
