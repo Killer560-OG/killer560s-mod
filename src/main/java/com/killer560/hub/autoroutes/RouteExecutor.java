@@ -6317,28 +6317,30 @@ public final class RouteExecutor {
         }
     }
 
+    /** The use node's item in hand; false when it is not in the hotbar and the route has stopped. */
+    private static boolean takeUseItem(Minecraft client, LocalPlayer player, RouteNode node) {
+        // No item: "click the aimed block by hand" - a chest, a lever, a skull. An empty slot if there is one, so the
+        // click is the empty-hand click that was recorded; otherwise whatever is held.
+        int slot = node.item == null ? ItemIdentity.findEmptyHotbarSlot(player) : ItemIdentity.findHotbarSlot(player, node.item);
+        if (slot >= 0) {
+            select(client, player, slot);
+        } else if (node.item != null) {
+            stop(node.item + " is not in the hotbar");
+            return false;
+        } else if (step == Step.PREP) {
+            LOGGER.info("[AutoRoutes] Node #{} USE_ITEM (empty hand): no empty hotbar slot - clicking with slot {} held",
+                    route.indexOf(node) + 1, player.getInventory().getSelectedSlot() + 1);
+        }
+        return true;
+    }
+
     private static void tickUseItem(Minecraft client, LocalPlayer player, RouteNode node) {
         if (step != Step.CONFIRM && useYieldsToHisAttack(client, player, node)) {
             return; // before PREP's hotbar swap too: his attack is made with his own item
         }
         if (step == Step.PREP) {
-            if (node.item == null) {
-                // No item: "click the aimed block by hand" - a chest, a lever, a skull. An empty slot if there is one,
-                // so the click is the empty-hand click that was recorded; otherwise whatever is held.
-                int empty = ItemIdentity.findEmptyHotbarSlot(player);
-                if (empty >= 0) {
-                    select(client, player, empty);
-                } else {
-                    LOGGER.info("[AutoRoutes] Node #{} USE_ITEM (empty hand): no empty hotbar slot - clicking with slot {}"
-                            + " held", route.indexOf(node) + 1, player.getInventory().getSelectedSlot() + 1);
-                }
-            } else {
-                int slot = ItemIdentity.findHotbarSlot(player, node.item);
-                if (slot < 0) {
-                    stop(node.item + " is not in the hotbar");
-                    return;
-                }
-                select(client, player, slot);
+            if (!takeUseItem(client, player, node)) {
+                return;
             }
             // A held etherwarp sneak lets go here: sneaking changes what a right click does (an AOTV etherwarps
             // instead of transmitting, a chest or lever is not opened with an item in hand).
@@ -6366,6 +6368,10 @@ public final class RouteExecutor {
                     logHold("aim:", traceIndex(node), "node {} USE_ITEM: legit camera turn settling ({} tick(s))",
                             nodeTag(node), stepTicks);
                 }
+                return;
+            }
+            // Again on the tick it goes: his hotbar key while the camera turned or the sneak went up changed the item.
+            if (!takeUseItem(client, player, node)) {
                 return;
             }
             if (node.item == null) {
@@ -7528,6 +7534,14 @@ public final class RouteExecutor {
                 LOGGER.info("[AutoRoutes] Node #{} BOOM: the look the server has never struck {} after {} turn(s) - "
                         + "tapping anyway", route.indexOf(node) + 1, hit.getBlockPos().toShortString(), AIM_TRIES);
             }
+            // PREP's select can be ticks behind this (the turn, a cooldown, his click, a resend): his hotbar key since then
+            // would send the tap with his own item.
+            int superboom = ItemIdentity.superboomSlot(player);
+            if (superboom < 0) {
+                step = Step.PREP; // it says so and stops
+                return;
+            }
+            select(client, player, superboom);
             boomTarget = hit.getBlockPos();
             boomBefore.clear();
             for (int dx = -BOOM_WATCH_RADIUS; dx <= BOOM_WATCH_RADIUS; dx++) {
@@ -8064,6 +8078,13 @@ public final class RouteExecutor {
                     }
                     return;
                 }
+                // Again on the tick it goes: his hotbar key since the node was ready would send the dig with his own item.
+                int breakerSlot = ItemIdentity.findHotbarSlotById(player, BREAKER_ID);
+                if (breakerSlot < 0) {
+                    stop("no Dungeon Breaker in the hotbar");
+                    return;
+                }
+                select(client, player, breakerSlot);
                 breakerQueue.remove(0);
                 sendBreak(client, player, pos);
                 swingAfterDig(player);
