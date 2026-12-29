@@ -647,9 +647,7 @@ public final class AutoRoutesFeature {
     public record RoomRoute(RouteCoords.Frame frame, Route route, RouteNode start) {
         /** The block {@link #warpToStartNode} warps onto: under the start node, or the nearest etherwarpable to it. */
         public BlockPos goal() {
-            Vec3 real = RouteCoords.toReal(frame, start.relativePos());
-            BlockPos below = BlockPos.containing(real.x, real.y - 0.5, real.z);
-            BlockPos goal = TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+            BlockPos goal = nodeGoal(frame, start);
             markIfOpensItself(route, start, goal);
             return goal;
         }
@@ -831,9 +829,7 @@ public final class AutoRoutesFeature {
     }
 
     private static BlockPos nodeGoal(RouteCoords.Frame frame, RouteNode node) {
-        Vec3 real = RouteCoords.toReal(frame, node.relativePos());
-        BlockPos below = BlockPos.containing(real.x, real.y - 0.5, real.z);
-        return TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+        return RoutePathPlanner.goalFor(RoutePathPlanner.blockUnder(frame, node));
     }
 
     /**

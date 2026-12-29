@@ -2207,10 +2207,9 @@ public final class ClearExecutor {
         hopHold = null;
         goalFastArrival = false;
         trimGoal = null;
-        if (awaiting != null) {
-            awaiting = null;
-            pathPending = false;
-        }
+        awaiting = null;
+        // A search still running is dropped when it answers: the next press must not be refused as "already searching".
+        pathPending = false;
         stopImproving();
         noteStrayWarps();
         sendNow = false;
@@ -3397,6 +3396,7 @@ public final class ClearExecutor {
         waitReason = null;
         goalTo = null;
         goalComplete = null;
+        pathPending = false;
         generation++;
     }
 

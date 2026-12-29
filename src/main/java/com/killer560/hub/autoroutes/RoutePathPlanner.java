@@ -7,6 +7,7 @@ import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -251,9 +252,13 @@ public final class RoutePathPlanner {
         return BlockPos.containing(d.x, d.y - 0.5, d.z);
     }
 
-    /** The block warps meant for {@code below} end on: it, else the nearest etherwarpable. */
+    /**
+     * The block warps meant for {@code below} end on: it, else the nearest etherwarpable. A chunk the server has not sent reads
+     * as air, so there the recorded block stands.
+     */
     static BlockPos goalFor(BlockPos below) {
-        return TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+        Level level = Minecraft.getInstance().level;
+        return level != null && !level.isLoaded(below) || TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
     }
 
     /**
