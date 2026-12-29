@@ -7,9 +7,8 @@ import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.mojang.serialization.Dynamic;
 import com.killer560.hub.packdisabler.ItemLooks;
-import net.minecraft.SharedConstants;
+import com.killer560.hub.util.ModLog;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,12 +16,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,44 +28,42 @@ import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.component.TooltipDisplay;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.SequencedSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Hypixel API inventory blobs ({"type":0,"data":"<base64 gzipped NBT>"}) -> modern ItemStacks, mirroring item-data-fixer's
- * LegacyDataFixer: the 1.8 id and Damage resolve through vanilla's own DataFixer chain (upgrade) and the legacy tag fields map onto
- * data components. A blob's item_model component beside the (often paper) 1.8 id is applied by applyModel.
+ * LegacyDataFixer: the 1.8 id and Damage resolve through {@link Renames} and the legacy tag fields map onto data components.
+ * A blob's item_model component beside the (often paper) 1.8 id is applied by applyModel.
  */
 public final class LegacyItems {
 
-    /** The data version vanilla assumes for item data that names none: 1.8's numeric ids and damage values. */
-    private static final int LEGACY_DATA_VERSION = 99;
-    private static final int MAX_ITEM_CACHE = 4096;
-    /** "id.damage" -> the modern item ({@link Items#AIR} = none), so the DataFixer runs once per kind of item. */
-    private static final Map<String, Item> ITEM_CACHE = new ConcurrentHashMap<>();
+    /**
+     * {@code legacy_items.properties}: 1.8 number -> 1.8 name, and 1.8 name (or {@code name.damage}, where that is an item
+     * of its own now) -> modern name; a name it does not list has kept its name. Vanilla's data fixer knows the same, but
+     * building its rules holds up the thread that asks first for half a second and keeps 200 MB until the game closes.
+     */
+    private static final class Renames {
+        private static final Properties TABLE = new Properties();
 
-    /** The numeric ids 1.8 added: vanilla's id table ends at 1.7 but Hypixel's blobs are numeric throughout, so these go through the fixer by name. */
-    private static final Map<Integer, String> IDS_1_8 = Map.ofEntries(
-            Map.entry(165, "slime"), Map.entry(166, "barrier"), Map.entry(167, "iron_trapdoor"), Map.entry(168, "prismarine"),
-            Map.entry(169, "sea_lantern"), Map.entry(179, "red_sandstone"), Map.entry(180, "red_sandstone_stairs"),
-            Map.entry(182, "stone_slab2"), Map.entry(183, "spruce_fence_gate"), Map.entry(184, "birch_fence_gate"),
-            Map.entry(185, "jungle_fence_gate"), Map.entry(186, "dark_oak_fence_gate"), Map.entry(187, "acacia_fence_gate"),
-            Map.entry(188, "spruce_fence"), Map.entry(189, "birch_fence"), Map.entry(190, "jungle_fence"),
-            Map.entry(191, "dark_oak_fence"), Map.entry(192, "acacia_fence"), Map.entry(409, "prismarine_shard"),
-            Map.entry(410, "prismarine_crystals"), Map.entry(411, "rabbit"), Map.entry(412, "cooked_rabbit"),
-            Map.entry(413, "rabbit_stew"), Map.entry(414, "rabbit_foot"), Map.entry(415, "rabbit_hide"),
-            Map.entry(416, "armor_stand"), Map.entry(417, "iron_horse_armor"), Map.entry(418, "golden_horse_armor"),
-            Map.entry(419, "diamond_horse_armor"), Map.entry(420, "lead"), Map.entry(421, "name_tag"),
-            Map.entry(422, "command_block_minecart"), Map.entry(423, "mutton"), Map.entry(424, "cooked_mutton"),
-            Map.entry(425, "banner"), Map.entry(427, "spruce_door"), Map.entry(428, "birch_door"),
-            Map.entry(429, "jungle_door"), Map.entry(430, "acacia_door"), Map.entry(431, "dark_oak_door"));
+        static {
+            try (InputStream in = LegacyItems.class.getResourceAsStream("/assets/killer560smod/skyblock/legacy_items.properties")) {
+                TABLE.load(in);
+            } catch (IOException | RuntimeException e) {
+                ModLog.get("killer560smod-profileviewer").warn("[Profile Viewer] 1.8 item names unreadable", e);
+            }
+        }
+    }
 
     private static final Map<String, ResolvableProfile> PROFILE_CACHE = new ConcurrentHashMap<>();
     private static final TooltipDisplay HIDE_VANILLA_LINES;
@@ -216,16 +209,13 @@ public final class LegacyItems {
     }
 
     private static Item resolveItem(CompoundTag tag) {
-        int damage = tag.getShortOr("Damage", (short) 0);
-        Optional<String> stringId = tag.getString("id");
-        if (stringId.isPresent()) {
-            Item item = legacyItem(stringId.get(), damage);
-            return item == null ? Items.BARRIER : item;
+        Optional<String> name = tag.getString("id");
+        if (name.isEmpty()) {
+            int numeric = tag.getShort("id").map(Short::intValue).orElseGet(() -> tag.getIntOr("id", 0));
+            if (numeric == 0) return Items.AIR;
+            name = Optional.ofNullable(Renames.TABLE.getProperty(Integer.toString(numeric)));
         }
-        int numeric = tag.getShort("id").map(Short::intValue).orElseGet(() -> tag.getIntOr("id", 0));
-        if (numeric == 0) return Items.AIR;
-        String added = IDS_1_8.get(numeric);
-        Item item = added != null ? upgrade("minecraft:" + added, 0, damage) : upgrade(null, numeric, damage);
+        Item item = legacyItem(name.orElse(null), tag.getShortOr("Damage", (short) 0));
         return item == null ? Items.BARRIER : item;
     }
 
@@ -233,36 +223,9 @@ public final class LegacyItems {
      *  in this version's registry. */
     public static Item legacyItem(String legacyName, int damage) {
         if (legacyName == null || legacyName.isBlank()) return null;
-        return upgrade(legacyName.contains(":") ? legacyName : "minecraft:" + legacyName, 0, damage);
-    }
-
-    /** A 1.8 item (name, else numeric id) and damage value -> the modern item through vanilla's own DataFixer chain, so every rename is vanilla's. Cached per id and damage; null when this version has no such item. */
-    private static Item upgrade(String name, int numeric, int damage) {
-        String key = (name != null ? name : Integer.toString(numeric)) + '.' + damage;
-        Item item = ITEM_CACHE.get(key);
-        if (item == null) {
-            item = Items.AIR;
-            try {
-                CompoundTag in = new CompoundTag();
-                if (name != null) {
-                    in.putString("id", name);
-                } else {
-                    in.putShort("id", (short) numeric);
-                }
-                in.putByte("Count", (byte) 1);
-                in.putShort("Damage", (short) damage);
-                Tag out = DataFixers.getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, in),
-                        LEGACY_DATA_VERSION, SharedConstants.getCurrentVersion().dataVersion().version()).getValue();
-                Identifier id = out instanceof CompoundTag fixed ? Identifier.tryParse(fixed.getStringOr("id", "")) : null;
-                item = id == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
-            } catch (Exception ignored) {
-                // an id the fixer cannot read: no such item
-            }
-            if (ITEM_CACHE.size() >= MAX_ITEM_CACHE) {
-                ITEM_CACHE.clear();
-            }
-            ITEM_CACHE.put(key, item);
-        }
+        String name = legacyName.startsWith("minecraft:") ? legacyName.substring("minecraft:".length()) : legacyName;
+        Identifier id = Identifier.tryParse(Renames.TABLE.getProperty(name + '.' + damage, Renames.TABLE.getProperty(name, name)));
+        Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
         return item == Items.AIR ? null : item;
     }
 

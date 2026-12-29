@@ -687,12 +687,15 @@ public final class LuckDetector {
     }
 
     private static void scanInventory(Minecraft mc) {
+        DropTable table = DropTable.ready();
+        if (table == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
         LOSSES.expire(now, LOSS_MEMORY_MS);
         CREDITS.expire(now, CHAT_CREDIT_MS);
         Map<String, Integer> now0 = new HashMap<>();
         Map<String, String> newUuidName = new HashMap<>();
-        DropTable table = DropTable.get();
         for (int i = 0; i < 36; i++) {
             ItemStack st = mc.player.getInventory().getItem(i);
             if (st == null || st.isEmpty()) {

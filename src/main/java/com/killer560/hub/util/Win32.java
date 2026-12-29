@@ -80,6 +80,9 @@ public final class Win32 {
 
         boolean ShowWindow(long hwnd, int cmdShow);
 
+        /** {@link #ShowWindow} for a window of another thread, without waiting for that thread. */
+        boolean ShowWindowAsync(long hwnd, int cmdShow);
+
         boolean SetWindowPos(long hwnd, long hwndInsertAfter, int x, int y, int cx, int cy, int flags);
 
         boolean GetWindowRect(long hwnd, int[] rect);
@@ -112,10 +115,6 @@ public final class Win32 {
 
         /** {@code info} is an UPDATELAYEREDWINDOWINFO (64-bit layout, see {@code StreamSafeOverlay}). */
         boolean UpdateLayeredWindowIndirect(long hwnd, com.sun.jna.Pointer info);
-
-        boolean PeekMessageW(com.sun.jna.Pointer msg, long hwnd, int filterMin, int filterMax, int remove);
-
-        long DispatchMessageW(com.sun.jna.Pointer msg);
 
         long GetDC(long hwnd);
 

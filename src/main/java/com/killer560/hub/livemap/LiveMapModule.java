@@ -21,5 +21,9 @@ public final class LiveMapModule implements ModModule {
                 v -> { LiveMapConfig.getInstance().setStreamSafe(v); LiveMapConfig.getInstance().save(); });
         ctx.card("Dungeons", LiveMapTab::new);
         HudElementRegistry.register(new LiveMapHudElement());
+        // The first map of a session took 10 to 37 ms to draw.
+        com.killer560.hub.util.AfterStartup.load(() -> java.util.List.of(MapPainter.class, MapDrawCache.class, MapMarks.class,
+                MapThemes.class, MapHeads.class, PredictedRoomsPainter.class, MiniBossMapMarker.class, DoorPredictor.class));
+        com.killer560.hub.util.AfterStartup.loadPackage("livemap.predict");
     }
 }

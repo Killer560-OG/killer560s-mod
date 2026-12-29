@@ -21,6 +21,7 @@ public final class ScoreboardModule implements ModModule {
         MarketHooks.powder = ScoreboardEntry::powderAmounts;
         ReportLines.install();
         CustomScoreboardFeature.register();
+        com.killer560.hub.util.AfterStartup.loadPackage("scoreboard");
         HudElementRegistry.register(CustomScoreboardFeature.Element.INSTANCE);
         // The editor's "+ <name>" buttons; a currency is both a line and a Chunked Stat, so one wording fits both.
         for (ScoreboardEntry e : ScoreboardEntry.values()) {

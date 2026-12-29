@@ -26,6 +26,9 @@ public final class AutoPuzzlesModule implements ModModule {
         PuzzleHooks.beamsSound = AutoBeams::onSound;
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoPuzzlesTab::new);
+            // Every world change resets all of them: loading them took 15 to 29 ms of the first world's first tick.
+            com.killer560.hub.util.AfterStartup.load(() -> java.util.List.of(AutoWeirdos.class, AutoBlaze.class, AutoBeams.class,
+                    AutoIcePath.class, AutoBoulder.class, AutoWater.class, AutoTicTacToe.class, AutoTeleportMaze.class, AutoIceFill.class));
         }
         com.killer560.hub.puzzlesolvers.QuizSolverFeature.autoQuiz = () -> AutoPuzzlesConfig.getInstance().isAutoQuizEnabled();
         AutoPuzzlesFeature.register();

@@ -61,6 +61,11 @@ public final class RealTimeFeature {
         return cachedText;
     }
 
+    /** The first date text of a session makes the JDK load its zones and AM/PM and zone names: 12 to 23 ms of the first HUD frame. */
+    static void warmUp() {
+        ZonedDateTime.now().format(DateTimeFormatter.ofPattern("hh:mm a zzz", Locale.US));
+    }
+
     /** Short zone name (e.g. "CDT") for the given zone right now. */
     public static String abbreviation(ZoneId zone) {
         return ZonedDateTime.now(zone).format(DateTimeFormatter.ofPattern("zzz", Locale.US));

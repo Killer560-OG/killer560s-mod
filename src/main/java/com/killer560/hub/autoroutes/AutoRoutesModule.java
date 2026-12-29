@@ -9,6 +9,7 @@ import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.bugreport.ReportSnapshot;
+import com.killer560.hub.util.AfterStartup;
 
 /**
  * Auto Routes and Auto Trap (cheat), one module because each names the other. Registered at Auto Routes' old place in the
@@ -43,6 +44,11 @@ public final class AutoRoutesModule implements ModModule {
         AutoRoutesCommands.register();
         AutoRoutesKeybinds.register();
         AutoRoutesEditInput.register();
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            // A big routes file took 63 ms of the tick that first asked for a route.
+            AfterStartup.background(RouteStore::getInstance);
+            AfterStartup.loadPackage("autoroutes");
+        }
     }
 
     @Override

@@ -5,7 +5,6 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.services.ProfileResult;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;
 
@@ -24,7 +23,27 @@ public final class AccountApplier {
     private AccountApplier() {
     }
 
-    public static void apply(AuthResult result) {
+    /** A signed-in account with what Mojang answered for it; {@code api} is null when its service could not be made. */
+    public record Ready(AuthResult account, UserApiService api, UserApiService.UserProperties properties) {
+    }
+
+    /**
+     * Asks Mojang for the account's service and properties, on the sign-in's own thread: the title screen waits for the
+     * properties the moment it opens, so asked during the swap they held the game still for two round trips.
+     */
+    public static Ready ready(AuthResult account) {
+        UserApiService api = null;
+        try {
+            api = com.killer560.hub.compat.McCompat.createUserApiService(Minecraft.getInstance(), account.minecraftAccessToken());
+            return new Ready(account, api, api.fetchProperties());
+        } catch (Exception e) {
+            return new Ready(account, api, UserApiService.OFFLINE_PROPERTIES);
+        }
+    }
+
+    /** Client thread. */
+    public static void apply(Ready ready) {
+        AuthResult result = ready.account();
         Minecraft minecraft = Minecraft.getInstance();
         User newUser = new User(
                 result.name(),
@@ -45,26 +64,16 @@ public final class AccountApplier {
         // every account but the launch one, and Hypixel's secure chat sees the same mismatch.
         // So: a fresh UserApiService for this token (the same construction Minecraft's own constructor does), and the
         // key manager, the user-properties future and the field itself all follow it.
-        try {
-            UserApiService userApiService = com.killer560.hub.compat.McCompat.createUserApiService(minecraft,
-                    result.minecraftAccessToken());
-            setFinalField(minecraft, "userApiService", userApiService);
-            setFinalField(minecraft, "userPropertiesFuture", CompletableFuture.supplyAsync(() -> {
-                try {
-                    return userApiService.fetchProperties();
-                } catch (Exception e) {
-                    return UserApiService.OFFLINE_PROPERTIES;
-                }
-            }, Util.nonCriticalIoPool()));
+        // Without a service there is no chat key for this account: Mod Chat says "Minecraft never issued this account a
+        // chat key", which is true, instead of signing in with the previous account's key.
+        ProfileKeyPairManager keys = ProfileKeyPairManager.EMPTY_KEY_MANAGER;
+        if (ready.api() != null) {
+            setFinalField(minecraft, "userApiService", ready.api());
+            setFinalField(minecraft, "userPropertiesFuture", CompletableFuture.completedFuture(ready.properties()));
             // gameDirectory, like Minecraft's constructor: the manager adds "profilekeys/<uuid>.json" itself.
-            ProfileKeyPairManager newManager = ProfileKeyPairManager.create(
-                    userApiService, newUser, minecraft.gameDirectory.toPath());
-            setFinalField(minecraft, "profileKeyPairManager", newManager);
-        } catch (Exception e) {
-            // No chat key for this account then: Mod Chat says "Minecraft never issued this account a chat key",
-            // which is true, instead of signing in with the previous account's key.
-            setFinalField(minecraft, "profileKeyPairManager", ProfileKeyPairManager.EMPTY_KEY_MANAGER);
+            keys = ProfileKeyPairManager.create(ready.api(), newUser, minecraft.gameDirectory.toPath());
         }
+        setFinalField(minecraft, "profileKeyPairManager", keys);
         // A relay token issued to the previous account must never be reused for this one.
         com.killer560.hub.relay.RelayClient.forgetToken();
         // ...nor its supporter status or what was shared for it (else the swap pushes the new account's empty

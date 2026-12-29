@@ -14,8 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.killer560.hub.compat.McItems;
 
 /**
- * Best-effort SkyBlock item id (Bukkit names like INK_SACK:3, or SkyBlock ids) -> a vanilla icon: Bukkit names go through vanilla's
- * DataFixer, SkyBlock-only materials get a look-alike, unknown ids render as paper. Display only.
+ * Best-effort SkyBlock item id (Bukkit names like INK_SACK:3, or SkyBlock ids) -> a vanilla icon: Bukkit names go through {@link LegacyItems#legacyItem},
+ * SkyBlock-only materials get a look-alike, unknown ids render as paper. Display only.
  */
 public final class ItemIcons {
 

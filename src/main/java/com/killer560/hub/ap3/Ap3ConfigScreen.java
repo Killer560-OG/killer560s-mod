@@ -137,7 +137,7 @@ public class Ap3ConfigScreen extends Screen implements MenuThemedScreen {
         ScreenChrome.titleCentred(graphics, this.title.getString(), panelX + panelW / 2, panelY + 6, true);
         String where = names.size() > MAX_VISIBLE
                 ? String.format(Locale.US, "%d files - scroll", names.size())
-                : Ap3Store.directory().getFileName().toString() + "/";
+                : Ap3Store.FOLDER_NAME + "/";
         ScreenChrome.centered(graphics, where, panelX + panelW / 2, panelY + 17, MenuStyle.DIM);
         if (!status.isEmpty()) {
             ScreenChrome.text(graphics, status, panelX + PAD, statusY + 2, MenuStyle.TXT);

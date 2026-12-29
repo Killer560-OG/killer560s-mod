@@ -5,84 +5,72 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
+import com.killer560.hub.util.DiskPoll;
 import com.killer560.hub.util.ModLog;
 
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** "Custom Background Image": a PNG ({@code background.png}) in the board's config folder, stretched over the board; re-checked every 2 s. Render thread only. */
+/** "Custom Background Image": a PNG ({@code background.png}) in the board's config folder, stretched over the board; looked at again every 2 s, off the render thread. */
 public final class ScoreboardBackgroundImage {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-customscoreboard");
     static final Path FILE = CustomScoreboardConfig.DATA_DIR.resolve("background.png");
     private static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath("killer560smod", "customscoreboard/background");
 
-    private static boolean registered = false;
-    private static long loadedModified = Long.MIN_VALUE;
-    private static long lastCheckMs = 0L;
-    private static int width = 0;
-    private static int height = 0;
+    /** The file as last read; {@code image} is null when it is no picture. */
+    private record Picture(long modified, NativeImage image) {
+    }
+
+    private static final Picture NONE = new Picture(Long.MIN_VALUE, null);
+    private static final DiskPoll<Picture> FILE_POLL = new DiskPoll<>(2000L, ScoreboardBackgroundImage::read);
+    private static Picture shown = NONE;
+    private static boolean registered;
 
     private ScoreboardBackgroundImage() {
     }
 
     /** @return the texture id if a usable image is loaded, else null. */
     static Identifier texture() {
-        long now = System.currentTimeMillis();
-        if (now - lastCheckMs > 2000L) {
-            lastCheckMs = now;
-            refresh();
-        }
+        Picture now = FILE_POLL.get();
+        if (now != null && now != shown) show(now);
         return registered ? TEXTURE_ID : null;
     }
 
     /** Forces a re-read on the next frame (the "Reload Image" button, and a profile load that swapped the image). */
-    public static void reload() {
-        loadedModified = Long.MIN_VALUE;
-        lastCheckMs = 0L;
-    }
+    public static void reload() { FILE_POLL.reset(); }
 
-    private static void refresh() {
+    private static Picture read(Picture last) {
         long modified;
         try {
-            if (!Files.isRegularFile(FILE)) {
-                release();
-                return;
-            }
+            if (!Files.isRegularFile(FILE)) return NONE;
             modified = Files.getLastModifiedTime(FILE).toMillis();
         } catch (Exception e) {
-            release();
-            return;
+            return NONE;
         }
-        if (modified == loadedModified && registered) return;
-        loadedModified = modified;
+        if (last != null && last.modified() == modified) return last;
         try (InputStream in = Files.newInputStream(FILE)) {
-            NativeImage image = NativeImage.read(in);
-            width = image.getWidth();
-            height = image.getHeight();
-            DynamicTexture texture = new DynamicTexture(() -> "Custom Scoreboard Background", image);
+            return new Picture(modified, NativeImage.read(in));
+        } catch (Exception e) {
+            LOGGER.warn("[CustomScoreboard] Couldn't load {}: {}", FILE, e.toString());
+            return new Picture(modified, null);
+        }
+    }
+
+    private static void show(Picture picture) {
+        shown = picture;
+        if (registered) Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
+        registered = false;
+        if (picture.image() == null) return;
+        try {
+            DynamicTexture texture = new DynamicTexture(() -> "Custom Scoreboard Background", picture.image());
             texture.upload();
             Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, texture);
             registered = true;
         } catch (Exception e) {
-            LOGGER.warn("[CustomScoreboard] Couldn't load {}: {}", FILE, e.toString());
-            release();
-            loadedModified = modified; // don't retry a broken file every 2s until it changes
+            LOGGER.warn("[CustomScoreboard] Couldn't show {}: {}", FILE, e.toString()); // e.g. larger than the graphics card takes
         }
-    }
-
-    private static void release() {
-        if (registered) {
-            try {
-                Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
-            } catch (Exception ignored) {
-            }
-        }
-        registered = false;
-        loadedModified = Long.MIN_VALUE;
-        width = 0;
-        height = 0;
     }
 
     static boolean fileExists() { return Files.isRegularFile(FILE); }

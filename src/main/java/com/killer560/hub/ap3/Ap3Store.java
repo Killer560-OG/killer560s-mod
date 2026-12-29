@@ -69,7 +69,7 @@ public final class Ap3Store {
     private static final Logger LOGGER = ModLog.get("killer560smod-ap3");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /** The folder every chains file lives in, inside the config dir. */
-    private static final String FOLDER_NAME = "killer560smod-ap3";
+    static final String FOLDER_NAME = "killer560smod-ap3";
     /** Where the one file used to be (config dir root); migrated into the folder, never written again. */
     private static final String LEGACY_FILE_NAME = "killer560smod-ap3.json";
     /** The chains file in use until one is chosen. */

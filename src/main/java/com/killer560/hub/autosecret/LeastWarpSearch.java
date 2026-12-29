@@ -1,6 +1,7 @@
 package com.killer560.hub.autosecret;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -161,6 +162,19 @@ public final class LeastWarpSearch {
             return new Snapshot(r.order(), r.ticks(), true, "Held-Karp");
         }
         return branchAndBound(fromHere, between, cancelled);
+    }
+
+    /**
+     * The order for the client thread: exact up to {@link #SYNC_HELD_KARP_MAX} rooms, past that the best of every move and of {@code nodes} times 1024
+     * nodes, about 1.5 ms each. Counted, never timed: a busy PC must not change the order.
+     */
+    public static int[] counted(double[] fromHere, double[][] between, long nodes) {
+        int n = fromHere.length;
+        if (n <= SYNC_HELD_KARP_MAX) {
+            return n == 0 ? new int[0] : TourPlanner.heldKarp(fromHere, between).order();
+        }
+        long[] left = {(Solver.KICKS * n + 15) / 16 + nodes};   // it asks at every 16th kick and every 1024th node
+        return branchAndBound(fromHere, between, () -> --left[0] < 0).order();
     }
 
     /** Local search, iterated local search and branch and bound, whatever the room count (the bench checks it on small ones). */
@@ -352,9 +366,7 @@ public final class LeastWarpSearch {
 
     static final class Solver {
         final int n;
-        final double[] f;
-        final double[][] b;
-        /** min(b[i][j], b[j][i]): a path's edge between two rooms left costs at least this either way round. */
+        /** The cheaper way round of each pair: a path's edge between two rooms left costs at least this. */
         final double[][] s;
         final boolean integral;
         final BooleanSupplier cancel;
@@ -367,11 +379,15 @@ public final class LeastWarpSearch {
         double rootBound = Double.NaN;
         private final Random rnd = new Random(0x1019);
         private int[] scratch;
+        /** The trip from room to room; from {@code n} it is from where he is, and to {@code n}, the end of an order, it is 0. */
+        private final double[][] trip;
+        /** {@link #localSearch}'s order between its two ends, and the travel along it up to each place, as it is and backward. */
+        private final int[] at;
+        private final double[] fwd;
+        private final double[] back;
 
         Solver(double[] f, double[][] b, BooleanSupplier cancel) {
             this.n = f.length;
-            this.f = f;
-            this.b = b;
             this.cancel = cancel;
             this.s = new double[n][n];
             boolean whole = true;
@@ -386,6 +402,14 @@ public final class LeastWarpSearch {
             }
             this.integral = whole;
             this.scratch = new int[n];
+            this.trip = new double[n + 1][];
+            for (int i = 0; i < n; i++) {
+                trip[i] = Arrays.copyOf(b[i], n + 1);
+            }
+            trip[n] = Arrays.copyOf(f, n + 1);
+            this.at = new int[n + 2];
+            this.fwd = new double[n + 2];
+            this.back = new double[n + 2];
         }
 
         private static boolean isWhole(double v) {
@@ -394,7 +418,7 @@ public final class LeastWarpSearch {
 
         /** The trip from {@code u} (n = where he is) into room {@code v}. */
         double c(int u, int v) {
-            return u == n ? f[v] : b[u][v];
+            return trip[u][v];
         }
 
         double travel(int[] o) {
@@ -449,11 +473,12 @@ public final class LeastWarpSearch {
 
         /**
          * Moves while any lowers the travel: a run of 1 to 3 rooms moved elsewhere (either way round), and a stretch of the
-         * order reversed (2-opt).
+         * order reversed (2-opt). A move is weighed by the trips it changes; only one that may pay is made and added up.
          */
         int[] localSearch(int[] order) {
             int[] cur = order.clone();
             double cost = travel(cur);
+            double pays = sum(cur);
             int[] cand = new int[n];
             boolean improved = true;
             while (improved) {
@@ -465,11 +490,15 @@ public final class LeastWarpSearch {
                                 continue;
                             }
                             for (int rev = 0; rev < (len > 1 ? 2 : 1); rev++) {
+                                if (moved(i + 1, i + len, pos < i ? pos : pos + len, rev == 1) >= pays) {
+                                    continue;
+                                }
                                 orMove(cur, i, len, pos, rev == 1, cand);
                                 double c = travel(cand);
                                 if (c < cost - 1e-9) {
                                     System.arraycopy(cand, 0, cur, 0, n);
                                     cost = c;
+                                    pays = sum(cur);
                                     improved = true;
                                 }
                             }
@@ -478,6 +507,9 @@ public final class LeastWarpSearch {
                 }
                 for (int i = 0; i < n - 1; i++) {
                     for (int j = i + 1; j < n; j++) {
+                        if (reversed(i + 1, j + 1) >= pays) {
+                            continue;
+                        }
                         System.arraycopy(cur, 0, cand, 0, n);
                         for (int a = i, z = j; a < z; a++, z--) {
                             int t = cand[a];
@@ -488,12 +520,39 @@ public final class LeastWarpSearch {
                         if (c < cost - 1e-9) {
                             System.arraycopy(cand, 0, cur, 0, n);
                             cost = c;
+                            pays = sum(cur);
                             improved = true;
                         }
                     }
                 }
             }
             return cur;
+        }
+
+        /** Sums the travel along {@code cur}; returns the change from which on a move cannot pay, whatever the sums were rounded to. */
+        private double sum(int[] cur) {
+            System.arraycopy(cur, 0, at, 1, n);
+            at[0] = n;
+            at[n + 1] = n;
+            for (int k = 1; k < n + 2; k++) {
+                fwd[k] = fwd[k - 1] + trip[at[k - 1]][at[k]];
+                back[k] = back[k - 1] + trip[at[k]][at[k - 1]];
+            }
+            return 1e-13 * (fwd[n + 1] + back[n + 1]) - 1e-9;
+        }
+
+        /** The change in travel when places a to z of {@link #at} are walked the other way round. */
+        private double reversed(int a, int z) {
+            return trip[at[a - 1]][at[z]] + back[z] - back[a] + trip[at[a]][at[z + 1]] - fwd[z + 1] + fwd[a - 1];
+        }
+
+        /** The change in travel when places a to z of {@link #at} move to between the places q and q + 1. */
+        private double moved(int a, int z, int q, boolean reverse) {
+            int from = at[q];
+            int to = at[q + 1];
+            return trip[at[a - 1]][at[z + 1]] - fwd[z + 1] + fwd[a - 1] - trip[from][to]
+                    + (reverse ? trip[from][at[z]] + back[z] - back[a] + trip[at[a]][to]
+                    : trip[from][at[a]] + fwd[z] - fwd[a] + trip[at[z]][to]);
         }
 
         /** {@code src} with {@code src[i..i+len)} taken out and put back at {@code pos} of what is left, into {@code out}. */
@@ -518,10 +577,14 @@ public final class LeastWarpSearch {
             }
         }
 
+        /** Kicks for each room in {@link #iteratedLocalSearch}. */
+        private static final int KICKS = 20;
+
         /** Kicks (two stretches of the best order swapped) each followed by the local search, a fixed number of times. */
         void iteratedLocalSearch() {
-            int kicks = 20 * n;
+            int kicks = KICKS * n;
             int[] cand = new int[n];
+            BitSet tried = new BitSet();   // the kicks of this best order that ended no better
             for (int k = 0; k < kicks && n >= 4; k++) {
                 if ((k & 15) == 0 && cancel.getAsBoolean()) {
                     aborted = true;
@@ -530,6 +593,10 @@ public final class LeastWarpSearch {
                 int a = 1 + rnd.nextInt(n - 2);
                 int bb = a + 1 + rnd.nextInt(n - a - 1);
                 int cc = bb + rnd.nextInt(n - bb + 1);
+                int kick = cc == bb ? 0 : (a * n + bb) * (n + 1) + cc;
+                if (tried.get(kick)) {
+                    continue;
+                }
                 // best = A [0,a) B [a,bb) C [bb,cc) D [cc,n)  ->  A C B D
                 int o = 0;
                 for (int q = 0; q < a; q++) {
@@ -544,12 +611,20 @@ public final class LeastWarpSearch {
                 for (int q = cc; q < n; q++) {
                     cand[o++] = best[q];
                 }
+                int[] was = best;
                 better(cand, "iterated local search");
+                if (best == was) {
+                    tried.set(kick);
+                } else {
+                    tried.clear();
+                }
             }
         }
 
         private static final int ROOT_ITERS = 400;
         private static final int NODE_ITERS = 10;
+        /** The memo table's smallest and largest size (a search of a few thousand nodes, on the client thread, must not clear 16 MB). */
+        private static final int MEMO_MIN_BITS = 12;
         private static final int MEMO_BITS = 20;
         private int[] path;
         private double[][] piStack;
@@ -560,6 +635,7 @@ public final class LeastWarpSearch {
         private int[] par;
         private boolean[] inTree;
         private double[] grad;
+        private int memoBits;
         private long[] memoKey;
         private double[] memoCost;
 
@@ -580,8 +656,9 @@ public final class LeastWarpSearch {
             inTree = new boolean[n + 1];
             grad = new double[n + 1];
             if (n <= 57) {
-                memoKey = new long[1 << MEMO_BITS];
-                memoCost = new double[1 << MEMO_BITS];
+                memoBits = MEMO_MIN_BITS;
+                memoKey = new long[1 << memoBits];
+                memoCost = new double[1 << memoBits];
             }
             dfs(0, n, 0L, 0.0);
         }
@@ -654,34 +731,53 @@ public final class LeastWarpSearch {
             }
         }
 
-        /** The cheapest way seen to each (rooms done, last room): reaching one again no cheaper was already searched. Bounded; a full slot is overwritten. */
+        /**
+         * The cheapest way seen to each (rooms done, last room): reaching one again no cheaper was already searched. The table grows
+         * while an entry finds no place; at its largest a full slot is overwritten.
+         */
         private boolean memoPrunes(long mask, int cur, double cost) {
             if (memoKey == null) {
                 return false;
             }
             long k = (mask << 6) | cur;
-            long h = k * 0x9E3779B97F4A7C15L;
-            int size = memoKey.length;
-            int base = (int) (h >>> (64 - MEMO_BITS));
-            int empty = -1;
-            for (int p = 0; p < 4; p++) {
-                int slot = (base + p) & (size - 1);
-                long mk = memoKey[slot];
-                if (mk == k) {
-                    if (memoCost[slot] <= cost + 1e-9) {
-                        return true;
+            int slot = memoSlot(k);
+            while (memoKey[slot] != k && memoKey[slot] != 0 && memoBits < MEMO_BITS) {
+                long[] keys = memoKey;
+                double[] costs = memoCost;
+                memoBits++;
+                memoKey = new long[1 << memoBits];
+                memoCost = new double[1 << memoBits];
+                for (int q = 0; q < keys.length; q++) {
+                    if (keys[q] != 0) {
+                        int to = memoSlot(keys[q]);
+                        memoKey[to] = keys[q];
+                        memoCost[to] = costs[q];
                     }
-                    memoCost[slot] = cost;
-                    return false;
                 }
-                if (mk == 0 && empty < 0) {
-                    empty = slot;
-                }
+                slot = memoSlot(k);
             }
-            int slot = empty >= 0 ? empty : base;
+            if (memoKey[slot] == k && memoCost[slot] <= cost + 1e-9) {
+                return true;
+            }
             memoKey[slot] = k;
             memoCost[slot] = cost;
             return false;
+        }
+
+        /** Where {@code k} is in the memo table, else a free slot for it, else the first of its four, held by another. */
+        private int memoSlot(long k) {
+            int base = (int) (k * 0x9E3779B97F4A7C15L >>> (64 - memoBits));
+            int free = -1;
+            for (int p = 0; p < 4; p++) {
+                int slot = (base + p) & (memoKey.length - 1);
+                if (memoKey[slot] == k) {
+                    return slot;
+                }
+                if (memoKey[slot] == 0 && free < 0) {
+                    free = slot;
+                }
+            }
+            return free >= 0 ? free : base;
         }
 
         /**
@@ -717,8 +813,8 @@ public final class LeastWarpSearch {
                 for (int r = 1; r < m; r++) {
                     int i = verts[r];
                     if (i != j) {
-                        ci = Math.min(ci, b[i][j]);
-                        co = Math.min(co, b[j][i]);
+                        ci = Math.min(ci, trip[i][j]);
+                        co = Math.min(co, trip[j][i]);
                     }
                 }
                 in += ci;
@@ -779,30 +875,30 @@ public final class LeastWarpSearch {
             }
             key[0] = 0;
             double total = 0;
+            int next = 0;
             for (int added = 0; added < m; added++) {
-                int u = -1;
-                for (int q = 0; q < m; q++) {
-                    if (!inTree[q] && (u < 0 || key[q] < key[u])) {
-                        u = q;
-                    }
-                }
+                int u = next;
+                next = -1;
                 inTree[u] = true;
                 total += key[u];
                 if (par[u] >= 0) {
                     deg[u]++;
                     deg[par[u]]++;
                 }
-                int vu = verts[u];
-                for (int q = 0; q < m; q++) {
+                double[] edges = u == 0 ? trip[cur] : s[verts[u]];
+                double piU = pi[verts[u]];
+                for (int q = 1; q < m; q++) {
                     if (inTree[q]) {
                         continue;
                     }
                     int vq = verts[q];
-                    double w = u == 0 ? c(cur, vq) : s[vu][vq];
-                    w += pi[vu] + pi[vq];
+                    double w = edges[vq] + (piU + pi[vq]);
                     if (w < key[q]) {
                         key[q] = w;
                         par[q] = u;
+                    }
+                    if (next < 0 || key[q] < key[next]) {
+                        next = q;
                     }
                 }
             }

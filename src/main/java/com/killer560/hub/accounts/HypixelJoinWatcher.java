@@ -3,6 +3,7 @@ package com.killer560.hub.accounts;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.accounts.core.HypixelBanStatus;
 import com.killer560.hub.accounts.core.SharedBanStatusStore;
+import com.killer560.hub.shared.SharedWriter;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -35,7 +36,8 @@ public final class HypixelJoinWatcher {
         PendingConnection.clear();
         User user = minecraft.getUser();
         if (user != null) {
-            SharedBanStatusStore.recordStatus(user.getProfileId().toString(), HypixelBanStatus.notBanned());
+            String id = user.getProfileId().toString();
+            SharedWriter.submit(() -> SharedBanStatusStore.recordStatus(id, HypixelBanStatus.notBanned()));
         }
     }
 }

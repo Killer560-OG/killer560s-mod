@@ -9,6 +9,7 @@ import com.killer560.hub.dungeon.SimHost;
 import com.killer560.hub.gui.tab.AutoClearTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
+import com.killer560.hub.util.AfterStartup;
 
 /**
  * Dungeons Autopilot (cheat): Auto Clear, Auto Secret and the Autopilot that runs them, one card. Registered at its old
@@ -48,6 +49,8 @@ public final class AutoClearModule implements ModModule {
         SimHost.keyPickupRange = () -> AutoSecretConfig.getInstance().keyPickupRange();
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoClearTab::new);
+            // Its first start loaded these in its first ticks: four frames of 52 to 80 ms.
+            java.util.List.of("autoclear", "autosecret", "livemap.autoclear").forEach(AfterStartup::loadPackage);
         }
         AutoClearFeature.register();
         // Every Spirit Sceptre bat's life (log only, both builds).

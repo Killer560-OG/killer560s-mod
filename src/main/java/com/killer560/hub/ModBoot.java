@@ -118,6 +118,9 @@ public final class ModBoot implements ClientModInitializer {
         if (Modules.installed("lib-rooms")) {
             part("room library", () -> com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync));
         }
+        // The menu's classes, its cards and its first draw, at the title screen instead of in the frames that first open it.
+        part("menu classes", () -> com.killer560.hub.util.AfterStartup.loadPackage("gui"));
+        part("menu warm up", () -> com.killer560.hub.util.AfterStartup.run(ModScreen::warmUp));
         // The Dungeon Sim module (roomsim + bosssim), entered from the title screen's "Dungeon Sim" row, at its old place
         // in the boot so its event handlers keep their order against every feature registered after it.
         Modules.loadHere("sim");

@@ -147,7 +147,8 @@ public final class RoomPredictor {
     private static final Map<String, Candidate> ALL = new HashMap<>();
     @SuppressWarnings("unchecked")
     private static final List<Candidate>[] BY_TILE = new List[TILES * TILES];
-    private static final Map<String, int[]> NORM_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** By capture, like {@link #VOLATILE_PALETTE}: a library reload replaces a room with one whose palette differs. */
+    private static final Map<RoomLibrary.Room, int[]> NORM_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<Integer, Prediction> PREDICTIONS = new HashMap<>();
     /** Bumped whenever {@link #PREDICTIONS} is replaced or cleared (the Dungeon Map's draw cache keys on it). */
     private static int predictionsVersion = 0;
@@ -188,6 +189,11 @@ public final class RoomPredictor {
         if (!PredictiveRoomsConfig.getInstance().isEnabled() || client.player == null || client.level == null) {
             logGate(!PredictiveRoomsConfig.getInstance().isEnabled() ? "off" : "no player or level");
             return;
+        }
+        if (!namesRead && RoomLibrary.isReady()) {
+            // The part of infos() that needs no room database, ahead of the first dungeon: it took that tick 12 to 18 ms.
+            namesRead = true;
+            warm();
         }
         boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         if (!(sim || com.killer560.hub.secrets.DungeonState.isInDungeon()) || DungeonModel.isInBoss()) {
@@ -803,6 +809,7 @@ public final class RoomPredictor {
     /** The usable rooms' {@link RoomInfo}, kept only once the room database is in (an L is told from a 2x2 through it). */
     private static volatile List<RoomInfo> infoCache;
     private static final java.util.concurrent.atomic.AtomicBoolean WARMING = new java.util.concurrent.atomic.AtomicBoolean();
+    private static boolean namesRead;
 
     private static List<RoomInfo> infos() {
         List<RoomInfo> cached = infoCache;
@@ -830,7 +837,7 @@ public final class RoomPredictor {
                 volatilePalette(room); // the capture's turn and its moving parts' blocks, off the tick that first needs them
             }
             out.add(new RoomInfo(room, tilesX, tilesZ, entry == null, isL, missing,
-                    NORM_CACHE.computeIfAbsent(room.name, n -> normalise(room))));
+                    NORM_CACHE.computeIfAbsent(room, RoomPredictor::normalise)));
         }
         if (RoomDatabase.isReady()) {
             infoCache = out;
@@ -838,7 +845,7 @@ public final class RoomPredictor {
         return out;
     }
 
-    /** Fills {@link #infoCache} on a background thread, once the library and the room database are in. */
+    /** Fills {@link #NORM_CACHE} on a background thread, and {@link #infoCache} too once the room database is in. */
     private static void warm() {
         if (infoCache == null && WARMING.compareAndSet(false, true)) {
             Thread t = new Thread(() -> {
@@ -1019,7 +1026,7 @@ public final class RoomPredictor {
             return null;
         }
         return VOLATILE_PALETTE.computeIfAbsent(room, r -> {
-            int[] norm = NORM_CACHE.computeIfAbsent(r.name, n -> normalise(r));
+            int[] norm = NORM_CACHE.computeIfAbsent(r, RoomPredictor::normalise);
             java.util.BitSet out = new java.util.BitSet();
             for (int[] b : boxes) {
                 for (int y = b[1]; y <= b[4]; y++) {

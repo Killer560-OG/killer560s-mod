@@ -242,7 +242,7 @@ public final class AutopilotPlanner {
 
     /**
      * Fastest to 300. Solo: every clear, puzzle and unexplored room plus the cheapest secrets covering what S+ needs, one visit per room, least travel first.
-     * Party: the secret rooms covering the need first, then the rest. Exact up to {@link #EXACT_SITES} rooms, else the best order found within {@code budgetNanos}.
+     * Party: the secret rooms covering the need first, then the rest. Exact up to 12 rooms, else the best order found within {@code budgetNanos}.
      */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos) {
@@ -1427,22 +1427,9 @@ public final class AutopilotPlanner {
         return cost;
     }
 
-    /** Rooms the least-travel order is exact for (Held-Karp, about a millisecond at 12). */
-    static final int EXACT_SITES = 12;
-
-    /** The order through every site with the least travel, open-ended (exact up to {@link #EXACT_SITES}). */
+    /** The order through every site with the least travel, open-ended (exact up to 12). */
     static int[] leastTravel(double[] fromHere, double[][] between, long budgetNanos) {
-        int n = fromHere.length;
-        if (n <= 1) {
-            return n == 0 ? new int[0] : new int[]{0};
-        }
-        if (n <= EXACT_SITES) {
-            return TourPlanner.heldKarp(fromHere, between).order();
-        }
-        // Counted, never timed: a busy PC must not change the order (tourtie-1202). The search asks every 16 moves and
-        // every 1024 nodes; the moves always finish, the nodes get the budget at about 1.5 ms per 1024.
-        long[] asked = {-2L * n - Math.max(0, budgetNanos) / 1_500_000L};
-        return LeastWarpSearch.branchAndBound(fromHere, between, () -> ++asked[0] > 0).order();
+        return LeastWarpSearch.counted(fromHere, between, Math.max(0, budgetNanos) / 1_500_000L);
     }
 
     /** What taking {@code c} adds: its route, and when its room is not visited anyway, the trip there and back. */

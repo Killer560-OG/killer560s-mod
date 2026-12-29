@@ -3,6 +3,7 @@ package com.killer560.hub.accounts.mixin;
 import com.killer560.hub.accounts.PendingConnection;
 import com.killer560.hub.accounts.core.HypixelBanStatus;
 import com.killer560.hub.accounts.core.SharedBanStatusStore;
+import com.killer560.hub.shared.SharedWriter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
@@ -58,7 +59,8 @@ public class DisconnectedScreenMixin {
         if (status.status() == HypixelBanStatus.Status.BANNED) {
             User user = Minecraft.getInstance().getUser();
             if (user != null) {
-                SharedBanStatusStore.recordStatus(user.getProfileId().toString(), status);
+                String id = user.getProfileId().toString();
+                SharedWriter.submit(() -> SharedBanStatusStore.recordStatus(id, status));
             }
         }
     }

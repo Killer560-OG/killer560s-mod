@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -174,7 +175,7 @@ public final class BanReportFeature {
             onDisconnectText(reason == null ? null : reason.getString());
         } catch (RuntimeException e) {
             // A disconnect screen must always open.
-            LOGGER.error("[BanReport] could not build a ban report", e);
+            LOGGER.error("[BanReport] could not read a disconnect screen", e);
         }
     }
 
@@ -216,15 +217,23 @@ public final class BanReportFeature {
             decide("rate limited: three reports a day");
             return;
         }
-        JsonObject payload = buildPayload(ban, key, user.getName(), uuid, joinedSinceConnect ? "play" : "login");
-        String body = payload.toString();
-        synchronized (ATTEMPTS) {
-            ATTEMPTS.add(body);
-        }
         decide("sending");
         cfg.noteSent(now);
         cfg.save();
-        send(key, body);
+        String kind = joinedSinceConnect ? "play" : "login";
+        // Off the client thread: it reads every setting file and scrubs the whole session log, a third of a second for a long session.
+        IO.execute(() -> {
+            try {
+                String body = buildPayload(ban, key, user.getName(), uuid, kind).toString();
+                synchronized (ATTEMPTS) {
+                    ATTEMPTS.add(body);
+                }
+                send(key, body);
+            } catch (RuntimeException e) {
+                IN_FLIGHT.remove(key);
+                LOGGER.error("[BanReport] could not build a ban report", e);
+            }
+        });
     }
 
     private static void decide(String what) {
@@ -511,8 +520,9 @@ public final class BanReportFeature {
         LOGGER.info("[BanReport] relay answered {}", lastResult);
     }
 
-    /** Test hook: every report body built (before the network), oldest first. */
+    /** Test hook: every report body built (before the network), oldest first. Waits for one still being built. */
     public static List<String> attemptsForTest() {
+        CompletableFuture.runAsync(() -> { }, IO).join();
         synchronized (ATTEMPTS) {
             return List.copyOf(ATTEMPTS);
         }

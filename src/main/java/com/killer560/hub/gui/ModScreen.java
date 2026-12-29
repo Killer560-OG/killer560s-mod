@@ -23,6 +23,7 @@ import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.util.AfterStartup;
 
 /**
  * The mod menu ("Option A"): a header bar (name, version, variant, search box, Discord / GitHub / features buttons), a category sidebar with
@@ -294,7 +296,8 @@ public class ModScreen extends Screen {
         openKeyWasDown = down;
     }
 
-    private static void ensureTabs() {
+    /** Builds the menu's cards if they are not there yet. */
+    public static void ensureTabs() {
         if (tabs == null) {
             FeatureCards.clear();
             tabs = MenuCategories.build();
@@ -303,6 +306,34 @@ public class ModScreen extends Screen {
             }
             MenuCategories.relink(tabs);
             CardReset.scan(tabs);
+        }
+    }
+
+    /** How many cards {@link #warmUp} has read. */
+    private static int warmed;
+
+    /**
+     * Makes the cards, reads each one (a few ms a tick) and draws the menu once into nothing. All of that loads and
+     * links code the first time: 20 to 40 ms in the frame that opened the menu, up to 130 ms in the first look at a page.
+     */
+    public static void warmUp() {
+        ensureTabs();
+        long until = System.nanoTime() + 4_000_000L;
+        List<BaseTab> leaves = allLeaves();
+        while (warmed < leaves.size()) {
+            if (System.nanoTime() > until) {
+                AfterStartup.run(ModScreen::warmUp);
+                return;
+            }
+            FeatureCards.description(leaves.get(warmed++));
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (!(McCompat.screen(client) instanceof ModScreen)) {
+            ModScreen menu = new ModScreen(null);
+            menu.width = client.getWindow().getGuiScaledWidth();
+            menu.height = client.getWindow().getGuiScaledHeight();
+            menu.init();
+            menu.extractRenderState(new GuiGraphicsExtractor(client, new GuiRenderState(), -1, -1), -1, -1, 0f);
         }
     }
 

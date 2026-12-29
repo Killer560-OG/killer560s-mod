@@ -52,6 +52,7 @@
   "strict": true,
   "assets": [
     "assets/killer560smod/skyblock/item_looks.json",
+    "assets/killer560smod/skyblock/legacy_items.properties",
     "assets/killer560smod/items/packdisabler/**",
     "assets/killer560smod/models/item/**",
     "assets/killer560smod/textures/item/packdisabler/**",

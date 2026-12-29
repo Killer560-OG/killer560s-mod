@@ -12,6 +12,7 @@ public final class RealTimeModule implements ModModule {
     public void register(ModuleContext ctx) {
         HudElementRegistry.register(RealTimeFeature.RealTimeHudElement.INSTANCE);
         ctx.config(RealTimeConfig::load);
+        com.killer560.hub.util.AfterStartup.background(RealTimeFeature::warmUp);
         ctx.card("HUD", RealTimeTab::new);
         ctx.blurb("RealTimeTab", "A HUD clock of real time.");
         ctx.tooltip("search zones", "Type part of a zone or city name to jump to the best match.");

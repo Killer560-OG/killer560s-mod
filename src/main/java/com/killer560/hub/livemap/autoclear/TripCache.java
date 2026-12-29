@@ -530,6 +530,9 @@ public final class TripCache {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("TripCache.tick", TripCache::tick));
+        // Its first tick in a dungeon took 14 to 22 ms.
+        com.killer560.hub.util.AfterStartup.load(() -> List.of(EtherwarpPathfinder.class, WarpGraph.class, EtherSearch.class,
+                ExactWarpSearch.class, LevelEtherGrid.class, TeleportUtils.class, AutoClearUtils.class));
     }
 
     private static boolean enabledNow() {

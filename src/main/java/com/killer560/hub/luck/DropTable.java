@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ModLog;
+import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
 import java.io.InputStream;
@@ -63,6 +64,7 @@ public final class DropTable {
     private static final Pattern AFFIX = Pattern.compile("^(?:Runic|Flaming|Stormy|Fortified|Healthy|Speedy|Healing|Golden) ");
 
     private static volatile DropTable instance;
+    private static boolean reading;
 
     private final Map<String, Activity> activities;
     private final List<Drop> drops;
@@ -114,6 +116,15 @@ public final class DropTable {
             }
         }
         return t;
+    }
+
+    /** For the tick: the table, or null while a background thread reads it (440 KB, 25 to 35 ms for the frame that did it). */
+    static DropTable ready() {
+        if (instance == null && !reading) {
+            reading = true;
+            Util.backgroundExecutor().execute(DropTable::get);
+        }
+        return instance;
     }
 
     private static DropTable load() {

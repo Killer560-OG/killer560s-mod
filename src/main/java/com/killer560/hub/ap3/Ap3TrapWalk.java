@@ -1234,10 +1234,9 @@ public final class Ap3TrapWalk {
     /**
      * Plans a trap walk ahead, off the client thread: the full first search from the pair's first node {@code from}
      * (feet, real coordinates), standing still on it, to {@code to}, so the run that reaches the node replays it at
-     * once instead of standing there while it searches. The world is read here, on the client
-     * thread; {@code done} gets the walk on the client thread, only when the search completed. Low priority, one at a
-     * time ({@link #prePlanning}); bounded by the first plan's budget. @return false when nothing was started (no
-     * world, or no ground to stand on at either node).
+     * once instead of standing there while it searches. {@code done} gets the walk on the client thread, only when the
+     * search completed. Low priority, one at a time ({@link #prePlanning}); bounded by the first plan's budget.
+     * @return false when nothing was started (no world, or one is running).
      */
     public static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what,
                                   Consumer<SavedWalk> done) {
@@ -1246,7 +1245,8 @@ public final class Ap3TrapWalk {
 
     private static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Ap3RoutePlanner.Gate g, String what,
                                    Consumer<SavedWalk> done) {
-        if (prePlanning || client.level == null || player == null) {
+        net.minecraft.client.multiplayer.ClientLevel level = client.level;
+        if (prePlanning || level == null || player == null) {
             return false;
         }
         Ap3RouteMath.RouteState start = new Ap3RouteMath.RouteState();
@@ -1255,22 +1255,22 @@ public final class Ap3TrapWalk {
         start.z = from.z;
         start.vy = -0.0784; // at rest on the ground, as a walk saved standing still records it
         start.yaw = player.getYRot();
-        Ap3RouteRunner.Snap snap = Ap3RouteRunner.Snap.of(client.level, player, List.of(g), start);
-        double floor = snap.floorAt(from.x, from.z);
-        double dest = snap.floorAt(g.x, g.z);
-        if (Double.isNaN(floor) || Math.abs(floor - from.y) > 1.0 || Double.isNaN(dest) || Math.abs(dest - g.y) > 1.0) {
-            LOGGER.info("[TrapWalk] {}: no pre-plan - no ground to stand on at a node", what);
-            return false;
-        }
-        start.y = floor;
         Ap3DiscretePlanner.Model model = Ap3Executor.trapModel(player);
-        Ap3RoutePlanner.Options options = options(model, start, g, true);
         List<Ap3RoutePlanner.Gate> gates = List.of(g);
         prePlanning = true;
         long t0 = System.currentTimeMillis();
         Thread t = new Thread(() -> {
             try {
-                Ap3RoutePlanner.Plan p = fullPlan(start, gates, snap, model, options);
+                // Read here: the whole region is 50 ms and more, a dropped tick on the client thread.
+                Ap3RouteRunner.Snap snap = Ap3RouteRunner.Snap.of(level, player, gates, start);
+                double floor = snap.floorAt(from.x, from.z);
+                double dest = snap.floorAt(g.x, g.z);
+                if (Double.isNaN(floor) || Math.abs(floor - from.y) > 1.0 || Double.isNaN(dest) || Math.abs(dest - g.y) > 1.0) {
+                    LOGGER.info("[TrapWalk] {}: no pre-plan - no ground to stand on at a node", what);
+                    return;
+                }
+                start.y = floor;
+                Ap3RoutePlanner.Plan p = fullPlan(start, gates, snap, model, options(model, start, g, true));
                 LOGGER.info("[TrapWalk] {}: planned ahead {} ticks{} in {} ms", what, p.ticks,
                         p.complete ? "" : " INCOMPLETE - " + p.note, System.currentTimeMillis() - t0);
                 if (p.complete && p.steps.length > 0) {

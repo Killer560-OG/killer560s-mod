@@ -188,11 +188,11 @@ public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen
 
         CompletableFuture.supplyAsync(() -> {
             try {
-                return AUTH_FLOW.loginWithSessionToken(token);
+                return AccountApplier.ready(AUTH_FLOW.loginWithSessionToken(token));
             } catch (AuthException e) {
                 throw new RuntimeException(e);
             }
-        }, AUTH_EXECUTOR).whenCompleteAsync((result, throwable) -> {
+        }, AUTH_EXECUTOR).whenCompleteAsync((ready, throwable) -> {
             this.busy = false;
             if (throwable != null) {
                 Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
@@ -200,9 +200,9 @@ public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen
                 rebuild();
                 return;
             }
-            SessionLoginStore.getInstance().setLastKnownName(result.name());
+            SessionLoginStore.getInstance().setLastKnownName(ready.account().name());
             SessionLoginStore.getInstance().save();
-            AccountApplier.apply(result);
+            AccountApplier.apply(ready);
             McCompat.setScreen(Minecraft.getInstance(), this.successTarget);
         }, this.screenExecutor);
     }

@@ -1,5 +1,6 @@
 package com.killer560.hub.proxy.config;
 
+import com.killer560.hub.util.DiskPoll;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -34,7 +35,7 @@ public final class ProxyConfig {
         if (override != null && !override.isBlank()) return java.nio.file.Paths.get(override);
         return com.killer560.hub.accounts.core.LauncherAccounts.sharedDir().resolve("universal-proxy.json");
     }
-    private static ProxyConfig universal;
+    private static volatile ProxyConfig universal;
     private static long universalMtime = Long.MIN_VALUE;
 
     /** Where this config is saved - the per-instance file or the shared universal one. Not serialized. */
@@ -90,6 +91,15 @@ public final class ProxyConfig {
     public static boolean isUniversalActive() {
         ProxyConfig u = universal();
         return u.isEnabled() && u.hasValidAddress();
+    }
+
+    private static final DiskPoll<ProxyConfig> UNIVERSAL_POLL = new DiskPoll<>(1000L, last -> universal());
+
+    /** {@link #isUniversalActive} from memory, for a check every tick; another instance's switch shows within a second. */
+    public static boolean isUniversalActiveInMemory() {
+        UNIVERSAL_POLL.get();
+        ProxyConfig u = universal;
+        return u != null && u.isEnabled() && u.hasValidAddress();
     }
 
     // Universal toggle: the universal file is always a published copy of an instance proxy.

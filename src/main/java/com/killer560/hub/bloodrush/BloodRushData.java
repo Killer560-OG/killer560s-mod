@@ -57,7 +57,7 @@ public final class BloodRushData {
     private BloodRushData() {
     }
 
-    private static synchronized Data data() {
+    static synchronized Data data() {
         if (data == null) {
             data = load();
         }

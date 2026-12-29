@@ -540,11 +540,11 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     }
 
     /** Keeps the Universal label and each row's proxy line current: expires the "Set Universal Proxy first" hint and
-     *  picks up another instance toggling the shared file (ProxyConfig.universal() re-reads it when its mtime changes). */
+     *  picks up another instance toggling the shared file. */
     @Override
     public void tick() {
         super.tick();
-        this.universalActive = ProxyConfig.isUniversalActive();
+        this.universalActive = ProxyConfig.isUniversalActiveInMemory();
         refreshUniversalLabel();
         refreshProxyStatus();
         if (this.bannedStart >= 0 && ++this.banTickN >= 20) {
@@ -992,11 +992,11 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
         CompletableFuture.supplyAsync(() -> {
             try {
-                return AUTH_FLOW.refresh(account);
+                return AccountApplier.ready(AUTH_FLOW.refresh(account));
             } catch (AuthException e) {
                 throw new RuntimeException(e);
             }
-        }, AUTH_EXECUTOR).whenCompleteAsync((result, throwable) -> {
+        }, AUTH_EXECUTOR).whenCompleteAsync((ready, throwable) -> {
             this.busy = false;
             if (throwable != null) {
                 Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
@@ -1004,7 +1004,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                 rebuild();
                 return;
             }
-            AccountApplier.apply(result);
+            AccountApplier.apply(ready);
             // Applies (or clears) the active proxy to match this account's own saved assignment every time, right
             // after the swap completes.
             ProxyConfig.getInstance().applyAccountProfile(AccountProxyStore.get(account.uuid()));

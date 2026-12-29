@@ -13,5 +13,7 @@ public final class BloodRushModule implements ModModule {
         ctx.card("Dungeons", BloodRushHelperTab::new);
         ctx.config(BloodRushConfig::load);
         BloodRushHelperFeature.register();
+        com.killer560.hub.util.AfterStartup.loadPackage("bloodrush");
+        com.killer560.hub.util.AfterStartup.background(BloodRushData::data); // 7 to 12 ms of the tick that first needed a box
     }
 }

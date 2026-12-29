@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap;
 
+import com.killer560.hub.util.DiskPoll;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -225,9 +226,13 @@ public final class MapMarks {
     }
 
     private static final String[] FILES = {"green.png", "cleared.png", null, "failed.png", "unopened.png"};
-    private static final Sprite[] USER = new Sprite[FILES.length];
-    private static final long[] USER_STAMP = new long[FILES.length];
-    private static long nextCheckMs = 0L;
+
+    /** His sprites by state, with the stamp of the file each came from (0 = no file). */
+    private record UserSprites(Sprite[] sprites, long[] stamps) {
+    }
+
+    private static final DiskPoll<UserSprites> USER = new DiskPoll<>(2000L, MapMarks::readUserSprites);
+    private static UserSprites shown;
 
     /** His sprite for a state (by {@code DungeonMapScanner.STATE_*}), or null when he has not made one. */
     static Sprite userSprite(int state) {
@@ -235,56 +240,51 @@ public final class MapMarks {
             return null;
         }
         pollUserSprites();
-        return USER[state];
+        return shown == null ? null : shown.sprites()[state];
     }
 
     /** Bumped whenever one of his sprites is read, changed or goes (the Dungeon Map's draw cache keys on it). */
     private static int userVersion = 0;
 
-    /** Re-reads his sprite files at most every 2 s, as {@link #userSprite} always has. @return {@link #userVersion} */
+    /** Has his sprite files looked at every 2 s, off the render thread. @return {@link #userVersion} */
     static int pollUserSprites() {
-        long now = System.currentTimeMillis();
-        if (now >= nextCheckMs) {
-            nextCheckMs = now + 2000;
-            for (int i = 0; i < FILES.length; i++) {
-                if (FILES[i] != null) {
-                    Sprite before = USER[i];
-                    refresh(i);
-                    if (USER[i] != before) {
-                        userVersion++;
-                    }
-                }
-            }
+        UserSprites now = USER.get();
+        if (now != shown) {
+            shown = now;
+            userVersion++;
         }
         return userVersion;
     }
 
-    /** Forgets the loaded sprites so the next draw reads the folder again (a profile load, a test). */
-    public static void reloadUserSprites() {
-        userVersion++;
-        java.util.Arrays.fill(USER, null);
-        java.util.Arrays.fill(USER_STAMP, 0L);
-        nextCheckMs = 0L;
+    /** Has the next draw read the folder again from scratch (a profile load, a test). */
+    public static void reloadUserSprites() { USER.reset(); }
+
+    private static UserSprites readUserSprites(UserSprites last) {
+        Path folder = spriteFolder();
+        Sprite[] sprites = new Sprite[FILES.length];
+        long[] stamps = new long[FILES.length];
+        for (int i = 0; i < FILES.length; i++) {
+            if (FILES[i] == null) continue;
+            Path file = folder.resolve(FILES[i]);
+            try {
+                stamps[i] = Files.isRegularFile(file) ? Files.getLastModifiedTime(file).toMillis() ^ Files.size(file) : 0L;
+            } catch (Exception gone) {
+                // Between the two calls: no sprite until the next look.
+            }
+            if (stamps[i] != 0L) {
+                sprites[i] = last != null && last.stamps()[i] == stamps[i] ? last.sprites()[i] : readSprite(file);
+            }
+        }
+        return last != null && java.util.Arrays.equals(stamps, last.stamps()) ? last : new UserSprites(sprites, stamps);
     }
 
-    private static void refresh(int i) {
-        Path file = spriteFolder().resolve(FILES[i]);
+    /** The picture, or null when it cannot be used. */
+    private static Sprite readSprite(Path file) {
         try {
-            if (!Files.isRegularFile(file)) {
-                USER[i] = null;
-                USER_STAMP[i] = 0L;
-                return;
-            }
-            long stamp = Files.getLastModifiedTime(file).toMillis() ^ Files.size(file);
-            if (stamp == USER_STAMP[i] && USER[i] != null) {
-                return;
-            }
-            USER_STAMP[i] = stamp;
             java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(file.toFile());
             if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0 || img.getWidth() > 64 || img.getHeight() > 64) {
-                USER[i] = null;
                 LOGGER.warn("[LiveMap] checkmark sprite {} is not a PNG of at most 64x64; using the mod's", file);
-                return;
+                return null;
             }
             int[][] argb = new int[img.getHeight()][img.getWidth()];
             for (int y = 0; y < img.getHeight(); y++) {
@@ -293,10 +293,10 @@ public final class MapMarks {
                     argb[y][x] = (c >>> 24) < 16 ? 0 : c;
                 }
             }
-            USER[i] = new Sprite(argb);
+            return new Sprite(argb);
         } catch (Exception e) {
-            USER[i] = null;
             LOGGER.warn("[LiveMap] could not read checkmark sprite {}: {}", file, e.toString());
+            return null;
         }
     }
 

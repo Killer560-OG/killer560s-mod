@@ -8,6 +8,7 @@ import com.killer560.hub.gui.profit.ProfitScope;
 import com.killer560.hub.shared.RecordCatalog;
 import com.killer560.hub.shared.SharedFile;
 import com.killer560.hub.shared.SharedRecords;
+import com.killer560.hub.shared.SharedWriter;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,23 +17,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * How Lucky Are You's records, in the shared store ({@link RecordCatalog#LUCK}, one file per account). Per Skyblock
  * profile: attempts per activity, expected drops (plain and at the attempt's Magic Find), and drops got. Dungeon chests
  * are worked out from the Croesus claim log ({@link CroesusProfitLog#allClaims}), not stored here.
  *
- * <p>All public methods are synchronized; writes go to the shared store on one background thread.
+ * <p>All public methods are synchronized; writes go to the shared store on {@link SharedWriter}.
  */
 public final class LuckStore {
-
-    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "killer560smod-luck-writer");
-        t.setDaemon(true);
-        return t;
-    });
 
     /** Attempts per activity, and per drop key the expected drops (plain and with bonuses) and the drops got. */
     static class Counters {
@@ -84,6 +77,10 @@ public final class LuckStore {
     private static final Map<String, Integer> SEEN_MF = new HashMap<>();
     private static boolean loaded;
     private static int revision;
+    /** The account's file, from {@link #load}: looking it up reads the disk, so a kill never does. */
+    private static SharedFile file;
+    /** A save waits for the writer; it takes everything counted until its turn. */
+    private static boolean savePending;
 
     private LuckStore() {
     }
@@ -91,10 +88,17 @@ public final class LuckStore {
     public static synchronized void load() {
         loaded = true;
         revision++;
+        if (savePending) { // an account switch: the last counts of the account before
+            savePending = false;
+            JsonObject before = toJson();
+            SharedFile its = file;
+            SharedWriter.submit(() -> SharedRecords.save(its, before));
+        }
         PROFILES.clear();
         LOG.clear();
         SEEN_MF.clear();
-        JsonObject root = SharedRecords.load(file());
+        file = SharedRecords.file(RecordCatalog.LUCK);
+        JsonObject root = SharedRecords.load(file);
         if (root.has("profiles") && root.get("profiles").isJsonObject()) {
             JsonObject ps = root.getAsJsonObject("profiles");
             for (String p : ps.keySet()) {
@@ -146,10 +150,6 @@ public final class LuckStore {
     static synchronized int seenMagicFind(String activity) {
         ensure();
         return SEEN_MF.getOrDefault(activity, 0);
-    }
-
-    private static SharedFile file() {
-        return SharedRecords.file(RecordCatalog.LUCK);
     }
 
     private static void ensure() {
@@ -522,15 +522,31 @@ public final class LuckStore {
         return new Summary(n, exp, got, LuckMath.overall(spreads), above, below);
     }
 
+    /** Kills come several a tick and a save reads, merges and writes the whole file: one waits at a time. */
     private static void saveAsync() {
-        JsonObject root = toJson();
-        SharedFile target = file();
-        WRITER.execute(() -> SharedRecords.save(target, root));
+        if (!savePending) {
+            savePending = true;
+            SharedWriter.submit(LuckStore::save);
+        }
+    }
+
+    private static void save() {
+        JsonObject root;
+        SharedFile target;
+        synchronized (LuckStore.class) {
+            if (!savePending) {
+                return;
+            }
+            savePending = false;
+            root = toJson();
+            target = file;
+        }
+        SharedRecords.save(target, root);
     }
 
     /** Waits for every queued write (testkit). */
-    public static void drain() throws Exception {
-        WRITER.submit(() -> { }).get(10, java.util.concurrent.TimeUnit.SECONDS);
+    public static void drain() {
+        SharedWriter.drain(10_000);
     }
 
     private static JsonObject toJson() {

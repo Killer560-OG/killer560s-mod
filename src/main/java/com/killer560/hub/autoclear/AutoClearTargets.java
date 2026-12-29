@@ -268,10 +268,7 @@ public final class AutoClearTargets {
                             + (later && first.contains(reach.get(j)) ? FIRST_PENALTY : 0);
                 }
             }
-            long until = System.nanoTime() + 3_000_000L;
-            int[] best = (n <= 12 ? com.killer560.hub.autosecret.LeastWarpSearch.solve(from, between, null)
-                    : com.killer560.hub.autosecret.LeastWarpSearch.branchAndBound(from, between,
-                    () -> System.nanoTime() > until)).order();
+            int[] best = com.killer560.hub.autosecret.LeastWarpSearch.counted(from, between, 2);
             out = new ArrayList<>(order.size());
             for (int i : best) {
                 out.add(reach.get(i));

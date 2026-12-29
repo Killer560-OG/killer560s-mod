@@ -64,7 +64,7 @@ public final class RouteStore {
     public static final double MAX_ABS_COORD = 512.0;
     public static final String PATH_NOTE = "recorded movement - edit the nodes above, not this";
 
-    private static RouteStore instance;
+    private static volatile RouteStore instance;
 
     private final Map<String, Route> routes = new LinkedHashMap<>();
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds
@@ -81,6 +81,12 @@ public final class RouteStore {
     }
 
     public static RouteStore getInstance() {
+        RouteStore store = instance;
+        return store != null ? store : first();
+    }
+
+    /** The first read: {@link AutoRoutesModule}'s, ahead on a background thread, or that of whoever asks before it is done. */
+    private static synchronized RouteStore first() {
         if (instance == null) {
             load();
         }
@@ -111,11 +117,13 @@ public final class RouteStore {
         AutoRoutesFeature.onRoutesReloaded();
     }
 
-    public static void load() {
+    public static synchronized void load() {
         SharedWriter.drain(3000); // a save queued just before (reload, profile apply) is on disk first
         RouteStore store = new RouteStore();
         Path file = routesFile();
         int migratedTotal = 0;
+        int nodes = 0;
+        List<String> noStart = new ArrayList<>();
         skippedEntries = false;
         if (Files.exists(file)) {
             try {
@@ -143,9 +151,10 @@ public final class RouteStore {
                             migratedTotal += migrateLegacyMarkers(route);
                             if (!route.isEmpty()) {
                                 store.routes.put(name, route);
-                                RouteNode start = route.startNode();
-                                LOGGER.info("[RouteStore] loaded \"{}\": {} node(s), start node {}", name,
-                                        route.nodes().size(), start == null ? "none" : "#" + (route.indexOf(start) + 1));
+                                nodes += route.nodes().size();
+                                if (route.startNode() == null) {
+                                    noStart.add(name);
+                                }
                             } else {
                                 LOGGER.info("[RouteStore] \"{}\" is empty - not loaded", name);
                             }
@@ -155,7 +164,8 @@ public final class RouteStore {
                         }
                     }
                 }
-                LOGGER.info("[AutoRoutes] Loaded {} route(s) from {}", store.routes.size(), FILE_NAME);
+                LOGGER.info("[AutoRoutes] Loaded {} route(s), {} node(s) from {}{}", store.routes.size(), nodes, FILE_NAME,
+                        noStart.isEmpty() ? "" : ", no start node in " + noStart);
                 if (skippedEntries || root.has("routes") && routesObj == null) {
                     ConfigJson.backupBroken(file);
                 }

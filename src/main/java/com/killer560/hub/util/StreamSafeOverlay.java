@@ -606,7 +606,7 @@ public final class StreamSafeOverlay {
     private static int winX, winY, winW, winH;
     private static boolean shown, fullPushNext;
     private static int dirtyX0, dirtyY0, dirtyX1, dirtyY1;   // what is drawn now, in client pixels
-    private static Memory info, msg;
+    private static Memory info;
     private static final float[] QX = new float[4], QY = new float[4];
     private static final float[] PX = new float[24], PY = new float[24];
 
@@ -626,7 +626,6 @@ public final class StreamSafeOverlay {
         long idleSince = System.nanoTime();
         try {
             while (true) {
-                pump();
                 Shapes s = null;
                 synchronized (LOCK) {
                     if (pendingFresh) {
@@ -670,15 +669,6 @@ public final class StreamSafeOverlay {
             } catch (Throwable ignored) {
                 // never throw out of the failure path
             }
-        }
-    }
-
-    private static void pump() {
-        if (hwnd == 0L) return;
-        if (msg == null) msg = new Memory(64);
-        Win32.User32 u = Win32.user32();
-        while (u.PeekMessageW(msg, 0L, 0, 0, 1)) {
-            u.DispatchMessageW(msg);
         }
     }
 
@@ -744,25 +734,33 @@ public final class StreamSafeOverlay {
         fullPushNext = false;
         pushes++;
         if (!shown) {
-            u.ShowWindow(hwnd, Win32.SW_SHOWNOACTIVATE);
+            u.ShowWindowAsync(hwnd, Win32.SW_SHOWNOACTIVATE);
             shown = true;
         }
     }
 
-    private static void ensureWindow(Win32.User32 u, long game, int[] client) {
-        if (hwnd == 0L) {
-            hwnd = u.CreateWindowExW(EX_STYLE, new com.sun.jna.WString("STATIC"), new com.sun.jna.WString(""), WS_POPUP,
-                    client[0], client[1], client[2], client[3], game, 0L, 0L, 0L);
-            if (hwnd == 0L) throw new IllegalStateException("CreateWindowExW returned 0");
-            int[] aff = new int[1];
-            if (!u.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) || !u.GetWindowDisplayAffinity(hwnd, aff)
-                    || aff[0] != WDA_EXCLUDEFROMCAPTURE) {
-                // Before Windows 10 2004 this "behaves as WDA_MONITOR" (a black box in captures): refuse it.
-                throw new IllegalStateException("WDA_EXCLUDEFROMCAPTURE not honored (needs Windows 10 2004 or newer)");
-            }
-            affinity = aff[0];
-            LOGGER.info("[StreamSafe] overlay window created, excluded from capture");
+    /**
+     * Render thread, once per game: the window must belong to the thread of the game's window. Windows sends an owned window
+     * four messages whenever its owner is restacked (every click back into the game) and the owner's thread waits for each.
+     */
+    private static long createWindow(Win32.User32 u, long game, int[] client) {
+        long w = u.CreateWindowExW(EX_STYLE, new com.sun.jna.WString("STATIC"), new com.sun.jna.WString(""), WS_POPUP,
+                client[0], client[1], client[2], client[3], game, 0L, 0L, 0L);
+        if (w == 0L) throw new IllegalStateException("CreateWindowExW returned 0");
+        int[] aff = new int[1];
+        if (!u.SetWindowDisplayAffinity(w, WDA_EXCLUDEFROMCAPTURE) || !u.GetWindowDisplayAffinity(w, aff)
+                || aff[0] != WDA_EXCLUDEFROMCAPTURE) {
+            u.DestroyWindow(w);
+            // Before Windows 10 2004 this "behaves as WDA_MONITOR" (a black box in captures): refuse it.
+            throw new IllegalStateException("WDA_EXCLUDEFROMCAPTURE not honored (needs Windows 10 2004 or newer)");
         }
+        affinity = aff[0];
+        LOGGER.info("[StreamSafe] overlay window created, excluded from capture");
+        return w;
+    }
+
+    private static void ensureWindow(Win32.User32 u, long game, int[] client) {
+        if (hwnd == 0L) hwnd = Minecraft.getInstance().submit(() -> createWindow(u, game, client)).join();
         if (dib == 0L || winW != client[2] || winH != client[3] || winX != client[0] || winY != client[1]) {
             Win32.Gdi32 gdi = Win32.gdi32();
             if (dib == 0L || winW != client[2] || winH != client[3]) {
@@ -964,21 +962,20 @@ public final class StreamSafeOverlay {
         return (ax - ox) * (by - oy) - (ay - oy) * (bx - ox);
     }
 
+    /** Async: the window is the render thread's, which may be waiting for a lock this thread holds. */
     private static void hide() {
-        if (shown && hwnd != 0L) Win32.user32().ShowWindow(hwnd, Win32.SW_HIDE);
+        if (shown && hwnd != 0L) Win32.user32().ShowWindowAsync(hwnd, Win32.SW_HIDE);
         shown = false;
     }
 
+    /** Drops the picture; the hidden window stays for the next time. */
     private static void free() {
         hide();
-        Win32.User32 u = Win32.user32();
         Win32.Gdi32 gdi = Win32.gdi32();
-        if (hwnd != 0L && u != null) u.DestroyWindow(hwnd);
         if (gdi != null) {
             if (dib != 0L) gdi.DeleteObject(dib);
             if (memDc != 0L) gdi.DeleteDC(memDc);
         }
-        hwnd = 0L;
         dib = 0L;
         memDc = 0L;
         px = null;
