@@ -6783,7 +6783,7 @@ public final class RouteExecutor {
             // right click sends (javap, 26.1.2 and 26.2: keyUse.isDown && rightClickDelay == 0 && !isUsingItem).
             // Under one of the mod's own screens (the Interactive Map, the settings menu) handleKeybinds does not run;
             // HeldUsePickMixin takes that step instead.
-            holdUse(client, player, node);
+            holdUse(client, player, node, weapon.itemId());
             cryptActed(node, weapon, goal, bat);
             return;
         }
@@ -6892,7 +6892,7 @@ public final class RouteExecutor {
                         AwaitEvents.weaponUses() - batUseBase, seek);
             }
             if (!quick || stepTicks >= BAT_USE_GAP) {
-                holdUse(client, player, node);
+                holdUse(client, player, node, weapon.itemId());
             }
         }
     }
@@ -7180,6 +7180,9 @@ public final class RouteExecutor {
      * most every {@link #BAT_USE_GAP} ticks. True when one went this tick.
      */
     private static boolean sceptreUseAt(Minecraft client, LocalPlayer player, Vec3 at) {
+        if (!ItemIdentity.matches(player.getMainHandItem(), AutoRoutesConfig.CryptWeapon.SPIRIT_SCEPTRE.itemId())) {
+            return false; // he picked another slot
+        }
         boolean legit = AutoRoutesConfig.getInstance().isLegitMode();
         TeleportUtils.Rotation r = TeleportUtils.getDirection(player.getEyePosition(), at);
         float dYaw = Mth.wrapDegrees(r.yaw() - player.getYRot());
@@ -7261,9 +7264,14 @@ public final class RouteExecutor {
      * One tick of a crypt node's held right click: the use key down (re-asserted every tick, as a mouse release event
      * or a focus change could have lifted it) and, in obvious mode, the body kept straight down. Each tick held counts
      * as a use of ours for the kill attribution ({@link AwaitEvents#onLocalWeaponUse}): in the sim a Hyperion's held use
-     * goes out as a use-on-block (the floor), which the useItem hook never sees.
+     * goes out as a use-on-block (the floor), which the useItem hook never sees. While he has picked another slot the key
+     * is up: his own item is never used.
      */
-    private static void holdUse(Minecraft client, LocalPlayer player, RouteNode node) {
+    private static void holdUse(Minecraft client, LocalPlayer player, RouteNode node, String weapon) {
+        if (!ItemIdentity.matches(player.getMainHandItem(), weapon)) {
+            releaseUse(client);
+            return;
+        }
         if (!AutoRoutesConfig.getInstance().isLegitMode()) {
             // The body straight down at HIS yaw (the running value, untouched): pitch 90.0 in every packet.
             turnBody(player, player.getYRot(), MimicKiller.STRAIGHT_DOWN);
