@@ -90,6 +90,8 @@ public final class HideWhenLow {
     /** The use or Healing Circle decided at the last END, sent in the next tick (see {@link #tickStart}); its retry if held. */
     private static Runnable next;
     private static Runnable nextHeld;
+    /** True from the START that queued {@link #next} for its tick's movement packet until that tick's END. */
+    private static boolean sending;
     private static boolean rushResume;
     /**
      * The end of a Solo run ({@link #goHome}): the same trip, to the Entrance only, and no wait there. {@code homeWhy} is
@@ -148,6 +150,7 @@ public final class HideWhenLow {
      */
     static boolean tick(Minecraft client, Part running) {
         LocalPlayer p = client.player;
+        sending = false;
         if (state == State.IDLE) {
             if (running == Part.NONE || p == null || !cfg().isHideWhenLow() || p.isDeadOrDying()
                     || percent(p) >= cfg().getHideBelowPercent()) {
@@ -458,8 +461,7 @@ public final class HideWhenLow {
     private static void heal(Minecraft client, LocalPlayer p) {
         // His own click or a screen of his comes first: no turn, use or sneak under it (the body goes back to his view a
         // tick later), so his use_item_on / container click never carries our look or our sneak (1129-hx-hidelow-same-*).
-        boolean his = com.killer560.hub.util.ModScreens.blocksAutomation(client) || client.options.keyUse.isDown()
-                || client.options.keyAttack.isDown() || ActionGate.hisClickQueued(client.options.keyUse);
+        boolean his = his(client);
         if (his) {
             turning = false;
         }
@@ -480,13 +482,14 @@ public final class HideWhenLow {
             return;
         }
         int blade = ItemIdentity.findHotbarSlot(p, "HYPERION");   // any wither blade
-        boolean mob = ticks - lastCast >= MOB_CAST_TICKS && ticks % 5 == 0 && mobNear(client, p);
+        // A turn made for a mob casts the next tick: asked only on its count of 5, the use would wait 4 more.
+        boolean mob = (turning || mobCastDue(ticks)) && mobNear(client, p);
         if (his) {
             return;
         }
         if (blade >= 0 && (ticks - lastCast >= CAST_TICKS || mob)) {
             impact(client, p, blade);
-        } else if (healer && ticks - lastCircle >= CIRCLE_TICKS && !HotbarSelect.swapWouldFlag()
+        } else if (circleDue(ticks) && !HotbarSelect.swapWouldFlag()
                 && ActionGate.tryAct(ActionGate.Actor.ROUTE)) {
             // Healing Circle, the Healer's class ability (Drop Stack, see AbilityKeybindsFeature): an orb where he looks.
             // This runs at the END of the tick, after its movement packet: queued for the head of the next one (GrimAC's
@@ -499,6 +502,35 @@ public final class HideWhenLow {
             }, () -> lastCircle -= CIRCLE_TICKS);
             lastCircle = ticks;
         }
+    }
+
+    private static boolean his(Minecraft client) {
+        return com.killer560.hub.util.ModScreens.blocksAutomation(client) || client.options.keyUse.isDown()
+                || client.options.keyAttack.isDown() || ActionGate.hisClickQueued(client.options.keyUse);
+    }
+
+    /** Whether the END that reads {@code t} may cast again for a mob within the blast. */
+    private static boolean mobCastDue(int t) {
+        return t - lastCast >= MOB_CAST_TICKS && t % 5 == 0;
+    }
+
+    private static boolean circleDue(int t) {
+        return healer && t - lastCircle >= CIRCLE_TICKS;
+    }
+
+    /**
+     * A tick the wait leaves free for a melee hit on a mob that followed him in ({@code autoclear/DefendMelee}, at START):
+     * no turn of the wait's is held, no use or Healing Circle of its goes out in it, its END starts none and no click of
+     * his is down, so the hit never costs a Wither Impact its tick.
+     */
+    public static boolean quietForMelee(Minecraft client) {
+        LocalPlayer p = client.player;
+        if (state != State.WAIT || p == null || turning || sending || next != null || BODY.isHeld() || his(client)) {
+            return false;
+        }
+        int t = ticks + 1;   // what this tick's END reads
+        return !circleDue(t) && (ItemIdentity.findHotbarSlot(p, "HYPERION") < 0
+                || t - lastCast < CAST_TICKS && !mobCastDue(t));
     }
 
     private static void later(Runnable send, Runnable held) {
@@ -537,6 +569,7 @@ public final class HideWhenLow {
             return;
         }
         next = null;
+        sending = true;
         BeforeMove.queue(() -> {
             if (state != State.WAIT) {
                 return;

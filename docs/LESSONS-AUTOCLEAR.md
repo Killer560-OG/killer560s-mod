@@ -1245,6 +1245,12 @@ and `gapRecall` cuts a visit that runs long (stopStep, shared with Solo's 300 st
   It never runs while Tic Tac Toe's best move or the Quiz answer is known, a TurnFirst turn is out, anything moves him or
   his own click, use or hotbar key goes this tick (PacketOrderJ / E). Hits on him are not in chat and nothing records
   damage, so no real case was measured. Testkit 1129-sim-ttt-defend (gaps and hit ticks), 1129-grim-acdefend (same tick).
+- Hide When Low's wait is the third user: the nearest mob in reach is hit (hurt or not) only in a tick the wait leaves
+  free, `HideWhenLow.quietForMelee`. The wait's Wither Impact takes three ticks (END n turns the body down, END n+1
+  queues the use, n+2 sends it at the head of the movement packet): a hit at START n makes Auto Clear's hand-back undo
+  that turn at START n+1 (the cast goes a tick late), and a hit in n+2 changes the pitch the queued use checks, so the
+  cast is dropped. So the hit also skips the tick whose END will turn or send Healing Circle, which is why the due
+  checks are read one tick ahead. Testkit 1222-hx-hidelow-defend-* (hits on the wire, cast gaps, same-tick Grim).
 - Key counts from chat (`doorkeys/DungeonKeys`) are forgotten on a new world only, and a sim run reuses the world: a key picked up
   in the case before stayed counted and the Autopilot walked to a wither door it could not open (keylost-stop-flake-1129,
   a flake only after other rows in one session). `SimRun.begin` now calls `DungeonKeys.newRun()`.

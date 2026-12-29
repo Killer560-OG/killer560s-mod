@@ -87,7 +87,8 @@
      "Phone App: a direct line that can't come up is tried again sooner, and the log tells how good the picture was.",
      "Item prices, the Item Browser catalog and accessory lists wait longer after each failed download instead of asking again at a fixed pace",
      "Dungeon sim: a floor or room built while you are already in the sim no longer keeps the last one's Score Calculator state",
-     "Auto Secret and Autopilot now say a start node needs a Superboom when its cracked wall is out of reach from where the warps land"
+     "Auto Secret and Autopilot now say a start node needs a Superboom when its cracked wall is out of reach from where the warps land",
+     "Dungeons Autopilot: Hide When Low now also hits a mob that follows you into melee reach while it waits and heals"
     ]
    }
   ]

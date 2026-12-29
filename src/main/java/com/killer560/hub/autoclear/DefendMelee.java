@@ -24,7 +24,7 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * Melee for the two moments the automation cannot use its weapon, cheat build only (ac-defend-1129, killer560 2026-11-29):
+ * Melee for the moments the automation cannot use its weapon, cheat build only (ac-defend-1129, killer560 2026-11-29):
  * <ul>
  *   <li><b>A Shadow Assassin's leap</b> while Auto Clear runs: "if it ever has a shadow assassin leaping to it such that it
  *   cant right click have it try to mele the mob as well." The leap's border refuses every right click on a block
@@ -38,6 +38,9 @@ import java.util.Locale;
  *   move of theirs known yet (Tic Tac Toe's next square, the Quiz's answer). The body turns and the hit goes in that one
  *   tick (GrimAC judges an attack by the look of the tick's own movement packet), and the body goes back at the top of
  *   the next tick, before the puzzles tick, so their look and their next click are what they would have been.</li>
+ *   <li><b>A mob that followed him into Hide When Low's wait</b>: the nearest one in reach, hurt or not, only in a tick
+ *   the wait leaves free ({@link com.killer560.hub.autosecret.HideWhenLow#quietForMelee}), so no Wither Impact or Healing
+ *   Circle goes a tick later for it.</li>
  * </ul>
  * No setting: it only fixes what the existing autos do while they cannot act. Never with his own click, use or hotbar key
  * queued in the tick (Hitboxes, PacketOrderJ / PacketOrderE), one hit per {@code AttackCooldown.intervalTicks}.
@@ -63,9 +66,10 @@ public final class DefendMelee {
     private static boolean lastWasLeap;
     private static String lastSaid;
 
-    /** Testkit: hits sent on a Shadow Assassin during a leap, and on a mob during a puzzle wait; the client tick of each. */
+    /** Testkit: hits sent on a Shadow Assassin during a leap, on a mob during a puzzle wait and during a hide wait. */
     private static int leapHits;
     private static int puzzleHits;
+    private static int hideHits;
     private static final java.util.ArrayDeque<long[]> HITS = new java.util.ArrayDeque<>();
     /** Testkit: stands in for Dungeon Autopilot running (a 93-solve case runs the puzzle auto alone). */
     private static boolean standIn;
@@ -138,6 +142,8 @@ public final class DefendMelee {
         Entity target = leapTarget(client);
         boolean leap = target != null;
         if (!leap) target = puzzleAttacker(client, p);
+        boolean hide = target == null && com.killer560.hub.autosecret.HideWhenLow.quietForMelee(client) && !moving(client, p);
+        if (hide) target = nearestMob(client, p);
         if (target == null) return;
         String why = waits(client, p);
         if (why == null && tick - lastAttackTick < com.killer560.hub.util.AttackCooldown.intervalTicks(client)) return;
@@ -166,14 +172,15 @@ public final class DefendMelee {
         com.killer560.hub.compat.McCompat.swingAttack(p);
         lastAttackTick = tick;
         if (leap) leapHits++;
+        else if (hide) hideHits++;
         else puzzleHits++;
-        HITS.addLast(new long[]{com.killer560.hub.util.SessionRecorderSink.tick(), target.getId(), leap ? 1 : 0});
+        HITS.addLast(new long[]{com.killer560.hub.util.SessionRecorderSink.tick(), target.getId(), leap ? 1 : hide ? 2 : 0});
         while (HITS.size() > 64) HITS.removeFirst();
         lastSaid = null;
         LOGGER.info(String.format(Locale.US, "[AutoClear] melee %s %s (id %d) at %.2f blocks - %s (tick %d)", leap ? "the"
-                        : "a mob hitting him:", target.getName().getString(), target.getId(), Math.sqrt(boxDistSq(p, box)),
-                leap ? "its leap refuses every right click" : Activities.label("autopuzzles")
-                        + " is waiting", com.killer560.hub.util.SessionRecorderSink.tick()));
+                        : hide ? "a mob in reach:" : "a mob hitting him:", target.getName().getString(), target.getId(),
+                Math.sqrt(boxDistSq(p, box)), leap ? "its leap refuses every right click" : (hide ? "Hide When Low"
+                        : Activities.label("autopuzzles")) + " is waiting", com.killer560.hub.util.SessionRecorderSink.tick()));
     }
 
     /** Why the hit waits this tick (null: it may go). */
@@ -202,6 +209,11 @@ public final class DefendMelee {
                 && boxDistSq(p, by.getBoundingBox()) <= REACH * REACH) {
             return by;
         }
+        return nearestMob(client, p);
+    }
+
+    /** The nearest dungeon mob within melee reach, or null. */
+    private static Entity nearestMob(Minecraft client, LocalPlayer p) {
         Entity best = null;
         double bestD = REACH * REACH;
         for (Entity e : client.level.getEntities(p, p.getBoundingBox().inflate(REACH + 1.0))) {
@@ -268,7 +280,11 @@ public final class DefendMelee {
         return puzzleHits;
     }
 
-    /** {recorder tick, entity id, 1 leap / 0 puzzle} of the last 64 hits, oldest first. */
+    public static int hideHits() {
+        return hideHits;
+    }
+
+    /** {recorder tick, entity id, 1 leap / 0 puzzle / 2 hide wait} of the last 64 hits, oldest first. */
     public static java.util.List<long[]> hits() {
         return new java.util.ArrayList<>(HITS);
     }
