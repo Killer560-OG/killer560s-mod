@@ -325,6 +325,12 @@ public final class AutoPuzzleActivity {
         return end != null && end.undone();
     }
 
+    /** The auto of {@code room} ended its last step, done, within the last {@code within} ticks. */
+    public static boolean endedDoneWithin(String room, int within) {
+        End end = endedRooms.get(room);
+        return end != null && !end.undone() && ticks - end.tick() <= within;
+    }
+
     /** Whether the auto of {@code room} gave up on it twice this world: Autopilot comes back once, then leaves it to him. */
     public static boolean gaveUpTwice(String room) {
         return gaveUpRooms.getOrDefault(room, 0) >= 2;

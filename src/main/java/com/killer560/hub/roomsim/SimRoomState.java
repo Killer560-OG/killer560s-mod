@@ -79,8 +79,11 @@ public final class SimRoomState {
     public static int stateFor(String roomName) {
         if (roomName == null) return -1;
         int state = STATES.getOrDefault(roomName, -1);
-        // A solved puzzle is a green checkmark, asked of the puzzle each time (SimPuzzles.isRoomComplete) so a reset puts it back.
-        if (state != STATE_FAILED && com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(roomName)) return STATE_GREEN;
+        // A solved puzzle is asked of the puzzle each time (SimPuzzles.isRoomComplete) so a reset puts it back: green, or
+        // white while a secret of the room (Tic Tac Toe's chest) is still to be found, as on Hypixel.
+        if (state != STATE_FAILED && com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(roomName)) {
+            return secretsLeft(roomName) ? STATE_CLEARED : STATE_GREEN;
+        }
         // A cleared room with every secret found is green wherever he is when the last registers: the action bar count only
         // covers the room he stands in, so this uses the server's per-room count (SimScore.foundInRoom).
         return state == STATE_CLEARED && roomComplete(roomName) ? STATE_GREEN : state;
@@ -90,6 +93,11 @@ public final class SimRoomState {
     private static boolean roomComplete(String roomName) {
         com.killer560.hub.roomdatabase.RoomEntry entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(roomName);
         return entry != null && entry.secrets > 0 && SimScore.foundInRoom(roomName) >= entry.secrets;
+    }
+
+    private static boolean secretsLeft(String roomName) {
+        com.killer560.hub.roomdatabase.RoomEntry entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(roomName);
+        return entry != null && SimScore.foundInRoom(roomName) < entry.secrets;
     }
 
     /** {@code DungeonMapScanner.STATE_GREEN} - the green checkmark. Literal for the same reason as {@link #STATE_FAILED}. */

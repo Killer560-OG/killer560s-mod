@@ -121,6 +121,8 @@ public final class AutoClearFeature {
     private static long coldWaitUntil = Long.MIN_VALUE;
     static final int MAX_COLD_FAILS = 6;
     static final int COLD_WAIT_TICKS = 10;
+    /** A trip found no way beside a gate still barrier: the next one waits for it to open. */
+    private static boolean gateWait;
     private static int hopTicks = 0;
     /** Ticks since the last Hyperion cast's use while its landing is not yet stood on (-1: none pending), the fall its
      *  landing was predicted, and the learned cost of a cast past that fall (use, dash, landing seen; ~3 measured). */
@@ -1060,6 +1062,7 @@ public final class AutoClearFeature {
         noChainTrip = null;
         coldFails = 0;
         coldWaitUntil = Long.MIN_VALUE;
+        gateWait = false;
         blockedDoor = -1;
         hopsOffFor = -1;
         roomMobs = List.of();
@@ -1847,8 +1850,10 @@ public final class AutoClearFeature {
                 travelStarted = false;
             }
         }
-        boolean cold = travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm();
-        if (roamTrip && cold) {
+        // Shut in by a gate that is about to open (barrier): no way now is no proof either (AutoSecretFeature.gateHold).
+        boolean gate = travelStarted && failed && player != null && LevelEtherGrid.gateDropping(player.blockPosition());
+        boolean cold = !gate && travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm();
+        if (roamTrip && (cold || gate)) {
             restartRoam();   // looked from nowhere: no spot is spent
         }
         if (roamTrip) {
@@ -1864,14 +1869,18 @@ public final class AutoClearFeature {
             noMobTicks = 0;
             travelStarted = false;
         }
-        if (cold) {
+        if (cold || gate) {
             // The floor graph is still warming (the gate just opened, a loaded PC): its "nothing" ran out of time and is
             // no proof, and the next try at once only starves the warm-up. The four tries went in 2 s and gave the door
             // up for good (entrance-exit-giveup-1126). Not counted: the next trip waits until a search is quick again (the
             // quick graph warm), 10 ticks at most - the full graph is not warm 40 ticks after GO either, and a 40-tick wait
             // kept him in the Entrance past 1126-sim-ac-entrance-exit's 40 ticks (acdrops-1127).
-            coldFails++;
-            coldWaitUntil = ClearExecutor.clientTick() + COLD_WAIT_TICKS;
+            if (gate) {
+                gateWait = true;
+            } else {
+                coldFails++;
+                coldWaitUntil = ClearExecutor.clientTick() + COLD_WAIT_TICKS;
+            }
             if (keyRoomTried != null) {   // counted when it started
                 keyWalkFails.computeIfPresent(keyRoomTried, (k, n) -> n > 1 ? n - 1 : null);
             }
@@ -1879,8 +1888,12 @@ public final class AutoClearFeature {
             noLandFrom = null;
             lastTripGoal = null;
             felTrips.clear();
-            LOGGER.info("[AutoClear] trip {} failed while the floor graph is still warming up - not counted ({} of {}),"
-                    + " trying again once it is warm", action, coldFails, MAX_COLD_FAILS);
+            if (gate) {
+                LOGGER.info("[AutoClear] trip {} failed with a gate near him opening - not counted, waiting for it", action);
+            } else {
+                LOGGER.info("[AutoClear] trip {} failed while the floor graph is still warming up - not counted ({} of {}),"
+                        + " trying again once it is warm", action, coldFails, MAX_COLD_FAILS);
+            }
             travelStarted = false;
             return true;
         }
@@ -8154,6 +8167,10 @@ public final class AutoClearFeature {
                 return;
             }
         }
+        if (gateWait && LevelEtherGrid.gateDropping(player.blockPosition())) {
+            return;
+        }
+        gateWait = false;
         if (ClearExecutor.clientTick() < coldWaitUntil && !EtherwarpPathfinder.searchReady()) {
             return;   // a trip failed on the cold graph: let the quick graph finish warming first (tripEnded)
         }

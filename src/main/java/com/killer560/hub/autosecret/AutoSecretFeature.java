@@ -365,6 +365,7 @@ public final class AutoSecretFeature {
         revisited.clear();
         sweptAgain.clear();
         fetchTried.clear();
+        fetchShort.clear();
         SecretFetch.reset();
         fetchGo = null;
         fetchSecret = null;
@@ -4257,6 +4258,12 @@ public final class AutoSecretFeature {
     /** Nothing left the planner wants: a wither door with something behind it, then (Solo) the blood door, then hand back. */
     private static void finishPilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                     Autopilot.Order o) {
+        // A puzzle left on its auto's end is not checked yet, and its own secret is planned only then: wait for that.
+        if (rooms.stream().anyMatch(r -> r.isType("PUZZLE") && r.unfound() > 0
+                && !Autopilot.puzzleFinished(r)
+                && com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedDoneWithin(r.name(), 100))) {
+            return;
+        }
         // Secrets the S+ still needs, in rooms whose route ended short of them: back for those first, nearest first, each
         // room once, as Auto Secret's own endgame does (ap-stop289-1122: it opened the blood door and stopped at 289).
         AutopilotScore.State s = Autopilot.scoreState(layout, rooms);
@@ -4961,6 +4968,11 @@ public final class AutoSecretFeature {
     private static final Set<String> sweptAgain = new HashSet<>();
     /** Secret spots ({@link BlockPos#asLong}) the sweep went to this run: each once. */
     private static final Set<Long> fetchTried = new HashSet<>();
+    /** Stands warped for that landed short of their secret: the next try takes another, {@link #FETCH_STANDS} at most. */
+    private static final Set<BlockPos> fetchShort = new HashSet<>();
+    private static final int FETCH_STANDS = 3;
+    private static final double FETCH_WIDE_REACH = 4.3;
+    private static BlockPos fetchStand;
     /** The spot of the secret being fetched ({@link #fetchNext}), or null for a trip into the room first. */
     private static BlockPos fetchSpot;
     /** Ticks a fetched secret is waited for at its stand: Secret Aura's re-try comes 1 s after a click that did not take. */
@@ -5145,6 +5157,7 @@ public final class AutoSecretFeature {
         noteFetched();
         fetchSpot = null;
         fetchGo = null;
+        fetchStand = null;
         if (pilot && SecretFetch.on() && fetchLeft(client, room)) {
             return true;
         }
@@ -5185,14 +5198,16 @@ public final class AutoSecretFeature {
         target = room;
         targetRoomId = r.room();
         status = "Fetching a secret left in " + room;
-        double reach = items.contains(best) ? FETCH_ITEM_REACH : FETCH_CLICK_REACH;
+        // After a short landing the close stands may be sealed off: any stand the aura still reaches from will do.
+        double reach = items.contains(best) ? FETCH_ITEM_REACH : fetchShort.isEmpty() ? FETCH_CLICK_REACH : FETCH_WIDE_REACH;
         if (feet.distanceTo(bestAt) <= reach) {
             LOGGER.info("[AutoSecret] sweep: {} still has the secret at {} in reach ({} unfound) - waiting for it", room,
                     best.toShortString(), r.unfound());
             setPhase(Phase.FETCH_WAIT);
             return true;
         }
-        BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(bestAt, reach, feet);
+        BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(bestAt, reach, feet, fetchShort);
+        fetchStand = stand;
         if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room()) {
             LOGGER.info("[AutoSecret] sweep: no stand in {} within {} of the secret at {} - left", room, reach,
                     best.toShortString());
@@ -5220,6 +5235,12 @@ public final class AutoSecretFeature {
             return null;
         }
         net.minecraft.world.level.block.state.BlockState s = client.level.getBlockState(at);
+        // Tic Tac Toe's chest is sent only once he is some seven blocks from it: air there is no sign that it is gone.
+        com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
+        if (s.isAir() && in != null && com.killer560.hub.secrets.TicTacToeSecret.ROOM.equals(in.name)
+                && com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets().contains(at)) {
+            return c;
+        }
         if (s.is(net.minecraft.world.level.block.Blocks.LEVER)) {
             // Waited at until the chest it opens can be gone to, not only until it is down.
             com.killer560.hub.secrets.TicTacToeSecret.Locked l = com.killer560.hub.secrets.TicTacToeSecret.locked();
@@ -5260,6 +5281,20 @@ public final class AutoSecretFeature {
         }
         boolean taken = fetchSpot == null || mc.level == null || leftAt(mc, fetchSpot,
                 com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets().contains(fetchSpot)) == null;
+        // A warp may only land near its stand (an unreachable block): short of a chest's reach, another stand is tried.
+        if (!taken && phaseTicks > 5 && fetchStand != null && fetchShort.size() < FETCH_STANDS && mc.player != null
+                && mc.player.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(fetchSpot))
+                > FETCH_WIDE_REACH) {
+            LOGGER.info("[AutoSecret] sweep: the warp for the secret at {} landed out of its reach - trying another stand",
+                    fetchSpot.toShortString());
+            fetchShort.add(fetchStand);
+            fetchStand = null;
+            fetchTried.remove(fetchSpot.asLong());
+            if (!fetchNext(mc, target)) {
+                stepOver();
+            }
+            return;
+        }
         if (!taken && phaseTicks <= FETCH_WAIT_TICKS && !noRoomFor(mc, SecretFetch.itemOf(mc.level, fetchSpot))) {
             return;
         }
