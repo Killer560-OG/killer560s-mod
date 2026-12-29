@@ -70,7 +70,7 @@ public final class BloodRushData {
             JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
             Map<String, int[][]> boxes = new HashMap<>();
             for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("b").entrySet()) {
-                boxes.put(e.getKey(), ints(e.getValue().getAsJsonArray()));
+                boxes.put(e.getKey(), corners(e.getValue().getAsJsonArray()));
             }
             Set<String> mini = new HashSet<>();
             root.getAsJsonArray("mini").forEach(x -> mini.add(x.getAsString()));
@@ -88,10 +88,23 @@ public final class BloodRushData {
         Map<String, int[][]> out = new HashMap<>();
         try (InputStream in = BloodRushData.class.getResourceAsStream(FALLBACK)) {
             for (Map.Entry<String, JsonElement> e : JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("b").entrySet()) {
-                out.put(key(e.getKey()), ints(e.getValue().getAsJsonArray()));
+                out.put(key(e.getKey()), corners(e.getValue().getAsJsonArray()));
             }
         } catch (Exception e) {
             LOGGER.error("[BloodRush] fallback boxes unreadable", e);
+        }
+        return out;
+    }
+
+    /** A room's boxes, each with its low corner first: the table names a box's two corners in either order. */
+    private static int[][] corners(JsonArray rows) {
+        int[][] out = ints(rows);
+        for (int[] b : out) {
+            for (int i = 0; i < 3; i++) {
+                int low = Math.min(b[i], b[i + 3]);
+                b[i + 3] = Math.max(b[i], b[i + 3]);
+                b[i] = low;
+            }
         }
         return out;
     }
@@ -138,7 +151,7 @@ public final class BloodRushData {
         return data().version;
     }
 
-    /** The room's boxes (x1,y1,z1,x2,y2,z2 in room coordinates, box number = index + 1), the shared table's, else the jar's fallback for a room it lacks, else null. */
+    /** The room's boxes (x1,y1,z1,x2,y2,z2 in room coordinates, the low corner first, box number = index + 1), the shared table's, else the jar's fallback for a room it lacks, else null. */
     public static int[][] boxes(String room) {
         Data d = data();
         int[][] b = d.boxes.get(key(room));

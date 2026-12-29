@@ -154,6 +154,12 @@ public final class SimMobLooks {
     /** The look recorded nearest the middle of {@code box} (room-relative x1,y1,z1,x2,y2,z2; a look inside it or within {@link #MERGE}
      *  of it on each axis counts) in {@code room}, or null. */
     static Look lookIn(String room, int[] box) {
+        JsonObject best = recordIn(room, box);
+        return best == null ? null : parse(best);
+    }
+
+    /** {@link #lookIn}'s record, unparsed: parsing builds item stacks, which needs a world. */
+    private static JsonObject recordIn(String room, int[] box) {
         int cx = (box[0] + box[3]) / 2;
         int cy = (box[1] + box[4]) / 2;
         int cz = (box[2] + box[5]) / 2;
@@ -174,7 +180,7 @@ public final class SimMobLooks {
                     best = o;
                 }
             }
-            return best == null ? null : parse(best);
+            return best;
         }
     }
 

@@ -179,6 +179,7 @@ public final class SimMobs {
 
     /** With clear-on-entry off, the Entrance and a Fairy room count as completed once a player has been in them. Client thread. */
     private static void countGivenRoom(double px, double pz) {
+        if (!inGrid(px, pz)) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
         int here = layout.roomAtWorld(px, pz);
         com.killer560.hub.roomdatabase.RoomEntry entry = layout.entry(here);
@@ -189,15 +190,17 @@ public final class SimMobs {
         }
     }
 
+    /** Inside the 6x6 room grid. roomAtWorld clamps to the grid's edge, so without this the boss room counts as a corner room. */
+    private static boolean inGrid(double x, double z) {
+        int minX = com.killer560.hub.dungeon.DungeonModel.START_X - 16;
+        int minZ = com.killer560.hub.dungeon.DungeonModel.START_Z - 16;
+        return x >= minX && x < minX + 6 * 32 && z >= minZ && z < minZ + 6 * 32;
+    }
+
     /** With clear-on-entry on, every mob room counts as cleared the moment the player is inside it; puzzle and Blood rooms clear by their own logic. Client thread. */
     private static void markEnteredRoomCleared(double x, double z) {
         if (!clearRoomsOnEntry) return;
-        // roomAtWorld clamps to the grid's edge, so a position outside the 6x6 grid (the boss room) must not count.
-        int min = com.killer560.hub.dungeon.DungeonModel.START_X - 16;
-        int max = com.killer560.hub.dungeon.DungeonModel.START_X + 6 * 32 - 16;
-        int minZ = com.killer560.hub.dungeon.DungeonModel.START_Z - 16;
-        int maxZ = com.killer560.hub.dungeon.DungeonModel.START_Z + 6 * 32 - 16;
-        if (x < min || x >= max || z < minZ || z >= maxZ) return;
+        if (!inGrid(x, z)) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
         int room = layout.roomAtWorld(x, z);
         String name = layout.name(room);
