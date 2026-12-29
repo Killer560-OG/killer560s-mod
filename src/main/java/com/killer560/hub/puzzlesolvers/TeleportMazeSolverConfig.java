@@ -20,6 +20,8 @@ public final class TeleportMazeSolverConfig extends SolverConfigBase {
     /** Draw only the pad he should take next. */
     private boolean bestPadOnly = false;
 
+    @Override String room() { return "Teleport Maze"; }
+
     private TeleportMazeSolverConfig() {
     }
 

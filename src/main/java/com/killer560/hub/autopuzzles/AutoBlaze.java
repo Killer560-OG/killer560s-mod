@@ -3,7 +3,6 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
-import com.killer560.hub.puzzlesolvers.BlazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.BlazeSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -250,7 +249,6 @@ final class AutoBlaze {
                                 + " blazes last listed {}", !cfg.isAutoBlazeEnabled() ? "switched off" : "left the room",
                         ticks, roomDone, secretStage, lastBlazeCount);
                 reset(client);
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             return;
@@ -271,11 +269,6 @@ final class AutoBlaze {
         // Every tick of the run, whatever this tick goes on to do (wait out an arrow, a cooldown, a screen, a warp's
         // landing): the camera stays free from the first aim to the last shot.
         CAMERA.keep(player);
-        if (!GUARD.solverOn(BlazeSolverConfig.getInstance().isEnabled())) {
-            say("waiting: Blaze Solver is off (or the guard has not trusted it yet)");
-            CAMERA.release(player);
-            return;
-        }
         if (waitingForUpdate && client.level != null) {
             // Every tick of the wait, whatever this tick goes on to do: a move ahead holds him in its warp, and after the
             // final volley the secret trip runs instead of the shooting, but the volley's arrows must still be picked up

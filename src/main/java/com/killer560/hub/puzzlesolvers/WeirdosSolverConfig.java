@@ -16,6 +16,8 @@ public final class WeirdosSolverConfig extends SolverConfigBase {
 
     private boolean showWrongChests = true;
 
+    @Override String room() { return "Three Weirdos"; }
+
     private WeirdosSolverConfig() {
     }
 

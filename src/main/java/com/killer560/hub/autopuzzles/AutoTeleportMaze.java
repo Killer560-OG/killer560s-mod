@@ -5,7 +5,6 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
-import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature;
 import com.killer560.hub.util.FirstMove;
 import com.killer560.hub.util.ModChat;
@@ -303,7 +302,6 @@ final class AutoTeleportMaze {
                     LOGGER.info("[AutoPuzzles] TeleportMaze: out after the last cell - done tick={}", nowTick());
                     AutoPuzzleActivity.ended(ROOM);
                 }
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             return;
@@ -329,10 +327,10 @@ final class AutoTeleportMaze {
             return;
         }
 
-        boolean ready = GUARD.solverOn(TeleportMazeSolverConfig.getInstance().isEnabled()) && GUARD.fresh();
+        boolean ready = GUARD.fresh();
         if (!ready || visited.isEmpty()) {
             if (!ready) {
-                logChange("notReady", "solver not ready (solver off or its data predates this world) - not moving");
+                logChange("notReady", "solver data predates this world - not moving");
             } else if (walking) {
                 logHeld("noVisited", "the solver's visited set emptied while walking - stopped");
             }
@@ -517,11 +515,9 @@ final class AutoTeleportMaze {
                         AutoPuzzleUtil.fmt(feet), AutoPuzzleUtil.fmt(door));
                 return; // the map took him somewhere else
             }
-            if (!TeleportMazeSolverConfig.getInstance().isEnabled() || !GUARD.fresh()) {
+            if (!GUARD.fresh()) {
                 LOGGER.info("[AutoPuzzles] TeleportMaze: map arrival at the maze but not walking onto the start pad -"
-                                + " solverOn={} fresh={} tick={}", TeleportMazeSolverConfig.getInstance().isEnabled(),
-                        !GUARD.observing(), nowTick());
-                GUARD.solverOn(TeleportMazeSolverConfig.getInstance().isEnabled());
+                        + " the solver's data predates this world, tick={}", nowTick());
                 return;
             }
             startSide = roomBlock(START_SIDE_RELATIVE, cr);
@@ -584,9 +580,6 @@ final class AutoTeleportMaze {
             why = "his movement keys are down";
         } else if (Activities.isRunning("mapwarps")) {
             why = "the Interactive Map is moving him";
-        } else if (!TeleportMazeSolverConfig.getInstance().isEnabled()) {
-            GUARD.solverOn(false);
-            why = "Teleport Maze Solver is off";
         } else if (!GUARD.fresh()) {
             why = "the solver's data predates this world";
         }

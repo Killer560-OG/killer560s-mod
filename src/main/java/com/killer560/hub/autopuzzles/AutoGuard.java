@@ -1,13 +1,11 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.util.ModChat;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
  * Per-auto safety bookkeeping shared by the Auto Puzzles ports: an auto never acts in a level until its solver has been
- * seen with no data at least once there (static solver state is never from a previous room), and one chat warning per
- * room visit when the auto is on but its solver is off.
+ * seen with no data at least once there (static solver state is never from a previous room).
  */
 final class AutoGuard {
 
@@ -16,7 +14,6 @@ final class AutoGuard {
     private final String autoName;
     private final String solverName;
     private boolean clearedThisLevel = false;
-    private boolean solverOffWarned = false;
     private boolean staleLogged = false;
 
     AutoGuard(String autoName, String solverName) {
@@ -48,27 +45,7 @@ final class AutoGuard {
         LOGGER.debug("[AutoGuard] {}: world changed - waiting to see {} empty again (was cleared={})", autoName,
                 solverName, clearedThisLevel);
         clearedThisLevel = false;
-        solverOffWarned = false;
         staleLogged = false;
-    }
-
-    void leftRoom() {
-        solverOffWarned = false;
-    }
-
-    /** @return true if the solver is on; otherwise warns once per room visit. */
-    boolean solverOn(boolean solverEnabled) {
-        if (solverEnabled) {
-            return true;
-        }
-        if (!solverOffWarned) {
-            solverOffWarned = true;
-            LOGGER.info("[AutoGuard] {}: not acting - {} is off (warned in chat once this room visit) tick={}", autoName,
-                    solverName, com.killer560.hub.util.SessionRecorderSink.tick());
-            ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text(autoName + " needs "), ModChat.value(solverName),
-                    ModChat.text(" turned on."));
-        }
-        return false;
     }
 
     /** @return true if the solver's current data was produced in this level (safe to act on). */

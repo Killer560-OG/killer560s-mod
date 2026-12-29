@@ -52,7 +52,18 @@ public final class SolverEspRender {
     private static boolean off(SolverEspConfig.Solver solver) {
         boolean off = !SolverEspConfig.getInstance().isEnabled(solver);
         noteMode(solver, off);
+        if (!off && !ownDrawing) drawn++;
         return off;
+    }
+
+    private static long drawn;
+
+    /** Set by the sim around its puzzle's own beams, which go through here without being a solver's. */
+    public static boolean ownDrawing;
+
+    /** Draw calls any solver has got through so far; the testkit checks a switched-off solver adds none. */
+    public static long drawnForTest() {
+        return drawn;
     }
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzlesolvers");

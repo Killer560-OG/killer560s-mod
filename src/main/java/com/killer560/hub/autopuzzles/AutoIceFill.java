@@ -2,7 +2,6 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
-import com.killer560.hub.puzzlesolvers.IceFillSolverConfig;
 import com.killer560.hub.puzzlesolvers.IceFillSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.util.ModChat;
@@ -42,7 +41,6 @@ final class AutoIceFill {
     private static int lastIndex = -1;
     private static int ticks = 0;
     private static boolean done = false;
-    private static boolean optimizedWarned = false;
     private static boolean wasInRoom = false;
 
     // ---- sections and break recovery ----
@@ -140,8 +138,8 @@ final class AutoIceFill {
     }
 
     static void tick(Minecraft client, String roomName) {
-        // getCurrentPath() copies the whole path: only while the guard can still learn from it or the auto runs.
-        List<Vec3> raw = GUARD.observing() ? IceFillSolverFeature.getCurrentPath() : null;
+        // getAutoPath() copies the whole path: only while the guard can still learn from it or the auto runs.
+        List<Vec3> raw = GUARD.observing() ? IceFillSolverFeature.getAutoPath() : null;
         if (raw != null) {
             GUARD.observe(raw.isEmpty());
         }
@@ -149,46 +147,31 @@ final class AutoIceFill {
         if (!cfg.isAutoIceFillEnabled() || !ROOM.equals(roomName)) {
             if (wasInRoom) {
                 reset(client);
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             return;
         }
         if (raw == null) {
-            raw = IceFillSolverFeature.getCurrentPath();
+            raw = IceFillSolverFeature.getAutoPath();
         }
         wasInRoom = true;
         CAMERA.keep(client.player);
-        if (!IceFillSolverConfig.getInstance().isEnabled()) {
-            CAMERA.release(client.player);
-        }
         if (done || CHEST.isActive() || CHEST.isOwed()) {
             // Secret Aura skips Ice Fill entirely, so the chests at the end are opened here.
             CHEST.start();
             CHEST.tick(client);
             return;
         }
-        if (!GUARD.solverOn(IceFillSolverConfig.getInstance().isEnabled()) || raw.isEmpty() || !GUARD.fresh()
+        if (raw.isEmpty() || !GUARD.fresh()
                 || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // Pure reads only, to name which of the four held it (the guard calls above have already run).
-            if (!IceFillSolverConfig.getInstance().isEnabled()) {
-                note("g-solver", "waiting: Ice Fill Solver is off");
-            } else if (raw.isEmpty()) {
+            if (raw.isEmpty()) {
                 note("g-empty", "waiting: the solver has no path yet");
             } else if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
                 note("g-screen", "waiting: a screen is open");
             } else {
                 note("g-guard", "waiting: the guard holds it (solver data predates this world, or it is not trusted yet)");
             }
-            return;
-        }
-        if (IceFillSolverConfig.getInstance().isOptimizedPath()) {
-            if (!optimizedWarned) {
-                optimizedWarned = true;
-                ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Ice Fill needs the solver's "),
-                        ModChat.value("Alternate Path"), ModChat.text(" turned off."));
-            }
-            note("optimized", "refused: the solver's Optimized Path is on - Auto Ice Fill needs it off");
             return;
         }
         if (!raw.equals(sourcePath)) {
@@ -946,7 +929,6 @@ final class AutoIceFill {
         ticks = 0;
         done = false;
         CHEST.reset(client);
-        optimizedWarned = false;
         lastNote = "";
     }
 }

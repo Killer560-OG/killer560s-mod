@@ -1,7 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.dungeon.DungeonModel;
-import com.killer560.hub.puzzlesolvers.BeamsSolverConfig;
 import com.killer560.hub.puzzlesolvers.BeamsSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.util.AttackCooldown;
@@ -139,7 +138,6 @@ public final class AutoBeams {
                         !cfg.isAutoBeamsEnabled() ? "switched off" : "left the room", sinceVisit(), solvedPairs, meleeHits,
                         meleeWarps, meleeDashes, meleeShots, meleeFallback);
                 reset(client);
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             active = false;
@@ -162,12 +160,6 @@ public final class AutoBeams {
         }
         if (finalHitTick < 0) {
             CAMERA.keep(client.player);   // not after the last hit: its next trip owns the body and nothing here may hold it
-        }
-        if (!GUARD.solverOn(BeamsSolverConfig.getInstance().isEnabled())) {
-            say("waiting: Creeper Beams Solver is off (or the guard has not trusted it yet)");
-            active = false;
-            CAMERA.release(client.player);
-            return;
         }
         active = true;
         boolean melee = cfg.isAutoBeamsMelee();

@@ -69,7 +69,7 @@ public final class IcePathSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("IcePathSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("IcePath Solver tick", () -> IcePathSolverConfig.getInstance().isEnabledRaw()), IcePathSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("IcePathSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("IcePath Solver tick", () -> IcePathSolverConfig.getInstance().isNeededRaw()), IcePathSolverFeature::tick));
         SolverEspRender.registerRender("IcePath Solver", () -> IcePathSolverConfig.getInstance().isEnabledRaw(), IcePathSolverFeature::onWorldRender);
     }
 
@@ -151,12 +151,12 @@ public final class IcePathSolverFeature {
     }
 
     private static void tickInner(Minecraft client) {
-        if (!IcePathSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
+        if (!IcePathSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || client.level == null) {
             if (!"none".equals(roomLogKey)) {
                 roomLogKey = "none";
                 lastSaid = null;
-                sayOnce("solver idle: enabled=" + IcePathSolverConfig.getInstance().isEnabled() + " inDungeon="
+                sayOnce("solver idle: enabled=" + IcePathSolverConfig.getInstance().isNeeded() + " inDungeon="
                         + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss() + " level="
                         + (client.level != null) + " - path cleared");
             }

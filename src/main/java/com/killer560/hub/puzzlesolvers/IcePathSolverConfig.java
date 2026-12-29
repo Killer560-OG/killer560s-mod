@@ -34,6 +34,8 @@ public final class IcePathSolverConfig extends SolverConfigBase {
         public boolean outlines() { return this != FILL; }
     }
 
+    @Override String room() { return "Ice Path"; }
+
     private IcePathSolverConfig() {
     }
 

@@ -55,7 +55,7 @@ public final class BoulderSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BoulderSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Boulder Solver tick", () -> BoulderSolverConfig.getInstance().isEnabledRaw()), BoulderSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BoulderSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Boulder Solver tick", () -> BoulderSolverConfig.getInstance().isNeededRaw()), BoulderSolverFeature::tick));
         SolverEspRender.registerRender("Boulder Solver", () -> BoulderSolverConfig.getInstance().isEnabledRaw(), BoulderSolverFeature::onWorldRender);
     }
 
@@ -68,9 +68,9 @@ public final class BoulderSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!BoulderSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!BoulderSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + BoulderSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + BoulderSolverConfig.getInstance().isNeeded()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - solution cleared");
             }
@@ -164,7 +164,7 @@ public final class BoulderSolverFeature {
     }
 
     public static void onPlayerInteract(BlockPos clicked) {
-        if (!BoulderSolverConfig.getInstance().isEnabled() || currentPositions.isEmpty()) return;
+        if (!BoulderSolverConfig.getInstance().isNeeded() || currentPositions.isEmpty()) return;
         int before = currentPositions.size();
         currentPositions.removeIf(pos -> pos.click().equals(clicked));
         int after = currentPositions.size();

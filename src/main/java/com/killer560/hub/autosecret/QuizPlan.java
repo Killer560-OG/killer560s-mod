@@ -1,7 +1,6 @@
 package com.killer560.hub.autosecret;
 
 import com.killer560.hub.autopuzzles.AutoPuzzlesConfig;
-import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
 import com.killer560.hub.puzzlesolvers.QuizState;
 
 /** Auto Secret's run state for the Quiz. The deciding is {@code AutoSecretFeature.decideQuiz}; this holds what a run has tried. */
@@ -21,10 +20,9 @@ final class QuizPlan {
         gaveUp = false;
     }
 
-    /** Quiz First is on and Auto Quiz (with its solver) can answer. */
+    /** Quiz First is on and Auto Quiz can answer. */
     static boolean wanted() {
-        return AutoSecretConfig.getInstance().isQuizFirst() && AutoPuzzlesConfig.getInstance().isAutoQuizEnabled()
-                && QuizSolverConfig.getInstance().isEnabled();
+        return AutoSecretConfig.getInstance().isQuizFirst() && AutoPuzzlesConfig.getInstance().isAutoQuizEnabled();
     }
 
     /** This run is working the Quiz now: wanted, not given up, and Oruo has begun and is not done. */

@@ -3,7 +3,6 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeon.DungeonModel;
-import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
 import com.killer560.hub.puzzlesolvers.QuizSolverFeature;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -22,8 +21,8 @@ import com.killer560.hub.util.ModLog;
 
 /**
  * Cheat-build-only "Auto Puzzles": Auto Quiz (Trivia) and Auto Three Weirdos. Pure consumers of the existing
- * visual solvers ({@link QuizSolverFeature}, {@link WeirdosSolverFeature}) - no detection of their own, so the
- * matching solver must be ON too.
+ * visual solvers ({@link QuizSolverFeature}, {@link WeirdosSolverFeature}) - no detection of their own; each solver
+ * computes while its auto is on, whether or not its own card is.
  * <p>
  * Automation ({@code puzzlesolvers/impl/Quiz.kt} + {@code ThreeWeirdos.kt} "Auto"; the reference
  * 26.1.2 has no auto for either):
@@ -60,7 +59,6 @@ public final class AutoPuzzlesFeature {
     private static BlockPos quizPendingPos = null;
     private static long quizPendingSinceMs = 0L;
     private static boolean quizWaitLogged = false;
-    private static boolean quizSolverOffWarned = false;
 
     private static ClientLevel lastLevel = null;
     // Review fix (2026-09-15): the solvers' state is static and only resets on their own conditions
@@ -270,7 +268,6 @@ public final class AutoPuzzlesFeature {
             resetQuiz();
             QUIZ_CAMERA.drop();
             AutoWeirdos.levelChanged(client);
-            quizSolverOffWarned = false;
             quizSolverClearedThisLevel = false;
             AutoBlaze.levelChanged(client);
             AutoBeams.levelChanged(client);
@@ -371,18 +368,6 @@ public final class AutoPuzzlesFeature {
             quizPendingPos = null;
             quizWaitLogged = false;
             releaseQuizCamera();
-            if (!inQuizRoom) {
-                quizSolverOffWarned = false;
-            }
-            return;
-        }
-        if (!QuizSolverConfig.getInstance().isEnabled()) {
-            if (!quizSolverOffWarned) {
-                quizSolverOffWarned = true;
-                LOGGER.info("[AutoPuzzles] Quiz: not acting - Quiz Solver is off (warned once) tick={}", nowTick());
-                ModChat.send(CHAT, ModChat.text("Auto Quiz needs "), ModChat.value("Quiz Solver"),
-                        ModChat.text(" turned on."));
-            }
             return;
         }
 

@@ -69,16 +69,16 @@ public final class WaterSolverFeature {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
         com.killer560.hub.util.PerTickServerClock.register();
-        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isEnabledRaw() || forAuto()), WaterSolverFeature::tick));
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isNeededRaw()), WaterSolverFeature::tick));
         SolverEspRender.registerRender("Water Solver", () -> WaterSolverConfig.getInstance().isEnabledRaw(), WaterSolverFeature::onWorldRender);
     }
 
     /** Auto Water Board plays: it has its own clicks, and the solver's card only decides what is drawn. */
-    private static boolean forAuto() { return PuzzleHooks.autoWater.getAsBoolean(); }
+    private static boolean forAuto() { return PuzzleHooks.autoPlays.test("Water Board"); }
 
     /** Whether the board is read and solved: for him (the solver's card) or for Auto Water Board. */
     public static boolean active() {
-        return (WaterSolverConfig.getInstance().isEnabledRaw() || forAuto()) && com.killer560.hub.util.SkyblockGate.allows();
+        return WaterSolverConfig.getInstance().isNeeded();
     }
 
     private static void tick(Minecraft client) {
@@ -1079,7 +1079,7 @@ public final class WaterSolverFeature {
         LOGGER.info("[WaterSolver] plan {}: {} - new clicks {} (done at +{} ticks, each may be {} ticks off{}{}) -> {}", r.job(), why, clicks,
                 plan.done(), plan.margin(), tight == null ? "" : ", tight: " + tight,
                 from > 0 ? "" : ", first click in " + (r.base() + clicks.get(0).tick() - gateLag - serverTicks) + " ticks, a gate moves " + gateLag + " after its click", solutions);
-        if (tight != null) {
+        if (tight != null && WaterSolverConfig.getInstance().isEnabled()) {
             com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.text("The " + tight + " click is tight: within "
                     + String.format(Locale.ROOT, "%.1fs", planMargin / 20f) + " of its time."));
         }

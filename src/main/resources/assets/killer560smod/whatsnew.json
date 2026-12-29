@@ -62,7 +62,8 @@
      "Interactive Map: a trip pressed while an Auto Route warp is still unanswered now starts from where that warp lands, so it no longer casts warps from the old spot",
      "Reset on a card now works where cards share a settings file, such as the Dungeon Map: it puts back that card's own settings and leaves the others alone",
      "Dungeon Autopilot clicks a wither door on the way past when it holds the key, so the door is already open when the room behind it is next",
-     "Inventory Theme's Custom look, the Dungeon Map's custom scheme and Storage Search's Sort and Show now sit on their cards"
+     "Inventory Theme's Custom look, the Dungeon Map's custom scheme and Storage Search's Sort and Show now sit on their cards",
+     "Auto puzzles now work with their puzzle solvers switched off; a solver's switch only decides what is drawn and said. Auto Ice Fill no longer refuses when the solver's Alternate Path is on."
     ]
    }
   ]

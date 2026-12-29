@@ -16,6 +16,8 @@ public final class BlazeSolverConfig extends SolverConfigBase {
 
     private boolean showLines = true;
 
+    @Override String room() { return "Higher Blaze"; }
+
     private BlazeSolverConfig() {
     }
 

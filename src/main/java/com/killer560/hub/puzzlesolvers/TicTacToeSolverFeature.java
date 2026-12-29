@@ -71,7 +71,7 @@ public final class TicTacToeSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TicTacToeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("TicTacToe Solver tick", () -> TicTacToeSolverConfig.getInstance().isEnabledRaw()), TicTacToeSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TicTacToeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("TicTacToe Solver tick", () -> TicTacToeSolverConfig.getInstance().isNeededRaw()), TicTacToeSolverFeature::tick));
         SolverEspRender.registerRender("TicTacToe Solver", () -> TicTacToeSolverConfig.getInstance().isEnabledRaw(), TicTacToeSolverFeature::onWorldRender);
     }
 
@@ -95,10 +95,10 @@ public final class TicTacToeSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!TicTacToeSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
+        if (!TicTacToeSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || client.level == null) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + TicTacToeSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + TicTacToeSolverConfig.getInstance().isNeeded()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " level=" + (client.level != null) + " - board cleared");
             }

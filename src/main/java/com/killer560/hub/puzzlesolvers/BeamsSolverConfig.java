@@ -31,6 +31,8 @@ public final class BeamsSolverConfig extends SolverConfigBase {
 
     private ShowMode showMode = ShowMode.ALL;
 
+    @Override String room() { return "Creeper Beams"; }
+
     private BeamsSolverConfig() {
     }
 

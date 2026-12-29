@@ -23,6 +23,8 @@ public final class WaterSolverConfig extends SolverConfigBase {
     private int replanReactionTicks = DEFAULT_REPLAN_REACTION;
     private int precisionTicks = WaterReplanner.WIDEST;
 
+    @Override String room() { return "Water Board"; }
+
     private WaterSolverConfig() {
     }
 

@@ -113,7 +113,7 @@ public final class BeamsSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BeamsSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Beams Solver tick", () -> BeamsSolverConfig.getInstance().isEnabledRaw()), BeamsSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BeamsSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Beams Solver tick", () -> BeamsSolverConfig.getInstance().isNeededRaw()), BeamsSolverFeature::tick));
         SolverEspRender.registerRender("Beams Solver", () -> BeamsSolverConfig.getInstance().isEnabledRaw(), BeamsSolverFeature::onWorldRender);
     }
 
@@ -126,9 +126,9 @@ public final class BeamsSolverFeature {
             partners = java.util.Map.of();
             partnersRoom = null;
         }
-        if (!BeamsSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!BeamsSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + BeamsSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + BeamsSolverConfig.getInstance().isNeeded()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - highlights cleared");
             }
@@ -220,7 +220,8 @@ public final class BeamsSolverFeature {
             return;
         }
         solved = false;
-        com.killer560.hub.util.HighlightSuppression.solving(BeamsSolverConfig.getInstance().isHideOtherHighlights());
+        com.killer560.hub.util.HighlightSuppression.solving(BeamsSolverConfig.getInstance().isEnabled()
+                && BeamsSolverConfig.getInstance().isHideOtherHighlights());
         // A pair that is no longer lit is done (or was never lit): free its color for a pair seen later.
         java.util.Set<Integer> live = new java.util.HashSet<>();
         for (ActivePair p : found) {

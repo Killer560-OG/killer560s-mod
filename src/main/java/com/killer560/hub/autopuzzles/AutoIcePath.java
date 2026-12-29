@@ -3,7 +3,6 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.modules.Activities;
-import com.killer560.hub.puzzlesolvers.IcePathSolverConfig;
 import com.killer560.hub.puzzlesolvers.IcePathSolverFeature;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.AttackCooldown;
@@ -121,7 +120,6 @@ final class AutoIcePath {
         if (!ROOM.equals(roomName)) {
             if (wasInRoom) {
                 reset(client);
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             lastSaid = null;
@@ -142,11 +140,6 @@ final class AutoIcePath {
         }
         wasInRoom = true;
         CAMERA.keep(client.player);
-        if (!GUARD.solverOn(IcePathSolverConfig.getInstance().isEnabled())) {
-            say("waiting: Ice Path Solver is off");
-            CAMERA.release(client.player);
-            return;
-        }
         IcePathSolverFeature.scanNow(client);
         List<Vec3> path = IcePathSolverFeature.getPath();
         Silverfish fish = IcePathSolverFeature.getSilverfish();

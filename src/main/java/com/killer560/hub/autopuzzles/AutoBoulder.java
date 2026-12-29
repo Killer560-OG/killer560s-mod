@@ -8,7 +8,6 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.StopShort;
-import com.killer560.hub.puzzlesolvers.BoulderSolverConfig;
 import com.killer560.hub.puzzlesolvers.BoulderSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -800,11 +799,6 @@ public final class AutoBoulder {
         if (next != null) {
             sawSolution = true;
         } else {
-            if (!BoulderSolverConfig.getInstance().isEnabled()) {
-                waitFor("Boulder Solver is off - it names the buttons; going for the chest as the boxes stand");
-                advance(Stage.TO_CHEST, "no solver");
-                return;
-            }
             RoomEntry here = DungeonModel.currentRoomEntry();
             if (!sawSolution && (here == null || !ROOM.equals(here.name)) && rel(player).getZ() < 1) {
                 // The solver only reads the boxes from inside the room, but the map can put him on the doorway spot, which it files

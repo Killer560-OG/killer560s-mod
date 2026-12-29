@@ -16,6 +16,8 @@ public final class BoulderSolverConfig extends SolverConfigBase {
 
     private boolean showAllClicks = false;
 
+    @Override String room() { return "Boulder"; }
+
     private BoulderSolverConfig() {
     }
 

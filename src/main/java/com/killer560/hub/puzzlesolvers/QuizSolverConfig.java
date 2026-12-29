@@ -21,6 +21,8 @@ public final class QuizSolverConfig extends SolverConfigBase {
     /** The Quiz Timer HUD: how long until the current question can be answered. */
     private boolean showTimer = false;
 
+    @Override String room() { return "Quiz"; }
+
     private QuizSolverConfig() {
     }
 

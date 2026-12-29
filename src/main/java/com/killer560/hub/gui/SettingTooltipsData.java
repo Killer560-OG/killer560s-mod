@@ -738,7 +738,7 @@ final class SettingTooltipsData {
         d.put("auto detect lag", "Times the Trigger Bot from the kill timer (which allows for your measured ping) instead of the countdown's own end.");
         d.put("trigger offset", "Cheat build: ticks from the kill timer to the Trigger Bot's click, -10 to 10: below 0 clicks early, above 0 late (+1 by default). Not used while Never Miss is on.");
         d.put("show all remaining clicks", "Outlines every remaining Boulder tile at once instead of just the next one.");
-        d.put("alternate path", "Uses the alternate 'hard' route set instead of the default 'easy' routes.");
+        d.put("alternate path", "Uses the alternate 'hard' route set instead of the default 'easy' routes. Auto Ice Fill always walks the easy one.");
         d.put("show ruled-out chests", "Also outlines chests in red once an NPC's line proves they are empty.");
         d.put("crosshair tracer", "Water Board Solver: one line from your crosshair to the lever to click next, in place of the lever-to-lever line.");
         d.put("show tracer", "Draws a line to the next target this solver highlights.");
@@ -1383,7 +1383,7 @@ final class SettingTooltipsData {
         d.put("ability cooldowns/display", "How the cooldown list is drawn and how many lines it may use.");
         d.put("ability cooldowns/detection", "How the mod notices you used an ability: its sound, the action bar message, or both.");
         d.put("ability cooldowns/abilities", "Tick the abilities you want timed; the number is each one's cooldown in seconds.");
-        d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.");
+        d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you, with each puzzle's solver on or off.");
         d.put("puzzle times", "Adds the time each puzzle took (or has taken so far) to its row.");
         d.put("solver names", "Adds the name of the player who solved or failed each puzzle to its row.");
         d.put("invite delay", "Seconds between disbanding the party and inviting everyone back, 0 to 10 in half seconds.");

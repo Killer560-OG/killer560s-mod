@@ -41,6 +41,8 @@ public final class IceFillSolverConfig extends SolverConfigBase {
     /** Etherwarp Protection: see {@link IceFillSolverFeature#etherwarpVerdict}. */
     private boolean etherwarpProtection = false;
 
+    @Override String room() { return "Ice Fill"; }
+
     private IceFillSolverConfig() {
     }
 

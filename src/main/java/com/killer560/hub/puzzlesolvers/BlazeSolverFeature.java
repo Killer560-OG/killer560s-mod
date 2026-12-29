@@ -144,7 +144,7 @@ public final class BlazeSolverFeature {
             String t = com.killer560.hub.util.ChatObserver.strip(m);
             if (t != null && t.startsWith("You used the Architect's First Draft to reset ")) Minecraft.getInstance().execute(BlazeSolverFeature::resetState);
         });
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BlazeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Blaze Solver tick", () -> BlazeSolverConfig.getInstance().isEnabledRaw()), BlazeSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BlazeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Blaze Solver tick", () -> BlazeSolverConfig.getInstance().isNeededRaw()), BlazeSolverFeature::tick));
         // COLLECT_SUBMITS (see docs/LESSONS-GUI.md, Blaze water): the boxes are submitted while the frame still gathers what to draw.
         final int renderBit = com.killer560.hub.util.FeatureBits.register("Blaze Solver render", () -> BlazeSolverConfig.getInstance().isEnabledRaw());
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
@@ -180,9 +180,9 @@ public final class BlazeSolverFeature {
 
     private static void tickInner(Minecraft client) {
         // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
-        if (!BlazeSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!BlazeSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + BlazeSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + BlazeSolverConfig.getInstance().isNeeded()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - kill order cleared");
             }

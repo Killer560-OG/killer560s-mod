@@ -20,6 +20,8 @@ public final class TicTacToeSolverConfig extends SolverConfigBase {
     /** Sneaking lets a blocked click through. */
     private boolean sneakOverride = true;
 
+    @Override String room() { return "Tic Tac Toe"; }
+
     private TicTacToeSolverConfig() {
     }
 

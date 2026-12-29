@@ -3133,15 +3133,14 @@ public final class AutoClearFeature {
 
     /**
      * Quiz First for a run he started (not a room Auto Secret / Autopilot handed over, which do the Quiz themselves):
-     * Auto Secret's Quiz First setting on, with Auto Quiz and the Quiz Solver, which answer it - Auto Clear only gets him
+     * Auto Secret's Quiz First setting on, with Auto Quiz, which answers it - Auto Clear only gets him
      * there and waits; no answer is clicked here.
      */
     private static boolean quizWanted() {
         com.killer560.hub.autopuzzles.AutoPuzzlesConfig a = com.killer560.hub.autopuzzles.AutoPuzzlesConfig.getInstance();
         return singleRoom == null && !quizGaveUp && !Activities.isRunning("autosecret")
                 && com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isQuizFirst()
-                && a.isAutoQuizEnabled() && a.isAutoPuzzlesMasterEnabled()
-                && com.killer560.hub.puzzlesolvers.QuizSolverConfig.getInstance().isEnabled();
+                && a.isAutoQuizEnabled() && a.isAutoPuzzlesMasterEnabled();
     }
 
     /** Answered, failed or done on the map or the tab list (its tick or cross), or solved by him. */
@@ -3265,7 +3264,7 @@ public final class AutoClearFeature {
             return;
         }
         if (!quizWanted()) {
-            endQuiz("Quiz First, Auto Quiz or the Quiz Solver is off");
+            endQuiz("Quiz First or Auto Quiz is off");
             return;
         }
         if (com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(QUIZ) != null) {

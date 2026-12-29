@@ -182,6 +182,23 @@ public final class AutoPuzzlesConfig {
     }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and the master toggle - real automation. */
+    /** The stored switches of the auto that plays {@code room}: whether its puzzle solver has to compute. */
+    boolean playsRaw(String room) {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoPuzzlesMasterEnabled && switch (room) {
+            case "Quiz" -> autoQuizEnabled;
+            case "Three Weirdos" -> autoWeirdosEnabled;
+            case "Higher Blaze" -> autoBlazeEnabled;
+            case "Creeper Beams" -> autoBeamsEnabled;
+            case "Ice Path" -> autoIcePathEnabled;
+            case "Ice Fill" -> autoIceFillEnabled;
+            case "Boulder" -> autoBoulderEnabled;
+            case "Tic Tac Toe" -> autoTicTacToeEnabled;
+            case "Teleport Maze" -> autoTeleportMazeEnabled;
+            case "Water Board" -> autoWaterEnabled;
+            default -> false;
+        };
+    }
+
     public boolean isAutoQuizEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoPuzzlesMasterEnabled && autoQuizEnabled
                 && com.killer560.hub.util.SkyblockGate.allows();
@@ -189,6 +206,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoQuizEnabled(boolean enabled) {
         this.autoQuizEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public int getQuizDelayMs() {
@@ -207,6 +225,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoWeirdosEnabled(boolean enabled) {
         this.autoWeirdosEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public int getWeirdosDelayMs() {
@@ -238,6 +257,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoBlazeEnabled(boolean enabled) {
         this.autoBlazeEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public boolean isAutoBeamsEnabled() {
@@ -246,6 +266,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoBeamsEnabled(boolean enabled) {
         this.autoBeamsEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     /** Auto Creeper Beams' way of hitting a lantern. Shoot (the shortbow, from the center platform) is the default. */
@@ -293,6 +314,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoIcePathEnabled(boolean enabled) {
         this.autoIcePathEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     /** One switch over every walk the auto puzzles do. See the field. */
@@ -338,6 +360,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoBoulderEnabled(boolean enabled) {
         this.autoBoulderEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     /** Repurposed again (2026-10-06, see {@code AutoBoulder}'s class doc): with Secret Aura on, how long Auto Boulder
@@ -356,10 +379,6 @@ public final class AutoPuzzlesConfig {
     }
 
     /** The stored switches alone (no Skyblock Only gate): the Water Board Solver's gate. */
-    boolean isAutoWaterRaw() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoPuzzlesMasterEnabled && autoWaterEnabled;
-    }
-
     public void setAutoWaterEnabled(boolean enabled) {
         this.autoWaterEnabled = enabled;
         com.killer560.hub.util.FeatureBits.changed();
@@ -371,6 +390,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoTicTacToeEnabled(boolean enabled) {
         this.autoTicTacToeEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     /** "walk towards that chest and get close enough to aura it as an option as well" (killer560, 2026-09-27) -
@@ -395,6 +415,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoTeleportMazeEnabled(boolean enabled) {
         this.autoTeleportMazeEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public boolean isAutoIceFillEnabled() {
@@ -403,6 +424,7 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoIceFillEnabled(boolean enabled) {
         this.autoIceFillEnabled = enabled;
+        com.killer560.hub.util.FeatureBits.changed();
     }
 
     public boolean isIceFillAdaptive() {

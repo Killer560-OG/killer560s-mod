@@ -4,7 +4,6 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
-import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
 import com.killer560.hub.util.BlockHits;
 import com.killer560.hub.util.ModChat;
@@ -61,7 +60,6 @@ final class AutoWeirdos {
     private static BlockPos pendingPos = null;
     private static long pendingSinceMs = 0L;
     private static boolean predatesLogged = false;
-    private static boolean solverOffWarned = false;
     /** The solver was seen empty in this world (see AutoPuzzlesFeature's review fix): its chest is this instance's. */
     private static boolean solverClearedThisLevel = false;
     private static com.killer560.hub.roomdatabase.RoomEntry lastRoom;
@@ -122,7 +120,6 @@ final class AutoWeirdos {
 
     static void levelChanged(Minecraft client) {
         reset(client);
-        solverOffWarned = false;
         solverClearedThisLevel = false;
         CAMERA.drop();
     }
@@ -164,18 +161,6 @@ final class AutoWeirdos {
             letCrouchGo(client);
             pendingPos = null;
             predatesLogged = false;
-            if (!inRoom) {
-                solverOffWarned = false;
-            }
-            return;
-        }
-        if (!WeirdosSolverConfig.getInstance().isEnabled()) {
-            if (!solverOffWarned) {
-                solverOffWarned = true;
-                LOGGER.info("[AutoPuzzles] Weirdos: not acting - Weirdos Solver is off (warned once) tick={}", nowTick());
-                ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Auto Three Weirdos needs "),
-                        ModChat.value("Weirdos Solver"), ModChat.text(" turned on."));
-            }
             return;
         }
         com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();

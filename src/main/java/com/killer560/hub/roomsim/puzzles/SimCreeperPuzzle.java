@@ -428,6 +428,7 @@ public final class SimCreeperPuzzle {
                     boolean[] c = connected;
                     List<Pair> world = worldPairs;
                     if (!SimState.canAct(Minecraft.getInstance()) || c.length == 0 || world.isEmpty()) return;
+                    com.killer560.hub.puzzlesolvers.SolverEspRender.ownDrawing = true;
                     // The held end, drawn rather than built. See pendingPos: changing the block is what made
                     // BeamsSolverFeature call a correct first shot a misaligned pair.
                     BlockPos held = pendingPos;
@@ -459,6 +460,7 @@ public final class SimCreeperPuzzle {
                         com.killer560.hub.puzzlesolvers.SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BEAMS, 
                                 context, line, 0.4f, 0.9f, 1.0f, 1f, 3f);
                     }
+                    com.killer560.hub.puzzlesolvers.SolverEspRender.ownDrawing = false;
                 });
     }
 

@@ -147,7 +147,6 @@ public final class AutoWater {
                                 + " stopped={} elapsedTicks={}", roomName, cfg.isAutoWaterEnabled(),
                         WaterSolverFeature.getCountedClicks(), atChest, stoppedThisRoom, nowTick() - roomStartTick);
                 reset(client);
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             return;

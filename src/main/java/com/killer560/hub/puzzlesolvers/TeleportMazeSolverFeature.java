@@ -63,7 +63,7 @@ public final class TeleportMazeSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeleportMazeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("TeleportMaze Solver tick", () -> TeleportMazeSolverConfig.getInstance().isEnabledRaw()), TeleportMazeSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeleportMazeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("TeleportMaze Solver tick", () -> TeleportMazeSolverConfig.getInstance().isNeededRaw()), TeleportMazeSolverFeature::tick));
         SolverEspRender.registerRender("TeleportMaze Solver", () -> TeleportMazeSolverConfig.getInstance().isEnabledRaw(), TeleportMazeSolverFeature::onWorldRender);
     }
 
@@ -84,10 +84,10 @@ public final class TeleportMazeSolverFeature {
     public static int getTeleportSeq() { return teleportSeq; }
 
     private static void tick(Minecraft client) {
-        if (!TeleportMazeSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!TeleportMazeSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (lastRoomEntry != null || !tpPads.isEmpty()) {
                 if (!"none".equals(LOG.roomKey)) {
-                    LOG.room("none", "solver idle: enabled=" + TeleportMazeSolverConfig.getInstance().isEnabled()
+                    LOG.room("none", "solver idle: enabled=" + TeleportMazeSolverConfig.getInstance().isNeeded()
                             + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                             + " - pads, visited and links cleared (" + visited.size() + " visited, " + links.size()
                             + " links)");
@@ -141,7 +141,7 @@ public final class TeleportMazeSolverFeature {
     /** From {@code PuzzlePacketMixin}, main thread, before vanilla applies the teleport. */
     public static void onPlayerPosition(ClientboundPlayerPositionPacket packet) {
         Minecraft client = Minecraft.getInstance();
-        if (!TeleportMazeSolverConfig.getInstance().isEnabled() || tpPads.isEmpty() || client.player == null) return;
+        if (!TeleportMazeSolverConfig.getInstance().isNeeded() || tpPads.isEmpty() || client.player == null) return;
         Vec3 pos = packet.change().position();
         // 69.5 is a room-relative height: the sim shifts the whole map (SimAltitude), so the bare literal would reject every teleport there.
         if (pos.x % 0.5 != 0.0 || pos.z % 0.5 != 0.0

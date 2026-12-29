@@ -82,7 +82,7 @@ public final class QuizSolverFeature {
         QuizAnswers.refresh();
         // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(QuizSolverFeature::onMessage);
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("QuizSolverFeature", com.killer560.hub.util.FeatureBits.register("Quiz Solver tick", () -> QuizSolverConfig.getInstance().isEnabledRaw()), client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("QuizSolverFeature", com.killer560.hub.util.FeatureBits.register("Quiz Solver tick", () -> QuizSolverConfig.getInstance().isNeededRaw()), client -> {
             onTick();
         }));
         SolverEspRender.registerRender("Quiz Solver", () -> QuizSolverConfig.getInstance().isEnabledRaw(), QuizSolverFeature::onWorldRender);
@@ -232,10 +232,10 @@ public final class QuizSolverFeature {
     }
 
     private static void onTick() {
-        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!QuizSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (lastRoomEntry != null || triviaAnswers != null || options[0].blockPos != null) {
                 LOGGER.info("[QuizSolver] solver idle: enabled={} inDungeon={} inBoss={} - question and positions cleared",
-                        QuizSolverConfig.getInstance().isEnabled(), DungeonState.isInDungeon(), DungeonModel.isInBoss());
+                        QuizSolverConfig.getInstance().isNeeded(), DungeonState.isInDungeon(), DungeonModel.isInBoss());
                 LOG.roomKey = "none";
                 lastRoomEntry = null;
                 reset();
@@ -291,7 +291,7 @@ public final class QuizSolverFeature {
             String name = line.substring(UPDATE.length()).replace("CLICK", "").trim();
             if (!name.isEmpty() && name.length() <= 60 && QuizFacts.MAIN.update(name)) save();
         }
-        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
+        if (!QuizSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
         boolean alpha = AlphaServer.isHere();
         handle(line, alpha, DungeonState.simActive() ? null : QuizFacts.of(alpha));
     }
@@ -418,7 +418,7 @@ public final class QuizSolverFeature {
             BlockPos pillar = options[index].blockPos;
             LOGGER.info("[QuizSolver] solution: option {} \"{}\" is {} - pillar {}", letterOf(index), optionText[index], guessed ? "a guess" : unproved ? "likely" : "correct",
                     pillar == null ? "not placed yet (not in the Quiz room / clay unknown)" : pillar.toShortString());
-            if (unproved && !guessed) {
+            if (unproved && !guessed && QuizSolverConfig.getInstance().isEnabled()) {
                 com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.value(letterOf(index)),
                         com.killer560.hub.util.ModChat.text(" is likely, but not proved "),
                         com.killer560.hub.util.ModChat.dim(alpha ? "on alpha yet." : "since the last SkyBlock update."));
@@ -431,6 +431,7 @@ public final class QuizSolverFeature {
         if (noAnswer) return;
         noAnswer = true;
         LOGGER.info("[QuizSolver] no option matches a known answer for \"{}\" (known {})", question, triviaAnswers);
+        if (!QuizSolverConfig.getInstance().isEnabled()) return;
         com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.bad("No known answer"),
                 com.killer560.hub.util.ModChat.dim(" - answer this one yourself, the solver learns it if it is right."));
     }

@@ -80,7 +80,7 @@ public final class WeirdosSolverFeature {
         SolverEspRender.init();
         // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(WeirdosSolverFeature::onMessage);
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WeirdosSolverFeature", com.killer560.hub.util.FeatureBits.register("Weirdos Solver tick", () -> WeirdosSolverConfig.getInstance().isEnabledRaw()), client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WeirdosSolverFeature", com.killer560.hub.util.FeatureBits.register("Weirdos Solver tick", () -> WeirdosSolverConfig.getInstance().isNeededRaw()), client -> {
             boolean inBoss = DungeonModel.isInBoss();
             // The room INSTANCE, like every other solver here (keyed on it, not the name: a floor can hold two rooms of the same name).
             com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();
@@ -101,10 +101,10 @@ public final class WeirdosSolverFeature {
                 lastRoomEntry = room;
                 reset();
             }
-            if (!WeirdosSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || inBoss) {
+            if (!WeirdosSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || inBoss) {
                 if (hasState()) {
                     LOGGER.info("[WeirdosSolver] solver idle: enabled={} inDungeon={} inBoss={} - answer cleared",
-                            WeirdosSolverConfig.getInstance().isEnabled(), DungeonState.isInDungeon(), inBoss);
+                            WeirdosSolverConfig.getInstance().isNeeded(), DungeonState.isInDungeon(), inBoss);
                 }
                 reset();
             }
@@ -116,7 +116,7 @@ public final class WeirdosSolverFeature {
     private static com.killer560.hub.roomdatabase.RoomEntry lastRoomEntry;
 
     private static void onMessage(Component message) {
-        if (!WeirdosSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
+        if (!WeirdosSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
         // Same room gate the render uses: an "[NPC] ..." line heard anywhere else must not mark chests here.
         com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();
         if (room == null || !"Three Weirdos".equals(room.name)) {
@@ -171,8 +171,7 @@ public final class WeirdosSolverFeature {
             LOGGER.info("[WeirdosSolver] Answer: \"{}\" said a solution line (\"{}\") - the reward is in {}'s chest at {}",
                     npc, dialogue, npc, chestPos.toShortString());
             if (!known) {
-                Minecraft.getInstance().getSoundManager().play(
-                        SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f));
+                chime(Minecraft.getInstance());
             }
         } else {
             if (!chestPos.equals(correctPos)) {
@@ -239,7 +238,7 @@ public final class WeirdosSolverFeature {
             correctPos = candidates.iterator().next();
             LOGGER.info("[WeirdosSolver] Answer (deduced): two weirdos ruled their chests out and no solution line was"
                     + " heard - the reward is in the remaining chest at {}", correctPos.toShortString());
-            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f));
+            chime(client);
         } else if (!deducedLogged) {
             deducedLogged = true;
             LOGGER.info("[WeirdosSolver] Two wrong chests known but {} candidate third chest(s) beside named stands - no"
@@ -315,6 +314,13 @@ public final class WeirdosSolverFeature {
                 npcBlockPos, clayAndRotation[0], clayAndRotation[1], clayAndRotation[2]);
         relative.x += 1;
         return RoomDatabase.toRealCoord(relative, clayAndRotation[0], clayAndRotation[1], clayAndRotation[2]);
+    }
+
+    /** The answer's sound: the solver's own, so silent while it only works for Auto Three Weirdos. */
+    private static void chime(Minecraft client) {
+        if (WeirdosSolverConfig.getInstance().isEnabled()) {
+            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f));
+        }
     }
 
     private static void onWorldRender(LevelRenderContext context) {

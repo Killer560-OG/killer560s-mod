@@ -30,6 +30,8 @@ public final class IceFillSolverFeature {
 
     private static final IceFillData DATA = loadData();
     private static final List<Vec3> currentPath = new ArrayList<>();
+    /** The easy path of the same floors: the one Auto Ice Fill walks, whichever the solver draws. */
+    private static final List<Vec3> easyPath = new ArrayList<>();
     private static RoomEntry lastRoomEntry = null;
     /** The Alternate Path setting the drawn path was built with: flipping it in the room redraws instead of keeping the old line. */
     private static boolean pathOptimized = false;
@@ -45,10 +47,12 @@ public final class IceFillSolverFeature {
     /** Copy of the drawn path (block center x/z, floor y + 0.1) - for AutoPuzzles. Empty until all 3 floors scan. */
     public static List<Vec3> getCurrentPath() { return new ArrayList<>(currentPath); }
 
+    public static List<Vec3> getAutoPath() { return new ArrayList<>(easyPath); }
+
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("IceFillSolverFeature", com.killer560.hub.util.FeatureBits.register("IceFill Solver tick", () -> IceFillSolverConfig.getInstance().isEnabledRaw()), client -> tick(client)));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("IceFillSolverFeature", com.killer560.hub.util.FeatureBits.register("IceFill Solver tick", () -> IceFillSolverConfig.getInstance().isNeededRaw()), client -> tick(client)));
         SolverEspRender.registerRender("IceFill Solver", () -> IceFillSolverConfig.getInstance().isEnabledRaw(), IceFillSolverFeature::onWorldRender);
     }
 
@@ -61,9 +65,9 @@ public final class IceFillSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!IceFillSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
+        if (!IceFillSolverConfig.getInstance().isNeeded() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
-                LOG.room("none", "solver idle: enabled=" + IceFillSolverConfig.getInstance().isEnabled()
+                LOG.room("none", "solver idle: enabled=" + IceFillSolverConfig.getInstance().isNeeded()
                         + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - path cleared");
             }
@@ -75,6 +79,7 @@ public final class IceFillSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             currentPath.clear();
+            easyPath.clear();
         }
         if (!currentPath.isEmpty() && client.player != null && client.level != null) {
             BlockPos t = feetTile(client.level, client.player.position());
@@ -89,6 +94,7 @@ public final class IceFillSolverFeature {
         }
         if (!currentPath.isEmpty() && pathOptimized != IceFillSolverConfig.getInstance().isOptimizedPath()) {
             currentPath.clear();
+            easyPath.clear();
         }
         if (current == null || !"Ice Fill".equals(current.name) || !currentPath.isEmpty()) return;
         int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
@@ -110,6 +116,7 @@ public final class IceFillSolverFeature {
     private static void scanFloors(Level level, int[] clayAndRotation) {
         List<List<List<Pos>>> paths = IceFillSolverConfig.getInstance().isOptimizedPath() ? DATA.hard() : DATA.easy();
         pathOptimized = IceFillSolverConfig.getInstance().isOptimizedPath();
+        easyPath.clear();
         StringBuilder patterns = new StringBuilder(); // logging only: which layout each floor matched
         for (int floorIndex = 0; floorIndex < DATA.identifier().size(); floorIndex++) {
             List<List<Pos>> floorIdentifiers = DATA.identifier().get(floorIndex);
@@ -119,11 +126,9 @@ public final class IceFillSolverFeature {
                 BlockPos mustBeAir = realPos(pair.get(0), clayAndRotation);
                 BlockPos mustBeSolid = realPos(pair.get(1), clayAndRotation);
                 if (level.getBlockState(mustBeAir).isAir() && !level.getBlockState(mustBeSolid).isAir()) {
+                    addPath(DATA.easy(), floorIndex, patternIndex, clayAndRotation, easyPath);
                     if (floorIndex < paths.size() && patternIndex < paths.get(floorIndex).size()) {
-                        for (Pos step : paths.get(floorIndex).get(patternIndex)) {
-                            BlockPos real = realPos(step, clayAndRotation);
-                            currentPath.add(new Vec3(real.getX() + 0.5, real.getY() + 0.1, real.getZ() + 0.5));
-                        }
+                        addPath(paths, floorIndex, patternIndex, clayAndRotation, currentPath);
                     } else {
                         String noPathKey = floorIndex + ":" + patternIndex;
                         if (!noPathKey.equals(noPathLogKey)) {
@@ -143,6 +148,7 @@ public final class IceFillSolverFeature {
                         + floorIdentifiers.size() + " layouts (floors matched so far:" + patterns
                         + ") - ice not spawned/loaded yet or wrong clay/rotation; retrying every tick");
                 currentPath.clear();
+                easyPath.clear();
                 return;
             }
         }
@@ -151,6 +157,14 @@ public final class IceFillSolverFeature {
                 + " points, " + (IceFillSolverConfig.getInstance().isOptimizedPath() ? "optimized" : "easy")
                 + " path, starts at " + (currentPath.isEmpty() ? "none" : String.format(java.util.Locale.ROOT,
                 "%.1f,%.1f,%.1f", currentPath.get(0).x, currentPath.get(0).y, currentPath.get(0).z)));
+    }
+
+    private static void addPath(List<List<List<Pos>>> paths, int floor, int pattern, int[] clayAndRotation, List<Vec3> out) {
+        if (floor >= paths.size() || pattern >= paths.get(floor).size()) return;
+        for (Pos step : paths.get(floor).get(pattern)) {
+            BlockPos real = realPos(step, clayAndRotation);
+            out.add(new Vec3(real.getX() + 0.5, real.getY() + 0.1, real.getZ() + 0.5));
+        }
     }
 
     /** Delegating to {@link PuzzleCoords#real} - see the note there about the sim's floor shift. */
@@ -173,6 +187,7 @@ public final class IceFillSolverFeature {
         pendFrom = null;
         standTile = null;
         currentPath.clear();
+        easyPath.clear();
         inIceFill = false;
     }
 

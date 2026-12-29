@@ -5,7 +5,6 @@ import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
-import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.TicTacToeSecret;
@@ -149,7 +148,6 @@ public final class AutoTicTacToe {
                                 + " game over sent={}", !cfg.isAutoTicTacToeEnabled() ? "switched off" : "left the room",
                         sinceVisit(), totalPlaced, chestStage, endedSent);
                 reset();
-                GUARD.leftRoom();
             }
             wasInRoom = false;
             return;
@@ -270,9 +268,8 @@ public final class AutoTicTacToe {
                 return;
             }
         }
-        if (!GUARD.solverOn(TicTacToeSolverConfig.getInstance().isEnabled()) || best == null || !GUARD.fresh()) {
-            hold(!TicTacToeSolverConfig.getInstance().isEnabled() ? "Tic Tac Toe Solver is off"
-                    : best == null ? (gameOver ? "game over, no move" : "no move from the solver (computer's turn or no board)")
+        if (best == null || !GUARD.fresh()) {
+            hold(best == null ? (gameOver ? "game over, no move" : "no move from the solver (computer's turn or no board)")
                     : "the guard holds it (solver data predates this world, or not trusted yet)");
             return;
         }

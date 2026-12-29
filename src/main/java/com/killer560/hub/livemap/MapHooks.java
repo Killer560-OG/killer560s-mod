@@ -44,16 +44,16 @@ public final class MapHooks {
                 && com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled());
         LiveMapFeature.addScanConsumer("SecretWaypoints", () -> SecretWaypointsConfig.getInstance().isEnabled() || SecretWaypointsConfig.getInstance().isCommunityRoutes());
         if (com.killer560.hub.modules.Modules.installed("puzzlesolvers")) {
-            LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("Quiz", () -> QuizSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("IceFill", () -> IceFillSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("TicTacToe", () -> TicTacToeSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("TeleportMaze", () -> TeleportMazeSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("IcePath", () -> IcePathSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("Weirdos", () -> WeirdosSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("Quiz", () -> QuizSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("IceFill", () -> IceFillSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("TicTacToe", () -> TicTacToeSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("TeleportMaze", () -> TeleportMazeSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("IcePath", () -> IcePathSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("Weirdos", () -> WeirdosSolverConfig.getInstance().isNeeded());
             LiveMapFeature.addScanConsumer("Water", WaterSolverFeature::active);
-            LiveMapFeature.addScanConsumer("Beams", () -> BeamsSolverConfig.getInstance().isEnabled());
-            LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Beams", () -> BeamsSolverConfig.getInstance().isNeeded());
+            LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isNeeded());
         }
         LiveMapFeature.addScanConsumer("InteractiveMap", () -> LiveMapConfig.getInstance().isInteractiveMapEnabled());
         if (BuildVariant.CHEAT_FEATURES_ENABLED && InteractiveMapFeature.ENGINE) {

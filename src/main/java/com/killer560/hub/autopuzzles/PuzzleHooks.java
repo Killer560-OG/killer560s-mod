@@ -16,8 +16,9 @@ public final class PuzzleHooks {
 
     public static volatile BooleanSupplier working = () -> false;
     public static volatile Predicate<String> workingOn = p -> false;
-    /** Auto Water Board is switched on (the stored switches alone): the Water Board Solver then works for it, whatever its own card says. */
-    public static volatile BooleanSupplier autoWater = () -> false;
+    /** The auto that plays this puzzle room is switched on (the stored switches alone): its solver then works for it,
+     *  whatever the solver's own card says. */
+    public static volatile Predicate<String> autoPlays = room -> false;
     /** Auto Water Board warps between the levers (Etherwarp Reposition): the clicks made for its warps are then his to use. */
     public static volatile BooleanSupplier waterWarps = () -> false;
     /** Auto Water Board plays the board he is at and opens its chest itself: Secret Aura leaves that chest alone. */
