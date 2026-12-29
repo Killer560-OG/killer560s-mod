@@ -861,7 +861,8 @@ public final class AutoCroesusFeature {
             return;
         }
         // The one WORLD interaction in this GUI flow, so it takes the tick through CROESUS_NPC (CROESUS is a SCREEN actor). A denial retries next tick.
-        if (!ActionGate.tryAct(ActionGate.Actor.CROESUS_NPC)) {
+        // The left click also waits out his own right click's tick, as every attack does (GrimAC PacketOrderJ).
+        if (reopenAttempts > 0 && ActionGate.hisUseGoesThisTick(client) || !ActionGate.tryAct(ActionGate.Actor.CROESUS_NPC)) {
             return;
         }
         // A point ON his box where the eye's line meets it, and the BODY turned to him first when the reported look misses (GrimAC Hitboxes). Turned this tick, clicked next, given back after.
@@ -875,6 +876,7 @@ public final class AutoCroesusFeature {
             client.gameMode.interact(client.player, entity, new EntityHitResult(entity, aim), InteractionHand.MAIN_HAND);
         } else {
             client.gameMode.attack(client.player, entity);
+            McCompat.swingAttack(client.player); // an attack with no swing behind it draws PacketOrderB
         }
         reopenAttempts++;
         reopenSent = true;
