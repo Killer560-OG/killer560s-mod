@@ -68,7 +68,7 @@ public final class EspTypes {
                     .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_filled_shell"))
                     .withCull(true)
                     .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, BIAS_SLOPE, BIAS_CONSTANT))
-                    .build())), "killer560smod_esp_filled_shell", false, BIAS_SLOPE, BIAS_CONSTANT)
+                    .build())), "killer560smod_esp_filled_shell", false, BIAS_SLOPE, BIAS_CONSTANT, true)
                     .createRenderSetup());
 
     /** Depth-tested (with {@link #BIAS_SLOPE} bias) and depth-writing translucent debug fill. */
@@ -78,6 +78,15 @@ public final class EspTypes {
                     .withCull(false)
                     .withDepthStencilState(DEPTH_BIASED)
                     .build())).sortOnUpload(), "killer560smod_esp_filled_depth", false, BIAS_SLOPE, BIAS_CONSTANT)
+                    .createRenderSetup());
+
+    /** {@link #FILLED} with back faces culled: the Mob Outline shell of {@link ModelHighlights}. */
+    public static final RenderType HULL = RenderType.create("killer560smod_esp_hull_depth",
+            McRender.withOitDepthBias(RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_hull_depth"))
+                    .withCull(true)
+                    .withDepthStencilState(DEPTH_BIASED)
+                    .build())).sortOnUpload(), "killer560smod_esp_hull_depth", false, BIAS_SLOPE, BIAS_CONSTANT, true)
                     .createRenderSetup());
 
     /** Depth-tested (biased like {@link #FILLED}) and depth-writing lines. */

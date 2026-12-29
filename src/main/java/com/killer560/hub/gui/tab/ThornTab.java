@@ -80,7 +80,7 @@ public class ThornTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getStyle() != ThornConfig.Style.GLOW) {
+        if (cfg.getStyle() != com.killer560.hub.util.MobStyle.GLOW) {
             float min = ThornConfig.MIN_LINE_WIDTH;
             float max = ThornConfig.MAX_LINE_WIDTH;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, lineWidthText(cfg), (cfg.getLineWidth() - min) / (max - min)) {

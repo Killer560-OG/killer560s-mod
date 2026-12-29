@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import com.killer560.hub.util.MobStyle;
 
 /**
  * Thorn ESP during the F4/M4 boss fight: the Spirit Bear (a Player named "Spirit Bear..."), the six spirit animals
@@ -38,7 +39,7 @@ public final class ThornEspFeature {
     static boolean seesThroughWalls() {
         ThornConfig cfg = ThornConfig.getInstance();
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isThroughWalls() || cfg.isAllMobsThroughWalls()
-                || cfg.isBatsThroughWalls() || cfg.getStyle() == ThornConfig.Style.GLOW);
+                || cfg.isBatsThroughWalls() || cfg.getStyle() == MobStyle.GLOW);
     }
 
 
@@ -66,7 +67,11 @@ public final class ThornEspFeature {
                 ? null : targets.get(entity.getId());
     }
 
+    /** The Mob-style targets, drawn on their models. */
+    private static final com.killer560.hub.util.ModelHighlights.Targets MODEL = com.killer560.hub.util.ModelHighlights.owner();
+
     static void reset() {
+        MODEL.clear();
         targets = Map.of();
         glowTargets = Map.of();
         bowIds = Set.of();
@@ -146,7 +151,18 @@ public final class ThornEspFeature {
         targets = snapshot;
         bowIds = Set.copyOf(bows);
         forcedIds = Set.copyOf(forced);
-        glowTargets = cfg.getStyle() == ThornConfig.Style.GLOW ? safe ? legit : snapshot : Map.of();
+        MobStyle style = cfg.getStyle();
+        glowTargets = style == MobStyle.GLOW ? safe ? legit : snapshot : Map.of();
+        // The Mob styles are drawn on the models (a Spirit Bow keeps its box). Under Stream Safe only a target in sight is,
+        // depth tested like the legit build.
+        MODEL.clear();
+        if (style.model()) {
+            float width = cfg.getLineWidth();
+            for (Map.Entry<Integer, Integer> e : (safe ? legit : snapshot).entrySet()) {
+                if (bows.contains(e.getKey())) continue;
+                MODEL.put(e.getKey(), e.getValue(), style, !safe && (throughWalls || forced.contains(e.getKey())), width);
+            }
+        }
     }
 
     /** A living, visible mob that is not a bat, a stand or a player - or the Spirit Bear, which Hypixel makes a player. */
@@ -182,13 +198,15 @@ public final class ThornEspFeature {
         Map<Integer, Integer> current = legit ? inSight : targets;
         ThornConfig cfg = ThornConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        if (current.isEmpty() || client.level == null || cfg.getStyle() == ThornConfig.Style.GLOW && (legit || !(SAFE.on() && seesThroughWalls()))
-                || !ThornFeature.inThornBoss()) {
+        MobStyle style = cfg.getStyle();
+        // Stream Safe's overlay pass: a glow or a model highlight cannot leave the frame, so the hitbox stands in there.
+        boolean overlay = !legit && SAFE.on() && seesThroughWalls();
+        if (current.isEmpty() || client.level == null || style == MobStyle.GLOW && !overlay || !ThornFeature.inThornBoss()) {
             return;
         }
         boolean throughWalls = cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() == ThornConfig.Style.FILLED || cfg.getStyle() == ThornConfig.Style.FILL;
-        boolean outlined = cfg.getStyle() != ThornConfig.Style.FILL;
+        boolean filled = style.fill;
+        boolean outlined = style.outline || style == MobStyle.GLOW;
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Set<Integer> bows = bowIds;
@@ -196,8 +214,10 @@ public final class ThornEspFeature {
         for (Map.Entry<Integer, Integer> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
             if (entity == null || entity.isRemoved() || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
+            boolean bow = bows.contains(entity.getId());
+            if (!bow && !overlay && !style.hitbox(entity)) continue; // drawn on its model
             AABB box;
-            if (bows.contains(entity.getId())) {
+            if (bow) {
                 box = bowBox(client, entity);
             } else {
                 Vec3 lerped = entity.getPosition(partialTick);

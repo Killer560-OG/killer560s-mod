@@ -1,6 +1,7 @@
 package com.killer560.hub.mobesp;
 
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.MobStyle;
 import com.killer560.hub.cheatutils.WitherEspFeature;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
@@ -64,7 +65,7 @@ public final class MobEspFeature {
     }
 
     /** Everything a box target needs; glow targets only need the color. */
-    record Box(int argb, boolean filled, boolean throughWalls) {
+    record Box(int argb, MobStyle style, boolean throughWalls) {
     }
 
     /** Entity id -> box spec, rebuilt every client tick; read by the render callback. */
@@ -235,9 +236,7 @@ public final class MobEspFeature {
         }
 
         boolean throughWalls = cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() == MobEspConfig.Style.FILLED || cfg.getStyle() == MobEspConfig.Style.FILL;
-        boolean glow = cfg.getStyle() == MobEspConfig.Style.GLOW;
-        boolean witherGlow = cfg.getWitherHighlightStyle() == MobEspConfig.WitherStyle.GLOW;
+        MobStyle style = cfg.getStyle();
         Vec3 eye = client.player.getEyePosition();
         // Room Scoped replaces Range entirely for bats; if the room isn't known yet (map not
         // scanned, or standing off the grid) fall back to Range rather than showing nothing.
@@ -278,7 +277,7 @@ public final class MobEspFeature {
                 // a blood mob also counts as seen when the middle of its box is.
                 boolean seen = throughWalls || hasLineOfSight(client, eye, entity)
                         || hasLineOfSightTo(client, eye, entity, entity.getBoundingBox().getCenter(), BODY_LOS_KEY);
-                if (seen && accept(client, eye, entity, Double.MAX_VALUE, null, true, glow, filled, throughWalls,
+                if (seen && accept(client, eye, entity, Double.MAX_VALUE, null, true, style, throughWalls,
                         foundBoxes, foundGlows, cfg.getBloodColor())) {
                     bloodDrawn++;
                 }
@@ -291,9 +290,7 @@ public final class MobEspFeature {
                 // The same color in both modes.
                 int color = cfg.getWitherHighlightColor();
                 boolean wallsOk = espMode;
-                boolean asGlow = espMode ? glow : witherGlow;
-                boolean asFilled = espMode ? filled : !witherGlow;
-                if (accept(client, eye, entity, Double.MAX_VALUE, null, wallsOk, asGlow, asFilled, wallsOk,
+                if (accept(client, eye, entity, Double.MAX_VALUE, null, wallsOk, espMode ? style : cfg.getWitherHighlightStyle(), wallsOk,
                         foundBoxes, foundGlows, color)) {
                     withers++;
                     if (witherTracer) {
@@ -301,7 +298,7 @@ public final class MobEspFeature {
                     }
                 }
             } else if (wantBats && entity instanceof Bat bat) {
-                if (isSecretBat(bat) && accept(client, eye, bat, rangeSq, roomBox, throughWalls, glow, filled,
+                if (isSecretBat(bat) && accept(client, eye, bat, rangeSq, roomBox, throughWalls, style,
                         throughWalls, foundBoxes, foundGlows, cfg.getBatColor())) {
                     bats++;
                 }
@@ -322,13 +319,13 @@ public final class MobEspFeature {
                 }
                 // Starred mobs ignore Range and Room Scoped: all of them are drawn until they die, wherever they are.
                 // Line of sight still applies.
-                if (wantStars && mob != null && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, glow, filled,
+                if (wantStars && mob != null && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, style,
                         throughWalls, foundBoxes, foundGlows, starredColor)) {
                     stars++;
                 }
             } else if (readStars && entity instanceof Player p && isMiniboss(client, p)) {
                 rememberStarred(p);
-                if (wantStars && accept(client, eye, p, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls,
+                if (wantStars && accept(client, eye, p, Double.MAX_VALUE, null, throughWalls, style, throughWalls,
                         foundBoxes, foundGlows, starredColor)) {
                     stars++;
                 }
@@ -337,7 +334,7 @@ public final class MobEspFeature {
                 mimicsSeen.add(z);
             } else if (nextRooms && isValidMob(client, entity) && entity.isAlive() && NextRooms.starred(client, entity)
                     && !ignoredMiniboss(client, entity)
-                    && accept(client, eye, entity, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls,
+                    && accept(client, eye, entity, Double.MAX_VALUE, null, throughWalls, style, throughWalls,
                             foundBoxes, foundGlows, starredColor)) {
                 // A mob of the next room whose name tag is not here yet: drawn, never remembered as starred.
                 stars++;
@@ -350,16 +347,16 @@ public final class MobEspFeature {
         if (readStars) {
             // Starred mobs whose name-tag stand the client no longer has: servers keep stands loaded for a shorter range
             // than mobs, so a mob 1.5-2 room tiles away stays while its star does not. A mob once seen starred stays starred.
-            stars += rememberedStarred(client, eye, wantStars, throughWalls, glow, filled, foundBoxes, foundGlows,
+            stars += rememberedStarred(client, eye, wantStars, throughWalls, style, foundBoxes, foundGlows,
                     starredColor);
         }
         if (wantFels) {
-            fels(client, eye, felSkullsSeen, throughWalls, glow, filled, foundBoxes, foundGlows, cfg.getFelColor());
+            fels(client, eye, felSkullsSeen, throughWalls, style, foundBoxes, foundGlows, cfg.getFelColor());
         } else if (!PREDICTED_FELS.isEmpty()) {
             PREDICTED_FELS.clear();
         }
         if (wantMimic) {
-            mimics(client, eye, mimicsSeen, throughWalls, glow, filled, foundBoxes, foundGlows, cfg.getMimicColor());
+            mimics(client, eye, mimicsSeen, throughWalls, style, foundBoxes, foundGlows, cfg.getMimicColor());
         }
         // A target that FAILED the raycast must keep its cached "not visible" answer, or the expensive case would
         // never be cached at all - so prune by age instead of by what got accepted this tick.
@@ -369,6 +366,18 @@ public final class MobEspFeature {
 
         if (!foundBoxes.equals(boxTargets)) {
             boxTargets = Map.copyOf(foundBoxes);
+        }
+        // The Mob styles are drawn on the models. Under Stream Safe only a target in sight is, depth tested like the legit build.
+        MODEL.clear();
+        if (style.model() || cfg.getWitherHighlightStyle().model()) {
+            float width = cfg.getLineWidth();
+            for (Map.Entry<Integer, Box> e : foundBoxes.entrySet()) {
+                Box b = e.getValue();
+                boolean walls = b.throughWalls();
+                if (b.style().model() && !(streamSafe && walls && !FOUND_SIGHT.contains(e.getKey()))) {
+                    MODEL.put(e.getKey(), b.argb(), b.style(), walls && !streamSafe, width);
+                }
+            }
         }
         boolean sightChanged = !FOUND_SIGHT.equals(inSight);
         if (sightChanged) {
@@ -450,7 +459,7 @@ public final class MobEspFeature {
      * @param skipRaycast  true to accept without a line-of-sight check (through-walls modes only)
      */
     private static boolean accept(Minecraft client, Vec3 eye, Entity target, double rangeSq, AABB roomBox,
-                                  boolean skipRaycast, boolean asGlow, boolean asFilled, boolean noDepth,
+                                  boolean skipRaycast, MobStyle as, boolean noDepth,
                                   Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
         Integer id = target.getId(); // boxed once
         if (target.isRemoved() || foundBoxes.containsKey(id) || foundGlows.containsKey(id)) return false;
@@ -462,16 +471,34 @@ public final class MobEspFeature {
         }
         if (!skipRaycast && !hasLineOfSight(client, eye, target)) return false;
         if (streamSafe && (!noDepth || hasLineOfSight(client, eye, target))) FOUND_SIGHT.add(id);
-        if (asGlow) {
+        if (as == MobStyle.GLOW) {
             foundGlows.put(id, color);
         } else {
             Box box = lastBox;
-            if (box == null || box.argb() != color || box.filled() != asFilled || box.throughWalls() != noDepth) {
-                box = lastBox = new Box(color, asFilled, noDepth);
+            if (box == null || box.argb() != color || box.style() != as || box.throughWalls() != noDepth) {
+                box = lastBox = new Box(color, as, noDepth);
             }
             foundBoxes.put(id, box);
         }
         return true;
+    }
+
+    /** Testkit: hitboxes drawn since boot (a mob drawn on its model gets none). */
+    public static long boxesDrawn() { return drawnBoxes; }
+    private static long drawnBoxes;
+
+    /** One box moved by (dx, dy, dz) in {@code style}'s fill and outline, into the through-walls or the depth-tested lists. */
+    private static void addBox(MobStyle style, boolean walls, AABB bb, double dx, double dy, double dz,
+                               float r, float g, float b, float a) {
+        drawnBoxes++;
+        if (style.fill) {
+            (walls ? FILL_WALLS : FILL_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy,
+                    bb.maxZ + dz, r, g, b, a * 0.35f);
+        }
+        if (style.outline) {
+            (walls ? LINE_WALLS : LINE_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy,
+                    bb.maxZ + dz, r, g, b, a);
+        }
     }
 
     /** The last box spec handed out: every target of one kind shares one, so a tick allocates none. Client thread. */
@@ -517,11 +544,14 @@ public final class MobEspFeature {
         FILL_WALLS.clear();
         LINE_DEPTH.clear();
         LINE_WALLS.clear();
-        boolean fillOnly = MobEspConfig.getInstance().getStyle() == MobEspConfig.Style.FILL;
         for (Map.Entry<Integer, Box> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
             if (!WorldRenderUtils.boxable(entity) || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
             Box box = target.getValue();
+            boolean walls = box.throughWalls();
+            // A Mob style is drawn on the model; its hitbox stands in on the Stream Safe overlay and for an invisible mob.
+            boolean onModel = !box.style().hitbox(entity);
+            if (onModel && !(safe && walls)) continue;
             // entity.getBoundingBox().move(entity.getPosition(partialTick).subtract(entity.position())), without the
             // three allocations.
             double dx = net.minecraft.util.Mth.lerp(partialTick, entity.xo, entity.getX()) - entity.getX();
@@ -531,40 +561,16 @@ public final class MobEspFeature {
             int argb = box.argb();
             float r = ((argb >> 16) & 0xFF) / 255f, g = ((argb >> 8) & 0xFF) / 255f, b = (argb & 0xFF) / 255f;
             float a = EspRenderer.alpha(argb);
-            if (box.filled()) {
-                (box.throughWalls() ? FILL_WALLS : FILL_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz,
-                        bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a * 0.35f);
-            }
-            if (fillOnly && box.filled()) continue;
-            (box.throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz,
-                    bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
-            if (safe && box.throughWalls() && inSight.contains(target.getKey())) {
-                if (box.filled()) {
-                    FILL_DEPTH.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
-                            r, g, b, a * 0.35f);
-                }
-                LINE_DEPTH.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
-                        r, g, b, a);
-            }
+            addBox(box.style(), walls, bb, dx, dy, dz, r, g, b, a);
+            if (safe && walls && !onModel && inSight.contains(target.getKey())) addBox(box.style(), false, bb, dx, dy, dz, r, g, b, a);
         }
         for (ChestBox c : chests) {
             AABB bb = c.box();
             int argb = c.spec().argb();
             float r = ((argb >> 16) & 0xFF) / 255f, g = ((argb >> 8) & 0xFF) / 255f, b = (argb & 0xFF) / 255f;
             float a = EspRenderer.alpha(argb);
-            if (c.spec().filled()) {
-                (c.spec().throughWalls() ? FILL_WALLS : FILL_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
-                        r, g, b, a * 0.35f);
-            }
-            if (fillOnly && c.spec().filled()) continue;
-            (c.spec().throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
-                    r, g, b, a);
-            if (safe && c.spec().throughWalls() && c.inSight()) {
-                if (c.spec().filled()) {
-                    FILL_DEPTH.add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, r, g, b, a * 0.35f);
-                }
-                LINE_DEPTH.add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, r, g, b, a);
-            }
+            addBox(c.spec().style(), c.spec().throughWalls(), bb, 0, 0, 0, r, g, b, a);
+            if (safe && c.spec().throughWalls() && c.inSight()) addBox(c.spec().style(), false, bb, 0, 0, 0, r, g, b, a);
         }
         if (safe) {
             // Glow cannot leave the game's frame: a glowing target is outlined on the overlay instead.
@@ -903,8 +909,8 @@ public final class MobEspFeature {
     }
 
     /** Draws the remembered starred mobs this tick's stands did not already draw; forgets the dead. */
-    private static int rememberedStarred(Minecraft client, Vec3 eye, boolean draw, boolean throughWalls, boolean glow,
-                                         boolean filled, Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows,
+    private static int rememberedStarred(Minecraft client, Vec3 eye, boolean draw, boolean throughWalls, MobStyle style,
+                                         Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows,
                                          int color) {
         int drawn = 0;
         Iterator<Integer> it = KNOWN_STARRED.iterator();
@@ -914,7 +920,7 @@ public final class MobEspFeature {
                 it.remove();
                 continue;
             }
-            if (draw && !GhostMobs.hidden(mob) && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls,
+            if (draw && !GhostMobs.hidden(mob) && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, style, throughWalls,
                     foundBoxes, foundGlows, color)) {
                 drawn++;
                 rememberedDrawn++;
@@ -948,8 +954,8 @@ public final class MobEspFeature {
      * starred mobs or predicted Fels were seen and none is left alive, every other Fel skull is drawn too (the missing star
      * is in one of them). Once the map shows the room cleared, none of its skulls is drawn.
      */
-    private static void fels(Minecraft client, Vec3 eye, List<ArmorStand> skulls, boolean throughWalls, boolean glow,
-                             boolean filled, Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
+    private static void fels(Minecraft client, Vec3 eye, List<ArmorStand> skulls, boolean throughWalls, MobStyle style,
+                             Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
         LAST_FELS_DRAWN.clear();
         lastOtherFelsDrawn = 0;
         List<Entity> starred = FEL_STARRED;
@@ -994,7 +1000,7 @@ public final class MobEspFeature {
             boolean predicted = PREDICTED_FELS.contains(s.getId());
             boolean others = !predicted && STARRED_ROOMS.contains(room) && !busy.contains(room) && !roomCleared(room);
             if (predicted && roomCleared(room)) continue;
-            if ((predicted || others) && accept(client, eye, s, Double.MAX_VALUE, null, throughWalls, glow, filled,
+            if ((predicted || others) && accept(client, eye, s, Double.MAX_VALUE, null, throughWalls, style,
                     throughWalls, foundBoxes, foundGlows, color)) {
                 LAST_FELS_DRAWN.add(s.getId());
                 if (others) {
@@ -1033,11 +1039,11 @@ public final class MobEspFeature {
      * Mimic: a baby zombie and, before it comes out, the trapped chest it hides in. A chest stops being drawn once a mimic
      * has been seen beside it.
      */
-    private static void mimics(Minecraft client, Vec3 eye, List<Entity> mimics, boolean throughWalls, boolean glow,
-                               boolean filled, Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
+    private static void mimics(Minecraft client, Vec3 eye, List<Entity> mimics, boolean throughWalls, MobStyle style,
+                               Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
         lastMimicsDrawn = 0;
         for (Entity m : mimics) {
-            if (accept(client, eye, m, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls, foundBoxes,
+            if (accept(client, eye, m, Double.MAX_VALUE, null, throughWalls, style, throughWalls, foundBoxes,
                     foundGlows, color)) {
                 lastMimicsDrawn++;
             }
@@ -1076,7 +1082,7 @@ public final class MobEspFeature {
                     boolean seen = throughWalls || clearTo(client, eye, c);
                     if (seen) {
                         out.add(new ChestBox(new AABB(p.getX() + 0.0625, p.getY(), p.getZ() + 0.0625, p.getX() + 0.9375,
-                                p.getY() + 0.875, p.getZ() + 0.9375), new Box(color, filled || glow, throughWalls),
+                                p.getY() + 0.875, p.getZ() + 0.9375), new Box(color, style == MobStyle.GLOW ? MobStyle.FILLED : style, throughWalls),
                                 streamSafe && (!throughWalls || clearTo(client, eye, c))));
                     }
                 }
@@ -1116,7 +1122,11 @@ public final class MobEspFeature {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-mobesp");
 
+    /** The Mob-style targets, drawn on their models. */
+    private static final com.killer560.hub.util.ModelHighlights.Targets MODEL = com.killer560.hub.util.ModelHighlights.owner();
+
     private static void clearTargets() {
+        MODEL.clear();
         chestTargets = List.of();
         boxTargets = Map.of();
         glowSet = NO_GLOW;

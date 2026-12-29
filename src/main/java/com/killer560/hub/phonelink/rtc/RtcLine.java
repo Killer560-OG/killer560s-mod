@@ -28,6 +28,7 @@ import dev.onvoid.webrtc.RTCRtpTransceiverInit;
 import dev.onvoid.webrtc.RTCSdpType;
 import dev.onvoid.webrtc.RTCSessionDescription;
 import dev.onvoid.webrtc.RTCStats;
+import dev.onvoid.webrtc.RTCStatsType;
 import dev.onvoid.webrtc.SetSessionDescriptionObserver;
 import dev.onvoid.webrtc.media.FourCC;
 import dev.onvoid.webrtc.media.MediaType;
@@ -64,7 +65,10 @@ public final class RtcLine implements PhoneRtc.Line {
     private final RTCRtpSender sender;
     private final RTCRtpTransceiver video;
     private final RTCDataChannel state, orders;
-    private boolean closed, offered, answered;
+    private volatile boolean closed;
+    private boolean offered;
+    /** {@link #early} is its lock: the library's thread never waits for this line's own, someone may hold that and wait for the library. */
+    private boolean answered;
     /** Addresses that came before the answer was taken in. */
     private final List<RTCIceCandidate> early = new ArrayList<>();
 
@@ -184,11 +188,17 @@ public final class RtcLine implements PhoneRtc.Line {
     }
 
     @Override
-    public synchronized void candidate(String mid, int index, String candidate) {
+    public void candidate(String mid, int index, String candidate) {
         RTCIceCandidate c = new RTCIceCandidate(mid, index, candidate);
-        if (closed) return;
-        if (answered) pc.addIceCandidate(c);
-        else early.add(c);
+        synchronized (early) {
+            if (!answered) {
+                early.add(c);
+                return;
+            }
+        }
+        synchronized (this) {
+            if (!closed) pc.addIceCandidate(c);
+        }
     }
 
     private final class Done implements SetSessionDescriptionObserver {
@@ -199,11 +209,13 @@ public final class RtcLine implements PhoneRtc.Line {
         @Override
         public void onSuccess() {
             if (!what.equals("answer")) return;
-            synchronized (RtcLine.this) {
+            List<RTCIceCandidate> now;
+            synchronized (early) {
                 answered = true;
-                if (!closed) early.forEach(pc::addIceCandidate);
+                now = List.copyOf(early);
                 early.clear();
             }
+            if (!closed) now.forEach(pc::addIceCandidate);
         }
 
         @Override
@@ -247,6 +259,40 @@ public final class RtcLine implements PhoneRtc.Line {
             }
             out.accept(b.toString());
         });
+    }
+
+    @Override
+    public synchronized void numbers(Consumer<java.util.Map<String, Object>> out) {
+        if (closed) return;
+        pc.getStats(report -> {
+            java.util.Map<String, Object> all = new java.util.HashMap<>();
+            for (RTCStats s : report.getStats().values()) {
+                boolean way = s.getType() == RTCStatsType.CANDIDATE_PAIR;
+                if (way ? Boolean.TRUE.equals(s.getAttributes().get("nominated")) : s.getType() == RTCStatsType.OUTBOUND_RTP || s.getType() == RTCStatsType.REMOTE_INBOUND_RTP) {
+                    // The way counts bytes and packets too, those of the picture are the ones asked for.
+                    s.getAttributes().forEach((k, v) -> {
+                        if (!way || k.equals("availableOutgoingBitrate") || k.equals("currentRoundTripTime")) all.put(k, v);
+                    });
+                }
+            }
+            out.accept(all);
+        });
+    }
+
+    @Override
+    public synchronized void ways(java.util.function.BiConsumer<String, Object[]> out) {
+        if (closed) return;
+        pc.getStats(report -> report.getStats().forEach((id, s) -> {
+            if (s.getType() != RTCStatsType.CANDIDATE_PAIR) return;
+            var a = s.getAttributes();
+            RTCStats here = report.getStats().get(String.valueOf(a.get("localCandidateId"))), there = report.getStats().get(String.valueOf(a.get("remoteCandidateId")));
+            if (here != null && there != null) out.accept(id, new Object[]{kind(here) + ">" + kind(there), a.get("requestsSent"), a.get("responsesReceived"), a.get("requestsReceived")});
+        }));
+    }
+
+    private static String kind(RTCStats s) {
+        Object ip = s.getAttributes().getOrDefault("address", s.getAttributes().get("ip"));
+        return PhoneRtc.kind(String.valueOf(s.getAttributes().get("candidateType")).toLowerCase(java.util.Locale.ROOT), ip == null ? null : ip.toString());
     }
 
     @Override

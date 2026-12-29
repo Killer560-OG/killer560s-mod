@@ -23,10 +23,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.killer560.hub.compat.McRender;
+import com.killer560.hub.util.MobStyle;
 
 /**
  * Teammate Highlight: boxes your dungeon party, colored by class ({@link DungeonClass#color()}), with optional name and
- * distance labels. Box styles only (the glow outline belongs to the {@code cheatutils} mixins). Teammates and classes
+ * distance labels. Glow and the Mob styles go through {@link com.killer560.hub.util.ModelHighlights}. Teammates and classes
  * come from {@link PartyTracker}; line of sight uses a {@code Level#clip} raycast, and Through Walls is cheat-only.
  * <p>
  * Object Hider wins: a teammate it hides (Clean End) is skipped, or the box would float around nothing.
@@ -48,16 +49,22 @@ public final class TeammatesFeature {
 
     public static void register() {
         TeammatesEspRenderer.init();
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeammatesFeature", com.killer560.hub.util.FeatureBits.register("Teammates tick", () -> TeammatesConfig.getInstance().isEnabledRaw()), client -> tick()));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeammatesFeature", TICK_BIT, client -> tick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("Teammates render", () -> TeammatesConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, TeammatesConfig.getInstance().isThroughWalls(), c -> render(c, false), c -> render(c, true))));
     }
+
+    private static final int TICK_BIT = com.killer560.hub.util.FeatureBits.register("Teammates tick", () -> TeammatesConfig.getInstance().isEnabledRaw());
+
+    /** The Glow and Mob-style targets; dropped with the tick's bit, as no tick clears them once the feature is off. */
+    private static final com.killer560.hub.util.ModelHighlights.Targets MODEL = com.killer560.hub.util.ModelHighlights.owner(TICK_BIT);
 
     private static void tick() {
         TeammatesConfig cfg = TeammatesConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         if (!cfg.isEnabled() || !DungeonState.isInDungeon() || client.level == null || client.player == null) {
             targets = Map.of();
+            MODEL.clear();
             return;
         }
         boolean throughWalls = cfg.isThroughWalls();
@@ -90,6 +97,16 @@ public final class TeammatesFeature {
         }
         inSight = legit == null ? java.util.Set.of() : legit;
         targets = found == null ? Map.of() : found;
+        // Under Stream Safe only a teammate in sight keeps the glow or model highlight, depth tested like the legit build.
+        MobStyle style = cfg.getStyle();
+        MODEL.clear();
+        if (found != null && (style.model() || style == MobStyle.GLOW)) {
+            float width = cfg.getLineWidth();
+            for (Map.Entry<Integer, Integer> e : found.entrySet()) {
+                if (legit != null && !legit.contains(e.getKey())) continue;
+                MODEL.put(e.getKey(), e.getValue(), style, throughWalls && legit == null, width);
+            }
+        }
     }
 
     /** A real (not a Hypixel NPC) player the party tracker lists. */
@@ -118,8 +135,11 @@ public final class TeammatesFeature {
         Minecraft client = Minecraft.getInstance();
         if (current.isEmpty() || client.level == null || client.player == null || !cfg.isEnabled()) return;
         boolean throughWalls = !legit && cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() != TeammatesConfig.Style.OUTLINE;
-        boolean outlined = cfg.getStyle() != TeammatesConfig.Style.FILL;
+        MobStyle style = cfg.getStyle();
+        // Stream Safe's overlay pass: a glow or a model highlight cannot leave the frame, so the hitbox stands in there.
+        boolean overlay = !legit && cfg.isThroughWalls() && SAFE.on();
+        boolean filled = style.fill;
+        boolean outlined = style.outline || style == MobStyle.GLOW;
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 selfPos = client.player.getPosition(partialTick);
@@ -138,11 +158,12 @@ public final class TeammatesFeature {
             AABB bb = player.getBoundingBox();
             float a = TeammatesEspRenderer.alpha(color);
             float r = ((color >> 16) & 0xFF) / 255f, g = ((color >> 8) & 0xFF) / 255f, b = (color & 0xFF) / 255f;
-            if (filled) {
+            boolean box = overlay || style.hitbox(player);
+            if (box && filled) {
                 FILLS.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
                         r, g, b, a * 0.35f);
             }
-            if (outlined) LINES.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
+            if (box && outlined) LINES.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
 
             double ddx = lx - selfPos.x, ddy = ly - selfPos.y, ddz = lz - selfPos.z;
             String label = labelText(cfg, player.getId(), player.getGameProfile().name(),

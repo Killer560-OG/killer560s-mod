@@ -65,9 +65,16 @@ public final class McRender {
     /** As {@link #withOitNoDepth}, for a depth-tested type: every stage's depth test (GREATER_THAN_OR_EQUAL, no write) gets the bias. */
     public static RenderSetup.RenderSetupBuilder withOitDepthBias(RenderSetup.RenderSetupBuilder builder, String name,
                                                                   boolean lines, float slope, float constant) {
+        return withOitDepthBias(builder, name, lines, slope, constant, false);
+    }
+
+    /** {@link #withOitDepthBias(RenderSetup.RenderSetupBuilder, String, boolean, float, float)}, back faces culled when {@code cull}. */
+    public static RenderSetup.RenderSetupBuilder withOitDepthBias(RenderSetup.RenderSetupBuilder builder, String name,
+                                                                  boolean lines, float slope, float constant, boolean cull) {
         com.mojang.renderpearl.api.pipeline.DepthStencilState test = new com.mojang.renderpearl.api.pipeline.DepthStencilState(
                 com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN_OR_EQUAL, false, slope, constant);
-        java.util.function.Consumer<RenderPipeline.Builder> bias = b -> b.withDepthStencilState(test);
+        java.util.function.Consumer<RenderPipeline.Builder> bias = cull
+                ? b -> b.withDepthStencilState(test).withCull(true) : b -> b.withDepthStencilState(test);
         return builder.setOitPipelines(net.minecraft.client.renderer.RenderPipelines.register(
                 net.minecraft.client.renderer.oit.OitPipelineSet.builder(name, RenderPipeline.builder(lines
                         ? net.minecraft.client.renderer.RenderPipelines.OIT_LINES_SNIPPET

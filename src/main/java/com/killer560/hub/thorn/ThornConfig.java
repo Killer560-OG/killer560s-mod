@@ -1,6 +1,7 @@
 package com.killer560.hub.thorn;
 
 import com.killer560.hub.util.ModPaths;
+import com.killer560.hub.util.MobStyle;
 import com.killer560.hub.util.BoolFields;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -24,16 +25,6 @@ import java.util.Locale;
 public final class ThornConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-thorn.json");
-
-    public enum Style {
-        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline"), GLOW("Glow");
-
-        public final String label;
-
-        Style(String label) {
-            this.label = label;
-        }
-    }
 
     /** One stun-spot waypoint. {@code floor} is "F4", "M4" or "ANY". */
     public record StunSpot(double x, double y, double z, String label, String floor) {
@@ -67,7 +58,7 @@ public final class ThornConfig {
     private int bearColor = DEFAULT_BEAR_COLOR;
     private int mobColor = DEFAULT_MOB_COLOR;
     private int bowColor = DEFAULT_BOW_COLOR;
-    private Style style = Style.OUTLINE;
+    private MobStyle style = MobStyle.OUTLINE;
     private float lineWidth = 2.0f;
     /** Cheat build only - see {@link #isThroughWalls()}. */
     private boolean throughWalls = false;
@@ -139,7 +130,7 @@ public final class ThornConfig {
             cfg.bearColor = ConfigJson.getInt(obj, "bearColor", DEFAULT_BEAR_COLOR);
             cfg.mobColor = ConfigJson.getInt(obj, "mobColor", DEFAULT_MOB_COLOR);
             cfg.bowColor = ConfigJson.getInt(obj, "bowColor", DEFAULT_BOW_COLOR);
-            cfg.style = ConfigJson.getEnum(obj, "style", Style.class, Style.OUTLINE);
+            cfg.style = ConfigJson.getEnum(obj, "style", MobStyle.class, MobStyle.OUTLINE);
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2.0f));
             cfg.stunSpotColor = ConfigJson.getInt(obj, "stunSpotColor", DEFAULT_STUN_SPOT_COLOR);
             if (legacyWholeOff) {
@@ -245,13 +236,9 @@ public final class ThornConfig {
     public int getBowColor() { return bowColor; }
     public void setBowColor(int v) { bowColor = v; }
 
-    public Style getStyle() { return style; }
+    public MobStyle getStyle() { return style; }
     public void cycleStyle() { cycleStyle(1); }
-
-    public void cycleStyle(int dir) {
-        Style[] all = Style.values();
-        style = all[Math.floorMod(style.ordinal() + dir, all.length)];
-    }
+    public void cycleStyle(int dir) { style = style.step(dir); }
 
     public float getLineWidth() { return lineWidth; }
     public void setLineWidth(float v) {

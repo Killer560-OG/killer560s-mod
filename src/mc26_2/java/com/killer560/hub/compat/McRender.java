@@ -60,6 +60,12 @@ public final class McRender {
         return builder;
     }
 
+    /** As above; 26.3 also culls the back faces of its OIT pipelines when {@code cull}. */
+    public static RenderSetup.RenderSetupBuilder withOitDepthBias(RenderSetup.RenderSetupBuilder builder, String name,
+                                                                  boolean lines, float slope, float constant, boolean cull) {
+        return builder;
+    }
+
     /** Where the camera is this frame. */
     public static Vec3 cameraPos(LevelRenderContext context) {
         return context.levelState().cameraRenderState.pos;

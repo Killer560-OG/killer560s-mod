@@ -36,6 +36,11 @@
 		"SlotHighlightsRecipeBookFrameMixin",
 		"StreamSafeProjectionMixin",
 		"ShaderReloadMixin",
+		"ModelHighlightTagMixin",
+		"ModelHighlightStateMixin",
+		"ModelHighlightDrawMixin",
+		"ModelHighlightGlowMinecraftMixin",
+		"ModelHighlightGlowEntityMixin",
 		"LoadingScreenMissingChunkMixin",
 		"TabRowMixin",
 		"HudLayersMixin"

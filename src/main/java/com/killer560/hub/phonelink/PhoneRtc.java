@@ -29,6 +29,13 @@ import java.util.zip.ZipFile;
  */
 public final class PhoneRtc {
 
+    /** What a log may say of an address: "host4", "srflx6". -private is an IPv6 address that does not reach the internet. */
+    public static String kind(String type, String address) {
+        String a = address == null ? "" : address.toLowerCase(java.util.Locale.ROOT);
+        return (type.matches("host|srflx|prflx|relay") ? type : "other") + (a.isEmpty() || a.endsWith(".local") ? "-hidden" : !a.contains(":") ? "4"
+                : a.matches("f[cd].*") ? "6-private" : "6");
+    }
+
     /** One connection. Its own native threads call {@link Events}. */
     public interface Line {
         /** Makes the offer; {@link Events#gathered} follows. */
@@ -49,6 +56,12 @@ public final class PhoneRtc {
         boolean send(String text);
 
         void stats(Consumer<String> out);
+
+        /** The library's numbers about the picture and the way it takes, by their WebRTC names. */
+        void numbers(Consumer<java.util.Map<String, Object>> out);
+
+        /** The ways to the phone that are looked at now, each as its name and {kinds of the two addresses, asked, answered, asked by the phone}. */
+        void ways(java.util.function.BiConsumer<String, Object[]> out);
 
         void close();
     }

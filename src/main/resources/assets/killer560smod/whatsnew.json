@@ -82,7 +82,9 @@
      "Phone App: Open a Router Port (off by default) lets a phone on a strict mobile network reach your PC. A phone that plays can only open the chat or press Chat Keybinds with Phone Can Send Chat on. The phone switches are no longer part of a profile. Open a Router Port and the Dungeon Sim's co-op port also understand eero routers.",
      "Price lists, auction pages and other public data are downloaded packed, so they use far less of your connection",
      "Auto Routes: a pearl or other throw node no longer draws an anticheat flag when you attack in the same tick; it goes out one tick later",
-     "New Keep Cursor Position card (off by default): the mouse stays where it was when a menu is replaced by the next one"
+     "New Keep Cursor Position card (off by default): the mouse stays where it was when a menu is replaced by the next one",
+     "Dungeon Mob Highlight (Starred Mob Hitboxes), Thorn ESP and Teammate Highlight: three new Mob styles (Mob Outline, Mob Fill, Mob Fill + Outline) draw the highlight on the mob's or player's model instead of its hitbox; Wither Style and Teammate Highlight now offer all seven styles, and the wither's Hitbox Fill is now Fill + Outline. With Improved Transparency on, the spheres of Door Keys, Gyrokinetic Wand Overlay and Maxor Aggro Sphere and the Custom Mage Beam are no longer drawn twice as solid as their color",
+     "Phone App: a direct line that can't come up is tried again sooner, and the log tells how good the picture was."
     ]
    }
   ]

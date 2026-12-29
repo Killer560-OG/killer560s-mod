@@ -19,7 +19,7 @@ etherwarpoverlay/EtherwarpOverlayFeature.java style getStyle()
 f7spots/F7SpotsRenderer.java style BoxStyles.WITHER_AIM_SPOTS
 i4sensors/I4SolverFeature.java style BoxStyles.I4_SOLVER
 maxor/MaxorCrystalsRenderer.java style getHighlightStyle()
-mobesp/MobEspFeature.java style fillOnly
+mobesp/MobEspFeature.java style cfg.getStyle()
 mobesp/EspRenderer.java via mobesp/MobEspFeature.java
 p3nav/P3NavRenderer.java style P3NavConfig.Style
 pathfinding/PathWorldRenderer.java style BoxStyles.PATHFINDING
@@ -33,7 +33,7 @@ storagesearch/StorageSearchEsp.java style BoxStyles.STORAGE_SEARCH
 teammates/TeammatesFeature.java style outlined
 teammates/TeammatesEspRenderer.java via teammates/TeammatesFeature.java
 thorn/StunSpotWaypoints.java style BoxStyles.STUN_SPOTS
-thorn/ThornEspRenderer.java via thorn/ThornEspFeature.java ThornConfig.Style.FILL
+thorn/ThornEspRenderer.java via thorn/ThornEspFeature.java cfg.getStyle()
 ticktimers/CrushTimer.java style BoxStyles.CRUSH_TIMER
 trajectories/TrajectoriesFeature.java style BoxStyles.TRAJECTORIES
 witherdoors/WitherDoorsRenderer.java style style.fills()
@@ -44,6 +44,7 @@ doorkeys/DoorKeysFeature.java exempt a ring of lines around the door key range, 
 dungeonextras/MageBeamFeature.java exempt the mage beam's shell along its path, not a box
 trail/RibbonTrail.java exempt a cosmetic ribbon behind the player, not a box
 trail/SquareTrail.java exempt a cosmetic trail of squares behind the player, not a box
+util/ModelHighlights.java style MobStyle
 util/EspDepthTestHook.java exempt test hook (docs/TESTING-HOOKS.md); its styled:<key> family draws a key's live style
 # Remove for 2.0: off in every build, so their rows are added when they come back (WORKQUEUE outline-sweep-mining-1214).
 foraging/BeeheemothHighlight.java exempt Remove for 2.0 (Foraging), not in any build

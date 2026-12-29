@@ -24,7 +24,7 @@ import com.killer560.hub.compat.McCompat;
  * <ul>
  * <li><b>Starred Mob Hitboxes</b> (orange): starred mobs and bats, colors, box style, line width. Starred mobs are never range-limited;
  *     bats follow Room Scoped or the Range slider. Always depth-tested.</li>
- * <li><b>Wither Boss Highlight</b> (orange): Glow Hitbox or Hitbox Fill, never through walls or range-limited, with an optional Tracer
+ * <li><b>Wither Boss Highlight</b> (orange): any {@link com.killer560.hub.util.MobStyle}, never through walls or range-limited, with an optional Tracer
  *     to a wither you can see. On both builds.</li>
  * <li><b>ESP</b> (red, cheat jar only): ONE switch for starred mobs and bats through walls and the F7/M7 wither bosses through walls at
  *     any range, using the Wither Boss Highlight's color and Tracer.</li>
@@ -82,7 +82,7 @@ public class MobEspTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getStyle() != MobEspConfig.Style.GLOW) {
+        if (cfg.getStyle() != com.killer560.hub.util.MobStyle.GLOW) {
             float min = MobEspConfig.MIN_LINE_WIDTH;
             float max = MobEspConfig.MAX_LINE_WIDTH;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, lineWidthText(cfg), (cfg.getLineWidth() - min) / (max - min)) {

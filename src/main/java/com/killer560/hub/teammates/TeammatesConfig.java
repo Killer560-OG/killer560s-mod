@@ -1,6 +1,7 @@
 package com.killer560.hub.teammates;
 
 import com.killer560.hub.util.ModPaths;
+import com.killer560.hub.util.MobStyle;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -15,17 +16,6 @@ public final class TeammatesConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-teammates.json");
 
-    /** No Glow: the entity outline comes from the {@code cheatutils} WitherGlow mixins, which only ask {@code MobEspFeature}. */
-    public enum Style {
-        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline");
-
-        public final String label;
-
-        Style(String label) {
-            this.label = label;
-        }
-    }
-
     public static final int DEFAULT_UNKNOWN_COLOR = 0xFFFFFFFF;
     public static final float MIN_LINE_WIDTH = 1.0f;
     public static final float MAX_LINE_WIDTH = 10.0f;
@@ -35,7 +25,7 @@ public final class TeammatesConfig {
     private static TeammatesConfig instance;
 
     private boolean enabled = false;
-    private Style style = Style.OUTLINE;
+    private MobStyle style = MobStyle.OUTLINE;
     private float lineWidth = 2.0f;
     private double range = 64.0;
     private boolean highlightSelf = false;
@@ -76,7 +66,7 @@ public final class TeammatesConfig {
             JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             TeammatesConfig cfg = new TeammatesConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-            cfg.style = ConfigJson.getEnum(obj, "style", Style.class, Style.OUTLINE);
+            cfg.style = ConfigJson.getEnum(obj, "style", MobStyle.class, MobStyle.OUTLINE);
             cfg.lineWidth = ConfigJson.getFloat(obj, "lineWidth", 2.0f);
             cfg.range = ConfigJson.getDouble(obj, "range", 64.0);
             cfg.highlightSelf = ConfigJson.getBool(obj, "highlightSelf", false);
@@ -116,14 +106,11 @@ public final class TeammatesConfig {
         this.enabled = enabled; com.killer560.hub.util.FeatureBits.changed();
     }
 
-    public Style getStyle() { return style; }
+    public MobStyle getStyle() { return style; }
 
     public void cycleStyle() { cycleStyle(1); }
 
-    public void cycleStyle(int dir) {
-        Style[] all = Style.values();
-        style = all[Math.floorMod(style.ordinal() + dir, all.length)];
-    }
+    public void cycleStyle(int dir) { style = style.step(dir); }
 
     public float getLineWidth() { return lineWidth; }
 

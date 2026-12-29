@@ -998,7 +998,7 @@ final class SettingTooltipsData {
         d.put("spirit bear color", "Opens a color picker for the Spirit Bear highlight.");
         d.put("spirit mob color", "Opens a color picker for the spirit mob highlight.");
         d.put("spirit bow color", "Opens a color picker for the Spirit Bow highlight.");
-        d.put("thorn esp style", "How Thorn highlights are drawn: Outline, Fill, Fill + Outline or Glow; left click cycles forward, right click back.");
+        d.put("thorn esp style", "How Thorn highlights are drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model; left click cycles forward, right click back.");
         d.put("thorn esp line width", "Outline thickness for the Thorn highlight boxes, 1-10.");
         d.put("thorn esp through walls", "Thorn highlights also show targets behind walls (cheat build only).");
         d.put("all mobs through walls", "Highlights every mob in the Thorn fight except bats, through walls, in the Spirit Mob color (cheat build only).");

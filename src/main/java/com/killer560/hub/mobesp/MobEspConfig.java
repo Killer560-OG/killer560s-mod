@@ -1,6 +1,7 @@
 package com.killer560.hub.mobesp;
 
 import com.killer560.hub.util.ModPaths;
+import com.killer560.hub.util.MobStyle;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -21,27 +22,6 @@ public final class MobEspConfig {
             ModPaths.config("killer560smod-mobesp.json");
     private static final Path OLD_CHEATUTILS_PATH =
             ModPaths.config("killer560smod-cheatutils.json");
-
-    public enum Style {
-        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline"), GLOW("Glow");
-
-        public final String label;
-
-        Style(String label) {
-            this.label = label;
-        }
-    }
-
-    /** Wither Highlight only. Hitbox Fill draws the fill plus its outline, like {@link Style#FILLED} (unless Style is Fill). */
-    public enum WitherStyle {
-        GLOW("Glow Hitbox"), FILLED("Hitbox Fill");
-
-        public final String label;
-
-        WitherStyle(String label) {
-            this.label = label;
-        }
-    }
 
     /** The mod's Amber accent (MenuRowWidget.ACCENT), not gold. */
     public static final int DEFAULT_STARRED_COLOR = 0xFFCC6600;
@@ -93,8 +73,8 @@ public final class MobEspConfig {
     private int batColor = DEFAULT_BAT_COLOR;
     /** The color of the wither bosses in both modes. */
     private int witherHighlightColor = DEFAULT_WITHER_COLOR;
-    private WitherStyle witherHighlightStyle = WitherStyle.GLOW;
-    private Style style = Style.OUTLINE;
+    private MobStyle witherHighlightStyle = MobStyle.GLOW;
+    private MobStyle style = MobStyle.OUTLINE;
     private float lineWidth = 2.0f;
     /** Legit (false / legit jar): a target is only highlighted while there's a clear line of sight to it and boxes are
      *  depth-tested. True: no line-of-sight check, boxes drawn without depth test. Cheat build only. */
@@ -180,10 +160,10 @@ public final class MobEspConfig {
             }
 
             if (obj.has("style")) {
-                cfg.style = ConfigJson.getEnum(obj, "style", Style.class, Style.OUTLINE);
+                cfg.style = ConfigJson.getEnum(obj, "style", MobStyle.class, MobStyle.OUTLINE);
             } else if (obj.has("enabled") || obj.has("colorHex")) {
                 // Old Mob Hitbox ESP was glow-only - keep that look for anyone upgrading.
-                cfg.style = Style.GLOW;
+                cfg.style = MobStyle.GLOW;
                 migrated = true;
             }
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2.0f));
@@ -194,7 +174,7 @@ public final class MobEspConfig {
 
             cfg.witherHighlight = ConfigJson.getBool(obj, "witherHighlight", false);
             cfg.witherHighlightColor = ConfigJson.getInt(obj, "witherHighlightColor", DEFAULT_WITHER_COLOR);
-            cfg.witherHighlightStyle = ConfigJson.getEnum(obj, "witherHighlightStyle", WitherStyle.class, WitherStyle.GLOW);
+            cfg.witherHighlightStyle = ConfigJson.getEnum(obj, "witherHighlightStyle", MobStyle.class, MobStyle.GLOW);
 
             cfg.witherTracer = ConfigJson.getBool(obj, "witherTracer", false);
             cfg.setWitherTracerThickness(ConfigJson.getFloat(obj, "witherTracerThickness", 2.0f));
@@ -342,19 +322,12 @@ public final class MobEspConfig {
     public int getWitherHighlightColor() { return witherHighlightColor; }
     public void setWitherHighlightColor(int v) { witherHighlightColor = v; }
 
-    public Style getStyle() { return style; }
+    public MobStyle getStyle() { return style; }
     public void cycleStyle() { cycleStyle(1); }
+    public void cycleStyle(int dir) { style = style.step(dir); }
 
-    public void cycleStyle(int dir) {
-        Style[] all = Style.values();
-        style = all[Math.floorMod(style.ordinal() + dir, all.length)];
-    }
-
-    public WitherStyle getWitherHighlightStyle() { return witherHighlightStyle; }
-    public void cycleWitherHighlightStyle(int dir) {
-        WitherStyle[] all = WitherStyle.values();
-        witherHighlightStyle = all[Math.floorMod(witherHighlightStyle.ordinal() + dir, all.length)];
-    }
+    public MobStyle getWitherHighlightStyle() { return witherHighlightStyle; }
+    public void cycleWitherHighlightStyle(int dir) { witherHighlightStyle = witherHighlightStyle.step(dir); }
 
     public float getLineWidth() { return lineWidth; }
     public void setLineWidth(float v) {

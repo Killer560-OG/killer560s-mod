@@ -33,6 +33,7 @@ final class PhoneDirect implements PhoneRtc.Events {
     /** How long the own addresses are looked for at most, and once the public one is known; how long the phone may take to answer (it looks for
      *  its own first), and how long the two ends then try each other. */
     private static final long GATHER_MS = 8_000, FOUND_MS = 700, ANSWER_MS = 25_000, TRY_MS = 25_000;
+    private static final int LOOK_MS = 2_000, MAX_WAYS = 200;
     private static final int MAX_PARTS = 16, MAX_PART = 1_200, MAX_LATE = 20;
     private static final Logger LOGGER = ModLog.get("killer560smod-phonelink");
     /** Opening and closing a line blocks, and the first one downloads. Never on a thread the library calls from. */
@@ -61,6 +62,9 @@ final class PhoneDirect implements PhoneRtc.Events {
     private volatile String noPort = "off";
     private volatile boolean settled;
     private String offer = "";
+    private volatile PhoneQuality quality;
+    /** Every way tried so far, by its name: one that is given up is gone from the library soon. */
+    private final java.util.Map<String, Object[]> ways = new java.util.concurrent.ConcurrentHashMap<>();
 
     PhoneDirect(Host host, long n) {
         this.host = host;
@@ -130,18 +134,68 @@ final class PhoneDirect implements PhoneRtc.Events {
             answered = true;
             theirs = kinds(all.toString()) + theirs;
             RTC.schedule(() -> {
-                if (!up) end("nodirect", "Your phone and your PC can't reach each other directly." + (port != null && !port.isOpen()
-                        ? " Your PC's router did not open a port: " + port.state() + "." : PhoneConfig.getInstance().isPort() ? ""
-                        : " Open a Router Port on the Phone App card on your PC can help."));
+                if (!up) end("nodirect", unreached());
             }, TRY_MS, TimeUnit.MILLISECONDS);
             RTC.execute(() -> {
                 if (line == null || over) return;
                 if (port != null && port.isOpen()) port.let(offer, all.toString());
                 line.answer(all.toString());
+                RTC.schedule(this::look, 500, TimeUnit.MILLISECONDS);
             });
         } catch (RuntimeException e) {
             // not one of ours
         }
+    }
+
+    /** {@link #RTC} only. */
+    private void measure() {
+        PhoneQuality q = quality;
+        if (line == null || over) return;
+        line.numbers(n -> {
+            String said = q.look(n, viewer == this);
+            if (said != null) LOGGER.info("[PhoneApp] direct line, the last minute: {}", said);
+        });
+        RTC.schedule(this::measure, PhoneQuality.STEP_S, TimeUnit.SECONDS);
+    }
+
+    private void logQuality() {
+        PhoneQuality q = quality;
+        String said = q == null ? null : q.end();
+        if (said != null) LOGGER.info("[PhoneApp] direct line ended {}", said);
+    }
+
+    private String unreached() {
+        PhonePort p = port;
+        return "Your phone and your PC can't reach each other directly." + (p != null && !p.isOpen()
+                ? " Your PC's router did not open a port: " + p.state() + "." : PhoneConfig.getInstance().isPort() ? ""
+                : " Open a Router Port on the Phone App card on your PC can help.");
+    }
+
+    private String parts() {
+        long n = java.util.Arrays.stream(parts).filter(java.util.Objects::nonNull).count();
+        return n == 0 ? "nothing" : n + " part(s)";
+    }
+
+    /** {@link #RTC} only. */
+    private void look() {
+        if (line == null || over || up) return;
+        line.ways((id, way) -> {
+            if (ways.size() < MAX_WAYS || ways.containsKey(id)) ways.put(id, way);
+        });
+        RTC.schedule(this::look, LOOK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /** " host4>srflx4 2x 14/0/0": the ways of each kind, how often they were asked, answered, and asked by the phone. */
+    private String tried() {
+        java.util.Map<String, long[]> sums = new java.util.TreeMap<>();
+        for (Object[] w : ways.values()) {
+            long[] sum = sums.computeIfAbsent((String) w[0], k -> new long[4]);
+            sum[0]++;
+            for (int i = 1; i < 4; i++) if (w[i] instanceof Number n) sum[i] += n.longValue();
+        }
+        StringBuilder out = new StringBuilder();
+        sums.forEach((k, s) -> out.append(' ').append(k).append(' ').append(s[0]).append("x ").append(s[1]).append('/').append(s[2]).append('/').append(s[3]));
+        return out.isEmpty() ? " nothing" : out.toString();
     }
 
     boolean isUp() { return up; }
@@ -186,7 +240,7 @@ final class PhoneDirect implements PhoneRtc.Events {
         for (String l : sdp.split("\\R")) {
             String[] w = l.trim().split(" ");
             if (!l.startsWith("a=candidate:") || w.length < 8 || !w[2].equalsIgnoreCase("udp")) continue;
-            out.append(' ').append(w[7].matches("host|srflx|prflx|relay") ? w[7] : "other").append(w[4].endsWith(".local") ? "-hidden" : w[4].contains(":") ? "6" : "4");
+            out.append(' ').append(PhoneRtc.kind(w[7], w[4]));
             if (w.length > 9 && w[8].equals("raddr") && w[9].contains(":") && !w[4].contains(":")) out.append("-via6");
         }
         return out.toString();
@@ -197,20 +251,26 @@ final class PhoneDirect implements PhoneRtc.Events {
             if (logged) return;
             logged = true;
         }
-        LOGGER.info("[PhoneApp] direct line try: {} after {} s; phone's answer {}, {} later address(es); PC has{}; phone has{}; last state {}; router port: {}", outcome,
-                (System.currentTimeMillis() - startedAt) / 1000, answered ? "came" : "never came", late, mine.isEmpty() ? " nothing" : mine,
-                theirs.isEmpty() ? " nothing" : theirs, state, port == null ? noPort : port.state());
+        LOGGER.info("[PhoneApp] direct line try: {} after {} s; phone's answer {}, {} later address(es); PC has{}; phone has{}; tried{}; last state {}; router port: {}", outcome,
+                (System.currentTimeMillis() - startedAt) / 1000, answered ? "came" : parts() + " of it came", late, mine.isEmpty() ? " nothing" : mine,
+                theirs.isEmpty() ? " nothing" : theirs, tried(), state, port == null ? noPort : port.state());
     }
 
     @Override
     public void up() {
         up = true;
         log("up");
+        quality = new PhoneQuality();
+        RTC.schedule(this::measure, PhoneQuality.STEP_S, TimeUnit.SECONDS);
         PhoneApp.run(() -> host.direct(this, true));
     }
 
     @Override
-    public void down() { end(null, null); }
+    public void down() {
+        // The phone would wait for its own clock, 20 s more, before it tries again.
+        if (up) end(null, null);
+        else end("nodirect", unreached());
+    }
 
     @Override
     public void heard(String text) {
@@ -282,6 +342,7 @@ final class PhoneDirect implements PhoneRtc.Events {
         }
         up = false;
         log("no line" + (code == null ? "" : " (" + code + ")"));
+        logQuality();
         if (code != null) tell(code, text);
         PhoneApp.run(() -> host.direct(this, false));
         close();
@@ -291,6 +352,7 @@ final class PhoneDirect implements PhoneRtc.Events {
     void close() {
         over = true;
         log("ended by the phone or the link");
+        logQuality();
         up = false;
         if (viewer == this) Minecraft.getInstance().execute(() -> {
             if (viewer == this) endView(null);

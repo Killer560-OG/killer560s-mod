@@ -74,6 +74,9 @@ final class PhonePort {
     private boolean confirmed;
     private ScheduledFuture<?> renewal;
 
+    /** For the log: the numbers of the router's last answers, an error or the seconds of a lease. */
+    private final StringBuilder numbers = new StringBuilder();
+
     private PhonePort() { RANDOM.nextBytes(mark); }
 
     /** A port for one phone's line, or null while another phone has it. One that is just being given back does not count: its end comes first. */
@@ -92,7 +95,7 @@ final class PhonePort {
             }
             boolean ended = p.closed;
             if (p.outside == null || ended) p.shut();
-            LOGGER.info("[PhoneApp] router port: {}", p.state());
+            LOGGER.info("[PhoneApp] router port: {};{}", p.state(), p.numbers.isEmpty() ? " no number from it" : p.numbers);
             p.ready.complete(null);
             if (!ended) tell(p.outside != null ? "open" : "not used, " + p.why);
         });
@@ -215,7 +218,7 @@ final class PhonePort {
             why = "it does not offer it (UPnP)";
             return;
         }
-        String[] r = router.soap("GetExternalIPAddress", "");
+        String[] r = heard("address", router.soap("GetExternalIPAddress", ""));
         String ip = r[0] == null ? null : Igd.tag(r[0], "NewExternalIPAddress");
         if (ip == null || !InetAddresses.isInetAddress(ip.trim())) {
             why = "it does not know its own address";
@@ -279,10 +282,24 @@ final class PhonePort {
     }
 
     /** {@link Entry#NONE} when the port is free, null when the router gives no clear answer. */
-    private Entry entry(int p) throws IOException { return entry(router, p); }
+    private Entry entry(int p) throws IOException {
+        String[] r = heard("look", router.soap("GetSpecificPortMappingEntry", where(p)));
+        Entry e = entry(r);
+        if (r[0] != null) numbers.append(e == null ? " unclear" : " taken" + (mine(e) ? " by us" : "") + " lease " + e.lease);
+        return e;
+    }
 
-    private static Entry entry(Igd router, int p) throws IOException {
-        String[] r = router.soap("GetSpecificPortMappingEntry", where(p));
+    /** Keeps the number of a refusal for the log. */
+    private String[] heard(String what, String[] r) {
+        if (numbers.length() > 300) numbers.setLength(0);
+        numbers.append(' ').append(what).append(':');
+        numbers.append(r[0] == null ? " " + number(r[1]) : " ok");
+        return r;
+    }
+
+    private static Entry entry(Igd router, int p) throws IOException { return entry(router.soap("GetSpecificPortMappingEntry", where(p))); }
+
+    private static Entry entry(String[] r) {
         if (r[0] == null) return r[1].startsWith("error 714") ? Entry.NONE : null;
         String client = Igd.tag(r[0], "NewInternalClient"), inside = Igd.tag(r[0], "NewInternalPort"), name = Igd.tag(r[0], "NewPortMappingDescription"),
                 lease = Igd.tag(r[0], "NewLeaseDuration");
@@ -301,9 +318,9 @@ final class PhonePort {
     }
 
     private String[] add() throws IOException {
-        return router.soap("AddPortMapping", where(port) + "<NewInternalPort>" + guard.port() + "</NewInternalPort><NewInternalClient>" + lan.getHostAddress()
+        return heard("open", router.soap("AddPortMapping", where(port) + "<NewInternalPort>" + guard.port() + "</NewInternalPort><NewInternalClient>" + lan.getHostAddress()
                 + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + name() + "</NewPortMappingDescription><NewLeaseDuration>"
-                + LEASE_S + "</NewLeaseDuration>");
+                + LEASE_S + "</NewLeaseDuration>"));
     }
 
     /** {@link #ROUTER} only. */
@@ -320,7 +337,8 @@ final class PhonePort {
                 notOurs();
                 close();
             } else if (e != null) {
-                add();
+                String[] again = add();
+                if (again[0] == null) LOGGER.info("[PhoneApp] router port: not renewed;{}", numbers);
                 Entry now = entry(port);
                 if (now != null && mine(now) && (now.lease < 1 || now.lease > LONGEST_S)) {
                     why = "it does not keep to a short time";
@@ -353,7 +371,7 @@ final class PhonePort {
                     gone = true;
                 } else {
                     // Free although it was never seen open: the router may still be at it, so that is no proof.
-                    if (!confirmed || e != null && e != Entry.NONE) router.soap("DeletePortMapping", where(port));
+                    if (!confirmed || e != null && e != Entry.NONE) heard("close", router.soap("DeletePortMapping", where(port)));
                     gone = (confirmed || e != Entry.NONE) && entry(port) == Entry.NONE;
                 }
             } catch (IOException | RuntimeException e) {
@@ -363,7 +381,7 @@ final class PhonePort {
                 forget(port);
                 LOGGER.info("[PhoneApp] router port closed");
             } else if (!gone) {
-                LOGGER.warn("[PhoneApp] router port: the router did not say that it is closed; looked at again");
+                LOGGER.warn("[PhoneApp] router port: the router did not say that it is closed; looked at again;{}", numbers);
                 again(note(port), SETTLES);
             }
             port = 0;
