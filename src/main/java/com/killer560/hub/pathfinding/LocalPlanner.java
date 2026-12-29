@@ -148,6 +148,8 @@ final class LocalPlanner {
         boolean inLava = lava(level, at);
         boolean inWater = water(level, at) || inLava;
         boolean onLadder = WalkTerrain.climbable(level, at);
+        // In the air over a ladder's top: he walks off level from here, but has nothing to jump from.
+        boolean aloft = !at.equals(origin) && WalkTerrain.climbable(level, at.below()) && !onLadder && lowTop(level, at) <= 0.0;
         // swim / climb straight up and down
         if ((inWater || onLadder) && passable(level, at.above(2)) && inBounds(at.above(), origin)) {
             BlockPos up = at.above();
@@ -162,7 +164,7 @@ final class LocalPlanner {
             }
         }
         // A ladder that starts a block over the floor (Old Trap's pit): a jump puts the feet in it.
-        if (!onLadder && !inWater && WalkTerrain.climbable(level, at.above()) && passable(level, at.above(2))
+        if (!aloft && !onLadder && !inWater && WalkTerrain.climbable(level, at.above()) && passable(level, at.above(2))
                 && inBounds(at.above(), origin)) {
             out.add(new Move(at.above(), 1.6));
         }
@@ -194,6 +196,7 @@ final class LocalPlanner {
                     continue; // lava is only ever left, never entered
                 }
                 if (cell(level, side)) {
+                    if (aloft && feetHeight(level, side) > at.getY() + 0.25) continue;
                     out.add(new Move(side, base * (sideLava ? 4.0 : water(level, side) ? 1.8 : 1.0)));
                     continue;
                 }
@@ -209,7 +212,7 @@ final class LocalPlanner {
                 continue;
             }
             // Blocked at the feet: a step up (a jump, or out of the water over a one-block bank).
-            int up = inWater ? 1 : maxUp;
+            int up = inWater ? 1 : aloft ? 0 : maxUp;
             for (int k = 1; k <= up; k++) {
                 BlockPos lifted = side.above(k);
                 if (!passable(level, at.above(k + 1))) {
