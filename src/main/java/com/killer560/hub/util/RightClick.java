@@ -227,18 +227,20 @@ public final class RightClick {
     private static Vec3 itemUseEye;
     private static Vec3 itemUseLook;
     private static Vec3 itemUseHeardLook;
+    /** Position packets the uses still unanswered may excuse: a double click casts twice before the first teleport is in. */
+    private static int itemUseOwed;
 
     /**
      * True when a server position packet landing his feet at {@code feet} is the last item use's own teleport (Instant
      * Transmission, an etherwarp, Wither Impact): it comes within two retry windows of the use and lands ahead of
-     * {@code now} along a look the server may have traced. One use excuses one packet; a setback behind him or off the look is still a correction.
+     * {@code now} along a look the server may have traced. Each use excuses one packet; a setback behind him or off the look is still a correction.
      */
     public static boolean ownTeleport(Vec3 now, Vec3 feet) {
-        if (itemUseEye == null || ActionGate.currentTick() - itemUseTick > 2L * eatenRetryTicks()
+        if (itemUseOwed == 0 || ActionGate.currentTick() - itemUseTick > 2L * eatenRetryTicks()
                 || !alongLook(now, feet, itemUseLook) && !alongLook(now, feet, itemUseHeardLook)) {
             return false;
         }
-        itemUseEye = null;
+        itemUseOwed--;
         return true;
     }
 
@@ -304,6 +306,7 @@ public final class RightClick {
         useHalf = ownBlockHalf();
         usesSent++;
         itemUsesSent++;
+        boolean waiting = ActionGate.currentTick() - itemUseTick <= 2L * eatenRetryTicks();
         itemUseTick = ActionGate.currentTick();
         itemUseFeet = sentFeet(player);
         itemUseEye = sentEye(player, null);
@@ -318,6 +321,9 @@ public final class RightClick {
                 teleports.poll();
             }
             teleports.add(new Teleport(itemUseFeet, itemUseTick, usesSent, reach));
+            itemUseOwed = waiting ? Math.min(itemUseOwed + 1, 4) : 1; // capped: a blocked cast is never answered
+        } else {
+            itemUseOwed = 1;
         }
         BlockHitResult ray = useRay(player, p);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
