@@ -60,15 +60,14 @@ public final class RtcLine implements PhoneRtc.Line {
     private final PhoneRtc.Events events;
     private static final int LEAST = 150_000;
     /**
-     * The library's own numbers but for these. The picture's size is looked at every second or two, not every five, and for a larger one the last two
-     * seconds count, not the last ten (the two memories must be equal: with a shorter second one it drops both). After losses the room may grow
-     * threefold in a second, not by a third, and a look for more may ask for as much.
+     * The library's own numbers but for these. After losses the room may grow
+     * threefold in a second, not by a third, and a look for more may ask for as much. The phone shows a picture as soon as it has it: else
+     * one stall or loss makes it hold every later one back by a quarter of a second.
      */
     private static final java.util.Map<String, String> TRIALS = java.util.Map.of(
-            "WebRTC-Video-QualityScalerSettings", "sampling_period_ms:2000,initial_scale_factor:1,scale_factor:0.5",
-            "WebRTC-Video-QualityScaling", "Enabled-29,95,149,205,26,37,26,36,0.9995,0.9995,1",
             "WebRTC-Bwe-LossBasedBweV2", "MaxIncreaseFactor:3,BwRampupUpperBoundFactor:3,InstantUpperBoundTemporalWeightFactor:0.6",
-            "WebRTC-Bwe-ProbingConfiguration", "loss_limited_scale:3");
+            "WebRTC-Bwe-ProbingConfiguration", "loss_limited_scale:3",
+            "WebRTC-ForceSendPlayoutDelay", "min_ms:0,max_ms:0");
 
     private final HeadlessAudioDeviceModule audio = new HeadlessAudioDeviceModule();
     private final PeerConnectionFactory factory;
@@ -125,10 +124,13 @@ public final class RtcLine implements PhoneRtc.Line {
         RTCRtpTransceiverInit init = new RTCRtpTransceiverInit();
         init.direction = RTCRtpTransceiverDirection.SEND_ONLY;
         video = pc.addTransceiver(track, init);
-        // H.264 first: every iPhone decodes it in hardware. VP8 is what every browser has. Fewer codecs keep the answer short.
+        // H.265 first: about half the bits of the H.264 this library makes, which is baseline only. It is there only where the graphics card makes it,
+        // and the phone strikes out what it cannot decode. Every iPhone decodes H.264, every browser VP8. Fewer codecs keep the answer short.
         List<RTCRtpCodecCapability> keep = new ArrayList<>(), rest = new ArrayList<>();
         for (RTCRtpCodecCapability c : factory.getRtpSenderCapabilities(MediaType.VIDEO).getCodecs()) {
-            if (c.getName().equalsIgnoreCase("H264")) {
+            if (c.getName().equalsIgnoreCase("H265")) {
+                keep.addFirst(c);
+            } else if (c.getName().equalsIgnoreCase("H264")) {
                 if ("1".equals(c.getSDPFmtp().get("packetization-mode")) && c.getSDPFmtp().getOrDefault("profile-level-id", "").startsWith("42e0")) keep.add(c);
             } else if (c.getName().equalsIgnoreCase("VP8") || c.getName().equalsIgnoreCase("rtx")) {
                 rest.add(c);
@@ -137,8 +139,9 @@ public final class RtcLine implements PhoneRtc.Line {
         keep.addAll(rest);
         video.setCodecPreferences(keep);
         sender = video.getSender();
-        prefer(RTCDegradationPreference.MAINTAIN_FRAMERATE);
         RTCRtpSendParameters p = sender.getParameters();
+        // The size is PhoneShape's to choose, not the library's.
+        p.degradationPreference = RTCDegradationPreference.MAINTAIN_RESOLUTION;
         p.encodings.get(0).maxBitrate = bitrate;
         p.encodings.get(0).maxFramerate = (double) fps;
         sender.setParameters(p);
@@ -286,6 +289,8 @@ public final class RtcLine implements PhoneRtc.Line {
                     s.getAttributes().forEach((k, v) -> {
                         if (!way || k.equals("availableOutgoingBitrate") || k.equals("currentRoundTripTime")) all.put(k, v);
                     });
+                } else if (s.getType() == RTCStatsType.CODEC) {
+                    all.put("mimeType", s.getAttributes().get("mimeType"));
                 }
             }
             out.accept(all);
@@ -307,23 +312,12 @@ public final class RtcLine implements PhoneRtc.Line {
         return new int[]{low, Math.max(low + 1, more)};
     }
 
-    /** Only a wish: the line goes on without it. */
-    private void prefer(RTCDegradationPreference what) {
-        try {
-            RTCRtpSendParameters p = sender.getParameters();
-            p.degradationPreference = what;
-            sender.setParameters(p);
-        } catch (RuntimeException e) {
-            LOGGER.info("[PhoneApp] the picture's preference {} was refused: {}", what, e.toString());
-        }
-    }
-
     @Override
-    public synchronized void full() {
+    public synchronized void size(double down) {
         if (closed) return;
-        // Going to or from BALANCED is what makes the library forget the size it went down to.
-        prefer(RTCDegradationPreference.BALANCED);
-        prefer(RTCDegradationPreference.MAINTAIN_FRAMERATE);
+        RTCRtpSendParameters p = sender.getParameters();
+        p.encodings.get(0).scaleResolutionDownBy = down;
+        sender.setParameters(p);
     }
 
     @Override

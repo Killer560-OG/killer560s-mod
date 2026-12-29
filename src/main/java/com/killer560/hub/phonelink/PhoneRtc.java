@@ -63,8 +63,8 @@ public final class PhoneRtc {
         /** Tries once, with a few packets, whether the way carries {@code more} bit/s. @param room what it is thought to carry now */
         void seek(int room, int more);
 
-        /** A picture that was made smaller has its full size again at once, not one size after the other. */
-        void full();
+        /** Sends the picture this many times smaller than it is handed over; 1 for as it is. */
+        void size(double down);
 
         /** The ways to the phone that are looked at now, each as its name and {kinds of the two addresses, asked, answered, asked by the phone}. */
         void ways(java.util.function.BiConsumer<String, Object[]> out);

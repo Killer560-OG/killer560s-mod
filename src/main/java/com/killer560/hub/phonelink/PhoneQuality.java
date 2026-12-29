@@ -12,6 +12,8 @@ final class PhoneQuality {
 
     static final int STEP_S = 5;
     private static final int SAMPLES_A_LINE = 12, MOST = 20_000;
+    /** Seconds of picture after which the estimate is told by itself: does it climb, or is that all there is? */
+    private static final int[] EARLY = {5, 10, 30};
 
     private enum What { PIXELS, FPS, SENT, ROOM, TRIP, LOST, QP }
 
@@ -47,6 +49,24 @@ final class PhoneQuality {
     private Map<String, Object> before;
     private long beforeAt;
     private boolean ended;
+    private String codec = "-";
+    private final double[] early = {Double.NaN, Double.NaN, Double.NaN};
+    private long watchedSince;
+    private double highest = Double.NaN;
+
+    /** The estimate now, in kbit/s; asked for twice a second while the phone watches. */
+    synchronized void room(double kbit) {
+        long now = System.nanoTime();
+        if (watchedSince == 0) watchedSince = now;
+        highest = Double.isNaN(highest) ? kbit : Math.max(highest, kbit);
+        for (int i = 0; i < EARLY.length; i++) {
+            if (Double.isNaN(early[i]) && now - watchedSince >= EARLY[i] * 1_000_000_000L) early[i] = kbit;
+        }
+    }
+
+    private String climb() {
+        return "; " + codec + String.format(Locale.ROOT, "; room after 5/10/30 s of picture %.0f/%.0f/%.0f, highest %.0f", early[0], early[1], early[2], highest).replace("NaN", "-");
+    }
 
     private static double number(Map<String, Object> m, String k) { return m.get(k) instanceof Number n ? n.doubleValue() : Double.NaN; }
 
@@ -57,6 +77,7 @@ final class PhoneQuality {
         double s = (at - beforeAt) / 1e9;
         before = watched ? now : null;
         beforeAt = at;
+        codec = String.valueOf(now.get("mimeType")).replace("video/", "");
         if (!watched || then == null || ended || whole.samples >= MOST) return null;
         double frames = number(now, "framesEncoded") - number(then, "framesEncoded"), packets = number(now, "packetsSent") - number(then, "packetsSent");
         for (Span p : new Span[]{whole, minute}) {
@@ -84,6 +105,6 @@ final class PhoneQuality {
     synchronized String end() {
         if (ended) return null;
         ended = true;
-        return "after " + (System.nanoTime() - since) / 1_000_000_000 + " s; " + (whole.samples == 0 ? "no picture, or only for a moment" : whole.samples * STEP_S + " s of picture: " + whole.text());
+        return "after " + (System.nanoTime() - since) / 1_000_000_000 + " s; " + (whole.samples == 0 ? "no picture, or only for a moment" : whole.samples * STEP_S + " s of picture: " + whole.text()) + climb();
     }
 }

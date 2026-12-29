@@ -64,6 +64,9 @@ final class PhoneDirect implements PhoneRtc.Events {
     private String offer = "";
     private volatile PhoneQuality quality;
     private final PhoneRoom room = new PhoneRoom(BITRATE / 1000.0);
+    private final PhoneShape shape = new PhoneShape();
+    private volatile double down = 1;
+    private volatile boolean reduced;
     /** Every way tried so far, by its name: one that is given up is gone from the library soon. */
     private final java.util.Map<String, Object[]> ways = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -153,6 +156,8 @@ final class PhoneDirect implements PhoneRtc.Events {
         PhoneQuality q = quality;
         if (line == null || over) return;
         line.numbers(n -> {
+            // The library does not know that the picture was made less for the line.
+            if (reduced) n.put("qualityLimitationReason", "bandwidth");
             String said = q.look(n, viewer == this);
             if (said != null) LOGGER.info("[PhoneApp] direct line, the last minute: {}", said);
         });
@@ -168,13 +173,19 @@ final class PhoneDirect implements PhoneRtc.Events {
         tryIt(() -> l.numbers(n -> tryIt(() -> {
             if (!(n.get("availableOutgoingBitrate") instanceof Number bits)) return;
             double more, kbit = bits.doubleValue() / 1000;
+            quality.room(kbit);
             long now = System.nanoTime() / 1_000_000;
-            boolean full;
+            PhoneShape.Step step;
             synchronized (room) {
                 more = room.look(kbit, now);
-                full = room.full(kbit, "bandwidth".equalsIgnoreCase(String.valueOf(n.get("qualityLimitationReason"))), now);
+                step = shape.look(n.get("targetBitrate") instanceof Number t ? t.doubleValue() / 1000 : Double.NaN, "video/H265".equals(n.get("mimeType")), now);
             }
-            if (full) RTC.execute(() -> tryIt(l::full));
+            reduced = step != PhoneShape.STEPS[0];
+            if (viewer == this) PhoneView.pace(step.fps());
+            if (step.down() != down) {
+                down = step.down();
+                RTC.execute(() -> tryIt(() -> l.size(step.down())));
+            }
             if (more > 0) RTC.execute(() -> tryIt(() -> l.seek(bits.intValue(), (int) (more * 1000))));
         })));
     }

@@ -41,7 +41,9 @@ public final class PhoneView {
     private static volatile PhoneRtc.Line line;
     private static volatile int width, height;
     private static volatile String trouble;
-    private static long every, next;
+    private static volatile long every;
+    private static volatile long least;
+    private static long next;
     private static SafePipeline shader;
     private static TextureTarget small;
     private static ThreadPoolExecutor worker;
@@ -54,7 +56,7 @@ public final class PhoneView {
     static void start(PhoneRtc.Line to, int fps) {
         stop();
         trouble = null;
-        every = 1_000_000_000L / fps;
+        every = least = 1_000_000_000L / fps;
         next = 0;
         worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(SLOTS), r -> {
             Thread t = new Thread(r, "killer560smod-phoneview");
@@ -63,6 +65,9 @@ public final class PhoneView {
         });
         line = to;
     }
+
+    /** No more than this many pictures a second, nor than the phone asked for. Any thread. */
+    static void pace(int fps) { every = Math.max(least, 1_000_000_000L / fps); }
 
     /** Render thread. */
     static void stop() {
