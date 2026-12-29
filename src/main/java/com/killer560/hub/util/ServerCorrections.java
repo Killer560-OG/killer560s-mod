@@ -103,7 +103,7 @@ public final class ServerCorrections {
      * Every server position packet, from {@code ap3/mixin/Ap3PositionPacketMixin} BEFORE vanilla applies it: how far it
      * moves him from where the client had him. Features whose own hook carries no delta read it back with
      * {@link #lastMoveDistance()} on their next tick, so of several in one tick the largest move counts: one that leaves
-     * him where the first put him does not hide the first.
+     * him where the first put him does not hide the first. Whose move it was: {@link #lastMoveOwn()}.
      */
     public static void noteServerMove(double dx, double dy, double dz) {
         long tick = ActionGate.currentTick();
@@ -112,8 +112,20 @@ public final class ServerCorrections {
         double moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
         lastMoveDistance = sameTick ? Math.max(lastMoveDistance, moved) : moved;
         packetCount++;
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        boolean own = p != null && RightClick.ownTeleport(p.position(), p.position().add(dx, dy, dz));
+        lastMoveOwn = own && (!sameTick || lastMoveOwn);
         com.killer560.hub.bugreport.EventLog.onServerMove(dx, dy, dz);
     }
+
+    private static boolean lastMoveOwn;
+
+    /**
+     * True when the last item use's own teleport (his Hyperion, an Aspect) is all the server moved him by since the last
+     * tick: carry on from the new spot, but {@link #report} nothing. Judged once per packet, here, because one use excuses
+     * one packet: a feature asking {@link RightClick#ownTeleport} itself would take the answer from the others.
+     */
+    public static boolean lastMoveOwn() { return lastMoveOwn; }
 
     private static volatile float lastRotationChange;
 

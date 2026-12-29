@@ -353,14 +353,18 @@ public final class AutoBoulder {
         if (correction) {
             correction = false;
             // A correction never stops an auto: chat line + alarm, then carry on from where the server put him. A walk is planned
-            // again from here (not counted against MAX_REPLANS).
-            ServerCorrections.report("Auto Boulder", (walking ? "walking to " + walkLabel : "on the run to the bars")
-                    + " - planning again from here", ServerCorrections.lastMoveDistance());
-            LOGGER.info("[AutoPuzzles] Boulder: server correction of {} blocks in stage {} - now at {} (tick {})",
-                    fmt(ServerCorrections.lastMoveDistance()), stage, fmt(player.position()), tick());
+            // again from here (not counted against MAX_REPLANS). His own Hyperion or Aspect moved him: the same, unannounced.
+            boolean own = ServerCorrections.lastMoveOwn();
+            if (!own) {
+                ServerCorrections.report("Auto Boulder", (walking ? "walking to " + walkLabel : "on the run to the bars")
+                        + " - planning again from here", ServerCorrections.lastMoveDistance());
+            }
+            LOGGER.info("[AutoPuzzles] Boulder: {} of {} blocks in stage {} - now at {} (tick {})",
+                    own ? "his own item's teleport" : "server correction", fmt(ServerCorrections.lastMoveDistance()), stage,
+                    fmt(player.position()), tick());
             if (walking) {
                 String label = walkLabel;
-                stopWalk(client, "server correction - planning again from here");
+                stopWalk(client, (own ? "his own teleport" : "server correction") + " - planning again from here");
                 if (walkGoal != null && player.onGround()) {
                     startWalk(client, player, walkGoal, walkAvoidBarrier, walkLabel);
                 } else {

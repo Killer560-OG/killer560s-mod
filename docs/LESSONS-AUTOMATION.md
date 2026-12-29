@@ -620,6 +620,11 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   look for every etherwarp) came from two mid-turn Ice Fill warps on 2026-11-02 (use at 61.66 and 18.18, heard 49.30 and 25.10,
   both landed a tile off along the heard look). Ice Fill's Etherwarp Protection still judges every click by the heard look
   (`EtherwarpOverlayFeature.resolveTargetAlong` + `RightClick.heardLook/heardFeet`, testkit 1102-pz-icefill-flick).
+- **His own Hyperion or Aspect teleport is no server correction**: a feature that reports corrections reads
+  `ServerCorrections.lastMoveOwn()` next to `lastMoveDistance()`, plans again and reports nothing. Never ask
+  `RightClick.ownTeleport` from a feature: one use excuses one packet, so the first caller takes the answer from the others.
+  Auto Clear's and the Interactive Map's trips do not read it: the last use there is the trip's own hop, and a wrong landing of
+  that must stay a correction.
 - **"warp to X not sent - X+1 is not the next spot" with X one above the ice is a pillar, not a height bug.** Ice Fill's
   obstacles stand at feet height on each floor (the identifier's must-be-solid blocks sit there too), so aiming at one
   resolves to standing on top of it; his 33 refusals at -121 71 -59 (2026-11-02) were that pillar, correctly refused.

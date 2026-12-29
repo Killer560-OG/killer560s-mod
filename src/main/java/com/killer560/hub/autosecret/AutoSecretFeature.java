@@ -1574,7 +1574,11 @@ public final class AutoSecretFeature {
         if (packets != seenPositionPackets) {
             seenPositionPackets = packets;
             if (!busy && quietTicks > CORRECTION_GRACE_TICKS) {
-                correction(client, "the server moved you");
+                if (com.killer560.hub.util.ServerCorrections.lastMoveOwn()) {
+                    LOGGER.info("[AutoSecret] his own item's teleport - deciding again from here");
+                } else {
+                    correction(client, "the server moved you");
+                }
                 if (phase == Phase.AWAIT_ROUTE || phase == Phase.SETTLE || phase == Phase.WAITING) {
                     setPhase(Phase.DECIDE);
                 }

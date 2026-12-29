@@ -488,7 +488,11 @@ public final class AutoWalker {
             } else if (!EtherwarpHopper.isBusy() && !EnderPearlHopper.isBusy()) {
                 if (moved <= CORRECTION_MAX_BLOCKS && moved >= ServerCorrections.MIN_MOVE_BLOCKS) {
                     // A correction never stops anything: chat line + alarm, the path is planned again from where the server put him.
-                    ServerCorrections.report("Auto Fairy Souls", "- carrying on from here", moved);
+                    if (ServerCorrections.lastMoveOwn()) {
+                        LOGGER.info("[AutoWalker] his own item's teleport ({} blocks) - carrying on from here", moved);
+                    } else {
+                        ServerCorrections.report("Auto Fairy Souls", "- carrying on from here", moved);
+                    }
                     clearRescueState();
                     NavigationManager.recalculate(true);
                 } else if (moved < ServerCorrections.MIN_MOVE_BLOCKS && turned >= 1.0f) {

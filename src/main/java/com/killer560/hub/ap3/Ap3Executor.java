@@ -4242,8 +4242,7 @@ public final class Ap3Executor {
         if (!moving) {
             return;
         }
-        LocalPlayer self = Minecraft.getInstance().player;
-        if (self != null && com.killer560.hub.util.RightClick.ownTeleport(self.position(), self.position().add(dx, dy, dz))) {
+        if (ServerCorrections.lastMoveOwn()) {
             LOGGER.info("[AP3] position packet landing along your last item use's look: its own teleport, no correction alarm");
             return;
         }

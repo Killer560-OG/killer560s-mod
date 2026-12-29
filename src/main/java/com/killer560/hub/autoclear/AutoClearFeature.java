@@ -8762,7 +8762,7 @@ public final class AutoClearFeature {
             return;
         }
         boolean own = (phase == Phase.WALK || phase == Phase.IDLE)
-                && com.killer560.hub.util.RightClick.ownTeleport(before == null ? at : before, at);
+                && com.killer560.hub.util.ServerCorrections.lastMoveOwn();
         if (own) {
             planCorrections = -1; // the plan in hand starts somewhere else now
             LOGGER.info("[AutoClear] position packet {} -> {} during {}: the last right click's own teleport, not a correction"
