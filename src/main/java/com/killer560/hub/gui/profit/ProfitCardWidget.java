@@ -36,11 +36,11 @@ public final class ProfitCardWidget extends AbstractWidget {
         // In the menu's theme: a raised card, lifted and ringed while hovered, accent stripe.
         ScreenChrome.card(g, x, y, w, h, isHovered);
         ScreenChrome.stripe(g, x, y, h, MenuStyle.OR);
-        MenuStyle.text(g, font.plainSubstrByWidth(tracker.label, w - 20), x + 10, y + 8,
+        MenuStyle.text(g, MenuStyle.ellipsize(tracker.label, w - 16), x + 10, y + 7,
                 isHovered ? MenuStyle.TXT_HOVER : MenuStyle.TXT);
-        MenuStyle.text(g, font.plainSubstrByWidth(tracker.blurb, w - 20), x + 10, y + 20, MenuStyle.DIM);
+        MenuStyle.text(g, MenuStyle.ellipsize(tracker.blurb, w - 16), x + 10, y + 18, MenuStyle.DIM);
         ProfitTracker.Summary s = tracker.summary();
-        MenuStyle.text(g, font.plainSubstrByWidth(s.text(), w - 20), x + 10, y + 34, ProfitPanels.themed(s.color()));
+        MenuStyle.text(g, MenuStyle.ellipsize(s.text(), w - 16), x + 10, y + 29, ProfitPanels.themed(s.color()));
         String cmd = "/profit " + tracker.command();
         MenuStyle.text(g, cmd, x + w - 8 - font.width(cmd), y + h - 12, MenuStyle.OR);
     }

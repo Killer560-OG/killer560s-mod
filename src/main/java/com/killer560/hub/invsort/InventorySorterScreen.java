@@ -91,6 +91,9 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     private int listX;
     private int listY;
     private int listW;
+    /** The list's well: down to the buttons under it. */
+    private int listH;
+    private List<String> emptyHint = List.of();
     private int statusY;
 
     /** Slot Binds editor: grid clicks edit {@code SlotBindsConfig}'s binds, not the layout. */
@@ -189,10 +192,12 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         if (bindModeButton == null) {
             return;
         }
-        bindModeButton.setMessage(Component.literal(bindMode ? "§aSlot Binds" : "Slot Binds"));
+        bindModeButton.setToggle(bindMode);
+        bindModeButton.setWidth(bindMode ? listW - clearBindsButton.getWidth() - 4 : listW);
         clearBindsButton.visible = bindMode;
         boolean armed = System.currentTimeMillis() - clearArmedAt <= CLEAR_ARM_MS;
-        clearBindsButton.setMessage(Component.literal(armed ? "§cConfirm" : "Clear Binds"));
+        clearBindsButton.setMessage(Component.literal(armed ? "Confirm" : "Clear Binds"));
+        clearBindsButton.setDanger(armed);
     }
 
     /** Fills the grid from the real inventory right now, every slot back in the layout. Public for tests. */
@@ -781,7 +786,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         // Slots up to 26 px, shrinking to 18 in a small window.
         SLOT = Math.max(18, Math.min(26, Math.min((this.height - 200) / 4, (this.width - LIST_W - 40) / 9)));
         int leftW = 9 * SLOT;
-        int baseLeftH = 22 + (4 * SLOT + 4) + 6 + 16 + 4 + 18 + 6 + 10 + 6 + 14 + 4;
+        int baseLeftH = 32 + (4 * SLOT + 4) + 6 + 18 + 4 + 18 + 6 + 10 + 6 + 14 + 4;
         poolCell = Math.max(10, Math.min(Math.min(SLOT, 20), (this.height - 8 - baseLeftH) / 4));
         // The saved layouts take every pixel left over: up to 420 wide and as tall as the window.
         int room = this.width - 8 - (leftW + 12 + 16);
@@ -793,46 +798,55 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         panelX = (this.width - PANEL_W) / 2;
         panelY = Math.max(4, (this.height - PANEL_H) / 2);
         gridX = panelX + 8;
-        gridY = panelY + 22;
+        gridY = panelY + 32;
         listX = gridX + leftW + 12;
         listY = gridY + 10;
         listW = panelX + PANEL_W - 8 - listX;
 
-        // Two storage buttons at the foot of the list column; the rows fill the rest.
-        int storageY = panelY + PANEL_H - 8 - 18 - 44;
-        int listH = storageY - 4 - listY;
+        // Four rows of buttons at the foot of the list column; the layouts fill the rest.
+        int storageY = panelY + PANEL_H - 8 - 18 - 66;
+        listH = storageY - 4 - listY;
         int byWidth = (listW - 2 - KEY_W - 2 - 8) / 9;
         int byHeight = listH / 5 - 16; // at least five rows
         PREVIEW = Math.max(10, Math.min(22, Math.min(byWidth, byHeight)));
+        int nineRows = (listH - 1) / 9 - 16;
+        if (nineRows >= 18) {
+            PREVIEW = Math.min(PREVIEW, nineRows);
+        }
         LIST_ROW = PREVIEW + 16;
-        LIST_ROWS = Math.max(2, listH / LIST_ROW);
+        LIST_ROWS = Math.max(2, (listH - 1) / LIST_ROW);
+        listH = Math.max(listH, LIST_ROWS * LIST_ROW + 1);
+        emptyHint = MenuStyle.wrap("None yet - arrange, name, Save", listW - 8, 3);
 
         int below = gridY + 4 * SLOT + 4 + 6;
         String typed = nameBox == null ? (selected == null ? "" : selected) : nameBox.getValue();
-        nameBox = new ThemedEditBox(this.font, gridX, below, leftW, 16, Component.literal("Layout name"))
+        nameBox = new ThemedEditBox(this.font, gridX, below, leftW, 18, Component.literal("Layout name"))
                 .hint("Layout name");
         nameBox.setMaxLength(InventoryLayoutStore.MAX_NAME);
         nameBox.setValue(typed);
         nameBox.onEnter(this::saveTyped);
         addRenderableWidget(nameBox);
 
+        // Equal widths; the smallest slots leave too little for that, so there each gets what its label needs.
         int bw = (leftW - 12) / 4;
+        boolean tight = bw < 44;
+        int gap = tight ? 3 : 4;
         int bx = gridX;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Save"), b -> saveTyped())
-                .bounds(bx, below + 20, bw, 18).build());
-        bx += bw + 4;
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Save"), b -> saveTyped()).primary()
+                .bounds(bx, below + 22, tight ? 32 : bw, 18).build());
+        bx += (tight ? 32 : bw) + gap;
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset"), b -> {
                     resetToInventory();
                     say("Grid reset to your inventory.", false);
-                }).bounds(bx, below + 20, bw, 18).build());
-        bx += bw + 4;
+                }).bounds(bx, below + 22, tight ? 36 : bw, 18).build());
+        bx += (tight ? 36 : bw) + gap;
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Rename"), b -> renameSelected())
-                .bounds(bx, below + 20, bw, 18).build());
-        bx += bw + 4;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§cDelete"), b -> deleteSelected())
-                .bounds(bx, below + 20, gridX + leftW - bx, 18).build());
+                .bounds(bx, below + 22, tight ? 44 : bw, 18).build());
+        bx += (tight ? 44 : bw) + gap;
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Delete"), b -> deleteSelected()).danger(true)
+                .bounds(bx, below + 22, gridX + leftW - bx, 18).build());
         // The status line sits under the buttons, in the left column.
-        statusY = below + 20 + 18 + 6;
+        statusY = below + 22 + 18 + 6;
         poolY = statusY + 22;
 
         // The selected (right-clicked) layout's storage mode, under the list.
@@ -848,14 +862,14 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         addRenderableWidget(loadoutButton);
         refreshStorageLabels();
         refreshBindLabel();
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), b -> onClose())
-                .bounds(panelX + PANEL_W - 48, panelY + 4, 40, 14).build());
-        // The Slot Binds editor's switch and its Clear Binds (two clicks), left of Done.
+        addRenderableWidget(SettingsButtonWidget.back(panelX, panelY, this::onClose));
+        // The Slot Binds editor's switch, and while it is on its Clear Binds (two clicks) on the row's right half.
         bindModeButton = SettingsButtonWidget.builder(Component.literal("Slot Binds"), b -> editSlotBinds(!bindMode))
-                .bounds(panelX + PANEL_W - 48 - 4 - 62, panelY + 4, 62, 14).build();
+                .toggle(bindMode).bounds(listX, storageY + 66, listW, 18).build();
         addRenderableWidget(bindModeButton);
+        int half = (listW - 4) / 2;
         clearBindsButton = SettingsButtonWidget.builder(Component.literal("Clear Binds"), b -> clearBindsClick())
-                .bounds(panelX + PANEL_W - 48 - 4 - 62 - 4 - 66, panelY + 4, 66, 14).build();
+                .bounds(listX + listW - half, storageY + 66, half, 18).build();
         addRenderableWidget(clearBindsButton);
         refreshBindModeButtons();
     }
@@ -895,11 +909,9 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         // In the menu's theme; slots, list rows and buttons keep their places.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, PANEL_W, PANEL_H);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, PANEL_W - 6, 18, "Inventory Sorter");
-        MenuStyle.text(graphics, bindMode ? "slot binds" : "layouts", panelX + 11 + this.font.width("Inventory Sorter") + 6, panelY + 7,
-                MenuStyle.DIM2);
-        MenuStyle.text(graphics, "SAVED LAYOUTS", listX, gridY, MenuStyle.DIM);
-        MenuStyle.text(graphics, "KEY", listX + listW - 1 - KEY_W / 2 - this.font.width("KEY") / 2, gridY, MenuStyle.DIM);
+        ScreenChrome.header(graphics, panelX, panelY, PANEL_W, "Inventory Sorter", bindMode ? "slot binds" : "layouts");
+        MenuStyle.text(graphics, "Saved Layouts", listX, gridY, MenuStyle.DIM);
+        MenuStyle.text(graphics, "Key", listX + listW - 1 - KEY_W / 2 - this.font.width("Key") / 2, gridY, MenuStyle.DIM);
 
         ItemStack hover = ItemStack.EMPTY;
         boolean hoverFree = false;
@@ -921,7 +933,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             }
             if (free[i]) {
                 // Free: dimmed, with a mark, so it reads as "not part of this layout".
-                graphics.fill(p[0] + 1, p[1] + 1, p[0] + SLOT - 1, p[1] + SLOT - 1, 0xB0101010);
+                graphics.fill(p[0] + 1, p[1] + 1, p[0] + SLOT - 1, p[1] + SLOT - 1, MenuStyle.alpha(MenuStyle.WELL, 0xB0));
                 String word = i == InventoryLayout.LOCKED_SLOT ? "Lock" : "Free";
                 String mark = this.font.width(word) <= SLOT - 3 ? word : word.substring(0, 1);
                 MenuStyle.text(graphics, mark, p[0] + (SLOT - this.font.width(mark)) / 2, p[1] + (SLOT - 8) / 2,
@@ -962,7 +974,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         }
 
         // Your inventory's items that the grid does not show: pick one up and drop it on a slot.
-        MenuStyle.text(graphics, "YOUR INVENTORY - not in the grid", gridX, poolY - 10, MenuStyle.DIM);
+        MenuStyle.text(graphics, "Your Inventory - not in the grid", gridX, poolY - 10, MenuStyle.DIM);
         List<ItemStack> pool = pool();
         for (int k = 0; k < 36; k++) {
             int[] c = poolCellPos(k);
@@ -985,11 +997,11 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         }
         List<String> names = InventoryLayoutStore.getInstance().listNames();
         listScroll = Math.max(0, Math.min(listScroll, Math.max(0, names.size() - LIST_ROWS)));
-        ScreenChrome.well(graphics, listX, listY, listW, LIST_ROWS * LIST_ROW + 1);
+        ScreenChrome.well(graphics, listX, listY, listW, listH);
         listBar.frame(mouseX, mouseY);
-        listBar.draw(graphics, 0, listX + listW + 6, listY, LIST_ROWS * LIST_ROW + 1, listScroll, names.size(), LIST_ROWS);
-        if (names.isEmpty()) {
-            MenuStyle.text(graphics, "None yet - arrange, name, Save", listX + 4, listY + 4, MenuStyle.DIM2);
+        listBar.draw(graphics, 0, listX + listW + 6, listY, listH, listScroll, names.size(), LIST_ROWS);
+        for (int i = 0; names.isEmpty() && i < emptyHint.size(); i++) {
+            MenuStyle.text(graphics, emptyHint.get(i), listX + 4, listY + 4 + i * 10, MenuStyle.DIM2);
         }
         int dropAt = draggingRow ? dropIndex(mouseY, names.size()) : -1;
         int nameW = listW - 2 - KEY_W - 2;
@@ -1013,7 +1025,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             MenuStyle.text(graphics, editLabel, eb[0] + (eb[2] - this.font.width(editLabel)) / 2, eb[1] + (eb[3] - 8) / 2 + 1,
                     sel ? MenuStyle.OR_HOVER : MenuStyle.TXT);
             int textY = ry + 3;
-            MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(name, Math.max(20, nameW - 14 - infoW))),
+            MenuStyle.text(graphics, ScreenChrome.readable(MenuStyle.ellipsize(name, Math.max(20, nameW - 14 - infoW))),
                     listX + 4, textY, dragged ? MenuStyle.DIM2 : sel ? MenuStyle.OR_HOVER : MenuStyle.TXT);
             // The layout's items, in cells (the hotbar row), so it reads at a glance.
             int cy = ry + 12;
@@ -1042,7 +1054,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             int code = InventorySorterConfig.getInstance().getLayoutKey(name);
             String key = capturingKey && sel ? "Press..." : code == KeyUtil.NONE ? "Set key"
                     : com.killer560.hub.util.KeyUtil.bindDisplayName(code);
-            key = this.font.plainSubstrByWidth(key, KEY_W - 6);
+            key = MenuStyle.ellipsize(key, KEY_W - 6);
             MenuStyle.text(graphics, key, kx + (KEY_W - this.font.width(key)) / 2, ry + (LIST_ROW - 8) / 2,
                     code == KeyUtil.NONE && !(capturingKey && sel) ? MenuStyle.DIM2 : MenuStyle.TXT);
             if (dropAt == index && dropAt != pressedRow) {
@@ -1058,11 +1070,11 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             MenuStyle.text(graphics, more, listX + listW - this.font.width(more) - KEY_W - 8, gridY, MenuStyle.DIM2);
         }
         if (draggingRow && pressedRow < names.size()) {
-            MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(names.get(pressedRow), nameW)),
+            MenuStyle.text(graphics, ScreenChrome.readable(MenuStyle.ellipsize(names.get(pressedRow), nameW)),
                     mouseX + 6, mouseY - 4, MenuStyle.OR_HOVER);
         }
 
-        MenuStyle.text(graphics, this.font.plainSubstrByWidth(status, 9 * SLOT), gridX, statusY,
+        MenuStyle.text(graphics, MenuStyle.ellipsize(status, 9 * SLOT), gridX, statusY,
                 statusBad ? ScreenChrome.bad() : ScreenChrome.good());
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

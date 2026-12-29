@@ -1263,7 +1263,7 @@ public final class LiveMapFeature {
         return gid >= 0 && gid < groups.size() && groups.get(gid).entry != null;
     }
 
-    private static RoomGroup groupAt(int idx) {
+    static RoomGroup groupAt(int idx) {
         ensureGroups();
         int gid = idx >= 0 && idx < GRID * GRID ? groupOfCell[idx] : -1;
         return gid >= 0 ? groups.get(gid) : null;
@@ -1573,7 +1573,7 @@ public final class LiveMapFeature {
     /** Whether (x, z) is over a room slot of the CURRENT floor's grid. It used to test the full 6x6 for every floor,
      *  and on Floor 1 the boss arena's near half is inside that 6x6 (slots 4..5, row 5) - so entering Bonzo's room
      *  did not latch the boss state until he walked deep into it, and the map kept scanning the arena as rooms. */
-    private static boolean insideGridFootprint(double x, double z) {
+    static boolean insideGridFootprint(double x, double z) {
         long roomIndexX = Math.round((x - START_X) / 32.0);
         long roomIndexZ = Math.round((z - START_Z) / 32.0);
         int[] rooms = currentFloorRooms();

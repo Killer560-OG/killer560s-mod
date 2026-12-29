@@ -94,6 +94,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         com.killer560.hub.roomdatabase.RoomDatabase.ensureLoading();
 
         nav.addItems(this::addRenderableWidget, mode, parent, this::showPage);
+        nav.addBack(this::addRenderableWidget, this::onClose);
         switch (mode) {
             case PREVIOUS -> buildPrevious();
             case CYCLE -> buildCycle();
@@ -204,8 +205,10 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         int right = contentX + contentW;
         // Sort and Filters sit beside the search; the quick chips share SimRoomFilters.PICKER with the panel.
         int fw = filtersWidth();
-        int sw = sortWidth();
-        search = new ThemedEditBox(this.font, x, y, right - x - fw - sw - 8, 18, Component.literal("Search"));
+        int sw = Math.min(sortWidth(), right - x - fw - 4);
+        // A narrow page gives the search a row of its own.
+        boolean ownRow = right - x - fw - sw - 8 < 90;
+        search = new ThemedEditBox(this.font, x, y, right - x - (ownRow ? 0 : fw + sw + 8), 18, Component.literal("Search"));
         ((ThemedEditBox) search).hint("Search rooms...");
         search.setValue(searchText);
         search.setResponder(v -> {
@@ -214,11 +217,17 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             refreshRoomList();
         });
         addRenderableWidget(search);
+        if (ownRow) {
+            y += 22;
+        }
         addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(sortLabel()), (b, dir) -> {
             setRoomSort(SettingsButtonWidget.step(prefs.roomSort, dir), null);
         }).bounds(right - fw - sw - 4, y, sw, 18).build());
         filtersButton(SimRoomFilters.PICKER, "Narrows the Load a Room list.", right - fw, y);
         quickFilters(x, y + 22, right);
+        if (ownRow) {
+            quickRows++;
+        }
         refreshRoomList();
     }
 
@@ -810,7 +819,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             String none = SimRunHistory.runs().isEmpty()
                     ? "No saved runs yet - runs with a map are saved by Run Summary"
                     : "No runs on " + prefs.runFloor;
-            ScreenChrome.text(g, this.font.plainSubstrByWidth(none, contentW - 16), contentX + 8, top + 6, MenuStyle.DIM);
+            ScreenChrome.text(g, MenuStyle.ellipsize(none, contentW - 16), contentX + 8, top + 6, MenuStyle.DIM);
             return;
         }
         int hovered = runAt(mouseX, mouseY);
@@ -860,7 +869,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
                 + (run.deaths() >= 0 ? run.deaths() : "-") + " §7deaths");
         int y = c[1] + 6;
         for (String line : lines) {
-            MenuStyle.text(g, ScreenChrome.readable(this.font.plainSubstrByWidth(line, tw)), tx, y,
+            MenuStyle.text(g, ScreenChrome.readable(MenuStyle.ellipsize(line, tw)), tx, y,
                     hover ? MenuStyle.TXT_HOVER : MenuStyle.TXT);
             y += 11;
         }
@@ -901,7 +910,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             for (String line : detailLines()) {
                 if (y > top + h) break;
                 if (!line.isEmpty() && y + 10 >= top) {
-                    MenuStyle.text(g, ScreenChrome.readable(this.font.plainSubstrByWidth(line, tw)), tx, y,
+                    MenuStyle.text(g, ScreenChrome.readable(MenuStyle.ellipsize(line, tw)), tx, y,
                             MenuStyle.TXT);
                 }
                 y += 10;

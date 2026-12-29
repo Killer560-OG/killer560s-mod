@@ -1,12 +1,12 @@
 package com.killer560.hub.luck;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.gui.profit.ProfitPanels;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import com.killer560.hub.gui.profit.ProfitScope;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +22,7 @@ import java.util.Locale;
  * {@code /luck}: How Lucky Are You. Headline cards, the drop list on the left, and on the right the selected drop's odds
  * with a calculator (or the latest drops when none is selected), plus switches for profile, group filter and sort.
  */
-public class LuckScreen extends Screen implements MenuThemedScreen {
+public class LuckScreen extends WindowScreen {
 
     enum Scope { PROFILE, ALL, OTHERS }
 
@@ -48,14 +48,20 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    private static final int ROW_H = 12;
+    private static final int LIST_GAP = 6;
     private static final long[] STEPS = {1, 10, 100, 1_000, 10_000};
 
-    private final Screen parent;
+
+    /** A line of the right side; {@code right} (null for none) ends at its right edge. */
+    private record Line(String text, int color, String right, int rightColor) {
+        Line(String text, int color) {
+            this(text, color, null, 0);
+        }
+    }
+
     private Scope scope = Scope.PROFILE;
     private Group group = Group.ALL;
     private Sort sort = Sort.RAREST;
-    private int scroll;
     private String selected;
     private int selectedOther = -1;
     private long calcAttempts = -1;
@@ -65,23 +71,106 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
     private LuckStore.Summary summary;
     private long attemptsShown;
 
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int listX;
-    private int listY;
-    private int listW;
-    private int listH;
-    private int detailX;
-    private int detailY;
-    private int detailW;
-    private int detailH;
-    private int cardsY;
+    // What the window shows, worked out again each tick.
+    private List<LuckStore.Row> shown = List.of();
+    private List<LuckShare.Remote> others = List.of();
+    private List<Card> cards = List.of();
+    private int cardsH;
+    private String pageHead = "";
+    private List<Line> lines = List.of();
+    private int pageW;
+
+    private final RowList list = new RowList(LINE_H) {
+        @Override
+        protected int size() {
+            return scope == Scope.OTHERS ? others.size() : shown.size();
+        }
+
+        @Override
+        protected String empty() {
+            return scope == Scope.OTHERS ? "Nobody in your relay room has shared yet."
+                    : "Nothing yet: claim a dungeon chest or kill a slayer boss.";
+        }
+
+        @Override
+        protected boolean selected(int i) {
+            return scope == Scope.OTHERS ? i == selectedOther : shown.get(i).key().equals(selected);
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            if (scope == Scope.OTHERS) {
+                LuckShare.Remote r = others.get(i);
+                int pct = percent(r.luck());
+                drawPair(g, r.from(), pct + "%  " + r.got() + " / " + LuckMath.expected(r.expected()), pct >= 50, x, y, w);
+                return;
+            }
+            LuckStore.Row r = shown.get(i);
+            String right = r.got() + " / " + LuckMath.expected(r.expected());
+            String name = r.name() + "  " + activityShort(r.activity());
+            if (r.expected() > 0) {
+                drawPair(g, name, right, r.got() >= r.expected(), x, y, w);
+            } else {
+                drawPair(g, name, right, ProfitPanels.DIM, x, y, w);
+            }
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            if (McInput.button(event) != 0) {
+                return false;
+            }
+            if (scope == Scope.OTHERS) {
+                selectedOther = i;
+            } else {
+                String key = shown.get(i).key();
+                selected = key.equals(selected) ? null : key;
+                calcAttempts = -1;
+                calcMf = -1;
+            }
+            page.scrollTo(0);
+            rebuildWidgets();
+            return true;
+        }
+    };
+
+    /** The latest drops, the selected drop's odds, or another player's drops. */
+    private final Page page = new Page() {
+        @Override
+        protected int drawPage(GuiGraphicsExtractor g, int x, int y, int w) {
+            for (int i = 0; i < lines.size(); i++) {
+                if (!inView(y + i * 11, 11)) {
+                    continue;
+                }
+                Line l = lines.get(i);
+                int end = x + w;
+                if (l.right() != null) {
+                    end -= font.width(l.right());
+                    ScreenChrome.text(g, l.right(), end, y + i * 11, l.rightColor());
+                    end -= 8;
+                }
+                ScreenChrome.text(g, MenuStyle.ellipsize(l.text(), end - x), x, y + i * 11, l.color());
+            }
+            return lines.size() * 11;
+        }
+    };
 
     public LuckScreen(Screen parent) {
-        super(Component.literal("How Lucky Are You"));
-        this.parent = parent;
+        super("How Lucky Are You", parent, 0, 0);
+    }
+
+    private void drawPair(GuiGraphicsExtractor g, String left, String right, boolean good, int x, int y, int w) {
+        drawPair(g, left, right, good ? ScreenChrome.good() : ScreenChrome.bad(), x, y, w);
+    }
+
+    private void drawPair(GuiGraphicsExtractor g, String left, String right, int color, int x, int y, int w) {
+        int rx = x + w - 6 - this.font.width(right);
+        ScreenChrome.text(g, right, rx, y + 2, color);
+        ScreenChrome.text(g, MenuStyle.ellipsize(left, rx - 8 - x - 6), x + 6, y + 2, MenuStyle.TXT);
+    }
+
+    private static int percent(double share) {
+        return (int) Math.round(share * 100);
     }
 
     private String profileFilter() {
@@ -133,50 +222,58 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    protected void init() {
+    protected void fit() {
+        maxW = Math.max(460, Math.min((int) (this.width * 0.85), 680));
+        maxH = Math.max(262, Math.min((int) (this.height * 0.9), 380));
+    }
+
+    @Override
+    protected void build() {
         LuckBonuses.refresh();
-        panelW = Math.min(this.width - 20, Math.max(380, Math.min((int) (this.width * 0.85), 680)));
-        panelH = Math.min(this.height - 20, Math.max(240, Math.min((int) (this.height * 0.9), 380)));
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        int x = panelX + 6;
-        int y = panelY + 30;
-        int w4 = (panelW - 12 - 3 * 4) / 4;
-        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
+        int w = (inner - 2 * GAP) / 3;
+        add(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
             scope = SettingsButtonWidget.step(scope, dir);
-            scroll = 0;
             selected = null;
             selectedOther = -1;
-            rebuildWidgets();
-        }).bounds(x, y, w4, 16).build(), "Whose drops the list shows: this profile, all your profiles or other mod users. Left click forward, right click back."));
-        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
+            otherRows();
+        }), "Whose drops the list shows: this profile, all your profiles or other mod users. Left click forward, right click back.",
+                left, top, w);
+        add(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
             group = SettingsButtonWidget.step(group, dir);
-            scroll = 0;
-            rebuildWidgets();
-        }).bounds(x + (w4 + 4), y, w4, 16).build(), "Which kind of drop the list shows, such as dungeon chests or slayers. Left click forward, right click back."));
-        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
+            otherRows();
+        }), "Which kind of drop the list shows, such as dungeon chests or slayers. Left click forward, right click back.",
+                left + w + GAP, top, w);
+        int sortX = left + 2 * (w + GAP);
+        add(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
             sort = SettingsButtonWidget.step(sort, dir);
             rebuildWidgets();
-        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build(), "The order of the list, such as rarest or luckiest first. Left click forward, right click back."));
-        if (parent != null) {
-            addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build(), "Goes back to the previous screen."));
-        }
+        }), "The order of the list, such as rarest or luckiest first. Left click forward, right click back.",
+                sortX, top, right - sortX);
 
-        cardsY = y + 20;
-        int bodyY = cardsY + 46 + 6;
-        listX = panelX + 6;
-        listY = bodyY;
-        listW = (panelW - 12 - 6) * 11 / 20;
-        listH = panelY + panelH - 8 - bodyY;
-        detailX = listX + listW + 6;
-        detailY = bodyY;
-        detailW = panelW - 12 - 6 - listW;
-        detailH = listH;
-
-        if (scope != Scope.OTHERS && selected != null) {
-            addCalculator();
+        footer(8);
+        int listW = (inner - LIST_GAP) * 11 / 20;
+        int pageX = left + listW + LIST_GAP;
+        pageW = right - pageX;
+        refresh();
+        cardsH = ProfitPanels.cardsHeight(cards, inner);
+        int y = top + CONTROL_H + PAD + cardsH + PAD;
+        label(scope == Scope.OTHERS ? "PLAYER" : "DROP", left, y);
+        list.place(left, y + LABEL_H, listW, bottom - y - LABEL_H);
+        int[] row = list.rowBox(list.scrolled());
+        if (scope != Scope.OTHERS && row != null) {
+            String head = "GOT / EXPECTED"; // over its numbers
+            label(head, row[0] + row[2] - 6 - this.font.width(head), y);
         }
+        label(pageHead, pageX, y);
+        y += LABEL_H;
+        int below = scope == Scope.OTHERS ? 0 : addCalculator(pageX);
+        page.place(pageX, y, pageW, bottom - y - below);
+    }
+
+    /** The list holds other rows now: from its top. */
+    private void otherRows() {
+        list.scrollTo(0);
+        rebuildWidgets();
     }
 
     private String scopeLabel() {
@@ -199,137 +296,104 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         return null;
     }
 
-    /** The calculator's steppers under the selected drop's details. */
-    private void addCalculator() {
+    /** The calculator's steppers under the selected drop's odds; the height they take. */
+    private int addCalculator(int x) {
         LuckStore.Row r = selectedRow();
         if (r == null || r.drop() == null || !r.drop().tracked()) {
-            return;
+            return 0;
         }
-        if (calcAttempts < 0) {
-            calcAttempts = Math.max(1, r.attempts());
-        }
-        if (calcMf < 0) {
-            calcMf = LuckDetector.magicFind();
-        }
-        int by = detailY + detailH - 44;
-        int half = (detailW - 16 - 4) / 2;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d",
-                calcAttempts)), btn -> {
+        int half = (pageW - GAP) / 2;
+        int second = x + half + GAP;
+        int height = 2 * (CONTROL_H + GAP);
+        int y = bottom - height + GAP;
+        add(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d", calcAttempts)), btn -> {
             calcAttempts = Math.min(100_000_000L, calcAttempts + STEPS[stepIndex]);
             rebuildWidgets();
         }).secondaryPress(btn -> {
             calcAttempts = Math.max(1, calcAttempts - STEPS[stepIndex]);
             rebuildWidgets();
-        }).bounds(detailX + 8, by, half, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d",
-                STEPS[stepIndex])), (btn, dir) -> {
+        }), null, x, y, half);
+        add(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d", STEPS[stepIndex])), (btn, dir) -> {
             stepIndex = SettingsButtonWidget.step(stepIndex, dir, STEPS.length);
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by, half, 16).build());
+        }), null, second, y, right - second);
+        y += CONTROL_H + GAP;
         if (LuckMath.magicFindApplies(r.drop())) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
+            add(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
                 calcMf = Math.min(LuckConfig.MAX_MAGIC_FIND, calcMf + 10);
                 rebuildWidgets();
             }).secondaryPress(btn -> {
                 calcMf = Math.max(0, calcMf - 10);
                 rebuildWidgets();
-            }).bounds(detailX + 8, by + 20, half, 16).build());
+            }), null, x, y, half);
         }
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Use My Stats"), btn -> {
+        button("Use My Stats", null, second, y, right - second, () -> {
             calcAttempts = Math.max(1, r.attempts());
             calcMf = LuckDetector.magicFind();
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by + 20, half, 16).build());
+        });
+        return height;
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(g, this.width, this.height);
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(g, panelX, panelY, panelW, "How Lucky Are You");
+    public void tick() {
+        refresh();
+        super.tick();
+        if (ProfitPanels.cardsHeight(cards, inner) != cardsH) {
+            rebuildWidgets();
+        }
+    }
+
+    @Override
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        ProfitPanels.cards(g, cards, left, top + CONTROL_H + PAD, inner);
+    }
+
+    /** A card whose stripe has the figure's color. */
+    private static Card card(String label, String value, int color, String sub) {
+        return new Card(label, value, color, sub, color);
+    }
+
+    private void refresh() {
+        List<Line> out = new ArrayList<>();
         if (scope == Scope.OTHERS) {
-            drawOthers(g, mouseX, mouseY);
+            refreshOthers(out);
+            say(null, 0);
         } else {
-            drawMine(g, mouseX, mouseY);
+            refreshMine(out);
+            int left = LuckStore.chestsLeftOut();
+            say("Chest odds: each run's score (300+ is S+), " + LuckBonuses.describe(ProfitScope.currentSkyblockProfile()) + ". "
+                    + (left > 0 ? left + " chests left out, run score unknown. " : "") + "Seen chests count from this version on.",
+                    MenuStyle.DIM2);
         }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        lines = out;
     }
 
-    private void drawCards(GuiGraphicsExtractor g, List<Card> cards) {
-        int gap = 6;
-        int cw = (panelW - 12 - gap * (cards.size() - 1)) / cards.size();
-        int cx = panelX + 6;
-        for (Card c : cards) {
-            ProfitPanels.themedCard(g, this.font, cx, cardsY, cw, 46, c.label, c.value, c.color, c.sub, c.color);
-            cx += cw + gap;
-        }
-    }
-
-    private record Card(String label, String value, int color, String sub) {
-    }
-
-    private void drawMine(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        List<LuckStore.Row> rows = rows();
-        String key = rows.size() + "|" + scope + "|" + group + "|" + LuckStore.rowsKey();
-        if (!key.equals(summaryKey)) { // not every frame: the spreads of hundreds of drops
+    private void refreshMine(List<Line> out) {
+        shown = rows();
+        String key = shown.size() + "|" + scope + "|" + group + "|" + LuckStore.rowsKey();
+        if (!key.equals(summaryKey)) { // not every time: the spreads of hundreds of drops
             summaryKey = key;
-            summary = LuckStore.summarize(rows);
+            summary = LuckStore.summarize(shown);
             attemptsShown = LuckStore.attempts(profileFilter()).values().stream().mapToLong(Long::longValue).sum();
         }
         LuckStore.Summary s = summary;
-        long attempts = attemptsShown;
-        int luckPct = (int) Math.round(s.luck() * 100);
-        drawCards(g, List.of(
-                new Card("Overall Luck", s.drops() == 0 ? "-" : luckPct + "%",
-                        s.drops() == 0 ? ProfitPanels.DIM : luckPct >= 50 ? ProfitPanels.GOOD : ProfitPanels.BAD,
+        int luck = percent(s.luck());
+        cards = List.of(
+                card("Overall Luck", s.drops() == 0 ? "-" : luck + "%",
+                        s.drops() == 0 ? ProfitPanels.DIM : luck >= 50 ? ProfitPanels.GOOD : ProfitPanels.BAD,
                         s.drops() == 0 ? "nothing tracked yet" : LuckMath.describe(s.luck())),
-                new Card("Drops", s.got() + " / " + LuckMath.expected(s.expected()), ProfitPanels.TEXT,
+                card("Drops", s.got() + " / " + LuckMath.expected(s.expected()), ProfitPanels.TEXT,
                         "got / expected over " + s.drops() + " drops"),
-                new Card("Above / Below Odds", s.above() + " / " + s.below(), ProfitPanels.ACCENT,
+                card("Above / Below Odds", s.above() + " / " + s.below(), ProfitPanels.ACCENT,
                         "drops ahead of / behind the odds"),
-                new Card("Attempts", String.format(Locale.US, "%,d", attempts), ProfitPanels.TEXT,
-                        "chests, slayers, mobs, claims")));
-
-        ScreenChrome.well(g, listX, listY, listW, listH);
-        MenuStyle.text(g, "DROP", listX + 8, listY + 6, MenuStyle.DIM);
-        String head = "GOT / EXPECTED";
-        MenuStyle.text(g, head, listX + listW - 8 - this.font.width(head), listY + 6, MenuStyle.DIM);
-        int visible = (listH - 34) / ROW_H;
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
-        int y = listY + 20;
-        if (rows.isEmpty()) {
-            MenuStyle.text(g, "Nothing yet: claim a dungeon chest or kill a slayer boss.", listX + 8, y, MenuStyle.DIM2);
-        }
-        for (int i = scroll; i < rows.size() && i < scroll + visible; i++) {
-            LuckStore.Row r = rows.get(i);
-            boolean hover = mouseX >= listX && mouseX < listX + listW && mouseY >= y - 1 && mouseY < y + ROW_H - 1;
-            if (hover || r.key().equals(selected)) {
-                ScreenChrome.row(g, listX + 2, y - 2, listW - 4, ROW_H, hover, r.key().equals(selected), false);
-            }
-            String right = r.got() + " / " + LuckMath.expected(r.expected());
-            int rw = this.font.width(right);
-            String left = r.name() + "  " + activityShort(r.activity());
-            MenuStyle.text(g, this.font.plainSubstrByWidth(left, listW - 24 - rw), listX + 8, y, MenuStyle.TXT);
-            int color = r.expected() <= 0 ? ProfitPanels.DIM
-                    : r.got() >= r.expected() ? ScreenChrome.good() : ScreenChrome.bad();
-            MenuStyle.text(g, right, listX + listW - 8 - rw, y, color);
-            y += ROW_H;
-        }
-        int out = LuckStore.chestsLeftOut();
-        String note = "Chest odds: each run's score (300+ is S+), " + LuckBonuses.describe(ProfitScope.currentSkyblockProfile()) + ". "
-                + (out > 0 ? out + " chests left out, run score unknown. " : "") + "Seen chests count from this version on.";
-        MenuStyle.text(g, this.font.plainSubstrByWidth(note, listW - 16), listX + 8, listY + listH - 12, MenuStyle.DIM2);
-        if (rows.size() > visible) {
-            ScreenChrome.scrollbar(g, listX + listW - 5, listY + 20, listH - 24, scroll * ROW_H,
-                    rows.size() * ROW_H, visible * ROW_H);
-        }
-
-        ScreenChrome.well(g, detailX, detailY, detailW, detailH);
+                card("Attempts", String.format(Locale.US, "%,d", attemptsShown), ProfitPanels.TEXT,
+                        "chests, slayers, mobs, claims"));
         LuckStore.Row sel = selectedRow();
         if (sel == null) {
-            drawRecent(g);
+            recent(out);
         } else {
-            drawDetail(g, sel);
+            detail(out, sel);
         }
     }
 
@@ -344,29 +408,23 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         return "untracked".equals(activity) || "other".equals(activity) ? "" : activity;
     }
 
-    private void drawRecent(GuiGraphicsExtractor g) {
-        MenuStyle.text(g, "LATEST DROPS", detailX + 8, detailY + 6, MenuStyle.DIM);
-        int y = detailY + 20;
+    private void recent(List<Line> out) {
+        pageHead = "LATEST DROPS";
         List<LuckStore.LogEntry> recent = LuckStore.recent(20);
         if (recent.isEmpty()) {
-            for (String line : List.of("Drop lines, slayer kills and dye pickups", "are counted from now on. Dungeon chests",
-                    "come from your Croesus claim log, so", "every chest you ever claimed counts.",
-                    "", "Click a drop for its odds and a calculator.")) {
-                MenuStyle.text(g, line, detailX + 8, y, MenuStyle.DIM2);
-                y += 11;
-            }
-            return;
+            wrap(out, "Drop lines, slayer kills and dye pickups are counted from now on. Dungeon chests come from your Croesus "
+                    + "claim log, so every chest you ever claimed counts.", MenuStyle.DIM2);
+            out.add(new Line("", 0));
+            wrap(out, "Click a drop for its odds and a calculator.", MenuStyle.DIM2);
         }
         for (LuckStore.LogEntry e : recent) {
-            if (y > detailY + detailH - 12) {
-                break;
-            }
-            int bar = e.drop().lastIndexOf('|');
-            String name = bar >= 0 ? e.drop().substring(bar + 1) : e.drop();
-            String line = (e.amount() > 1 ? e.amount() + "x " : "") + name + "  " + ago(e.atMs());
-            MenuStyle.text(g, this.font.plainSubstrByWidth(line, detailW - 16), detailX + 8, y, MenuStyle.TXT);
-            y += 11;
+            String name = e.drop().substring(e.drop().lastIndexOf('|') + 1);
+            out.add(new Line((e.amount() > 1 ? e.amount() + "x " : "") + name, MenuStyle.TXT, ago(e.atMs()), MenuStyle.DIM));
         }
+    }
+
+    private void wrap(List<Line> out, String text, int color) {
+        MenuStyle.wrap(text, pageW - PAGE_PAD, 8).forEach(line -> out.add(new Line(line, color)));
     }
 
     private static String ago(long atMs) {
@@ -380,157 +438,67 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         return s < 172_800 ? s / 3600 + "h ago" : s / 86_400 + "d ago";
     }
 
-    private void drawDetail(GuiGraphicsExtractor g, LuckStore.Row r) {
-        int x = detailX + 8;
-        int y = detailY + 6;
-        int w = detailW - 16;
-        MenuStyle.text(g, this.font.plainSubstrByWidth(r.name(), w), x, y, MenuStyle.OR);
-        y += 12;
+    private void detail(List<Line> out, LuckStore.Row r) {
+        pageHead = r.name();
         DropTable.Drop d = r.drop();
-        String where = DropTable.get().activity(r.activity()).label();
-        MenuStyle.text(g, this.font.plainSubstrByWidth(where, w), x, y, MenuStyle.DIM);
-        y += 14;
+        out.add(new Line(DropTable.get().activity(r.activity()).label(), MenuStyle.DIM));
+        out.add(new Line("", 0));
         if (d == null || !d.tracked()) {
-            String text = d != null && !d.chanceText().isEmpty() ? d.chanceText() : "Not in the drop table yet.";
-            for (var line : this.font.split(Component.literal(text), w)) {
-                MenuStyle.text(g, line, x, y, MenuStyle.DIM2);
-                y += 10;
-            }
-            MenuStyle.text(g, "Got: " + r.got() + "  (attempts not counted yet)", x, y + 4, MenuStyle.TXT);
+            wrap(out, d != null && !d.chanceText().isEmpty() ? d.chanceText() : "Not in the drop table yet.", MenuStyle.DIM2);
+            out.add(new Line("Got: " + r.got() + "  (attempts not counted yet)", MenuStyle.TXT));
             return;
         }
+        if (calcAttempts < 0) {
+            calcAttempts = Math.max(1, r.attempts());
+        }
+        if (calcMf < 0) {
+            calcMf = LuckDetector.magicFind();
+        }
         double chance = chanceShown(d);
-        List<String> lines = new ArrayList<>();
-        lines.add("Chance: " + LuckMath.oneIn(chance) + String.format(Locale.US, " (%.4f%%)", chance * 100)
-                + (LuckMath.magicFindApplies(d) ? " + Magic Find" : ""));
-        lines.add(String.format(Locale.US, "Attempts: %,d", r.attempts()));
-        lines.add("Expected: " + LuckMath.expected(r.expected()) + "   Got: " + r.got() + "   " + LuckMath.ratio(r.got(), r.expected()));
-        lines.add(LuckMath.describe(r.percentile()) + String.format(Locale.US, " (%.0f%%)", r.percentile() * 100));
+        wrap(out, "Chance: " + LuckMath.oneIn(chance) + String.format(Locale.US, " (%.4f%%)", chance * 100)
+                + (LuckMath.magicFindApplies(d) ? " + Magic Find" : ""), MenuStyle.TXT);
+        wrap(out, String.format(Locale.US, "Attempts: %,d", r.attempts()), MenuStyle.TXT);
+        wrap(out, "Expected: " + LuckMath.expected(r.expected()) + "   Got: " + r.got() + "   " + LuckMath.ratio(r.got(), r.expected()),
+                MenuStyle.TXT);
+        wrap(out, LuckMath.describe(r.percentile()) + String.format(Locale.US, " (%.0f%%)", r.percentile() * 100), MenuStyle.TXT);
         long half = LuckMath.attemptsFor(chance, 0.5);
-        long ninety = LuckMath.attemptsFor(chance, 0.9);
         if (half > 0) {
-            lines.add(String.format(Locale.US, "50%% have one by %,d; 90%% by %,d", half, ninety));
+            wrap(out, String.format(Locale.US, "50%% have one by %,d; 90%% by %,d", half, LuckMath.attemptsFor(chance, 0.9)),
+                    MenuStyle.TXT);
         }
-        for (String line : lines) {
-            MenuStyle.text(g, this.font.plainSubstrByWidth(line, w), x, y, MenuStyle.TXT);
-            y += 11;
-        }
-        // Calculator
-        y += 4;
-        MenuStyle.text(g, "CALCULATOR", x, y, MenuStyle.DIM);
-        y += 11;
-        if (calcAttempts > 0) {
-            double c = LuckMath.withMagicFind(d, chance, calcMf);
-            String calc = String.format(Locale.US, "%,d tries: %s expected, %.1f%% for at least one", calcAttempts,
-                    LuckMath.expected(c * calcAttempts), LuckMath.atLeastOne(c, calcAttempts) * 100);
-            for (var line : this.font.split(Component.literal(calc), w)) {
-                MenuStyle.text(g, line, x, y, MenuStyle.TXT);
-                y += 10;
-            }
-        }
-        MenuStyle.text(g, "Left click adds a step, right click takes one away.", x, detailY + detailH - 56,
-                MenuStyle.DIM2);
+        out.add(new Line("", 0));
+        out.add(new Line("CALCULATOR", MenuStyle.DIM));
+        double c = LuckMath.withMagicFind(d, chance, calcMf);
+        wrap(out, String.format(Locale.US, "%,d tries: %s expected, %.1f%% for at least one", calcAttempts,
+                LuckMath.expected(c * calcAttempts), LuckMath.atLeastOne(c, calcAttempts) * 100), MenuStyle.TXT);
+        wrap(out, "Left click adds a step, right click takes one away.", MenuStyle.DIM2);
     }
 
-    private void drawOthers(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        List<LuckShare.Remote> others = LuckShare.others();
+    private void refreshOthers(List<Line> out) {
+        others = LuckShare.others();
         String why = LuckShare.blockReason();
-        drawCards(g, List.of(
-                new Card("Mod Users Sharing", String.valueOf(others.size()), ProfitPanels.TEXT, "in your relay room"),
-                new Card("Your Luck", why == null ? "Shared" : "Not Shared", why == null ? ProfitPanels.GOOD
-                        : ProfitPanels.DIM, why == null ? "Share My Luck is on" : why),
-                new Card("Seeing Others", com.killer560.hub.modules.Modules.installed("modusers") && com.killer560.hub.modusers.ModUserConfig.getInstance().isSeeOthers() ? "On" : "Off",
-                        ProfitPanels.ACCENT, "See Other Mod Users (Mod User Tag)")));
-        ScreenChrome.well(g, listX, listY, listW, listH);
-        MenuStyle.text(g, "PLAYER", listX + 8, listY + 6, MenuStyle.DIM);
-        int y = listY + 20;
-        if (others.isEmpty()) {
-            MenuStyle.text(g, "Nobody in your relay room has shared yet.", listX + 8, y, MenuStyle.DIM2);
-        }
-        for (int i = 0; i < others.size() && y < listY + listH - 12; i++) {
-            LuckShare.Remote r = others.get(i);
-            boolean hover = mouseX >= listX && mouseX < listX + listW && mouseY >= y - 1 && mouseY < y + ROW_H - 1;
-            if (hover || i == selectedOther) {
-                ScreenChrome.row(g, listX + 2, y - 2, listW - 4, ROW_H, hover, i == selectedOther, false);
-            }
-            int pct = (int) Math.round(r.luck() * 100);
-            String right = pct + "%  " + r.got() + " / " + LuckMath.expected(r.expected());
-            MenuStyle.text(g, r.from(), listX + 8, y, MenuStyle.TXT);
-            MenuStyle.text(g, right, listX + listW - 8 - this.font.width(right), y,
-                    pct >= 50 ? ScreenChrome.good() : ScreenChrome.bad());
-            y += ROW_H;
-        }
-        ScreenChrome.well(g, detailX, detailY, detailW, detailH);
+        boolean seeing = com.killer560.hub.modules.Modules.installed("modusers")
+                && com.killer560.hub.modusers.ModUserConfig.getInstance().isSeeOthers();
+        cards = List.of(
+                card("Mod Users Sharing", String.valueOf(others.size()), ProfitPanels.TEXT, "in your relay room"),
+                card("Your Luck", why == null ? "Shared" : "Not Shared", why == null ? ProfitPanels.GOOD : ProfitPanels.DIM,
+                        why == null ? "Share My Luck is on" : why),
+                card("Seeing Others", seeing ? "On" : "Off", ProfitPanels.ACCENT, "See Other Mod Users (Mod User Tag)"));
         if (selectedOther < 0 || selectedOther >= others.size()) {
-            MenuStyle.text(g, "Click a player to see their drops.", detailX + 8, detailY + 6, MenuStyle.DIM2);
+            pageHead = "";
+            wrap(out, "Click a player to see their drops.", MenuStyle.DIM2);
             return;
         }
         LuckShare.Remote r = others.get(selectedOther);
-        MenuStyle.text(g, r.from() + ": " + LuckMath.describe(r.luck()), detailX + 8, detailY + 6, MenuStyle.OR);
-        int dy = detailY + 20;
+        pageHead = r.from() + ": " + LuckMath.describe(r.luck());
         for (LuckShare.RemoteRow row : r.rows()) {
-            if (dy > detailY + detailH - 12) {
-                break;
-            }
-            String right = row.got() + " / " + LuckMath.expected(row.expected());
-            MenuStyle.text(g, this.font.plainSubstrByWidth(row.name(), detailW - 24 - this.font.width(right)),
-                    detailX + 8, dy, MenuStyle.TXT);
-            MenuStyle.text(g, right, detailX + detailW - 8 - this.font.width(right), dy,
-                    row.got() >= row.expected() ? ScreenChrome.good() : ScreenChrome.bad());
-            dy += 11;
+            out.add(new Line(row.name(), MenuStyle.TXT, row.got() + " / " + LuckMath.expected(row.expected()),
+                    row.got() >= row.expected() ? ScreenChrome.good() : ScreenChrome.bad()));
         }
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (McInput.button(event) == 0 && event.x() >= listX && event.x() < listX + listW && event.y() >= listY + 18
-                && event.y() < listY + listH) {
-            int index = (int) ((event.y() - (listY + 19)) / ROW_H);
-            if (scope == Scope.OTHERS) {
-                selectedOther = index;
-                return true;
-            }
-            List<LuckStore.Row> rows = rows();
-            int i = scroll + index;
-            if (i >= 0 && i < rows.size()) {
-                String key = rows.get(i).key();
-                selected = key.equals(selected) ? null : key;
-                calcAttempts = -1;
-                calcMf = -1;
-                rebuildWidgets();
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH) {
-            scroll = Math.max(0, scroll - (int) Math.round(scrollY * 3));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public void onClose() {
-        McCompat.setScreen(this.minecraft, parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 
     @Override
     public String themeId() {
         return "profit";
     }
-
 }

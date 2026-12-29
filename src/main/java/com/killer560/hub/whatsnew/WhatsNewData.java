@@ -70,7 +70,10 @@ public final class WhatsNewData {
                     }
                 }
                 if (!secs.isEmpty()) {
-                    out.add(new Update(u.get("date").getAsString(), u.get("summary").getAsString(), secs));
+                    // The file cuts a summary taken from an item at 60 letters; the window cuts it to its own width.
+                    String summary = u.get("summary").getAsString();
+                    out.add(new Update(u.get("date").getAsString(), secs.stream().flatMap(s -> s.items().stream())
+                            .filter(i -> i.startsWith(summary)).findFirst().orElse(summary), secs));
                 }
             }
         } catch (Exception ex) {

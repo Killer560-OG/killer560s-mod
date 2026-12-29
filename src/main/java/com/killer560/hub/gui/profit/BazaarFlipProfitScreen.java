@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.profit;
 
 import com.killer560.hub.bazaarflip.BazaarFlipProfitLog;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;

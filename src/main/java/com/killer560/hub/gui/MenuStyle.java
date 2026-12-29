@@ -630,7 +630,8 @@ public final class MenuStyle {
                 char to = switch (code) {
                     case 'a' -> '2';
                     case 'b' -> '3';
-                    case 'e' -> '6';
+                    case 'c' -> '4';
+                    case 'e', '6' -> 'r'; // yellow and gold have no dark partner: the line's own color
                     case 'f' -> '0';
                     case '7' -> '8';
                     case 'd' -> '5';

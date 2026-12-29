@@ -65,6 +65,8 @@ public class ModScreen extends Screen {
     private int panelX, panelY, panelW, panelH;
     private int headerX, headerY, headerW, headerH;
     private int sideX, sideY, sideW, sideH;
+    /** A sidebar row's height: less in a low window, so the last row stays in the panel. */
+    private int sideRowH;
     private int gridX, gridY, gridW, gridH;
     private int drawerX, drawerY, drawerW, drawerH;
     private boolean drawerOverlay;
@@ -379,7 +381,9 @@ public class ModScreen extends Screen {
 
         headerX = panelX + 4; headerY = panelY + 4; headerW = panelW - 8; headerH = 26;
         int iconsW = 4 * 16 + 4;
-        searchW = Math.max(110, Math.min(200, headerW / 3));
+        // The search box leaves the version its room.
+        int brandW = 24 + Math.round(font.width("Killer560's Mod") * BRAND_SCALE) + font.width(headerVersion());
+        searchW = Math.max(110, Math.min(Math.min(200, headerW / 3), headerW - 8 - iconsW - 6 - brandW));
         searchH = 16;
         searchX = headerX + headerW - 8 - iconsW - 6 - searchW;
         searchY = headerY + (headerH - searchH) / 2;
@@ -558,7 +562,8 @@ public class ModScreen extends Screen {
         side.clear();
         sideSeparators.clear();
         int y = sideY + 6;
-        int rowH = 18;
+        int rowH = Math.min(18, (sideH - 22) / (tabs.size() + 1) - 1);
+        sideRowH = rowH;
         int x = sideX + 4;
         int w = sideW - 8;
         int home = indexOf(HomeTab.class);
@@ -631,7 +636,7 @@ public class ModScreen extends Screen {
             inCheat |= h.red && h.tab == null && "Cheat".equals(h.text);
         }
         // Whatever follows the categories (a separator and the page rows) still has to fit.
-        int after = 19 * (int) tabs.stream().filter(t -> !(t instanceof FolderTab)).count();
+        int after = (sideRowH + 1) * (int) tabs.stream().filter(t -> !(t instanceof FolderTab)).count();
         if (ry + 8 + after > sideY + sideH - 4) {
             return y;
         }
@@ -2524,13 +2529,15 @@ public class ModScreen extends Screen {
             roundIcon(r, b[0], b[1], b[2], hover ? MenuStyle.mix(colours[i], 0xFFFFFFFF, 0.18f) : colours[i], hover);
         }
         r.submit();
-        // brand: gradient title, a third larger, then the version and variant
-        float scale = 4f / 3f;
+        // brand: gradient title, a third larger, then the version and variant, each where the window has room for it
+        float scale = font.width("Killer560's Mod") * BRAND_SCALE <= searchX - headerX - 12 ? BRAND_SCALE : 1f;
         int brandY = headerY + (headerH - Math.round(8 * scale)) / 2;
         MenuStyle.gradientText(g, "Killer560's Mod", headerX + 8, brandY, scale, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
         int bw = Math.round(font.width("Killer560's Mod") * scale);
         String ver = headerVersion();
-        MenuStyle.text(g, ver, headerX + 8 + bw + 8, headerY + (headerH - 8) / 2 + 1, MenuStyle.DIM2);
+        if (headerX + 8 + bw + 8 + font.width(ver) <= searchX) {
+            MenuStyle.text(g, ver, headerX + 8 + bw + 8, headerY + (headerH - 8) / 2 + 1, MenuStyle.DIM2);
+        }
         MenuStyle.flat(g, "⌕", searchX + 4, searchY + 4, MenuStyle.DIM2);
         // The theme can change with the menu open (the ◐ icon), so the box takes its color and shadow every frame.
         searchField.setTextColor(MenuStyle.TXT);
@@ -2562,6 +2569,8 @@ public class ModScreen extends Screen {
             MenuStyle.glow(r, x, y, s, s, colour, 0x40);
         }
     }
+
+    private static final float BRAND_SCALE = 4f / 3f;
 
     private static String headerVersion;
 
@@ -3414,7 +3423,7 @@ public class ModScreen extends Screen {
         }
 
         private int cols(int w) {
-            return w >= 400 ? 4 : 2;
+            return w >= 400 ? 4 : w >= 180 ? 2 : 1;
         }
 
         @Override
@@ -3479,21 +3488,41 @@ public class ModScreen extends Screen {
 
         private static final String CUSTOMISE = "Customize...";
 
+        private int columnsAt = -1;
+        private int columns;
+
         /** The theme chips' row, and under it the two editing buttons on a row of their own (beside the themes they were cut off).
          *  Each editing button is half the theme row's width; when
          *  the window is too narrow for "Main Menu: Simple" at half width they stack, each the row's full width. */
         @Override
         public int height(int width) {
-            return stacked(width) ? 80 : 60;
+            return (stacked(width) ? 80 : 60) + secondRow(width);
+        }
+
+        /** Theme chips in a row: all of them, or half on each of two rows where a name would be cut. */
+        private int columns(int w) {
+            if (w != columnsAt) {
+                columnsAt = w;
+                int n = MenuTheme.values().length;
+                int cw = (w - 20 - (n - 1) * 6) / n;
+                boolean fit = java.util.Arrays.stream(MenuTheme.values()).allMatch(t -> font.width(t.label) + 6 <= cw);
+                columns = fit ? n : (n + 1) / 2;
+            }
+            return columns;
+        }
+
+        /** What the theme chips' second row adds to the box; 0 without one. */
+        private int secondRow(int w) {
+            return columns(w) < MenuTheme.values().length ? 18 : 0;
         }
 
         private int themeWidth(int w) {
-            int n = MenuTheme.values().length;
+            int n = columns(w);
             return Math.min(90, (w - 20 - (n - 1) * 6) / n);
         }
 
         private int rowWidth(int w) {
-            int n = MenuTheme.values().length;
+            int n = columns(w);
             return n * themeWidth(w) + (n - 1) * 6;
         }
 
@@ -3514,8 +3543,10 @@ public class ModScreen extends Screen {
             int n = MenuTheme.values().length;
             if (i < n) {
                 int cw = themeWidth(w);
-                return new int[]{x + 10 + i * (cw + 6), y + 20, cw, 14};
+                int cols = columns(w);
+                return new int[]{x + 10 + i % cols * (cw + 6), y + 20 + i / cols * 18, cw, 14};
             }
+            y += secondRow(w);
             int rw = rowWidth(w);
             if (stacked(w)) {
                 return new int[]{x + 10, y + 40 + (i - n) * 20, rw, 14};

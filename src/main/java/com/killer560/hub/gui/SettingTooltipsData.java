@@ -132,7 +132,7 @@ final class SettingTooltipsData {
         d.put("color picker/hex", "The color as hex. Type #RRGGBB or #AARRGGBB to set it; Enter applies it and closes the picker.");
         d.put("color picker/paste", "Uses the color on the clipboard: #RRGGBB, RRGGBB, #RGB, 0xRRGGBB or #AARRGGBB. Ctrl+V does the same; anything else is refused.");
         d.put("color picker/set default", "Puts this setting's own default color back.");
-        d.put("color picker/done", "Closes the picker. The color is already saved as you change it.");
+        d.put("color picker/back", "Closes the picker. The color is already saved as you change it.");
         d.put("color picker/alpha", "How see-through the color is. A pasted color without alpha keeps this value.");
     }
 
@@ -517,25 +517,28 @@ final class SettingTooltipsData {
         d.put("redo last change key", "Re-applies the last Auto Routes change you undid (same as /ar redo).");
         d.put("redo chain change key", "Re-applies the last AP3 change you undid (same as /ap3 redo).");
         // The Auto Routes node editor (/ar edit <n>), scoped so its generic labels cannot collide with a tab's.
-        d.put("ar edit/type", "The node's type: boom, breaker, etherwarp, use, walk, path, crypt, bat, jump, align or unsneak. Applied on Save.");
-        d.put("ar edit/jumps", "How many times this jump node jumps, 1 to 20. Left click adds one, right click takes one away. Applied on Save.");
-        d.put("ar edit/start node", "Makes this the room's start node. Only one node can be; Save moves it off the old one.");
+        d.put("ar edit/type", "The node's type: boom, breaker, etherwarp, use, walk, path, crypt, bat, jump, align or unsneak. Changes with your next edit here, or when you close the editor.");
+        d.put("ar edit/jumps", "How many times this jump node jumps, 1 to 20. Left click adds one, right click takes one away.");
+        d.put("ar edit/start node", "Makes this the room's start node. Only one node can be, so this takes it off the old one.");
         d.put("ar edit/await secrets", "How many secrets this node waits for before it fires, 0 to 4. None means it fires at once.");
+        d.put("ar edit/await crypts", "How many crypt or prince kills this node keeps attacking for, up to 4. None means one.");
+        d.put("ar edit/await bats", "How many bat kills this node keeps attacking for, up to 4. None means one.");
+        d.put("ar edit/width", "How wide the box that sets this node off is, in blocks. It turns with the room.");
+        d.put("ar edit/length", "How long the box that sets this node off is, in blocks. It turns with the room.");
         d.put("ar edit/x -1", "Moves the node one block west, onto that block's center.");
         d.put("ar edit/x +1", "Moves the node one block east, onto that block's center.");
         d.put("ar edit/z -1", "Moves the node one block north, onto that block's center.");
         d.put("ar edit/z +1", "Moves the node one block south, onto that block's center.");
         d.put("ar edit/y -1", "Moves the node one block down.");
         d.put("ar edit/y +1", "Moves the node one block up.");
-        d.put("ar edit/look from me", "Fills yaw and pitch from where you look. Press Save to apply.");
-        d.put("ar edit/item from hand", "Fills the Use Item from the item in your hand. Press Save to apply.");
+        d.put("ar edit/look from me", "Fills yaw and pitch from where you look.");
+        d.put("ar edit/item from hand", "Fills the Use Item from the item in your hand.");
         d.put("ar edit/pick blocks", "Saves, then turns on breaker edit mode for this node: right-click blocks to add, shift-right-click to remove.");
-        d.put("ar edit/clear blocks", "Removes every block from this breaker on Save.");
-        d.put("ar edit/save", "Applies every change. /ar undo reverts the whole save.");
+        d.put("ar edit/clear blocks", "Removes every block from this breaker.");
+        d.put("ar edit/back", "Closes the editor. Every change is already saved; /ar undo reverts the last one.");
         d.put("ar edit/go to", "Saves, then etherwarps you to the node with the Interactive Map's pathfinder and turns on edit mode there.");
         d.put("ar edit/delete", "Deletes this node. Press again to confirm; /ar undo brings it back.");
         d.put("ar edit/confirm delete", "Deletes this node now. /ar undo brings it back.");
-        d.put("ar edit/cancel", "Closes the editor without changing anything.");
         d.put("ar edit/re-plan path", "Plans this pair's etherwarps again now and saves them, replacing the saved ones.");
         d.put("stop route key", "Stops the running Auto Route and releases every key (same as /ar stop).");
         d.put("reload routes file key", "Re-reads the routes file from disk (same as /ar reload).");

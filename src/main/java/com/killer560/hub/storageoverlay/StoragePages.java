@@ -329,7 +329,7 @@ public final class StoragePages {
         int textColor = theme.text();
         graphics.fill(x, y, x + w, y + h, bg);
         graphics.outline(x, y, w, h, border);
-        graphics.text(font, label, x + (w - font.width(label)) / 2, y + (h - font.lineHeight) / 2 + 1, textColor);
+        graphics.text(font, label, x + (w - font.width(label)) / 2, y + (h - font.lineHeight) / 2 + 1, textColor, theme.textShadow());
     }
 
     /** Readable default built from the key ("enderchest_3" -> "Ender Chest #3"); the settings tab pre-fills it too. */

@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.profit;
 
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -18,7 +19,7 @@ import java.util.function.Supplier;
 public final class ProfitScopeBar {
 
     /** Height of the row, so a screen can lay out below it. */
-    public static final int HEIGHT = 16;
+    public static final int HEIGHT = WindowScreen.CONTROL_H;
     /** How long the reset waits for its confirming click. */
     public static final long CONFIRM_MS = 3000L;
 
@@ -31,43 +32,40 @@ public final class ProfitScopeBar {
      *  current mod profile and does not step. */
     public static void add(Consumer<AbstractWidget> adder, int x, int y, int w, ProfitScope.Filter filter,
                            Supplier<Collection<ProfitScope.Key>> keys, Runnable onChange) {
-        var font = Minecraft.getInstance().font;
-        int gap = 4;
-        int allW = Math.min(64, Math.max(48, w / 6));
-        int each = (w - allW - gap * 3) / 3;
+        int gap = WindowScreen.GAP;
+        int allW = Minecraft.getInstance().font.width("All Profit") + 12;
+        int rest = w - allW - gap * 3;
+        // On a narrow window the three share the width as their longest usual texts need it.
+        int[] each = rest < 270 ? new int[]{rest * 33 / 100, rest * 28 / 100, rest * 39 / 100}
+                : new int[]{rest / 3, rest / 3, rest - rest / 3 * 2};
         ProfitConfig cfg = ProfitConfig.getInstance();
         boolean allProfit = filter.profile == null && (cfg.isPerProfile() || filter.modProfile == null)
                 && cfg.getPickedAccount() == null && cfg.getShow() == ProfitConfig.Show.ALL_ACCOUNTS;
-        adder.accept(SettingsButtonWidget.builder(
-                Component.literal((allProfit ? "§6" : "§f") + "All Profit"), btn -> {
+        adder.accept(SettingsButtonWidget.builder(Component.literal("All Profit"), btn -> {
                     filter.clear();
                     cfg.setShow(ProfitConfig.Show.ALL_ACCOUNTS);
                     cfg.save();
                     onChange.run();
-                }).bounds(x, y, allW, HEIGHT).build());
+                }).toggle(allProfit).bounds(x, y, allW, HEIGHT).build());
         int bx = x + allW + gap;
         for (ProfitScope.Field field : ProfitScope.Field.values()) {
-            if (field == ProfitScope.Field.ACCOUNT) {
-                String text = font.plainSubstrByWidth(ProfitScope.accountLabel(), each - 6);
-                boolean picked = cfg.getPickedAccount() != null || cfg.getShow() == ProfitConfig.Show.THIS_ACCOUNT;
-                adder.accept(SettingsButtonWidget.cycling(Component.literal((picked ? "§6" : "§f") + text), (btn, dir) -> {
-                            ProfitScope.cycleAccount(keys.get(), dir);
-                            onChange.run();
-                        }).bounds(bx, y, each, HEIGHT).build());
-            } else if (field == ProfitScope.Field.MOD_PROFILE && cfg.isPerProfile()) {
+            SettingsButtonWidget.Builder b;
+            if (field == ProfitScope.Field.MOD_PROFILE && cfg.isPerProfile()) {
                 // Per Mod Profile: this profile's profit only, so the switch names it and stays put.
-                String text = font.plainSubstrByWidth("Mod Profile: " + ProfitScope.currentModProfile(), each - 6);
-                adder.accept(SettingsButtonWidget.builder(Component.literal("§7" + text), btn -> {
-                        }).bounds(bx, y, each, HEIGHT).build());
+                b = SettingsButtonWidget.builder(Component.literal("§7Mod Profile: " + ProfitScope.currentModProfile()), btn -> {
+                });
             } else {
-                String text = font.plainSubstrByWidth(ProfitScope.label(field, filter), each - 6);
-                boolean picked = field.get(filter) != null;
-                adder.accept(SettingsButtonWidget.cycling(Component.literal((picked ? "§6" : "§f") + text), (btn, dir) -> {
-                            field.cycle(filter, keys.get(), dir);
-                            onChange.run();
-                        }).bounds(bx, y, each, HEIGHT).build());
+                b = SettingsButtonWidget.cycling(Component.literal(ProfitScope.label(field, filter)), (btn, dir) -> {
+                    if (field == ProfitScope.Field.ACCOUNT) {
+                        ProfitScope.cycleAccount(keys.get(), dir);
+                    } else {
+                        field.cycle(filter, keys.get(), dir);
+                    }
+                    onChange.run();
+                });
             }
-            bx += each + gap;
+            adder.accept(b.bounds(bx, y, each[field.ordinal()], HEIGHT).build());
+            bx += each[field.ordinal()] + gap;
         }
     }
 
@@ -105,10 +103,7 @@ public final class ProfitScopeBar {
     public static SettingsButtonWidget resetButton(int x, int y, int w, int h, long[] armedAt,
                                                    ProfitScope.Filter filter, Runnable reset, Runnable rebuild) {
         boolean armed = isArmed(armedAt);
-        String label = armed
-                ? Minecraft.getInstance().font.plainSubstrByWidth("Reset " + ProfitScope.resolve(filter).describe() + "?",
-                w - 6)
-                : "Reset Totals";
+        String label = armed ? "Reset " + ProfitScope.resolve(filter).describe() + "?" : "Reset Totals";
         return SettingsButtonWidget.builder(Component.literal(label), btn -> {
             if (isArmed(armedAt)) {
                 armedAt[0] = 0L;

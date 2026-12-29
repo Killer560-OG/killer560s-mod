@@ -106,6 +106,30 @@ public final class RoomStatus {
         }
     }
 
+    /** Every living player over the room grid, you included and first: name and the main tile of the room they are in. */
+    public static void forEachInRoom(java.util.function.ObjIntConsumer<String> out) {
+        for (InteractiveMapFeature.MapPlayer p : InteractiveMapFeature.playersCached(Minecraft.getInstance())) {
+            LiveMapFeature.RoomGroup room = LiveMapFeature.insideGridFootprint(p.worldX(), p.worldZ())
+                    ? LiveMapFeature.groupAt(cellOf(p.worldX(), p.worldZ())) : null;
+            if (room != null) {
+                out.accept(p.name(), room.mainIdx);
+            }
+        }
+    }
+
+    /** Whether the map shows the room over this cell as opened and still to do: no check mark and not failed. */
+    public static boolean isRoomOpen(int cell) {
+        LiveMapFeature.RoomGroup room = LiveMapFeature.groupAt(cell);
+        return room != null && MapPainter.visibleState(room) == DungeonMapScanner.STATE_DISCOVERED;
+    }
+
+    /** Whether the map shows the room over this cell cleared (a white or green check mark on any of its tiles). */
+    public static boolean isRoomDone(int cell) {
+        LiveMapFeature.RoomGroup room = LiveMapFeature.groupAt(cell);
+        int state = room == null ? -1 : MapPainter.visibleState(room);
+        return state == DungeonMapScanner.STATE_CLEARED || state == DungeonMapScanner.STATE_GREEN;
+    }
+
     public static boolean teammateInside(int[] cells) {
         Minecraft client = Minecraft.getInstance();
         for (InteractiveMapFeature.MapPlayer p : InteractiveMapFeature.playersCached(client)) {

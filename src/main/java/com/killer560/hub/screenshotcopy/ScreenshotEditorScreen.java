@@ -5,8 +5,12 @@ import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gifplayer.GifTextureUtil;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.MenuStyle;
+import com.killer560.hub.gui.MenuThemedScreen;
+import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.SwatchButton;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.hud.CoversHud;
 import com.killer560.hub.screenshotcopy.ScreenshotEdit.Kind;
 import com.killer560.hub.screenshotcopy.ScreenshotEdit.Op;
@@ -44,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *  by {@link ScreenshotEdit#render} on a worker, and Copy / Save / Save As Copy run the same render at full size, so the
  *  file is exactly what was shown, never the screen-scaled view. Crop is the newest CROP op: it changes what is shown and
  *  written, other ops keep their picture coordinates. */
-public class ScreenshotEditorScreen extends Screen implements CoversHud {
+public class ScreenshotEditorScreen extends Screen implements CoversHud, MenuThemedScreen {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-screenshotcopy");
     private static final int MAX_OPS = 200;
@@ -52,6 +56,8 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
     /** Editor textures alive right now (the testkit checks a close releases its own). */
     public static final AtomicInteger LIVE_TEXTURES = new AtomicInteger();
     private static final long TIP_DELAY_MS = 350L;
+    /** Where the window's content starts and ends from the edges of the screen. */
+    private static final int EDGE = 11;
 
     private enum Out { COPY, SAVE, SAVE_COPY, COPY_DELETE }
 
@@ -102,10 +108,10 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
     private int textY;
 
     private final Map<AbstractWidget, String> tips = new LinkedHashMap<>();
-    private final Map<Kind, AbstractWidget> toolButtons = new java.util.EnumMap<>(Kind.class);
+    private final Map<Kind, SettingsButtonWidget> toolButtons = new java.util.EnumMap<>(Kind.class);
     private final AbstractWidget[] sizeButtons = new AbstractWidget[3];
     private final AbstractWidget[] colorButtons = new AbstractWidget[7];
-    private final Map<AbstractWidget, ScreenshotIcons> icons = new LinkedHashMap<>();
+    private final Map<SettingsButtonWidget, ScreenshotIcons> icons = new LinkedHashMap<>();
     private final List<int[]> dividers = new ArrayList<>();
     private SettingsButtonWidget deleteButton;
     private long deleteArmedUntil;
@@ -277,6 +283,12 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         dividers.clear();
         List<List<AbstractWidget>> top = new ArrayList<>();
         List<AbstractWidget> group = group(top);
+        AbstractWidget back = addRenderableWidget(SettingsButtonWidget.back(3, 3, () -> {
+            CommitEditBox.discardPending();
+            onClose();
+        }));
+        back.setTooltip(null); // the editor draws its own
+        tips.put(back, "Closes the editor. Unsaved edits ask once first. Esc does the same.");
         tool(group, Kind.PEN, ScreenshotIcons.PEN, "Pen: draw freehand.");
         tool(group, Kind.LINE, ScreenshotIcons.LINE, "Line: drag from one point to another for a straight line.");
         tool(group, Kind.ARROW, ScreenshotIcons.ARROW, "Arrow: drag from the tail to where the arrow points.");
@@ -289,23 +301,24 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         String[] sizeNames = {"Thin", "Medium", "Thick"};
         for (int i = 0; i < 3; i++) {
             int n = i;
-            sizeButtons[i] = icon(group, sizeIcons[i], b -> size = n, sizeNames[i] + ": line width, text size and pixelate block size.");
+            sizeButtons[i] = icon(group, sizeIcons[i], pick(b -> size = n), sizeNames[i] + ": line width, text size and pixelate block size.");
         }
         group = group(top);
-        icon(group, ScreenshotIcons.UNDO, b -> undo(), "Undo: takes back the last edit. Ctrl+Z does the same.");
-        icon(group, ScreenshotIcons.REDO, b -> redo(), "Redo: puts back the edit you took back. Ctrl+Y does the same.");
+        icon(group, ScreenshotIcons.UNDO, action(b -> undo()), "Undo: takes back the last edit. Ctrl+Z does the same.");
+        icon(group, ScreenshotIcons.REDO, action(b -> redo()), "Redo: puts back the edit you took back. Ctrl+Y does the same.");
         group = group(top);
-        icon(group, ScreenshotIcons.ROTATE_LEFT, b -> rotate(false), "Rotate left: turns the picture a quarter turn counterclockwise, edits and crop with it. Undo takes it back.");
-        icon(group, ScreenshotIcons.ROTATE_RIGHT, b -> rotate(true), "Rotate right: turns the picture a quarter turn clockwise, edits and crop with it. Undo takes it back.");
-        icon(group, ScreenshotIcons.CROP, b -> resetCrop(), "Reset crop: shows and saves the whole picture again. Crop by dragging the handles on the picture's edges.");
-        int topBottom = place(top, 4) + 22;
+        icon(group, ScreenshotIcons.ROTATE_LEFT, action(b -> rotate(false)), "Rotate left: turns the picture a quarter turn counterclockwise, edits and crop with it. Undo takes it back.");
+        icon(group, ScreenshotIcons.ROTATE_RIGHT, action(b -> rotate(true)), "Rotate right: turns the picture a quarter turn clockwise, edits and crop with it. Undo takes it back.");
+        icon(group, ScreenshotIcons.CROP, action(b -> resetCrop()), "Reset crop: shows and saves the whole picture again. Crop by dragging the handles on the picture's edges.");
+        int topY = 3 + WindowScreen.CONTENT_Y;
+        int topBottom = place(top, topY, 22) + 22;
 
         List<List<AbstractWidget>> bottom = new ArrayList<>();
         group = group(bottom);
         String[] colorNames = {"menu color", "red", "yellow", "green", "blue", "white", "black"};
         for (int i = 0; i < 7; i++) {
             int n = i;
-            AbstractWidget w = SettingsButtonWidget.builder(Component.literal(""), b -> colorIdx = n).bounds(0, 0, 18, 18).build();
+            AbstractWidget w = new SwatchButton(0, 0, colors[i], () -> colorIdx == n, () -> colorIdx = n);
             colorButtons[i] = w;
             tips.put(w, "Draws in " + colorNames[i] + ".");
             group.add(w);
@@ -321,25 +334,23 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         tips.put(nameBox, "File name: type a new name for this screenshot (the .png stays). It renames on Enter or when you click away.");
         nameBox.appliesOnFinish(this::rename);
         group = group(bottom);
-        button(group, "Copy", b -> copyToClipboard(), "Copies the edited picture to the clipboard.");
-        button(group, "Save", b -> saveOver(), "Saves the edits over this screenshot's file.");
-        button(group, "Save As Copy", b -> saveAsCopy(), "Saves the edits as a new file beside this one (name-edited.png). The original stays as it is.");
+        button(group, "Copy", action(b -> copyToClipboard()), "Copies the edited picture to the clipboard.");
+        button(group, "Save", action(b -> saveOver()).primary(), "Saves the edits over this screenshot's file.");
+        button(group, "Save As Copy", action(b -> saveAsCopy()), "Saves the edits as a new file beside this one (name-edited.png). The original stays as it is.");
         group = group(bottom);
-        button(group, "Copy & Delete", b -> copyAndDelete(), "Copies the edited picture to the clipboard, then moves this screenshot's file to the Recycle Bin and closes. If the copy fails the file stays.");
-        deleteButton = button(group, "Delete", b -> delete(), "Moves this screenshot's file to the Recycle Bin and closes. Click twice.");
+        button(group, "Copy & Delete", action(b -> copyAndDelete()).danger(true), "Copies the edited picture to the clipboard, then moves this screenshot's file to the Recycle Bin and closes. If the copy fails the file stays.");
+        deleteButton = button(group, "Delete", action(b -> delete()).danger(true), "Moves this screenshot's file to the Recycle Bin and closes. Click twice.");
         deleteArmedUntil = 0L;
-        group = group(bottom);
-        button(group, "Cancel", b -> { CommitEditBox.discardPending(); onClose(); }, "Closes the editor. Unsaved edits ask once first. Esc does the same.");
-        int rows = place(bottom, 0) + 18;
+        int rows = place(bottom, 0, 18) + 18;
         dividers.clear();
-        int bottomTop = height - 4 - rows;
-        place(top, 4);
-        place(bottom, bottomTop);
+        int bottomTop = height - EDGE - rows;
+        place(top, topY, 22);
+        place(bottom, bottomTop, 18);
         statusY = bottomTop - 12;
-        vx = 4;
-        vy = topBottom + 2;
-        vw = width - 8;
-        vh = Math.max(20, statusY - 2 - vy);
+        vx = EDGE;
+        vy = topBottom + 4;
+        vw = width - EDGE * 2;
+        vh = Math.max(20, statusY - 4 - vy);
         if (!started) {
             started = true;
             Thread t = new Thread(this::load, "killer560smod-screenshot-load");
@@ -355,11 +366,20 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
     }
 
     private void tool(List<AbstractWidget> row, Kind kind, ScreenshotIcons icon, String tip) {
-        toolButtons.put(kind, icon(row, icon, b -> selectTool(kind), tip));
+        toolButtons.put(kind, icon(row, icon, pick(b -> selectTool(kind)), tip));
     }
 
-    private AbstractWidget icon(List<AbstractWidget> row, ScreenshotIcons icon, SettingsButtonWidget.OnPress press, String tip) {
-        AbstractWidget w = button(row, "", press, tip);
+    /** One choice of a few, lit while it is the chosen one. */
+    private static SettingsButtonWidget.Builder pick(SettingsButtonWidget.OnPress press) {
+        return action(press).toggle(false);
+    }
+
+    private static SettingsButtonWidget.Builder action(SettingsButtonWidget.OnPress press) {
+        return SettingsButtonWidget.builder(Component.literal(""), press);
+    }
+
+    private SettingsButtonWidget icon(List<AbstractWidget> row, ScreenshotIcons icon, SettingsButtonWidget.Builder b, String tip) {
+        SettingsButtonWidget w = button(row, "", b, tip);
         w.setWidth(22);
         w.setHeight(22);
         icons.put(w, icon);
@@ -371,9 +391,9 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         return n.substring(0, n.lastIndexOf('.'));
     }
 
-    private SettingsButtonWidget button(List<AbstractWidget> row, String label, SettingsButtonWidget.OnPress press, String tip) {
-        SettingsButtonWidget w = SettingsButtonWidget.builder(Component.literal(label), press)
-                .bounds(0, 0, font.width(label) + 12, 18).build();
+    private SettingsButtonWidget button(List<AbstractWidget> row, String label, SettingsButtonWidget.Builder b, String tip) {
+        SettingsButtonWidget w = b.bounds(0, 0, font.width(label) + 12, 18).build();
+        w.setMessage(Component.literal(label));
         tips.put(w, tip);
         row.add(w);
         return addRenderableWidget(w);
@@ -381,28 +401,28 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
 
     /** Lays the groups left to right from y with a divider between two on a row; a group that does not fit starts a new
      *  row (and wraps inside itself when wider than the screen). Returns the last row's y. */
-    private int place(List<List<AbstractWidget>> groups, int y) {
-        int x = 4;
+    private int place(List<List<AbstractWidget>> groups, int y, int h) {
+        int x = EDGE;
         int rowY = y;
         for (List<AbstractWidget> group : groups) {
             int total = -2;
             for (AbstractWidget w : group) {
                 total += w.getWidth() + 2;
             }
-            if (x > 4 && x + 9 + total > width - 4) {
-                x = 4;
+            if (x > EDGE && x + 9 + total > width - EDGE) {
+                x = EDGE;
                 rowY += 24;
-            } else if (x > 4) {
-                dividers.add(new int[]{x + 3, rowY, group.get(0).getHeight()});
+            } else if (x > EDGE) {
+                dividers.add(new int[]{x + 3, rowY, h});
                 x += 9;
             }
             for (AbstractWidget w : group) {
-                if (x > 4 && x + w.getWidth() > width - 4) {
-                    x = 4;
+                if (x > EDGE && x + w.getWidth() > width - EDGE) {
+                    x = EDGE;
                     rowY += 24;
                 }
                 w.setX(x);
-                w.setY(rowY);
+                w.setY(rowY + (h - w.getHeight()) / 2);
                 x += w.getWidth() + 2;
             }
         }
@@ -622,8 +642,11 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0xE6101010);
-        g.fill(vx, vy, vx + vw, vy + vh, MenuStyle.WELL);
+        ScreenChrome.backdrop(g, width, height);
+        ScreenChrome.frame(g, 3, 3, width - 6, height - 6);
+        ScreenChrome.header(g, 3, 3, width - 6, title.getString(), file.getFileName() + (src == null ? ""
+                : "  " + imageWidth() + "x" + imageHeight() + "  zoom " + Math.round(zoom * 100) + "%"));
+        ScreenChrome.well(g, vx, vy, vw, vh);
         if (src == null || tex == null) {
             String s = loadError != null ? loadError : "Loading...";
             MenuStyle.text(g, s, vx + (vw - font.width(s)) / 2, vy + vh / 2 - 4, loadError != null ? MenuStyle.RED : MenuStyle.DIM);
@@ -633,42 +656,30 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         if (deleteArmedUntil != 0L && System.currentTimeMillis() > deleteArmedUntil) {
             disarmDelete();
         }
+        SettingsButtonWidget chosenTool = toolButtons.get(tool);
+        for (SettingsButtonWidget w : icons.keySet()) {
+            if (w.toggleState() != null) {
+                w.setToggle(w == chosenTool || w == sizeButtons[size]);
+            }
+        }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         for (int[] d : dividers) {
-            g.fill(d[0], d[1] + 2, d[0] + 1, d[1] + d[2] - 2, MenuStyle.OR);
+            g.fill(d[0], d[1] + 2, d[0] + 1, d[1] + d[2] - 2, MenuStyle.alpha(MenuStyle.DIM, 0x80));
         }
-        AbstractWidget chosenTool = toolButtons.get(tool);
         for (var e : icons.entrySet()) {
-            AbstractWidget w = e.getKey();
-            boolean on = w == chosenTool || w == sizeButtons[size];
-            if (on) {
-                g.fill(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight(), MenuStyle.OR);
-            }
-            // black or white on the theme fill, by its brightness
-            int ink = !on ? 0xFFFFFFFF : ((MenuStyle.OR >> 16 & 255) * 3 + (MenuStyle.OR >> 8 & 255) * 6 + (MenuStyle.OR & 255)) > 1400
-                    ? 0xFF101010 : 0xFFFFFFFF;
-            e.getValue().draw(g, w.getX() + 3, w.getY() + 3, ink);
+            SettingsButtonWidget w = e.getKey();
+            e.getValue().draw(g, w.getX() + 3, w.getY() + 3, w.inkColor());
         }
-        for (int i = 0; i < 7; i++) {
-            AbstractWidget w = colorButtons[i];
-            g.fill(w.getX() + 3, w.getY() + 3, w.getX() + w.getWidth() - 3, w.getY() + w.getHeight() - 3, colors[i]);
-        }
-        highlight(g, chosenTool);
-        highlight(g, sizeButtons[size]);
-        highlight(g, colorButtons[colorIdx]);
         long now = System.currentTimeMillis();
-        String left = file.getFileName() + (src == null ? "" : "  " + imageWidth() + "x" + imageHeight() + "  zoom " + Math.round(zoom * 100) + "%");
-        MenuStyle.text(g, left, 4, statusY, MenuStyle.TXT_SOFT);
         if (now < statusUntil) {
-            MenuStyle.text(g, status, width - 4 - font.width(status), statusY, MenuStyle.OR_LIGHT);
+            ScreenChrome.text(g, status, EDGE, statusY, MenuStyle.TXT);
         }
         drawTip(g, mouseX, mouseY, now);
     }
 
-    private void highlight(GuiGraphicsExtractor g, AbstractWidget w) {
-        if (w != null) {
-            outline(g, w.getX() - 1, w.getY() - 1, w.getWidth() + 2, w.getHeight() + 2, 0xFFFFFFFF);
-        }
+    @Override
+    public int[] themedPanelBounds() {
+        return new int[]{3, 3, width - 6, height - 6};
     }
 
     private static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
@@ -1092,7 +1103,7 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
     public void onClose() {
         if (isDirty() && !confirmClose) {
             confirmClose = true;
-            say("Unsaved edits. Press Esc or Cancel again to throw them away, or Save first.");
+            say("Unsaved edits. Press Esc or Back again to throw them away, or Save first.");
             return;
         }
         closeNow();

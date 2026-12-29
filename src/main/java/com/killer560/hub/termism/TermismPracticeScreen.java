@@ -2,7 +2,7 @@ package com.killer560.hub.termism;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.terminals.HoverTerminalFeature;
 import com.killer560.hub.terminals.TerminalSolverConfig;
 import com.killer560.hub.terminals.TerminalDeals;
@@ -25,15 +25,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McItems;
 import com.killer560.hub.gui.ThemeAccent;
 
-/** Generates and hosts a fake, local terminal puzzle to practice on (a plain {@link Screen}, no Hypixel menu).
+/** Generates and hosts a fake, local terminal puzzle to practice on (no Hypixel menu).
  *  Panes/Rubix/Numbers/Starts With/Select reuse {@code TerminalSolverFeature}'s mechanics on a self-generated puzzle.
  *  Renders the RAW puzzle with no highlighting: the point is practicing reading it. */
-public class TermismPracticeScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen,
-        com.killer560.hub.terminals.FakeCursor.Host {
+public class TermismPracticeScreen extends WindowScreen implements com.killer560.hub.terminals.FakeCursor.Host {
 
     /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
     public static final String THEME_ID = "termism";
@@ -41,14 +39,7 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     @Override
     public String themeId() { return THEME_ID; }
 
-    /** {x, y, w, h} of the themed panel as last drawn (the testkit samples it). */
-    private int[] themedBounds = new int[4];
-
-    @Override
-    public int[] themedPanelBounds() { return themedBounds.clone(); }
-
     private static final int CELL_SIZE = 18;
-    private static final int PANEL_PADDING = 8;
     // Opaque (a translucent panel let content bleed through). Used only when Custom GUI is ON (see customGuiOn).
     private static final int PANEL_BG_COLOR = 0xFF241206;
     private static final int PANEL_BORDER_COLOR = 0xFFFFA500;
@@ -159,7 +150,6 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
             new ColorAlias(DyeColor.LIGHT_GRAY, "Silver Wool", McItems.LIGHT_GRAY_WOOL)
     );
 
-    private final Screen parent;
     // Not final: New Puzzle rerolls the type itself, not just the board.
     private TerminalType type;
     private final Random random = new Random();
@@ -212,28 +202,52 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
 
     private int gridOriginX;
     private int gridOriginY;
+    /** The solver's Highlight Scale with Custom GUI on (1 with it off), less when the board would not fit the window. */
+    private float boardScale = 1f;
+    private int boardW;
+    private int boardH;
+    /** The text beside New Puzzle: what to click, or how long it took. */
+    private List<String> hint = List.of();
 
     public TermismPracticeScreen(Screen parent, TerminalType type) {
-        super(Component.literal("Termism: " + type.displayName()));
-        this.parent = parent;
+        super("Termism: " + type.displayName(), parent, 0, 0);
         this.type = type;
     }
 
+    /** The window is as big as the biggest board New Puzzle deals (4 rows of 7), so that button stays under the mouse. */
     @Override
-    protected void init() {
-        // init() runs again on every window resize: keep the board and its timer, only re-center it.
+    protected void fit() {
+        // Runs again on every window resize: keep the board and its timer.
         if (cells.isEmpty()) {
             generatePuzzle();
-        } else {
-            updateLayoutMetrics();
         }
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("New Puzzle"), btn -> {
-                    type = TermismMenuScreen.PRACTICE_TYPES.get(random.nextInt(TermismMenuScreen.PRACTICE_TYPES.size()));
-                    generatePuzzle();
-                })
-                .bounds(this.width / 2 - 105, this.height - 30, 100, 20).build());
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(this.width / 2 + 5, this.height - 30, 100, 20).build());
+        int w = Math.max(columns, 7) * CELL_SIZE;
+        int h = Math.max(rows, 4) * CELL_SIZE;
+        int around = CONTENT_Y + CONTROL_H + PAD * 4;
+        boardScale = customGuiOn() ? Math.min(TerminalSolverConfig.getInstance().getScale(),
+                Math.min((this.width - 8f - PAD * 4) / w, (this.height - 8f - around) / h)) : 1f;
+        maxW = Math.max(312, Math.round(w * boardScale) + PAD * 4);
+        maxH = Math.round(h * boardScale) + around;
+    }
+
+    @Override
+    protected void build() {
+        int foot = footer(CONTROL_H);
+        primary("New Puzzle", "Deals a new practice terminal of a random type. It never picks Melody.", right - 90, foot, 90, () -> {
+            type = TermismMenuScreen.PRACTICE_TYPES.get(random.nextInt(TermismMenuScreen.PRACTICE_TYPES.size()));
+            generatePuzzle();
+            rebuildWidgets();
+        });
+        boardW = Math.round(columns * CELL_SIZE * boardScale);
+        boardH = Math.round(rows * CELL_SIZE * boardScale);
+        gridOriginX = (left + right - boardW) / 2;
+        gridOriginY = (top + foot - PAD - boardH) / 2;
+        writeHint();
+    }
+
+    private void writeHint() {
+        hint = solved ? List.of(String.format("Solved in %.1fs!", (solvedAtMs - startedAtMs) / 1000.0), "Click New Puzzle to try again.")
+                : MenuStyle.wrap(hintText(), inner - 90 - PAD, 2);
     }
 
     private void generatePuzzle() {
@@ -262,7 +276,7 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
             case SELECT -> generateSelect();
             case MELODY -> generateMelody();
         }
-        updateLayoutMetrics();
+        rows = Math.max(1, (int) Math.ceil(cells.size() / (double) columns));
     }
 
     private void generateMelody() {
@@ -337,18 +351,17 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         return col < columns ? row * columns + col : -1;
     }
 
-    /** Where a chest-style slot is drawn, in GUI units (the same layout #extractRenderState draws and #mouseClicked hits). */
+    /** Where a chest-style slot is drawn, in GUI units (the same layout #draw draws and #mouseClicked hits). */
     private boolean locateSlot(int chestSlot, float[] out) {
         int col = chestSlot % 9;
         int row = chestSlot / 9;
         if (chestSlot < 0 || col >= columns || row >= rows) return false;
-        float scale = scale();
         // This screen is laid out on Auto Scale's canvas (AutoScaleScreenMixin): its coordinates times the screen's
         // factor are GUI units, which is what the cursor works in.
         float canvas = com.killer560.hub.hud.AutoScale.appliedFactor(this);
-        out[0] = (gridOriginX + (col * CELL_SIZE + 8f) * scale) * canvas;
-        out[1] = (gridOriginY + (row * CELL_SIZE + 8f) * scale) * canvas;
-        out[2] = 16f * scale * canvas;
+        out[0] = (gridOriginX + (col * CELL_SIZE + 8f) * boardScale) * canvas;
+        out[1] = (gridOriginY + (row * CELL_SIZE + 8f) * boardScale) * canvas;
+        out[2] = 16f * boardScale * canvas;
         return true;
     }
 
@@ -561,10 +574,10 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         holdNextAtMs = now + cfg.getHoldToClickRepeatMs();
     }
 
-    /** The non-empty cell drawn at this screen position (the layout #extractRenderState draws, Custom GUI scale included), or -1. */
+    /** The non-empty cell drawn at this screen position (the layout #draw draws, Custom GUI scale included), or -1. */
     private int cellAt(double x, double y) {
-        double localX = (x - gridOriginX) / (double) scale();
-        double localY = (y - gridOriginY) / (double) scale();
+        double localX = (x - gridOriginX) / boardScale;
+        double localY = (y - gridOriginY) / boardScale;
         int col = (int) Math.floor(localX / CELL_SIZE);
         int row = (int) Math.floor(localY / CELL_SIZE);
         if (col < 0 || col >= columns || row < 0 || row >= rows) return -1;
@@ -761,21 +774,11 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     private void markSolved() {
         solved = true;
         solvedAtMs = System.currentTimeMillis();
+        writeHint();
     }
 
-    // Custom GUI OFF: close to plain vanilla (fixed 1x scale, neutral panel); ON: the solver's Highlight Scale and theme.
+    // Custom GUI OFF: close to plain vanilla (1x scale, neutral panel); ON: the solver's Highlight Scale and theme.
     private static boolean customGuiOn() { return TerminalSolverConfig.getInstance().isCustomGuiEnabled(); }
-
-    private static float scale() { return customGuiOn() ? TerminalSolverConfig.getInstance().getScale() : 1.0f; }
-
-    private void updateLayoutMetrics() {
-        rows = Math.max(1, (int) Math.ceil(cells.size() / (double) columns));
-        float scale = scale();
-        int panelWidth = Math.round(columns * CELL_SIZE * scale);
-        int panelHeight = Math.round(rows * CELL_SIZE * scale);
-        gridOriginX = (this.width - panelWidth) / 2;
-        gridOriginY = (this.height - panelHeight) / 2 - 8;
-    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -784,31 +787,21 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         }
         tickAutoClick();
         tickPointer(mouseX, mouseY);
-        // The menu theme round the board: a panel with the title in its header bar and the hint under the board. The
-        // board keeps the terminal's own look (solver's panel with Custom GUI on, vanilla gray off), as that is practiced.
-        ScreenChrome.backdrop(graphics, this.width, this.height);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
 
+    /** The board keeps the terminal's own look (the solver's panel with Custom GUI on, vanilla gray off): that is practiced. */
+    @Override
+    protected void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         boolean customGui = customGuiOn();
-        int bgColor = customGui ? PANEL_BG_COLOR : VANILLA_BG_COLOR;
-        int borderColor = customGui ? ThemeAccent.accent(PANEL_BORDER_COLOR) : VANILLA_BORDER_COLOR;
-        float scale = scale();
-        int panelWidth = Math.round(columns * CELL_SIZE * scale);
-        int panelHeight = Math.round(rows * CELL_SIZE * scale);
-        int frameW = Math.max(panelWidth + PANEL_PADDING * 2 + 24, 300);
-        int frameX = this.width / 2 - frameW / 2;
-        int frameY = gridOriginY - PANEL_PADDING - 32;
-        int frameH = panelHeight + PANEL_PADDING * 2 + 32 + 28;
-        themedBounds = new int[]{frameX, frameY, frameW, frameH};
-        ScreenChrome.frame(graphics, frameX, frameY, frameW, frameH);
-        ScreenChrome.headerBar(graphics, frameX, frameY, frameW);
-        graphics.fill(gridOriginX - PANEL_PADDING, gridOriginY - PANEL_PADDING,
-                gridOriginX + panelWidth + PANEL_PADDING, gridOriginY + panelHeight + PANEL_PADDING, bgColor);
-        graphics.outline(gridOriginX - PANEL_PADDING, gridOriginY - PANEL_PADDING,
-                panelWidth + PANEL_PADDING * 2, panelHeight + PANEL_PADDING * 2, borderColor);
-
+        int x = gridOriginX - PAD;
+        int y = gridOriginY - PAD;
+        graphics.fill(x, y, x + boardW + PAD * 2, y + boardH + PAD * 2, customGui ? PANEL_BG_COLOR : VANILLA_BG_COLOR);
+        graphics.outline(x, y, boardW + PAD * 2, boardH + PAD * 2,
+                customGui ? ThemeAccent.accent(PANEL_BORDER_COLOR) : VANILLA_BORDER_COLOR);
         graphics.pose().pushMatrix();
         graphics.pose().translate(gridOriginX, gridOriginY);
-        graphics.pose().scale(scale, scale);
+        graphics.pose().scale(boardScale, boardScale);
         if (customGui) {
             if (type == TerminalType.MELODY) {
                 renderMelodyOverlay(graphics);
@@ -820,17 +813,10 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         }
         graphics.pose().popMatrix();
 
-        ScreenChrome.centered(graphics, headerText(), this.width / 2, gridOriginY - PANEL_PADDING - 21, MenuStyle.TXT);
-
-        if (solved) {
-            double seconds = (solvedAtMs - startedAtMs) / 1000.0;
-            ScreenChrome.centered(graphics, String.format("§aSolved in %.1fs! Click New Puzzle to try again.",
-                    seconds), this.width / 2, gridOriginY + panelHeight + PANEL_PADDING + 10, ScreenChrome.readable(0xFF55FF55));
-        } else {
-            ScreenChrome.centered(graphics, hintText(), this.width / 2, gridOriginY + panelHeight + PANEL_PADDING + 10, MenuStyle.DIM);
+        int textY = bottom + GAP + (CONTROL_H - hint.size() * 10) / 2 + 1;
+        for (int i = 0; i < hint.size(); i++) {
+            ScreenChrome.text(graphics, hint.get(i), left, textY + i * 10, solved ? ScreenChrome.good() : MenuStyle.DIM);
         }
-
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     /** Custom GUI OFF: the raw puzzle with item icons ("practice reading it yourself"). */
@@ -906,7 +892,8 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         };
     }
 
-    private String headerText() {
+    @Override
+    protected String heading() {
         return switch (type) {
             case STARTS_WITH -> type.displayName() + " Practice - starts with '" + targetLetter + "'";
             case SELECT -> type.displayName() + " Practice - select all " + targetColor.getName().replace('_', ' ');
@@ -982,10 +969,4 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         }
         return map;
     }
-
-    @Override
-    public void onClose() { McCompat.setScreen(this.minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

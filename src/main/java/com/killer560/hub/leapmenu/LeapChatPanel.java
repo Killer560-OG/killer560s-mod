@@ -56,15 +56,12 @@ final class LeapChatPanel {
         return Math.max(MIN_W, Math.min(want, screenW - 24 - CONTENT_MIN));
     }
 
-    /** The panel's left edge: inside the editor's 12 unit margin, on the left of the screen. */
-    private static final int X = 12;
-
     /** Lays the panel out on the left of the screen, from {@code top} down to just above the bottom button row, and
      *  makes a fresh input there carrying the old one's text and focus. @return the new input (the screen adds it). */
     ThemedEditBox layout(Font font, int screenW, int screenH, int top) {
         int w = width(screenW);
-        int x = X;
-        int h = Math.max(INPUT_H + 24, screenH - 36 - top);
+        int x = LeapOrderScreen.MARGIN;
+        int h = Math.max(INPUT_H + 24, screenH - LeapOrderScreen.FOOT - top);
         bounds = new int[]{x, top, w, h};
         String old = input == null ? "" : input.getValue();
         ThemedEditBox box = new ThemedEditBox(font, x + 4, top + h - 4 - INPUT_H, w - 8, INPUT_H,

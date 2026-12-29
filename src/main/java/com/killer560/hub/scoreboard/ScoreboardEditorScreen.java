@@ -72,6 +72,11 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     private static final int STEP = 22;
     private static final int COL_GAP = 6;
     private static final int PICK_H = 12;
+    /** A narrower panel puts the Settings page's rows in one column. */
+    private static final int TWO_COLUMNS_W = 300;
+    private static final String[] HINTS = {"Click a line on the board for its settings.",
+            "Drag lines on the board to reorder them.", "Drag a line over here to take it off.",
+            "Click or drag a Not Active line to add it."};
     /** Mouse travel before a press on a block becomes a drag. */
     private static final double DRAG_START = 3.0;
 
@@ -91,6 +96,10 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     private int inactiveX, inactiveY, inactiveW, inactiveH;
     private int inactiveCols = 2;
     private int maxPanelScroll;
+    /** What dragging does on this page, at the header's right. */
+    private List<String> help = List.of();
+    /** The note under the board. */
+    private List<String> sample = List.of();
 
     private ScoreboardEntry pressed;
     private boolean pressedFromInactive;
@@ -139,11 +148,16 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         }
         boardX = MARGIN;
         boardY = 34;
-        boardW = Math.max(180, Math.min(320, this.width * 2 / 5));
-        boardH = Math.max(80, this.height - boardY - 34);
+        boardW = Math.min(320, this.width * 2 / 5);
+        sample = MenuStyle.wrap("Sample text; in game each line shows your real data.", boardW, 3);
+        boardH = Math.max(80, this.height - boardY - 14 - sample.size() * 10);
         panelX = boardX + boardW + 14;
-        panelW = Math.max(200, this.width - panelX - MARGIN);
-        panelBottom = this.height - 34;
+        panelW = this.width - panelX - MARGIN;
+        panelBottom = this.height - 12;
+        String drag = page == Page.BOARD ? "Drag lines on the board to move them. Drag one to the right to take it off."
+                : "Move the board in Edit HUD. Click its title or footer on the Board tab to edit them.";
+        int helpW = this.width - 6 - ScreenChrome.BACK_W - 34 - this.font.width(this.title);
+        help = MenuStyle.fits(drag, helpW, 2) ? MenuStyle.wrap(drag, helpW, 2) : List.of();
 
         int pageGap = 4;
         int pages = Page.values().length;
@@ -185,11 +199,24 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             }
         }
 
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(this.width / 2 - 50, this.height - 26, 100, 20).build());
+        addRenderableWidget(SettingsButtonWidget.back(3, 3, this::onClose));
     }
 
-    private int buildPage(List<AbstractWidget> panel) { return buildSettings(panel, panelX, panelTop - panelScroll, panelW); }
+    /** The Settings page; a narrow panel stands each right-hand control under its left one. Returns the content's bottom. */
+    private int buildPage(List<AbstractWidget> panel) {
+        int end = buildSettings(panel, panelX, panelTop - panelScroll, panelW);
+        if (panelW >= TWO_COLUMNS_W) return end;
+        int shift = 0;
+        for (AbstractWidget w : panel) {
+            if (w.getX() > panelX) {
+                w.setX(panelX);
+                shift += STEP;
+            }
+            w.setY(w.getY() + shift);
+            w.setWidth(panelW);
+        }
+        return end + shift;
+    }
 
     /** The selected line's settings on top, "Not Active" below. Returns the content's bottom. */
     private int buildBoardPage(List<AbstractWidget> out) {
@@ -198,7 +225,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         inactiveH = Math.max(90, panelH * 2 / 5);
         inactiveX = panelX;
         inactiveW = panelW;
-        inactiveCols = panelW >= 330 ? 3 : 2;
+        inactiveCols = panelW >= 330 ? 3 : panelW >= 200 ? 2 : 1;
         int headerY = panelBottom - inactiveH;
         inactiveY = headerY + STEP;
 
@@ -208,25 +235,33 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
                     cfg.save();
                     selected = null;
                     rebuildWidgets();
-                }).bounds(panelX + panelW - 84, headerY, 84, ROW).build());
+                }).danger(true).bounds(panelX + panelW - 84, headerY, 84, ROW).build());
 
         int y = panelTop;
         int optionsBottom = headerY - 6;
         if (selected == null) {
-            hint(out, panelX, y, panelW, "Click a line on the board for its settings.");
-            hint(out, panelX, y + 12, panelW, "Drag lines on the board to reorder them.");
-            hint(out, panelX, y + 24, panelW, "Drag a line over here to take it off.");
-            hint(out, panelX, y + 36, panelW, "Click or drag a Not Active line to add it.");
+            for (String hint : HINTS) {
+                List<String> lines = MenuStyle.wrap(hint, panelW, 3);
+                if (y + lines.size() * 10 > optionsBottom) break;
+                for (String line : lines) {
+                    hint(out, panelX, y, panelW, line);
+                    y += 10;
+                }
+                y += 2;
+            }
             return panelBottom;
         }
-        out.add(label(panelX, y + 4, panelW - 90, 12, heading(selected.label)));
+        int removeW = panelW < 200 ? 48 : 84;
+        // Bold letters are a unit wider than the plain ones that are measured.
+        out.add(label(panelX, y + 4, panelW - removeW - 6, 12,
+                heading(MenuStyle.ellipsize(selected.label, (panelW - removeW - 6) * 6 / 7))));
         ScoreboardEntry sel = selected;
         out.add(SettingsButtonWidget.builder(Component.literal("Remove"), btn -> {
                     cfg.entries().remove(sel);
                     cfg.save();
                     selected = null;
                     rebuildWidgets();
-                }).danger(true).bounds(panelX + panelW - 84, y, 84, ROW).build());
+                }).danger(true).bounds(panelX + panelW - removeW, y, removeW, ROW).build());
         y += STEP;
         switch (sel) {
             case EVENTS -> {
@@ -748,22 +783,22 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             mouseX = mx;
             mouseY = my;
         }
-        // The menu theme: one panel over the window with the two help lines in its header bar, the board in a recessed well, the settings on a raised box.
+        // One panel over the window: what dragging does in its header, the board in a recessed well, the settings on a raised box.
         inactiveBar.frame(mx, my);
         panelBar.frame(mx, my);
         ScreenChrome.backdrop(g, this.width, this.height);
         themedBounds = new int[]{3, 3, this.width - 6, this.height - 6};
         ScreenChrome.frame(g, 3, 3, this.width - 6, this.height - 6);
-        GuiRects chrome = GuiRects.begin(g);
-        MenuStyle.bevel(chrome, 5, 5, this.width - 10, 27, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
-        chrome.submit();
+        ScreenChrome.header(g, 3, 3, this.width - 6, this.title.getString(), "");
+        for (int i = 0; i < help.size(); i++) {
+            ScreenChrome.text(g, help.get(i), this.width - 13 - this.font.width(help.get(i)), 19 - help.size() * 5 + i * 10, MenuStyle.DIM);
+        }
         ScreenChrome.card(g, panelX - 6, boardY - 1, panelW + 10, panelBottom - boardY + 5, false);
-        ScreenChrome.text(g, page == Page.BOARD ? "Drag lines on the board to move them. Drag one to the right to take it off."
-                : "Move the board in Edit HUD. Click its title or footer on the Board tab to edit them.", MARGIN, 14, MenuStyle.OR);
 
         ScreenChrome.well(g, boardX, boardY, boardW, boardH);
-        ScreenChrome.text(g, MenuStyle.ellipsize("Sample text; in game each line shows your real data.", boardW), boardX,
-                this.height - 20, MenuStyle.DIM);
+        for (int i = 0; i < sample.size(); i++) {
+            ScreenChrome.text(g, sample.get(i), boardX, boardY + boardH + 6 + i * 10, MenuStyle.DIM);
+        }
         ScoreboardEntry lifted = dragging && !pressedFromInactive ? pressed : null;
         Board b = board(lifted);
         drawBoard(g, b);
@@ -850,7 +885,8 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             }
             row.submit();
             MenuStyle.text(g, "+ ", r[0] + 3, r[1] + 2, hover ? MenuStyle.OR : ScreenChrome.readable(0xFF55FF55));
-            MenuStyle.text(g, e.label, r[0] + 3 + this.font.width("+ "), r[1] + 2, MenuStyle.TXT);
+            int plus = 3 + this.font.width("+ ");
+            MenuStyle.text(g, MenuStyle.ellipsize(e.label, r[2] - plus - 2), r[0] + plus, r[1] + 2, MenuStyle.TXT);
         }
         int trackH = inactiveVisibleH();
         inactiveBar.draw(g, 0, inactiveX + inactiveW + 4, inactiveY, trackH, inactiveScroll, trackH + maxInactiveScroll(), trackH);
@@ -918,7 +954,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         void set(boolean value);
     }
 
-    private static void hint(List<AbstractWidget> out, int x, int y, int w, String text) {
+    static void hint(List<AbstractWidget> out, int x, int y, int w, String text) {
         out.add(label(x, y, w, 10, Component.literal(text).withColor(MenuStyle.DIM & 0xFFFFFF)));
     }
 

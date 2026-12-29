@@ -1,13 +1,12 @@
 package com.killer560.hub.social;
 
-import com.killer560.hub.gui.ScreenTip;
-import com.killer560.hub.gui.DragScrollbar;
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
-import com.killer560.hub.hud.GuiRects;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,120 +18,162 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * {@code /bestfriends} - the Party Time Tracker menu. Reads {@link BestFriendsStore} (accumulated data) and
  * {@link BestFriendsConfig} (its own sort and filter prefs).
  */
-public class BestFriendsScreen extends Screen implements MenuThemedScreen {
-    private static final int ROW_H = 20;
+public class BestFriendsScreen extends WindowScreen {
     private static final int HEAD_SIZE = 16;
     /** Room either side of a button's label. */
     private static final int LABEL_PAD = 12;
     /** The search box is never squeezed narrower than this; below it the Sort and filter buttons take a row of
      *  their own under the search box. */
     private static final int MIN_SEARCH_W = 60;
-    /** Same width as the Friends List bar; its column is kept clear of rows and text. */
-    private static final int SCROLLBAR_W = 8;
 
-    private final Screen parent;
-    private EditBox searchBox;
+    private ThemedEditBox searchBox;
     private List<BestFriendsStore.Record> visible = List.of();
     private BestFriendsStore.Record selected;
 
-    private int panelX, panelY, panelW, panelH;
-    private int listX, listY, listW, listH;
-    private int scroll = 0;
-    private final DragScrollbar bar = new DragScrollbar();
+    private final RowList list = new RowList(ROW_H) {
+        @Override
+        protected int size() {
+            return visible.size();
+        }
+
+        @Override
+        protected String empty() {
+            return BestFriendsStore.records().isEmpty()
+                    ? "Nobody tracked yet - party up with Track Party Time on and it'll fill in."
+                    : "No players match this search/filter.";
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            BestFriendsStore.Record record = visible.get(i);
+            int textY = y + (ROW_H - 8) / 2;
+            PlayerHeadRenderer.draw(g, record.uuid, record.lastKnownName, x + 3, y + (ROW_H - HEAD_SIZE) / 2, HEAD_SIZE);
+            String name = nameOf(record);
+            int nameX = x + 3 + HEAD_SIZE + 6;
+            String right = formatCompact(BestFriendsTracker.liveTotalMs(record)) + "  §8|§r  " + record.totalDungeonRuns() + " runs";
+            int rightX = x + w - 6 - font.width(right);
+            ScreenChrome.text(g, right, rightX, textY, MenuStyle.TXT);
+            ScreenChrome.text(g, MenuStyle.ellipsize(PlayerLookup.isOnlineNow(record.uuid) ? "§a" + name : name,
+                    Math.max(10, rightX - 8 - nameX)), nameX, textY, MenuStyle.TXT);
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            if (McInput.button(event) != 0) {
+                return false;
+            }
+            selected = visible.get(i);
+            page.scrollTo(0);
+            rebuildWidgets();
+            return true;
+        }
+    };
+
+    private final Page page = new Page() {
+        @Override
+        protected int drawPage(GuiGraphicsExtractor g, int x, int y, int w) {
+            PlayerHeadRenderer.draw(g, selected.uuid, selected.lastKnownName, x, y, 32);
+            ScreenChrome.text(g, "§l" + nameOf(selected), x + 42, y, MenuStyle.TXT);
+            ScreenChrome.text(g, PlayerLookup.isOnlineNow(selected.uuid) ? "§aOn your tab list right now"
+                    : "§8Not on your tab list right now", x + 42, y + 12, MenuStyle.TXT);
+            return 38 + lines(g, detailLines(selected), x, y + 38, w, 10, MenuStyle.TXT);
+        }
+    };
 
     public BestFriendsScreen(Screen parent) {
-        super(Component.literal("Best Friends"));
-        this.parent = parent;
+        super("Best Friends", parent, 0, 0);
     }
 
     @Override
-    protected void init() {
+    protected void fit() {
+        maxW = Math.max(360, Math.min((int) (this.width * 0.75), 560));
+        maxH = Math.max(220, Math.min((int) (this.height * 0.82), 440));
+    }
+
+    @Override
+    protected void build() {
         // typing with no box focused goes into the search box; 26.3 sends characters only with text input on
-        com.killer560.hub.compat.McInput.textInputWhileOpen(this);
-        panelW = Math.min(this.width - 20, Math.max(360, Math.min((int) (this.width * 0.75), 560)));
-        panelH = Math.min(this.height - 20, Math.max(220, Math.min((int) (this.height * 0.82), 440)));
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-
+        McInput.textInputWhileOpen(this);
         BestFriendsConfig cfg = BestFriendsConfig.getInstance();
-
         // Both buttons are sized from their widest label; when the row cannot hold them beside a usable search box they drop to their own row.
-        String current = searchBox != null ? searchBox.getValue() : "";
-        int rowW = panelW - 12;
         int sortW = widestSortLabel() + LABEL_PAD;
         int filterW = Math.max(this.font.width(filterText(true)), this.font.width(filterText(false))) + LABEL_PAD;
-        boolean oneRow = MIN_SEARCH_W + 4 + sortW + 4 + filterW <= rowW;
-        int boxW;
-        int buttonsX;
-        int buttonsY;
-        if (oneRow) {
-            boxW = rowW - sortW - filterW - 8;
-            buttonsX = panelX + 6 + boxW + 4;
-            buttonsY = panelY + 34;
-        } else {
-            boxW = rowW;
-            buttonsY = panelY + 34 + 22;
-            if (sortW + 4 + filterW > rowW) {
-                // Narrower than both labels: share the row; the labels are clipped by sortText/filterText below.
-                sortW = (rowW - 4) / 2;
-                filterW = rowW - 4 - sortW;
-            }
-            buttonsX = panelX + 6;
+        boolean oneRow = MIN_SEARCH_W + GAP + sortW + GAP + filterW <= inner;
+        int boxW = oneRow ? inner - sortW - filterW - 2 * GAP : inner;
+        int y = oneRow ? top : top + CONTROL_H + GAP;
+        if (!oneRow && sortW + GAP + filterW > inner) {
+            // Narrower than both labels: share the row.
+            sortW = (inner - GAP) / 2;
+            filterW = inner - GAP - sortW;
         }
-        listX = panelX + 6;
-        listY = buttonsY + 18 + 8;
-        listW = panelW - 12;
-        listH = Math.max(20, panelY + panelH - 8 - listY);
-        int sortBoxW = sortW;
-        int filterBoxW = filterW;
+        int x = oneRow ? left + boxW + GAP : left;
 
-        searchBox = new ThemedEditBox(this.font, panelX + 6, panelY + 34, boxW, 18, Component.literal("Search"))
-                .hint("Search name...");
-        searchBox.setMaxLength(32);
-        searchBox.setValue(current);
-        searchBox.setResponder(text -> refilter());
-        addRenderableWidget(ScreenTip.tip(searchBox, "Filters the list to players whose name contains what you type."));
-
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(fit(sortText(cfg), sortBoxW), (btn, dir) -> {
+        searchBox = ScreenTip.tip(bareBox("Search", "Search name...", 32, left, top, boxW),
+                "Filters the list to players whose name contains what you type.");
+        searchBox.setResponder(text -> {
+            refilter();
+            list.reset();
+        });
+        add(SettingsButtonWidget.cycling(Component.literal(sortText(cfg.getSortMode())), (btn, dir) -> {
             cfg.setSortMode(dir > 0 ? cfg.getSortMode().next() : cfg.getSortMode().previous());
             cfg.save();
-            btn.setMessage(fit(sortText(cfg), sortBoxW));
+            btn.setMessage(Component.literal(sortText(cfg.getSortMode())));
             refilter();
-        }).bounds(buttonsX, buttonsY, sortBoxW, 18).build(),
-                "Orders the list by time spent in parties together, dungeon runs together, or name. Left click forward, right click back."));
-
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(fit(filterText(cfg.isDungeonOnlyFilter()), filterBoxW), btn -> {
+        }), "Orders the list by time spent in parties together, dungeon runs together, or name. Left click forward, right click back.",
+                x, y, sortW);
+        add(SettingsButtonWidget.builder(Component.literal(filterText(cfg.isDungeonOnlyFilter())), btn -> {
             cfg.setDungeonOnlyFilter(!cfg.isDungeonOnlyFilter());
             cfg.save();
-            btn.setMessage(fit(filterText(cfg.isDungeonOnlyFilter()), filterBoxW));
+            btn.setMessage(Component.literal(filterText(cfg.isDungeonOnlyFilter())));
             refilter();
-        }).bounds(buttonsX + sortBoxW + 4, buttonsY, filterBoxW, 18).build(),
-                "Dungeon Only: counts only time together in dungeon runs. Any Party Time: counts all time in a party together."));
-
-        if (selected != null) {
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
-                selected = null;
-                scroll = 0;
-                rebuildWidgets();
-            }).bounds(panelX + panelW - 70, panelY + 6, 64, 18).build(), "Goes back from this player's page to the full list."));
-        }
+        }), "Dungeon Only: counts only time together in dungeon runs. Any Party Time: counts all time in a party together.",
+                x + sortW + GAP, y, filterW);
 
         refilter();
+        y += CONTROL_H + GAP;
+        (selected == null ? list : page).place(left, y, inner, bottom - y);
     }
 
-    private static String sortText(BestFriendsConfig cfg) { return sortText(cfg.getSortMode()); }
+    @Override
+    protected void back() {
+        if (selected == null) {
+            onClose();
+            return;
+        }
+        selected = null;
+        rebuildWidgets();
+    }
+
+    @Override
+    protected String backTip() {
+        return selected == null ? null : "Goes back from this player's page to the full list.";
+    }
+
+    @Override
+    protected String headerNote() {
+        return BestFriendsConfig.getInstance().getEnabledRaw() ? visible.size() + " tracked"
+                : "Track Party Time is OFF - turn it on in the Best Friends tab";
+    }
+
+    @Override
+    protected int noteColor() {
+        return BestFriendsConfig.getInstance().getEnabledRaw() ? MenuStyle.DIM : MenuStyle.RED;
+    }
+
+    private static String nameOf(BestFriendsStore.Record record) {
+        return record.lastKnownName == null || record.lastKnownName.isBlank() ? "?" : record.lastKnownName;
+    }
 
     private static String sortText(BestFriendsConfig.SortMode mode) {
-        return "Sort: §f" + mode.label;
+        return "Sort: " + mode.label;
     }
 
-    private static String filterText(boolean dungeonOnly) { return dungeonOnly ? "§6Dungeon Only" : "§fAny Party Time"; }
+    private static String filterText(boolean dungeonOnly) { return dungeonOnly ? "Dungeon Only" : "Any Party Time"; }
 
     private int widestSortLabel() {
         int w = 0;
@@ -142,12 +183,6 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         return w;
     }
 
-    /** The label, cut to what fits inside a button {@code boxW} wide. */
-    private Component fit(String label, int boxW) {
-        int room = Math.max(0, boxW - LABEL_PAD);
-        if (this.font.width(label) <= room) return Component.literal(label);
-        return Component.literal(this.font.plainSubstrByWidth(label, Math.max(0, room - this.font.width(".."))) + "..");
-    }
 
     private void refilter() {
         BestFriendsConfig cfg = BestFriendsConfig.getInstance();
@@ -168,7 +203,6 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         visible = out;
     }
 
-
     /** Typing with no box focused goes into the search box (as on the Friends List), so typing a name narrows the list. */
     @Override
     public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
@@ -177,144 +211,6 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
             searchBox.setFocused(true);
         }
         return super.charTyped(event);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (com.killer560.hub.compat.McInput.button(event) == 0 && bar.press(event.x(), event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
-            BestFriendsStore.Record hit = rowAt(event.x(), event.y());
-            if (hit != null) {
-                selected = hit;
-                scroll = 0;
-                rebuildWidgets();
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    private int trackX() { return listX + listW - SCROLLBAR_W; }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (bar.drag(event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        return super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (bar.release()) return true;
-        return super.mouseReleased(event);
-    }
-
-    private BestFriendsStore.Record rowAt(double mx, double my) {
-        if (mx < listX || mx >= (maxScroll() > 0 ? trackX() : listX + listW) || my < listY || my >= listY + listH) return null;
-        int i = (int) ((my - listY + scroll) / ROW_H);
-        return i >= 0 && i < visible.size() ? visible.get(i) : null;
-    }
-
-    private int contentHeight(List<String> lines) { return lines != null ? lines.size() * 10 : visible.size() * ROW_H; }
-
-    private int maxScroll() { return Math.max(0, contentHeight(selected != null ? detailLines(selected) : null) - listH); }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(graphics, panelX, panelY, panelW, "Best Friends");
-        if (selected != null) {
-            // The "< Back" button sits where the count would be.
-        } else if (!BestFriendsConfig.getInstance().getEnabledRaw()) {
-            String warn = this.font.plainSubstrByWidth("Track Party Time is OFF - turn it on in the Best Friends tab",
-                    Math.max(0, panelW - 30 - this.font.width("Best Friends")));
-            ScreenChrome.headerRight(graphics, panelX, panelY, panelW, warn, MenuStyle.RED);
-        } else {
-            ScreenChrome.headerRight(graphics, panelX, panelY, panelW, visible.size() + " tracked", MenuStyle.DIM);
-        }
-
-        ScreenChrome.well(graphics, listX - 1, listY - 1, listW + 2, listH + 2);
-        // Built once a frame (it reads the live clock), shared by the draw, the scroll range and the scrollbar.
-        List<String> lines = selected != null ? detailLines(selected) : null;
-        graphics.enableScissor(listX, listY, listX + listW, listY + listH);
-        try {
-            if (selected != null) {
-                drawDetail(graphics, selected, lines);
-            } else {
-                drawList(graphics, mouseX, mouseY);
-            }
-        } finally {
-            graphics.disableScissor();
-        }
-        bar.frame(mouseX, mouseY);
-        bar.draw(graphics, 0, listX + listW, listY, listH, scroll, contentHeight(lines), listH);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-
-    private void drawList(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (visible.isEmpty()) {
-            String message = BestFriendsStore.records().isEmpty()
-                    ? "Nobody tracked yet - party up with Track Party Time on and it'll fill in."
-                    : "No players match this search/filter.";
-            ScreenChrome.text(graphics, message, listX + 6, listY + 8, MenuStyle.DIM);
-            return;
-        }
-        BestFriendsStore.Record hovered = rowAt(mouseX, mouseY);
-        int first = Math.max(0, scroll / ROW_H);
-        for (int i = first; i < visible.size(); i++) {
-            int rowY = listY + i * ROW_H - scroll;
-            if (rowY > listY + listH) break;
-            BestFriendsStore.Record record = visible.get(i);
-            GuiRects rr = GuiRects.begin(graphics);
-            ScreenChrome.row(rr, listX, rowY, listW - SCROLLBAR_W - 2, ROW_H, record == hovered, false, i % 2 == 0);
-            rr.submit();
-            int textY = rowY + (ROW_H - 8) / 2;
-            PlayerHeadRenderer.draw(graphics, record.uuid, record.lastKnownName, listX + 3, rowY + (ROW_H - HEAD_SIZE) / 2, HEAD_SIZE);
-            String name = record.lastKnownName == null || record.lastKnownName.isBlank() ? "?" : record.lastKnownName;
-            if (PlayerLookup.isOnlineNow(record.uuid)) {
-                name = "§a" + name;
-            }
-            int nameX = listX + 3 + HEAD_SIZE + 6;
-            String right = formatCompact(BestFriendsTracker.liveTotalMs(record)) + "  §8|§r  " + record.totalDungeonRuns() + " runs";
-            int rightW = this.font.width(this.font.plainSubstrByWidth(right, listW - 12));
-            ScreenChrome.text(graphics, right, listX + listW - SCROLLBAR_W - 6 - rightW, textY, MenuStyle.TXT);
-            int nameSpace = listW - SCROLLBAR_W - (nameX - listX) - rightW - 10;
-            ScreenChrome.text(graphics, this.font.plainSubstrByWidth(name, Math.max(10, nameSpace)), nameX, textY, MenuStyle.TXT);
-        }
-    }
-
-    private void drawDetail(GuiGraphicsExtractor graphics, BestFriendsStore.Record record, List<String> lines) {
-        PlayerHeadRenderer.draw(graphics, record.uuid, record.lastKnownName, listX + 6, listY + 6 - scroll, 32);
-        int textX = listX + 6 + 32 + 10;
-        String name = record.lastKnownName == null || record.lastKnownName.isBlank() ? "?" : record.lastKnownName;
-        ScreenChrome.text(graphics, "§l" + name, textX, listY + 6 - scroll, MenuStyle.TXT);
-        ScreenChrome.text(graphics, PlayerLookup.isOnlineNow(record.uuid) ? "§aOn your tab list right now" : "§8Not on your tab list right now",
-                textX, listY + 18 - scroll, MenuStyle.TXT);
-
-        int y = listY + 6 - scroll + 38;
-        for (String line : lines) {
-            if (y > listY + listH) break;
-            if (!line.isEmpty()) {
-                ScreenChrome.text(graphics, this.font.plainSubstrByWidth(line, listW - SCROLLBAR_W - 16), listX + 6, y, MenuStyle.TXT);
-            }
-            y += 10;
-        }
     }
 
     private List<String> detailLines(BestFriendsStore.Record record) {
@@ -375,13 +271,4 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public String themeId() { return THEME_ID; }
-
-    @Override
-    public int[] themedPanelBounds() { return new int[]{panelX, panelY, panelW, panelH}; }
-
-    @Override
-    public void onClose() { McCompat.setScreen(this.minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

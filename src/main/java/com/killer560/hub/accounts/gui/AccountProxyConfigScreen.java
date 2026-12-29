@@ -6,7 +6,6 @@ import com.killer560.hub.proxy.config.AccountProxyStore;
 import com.killer560.hub.proxy.config.ProxyType;
 import com.killer560.hub.proxy.gui.ProxyFormScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 /**
  * Per-account proxy assignment, opened from a "Proxy" button on {@link AccountSwitcherScreen}'s account rows. Saves
@@ -18,7 +17,7 @@ public class AccountProxyConfigScreen extends ProxyFormScreen {
     private final PrismAccount account;
 
     public AccountProxyConfigScreen(Screen parent, PrismAccount account) {
-        super(parent, Component.literal("Proxy for " + account.displayName()));
+        super(parent, "Proxy for " + account.displayName());
         this.account = account;
     }
 

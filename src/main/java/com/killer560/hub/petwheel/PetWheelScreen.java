@@ -180,7 +180,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
 
         // Page number and name, only with more than one page.
         PetWheelConfig pageCfg = PetWheelConfig.getInstance();
-        int top = (int) (layoutData.centerY() - layoutData.radius() - tile);
+        int top = Math.max(24, (int) (layoutData.centerY() - layoutData.radius() - tile));
         if (editMode) {
             plateText(graphics, "Right click to edit, left click to rearrange",
                     width / 2, top - 22, MenuStyle.TXT);

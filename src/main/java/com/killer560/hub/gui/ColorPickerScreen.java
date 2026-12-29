@@ -1,46 +1,40 @@
 package com.killer560.hub.gui;
 
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.hud.GuiRects;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.awt.Color;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import com.killer560.hub.compat.McCompat;
 
 /**
- * A real HSV color picker (hue bar + saturation/value square + alpha slider).
- * Every color setting in the mod opens this one screen.
+ * The color picker every color setting opens: a saturation and brightness field, a hue bar and an alpha slider. The setting
+ * gets the color at once while you drag; "Set Default" puts back the default the caller passed in.
  * <p>
- * Live-previews as you drag (calls {@code onChange} immediately, same as every other live-updating
- * setting in this mod) rather than only applying on "Done". "Set Default" resets to whatever default
- * ARGB the caller passed in, independent of Done/Cancel.
+ * Moving colors between menus: a hex box that shows the color and takes a typed one, Copy (the color as {@code #RRGGBB}, or
+ * {@code #AARRGGBB} when it is translucent) and Paste (anything {@link ColourHex#parse} reads; anything else is refused and
+ * changes nothing), Ctrl+C and Ctrl+V for both while the hex box is not focused, and a Recent row ({@link RecentColours}: the
+ * last eight colors picked, copied or pasted in any picker). A color without alpha keeps this setting's own alpha.
  * <p>
- * Moving colors between menus: a hex box that shows the color and takes a typed one, Copy
- * (the color as {@code #RRGGBB}, or {@code #AARRGGBB} when it is translucent, onto the system clipboard) and Paste
- * (anything {@link ColourHex#parse} reads; anything else is refused with a red line and changes nothing), Ctrl+C /
- * Ctrl+V for both while the hex box is not focused, and a Recent row ({@link RecentColours}: the last eight colors
- * picked, copied or pasted in any picker) where a click applies that color. A color without alpha keeps this
- * setting's own alpha.
- * <p>
- * The exact ARGB is kept in {@link #argb}; the HSV fields only drive the square and the bar, so a pasted
- * {@code #123456} is saved as exactly that and not as its HSV round trip.
+ * The exact ARGB is kept in {@link #argb}; the HSV fields only drive the field and the bar, so a pasted {@code #123456} is
+ * saved as exactly that and not as its HSV round trip.
  */
-public class ColorPickerScreen extends Screen implements MenuThemedScreen {
+public class ColorPickerScreen extends WindowScreen {
 
-    /** Tooltip scope for this screen's buttons in {@code SettingTooltipsData} ("color picker/copy" ...). */
-    static final String TOOLTIP_SCOPE = "color picker";
-    private static final long STATUS_MS = 3000L;
-    private static final int SWATCH = 16;
-    private static final int SWATCH_GAP = 4;
+    /** Height of everything but the color field. */
+    private static final int REST = CONTENT_Y + 6 + 12 + 6 + ROW_H * 2 + SwatchButton.SIZE + GAP + CONTROL_H + PAD;
+    private static final int HUE_H = 12;
+    /** Distance between two Recent swatches. */
+    private static final int SWATCH_STEP = 20;
 
-    private final Screen parent;
     private final int defaultArgb;
     private final int initialArgb;
     private final IntConsumer onChange;
@@ -51,41 +45,27 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
     private float value;
     private float alpha;
 
-    private int panelX, panelY, panelW, panelH;
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
-    }
-    private int svX, svY, svSize;
-    private int hueBarX, hueBarY, hueBarW, hueBarH;
-    private int statusY, recentX, recentY;
+    /** The color field: {@link #inner} wide and this high. */
+    private int svSize;
+    private int svX, svY;
+    private int hueY;
+    private int recentX, recentY;
     private boolean draggingSv = false;
     private boolean draggingHue = false;
 
-    private com.killer560.hub.gui.CommitEditBox hexBox;
-    private AbstractWidget copyButton;
-    private AbstractWidget pasteButton;
+    private ThemedEditBox hexBox;
     private AlphaSlider alphaSlider;
     /** True while the hex box is being written by the screen itself, so its responder does not answer it. */
     private boolean syncingHex = false;
     /** True while a typed hex is being applied, so the box is not rewritten under the cursor. */
     private boolean fromHexBox = false;
 
-    private String status = "";
-    private boolean statusBad = false;
-    private long statusUntil = 0L;
-
-    private AbstractWidget tooltipWidget;
-    private int tooltipSwatch = -1;
-    /** An optional full-width button above Set Default / Done (Custom Items' Hypixel Dyes), or null. */
+    /** An optional full-width button over the footer (Custom Items' Hypixel Dyes), or null. */
     private String extraLabel;
-    private java.util.function.Consumer<ColorPickerScreen> extraAction;
-    private long tooltipSinceMs;
+    private Consumer<ColorPickerScreen> extraAction;
 
     public ColorPickerScreen(Screen parent, String title, int initialArgb, int defaultArgb, IntConsumer onChange) {
-        super(Component.literal(title));
-        this.parent = parent;
+        super(title, parent, 240, 0);
         this.defaultArgb = defaultArgb;
         this.initialArgb = initialArgb;
         this.onChange = onChange;
@@ -95,7 +75,7 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
     private void setFromArgb(int c) {
         this.argb = c;
         this.alpha = ((c >>> 24) & 0xFF) / 255f;
-        float[] hsv = java.awt.Color.RGBtoHSB((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, null);
+        float[] hsv = Color.RGBtoHSB((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, null);
         this.hue = hsv[0] * 360f;
         this.saturation = hsv[1];
         this.value = hsv[2];
@@ -103,7 +83,7 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
 
     /** After the square, bar or alpha moved: the ARGB from HSV and alpha. */
     private void argbFromHsv() {
-        int rgb = java.awt.Color.HSBtoRGB(hue / 360f, saturation, value);
+        int rgb = Color.HSBtoRGB(hue / 360f, saturation, value);
         argb = (Math.round(alpha * 255) << 24) | (rgb & 0x00FFFFFF);
     }
 
@@ -111,8 +91,13 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         return argb;
     }
 
-    /** Adds one full-width button above Set Default / Done; {@code action} gets this screen. Returns this. */
-    public ColorPickerScreen withExtraButton(String label, java.util.function.Consumer<ColorPickerScreen> action) {
+    @Override
+    protected String tipScope() {
+        return "color picker";
+    }
+
+    /** Adds one full-width button over the footer; {@code action} gets this screen. Returns this. */
+    public ColorPickerScreen withExtraButton(String label, Consumer<ColorPickerScreen> action) {
         this.extraLabel = label;
         this.extraAction = action;
         return this;
@@ -177,23 +162,17 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    private void setStatus(String text, boolean bad) {
-        status = text;
-        statusBad = bad;
-        statusUntil = System.currentTimeMillis() + STATUS_MS;
-    }
-
     /** Copy: the color onto the system clipboard and into Recent. */
     public void copyColour() {
         String hex = ColourHex.format(argb);
         try {
             this.minecraft.keyboardHandler.setClipboard(hex);
         } catch (RuntimeException e) {
-            setStatus("Could not reach the clipboard", true);
+            flash("Could not reach the clipboard", true);
             return;
         }
-        RecentColours.getInstance().add(argb);
-        setStatus("Copied " + hex, false);
+        flash("Copied " + hex, false);
+        addRecent();
     }
 
     /** Paste: the clipboard's color, if it is one; otherwise a red line and nothing changes. Never throws. */
@@ -206,13 +185,18 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         }
         ColourHex.Parsed p = ColourHex.parse(clip);
         if (p == null) {
-            setStatus("Clipboard is not a color", true);
+            flash("Clipboard is not a color", true);
             return false;
         }
         applyArgb(ColourHex.applyTo(argb, p));
-        RecentColours.getInstance().add(argb);
-        setStatus("Pasted " + ColourHex.format(argb), false);
+        flash("Pasted " + ColourHex.format(argb), false);
+        addRecent();
         return true;
+    }
+
+    private void addRecent() {
+        RecentColours.getInstance().add(argb);
+        rebuildWidgets();
     }
 
     /** Applies Recent color {@code index} (0 = newest); false when there is none there. */
@@ -223,69 +207,56 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         }
         int c = recent.get(index);
         applyArgb(ColourHex.applyTo(argb, new ColourHex.Parsed(c, ((c >>> 24) & 0xFF) != 0xFF)));
-        setStatus("Using " + ColourHex.format(argb), false);
+        flash("Using " + ColourHex.format(argb), false);
         return true;
     }
 
-    /** Recent swatch {@code index}'s box {x, y, w, h} in this screen's layout units. */
+    /** Recent swatch {@code index}'s box {x, y, w, h} in this screen's layout units (read by the testkit). */
     public int[] recentBounds(int index) {
-        return new int[]{recentX + index * (SWATCH + SWATCH_GAP), recentY, SWATCH, SWATCH};
+        return new int[]{recentX + index * SWATCH_STEP, recentY, SwatchButton.SIZE, SwatchButton.SIZE};
     }
 
     @Override
-    protected void init() {
-        panelW = 220;
-        panelH = 324 + (extraLabel != null && extraAction != null ? 24 : 0);
-        panelX = (this.width - panelW) / 2;
-        panelY = Math.max(4, (this.height - panelH) / 2);
-        int inX = panelX + 10;
-        int inW = panelW - 20;
+    protected void fit() {
+        int rest = REST + (extraLabel == null ? 0 : ROW_H);
+        svSize = Math.clamp(this.height - 8 - rest, 40, 150);
+        maxH = rest + svSize;
+    }
 
-        svSize = 150;
-        svX = panelX + (panelW - svSize) / 2;
-        svY = panelY + 30;
-
-        hueBarX = svX;
-        hueBarY = svY + svSize + 8;
-        hueBarW = svSize;
-        hueBarH = 12;
-
-        int alphaY = hueBarY + hueBarH + 8;
-        alphaSlider = new AlphaSlider(inX, alphaY, inW, 18, alpha);
-        this.addRenderableWidget(alphaSlider);
-
-        int hexY = alphaY + 24;
-        int hexW = 84;
-        int btnW = (inW - hexW - 8) / 2;
-        hexBox = new CommitEditBox(this.font, inX, hexY, hexW, 18, Component.literal("Hex"));
-        hexBox.setMaxLength(16);
+    @Override
+    protected void build() {
+        int foot = footer(CONTROL_H);
+        button("Set Default", null, right - 80, foot, 80, () -> applyArgb(defaultArgb));
+        svX = left;
+        svY = top;
+        hueY = svY + svSize + 6;
+        int y = hueY + HUE_H + 6;
+        alphaSlider = addTipped(new AlphaSlider(left, y, inner, CONTROL_H, alpha), SettingTooltips.describe(tipScope(), "Alpha"));
+        y += ROW_H;
+        int each = (inner - 18 - 84 - GAP * 3) / 2;
+        hexBox = bareBox("Hex", null, 16, left + 18 + GAP, y, 84);
         showHex();
         hexBox.setResponder(this::onHexTyped);
-        // Enter applies the typed color and closes, as Done does (Done is the picker's commit button).
+        // Enter applies the typed color and closes.
         hexBox.onEnter(() -> {
             onHexTyped(hexBox.getValue());
             onClose();
         });
-        this.addRenderableWidget(hexBox);
-        copyButton = addButton("Copy", btn -> copyColour(), inX + hexW + 4, hexY, btnW, 18);
-        pasteButton = addButton("Paste", btn -> pasteColour(), inX + hexW + 8 + btnW, hexY, inW - hexW - 8 - btnW, 18);
-
-        statusY = hexY + 23;
-        recentY = statusY + 14;
-        recentX = panelX + panelW - 10 - (RecentColours.MAX * SWATCH + (RecentColours.MAX - 1) * SWATCH_GAP);
-
-        int buttonY = recentY + SWATCH + 8;
-        if (extraLabel != null && extraAction != null) {
-            addButton(extraLabel, btn -> extraAction.accept(this), inX, buttonY, inW, 20);
-            buttonY += 24;
+        button("Copy", null, right - each * 2 - GAP, y, each, this::copyColour);
+        button("Paste", null, right - each, y, each, this::pasteColour);
+        recentX = right - RecentColours.MAX * SWATCH_STEP + SWATCH_STEP - SwatchButton.SIZE;
+        recentY = y + ROW_H;
+        label("Recent", left, recentY + 4);
+        List<Integer> recent = RecentColours.getInstance().getRecent();
+        for (int i = 0; i < recent.size(); i++) {
+            int index = i;
+            int[] at = recentBounds(i);
+            addTipped(new SwatchButton(at[0], at[1], recent.get(i), () -> false, () -> useRecent(index)),
+                    ColourHex.format(recent.get(i)) + " - click to use this color");
         }
-        addButton("Set Default", btn -> applyArgb(defaultArgb), inX, buttonY, (inW - 10) / 2, 20);
-        addButton("Done", btn -> onClose(), inX + (inW - 10) / 2 + 10, buttonY, inW - (inW - 10) / 2 - 10, 20);
-        panelH = buttonY + 20 + 10 - panelY;
-    }
-
-    private AbstractWidget addButton(String label, SettingsButtonWidget.OnPress press, int x, int y, int w, int h) {
-        return this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal(label), press).bounds(x, y, w, h).build());
+        if (extraLabel != null) {
+            button(extraLabel, null, left, bottom - CONTROL_H, inner, () -> extraAction.accept(this));
+        }
     }
 
     private void onHexTyped(String text) {
@@ -295,7 +266,7 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         ColourHex.Parsed p = ColourHex.parse(text);
         if (p == null) {
             if (text != null && !text.isBlank()) {
-                setStatus("Not a color: use #RRGGBB", true);
+                flash("Not a color: use #RRGGBB", true);
             }
             return;
         }
@@ -305,148 +276,44 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         } finally {
             fromHexBox = false;
         }
-        status = "";
+        say(null, 0);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        MenuStyle.use();
-        GuiRects r = GuiRects.begin(graphics);
-        r.fill(0, 0, this.width, this.height, MenuStyle.BACKDROP);
-        MenuStyle.dropShadow(r, panelX, panelY, panelW, panelH, 3);
-        r.outline(panelX - 1, panelY - 1, panelW + 2, panelH + 2, MenuStyle.FRAME_RING);
-        MenuStyle.panel(r, panelX, panelY, panelW, panelH);
-
-        // Saturation/Value square for the current hue - top-left = white (sat 0, val 1), bottom-left =
-        // black (val 0), right edge = fully saturated. Coarse 4px steps, submitted as one element.
-        int step = 4;
-        for (int px = 0; px < svSize; px += step) {
-            for (int py = 0; py < svSize; py += step) {
-                float s = px / (float) svSize;
-                float v = 1f - py / (float) svSize;
-                int rgb = java.awt.Color.HSBtoRGB(hue / 360f, s, v);
-                r.fill(svX + px, svY + py, svX + px + step, svY + py + step, 0xFF000000 | (rgb & 0xFFFFFF));
-            }
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        GuiRects r = GuiRects.begin(g);
+        // Saturation to the right, brightness up: each 2 px column is its full color fading to black.
+        for (int x = 0; x < inner; x += 2) {
+            r.gradient(svX + x, svY, svX + x + 2, svY + svSize, Color.HSBtoRGB(hue / 360f, x / (float) inner, 1f), 0xFF000000);
+            r.fill(svX + x, hueY, svX + x + 2, hueY + HUE_H, Color.HSBtoRGB(x / (float) inner, 1f, 1f));
         }
-        r.outline(svX - 1, svY - 1, svSize + 2, svSize + 2, MenuStyle.BLACK);
-        int cursorX = svX + Math.round(saturation * svSize);
+        r.outline(svX - 1, svY - 1, inner + 2, svSize + 2, MenuStyle.BLACK);
+        r.outline(svX - 1, hueY - 1, inner + 2, HUE_H + 2, MenuStyle.BLACK);
+        int cursorX = svX + Math.round(saturation * inner);
         int cursorY = svY + Math.round((1f - value) * svSize);
         r.fill(cursorX - 4, cursorY - 1, cursorX + 4, cursorY + 1, 0xFFFFFFFF);
         r.fill(cursorX - 1, cursorY - 4, cursorX + 1, cursorY + 4, 0xFFFFFFFF);
+        int hueX = svX + Math.round(hue / 360f * inner);
+        r.fill(hueX - 1, hueY - 2, hueX + 1, hueY + HUE_H + 2, 0xFFFFFFFF);
 
-        // Hue bar - one thin vertical strip per few pixels across the full 0-360 range.
-        for (int px = 0; px < hueBarW; px += 2) {
-            float h = px / (float) hueBarW;
-            int rgb = java.awt.Color.HSBtoRGB(h, 1f, 1f);
-            r.fill(hueBarX + px, hueBarY, hueBarX + px + 2, hueBarY + hueBarH, 0xFF000000 | (rgb & 0xFFFFFF));
-        }
-        r.outline(hueBarX - 1, hueBarY - 1, hueBarW + 2, hueBarH + 2, MenuStyle.BLACK);
-        int hueCursorX = hueBarX + Math.round((hue / 360f) * hueBarW);
-        r.fill(hueCursorX - 1, hueBarY - 2, hueCursorX + 1, hueBarY + hueBarH + 2, 0xFFFFFFFF);
-
-        int previewSize = 20;
-        int previewX = panelX + panelW - previewSize - 10;
-        int previewY = panelY + 6;
-        MenuStyle.well(r, previewX - 1, previewY - 1, previewSize + 2, previewSize + 2, MenuStyle.WELL);
-        r.fill(previewX, previewY, previewX + previewSize, previewY + previewSize, argb);
-        r.outline(previewX, previewY, previewSize, previewSize, MenuStyle.TXT);
-
-        // Recent: filled swatches newest first, empty wells after them.
-        List<Integer> recent = RecentColours.getInstance().getRecent();
-        int hovered = recentAt(mouseX, mouseY);
-        for (int i = 0; i < RecentColours.MAX; i++) {
-            int[] b = recentBounds(i);
-            if (i < recent.size()) {
-                r.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], 0xFF000000 | recent.get(i));
-                r.outline(b[0], b[1], b[2], b[3], i == hovered ? MenuStyle.OR : MenuStyle.BLACK);
-                if (i == hovered) {
-                    r.outline(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, MenuStyle.OR);
-                }
-            } else {
-                MenuStyle.well(r, b[0], b[1], b[2], b[3], MenuStyle.WELL);
-            }
+        // The color itself beside its hex, and a well for each place in Recent that has none yet.
+        int y = recentY - ROW_H;
+        MenuStyle.well(r, left, y, 18, 18, MenuStyle.WELL);
+        r.fill(left + 1, y + 1, left + 17, y + 17, argb);
+        for (int i = RecentColours.getInstance().getRecent().size(); i < RecentColours.MAX; i++) {
+            MenuStyle.well(r, recentX + i * SWATCH_STEP, recentY, SwatchButton.SIZE, SwatchButton.SIZE, MenuStyle.WELL);
         }
         r.submit();
-
-        // The title stops short of the swatch in the top right (a long item name ran over the
-        // swatch and off the panel); a cut title ends in "...".
-        String title = this.title.getString();
-        int titleW = previewX - 6 - (panelX + 10);
-        if (this.font.width(title) > titleW) {
-            title = this.font.plainSubstrByWidth(title, titleW - this.font.width("...")).stripTrailing() + "...";
-        }
-        MenuStyle.text(graphics, title, panelX + 10, panelY + 12, MenuStyle.OR);
-        MenuStyle.text(graphics, "Recent", panelX + 10, recentY + 4, MenuStyle.DIM);
-        if (!status.isEmpty() && System.currentTimeMillis() < statusUntil) {
-            int w = this.font.width(status);
-            MenuStyle.text(graphics, status, panelX + (panelW - w) / 2, statusY, statusBad ? MenuStyle.RED : MenuStyle.OR);
-        }
-
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        drawTooltip(graphics, mouseX, mouseY, hovered, recent);
-    }
-
-    private int recentAt(double x, double y) {
-        for (int i = 0; i < RecentColours.MAX; i++) {
-            int[] b = recentBounds(i);
-            if (isWithin(x, y, b[0], b[1], b[2] - 1, b[3] - 1)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    /** The menu's hover descriptions for this screen's buttons; a Recent swatch names its color. */
-    private void drawTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int swatch, List<Integer> recent) {
-        AbstractWidget hovered = null;
-        if (swatch < 0) {
-            for (var child : this.children()) {
-                if (child instanceof AbstractWidget w && w.visible && !(w instanceof EditBox)
-                        && mouseX >= w.getX() && mouseX < w.getX() + w.getWidth()
-                        && mouseY >= w.getY() && mouseY < w.getY() + w.getHeight()) {
-                    hovered = w;
-                    break;
-                }
-            }
-        }
-        long now = System.currentTimeMillis();
-        if (hovered != tooltipWidget || swatch != tooltipSwatch) {
-            tooltipWidget = hovered;
-            tooltipSwatch = swatch;
-            tooltipSinceMs = now;
-        }
-        String text;
-        if (swatch >= 0) {
-            text = swatch < recent.size() ? ColourHex.format(recent.get(swatch)) + " - click to use this color" : null;
-        } else {
-            text = hovered == null ? null : SettingTooltips.describe(TOOLTIP_SCOPE, hovered.getMessage().getString());
-        }
-        if (text == null || text.isBlank() || now - tooltipSinceMs < 350L) {
-            return;
-        }
-        ScreenTip.draw(graphics, this.font, text, mouseX, mouseY, this.width, this.height);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (com.killer560.hub.compat.McInput.button(event) == 0) {
-            if (isWithin(event.x(), event.y(), svX, svY, svSize, svSize)) {
+        if (McInput.button(event) == 0 && event.x() >= svX && event.x() <= svX + inner) {
+            draggingSv = event.y() >= svY && event.y() <= svY + svSize;
+            draggingHue = event.y() >= hueY && event.y() <= hueY + HUE_H;
+            if (draggingSv || draggingHue) {
                 setFocused(null);
-                draggingSv = true;
-                updateSv(event.x(), event.y());
-                return true;
-            }
-            if (isWithin(event.x(), event.y(), hueBarX, hueBarY, hueBarW, hueBarH)) {
-                setFocused(null);
-                draggingHue = true;
-                updateHue(event.x());
-                return true;
-            }
-            int swatch = recentAt(event.x(), event.y());
-            if (swatch >= 0) {
-                setFocused(null);
-                useRecent(swatch);
-                return true;
+                return mouseDragged(event, 0, 0);
             }
         }
         return super.mouseClicked(event, doubleClick);
@@ -488,19 +355,15 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         return super.keyPressed(event);
     }
 
-    private boolean isWithin(double x, double y, int rx, int ry, int rw, int rh) {
-        return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
-    }
-
     private void updateSv(double mouseX, double mouseY) {
-        saturation = clamp01((float) ((mouseX - svX) / svSize));
+        saturation = clamp01((float) ((mouseX - svX) / inner));
         value = 1f - clamp01((float) ((mouseY - svY) / svSize));
         argbFromHsv();
         applyLive();
     }
 
     private void updateHue(double mouseX) {
-        hue = clamp01((float) ((mouseX - hueBarX) / hueBarW)) * 360f;
+        hue = clamp01((float) ((mouseX - svX) / inner)) * 360f;
         argbFromHsv();
         applyLive();
     }
@@ -515,12 +378,7 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         if (argb != initialArgb) {
             RecentColours.getInstance().add(argb);
         }
-        McCompat.setScreen(this.minecraft, parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        super.onClose();
     }
 
     /** The alpha slider; {@link #sync} moves it when the color changed elsewhere (a paste, a Recent swatch). */
@@ -530,7 +388,7 @@ public class ColorPickerScreen extends Screen implements MenuThemedScreen {
         }
 
         private static String label(float a) {
-            return String.format(java.util.Locale.US, "Alpha: %.0f%%", a * 100);
+            return String.format(Locale.US, "Alpha: %.0f%%", a * 100);
         }
 
         void sync(float a) {

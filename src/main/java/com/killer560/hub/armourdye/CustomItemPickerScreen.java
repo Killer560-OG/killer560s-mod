@@ -2,16 +2,14 @@ package com.killer560.hub.armourdye;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
 import com.killer560.hub.itembrowser.SkyblockItemStackFactory;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,7 +24,7 @@ import java.util.List;
  * Clear takes the applied item off the selection, and reopening the page shows the item applied last, picked and scrolled to (the entry keeps its key,
  * {@link ArmourDyeEntry#customItem}).
  */
-public final class CustomItemPickerScreen extends ListScreenBase {
+public final class CustomItemPickerScreen extends WindowScreen {
 
     /** One searchable item: a Minecraft item or a Hypixel catalog entry. */
     private record Choice(String name, String source, Item minecraft, SkyblockItemEntry hypixel) {
@@ -38,86 +36,94 @@ public final class CustomItemPickerScreen extends ListScreenBase {
     }
 
     private static final int MAX_RESULTS = 400;
-    private static final int ROW_H = 18;
+    private static final int LIST_W = 220;
 
     private final CustomItemsScreen main;
     private final List<Choice> all = new ArrayList<>();
     private final List<Choice> shown = new ArrayList<>();
-    private String query = "";
     private Choice picked;
     private ItemStack pickedStack = ItemStack.EMPTY;
-
-    private int leftW;
     private int rightX;
     private int rightW;
-    private EditBox search;
+    private List<String> noItem = List.of();
+    private ThemedEditBox search;
+
+    private final RowList list = new RowList(TEXT_ROW_H) {
+        @Override
+        protected int size() {
+            return shown.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "No item matches that search.";
+        }
+
+        @Override
+        protected boolean selected(int i) {
+            return shown.get(i) == picked;
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            pick(shown.get(i));
+            rebuildWidgets();
+            return true;
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            ScreenChrome.text(g, MenuStyle.ellipsize(shown.get(i).name(), w - 12), x + 6, y + 5,
+                    hover || selected(i) ? MenuStyle.OR_HOVER : MenuStyle.TXT);
+        }
+    };
 
     public CustomItemPickerScreen(CustomItemsScreen main) {
-        super(Component.literal("Custom Item"), main);
+        super("Custom Item", main, CustomItemsScreen.MAX_W, CustomItemsScreen.MAX_H);
         this.main = main;
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(CustomItemsScreen.MAX_W, this.width - 8);
-        panelH = Math.min(CustomItemsScreen.MAX_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        leftW = 220;
-        rightX = panelX + leftW + 16;
-        rightW = panelX + panelW - 8 - rightX;
-        listY = panelY + 48;
-        rows = Math.max(1, (panelH - 48 - 10) / ROW_H);
-        rowH = ROW_H;
-
+    protected void build() {
         boolean first = all.isEmpty();
         if (first) {
             loadChoices();
-        }
-
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 7 - 48, panelY + 3, 48, 14).build());
-        // Clear: takes the applied item off the selection, and empties the search. It sits under Apply to Selected
-        SettingsButtonWidget clear = SettingsButtonWidget.builder(Component.literal("Clear"), b -> {
-                    main.clearCustomItem();
-                    picked = null;
-                    pickedStack = ItemStack.EMPTY;
-                    query = "";
-                    scroll = 0;
-                    if (search != null) {
-                        search.setValue("");
-                    }
-                    applyFilter();
-                    rebuildWidgets();
-                }).bounds(rightX, panelY + panelH - 24, rightW, 20).build();
-        clear.active = main.selectedKey() != null;
-        addRenderableWidget(clear);
-
-        search = new ThemedEditBox(this.font, panelX + 8, panelY + 24, leftW, 18, Component.literal("Search"))
-                .hint("search Minecraft and Hypixel items");
-        search.setMaxLength(64);
-        search.setResponder(text -> {
-            query = text;
-            scroll = 0;
-            applyFilter();
-        });
-        if (first) {
             selectApplied();
         }
-        search.setValue(query);
+        int listW = Math.min(LIST_W, inner - PAD - 104); // 104: what Apply to Selected needs
+        search = bareBox("Search", "search Minecraft and Hypixel items", 64, left, top, listW);
+        search.setResponder(text -> {
+            applyFilter();
+            list.reset();
+        });
+        applyFilter();
+        int y = top + CONTROL_H + GAP;
+        list.place(left, y, listW, bottom - y);
         if (first && picked != null) {
-            int at = shown.indexOf(picked);
-            scroll = at < 0 ? 0 : Math.max(0, Math.min(at, Math.max(0, shown.size() - rows)));
+            list.scrollTo(shown.indexOf(picked));
         }
-        addRenderableWidget(search);
+        focus(search);
 
+        rightX = left + listW + PAD;
+        rightW = right - rightX;
+        noItem = main.selectedKey() == null ? MenuStyle.wrap("Select an item in the grid first.", rightW, 3) : List.of();
+        // Clear: takes the applied item off the selection, and empties the search. It sits under Apply to Selected
+        button("Clear", null, rightX, bottom - CONTROL_H, rightW, () -> {
+            main.clearCustomItem();
+            pick(null);
+            search.setValue("");
+            rebuildWidgets();
+        }).active = main.selectedKey() != null;
         // Apply: give the selected item the picked item's look.
-        SettingsButtonWidget apply = SettingsButtonWidget.builder(Component.literal("Apply to Selected"), b -> {
-                    main.copyLookFrom(pickedStack, picked.key());
-                    onClose();
-                }).bounds(rightX, panelY + panelH - 48, rightW, 20).build();
-        apply.active = picked != null && main.selectedKey() != null;
-        addRenderableWidget(apply);
+        primary("Apply to Selected", null, rightX, bottom - CONTROL_H * 2 - GAP, rightW, () -> {
+            main.copyLookFrom(pickedStack, picked.key());
+            onClose();
+        }).active = picked != null && main.selectedKey() != null;
+    }
+
+    private void pick(Choice c) {
+        picked = c;
+        pickedStack = c == null ? ItemStack.EMPTY : stackFor(c);
     }
 
     /** Every Minecraft item with a name, then every Hypixel catalog item. Built once per open of the page. */
@@ -136,21 +142,19 @@ public final class CustomItemPickerScreen extends ListScreenBase {
                 all.add(new Choice(entry.name(), "Hypixel item", null, entry));
             }
         }
-        applyFilter();
     }
 
-    /** The item the selection has applied (its saved key), picked and scrolled into view. */
+    /** Picks the item the selection has applied (its saved key); a search for its name puts it on the list. */
     private void selectApplied() {
         ArmourDyeEntry e = main.entry();
         if (e == null || e.customItem == null || e.customItem.isBlank()) {
             return;
         }
-        for (Choice c : all) {
-            if (c.key().equals(e.customItem)) {
-                picked = c;
-                pickedStack = stackFor(c);
-                if (!shown.contains(c)) {
-                    query = c.name(); // past the first MAX_RESULTS rows: search for it, so it is on the list
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).key().equals(e.customItem)) {
+                pick(all.get(i));
+                if (i >= MAX_RESULTS) {
+                    typed.put("Search", picked.name());
                 }
                 return;
             }
@@ -166,7 +170,7 @@ public final class CustomItemPickerScreen extends ListScreenBase {
         shown.clear();
         List<List<Choice>> ranked = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (Choice c : all) {
-            int r = CustomItemsScreen.rank(c.name(), query);
+            int r = CustomItemsScreen.rank(c.name(), search.getValue());
             if (r >= 0) {
                 ranked.get(r).add(c);
             }
@@ -174,7 +178,6 @@ public final class CustomItemPickerScreen extends ListScreenBase {
         for (List<Choice> bucket : ranked) {
             shown.addAll(bucket.subList(0, Math.min(bucket.size(), MAX_RESULTS - shown.size())));
         }
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, shown.size() - rows)));
     }
 
     /** The stack a choice shows as. Built on pick, not per frame. */
@@ -182,70 +185,30 @@ public final class CustomItemPickerScreen extends ListScreenBase {
         return c.hypixel() != null ? SkyblockItemStackFactory.build(c.hypixel()) : new ItemStack(c.minecraft());
     }
 
+    /** The picked item, large, drawn without any saved look on it. */
     @Override
-    protected int barRight() {
-        return panelX + leftW + 14;
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Custom Item");
-
-        if (shown.isEmpty()) {
-            MenuStyle.text(graphics, "No item matches that search.", panelX + 8, listY + 4, MenuStyle.DIM);
-        }
-        for (int row = 0; row < rows && scroll + row < shown.size(); row++) {
-            Choice c = shown.get(scroll + row);
-            int ry = listY + row * ROW_H;
-            boolean sel = c == picked;
-            boolean over = mouseX >= panelX + 8 && mouseX < panelX + 8 + leftW && mouseY >= ry && mouseY < ry + ROW_H;
-            ScreenChrome.row(graphics, panelX + 8, ry, leftW, ROW_H, over, sel, row % 2 == 1);
-            MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(c.name(), leftW - 12)),
-                    panelX + 12, ry + 5, sel ? MenuStyle.OR_HOVER : MenuStyle.TXT);
-        }
-
-        // Right: the picked item, large, drawn without any saved look on it.
-        String title = picked == null ? "Pick an item" : picked.name();
-        MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(title, rightW)),
-                rightX, panelY + 24, picked == null ? MenuStyle.DIM : MenuStyle.TXT);
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        ScreenChrome.text(g, MenuStyle.ellipsize(picked == null ? "Pick an item" : picked.name(), rightW), rightX, top + 1,
+                picked == null ? MenuStyle.DIM : MenuStyle.TXT);
         if (picked != null) {
-            MenuStyle.text(graphics, picked.source(), rightX, panelY + 36, MenuStyle.DIM);
+            ScreenChrome.text(g, picked.source(), rightX, top + 12, MenuStyle.DIM);
         }
-        ScreenChrome.well(graphics, rightX, panelY + 50, 96, 96);
+        int y = top + CONTROL_H + GAP;
+        ScreenChrome.well(g, rightX, y, 96, 96);
         if (!pickedStack.isEmpty()) {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(rightX + 16, panelY + 66);
-            graphics.pose().scale(4.5f, 4.5f);
-            ArmourDye.withoutOverrides(() -> graphics.item(pickedStack, 0, 0));
-            graphics.pose().popMatrix();
+            g.pose().pushMatrix();
+            g.pose().translate(rightX + 12, y + 12);
+            g.pose().scale(4.5f, 4.5f);
+            ArmourDye.withoutOverrides(() -> g.item(pickedStack, 0, 0));
+            g.pose().popMatrix();
         }
-        if (main.selectedKey() == null) {
-            MenuStyle.text(graphics, "Select an item in the grid first.", rightX, panelY + 152, MenuStyle.DIM);
+        for (int i = 0; i < noItem.size(); i++) {
+            ScreenChrome.text(g, noItem.get(i), rightX, y + 100 + i * 10, MenuStyle.DIM);
         }
-
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x();
-        double y = event.y();
-        if (x >= panelX + 8 && x < panelX + 8 + leftW && y >= listY && y < listY + rows * ROW_H) {
-            int idx = scroll + (int) ((y - listY) / ROW_H);
-            if (idx >= 0 && idx < shown.size()) {
-                picked = shown.get(idx);
-                pickedStack = stackFor(picked);
-                rebuildWidgets();
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    protected int listSize() {
-        return shown.size();
+    public String themeId() {
+        return "custom_items";
     }
 }

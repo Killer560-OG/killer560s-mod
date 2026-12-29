@@ -1,11 +1,12 @@
 package com.killer560.hub.mainmenu;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -15,91 +16,97 @@ import java.util.List;
 /**
  * What the Title Screen GUI instance's "Main Menu Looks" button opens: every look in {@link TitleScreenLooks#looks()},
  * one row per theme, the one on screen lit. A click shows that look at once and stays here, so the background behind the
- * panel (on the right, left uncovered) changes with each pick; Done or Escape goes back to the title screen.
+ * panel (on the right, left uncovered) changes with each pick; Back or Escape goes back to the title screen.
  */
-public final class TitleScreenLooksScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
+public final class TitleScreenLooksScreen extends WindowScreen {
 
-    @Override
-    public int[] themedPanelBounds() { return new int[]{panelX, panelY, panelW, panelH}; }
+    /** Set by a pick: the lit chip follows a tick later, never inside the click. */
+    private boolean dirty;
 
+    /** A row group's name and its place under the column's top. */
+    private record Group(String name, int y) {
+    }
 
-    private static final int CHIP_H = 18;
-    private static final int GAP = 4;
-    private static final int PAD = 10;
-
-    private final Screen parent;
-    /** {x, y, label} of each theme's row heading, set by init. */
-    private final List<Object[]> headings = new ArrayList<>();
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
+    private final List<Group> groups = new ArrayList<>();
+    private final Column column = new Column() {
+        @Override
+        protected void drawBetween(GuiGraphicsExtractor g, int y) {
+            for (int i = 0; i < groups.size(); i++) {
+                ScreenChrome.text(g, groups.get(i).name(), left, y + groups.get(i).y(), MenuStyle.DIM);
+            }
+        }
+    };
 
     public TitleScreenLooksScreen(Screen parent) {
-        super(Component.literal("Main Menu Looks"));
-        this.parent = parent;
+        super("Main Menu Looks", parent, 0, Integer.MAX_VALUE);
     }
 
     @Override
-    protected void init() {
-        headings.clear();
-        panelX = 8;
-        panelY = 8;
-        panelW = Math.min(this.width - 16, Math.max(250, (int) (this.width * 0.5)));
+    protected void place() {
+        panelX = panelY = PAD;
+    }
+
+    /** The title screen's picture stays as it is, to see what a pick changes. */
+    @Override
+    protected void backdrop(GuiGraphicsExtractor g) {
+    }
+
+    @Override
+    protected String headerNote() {
+        TitleScreenLooks.Look now = TitleScreenLooks.current();
+        return now == null ? "Saved" : now.label();
+    }
+
+    @Override
+    protected void fit() {
+        maxW = Math.max(250, (int) (this.width * 0.5));
+    }
+
+    @Override
+    protected void build() {
+        List<AbstractWidget> chips = new ArrayList<>();
+        groups.clear();
+        List<TitleScreenLooks.Look> looks = TitleScreenLooks.looks();
         int labelW = 0;
-        for (TitleScreenLooks.Look l : TitleScreenLooks.looks()) {
+        for (TitleScreenLooks.Look l : looks) {
             labelW = Math.max(labelW, this.font.width(l.group()));
         }
-        labelW += 10;
-        int x0 = panelX + PAD + labelW;
-        int x1 = panelX + panelW - PAD;
-        int y = panelY + ScreenChrome.HEADER_H + 12;
+        int x0 = left + labelW + PAD;
         int on = TitleScreenLooks.currentIndex();
         String group = null;
         int x = x0;
-        List<TitleScreenLooks.Look> looks = TitleScreenLooks.looks();
+        int y = top;
         for (int i = 0; i < looks.size(); i++) {
             TitleScreenLooks.Look l = looks.get(i);
             String name = l.name().isEmpty() ? l.group() : l.name();
             int w = this.font.width(name) + 14;
             if (!l.group().equals(group)) {
                 if (group != null) {
-                    y += CHIP_H + GAP + 2;
+                    y += CONTROL_H + PAD;
                 }
                 group = l.group();
                 x = x0;
-                headings.add(new Object[]{panelX + PAD, y + (CHIP_H - 8) / 2, group});
-            } else if (x + w > x1) {
+                groups.add(new Group(group, y - top + (CONTROL_H - 8) / 2));
+            } else if (x + w > right) {
                 x = x0;
-                y += CHIP_H + GAP;
+                y += CONTROL_H + GAP;
             }
-            SettingsButtonWidget chip = SettingsButtonWidget.builder(Component.literal(name), b -> pick(l))
-                    .toggle(i == on).bounds(x, y, w, CHIP_H).build();
-            chip.setTooltip(Tooltip.create(Component.literal(l.label() + "\n" + l.note())));
-            addRenderableWidget(chip);
+            chips.add(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(name), b -> {
+                TitleScreenLooks.apply(l);
+                dirty = true;
+            }).toggle(i == on).bounds(x, y, w, CONTROL_H).build(), l.label() + "\n" + l.note()));
             x += w + GAP;
         }
-        y += CHIP_H + 14;
-        int bw = 80;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), b -> onClose()).primary()
-                .bounds(panelX + panelW - PAD - bw, y, bw, 20).build());
-        SettingsButtonWidget saved = SettingsButtonWidget.builder(Component.literal("Saved Look"), b -> {
+        int total = y + CONTROL_H - top;
+        // As high as the looks need, or as the window allows; then they scroll.
+        panelH = Math.min(CONTENT_Y + total + GAP + CONTROL_H + PAD, this.height - 2 * PAD);
+        bottom = panelY + panelH - PAD;
+        button("Saved Look", "Back to the look this instance's settings give.", right - 80, footer(CONTROL_H), 80, () -> {
             TitleScreenLooks.clear();
             dirty = true;
-        }).bounds(panelX + panelW - PAD - bw * 2 - GAP, y, bw, 20).build();
-        saved.setTooltip(Tooltip.create(Component.literal("Back to the look this instance's settings give.")));
-        saved.active = TitleScreenLooks.current() != null;
-        addRenderableWidget(saved);
-        panelH = y + 20 + PAD - panelY;
+        }).active = TitleScreenLooks.current() != null;
+        column.place(left, top, inner, bottom - top, chips, total);
     }
-
-    private void pick(TitleScreenLooks.Look look) {
-        TitleScreenLooks.apply(look);
-        // The lit chip follows; rebuilt after this click returns, never inside it.
-        dirty = true;
-    }
-
-    private boolean dirty;
 
     @Override
     public void tick() {
@@ -109,23 +116,4 @@ public final class TitleScreenLooksScreen extends Screen implements com.killer56
             rebuildWidgets();
         }
     }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(g, panelX, panelY, panelW, "Main Menu Looks");
-        int i = TitleScreenLooks.currentIndex();
-        String now = i < 0 ? "Saved" : TitleScreenLooks.looks().get(i).label();
-        ScreenChrome.headerRight(g, panelX, panelY, panelW, now, MenuStyle.DIM);
-        for (Object[] h : headings) {
-            ScreenChrome.text(g, (String) h[2], (Integer) h[0], (Integer) h[1], MenuStyle.OR);
-        }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public void onClose() { McCompat.setScreen(this.minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

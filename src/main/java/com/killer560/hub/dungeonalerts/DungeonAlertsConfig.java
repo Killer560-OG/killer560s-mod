@@ -104,10 +104,18 @@ public final class DungeonAlertsConfig {
     public boolean rareDropAlert = false;
     public boolean witherKingStatueBox = false;
     public boolean dimensionalSlashAlert = false;
+    public boolean stackAlert = false;
+    /** Also two teammates in a room you are not in. */
+    public boolean stackOthers = false;
+    /** Seconds two players share a room before it counts: walking through says nothing. */
+    public int stackSeconds = 5;
+    public static final int MIN_STACK_SECONDS = 2;
+    public static final int MAX_STACK_SECONDS = 15;
     // Alert sound switches: each alert's pling, ON by default.
     public boolean rareRoomSound = true;
     public boolean rareDropSound = true;
     public boolean dimensionalSlashSound = true;
+    public boolean stackSound = true;
     public boolean keySpawnSound = true;
     public boolean roomAlertsSound = true;
     /** Terracotta Timer: text size 1..4 (2 as before) and Ticks instead of seconds (OFF as before). */
@@ -118,6 +126,9 @@ public final class DungeonAlertsConfig {
             .add("rareDropAlert", false, c -> c.rareDropAlert, (c, v) -> c.rareDropAlert = v)
             .add("witherKingStatueBox", false, c -> c.witherKingStatueBox, (c, v) -> c.witherKingStatueBox = v)
             .add("dimensionalSlashAlert", false, c -> c.dimensionalSlashAlert, (c, v) -> c.dimensionalSlashAlert = v)
+            .add("stackAlert", false, c -> c.stackAlert, (c, v) -> c.stackAlert = v)
+            .add("stackOthers", false, c -> c.stackOthers, (c, v) -> c.stackOthers = v)
+            .add("stackSound", true, c -> c.stackSound, (c, v) -> c.stackSound = v)
             .add("rareRoomSound", true, c -> c.rareRoomSound, (c, v) -> c.rareRoomSound = v)
             .add("rareDropSound", true, c -> c.rareDropSound, (c, v) -> c.rareDropSound = v)
             .add("dimensionalSlashSound", true, c -> c.dimensionalSlashSound, (c, v) -> c.dimensionalSlashSound = v)
@@ -175,6 +186,7 @@ public final class DungeonAlertsConfig {
                 cfg.breakerChargesHud = bool(o, "breakerChargesHud", cfg.breakerChargesHud);
                 BOOLS.load(cfg, o);
                 cfg.terracottaScale = clamp(flt(o, "terracottaScale", cfg.terracottaScale), 1f, 4f);
+                cfg.stackSeconds = Math.clamp(ConfigJson.getInt(o, "stackSeconds", cfg.stackSeconds), MIN_STACK_SECONDS, MAX_STACK_SECONDS);
                 cfg.roomAlertsDisplaySeconds = clamp(flt(o, "roomAlertsDisplaySeconds", cfg.roomAlertsDisplaySeconds), 0.5f, 3.0f);
                 // The old "Dungeon Alerts as a whole" switch is gone: the alerts are independent. A file saved with it OFF had both standing down, so they load OFF; saved ON (or
                 // without it) they keep their own switches. The key is not written back.
@@ -213,6 +225,7 @@ public final class DungeonAlertsConfig {
         o.addProperty("shadowAssassinColor", shadowAssassinColor);
         o.addProperty("roomAlertsDisplaySeconds", roomAlertsDisplaySeconds);
         o.addProperty("terracottaScale", terracottaScale);
+        o.addProperty("stackSeconds", stackSeconds);
         o.addProperty("lowHealthEnabled", lowHealthEnabled);
         o.addProperty("lowHealthOnlyHealer", lowHealthOnlyHealer);
         o.addProperty("lowHealthSound", lowHealthSound);

@@ -95,6 +95,8 @@ public final class ProfileManager {
             "killer560smod-carnival-history.json",
             "killer560smod-sim-device-practice.json",
             "killer560smod-sim-room-drills.json",
+            "killer560smod-best-splits.json",
+            "killer560smod-room-times.json",
             "killer560smod-room-costs.json",
             "killer560smod-autopilot-costs.json",
             "killer560smod-route-times.json",

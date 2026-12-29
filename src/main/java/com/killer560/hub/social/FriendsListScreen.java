@@ -1,24 +1,20 @@
 package com.killer560.hub.social;
 
-import com.killer560.hub.gui.ScreenTip;
-import com.killer560.hub.gui.CommitEditBox;
-import com.killer560.hub.gui.DragScrollbar;
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.ScreenTip;
+import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.gui.ThemedEditBox;
-import com.killer560.hub.hud.GuiRects;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * The Friends List menu, opened by {@code /fl} when {@link FriendsListConfig#isEnabled()} is on, or always via
@@ -31,161 +27,212 @@ import com.killer560.hub.compat.McCompat;
  * <b>Online status.</b> When the last {@code /fl} could tell Online from Offline that is shown; otherwise it falls back
  * to the tab-list "Nearby now" / "Unknown" guess.
  */
-public class FriendsListScreen extends Screen implements MenuThemedScreen {
-    private static final int ROW_H = 22;
+public class FriendsListScreen extends WindowScreen {
     private static final int HEAD_SIZE = 16;
-    private static final int SCROLLBAR_W = 8;
     private static final int INVITE_W = 40;
-    private static final int INVITE_H = 14;
-    private static final int PV_W = 24;
-    private static final int PV_GAP = 3;
+    private static final int PV_W = 26;
     static final String ALL_AREAS = "All";
     /** The area the list is narrowed to ("All" = everyone), kept for the whole game session. */
     private static String areaFilter = ALL_AREAS;
-    /** The status line's own strip between the list and the panel's bottom edge (or the detail page's button bar). */
-    private static final int STATUS_H = 12;
 
-    private final Screen parent;
     /** The areas the drop-down was built with; a change rebuilds it. */
     private List<String> shownAreas = List.of();
-    private com.killer560.hub.gui.CommitEditBox addBox;
-    private com.killer560.hub.gui.CommitEditBox noteBox;
-    /** The search text (kept across a rebuild); the search box is {@link #addBox}. */
+    private ThemedEditBox addBox;
+    /** The search text; the search box is {@link #addBox}. */
     private String searchQuery = "";
     private List<FriendsListConfig.Friend> visible = List.of();
     private FriendsListConfig.Friend selected;
     private String statusMessage = "";
     private int statusColor = ModChat.DIM;
-
-    private int panelX, panelY, panelW, panelH;
-    private int listX, listY, listW, listH;
-    private int scroll = 0;
-    private final DragScrollbar bar = new DragScrollbar();
     private boolean synced;
 
+    private final RowList list = new RowList(ROW_H) {
+        @Override
+        protected int size() {
+            return visible.size();
+        }
+
+        @Override
+        protected String empty() {
+            FriendsListConfig cfg = FriendsListConfig.getInstance();
+            return !searchQuery.isBlank() && !cfg.friends().isEmpty() ? "No friends match \"" + searchQuery.trim() + "\"."
+                    : !ALL_AREAS.equals(areaFilter) && !cfg.friends().isEmpty() ? "No friends in " + areaFilter + "."
+                    : cfg.isEverSynced() ? "No friends on your real Hypixel list." : "Not synced yet - press Refresh above.";
+        }
+
+        @Override
+        protected boolean isHeading(int i) {
+            return isHeader(visible.get(i));
+        }
+
+        @Override
+        protected void buildRow(int i, int x, int y, int w) {
+            FriendsListConfig.Friend f = visible.get(i);
+            if (!isHeader(f)) {
+                button("/pv", "Opens this player's profile in the Profile Viewer.", x + w - 3 - INVITE_W - GAP - PV_W, y, PV_W,
+                        () -> profileView(f));
+                button("Invite", "Invites this player to your party.", x + w - 3 - INVITE_W, y, INVITE_W, () -> invite(f));
+            }
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            FriendsListConfig.Friend f = visible.get(i);
+            if (isHeader(f)) {
+                if (f == REST_HEADER) {
+                    g.fill(x, y + 1, x + w, y + 2, ThemeAccent.dim(0xFF553311));
+                }
+                ScreenChrome.text(g, f.name, x + 4, y + (ROW_H - 8) / 2 + 1,
+                        f == PARTY_HEADER ? ThemeAccent.light(0xFFFFAA00) : MenuStyle.DIM);
+                return;
+            }
+            if (f.uuid == null) {
+                f.uuid = PlayerHeadRenderer.resolveId(null, f.name); // not persisted - see Friend#uuid
+            }
+            PlayerHeadRenderer.draw(g, f.uuid, f.name, x + 3, y + (ROW_H - HEAD_SIZE) / 2, HEAD_SIZE);
+            int right = x + w - 3 - INVITE_W - GAP - PV_W - 6;
+            String online = onlineStatusText(f);
+            int onlineX = right - font.width(online);
+            ScreenChrome.text(g, online, onlineX, y + (ROW_H - 8) / 2, MenuStyle.TXT);
+            int nameX = x + 3 + HEAD_SIZE + 6;
+            String name = nameOf(f) + (f.note != null && !f.note.isBlank() ? "  §7- " + f.note : "");
+            int nameW = Math.max(10, onlineX - 4 - nameX);
+            ScreenChrome.text(g, MenuStyle.ellipsize(name, nameW), nameX, y + 2, MenuStyle.TXT);
+            ScreenChrome.text(g, MenuStyle.ellipsize(activityText(f), nameW), nameX, y + 12, MenuStyle.TXT);
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            if (McInput.button(event) != 0) {
+                return false;
+            }
+            selected = visible.get(i);
+            rebuildWidgets();
+            return true;
+        }
+    };
+
     public FriendsListScreen(Screen parent) {
-        super(Component.literal("Friends List"));
-        this.parent = parent;
+        super("Friends List", parent, 0, 0);
     }
 
     @Override
-    protected void init() {
-        // typing with no box focused goes into the search box; 26.3 sends characters only with text input on
-        com.killer560.hub.compat.McInput.textInputWhileOpen(this);
-        panelW = Math.min(this.width - 20, Math.max(340, Math.min((int) (this.width * 0.7), 520)));
-        panelH = Math.min(this.height - 20, Math.max(220, Math.min((int) (this.height * 0.82), 420)));
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        listX = panelX + 6;
-        // The list view has a search row under the Add row; the detail page does not.
-        int top = selected == null ? 82 : 60;
-        listY = panelY + top;
-        listW = panelW - 12;
-        listH = Math.max(20, panelH - top - (selected != null ? 44 : 8) - STATUS_H);
+    protected void fit() {
+        maxW = Math.max(340, Math.min((int) (this.width * 0.7), 520));
+        maxH = Math.max(220, Math.min((int) (this.height * 0.82), 420));
+    }
 
-        // Quiet refresh once per open: init also runs on every rebuild (a row click, Back, a new area).
+    @Override
+    protected void build() {
+        // typing with no box focused goes into the search box; 26.3 sends characters only with text input on
+        McInput.textInputWhileOpen(this);
+        // Quiet refresh once per open: build also runs on every rebuild (a row click, Back, a new area).
         if (!synced) {
             synced = true;
             FriendsListSync.requestSync(true);
         }
-
-        int addBtnW = 70;
-        int refreshBtnW = 62;
-        int addBoxW = panelW - 12 - addBtnW - 4 - refreshBtnW - 4;
         // The one search bar: typing filters the friends list, and Add sends /f add with whatever is typed.
-        addBox = new ThemedEditBox(this.font, panelX + 6, panelY + 34, addBoxW, 18, Component.literal("Search"))
-                .hint("Search friends, or type a name and press Add...");
-        addBox.setMaxLength(16);
-        addBox.setValue(searchQuery);
+        int boxW = inner - 70 - 62 - 2 * GAP;
+        addBox = ScreenTip.tip(bareBox("Search", "Search friends, or type a name and press Add...", 16, left, top, boxW),
+                "Filters your friends by name as you type. Add (or Enter) sends a friend request to the name typed.");
         addBox.setResponder(text -> {
             searchQuery = text;
-            scroll = 0;
             refresh();
+            list.reset();
         });
-        addRenderableWidget(ScreenTip.tip(addBox, "Filters your friends by name as you type. Add (or Enter) sends a friend request to the name typed."));
         addBox.onEnter(this::addByName);
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add"), btn -> addByName())
-                .bounds(panelX + 6 + addBoxW + 4, panelY + 34, addBtnW, 18).build(), "Sends a friend request (/f add) to the name typed in the box."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Refresh"), btn -> {
-                    if (FriendsListSync.isSyncing()) {
-                        // The live "Syncing... page X/Y" line already says it; a fixed message would hide it.
-                        statusMessage = "";
-                    } else if (!FriendsListSync.requestSync(false)) {
-                        statusMessage = "Already just synced - give it a moment.";
-                        statusColor = ModChat.DIM;
-                    } else {
-                        statusMessage = "";
-                    }
-                }).bounds(panelX + panelW - 6 - refreshBtnW, panelY + 34, refreshBtnW, 18).build(),
-                "Reads your friends list from the server again, page by page, to update who is online and where."));
-
+        primary("Add", "Sends a friend request (/f add) to the name typed in the box.", left + boxW + GAP, top, 70, this::addByName);
+        button("Refresh", "Reads your friends list from the server again, page by page, to update who is online and where.",
+                right - 62, top, 62, () -> {
+                    // While it syncs the live "Syncing... page X/Y" line already says it; a fixed message would hide it.
+                    statusMessage = FriendsListSync.isSyncing() || FriendsListSync.requestSync(false) ? ""
+                            : "Already just synced - give it a moment.";
+                    statusColor = ModChat.DIM;
+                });
+        int y = top + CONTROL_H + GAP;
         refresh();
-
-        if (selected == null) {
-            shownAreas = areasOf(FriendsListConfig.getInstance().friends());
-            if (!ALL_AREAS.equals(areaFilter) && !shownAreas.contains(areaFilter)) {
-                areaFilter = ALL_AREAS; // nobody is there any more
-                refresh();
-            }
-            List<DropdownWidget.Option<String>> opts = new java.util.ArrayList<>();
-            opts.add(DropdownWidget.Option.of(ALL_AREAS, ALL_AREAS));
-            for (String a : shownAreas) {
-                opts.add(DropdownWidget.Option.of(a, a));
-            }
-            int labelW = this.font.width("Filter by") + 6;
-            addRenderableWidget(ScreenTip.tip(DropdownWidget.of(panelX + 6 + labelW, panelY + 58, Math.min(panelW - 12 - labelW, 200), 18,
-                    opts, areaFilter, a -> {
-                        areaFilter = a;
-                        scroll = 0;
-                        refresh();
-                    }).within(this.width, this.height), "Shows only friends who are in the area you pick, or everyone."));
-        }
-
         if (selected != null) {
-            int barY = panelY + panelH - 40;
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Remove"), btn -> {
-                if (!FriendsListSync.requestRemove(selected.name)) {
-                    // Rate-limited: nothing was sent, so keep the friend selected instead of looking removed.
-                    statusMessage = "Please wait a moment before sending another request.";
-                    statusColor = ModChat.BAD;
-                    return;
-                }
-                selected = null;
-                scroll = 0;
-                rebuildWidgets();
-            }).bounds(panelX + 6, barY, 70, 18).build(), "Removes this player from your friends list (/f remove)."));
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Invite"), btn -> invite(selected))
-                    .bounds(panelX + 6 + 74, barY, 56, 18).build(), "Invites this player to your party."));
-            int noteW = panelW - 12 - 70 - 56 - 8;
-            noteBox = new ThemedEditBox(this.font, panelX + 6 + 74 + 60, barY, noteW, 18, Component.literal("Note"))
-                    .hint("Note...");
-            noteBox.setMaxLength(64);
-            noteBox.setValue(selected.note == null ? "" : selected.note);
-            noteBox.setResponder(text -> {
-                FriendsListConfig.getInstance().setNote(selected.name, text);
-                selected.note = text;
-            });
-            addRenderableWidget(ScreenTip.tip(noteBox, "Your own note about this player, kept on this PC and shown only to you."));
-            noteBox.enterRunsResponder();
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
-                FriendsListConfig.getInstance().save();
-                selected = null;
-                scroll = 0;
-                rebuildWidgets();
-            }).bounds(panelX + panelW - 10 - 56, panelY + 6, 56, 18).build(), "Saves the note and goes back to the full list."));
+            buildDetail(y);
+            return;
         }
+        shownAreas = areasOf(FriendsListConfig.getInstance().friends());
+        if (!ALL_AREAS.equals(areaFilter) && !shownAreas.contains(areaFilter)) {
+            areaFilter = ALL_AREAS; // nobody is there any more
+            refresh();
+        }
+        List<DropdownWidget.Option<String>> areas = new java.util.ArrayList<>();
+        areas.add(DropdownWidget.Option.of(ALL_AREAS, ALL_AREAS));
+        for (String a : shownAreas) {
+            areas.add(DropdownWidget.Option.of(a, a));
+        }
+        label("Filter by", left, y);
+        dropdown(areas, areaFilter, "Shows only friends who are in the area you pick, or everyone.",
+                left, y + LABEL_H, Math.min(inner, 200), a -> {
+                    areaFilter = a;
+                    refresh();
+                    list.reset();
+                });
+        y += LABEL_H + CONTROL_H + GAP;
+        footer(8);
+        list.place(left, y, inner, bottom - y);
     }
 
-    /** {@link FriendsListConfig#applyRealSync} reuses the same {@link FriendsListConfig.Friend} object by name, so
+    /** One friend's page: what is known in a well, the note under its line, and Remove and Invite at the bottom. */
+    private void buildDetail(int y) {
+        int by = footer(CONTROL_H);
+        danger("Remove", "Removes this player from your friends list (/f remove).", right - 56 - GAP - 70, by, 70, () -> {
+            if (!FriendsListSync.requestRemove(selected.name)) {
+                // Rate-limited: nothing was sent, so keep the friend selected instead of looking removed.
+                statusMessage = "Please wait a moment before sending another request.";
+                statusColor = ModChat.BAD;
+                return;
+            }
+            selected = null;
+            rebuildWidgets();
+        });
+        primary("Invite", "Invites this player to your party.", right - 56, by, 56, () -> invite(selected));
+        typed.put("Note", selected.note == null ? "" : selected.note);
+        ThemedEditBox note = ScreenTip.tip(bareBox("Note", "Note...", 64, left + PAD, y + PAD + 66, inner - 2 * PAD),
+                "Your own note about this player, kept on this PC and shown only to you.");
+        note.setResponder(text -> {
+            FriendsListConfig.getInstance().setNote(selected.name, text);
+            selected.note = text;
+        });
+        note.enterRunsResponder();
+    }
+
+    @Override
+    protected void back() {
+        if (selected == null) {
+            onClose();
+            return;
+        }
+        FriendsListConfig.getInstance().save();
+        selected = null;
+        rebuildWidgets();
+    }
+
+    @Override
+    protected String backTip() {
+        return selected == null ? null : "Saves the note and goes back to the full list.";
+    }
+
+    @Override
+    protected String headerNote() {
+        return FriendsListConfig.getInstance().isEnabled() ? "/fl opens this menu" : "/fl passes through to Hypixel";
+    }
+
+    /** Filters again when the list, the search text or the area changed; true when it did.
+     *  {@link FriendsListConfig#applyRealSync} reuses the same {@link FriendsListConfig.Friend} object by name, so
      *  {@link #selected} keeps reflecting live updates; a removed friend just keeps showing what it last knew. */
-    private void refresh() {
+    private boolean refresh() {
         List<FriendsListConfig.Friend> all = FriendsListConfig.getInstance().friends();
-        // Called every frame: the filtered copy is rebuilt only when the list or the search text changed.
-        if (all == filteredFrom && searchQuery.equals(filteredQuery) && areaFilter.equals(filteredArea)) return;
+        if (all == filteredFrom && searchQuery.equals(filteredQuery) && areaFilter.equals(filteredArea)) return false;
         filteredFrom = all;
         filteredQuery = searchQuery;
         filteredArea = areaFilter;
         visible = partyFirst(onlineFirst(inArea(filter(all, searchQuery), areaFilter)), party);
+        return true;
     }
 
     /** Online friends first, then offline, each group by name; runs only when the list or filter changed, so a sync page that
@@ -201,7 +248,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return f.onlineHint != null ? f.onlineHint : f.uuid != null && PlayerLookup.isOnlineNow(f.uuid);
     }
 
-    /** Header rows of the party grouping; never real friends (rowAt and the draw code check for them). */
+    /** Heading rows of the party grouping; never real friends. */
     private static final FriendsListConfig.Friend PARTY_HEADER = new FriendsListConfig.Friend("In Party");
     private static final FriendsListConfig.Friend REST_HEADER = new FriendsListConfig.Friend("Friends");
 
@@ -307,7 +354,11 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         if (selected == null && DropdownWidget.openOne() == null
                 && !areasOf(FriendsListConfig.getInstance().friends()).equals(shownAreas)) {
             rebuildWidgets();
+        } else if (refresh() && selected == null) {
+            list.refill(); // a sync landed
         }
+        say(statusText(), !FriendsListSync.isSyncing() && !statusMessage.isEmpty() && statusColor == ModChat.BAD
+                ? MenuStyle.RED : MenuStyle.DIM);
     }
 
     @Override
@@ -347,139 +398,6 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     }
 
 
-    private int trackX() { return listX + listW - SCROLLBAR_W; }
-
-    /** Right edge of a row's content: the scrollbar's column is always kept clear. */
-    private int rowRight() { return trackX() - 2; }
-
-    private boolean overPv(int rowIndex, double mx, double my) {
-        int rowY = listY + rowIndex * ROW_H - scroll;
-        int bx = rowRight() - 3 - INVITE_W - PV_GAP - PV_W;
-        int by = rowY + (ROW_H - INVITE_H) / 2;
-        return mx >= bx && mx < bx + PV_W && my >= by && my < by + INVITE_H;
-    }
-
-    private boolean overInvite(int rowIndex, double mx, double my) {
-        int rowY = listY + rowIndex * ROW_H - scroll;
-        int bx = rowRight() - 3 - INVITE_W;
-        int by = rowY + (ROW_H - INVITE_H) / 2;
-        return mx >= bx && mx < bx + INVITE_W && my >= by && my < by + INVITE_H;
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (DropdownWidget.clickOpen(event)) return true;
-        if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0 && bar.press(event.x(), event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
-            FriendsListConfig.Friend hit = rowAt(event.x(), event.y());
-            if (hit != null && overInvite(visible.indexOf(hit), event.x(), event.y())) {
-                invite(hit);
-                return true;
-            }
-            if (hit != null && overPv(visible.indexOf(hit), event.x(), event.y())) {
-                profileView(hit);
-                return true;
-            }
-            if (hit != null) {
-                selected = hit;
-                scroll = 0;
-                rebuildWidgets();
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (bar.drag(event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        return super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (bar.release()) return true;
-        return super.mouseReleased(event);
-    }
-
-    private FriendsListConfig.Friend rowAt(double mx, double my) {
-        if (mx < listX || mx >= rowRight() || my < listY || my >= listY + listH) return null;
-        int i = (int) ((my - listY + scroll) / ROW_H);
-        return i >= 0 && i < visible.size() && !isHeader(visible.get(i)) ? visible.get(i) : null;
-    }
-
-    private int maxScroll() { return Math.max(0, visible.size() * ROW_H - listH); }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (DropdownWidget.scrollOpen(mouseX, mouseY, scrollY)) return true;
-        if (selected == null && mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // A re-sync can land between renders; re-read every frame.
-        refresh();
-        scroll = Math.max(0, Math.min(scroll, maxScroll())); // the list can shrink under us on a re-sync
-
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(graphics, panelX, panelY, panelW, "Friends List");
-        String right = FriendsListConfig.getInstance().isEnabled() ? "/fl opens this menu" : "/fl passes through to Hypixel";
-        if (selected == null) { // the detail view puts its Back button in this corner
-            ScreenChrome.headerRight(graphics, panelX, panelY, panelW, right, MenuStyle.DIM);
-        }
-
-        ScreenChrome.well(graphics, listX - 1, listY - 1, listW + 2, listH + 2);
-        graphics.enableScissor(listX, listY, listX + listW, listY + listH);
-        try {
-            if (selected != null) {
-                drawDetail(graphics, selected);
-            } else {
-                drawList(graphics, mouseX, mouseY);
-            }
-        } finally {
-            graphics.disableScissor();
-        }
-        bar.frame(mouseX, mouseY);
-        if (selected == null) bar.draw(graphics, 0, listX + listW, listY, listH, scroll, visible.size() * ROW_H, listH);
-        String status = statusText();
-        if (!status.isEmpty()) {
-            ScreenChrome.text(graphics, this.font.plainSubstrByWidth(status, listW), statusX(), statusY(),
-                    FriendsListSync.isSyncing() || statusMessage.isEmpty() ? MenuStyle.DIM
-                            : statusColor == ModChat.BAD ? MenuStyle.RED : MenuStyle.DIM);
-        }
-        if (selected == null) {
-            ScreenChrome.text(graphics, "Filter by", panelX + 6, panelY + 58 + (18 - this.font.lineHeight) / 2, MenuStyle.TXT);
-        }
-        boolean covered = DropdownWidget.coversMouse(mouseX, mouseY);
-        super.extractRenderState(graphics, covered ? -1 : mouseX, covered ? -1 : mouseY, partialTick);
-        DropdownWidget.extractOpen(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (DropdownWidget.keyOpen(event)) return true;
-        return super.keyPressed(event);
-    }
-
-    /** Left edge of the status line. */
-    private int statusX() { return listX; }
-
-    /** Top of the status line: in its own strip, two pixels under the list's outline. */
-    private int statusY() { return listY + listH + 3; }
-
     /** A running sync's page progress first, then the last button's message, then the list's sync state. */
     private String statusText() {
         if (FriendsListSync.isSyncing()) return "§6" + FriendsListSync.syncProgress();
@@ -503,64 +421,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return seconds < 60 ? seconds + "s" : (seconds / 60) + "m";
     }
 
-    private void drawList(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (visible.isEmpty()) {
-            String msg = !ALL_AREAS.equals(areaFilter) && searchQuery.isBlank() && !FriendsListConfig.getInstance().friends().isEmpty()
-                    ? "No friends in " + areaFilter + "."
-                    : !searchQuery.isBlank() && !FriendsListConfig.getInstance().friends().isEmpty()
-                    ? "No friends match \"" + searchQuery.trim() + "\"."
-                    : FriendsListConfig.getInstance().isEverSynced()
-                    ? "No friends on your real Hypixel list."
-                    : "Not synced yet - press Refresh above.";
-            ScreenChrome.text(graphics, msg, listX + 6, listY + 8, MenuStyle.DIM);
-            return;
-        }
-        FriendsListConfig.Friend hovered = rowAt(mouseX, mouseY);
-        int first = Math.max(0, scroll / ROW_H);
-        for (int i = first; i < visible.size(); i++) {
-            int rowY = listY + i * ROW_H - scroll;
-            if (rowY > listY + listH) break;
-            FriendsListConfig.Friend f = visible.get(i);
-            int right = rowRight();
-            if (isHeader(f)) {
-                int hc = f == PARTY_HEADER ? com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00) : MenuStyle.DIM;
-                if (f == REST_HEADER) graphics.fill(listX, rowY + 1, right, rowY + 2, com.killer560.hub.gui.ThemeAccent.dim(0xFF553311));
-                ScreenChrome.text(graphics, f.name, listX + 4, rowY + (ROW_H - this.font.lineHeight) / 2 + 1, hc);
-                continue;
-            }
-            GuiRects rr = GuiRects.begin(graphics);
-            ScreenChrome.row(rr, listX, rowY, right - listX, ROW_H, f == hovered, false, i % 2 == 0);
-            rr.submit();
-            if (f.uuid == null) {
-                f.uuid = PlayerHeadRenderer.resolveId(null, f.name); // not persisted - see Friend#uuid
-            }
-            PlayerHeadRenderer.draw(graphics, f.uuid, f.name, listX + 3, rowY + (ROW_H - HEAD_SIZE) / 2, HEAD_SIZE);
-
-            // Invite button, drawn by hand because rows scroll under a scissor (widgets would not clip).
-            int bx = right - 3 - INVITE_W;
-            int by = rowY + (ROW_H - INVITE_H) / 2;
-            boolean inviteHot = overInvite(i, mouseX, mouseY) && mouseY >= listY && mouseY < listY + listH;
-            ScreenChrome.button(graphics, bx, by, INVITE_W, INVITE_H, "Invite", inviteHot, false);
-            int pvX = bx - PV_GAP - PV_W;
-            boolean pvHot = overPv(i, mouseX, mouseY) && mouseY >= listY && mouseY < listY + listH;
-            ScreenChrome.button(graphics, pvX, by, PV_W, INVITE_H, "/pv", pvHot, false);
-            bx = pvX;
-
-            int lineY1 = rowY + 2;
-            int lineY2 = rowY + 12;
-            // Vertically centered in the row, level with the Invite button.
-            String status = onlineStatusText(f);
-            int statusW = this.font.width(status);
-            ScreenChrome.text(graphics, status, bx - 6 - statusW, rowY + (ROW_H - this.font.lineHeight) / 2, MenuStyle.TXT);
-            String name = f.name == null || f.name.isBlank() ? "?" : f.name;
-            int nameX = listX + 3 + HEAD_SIZE + 6;
-            String label = name + (f.note != null && !f.note.isBlank() ? "  §7- " + f.note : "");
-            int nameSpace = bx - 6 - statusW - 4 - nameX;
-            ScreenChrome.text(graphics, this.font.plainSubstrByWidth(label, Math.max(10, nameSpace)), nameX, lineY1, MenuStyle.TXT);
-            String activity = activityText(f);
-            ScreenChrome.text(graphics, this.font.plainSubstrByWidth(activity, Math.max(10, bx - 6 - nameX)), nameX, lineY2,
-                    MenuStyle.TXT);
-        }
+    private static String nameOf(FriendsListConfig.Friend f) {
+        return f.name == null || f.name.isBlank() ? "?" : f.name;
     }
 
     /** What the last real {@code /fl} said this friend was doing, aged if it is not fresh. */
@@ -596,15 +458,22 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                 : "§8Unknown - not on your tab list, and the last /fl sync didn't say Online/Offline";
     }
 
-    private void drawDetail(GuiGraphicsExtractor graphics, FriendsListConfig.Friend f) {
-        PlayerHeadRenderer.draw(graphics, f.uuid, f.name, listX + 6, listY + 6, 32);
-        int textX = listX + 6 + 32 + 10;
-        String name = f.name == null || f.name.isBlank() ? "?" : f.name;
-        ScreenChrome.text(graphics, "§l" + name, textX, listY + 6, MenuStyle.TXT);
-        ScreenChrome.text(graphics, detailStatusText(f), textX, listY + 18, MenuStyle.TXT);
-        ScreenChrome.text(graphics, "§7Doing: " + activityText(f), textX, listY + 30, MenuStyle.TXT);
-        ScreenChrome.text(graphics, "§7Known since " + formatDate(f.firstSeenAtMs), listX + 6, listY + 46, MenuStyle.TXT);
-        ScreenChrome.text(graphics, "§7Edit the note below (local only, never sent anywhere):", listX + 6, listY + 60, MenuStyle.TXT);
+    @Override
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (selected == null) {
+            return;
+        }
+        FriendsListConfig.Friend f = selected;
+        int y = top + CONTROL_H + GAP;
+        ScreenChrome.well(g, left, y, inner, bottom - y);
+        int x = left + PAD;
+        y += PAD;
+        PlayerHeadRenderer.draw(g, f.uuid, f.name, x, y, 32);
+        ScreenChrome.text(g, "§l" + nameOf(f), x + 42, y, MenuStyle.TXT);
+        ScreenChrome.text(g, detailStatusText(f), x + 42, y + 12, MenuStyle.TXT);
+        ScreenChrome.text(g, "§7Doing: " + activityText(f), x + 42, y + 24, MenuStyle.TXT);
+        ScreenChrome.text(g, "§7Known since " + formatDate(f.firstSeenAtMs), x, y + 40, MenuStyle.TXT);
+        ScreenChrome.text(g, "§7Edit the note below (local only, never sent anywhere):", x, y + 54, MenuStyle.TXT);
     }
 
     private static String formatDate(long epochMs) {
@@ -621,14 +490,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     public String themeId() { return THEME_ID; }
 
     @Override
-    public int[] themedPanelBounds() { return new int[]{panelX, panelY, panelW, panelH}; }
-
-    @Override
     public void onClose() {
         FriendsListConfig.getInstance().save();
-        McCompat.setScreen(this.minecraft, parent);
+        super.onClose();
     }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.profit;
 
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import com.killer560.hub.mining.nucleus.NucleusRunProfitConfig;
 import com.killer560.hub.mining.nucleus.NucleusRunProfitTracker;
 import com.killer560.hub.mining.profit.MiningItemPricer;
@@ -55,11 +56,9 @@ public class NucleusProfitScreen extends ProfitTrackerScreen {
 
     @Override
     protected List<String> detailLines() {
-        return List.of("A run is Hypixel's own Crystal",
-                "Nucleus loot-bundle message.",
-                "Item values are best-effort; key,",
-                "Apparatus and robot part costs are",
-                "not subtracted. The run count is exact.");
+        return List.of("A run is Hypixel's own Crystal Nucleus loot-bundle message.",
+                "Item values are best-effort; key, Apparatus and robot part costs are not subtracted.",
+                "The run count is exact.");
     }
 
     @Override

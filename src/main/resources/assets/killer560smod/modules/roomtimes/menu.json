@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "RoomTimesTab": "Your best and average time per room."
+ },
+ "tooltips": {
+  "room times": "Times how long you are in each dungeon room until it is cleared and until its secrets are done, and keeps your best and average on each floor. A room a teammate worked in, and a run you joined late, are not kept.",
+  "room times/open room list": "Every room with a kept time on a floor: best and average clear, best and average for all its secrets, and how many clears. Click a column to sort by it.",
+  "room times/show on hud": "Shows the room you are in on screen: your time so far for the clear and for its secrets, each beside your best. Move it in the HUD editor.",
+  "room times/new best in chat": "A chat line only you see when you beat your best clear or secrets time for a room, with the time it was before.",
+  "room times/every room in chat": "A chat line only you see for every room time that is kept, not only for a new best."
+ }
+}

@@ -44,6 +44,8 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     public static final int TEXT_ROW_H = 18;
     /** Height of a line in a table that is only read. */
     public static final int LINE_H = 12;
+    /** What a {@link Page}'s well takes off its lines' width: {@link #PAD} at both sides and room for the scrollbar. */
+    public static final int PAGE_PAD = PAD * 2 + 4;
     /** From the panel's top to the content: the header bar and the gap under it. */
     public static final int CONTENT_Y = 4 + ScreenChrome.HEADER_H + 6;
 
@@ -61,13 +63,26 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     protected int right;
     protected int bottom;
     protected int inner;
+    /** Height of the window's boxes and buttons: {@link #CONTROL_H}, less where a {@link FormWindow} has to shrink. */
+    protected int controlH = CONTROL_H;
+
+    /** The mouse in this frame; -1 under the list of an open drop-down. */
+    protected int mouseX;
+    protected int mouseY;
 
     /** The text at the footer's left; null for nothing. */
     protected String status;
     private int statusColor;
+    /** When {@link #flash}ed text goes away; 0 for text that stays. */
+    private long statusUntil;
     private int statusY;
-    /** Room for {@link #status}: up to the footer's first button. */
+    /** Room for {@link #status}: up to the footer's first button, on two lines where the footer is high enough. */
     private int statusW;
+    private int statusRows;
+    /** {@link #status} as last drawn, its lines, and whether they leave some of it out. */
+    private String statusText;
+    private List<String> statusLines = List.of();
+    private boolean statusCut;
 
     private String heading = "";
     private String note = "";
@@ -101,6 +116,11 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
 
     /** Draws over everything (a hover box). */
     protected void drawOver(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    }
+
+    /** Called with the panel's size known: moves it from the middle of the screen ({@link #panelX}, {@link #panelY}) when
+     *  what the window changes has to show beside it. */
+    protected void place() {
     }
 
     /** The header's title; read again each tick. */
@@ -141,7 +161,8 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         return tipScope() == null ? null : SettingTooltips.describe(tipScope(), label);
     }
 
-    private <T extends AbstractWidget> T addTipped(T widget, String tip) {
+    /** Adds a control that is none of the usual ones, with its hover text (or null). */
+    protected <T extends AbstractWidget> T addTipped(T widget, String tip) {
         return addRenderableWidget(tip == null ? widget : ScreenTip.tip(widget, tip));
     }
 
@@ -162,12 +183,15 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         panelH = Math.min(maxH, this.height - 8);
         panelX = (this.width - panelW) / 2;
         panelY = (this.height - panelH) / 2;
+        place();
         left = panelX + PAD;
         inner = panelW - PAD * 2;
         right = left + inner;
         top = panelY + CONTENT_Y;
         bottom = panelY + panelH - PAD;
         statusY = bottom - 8;
+        statusRows = 1;
+        statusText = null;
         build();
         // After the content, so Tab goes there first.
         addTipped(SettingsButtonWidget.back(panelX, panelY, this::back), backTip());
@@ -181,15 +205,17 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     }
 
     private void readHeader() {
-        int room = panelW - 8 - ScreenChrome.BACK_W - 16;
-        heading = MenuStyle.ellipsize(heading(), room);
-        note = MenuStyle.ellipsize(headerNote(), room - this.font.width(heading) - 8);
+        heading = ScreenChrome.headerTitle(heading(), panelW, cheat());
+        note = ScreenChrome.headerNote(headerNote(), heading, panelW, cheat());
     }
 
     @Override
     public void tick() {
         super.tick();
         readHeader();
+        if (statusUntil != 0 && System.currentTimeMillis() >= statusUntil) {
+            say(null, 0);
+        }
     }
 
     @Override
@@ -206,15 +232,19 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** Builds the controls again; the cursor stays in the text box it was in. */
+    /** Builds the controls again; the cursor and the marked text stay in the text box they were in. */
     @Override
     protected void rebuildWidgets() {
         String in = null;
         int cursor = 0;
-        for (Map.Entry<String, ThemedEditBox> box : boxes.entrySet()) {
-            if (box.getValue().isFocused()) {
-                in = box.getKey();
-                cursor = box.getValue().getCursorPosition();
+        int mark = 0;
+        for (Map.Entry<String, ThemedEditBox> e : boxes.entrySet()) {
+            ThemedEditBox box = e.getValue();
+            if (box.isFocused()) {
+                in = e.getKey();
+                cursor = box.getCursorPosition();
+                String marked = box.getHighlighted();
+                mark = cursor + (box.getValue().startsWith(marked, cursor) ? marked.length() : -marked.length());
             }
         }
         super.rebuildWidgets();
@@ -222,7 +252,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         if (box != null) {
             focus(box);
             box.setCursorPosition(cursor);
-            box.setHighlightPos(cursor);
+            box.setHighlightPos(mark);
         }
     }
 
@@ -232,6 +262,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     protected int footer(int h) {
         int y = bottom - h;
         statusY = y + (h - 8) / 2;
+        statusRows = h < CONTROL_H ? 1 : 2;
         bottom = y - GAP;
         return y;
     }
@@ -240,6 +271,13 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     protected void say(String text, int color) {
         status = text;
         statusColor = color;
+        statusUntil = 0;
+    }
+
+    /** Shows {@code text} at the footer's left for 3 seconds. */
+    protected void flash(String text, boolean bad) {
+        say(text, bad ? ScreenChrome.bad() : ScreenChrome.good());
+        statusUntil = System.currentTimeMillis() + 3000L;
     }
 
     /** Shows what went wrong, or nothing for null. */
@@ -261,11 +299,26 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
 
     /** A {@link #box} without the label on screen (a search box, or one beside its own buttons). */
     protected ThemedEditBox bareBox(String name, String hint, int maxLength, int x, int y, int w) {
-        ThemedEditBox box = new ThemedEditBox(this.font, x, y, w, CONTROL_H, Component.literal(name)).hint(hint);
+        ThemedEditBox box = new ThemedEditBox(this.font, x, y, w, controlH, Component.literal(name)).hint(hint);
         box.setMaxLength(maxLength);
         box.setValue(typed.getOrDefault(name, ""));
         boxes.put(name, box);
         return addTipped(box, tip(name));
+    }
+
+    /** What the box {@code name} holds, also while it is not shown. */
+    protected String textOf(String name) {
+        ThemedEditBox box = boxes.get(name);
+        return box == null ? typed.getOrDefault(name, "") : box.getValue();
+    }
+
+    /** Puts {@code text} in the box {@code name}, also while it is not shown. */
+    protected void fill(String name, String text) {
+        typed.put(name, text);
+        ThemedEditBox box = boxes.get(name);
+        if (box != null) {
+            box.setValue(text);
+        }
     }
 
     /** Puts the cursor in {@code box}. */
@@ -276,7 +329,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
 
     /** Adds {@code b} at the standard height; {@code tip} is its hover text (null: from {@link #tipScope}). */
     protected SettingsButtonWidget add(SettingsButtonWidget.Builder b, String tip, int x, int y, int w) {
-        SettingsButtonWidget widget = b.bounds(x, y, w, CONTROL_H).build();
+        SettingsButtonWidget widget = b.bounds(x, y, w, controlH).build();
         return addTipped(widget, tip == null ? tip(widget.getMessage().getString()) : tip);
     }
 
@@ -318,7 +371,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     /** A drop-down showing {@code current}; {@code pick} runs when another choice is taken. */
     protected <T> DropdownWidget<T> dropdown(List<DropdownWidget.Option<T>> options, T current, String tip,
                                              int x, int y, int w, Consumer<T> pick) {
-        return addTipped(DropdownWidget.of(x, y, w, CONTROL_H, options, current, pick).within(this.width, this.height), tip);
+        return addTipped(DropdownWidget.of(x, y, w, controlH, options, current, pick).within(this.width, this.height), tip);
     }
 
     // ---- lists and pages ----------------------------------------------------------------------------------------------
@@ -326,12 +379,16 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
     /** Something that scrolls in a well, with the wheel or a bar to drag. Kept in a field, so its scroll stays through a
      *  rebuild; {@link #place} puts it in the window. */
     public abstract class Area {
-        final DragScrollbar bar = new DragScrollbar(6);
+        final DragScrollbar bar;
         int x;
         int y;
         int w;
         int h;
         int scroll;
+
+        Area(int barW) {
+            bar = new DragScrollbar(barW);
+        }
 
         /** Puts it in this box; called from {@link WindowScreen#build}. */
         public void place(int x, int y, int w, int h) {
@@ -344,6 +401,11 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
 
         /** Scrolls to {@code to}, as far as there is something to show. */
         public abstract void scrollTo(int to);
+
+        /** How far it is scrolled: units of a page, rows of a list. */
+        public int scrolled() {
+            return scroll;
+        }
 
         /** How far one notch of the wheel scrolls. */
         abstract int notch();
@@ -359,24 +421,50 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
             return false;
         }
 
-        private boolean inside(double mx, double my) {
+        protected boolean inside(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
     }
 
     /** A page of text, or of anything else of any height: scrolls by the pixel and shows nothing outside its well. */
     public abstract class Page extends Area {
+        private final int pad;
         private int total;
+
+        protected Page() {
+            this(PAD);
+        }
+
+        /** A page {@code pad} inside its well: 2 for one of rows, like a {@link RowList}. */
+        protected Page(int pad) {
+            super(DragScrollbar.W);
+            this.pad = pad;
+        }
 
         /** Draws the page with its top at {@code y} (above the well once it is scrolled) and returns its whole height. */
         protected abstract int drawPage(GuiGraphicsExtractor g, int x, int y, int w);
 
+        /** False for what is scrolled out of the well and needs no drawing. */
+        protected boolean inView(int y, int h) {
+            return y + h > this.y && y < this.y + this.h;
+        }
+
         /** Draws the lines that are in view, {@code step} apart, and returns the height of all of them. */
         protected int lines(GuiGraphicsExtractor g, List<String> lines, int x, int y, int w, int step, int color) {
             for (int i = Math.max(0, (this.y - y) / step); i < lines.size() && y + i * step < this.y + this.h; i++) {
-                ScreenChrome.text(g, WindowScreen.this.font.plainSubstrByWidth(lines.get(i), w), x, y + i * step, color);
+                ScreenChrome.text(g, MenuStyle.ellipsize(lines.get(i), w), x, y + i * step, color);
             }
             return lines.size() * step;
+        }
+
+        /** A click {@code y} under the page's top; true when it did something. */
+        protected boolean clickPage(MouseButtonEvent event, int y) {
+            return false;
+        }
+
+        @Override
+        boolean click(MouseButtonEvent event) {
+            return inside(event.x(), event.y()) && clickPage(event, (int) event.y() - y - pad + scroll);
         }
 
         @Override
@@ -394,13 +482,71 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.well(g, x, y, w, h);
             g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
             try {
-                total = drawPage(g, x + PAD, y + PAD - scroll, w - 2 * PAD) + 2 * PAD;
+                int barRoom = total > h ? Math.max(PAGE_PAD - 2 * PAD, 10 - pad) : 0;
+                total = drawPage(g, x + pad, y + pad - scroll, w - 2 * pad - barRoom) + 2 * pad;
             } finally {
                 g.disableScissor();
             }
             scrollTo(scroll);
             bar.frame(mouseX, mouseY);
-            bar.draw(g, 0, x + w - 2, y + 2, h - 4, scroll, total, h);
+            bar.draw(g, 0, x + w - 1, y + 1, h - 2, scroll, total, h);
+        }
+    }
+
+    /**
+     * Controls that may need more height than there is: scrolls by the pixel and hides a control its edge would cut, so
+     * none is ever under the header or the footer.
+     */
+    public class Column extends Area {
+        private final List<AbstractWidget> controls = new ArrayList<>();
+        private int total;
+
+        /** Its bar stands in the window's {@link #PAD}. */
+        public Column() {
+            super(6);
+        }
+
+        /** Adds {@code widgets}, laid out from {@code y} down and {@code total} high, as far scrolled as before. */
+        public void place(int x, int y, int w, int h, List<? extends AbstractWidget> widgets, int total) {
+            place(x, y, w, h);
+            this.total = total;
+            controls.clear();
+            controls.addAll(widgets);
+            controls.forEach(WindowScreen.this::addRenderableWidget);
+            int to = scroll;
+            scroll = 0;
+            scrollTo(to);
+        }
+
+        /** Draws what stands between the controls (their labels) with the column's top at {@code y}. */
+        protected void drawBetween(GuiGraphicsExtractor g, int y) {
+        }
+
+        @Override
+        public void scrollTo(int to) {
+            int next = Math.max(0, Math.min(to, total - h));
+            for (AbstractWidget c : controls) {
+                c.setY(c.getY() + scroll - next);
+                c.visible = c.getY() >= y && c.getY() + c.getHeight() <= y + h;
+            }
+            scroll = next;
+        }
+
+        @Override
+        int notch() {
+            return 20;
+        }
+
+        @Override
+        void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+            g.enableScissor(x, y, x + w, y + h);
+            try {
+                drawBetween(g, y - scroll);
+            } finally {
+                g.disableScissor();
+            }
+            bar.frame(mouseX, mouseY);
+            bar.draw(g, 0, x + w + PAD - 1, y, h, scroll, total, h);
         }
     }
 
@@ -412,8 +558,12 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         private final List<GuiEventListener> controls = new ArrayList<>();
         private int rows;
         private long built;
+        /** {@link #empty} as last drawn, and its lines at this width. */
+        private String emptyText;
+        private List<String> emptyLines = List.of();
 
         protected RowList(int rowH) {
+            super(DragScrollbar.W);
             this.rowH = rowH;
         }
 
@@ -457,6 +607,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         public void place(int x, int y, int w, int h) {
             super.place(x, y, w, h);
             rows = Math.max(1, (h - 4) / rowH);
+            emptyText = null;
             controls.clear();
             refill();
         }
@@ -533,7 +684,14 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             ScreenChrome.well(g, x, y, w, h);
             if (size() == 0) {
-                ScreenChrome.centered(g, empty(), x + w / 2, y + (h - 8) / 2, MenuStyle.DIM);
+                if (!empty().equals(emptyText)) {
+                    emptyText = empty();
+                    emptyLines = MenuStyle.wrap(emptyText, w - 2 * PAD, h / 10);
+                }
+                for (int i = 0; i < emptyLines.size(); i++) {
+                    ScreenChrome.centered(g, emptyLines.get(i), x + w / 2, y + (h + 2) / 2 - emptyLines.size() * 5 + i * 10,
+                            MenuStyle.DIM);
+                }
             }
             beforeRows(scroll, end(), rowW());
             int over = rowAt(mouseX, mouseY);
@@ -544,7 +702,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
                 drawRow(g, i, x + 2, rowY(i), rowW(), i == over);
             }
             bar.frame(mouseX, mouseY);
-            bar.draw(g, 0, x + w - 2, y + 2, h - 4, scroll, size(), rows);
+            bar.draw(g, 0, x + w - 1, y + 1, h - 2, scroll, size(), rows);
         }
     }
 
@@ -562,6 +720,8 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         boolean covered = DropdownWidget.coversMouse(mouseX, mouseY);
         int mx = covered ? -1 : mouseX;
         int my = covered ? -1 : mouseY;
+        this.mouseX = mx;
+        this.mouseY = my;
         backdrop(g);
         ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
         for (int i = 0; i < areas.size(); i++) {
@@ -573,12 +733,24 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.text(g, l.text, l.x, l.y, MenuStyle.DIM);
         }
         if (status != null) {
-            ScreenChrome.text(g, MenuStyle.ellipsize(status, statusW), left, statusY, statusColor);
+            if (!status.equals(statusText)) {
+                statusText = status;
+                statusLines = statusRows == 1 || this.font.width(status) <= statusW
+                        ? List.of(MenuStyle.ellipsize(status, statusW)) : MenuStyle.wrap(status, statusW, 2);
+                statusCut = !String.join(" ", statusLines).equals(status);
+            }
+            int y = statusY - (statusLines.size() - 1) * 5;
+            for (int i = 0; i < statusLines.size(); i++) {
+                ScreenChrome.text(g, statusLines.get(i), left, y + i * 10, statusColor);
+            }
         }
         draw(g, mx, my);
         super.extractRenderState(g, mx, my, partialTick);
         DropdownWidget.extractOpen(g, mouseX, mouseY);
         drawOver(g, mouseX, mouseY);
+        if (status != null && statusCut && mx >= left && mx < left + statusW && Math.abs(my - statusY - 4) < 10) {
+            ScreenTip.draw(g, this.font, status, mouseX, mouseY, this.width, this.height);
+        }
     }
 
     @Override

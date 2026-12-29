@@ -1,9 +1,10 @@
 package com.killer560.hub.windowlayout;
 
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.hud.GuiRects;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -11,45 +12,33 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /** Scaled preview of one monitor with the N layout cells outlined; clicking a cell moves + resizes this
  *  Minecraft window into it (see {@link WindowLayoutFeature}). */
-public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
+public class WindowLayoutScreen extends WindowScreen {
 
-    /** Room above the monitor preview (the frame's header bar) and below it (the button row), and beside it. */
-    private static final int TOP = 36;
-    private static final int BOTTOM = 40;
-    private static final int SIDE = 20;
-    /** The frame around everything, inset from the window edge. */
-    private static final int MARGIN = 6;
+    private static final int BUTTON_W = 96;
 
-    private final Screen parent;
     private List<WindowMonitors.MonitorInfo> monitors = List.of();
     private WindowMonitors.MonitorInfo monitor;
 
     public WindowLayoutScreen(Screen parent) {
-        super(Component.literal("Window Layout"));
-        this.parent = parent;
+        super("Window Layout", parent, Integer.MAX_VALUE, Integer.MAX_VALUE); // the whole game window
     }
 
     @Override
-    protected void init() {
-        monitors = WindowMonitors.list();
-        monitor = WindowMonitors.selected(monitors);
-        rebuild();
+    protected String headerNote() {
+        return "Click a cell to move this window there";
     }
 
-    private void rebuild() {
-        clearWidgets();
+    @Override
+    protected void build() {
+        monitors = WindowMonitors.list();
+        monitor = WindowMonitors.selected(monitors);
         WindowLayoutConfig cfg = WindowLayoutConfig.getInstance();
-        int bw = 96;
-        int gap = 6;
-        int total = bw * 4 + gap * 3;
-        int x = width / 2 - total / 2;
-        int y = height - BOTTOM + 8;
-
-        addRenderableWidget(SettingsButtonWidget.cycling(monitorText(), (btn, dir) -> {
+        int y = footer(CONTROL_H);
+        int x = right - 3 * BUTTON_W - 2 * GAP;
+        add(SettingsButtonWidget.cycling(monitorText(), (btn, dir) -> {
             if (monitors.isEmpty()) return;
             int next = monitor == null ? (dir > 0 ? 0 : monitors.size() - 1)
                     : SettingsButtonWidget.step(monitor.index(), dir, monitors.size());
@@ -57,23 +46,14 @@ public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
             cfg.setMonitor(monitor);
             cfg.save();
             btn.setMessage(monitorText());
-        }).bounds(x, y, bw, 20).build());
-        x += bw + gap;
-
-        addRenderableWidget(SettingsButtonWidget.cycling(countText(), (btn, dir) -> {
+        }), null, x, y, BUTTON_W);
+        add(SettingsButtonWidget.cycling(countText(), (btn, dir) -> {
             int next = SettingsButtonWidget.step(cfg.getWindowsPerMonitor() - 1, dir, WindowLayoutConfig.MAX_WINDOWS) + 1;
             cfg.setWindowsPerMonitor(next);
             cfg.save();
             btn.setMessage(countText());
-        }).bounds(x, y, bw, 20).build());
-        x += bw + gap;
-
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Full Monitor"), btn -> choose(1, 0))
-                .bounds(x, y, bw, 20).build());
-        x += bw + gap;
-
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Cancel"), btn -> onClose())
-                .bounds(x, y, bw, 20).build());
+        }), null, x + BUTTON_W + GAP, y, BUTTON_W);
+        button("Full Monitor", null, x + 2 * (BUTTON_W + GAP), y, BUTTON_W, () -> choose(1, 0));
     }
 
     private Component monitorText() { return Component.literal("Monitor: " + (monitor == null ? "-" : monitor.index() + 1)); }
@@ -92,12 +72,11 @@ public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
     /** @return {x, y, w, h, scale} of the monitor preview in GUI coordinates (scale = GUI units per pixel). */
     private double[] preview() {
         if (monitor == null) return null;
-        double availW = width - SIDE * 2;
-        double availH = height - TOP - BOTTOM;
-        double scale = Math.min(availW / monitor.width(), availH / monitor.height());
+        double availH = bottom - top;
+        double scale = Math.min((double) inner / monitor.width(), availH / monitor.height());
         double w = monitor.width() * scale;
         double h = monitor.height() * scale;
-        return new double[]{(width - w) / 2.0, TOP + (availH - h) / 2.0, w, h, scale};
+        return new double[]{left + (inner - w) / 2.0, top + (availH - h) / 2.0, w, h, scale};
     }
 
     /** Maps a real-pixel rect to preview GUI coordinates {x0, y0, x1, y1}. */
@@ -137,16 +116,7 @@ public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
     public String themeId() { return THEME_ID; }
 
     @Override
-    public int[] themedPanelBounds() { return new int[]{MARGIN, MARGIN, width - 2 * MARGIN, height - 2 * MARGIN}; }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, width, height);
-        ScreenChrome.frame(graphics, MARGIN, MARGIN, width - 2 * MARGIN, height - 2 * MARGIN);
-        ScreenChrome.header(graphics, MARGIN, MARGIN, width - 2 * MARGIN, "Window Layout");
-        ScreenChrome.headerRight(graphics, MARGIN, MARGIN, width - 2 * MARGIN, "Click a cell to move this window there",
-                MenuStyle.DIM);
-
+    protected void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         double[] p = preview();
         if (p != null) {
             WindowLayoutConfig cfg = WindowLayoutConfig.getInstance();
@@ -187,7 +157,6 @@ public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
                         Math.min(c[2] - c[0], c[3] - c[1]), i == hovered ? MenuStyle.OR_HOVER : MenuStyle.TXT);
             }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     private void drawNumber(GuiGraphicsExtractor graphics, String text, int cx, int cy, int cellSize, int color) {
@@ -203,16 +172,10 @@ public class WindowLayoutScreen extends Screen implements MenuThemedScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         double[] p = preview();
-        if (p == null || com.killer560.hub.compat.McInput.button(event) != 0) return false;
+        if (p == null || McInput.button(event) != 0) return false;
         int hit = hoveredCell(guiCells(p), event.x(), event.y());
         if (hit < 0) return false;
         choose(WindowLayoutConfig.getInstance().getWindowsPerMonitor(), hit);
         return true;
     }
-
-    @Override
-    public void onClose() { McCompat.setScreen(minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

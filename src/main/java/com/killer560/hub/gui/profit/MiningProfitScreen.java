@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.profit;
 
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import com.killer560.hub.mining.profit.MiningItemPricer;
 import com.killer560.hub.mining.profit.MiningProfitConfig;
 import com.killer560.hub.mining.profit.MiningProfitTracker;
@@ -48,9 +49,7 @@ public class MiningProfitScreen extends ProfitTrackerScreen {
 
     @Override
     protected List<String> detailLines() {
-        return List.of("Items gained in your inventory,",
-                "armor and off-hand are valued at",
-                "live Bazaar / Auction House prices.",
+        return List.of("Items gained in your inventory, armor and off-hand are valued at live Bazaar / Auction House prices.",
                 "Time only counts while active.");
     }
 

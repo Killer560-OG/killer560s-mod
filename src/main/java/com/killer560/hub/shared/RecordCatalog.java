@@ -313,9 +313,8 @@ public final class RecordCatalog {
         }
     });
 
-    /** The player's best uploaded time per website board: {@code {"f7": {"ms": N, "at": N}, ...}}; the faster always wins. */
-    public static final Kind BOARD_BESTS = new Kind("killer560smod-board-bests.json", null, "board-bests.json",
-            Scope.ACCOUNT, new JsonMerge.Policy() {
+    /** One entry per key with its time in {@code ms}: the faster entry wins whole. */
+    private static final JsonMerge.Policy FASTEST = new JsonMerge.Policy() {
         @Override
         public JsonObject custom(JsonObject disk, JsonObject base, JsonObject mine) {
             if (mine == null) return null;
@@ -326,6 +325,23 @@ public final class RecordCatalog {
                 }
             }
             return out;
+        }
+    };
+
+    /** The player's best uploaded time per website board: {@code {"f7": {"ms": N, "at": N}, ...}}. */
+    public static final Kind BOARD_BESTS = new Kind("killer560smod-board-bests.json", null, "board-bests.json",
+            Scope.ACCOUNT, FASTEST);
+
+    /** Split Timers' Best Run Pace: the fastest S or S+ run per floor, {@code {"F7": {"ms": N, "at": N, "splits": {"Maxor": N}}}}. */
+    public static final Kind BEST_SPLITS = new Kind("killer560smod-best-splits.json", null, "best-splits.json",
+            Scope.ACCOUNT, FASTEST);
+
+    /** Room Times: per floor and room the best clear and the best full set of secrets in ms (smaller wins), each one's summed time and count (counters). */
+    public static final Kind ROOM_TIMES = new Kind("killer560smod-room-times.json", null, "room-times.json",
+            Scope.ACCOUNT, new JsonMerge.Policy() {
+        @Override
+        public JsonMerge.NumberMode number(String path) {
+            return path.endsWith("Best") ? JsonMerge.NumberMode.MIN : JsonMerge.NumberMode.COUNTER;
         }
     });
 
@@ -434,7 +450,7 @@ public final class RecordCatalog {
     });
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
-            NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
+            NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS, BEST_SPLITS, ROOM_TIMES,
             SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, ROUTE_RUNS, COVERED_SECRETS, MISSED_SECRETS,
             SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG, AH_UNSOLD, DUNGEON_FLOORS);
 

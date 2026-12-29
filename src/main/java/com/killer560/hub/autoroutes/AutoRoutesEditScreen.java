@@ -1,19 +1,16 @@
 package com.killer560.hub.autoroutes;
 
+import com.killer560.hub.autotrap.AutoTrap;
+import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.CommitEditBox;
-import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.FormWindow;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.ThemedEditBox;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
@@ -21,39 +18,17 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
- * {@code /ar edit <n>}: one Auto Routes node, every field, editable (AP3's {@code Ap3EditScreen} for routes). Coordinates show in WORLD
- * terms and are turned back to room-relative on Save; an untouched box keeps the stored value bit for bit. Every change goes through
- * {@link AutoRoutesFeature#applyNodeEdit}, so {@code /ar undo} reverts a whole Save.
+ * {@code /ar edit <n>}: one Auto Routes node, every field, editable. Coordinates show in WORLD terms and are turned back to
+ * room-relative when they are saved; an untouched box keeps the stored value bit for bit. Every change goes through
+ * {@link AutoRoutesFeature#applyNodeEdit}, so {@code /ar undo} reverts a whole save.
  */
-public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
+public class AutoRoutesEditScreen extends FormWindow {
 
     /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
     public static final String THEME_ID = "autoroutes";
-
-    @Override
-    public String themeId() {
-        return THEME_ID;
-    }
-
-    /** {x, y, w, h} of the themed panel as last drawn (the testkit samples it). */
-    private int[] themedBounds = new int[4];
-
-    @Override
-    public int[] themedPanelBounds() {
-        return themedBounds.clone();
-    }
-
-    private static final int PANEL_W = 300;
-    private static final int PAD = 10;
-    private static final int ROW = 16;
-    private static final int GAP = 4;
-    private static final int HEADING_H = 11;
-    /** Tooltip scope - {@code SettingTooltipsData} keys these buttons "ar edit/<label>". */
-    private static final String TOOLTIP_SCOPE = "ar edit";
 
     /** The {@code /ar add} types (the Type button cycles through them). */
     private static final RouteNode.Type[] TYPES = {RouteNode.Type.BOOM, RouteNode.Type.DUNGEON_BREAKER,
@@ -64,18 +39,6 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
 
     private final Route route;
     private final RouteNode node;
-
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private String status = "";
-
-    private final List<Field> fields = new ArrayList<>();
-    /** Section headings drawn by {@link #extractRenderState}: text and y. */
-    private final List<Heading> headings = new ArrayList<>();
-    /** Box text carried across a rebuild (the type changing shows or hides rows; the dropdown opening adds one). */
-    private final Map<String, String> pending = new HashMap<>();
     /** The text each box started with, so an untouched box keeps the stored value exactly. */
     private final Map<String, String> original = new HashMap<>();
 
@@ -89,22 +52,44 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     private int jumps = 1;
     private boolean clearBlocks;
     private boolean confirmDelete;
-    /** The type changed here and is not applied yet: a type cycle drops fields the new type does not read, so it waits for a commit or closing. */
+    /** The type changed here and is not applied yet: cycling drops the fields a new type does not read, so it waits for the
+     *  next edit or for closing. */
     private boolean typeDirty;
 
-    private AbstractWidget tooltipWidget;
-    private long tooltipSinceMs;
-
-    private record Field(String label, EditBox box, int labelX) {
-    }
-
-    private record Heading(String text, int y) {
-    }
-
     public AutoRoutesEditScreen(Route route, RouteNode node) {
-        super(Component.literal("Auto Routes node"));
+        super("Auto Routes node", null);
         this.route = route;
         this.node = node;
+    }
+
+    @Override
+    public String themeId() {
+        return THEME_ID;
+    }
+
+    @Override
+    protected String tipScope() {
+        return "ar edit";
+    }
+
+    @Override
+    protected boolean cheat() {
+        return true;
+    }
+
+    @Override
+    protected String heading() {
+        return alive() ? title.getString() + " #" + number() : title.getString();
+    }
+
+    @Override
+    protected String headerNote() {
+        return alive() ? route.roomName() : "";
+    }
+
+    @Override
+    protected String gone() {
+        return alive() ? null : "that node is gone";
     }
 
     private void snapshot(RouteCoords.Frame frame) {
@@ -133,208 +118,103 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                 || t == RouteNode.Type.CRYPT || t == RouteNode.Type.BAT;
     }
 
+    private void load() {
+        loaded = true;
+        type = node.type;
+        start = node.start;
+        jumps = Math.max(RouteNode.MIN_JUMPS, Math.min(RouteNode.MAX_JUMPS, node.jumpCount));
+        if (!node.awaitEnabled) {
+            awaitChoice = 0;
+        } else if (node.awaitCondition == RouteNode.AwaitCondition.SECRET && node.awaitAmount >= 1
+                && node.awaitAmount <= AWAIT_MAX) {
+            awaitChoice = node.awaitAmount;
+        } else {
+            awaitChoice = -1;
+        }
+        snapshot(AutoRoutesFeature.editableFrame());
+        original.forEach(this::fill);
+    }
+
     @Override
-    protected void init() {
-        for (Field f : fields) {
-            pending.put(f.label(), f.box().getValue());
-        }
-        fields.clear();
-        RouteCoords.Frame frame = AutoRoutesFeature.editableFrame();
-        if (!alive() || frame == null) {
-            panelW = Math.min(PANEL_W, this.width - 8);
-            panelH = 70;
-            panelX = (this.width - panelW) / 2;
-            panelY = (this.height - panelH) / 2;
-            this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Close"), b -> onClose())
-                    .bounds(panelX + PAD, panelY + 40, panelW - PAD * 2, 20).build());
-            return;
-        }
+    protected void list() {
         if (!loaded) {
-            loaded = true;
-            type = node.type;
-            start = node.start;
-            jumps = Math.max(RouteNode.MIN_JUMPS, Math.min(RouteNode.MAX_JUMPS, node.jumpCount));
-            if (!node.awaitEnabled) {
-                awaitChoice = 0;
-            } else if (node.awaitCondition == RouteNode.AwaitCondition.SECRET && node.awaitAmount >= 1
-                    && node.awaitAmount <= AWAIT_MAX) {
-                awaitChoice = node.awaitAmount;
-            } else {
-                awaitChoice = -1;
-            }
-            snapshot(frame);
-            pending.putAll(original);
+            load();
         }
-        headings.clear();
-        boolean aim = aims(type);
-        boolean use = type == RouteNode.Type.USE_ITEM;
-        boolean breaker = type == RouteNode.Type.DUNGEON_BREAKER;
-        boolean path = type == RouteNode.Type.PATH && node.type == RouteNode.Type.PATH;
-        boolean jump = type == RouteNode.Type.JUMP;
-        // A trap room's boxed node (RouteNode#trapBox, /ar add <type> w3 l3) edits its box here too.
-        boolean align = type == RouteNode.Type.ALIGN || node.trapBox;
-        int line = ROW + GAP;
-        int sections = 2 + (aim ? 1 : 0) + (use ? 1 : 0) + (breaker ? 1 : 0) + (path ? 1 : 0) + (jump ? 1 : 0)
-                + (align ? 1 : 0);
-        int rows = 2 /* xyz, nudges */ + (aim ? 2 : 0) + (use ? 1 : 0) + 2 /* type+start, await */
-                + (awaitOpen ? 1 : 0) + (breaker ? 1 : 0) + (path ? 1 : 0) + (jump ? 1 : 0) + (align ? 1 : 0);
-        panelW = Math.min(PANEL_W, this.width - 8);
-        panelH = 32 + 22 + GAP * 2 + sections * HEADING_H + rows * line + GAP + 20 + 14 + PAD;
-        panelX = (this.width - panelW) / 2;
-        panelY = Math.max(4, (this.height - panelH) / 2);
-        int x = panelX + PAD;
-        int w = panelW - PAD * 2;
-        int y = panelY + 32;
+        // Saves, then etherwarps there with the Interactive Map's pathfinder.
+        row((x, y, w) -> primary("Go To", null, x, y, w, this::goTo));
 
-        // The primary action, first and full width: saves, then etherwarps there with the Interactive Map's pathfinder.
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§6§lGo To"), b -> goTo())
-                .bounds(x, y, w, 22).primary().build());
-        y += 22 + GAP * 2;
-
-        y = heading("Position", y);
-        int third = (w - GAP * 2) / 3;
-        addField(x, y, third, "X", 12);
-        addField(x + third + GAP, y, third, "Y", 12);
-        addField(x + (third + GAP) * 2, y, w - (third + GAP) * 2, "Z", 12);
-        y += line;
+        section("Position");
+        row(field("X", 12), field("Y", 12), field("Z", 12));
         // Whole-block nudges on the WORLD axes, each landing on a block center like a placed node.
-        String[] nudgeLabels = {"X -1", "X +1", "Z -1", "Z +1", "Y -1", "Y +1"};
-        int nw = (w - GAP * 5) / 6;
-        for (int i = 0; i < nudgeLabels.length; i++) {
-            final String axis = nudgeLabels[i].substring(0, 1);
-            final double step = Double.parseDouble(nudgeLabels[i].substring(2));
-            int bx = x + i * (nw + GAP);
-            button(nudgeLabels[i], b -> nudge(axis, step), bx, y, i == 5 ? x + w - bx : nw, ROW);
+        List<Cell> cells = new ArrayList<>();
+        for (String label : new String[]{"X -1", "X +1", "Z -1", "Z +1", "Y -1", "Y +1"}) {
+            cells.add(button(label, () -> nudge(label.substring(0, 1), Double.parseDouble(label.substring(2)))));
         }
-        y += line;
-
-        if (aim) {
-            y = heading("Aim", y);
-            int half = (w - GAP) / 2;
-            addField(x, y, half, "Yaw", 26);
-            addField(x + half + GAP, y, w - half - GAP, "Pitch", 30);
-            y += line;
-            button("Look from me", b -> fillFromPlayer(true, false), x, y, w, ROW);
-            y += line;
+        grid(6, cells);
+        if (aims(type)) {
+            section("Aim");
+            row(field("Yaw", 26), field("Pitch", 30), button("Look from me", () -> fillFromPlayer(true, false)));
         }
-        if (use) {
-            y = heading("Item", y);
-            int boxW = w - 90 - GAP;
-            addField(x, y, boxW, "Item", 0);
-            button("Item from hand", b -> fillFromPlayer(false, true), x + boxW + GAP, y, w - boxW - GAP, ROW);
-            y += line;
+        if (type == RouteNode.Type.USE_ITEM) {
+            section("Item");
+            row((x, y, w) -> {
+                // An empty Item is a node of its own: the use clicks the block it looks at with an empty hand.
+                ThemedEditBox box = bareBox("Item", "(empty hand - clicks the block)", RouteStore.MAX_ITEM_ID, x, y, w - 94);
+                box.applies(this::save);
+                button("Item from hand", () -> fillFromPlayer(false, true)).put(x + w - 90, y, 90);
+            });
         }
 
-        y = heading("Node", y);
-        int half = (w - GAP) / 2;
-        this.addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(typeLabel()), (b, dir) -> {
+        section("Node");
+        row((x, y, w) -> add(SettingsButtonWidget.cycling(Component.literal("Type: §6" + type.label()), (b, dir) -> {
             type = cycleType(type, dir);
             typeDirty = true;
+            say(type == node.type ? null : "The type changes when you finish.", MenuStyle.DIM);
             rebuildWidgets();
-        }).bounds(x, y, half, ROW).build());
-        button(onOff("Start Node", start), b -> {
-            start = !start;
-            b.setMessage(onOff("Start Node", start));
-            save();
-        }, x + half + GAP, y, w - half - GAP, ROW);
-        y += line;
-        button(awaitLabel(), b -> {
+        }), null, x, y, w), onOff("Start Node", start, () -> start = !start));
+        row(button(awaitLabel(), () -> {
             awaitOpen = !awaitOpen;
             rebuildWidgets();
-        }, x, y, w, ROW);
-        y += line;
+        }));
         if (awaitOpen) {
-            int ow = (w - GAP * AWAIT_MAX) / (AWAIT_MAX + 1);
+            cells.clear();
             for (int i = 0; i <= AWAIT_MAX; i++) {
-                final int choice = i;
-                int bx = x + i * (ow + GAP);
-                String label = (choice == awaitChoice ? "§6" : "§7") + (choice == 0 ? "None" : String.valueOf(choice));
-                button(label, b -> {
-                    awaitChoice = choice;
+                int count = i;
+                cells.add(choice(i == 0 ? "None" : String.valueOf(i), i == awaitChoice, () -> {
+                    awaitChoice = count;
                     awaitOpen = false;
                     save();
                     rebuildWidgets();
-                }, bx, y, i == AWAIT_MAX ? x + w - bx : ow, ROW);
+                }));
             }
-            y += line;
+            grid(cells.size(), cells);
         }
 
-        if (breaker) {
-            y = heading("Breaker", y);
-            button("Pick Blocks", b -> pickBlocks(), x, y, half, ROW);
-            button(onOff("Clear Blocks", clearBlocks), b -> {
-                clearBlocks = !clearBlocks;
-                b.setMessage(onOff("Clear Blocks", clearBlocks));
-                save();
-            }, x + half + GAP, y, w - half - GAP, ROW);
-            y += line;
+        if (type == RouteNode.Type.DUNGEON_BREAKER) {
+            section("Breaker - " + node.breakerBlocks.size() + " block(s)");
+            row(button("Pick Blocks", this::pickBlocks), onOff("Clear Blocks", clearBlocks, () -> clearBlocks = !clearBlocks));
         }
-
-        if (jump) {
-            // The count /ar add jump <n> takes. Left click adds one, right click takes one.
-            y = heading("Jump", y);
-            this.addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(jumpsLabel()), (b, dir) -> {
-                jumps = SettingsButtonWidget.step(jumps - RouteNode.MIN_JUMPS, dir,
-                        RouteNode.MAX_JUMPS - RouteNode.MIN_JUMPS + 1) + RouteNode.MIN_JUMPS;
-                b.setMessage(Component.literal(jumpsLabel()));
-                save();
-            }).bounds(x, y, w, ROW).build());
-            y += line;
+        if (type == RouteNode.Type.JUMP) {
+            section("Jump"); // the count /ar add jump <n> takes
+            row(cycle("Jumps: §6" + jumps, dir -> jumps = SettingsButtonWidget.step(jumps - RouteNode.MIN_JUMPS, dir,
+                    RouteNode.MAX_JUMPS - RouteNode.MIN_JUMPS + 1) + RouteNode.MIN_JUMPS));
         }
-
-        if (align) {
-            // The W x L box of /ar add align w2 l2, in blocks.
-            y = heading("Align Box (blocks)", y);
-            addField(x, y, half, "Width", 40);
-            addField(x + half + GAP, y, w - half - GAP, "Length", 44);
-            y += line;
+        // The W x L box of /ar add align w2 l2, in blocks; a trap room's boxed node (RouteNode#trapBox) has one too.
+        if (type == RouteNode.Type.ALIGN || node.trapBox) {
+            section("Align Box (blocks)");
+            row(field("Width", 40), field("Length", 44));
         }
-
-        if (path) {
-            y = heading(pathHeading(), y);
-            button("Re-plan Path", b -> replan(), x, y, w, ROW);
-            y += line;
+        if (type == RouteNode.Type.PATH && node.type == RouteNode.Type.PATH) {
+            String[] path = pathState().split(" - ", 2);
+            section(path[0]);
+            text(path[1]);
+            row(button("Re-plan Path", this::replan));
         }
-
-        y += GAP;
-        button(confirmDelete ? "§cConfirm Delete" : "§cDelete", b -> delete(), x, y, half, 20);
-        button("Done", b -> onClose(), x + half + GAP, y, w - half - GAP, 20);
     }
 
-    /** A small section heading at {@code y}; returns the y below it. */
-    private int heading(String text, int y) {
-        headings.add(new Heading(text, y));
-        return y + HEADING_H;
-    }
-
-    private void button(String label, SettingsButtonWidget.OnPress onPress, int x, int y, int w, int h) {
-        button(Component.literal(label), onPress, x, y, w, h);
-    }
-
-    private void button(Component label, SettingsButtonWidget.OnPress onPress, int x, int y, int w, int h) {
-        this.addRenderableWidget(SettingsButtonWidget.builder(label, onPress).bounds(x, y, w, h).build());
-    }
-
-    /** A text box {@code w} wide at {@code x}, its label drawn in the first {@code labelW} pixels (0: no label). */
-    private void addField(int x, int y, int w, String label, int labelW) {
-        ThemedEditBox box = new ThemedEditBox(this.font, x + labelW, y, w - labelW, ROW, Component.literal(label));
-        box.applies(this::save);
-        box.setMaxLength(label.equals("Item") ? RouteStore.MAX_ITEM_ID : 32);
-        box.setValue(pending.getOrDefault(label, ""));
-        if (label.equals("Item")) {
-            // An empty Item is a node of its own: the use clicks the block it looks at with an empty hand.
-            ((ThemedEditBox) box).hint("(empty hand - clicks the block)");
-        }
-        this.addRenderableWidget(box);
-        fields.add(new Field(label, box, labelW > 0 ? x : -1));
-    }
-
-    private String jumpsLabel() {
-        return "Jumps: §6" + jumps;
-    }
-
-    private String typeLabel() {
-        return "Type: §6" + type.label();
+    @Override
+    protected void foot(int y) {
+        danger(confirmDelete ? "Confirm Delete" : "Delete", null, right - 86, y, 86, this::delete);
     }
 
     private String awaitLabel() {
@@ -347,7 +227,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         // A crypt node's await counts crypt / prince kills, never secrets (and every other node's the reverse).
         return (type == RouteNode.Type.CRYPT ? "Await Crypts: " : type == RouteNode.Type.BAT ? "Await Bats: "
-                : "Await Secrets: ") + v + (awaitOpen ? " §7▲" : " §7▼");
+                : "Await Secrets: ") + v + arrow(awaitOpen);
     }
 
     private static RouteNode.Type cycleType(RouteNode.Type current, int dir) {
@@ -359,39 +239,32 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         return TYPES[0]; // a legacy type (start / await / ...) steps onto the first real one
     }
 
-    private static Component onOff(String label, boolean on) {
-        return Component.literal(label + ": " + (on ? "§aon" : "§7off"));
-    }
-
     /** Moves the position boxes by {@code step} along a world axis, x/z landing on a block center. */
     private void nudge(String axis, double step) {
-        Double v = num(axis);
+        Double v = number(axis);
         if (v == null) {
-            status = "§c" + axis + " is not a number.";
+            complain(axis + " is not a number.");
             return;
         }
         double out = axis.equals("Y") ? RouteNode.snapY(v + step) : RouteNode.snapBlockCentre(v + step);
-        set(axis, fmt(out));
+        fill(axis, fmt(out));
         save();
     }
 
-    /** Fills boxes from where he looks / what he holds, without applying anything yet. */
+    /** Fills boxes from where he looks or what he holds. */
     private void fillFromPlayer(boolean look, boolean item) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
         if (look) {
-            set("Yaw", fmt(player.getYRot()));
-            set("Pitch", fmt(player.getXRot()));
+            fill("Yaw", fmt(player.getYRot()));
+            fill("Pitch", fmt(player.getXRot()));
         }
         if (item) {
             String id = ItemIdentity.of(player.getMainHandItem());
             // Nothing in hand clears it: an empty-hand use node clicks the block it looks at.
-            set("Item", id == null ? "" : id);
-            if (id == null) {
-                status = "§7Item: (empty hand - clicks the block)";
-            }
+            fill("Item", id == null ? "" : id);
         }
         save();
     }
@@ -400,11 +273,11 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
      * Reads every box into a copy of the node, refusing the whole save when anything is wrong, then hands the copy
      * to {@link AutoRoutesFeature#applyNodeEdit}. @return true when saved (or nothing needed saving)
      */
-    private boolean save() {
+    @Override
+    protected boolean save() {
         RouteCoords.Frame frame = AutoRoutesFeature.editableFrame();
         if (!alive() || frame == null) {
-            status = "§cThat node is gone - the route changed or you left the room.";
-            return false;
+            return refuse("That node is gone - the route changed or you left the room.");
         }
         RouteNode edited = node.copy();
         edited.type = type;
@@ -412,13 +285,12 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             edited.jumpCount = jumps;
         }
         if ((type == RouteNode.Type.ALIGN || edited.trapBox) && (!same("Width") || !same("Length"))) {
-            Double nw = num("Width");
-            Double nl = num("Length");
+            Double nw = number("Width");
+            Double nl = number("Length");
             if (nw == null || nl == null || nw < RouteNode.MIN_ALIGN_SIZE || nw > RouteNode.MAX_ALIGN_SIZE
                     || nl < RouteNode.MIN_ALIGN_SIZE || nl > RouteNode.MAX_ALIGN_SIZE) {
-                status = "§cWidth and length are " + RouteNode.fmtSize(RouteNode.MIN_ALIGN_SIZE) + " to "
-                        + RouteNode.fmtSize(RouteNode.MAX_ALIGN_SIZE) + " blocks - nothing was changed.";
-                return false;
+                return refuse("Width and length are " + RouteNode.fmtSize(RouteNode.MIN_ALIGN_SIZE) + " to "
+                        + RouteNode.fmtSize(RouteNode.MAX_ALIGN_SIZE) + " blocks - nothing was changed.");
             }
             edited.alignWidth = nw;
             edited.alignLength = nl;
@@ -427,19 +299,17 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         Vec3 rel = node.relativePos();
         boolean moved = false;
         if (!same("X") || !same("Y") || !same("Z")) {
-            Double nx = num("X");
-            Double ny = num("Y");
-            Double nz = num("Z");
+            Double nx = number("X");
+            Double ny = number("Y");
+            Double nz = number("Z");
             if (nx == null || ny == null || nz == null) {
-                status = "§cA coordinate is not a number - nothing was changed.";
-                return false;
+                return refuse("A coordinate is not a number - nothing was changed.");
             }
             Vec3 r = RouteCoords.toRelative(frame, RouteNode.snapBlockCentre(nx), RouteNode.snapY(ny),
                     RouteNode.snapBlockCentre(nz));
             if (Math.abs(r.x) > RouteStore.MAX_ABS_COORD || Math.abs(r.y) > RouteStore.MAX_ABS_COORD
                     || Math.abs(r.z) > RouteStore.MAX_ABS_COORD) {
-                status = "§cThat position is outside the room's range - nothing was changed.";
-                return false;
+                return refuse("That position is outside the room's range - nothing was changed.");
             }
             moved = r.x != rel.x || r.y != rel.y || r.z != rel.z;
             edited.x = r.x;
@@ -448,11 +318,10 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         boolean turned = false;
         if (aims(type) && (!same("Yaw") || !same("Pitch"))) {
-            Double nyaw = num("Yaw");
-            Double npitch = num("Pitch");
+            Double nyaw = number("Yaw");
+            Double npitch = number("Pitch");
             if (nyaw == null || npitch == null) {
-                status = "§cYaw or pitch is not a number - nothing was changed.";
-                return false;
+                return refuse("Yaw or pitch is not a number - nothing was changed.");
             }
             if (!same("Yaw")) {
                 // Stored yaw is DATA (wrapped for the file, as RouteRecorder stores it); never written to the player.
@@ -465,7 +334,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         if (type == RouteNode.Type.USE_ITEM) {
             // Blank = an empty-hand node (clicks the block it looks at).
-            edited.item = RouteStore.cleanString(get("Item"), RouteStore.MAX_ITEM_ID);
+            edited.item = RouteStore.cleanString(textOf("Item"), RouteStore.MAX_ITEM_ID);
         }
         edited.start = start;
         if (awaitChoice == 0) {
@@ -491,9 +360,14 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         if (ok) {
             typeDirty = false;
             snapshot(frame);
-            status = "§7Saved";
+            say("Saved", MenuStyle.DIM);
         }
         return ok;
+    }
+
+    private boolean refuse(String why) {
+        complain(why);
+        return false;
     }
 
     /**
@@ -509,7 +383,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         Vec3 feet = RouteCoords.toReal(frame, n.relativePos());
         Vec3 eye = new Vec3(feet.x, feet.y + TeleportUtils.eyeHeight(true), feet.z);
-        double range = Math.max(1.0, com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange());
+        double range = Math.max(1.0, TeleportUtils.etherRange());
         TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, RouteCoords.toRealYaw(frame, n.yaw), n.pitch, range);
         if (hit.succeeded() && hit.pos() != null) {
             n.setLanding(RouteCoords.toRelative(frame, new Vec3(hit.pos().getX() + 0.5, hit.pos().getY() + 1.05,
@@ -527,10 +401,10 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         AutoRoutesFeature.goToNode(route, node);
     }
 
-    /** "Path - 3 warp(s) saved" for the first of a pair, what it pairs with otherwise. */
-    private String pathHeading() {
+    /** "Path to #4 - 3 warp(s) saved" for the first of a pair, what it pairs with otherwise. */
+    private String pathState() {
         RouteNode dest = route.pathDestination(node);
-        if (dest != null && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName())) {
+        if (dest != null && AutoTrap.isTrapRoom(route.roomName())) {
             return "Path to #" + (route.indexOf(dest) + 1) + " - walked by AP3 (trap room), "
                     + (node.walkSteps.isEmpty() ? "planned on the next run" : node.walkSteps.size() + "-tick walk saved");
         }
@@ -553,23 +427,24 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         RouteNode src = route.isPathSource(node) ? node : route.pathSource(node);
         if (src == null || route.pathDestination(src) == null) {
-            status = "§cThis path node has no partner to plan to.";
+            complain("This path node has no partner to plan to.");
             return;
         }
-        if (com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName())) {
+        if (AutoTrap.isTrapRoom(route.roomName())) {
             // A trap room's pair walks (AP3), never warps: Replan drops the saved walk and the next run plans it again.
             src.walkSteps.clear();
             src.pathHops.clear();
             RouteStore.getInstance().save();
-            status = "§aTrap room: the saved walk is dropped - AP3 plans the walk on the next run (no etherwarps).";
+            say("Trap room: the saved walk is dropped - AP3 plans the walk on the next run (no etherwarps).", ScreenChrome.good());
             rebuildWidgets();
             return;
         }
         src.pathHops.clear();
-        status = "§7Planning...";
+        say("Planning...", MenuStyle.DIM);
         RoutePathPlanner.plan(route, AutoRoutesFeature.editableFrame(), src, why -> {
-            status = why == null ? "§aPlanned: " + src.pathHops.size() + " warp(s) saved" : "§c" + why;
-            if (this.minecraft != null && com.killer560.hub.compat.McCompat.screen(this.minecraft) == this) {
+            say(why == null ? "Planned: " + src.pathHops.size() + " warp(s) saved" : why,
+                    why == null ? ScreenChrome.good() : ScreenChrome.bad());
+            if (this.minecraft != null && McCompat.screen(this.minecraft) == this) {
                 rebuildWidgets();
             }
         });
@@ -587,12 +462,12 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     /** Two presses: the first arms, the second deletes through the same path as {@code /ar delete <n>}. */
     private void delete() {
         if (!alive()) {
-            status = "§cThat node is gone already.";
+            complain("That node is gone already.");
             return;
         }
         if (!confirmDelete) {
             confirmDelete = true;
-            status = "§cPress Confirm Delete to remove #" + number() + " (/ar undo brings it back).";
+            complain("Press Confirm Delete to remove #" + number() + " (/ar undo brings it back).");
             rebuildWidgets();
             return;
         }
@@ -602,103 +477,11 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     }
 
     private boolean same(String label) {
-        return get(label).trim().equals(original.getOrDefault(label, "").trim());
+        return textOf(label).trim().equals(original.getOrDefault(label, "").trim());
     }
 
-    private String get(String label) {
-        for (Field f : fields) {
-            if (f.label().equals(label)) {
-                return f.box().getValue();
-            }
-        }
-        return pending.getOrDefault(label, "");
-    }
-
-    private void set(String label, String value) {
-        for (Field f : fields) {
-            if (f.label().equals(label)) {
-                f.box().setValue(value);
-            }
-        }
-        pending.put(label, value);
-    }
-
-    private Double num(String label) {
-        try {
-            double v = Double.parseDouble(get(label).trim());
-            return Double.isFinite(v) ? v : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** Full precision without a tail of zeros - {@code Ap3EditScreen.fmt}, for the same reason (docs/AP3.md). */
     private static String fmt(double v) {
-        String out = String.format(Locale.US, "%.5f", v);
-        if (out.contains(".")) {
-            out = out.replaceAll("0+$", "");
-            if (out.endsWith(".")) {
-                out = out.substring(0, out.length() - 1);
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // The menu theme: panel and header bar, title in the cheat red, accent headings, recessed boxes, the menu's tooltip.
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        themedBounds = new int[]{panelX, panelY, panelW, panelH};
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX, panelY, panelW);
-        boolean ok = alive();
-        String title = ok ? "Auto Routes node #" + number() : "Auto Routes node";
-        ScreenChrome.titleCentred(graphics, title, panelX + panelW / 2, panelY + 6, true);
-        String sub = ok ? "§7" + route.roomName()
-                + (type == RouteNode.Type.DUNGEON_BREAKER ? " §8- " + node.breakerBlocks.size() + " block(s)" : "")
-                + (node.type == type ? "" : " §8(type changes when you finish)")
-                : "§cthat node is gone";
-        ScreenChrome.centered(graphics, sub, panelX + panelW / 2, panelY + 17, MenuStyle.DIM);
-        for (Heading h : headings) {
-            ScreenChrome.section(graphics, h.text(), panelX + PAD, h.y() + 1, panelX + panelW - PAD, false);
-        }
-        for (Field f : fields) {
-            if (f.labelX() >= 0) {
-                MenuStyle.text(graphics, f.label(), f.labelX(), f.box().getY(), MenuStyle.TXT_SOFT);
-            }
-        }
-        if (!status.isEmpty()) {
-            ScreenChrome.centered(graphics, status, panelX + panelW / 2, panelY + panelH - 12, MenuStyle.TXT);
-        }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        drawTooltip(graphics, mouseX, mouseY);
-    }
-
-    /** The settings menu's hover descriptions ({@code ModScreen.drawSettingTooltip}), for this screen's buttons. */
-    private void drawTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        AbstractWidget hovered = null;
-        for (var child : this.children()) {
-            if (child instanceof AbstractWidget w && w.visible && !(w instanceof EditBox)
-                    && mouseX >= w.getX() && mouseX < w.getX() + w.getWidth()
-                    && mouseY >= w.getY() && mouseY < w.getY() + w.getHeight()) {
-                hovered = w;
-                break;
-            }
-        }
-        long now = System.currentTimeMillis();
-        if (hovered != tooltipWidget) {
-            tooltipWidget = hovered;
-            tooltipSinceMs = now;
-        }
-        if (hovered == null || now - tooltipSinceMs < 350L) {
-            return;
-        }
-        String text = SettingTooltips.describe(TOOLTIP_SCOPE, hovered.getMessage().getString());
-        if (text == null || text.isBlank()) {
-            return;
-        }
-        ScreenChrome.tooltipNear(graphics, this.font.split(Component.literal(text), 220), mouseX, mouseY, this.width,
-                this.height);
+        return fmt(v, 5);
     }
 
     @Override
@@ -707,11 +490,6 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         if (typeDirty) {
             save();
         }
-        McCompat.setScreen(this.minecraft, null);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        super.onClose();
     }
 }

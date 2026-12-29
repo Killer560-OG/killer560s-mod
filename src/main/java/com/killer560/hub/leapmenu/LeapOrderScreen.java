@@ -7,6 +7,7 @@ import com.killer560.hub.dungeonclass.ClassOverrides;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.secrets.DungeonState;
 import net.minecraft.client.Minecraft;
@@ -33,13 +34,13 @@ import com.killer560.hub.compat.McCompat;
  * class. A swap pins both names (drawn with a gray "pinned"); shift-click unpins one, Reset Positions all.
  * <p>
  * Class wizard: starts on its own only when some teammate's class is unknown. Each teammate gets a page (face, name, the
- * tab list's class pre-filled, a Class button, the five classes, Back / Skip / Next); a pick is the mod-wide class
- * override (what the tab list already says just clears it). The bottom row is Back, Reset Classes, Reset Positions and
- * Done; opening the editor asks for the party list itself (/pl, at most every 10 s, not in a dungeon).
+ * tab list's class pre-filled, a Class button, the five classes, Skip / Next); a pick is the mod-wide class override (what
+ * the tab list already says just clears it). Opening the editor asks for the party list itself (/pl, at most every 10 s,
+ * not in a dungeon).
  * <p>
- * Chat panel: a Chat button in the header's top-right corner opens {@link LeapChatPanel} down the left side; the stage's
- * content shrinks into the space right of it, the bottom rows keep the full width. While its input has the keyboard every
- * key goes to it (Enter sends, Escape leaves the box, Up/Down recall).
+ * The window has the shared header; its Back goes one page back. Chat, at the left end of the bottom row, opens
+ * {@link LeapChatPanel} above it; the page's content shrinks into the space right of the panel. While its input has the
+ * keyboard every key goes to it (Enter sends, Escape leaves the box, Up/Down recall).
  */
 public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
@@ -51,14 +52,23 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         return THEME_ID;
     }
 
-    /** {x, y, w, h} of the themed panel as last drawn (the testkit samples it). */
-    private int[] themedBounds = new int[4];
-
     @Override
     public int[] themedPanelBounds() {
-        return themedBounds.clone();
+        return new int[]{EDGE, EDGE, width - 2 * EDGE, height - 2 * EDGE};
     }
 
+    /** Between the window and the panel. */
+    private static final int EDGE = 6;
+    /** From the window's edge to the content: {@link #EDGE} and the panel's own margin. */
+    static final int MARGIN = EDGE + WindowScreen.PAD;
+    /** The top of a page's content, under the header. */
+    static final int TOP = EDGE + WindowScreen.CONTENT_Y;
+    /** What the bottom row and the gap above it take off the window's height. */
+    static final int FOOT = MARGIN + WindowScreen.CONTROL_H + WindowScreen.GAP;
+    /** The top of page 1's cards, under its one big line. */
+    private static final int CARDS_Y = TOP + 26;
+    /** The top of page 2's spots, under the Default Order button. */
+    private static final int SPOTS_Y = TOP + WindowScreen.CONTROL_H + WindowScreen.GAP;
     private static final int CARD_GAP = 6;
     private static final int BOX_W = 180;
     private static final int BOX_H = 50;
@@ -66,6 +76,8 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
     private final Screen parent;
     private DungeonClass editing = null;
+    /** The header's title for the page that is open. */
+    private String heading = "";
     private int selectedSpot = -1;
     /** The names the spot buttons were built for - a party change rebuilds them (auto-detects new members). */
     private String builtFor = "";
@@ -133,94 +145,112 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         boolean typing = chat.input != null && getFocused() == chat.input;
         clearWidgets();
         selectedSpot = -1;
+        heading = wizard != null ? "Teammate " + (wizardIndex + 1) + " of " + wizard.size() + " - what class are they?"
+                : editing != null ? "Leap Order - " + editing.displayName() : "Leap Order";
         addChat(typing);
-        int cx = width / 2;
         if (editing == null) {
-            // Page 1: the five classes are tall cards side by side across the whole panel.
-            DungeonClass[] classes = DungeonClass.values();
-            int[] area = classArea();
-            int cardGap = CARD_GAP;
-            int cardW = (area[2] - cardGap * (classes.length - 1)) / classes.length;
-            int x = area[0] + (area[2] - (cardW * classes.length + cardGap * (classes.length - 1))) / 2;
-            for (DungeonClass c : classes) {
-                addRenderableWidget(new ClassCard(x, area[1], cardW, area[3], c, () -> {
-                    editing = c;
-                    LeapMenuConfig cfg = LeapMenuConfig.getInstance();
-                    cfg.setLastEditedClass(c);
-                    // Your own pick: it beats Hypixel's last "You have selected".
-                    String me = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getGameProfile().name();
-                    if (me != null) {
-                        ClassOverrides.set(me, c);
-                    }
-                    cfg.save();
-                    if (!startWizard(false)) {
-                        wizardWhenPartyArrives = PartyTracker.teammates().isEmpty();
-                        rebuild();
-                    }
-                }));
-                x += cardW + cardGap;
-            }
-            // Reset All: every class pick on the party and every saved class layout, in one go.
-            addRenderableWidget(SettingsButtonWidget.confirming("Reset All", () -> {
-                LeapMenuConfig cfg = LeapMenuConfig.getInstance();
-                ClassOverrides.clearAll();
-                cfg.clearAllPins();
-                cfg.save();
-                rebuild();
-            }).bounds(cx + 66, height - 30, 120, 20).build());
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                    .bounds(cx - 60, height - 30, 120, 20).build());
-            return;
+            buildClasses();
+        } else if (wizard != null) {
+            buildWizard();
+        } else {
+            buildSpots();
         }
+        addRenderableWidget(SettingsButtonWidget.back(EDGE, EDGE, this::back));
+    }
 
-        if (wizard != null) {
-            buildWizard(cx);
+    /** One page back: the teammate before, then the class cards, then out of the editor. */
+    private void back() {
+        if (editing == null) {
+            onClose();
             return;
         }
-        // Bottom row, evenly spaced: Back, Reset Classes, Reset Positions, Done (joins and leaves arrive by themselves).
-        int by = height - 30;
-        int bw = Math.min(90, (width - 20 - 3 * 6) / 4);
-        int bx = cx - (4 * bw + 3 * 6) / 2;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), btn -> {
+        if (wizard != null && wizardIndex > 0) {
+            wizardIndex--;
+        } else {
+            wizard = null;
             editing = null;
-            rebuild();
-        }).bounds(bx, by, bw, 20).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset Classes"), btn -> {
-            // Every class pick (the wizard's or a Class button's) on the current party: classes come from the tab list.
-            for (String name : PartyTracker.teammatesInLeapOrder()) {
-                ClassOverrides.clear(name);
-            }
-            rebuild();
-        }).bounds(bx + (bw + 6), by, bw, 20).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset Positions"), btn -> {
-            // Every pin of this class's layout: the Default Order places everyone again.
+        }
+        rebuild();
+    }
+
+    /** Adds {@code b} to the bottom row, {@code fromRight} places from its right end. */
+    private void addAction(SettingsButtonWidget.Builder b, int fromRight) {
+        int w = 90;
+        addRenderableWidget(b.bounds(width - MARGIN - w - fromRight * (w + WindowScreen.GAP), rowY(), w,
+                WindowScreen.CONTROL_H).build());
+    }
+
+    private int rowY() {
+        return height - MARGIN - WindowScreen.CONTROL_H;
+    }
+
+    /** Page 1: the five classes are tall cards side by side across the whole panel. */
+    private void buildClasses() {
+        DungeonClass[] classes = DungeonClass.values();
+        int[] area = classArea();
+        int cardW = (area[2] - CARD_GAP * (classes.length - 1)) / classes.length;
+        int x = area[0] + (area[2] - (cardW * classes.length + CARD_GAP * (classes.length - 1))) / 2;
+        for (DungeonClass c : classes) {
+            addRenderableWidget(new ClassCard(x, area[1], cardW, area[3], c, () -> {
+                editing = c;
+                LeapMenuConfig cfg = LeapMenuConfig.getInstance();
+                cfg.setLastEditedClass(c);
+                // Your own pick: it beats Hypixel's last "You have selected".
+                String me = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getGameProfile().name();
+                if (me != null) {
+                    ClassOverrides.set(me, c);
+                }
+                cfg.save();
+                if (!startWizard(false)) {
+                    wizardWhenPartyArrives = PartyTracker.teammates().isEmpty();
+                    rebuild();
+                }
+            }));
+            x += cardW + CARD_GAP;
+        }
+        // Every class pick on the party and every saved class layout, in one go.
+        addAction(SettingsButtonWidget.confirming("Reset All", () -> {
             LeapMenuConfig cfg = LeapMenuConfig.getInstance();
-            cfg.clearClassOrder(editing);
+            ClassOverrides.clearAll();
+            cfg.clearAllPins();
             cfg.save();
-            rebuild(); // the class buttons follow the names
-        }).bounds(bx + 2 * (bw + 6), by, bw, 20).build());
-        // The default order: where every teammate not moved by hand goes, by their class.
+            rebuild();
+        }), 0);
+    }
+
+    /** Page 2: the Default Order button, the class picks in the spots and the resets (joins and leaves arrive by themselves). */
+    private void buildSpots() {
+        // Where every teammate not moved by hand goes, by their class.
         addRenderableWidget(SettingsButtonWidget.cycling(defaultOrderText(), (btn, dir) -> {
             LeapMenuConfig cfg = LeapMenuConfig.getInstance();
             cfg.setDefaultOrder(SettingsButtonWidget.step(cfg.getDefaultOrder(), dir));
             cfg.save();
             rebuild();
-        }).bounds(cx - 80, 28, 160, 16).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(bx + 3 * (bw + 6), by, bw, 20).build());
+        }).bounds(width / 2 - 80, TOP, 160, WindowScreen.CONTROL_H).build());
         addClassButtons();
+        addAction(SettingsButtonWidget.builder(Component.literal("Reset Classes"), btn -> {
+            // Every class pick (the wizard's or a Class button's) on the current party: classes come from the tab list.
+            for (String name : PartyTracker.teammatesInLeapOrder()) {
+                ClassOverrides.clear(name);
+            }
+            rebuild();
+        }).danger(true), 1);
+        addAction(SettingsButtonWidget.builder(Component.literal("Reset Positions"), btn -> {
+            // Every pin of this class's layout: the Default Order places everyone again.
+            LeapMenuConfig cfg = LeapMenuConfig.getInstance();
+            cfg.clearClassOrder(editing);
+            cfg.save();
+            rebuild(); // the class buttons follow the names
+        }).danger(true), 0);
     }
 
-    /** {x, y, w, h} of the row of class cards on page 1: from under the header's subtitle to above the Done button, and
-     *  from edge to edge of the panel (inside its 12 unit margin), or from the chat panel's right edge when it is open. */
+    /** {x, y, w, h} of the row of class cards on page 1: between its big line and the bottom row, from edge to edge of the
+     *  panel's content, or from the chat panel's right edge when it is open. */
     private int[] classArea() {
-        int x = contentLeft() + 18;
-        int y = 76;
-        int w = Math.max(50, contentWidth() - 2 * 18);
-        int room = Math.max(40, height - 40 - y);
+        int room = Math.max(40, height - FOOT - CARDS_Y);
         // Tall enough to fill a normal window, but not a long empty strip on a big one: past 280 units the row is centered.
         int h = Math.min(room, 280);
-        return new int[]{x, y + (room - h) / 2, w, h};
+        return new int[]{contentLeft(), CARDS_Y + (room - h) / 2, Math.max(50, contentWidth()), h};
     }
 
     /**
@@ -323,18 +353,17 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                 + cls.displayName()));
     }
 
-    private void buildWizard(int cx) {
+    private void buildWizard() {
         String name = wizard.get(wizardIndex);
         DungeonClass now = PartyTracker.classOf(name);
-        // The page's own rows sit in the part of the panel the chat leaves; the bottom row stays across the whole width.
-        int ccx = contentCx();
+        int ccx = contentCx(); // the page's own rows sit in the part of the panel the chat leaves
         addRenderableWidget(SettingsButtonWidget.cycling(wizardClassText(now), (btn, dir) -> {
             int at = Math.max(0, Arrays.asList(WIZARD_CYCLE).lastIndexOf(PartyTracker.classOf(name)));
             pickClass(name, WIZARD_CYCLE[SettingsButtonWidget.step(at, dir, WIZARD_CYCLE.length)]);
             rebuild();
         }).bounds(ccx - 80, wizardY() + 64, 160, 18).build());
         DungeonClass[] classes = DungeonClass.values();
-        int bw = Math.min(70, (contentWidth() - 20 - (classes.length - 1) * 4) / classes.length);
+        int bw = Math.min(70, (contentWidth() - (classes.length - 1) * 4) / classes.length);
         int x = ccx - (classes.length * (bw + 4) - 4) / 2;
         for (DungeonClass c : classes) {
             String label = c == now ? "> " + c.displayName() + " <" : c.displayName();
@@ -344,45 +373,26 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
             }));
             x += bw + 4;
         }
-        int by = height - 30;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), btn -> {
-            if (wizardIndex == 0) {
-                wizard = null;
-                editing = null;
-            } else {
-                wizardIndex--;
-            }
-            rebuild();
-        }).bounds(cx - 150, by, 90, 20).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Skip"), btn -> endWizard())
-                .bounds(cx - 45, by, 90, 20).build());
+        addAction(SettingsButtonWidget.builder(Component.literal("Skip"), btn -> endWizard()), 1);
         boolean last = wizardIndex >= wizard.size() - 1;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(last ? "Finish" : "Next"), btn -> {
+        addAction(SettingsButtonWidget.builder(Component.literal(last ? "Finish" : "Next"), btn -> {
             if (last) {
                 endWizard();
             } else {
                 wizardIndex++;
                 rebuild();
             }
-        }).bounds(cx + 60, by, 90, 20).build());
+        }).primary(), 0);
     }
 
     private int wizardY() {
-        return Math.max(30, height / 2 - 70);
+        return Math.max(TOP + 6, height / 2 - 70);
     }
 
     private void renderWizard(GuiGraphicsExtractor graphics) {
         String name = wizard.get(wizardIndex);
         int cx = contentCx();
         int y = wizardY();
-        String title = "Teammate " + (wizardIndex + 1) + " of " + wizard.size() + " - what class are they?";
-        int titleCx = width / 2;
-        if (chat.open) {
-            // Over the page's own rows, but never under the Chat button in the header's top-right corner.
-            int half = font.width(title) / 2;
-            titleCx = Math.max(12 + half, Math.min(cx, chatButtonX() - 4 - half));
-        }
-        ScreenChrome.titleCentred(graphics, title, titleCx, 16, false);
         int face = 32;
         GuiRects r = GuiRects.begin(graphics);
         ScreenChrome.card(r, cx - face / 2 - 4, y - 4, face + 8, face + 8, false, false);
@@ -420,9 +430,14 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
     /** The four spots keep the leap menu's proportions but grow to fill the panel. */
     private float boxScale() {
-        float fitW = (contentWidth() - 40) / (float) (BOX_W * 2 + GAP * 2);
-        float fitH = (height - 90) / (float) (BOX_H * 2 + GAP * 2);
+        float fitW = contentWidth() / (float) (BOX_W * 2 + GAP * 2);
+        float fitH = (height - FOOT - SPOTS_Y) / (float) (BOX_H * 2 + GAP * 2);
         return Math.max(0.4f, Math.min(2.5f, Math.min(fitW, fitH)));
+    }
+
+    /** The middle of what page 2's spots may use. */
+    private int spotsCy() {
+        return (SPOTS_Y + height - FOOT) / 2;
     }
 
     /** @return {x0, y0, w, h} of a spot, laid out exactly like the custom leap menu. */
@@ -431,7 +446,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         int w = (int) (BOX_W * s);
         int h = (int) (BOX_H * s);
         int cx = contentCx();
-        int cy = height / 2;
+        int cy = spotsCy();
         int x0 = spot % 2 == 0 ? cx - GAP - w : cx + GAP;
         int y0 = spot < 2 ? cy - GAP - h : cy + GAP;
         return new int[]{x0, y0, w, h};
@@ -450,22 +465,17 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // Menu theme: one panel over the whole window with a header band, the spots as cards edged in their class color,
-        // the class buttons as cards too; every position is where the leap menu puts it.
+        // The shared panel over the whole window, the spots as cards edged in their class color, the class buttons as cards
+        // too; every spot is where the leap menu puts it.
         ScreenChrome.backdrop(graphics, this.width, this.height);
-        themedBounds = new int[]{6, 6, width - 12, height - 12};
-        ScreenChrome.frame(graphics, 6, 6, width - 12, height - 12);
-        GuiRects head = GuiRects.begin(graphics);
-        MenuStyle.bevel(head, 9, 9, width - 18, editing != null && wizard == null ? 40 : editing == null ? 58 : 18,
-                MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
-        head.submit();
+        ScreenChrome.frame(graphics, EDGE, EDGE, width - 2 * EDGE, height - 2 * EDGE);
+        ScreenChrome.header(graphics, EDGE, EDGE, width - 2 * EDGE, heading, "");
         if (editing == null) {
-            ScreenChrome.titleCentred(graphics, "Leap Order", width / 2, 16, false);
-            drawLarge(graphics, "Select the class you are playing", width / 2, 34, 2f, MenuStyle.TXT_SOFT);
+            String ask = "Select the class you are playing";
+            drawLarge(graphics, ask, width / 2, TOP + 4, Math.min(2f, (width - 2f * MARGIN) / font.width(ask)), MenuStyle.TXT_SOFT);
         } else if (wizard != null) {
             renderWizard(graphics);
         } else {
-            ScreenChrome.titleCentred(graphics, "Leap Order - " + editing.displayName(), width / 2, 16, false);
             String[] layout = currentLayout();
             LeapMenuConfig cfg = LeapMenuConfig.getInstance();
             boolean any = false;
@@ -509,7 +519,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                 }
             }
             if (!any) {
-                ScreenChrome.centered(graphics, "No party members found", contentCx(), height / 2 - 4, MenuStyle.DIM);
+                ScreenChrome.centered(graphics, "No party members found", contentCx(), spotsCy() - 4, MenuStyle.DIM);
             }
         }
         chat.draw(graphics, font, mouseX, mouseY);
@@ -518,30 +528,22 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         DropdownWidget.extractOpen(graphics, mouseX, mouseY);
     }
 
-    /** The left edge of what the stage may use: 0, or a little right of the chat panel when it is open. The stage runs
-     *  from here to the right edge. */
+    /** The left edge of a page's content: the panel's margin, or a little right of the chat panel when it is open. */
     private int contentLeft() {
-        return chat.open ? chat.right() + 6 : 0;
+        return chat.open ? chat.right() + 8 : MARGIN;
     }
 
-    /** The width the stage may use, from {@link #contentLeft()} to the screen's right edge. */
     private int contentWidth() {
-        return width - contentLeft();
+        return width - MARGIN - contentLeft();
     }
 
-    /** The center line of what the stage may use (the screen's center when the chat is closed). */
+    /** The center line of the page's content. */
     private int contentCx() {
         return contentLeft() + contentWidth() / 2;
     }
 
-    /** The Chat button's left edge. */
-    private int chatButtonX() {
-        return width - 12 - 60;
-    }
-
-    /** The Chat toggle in the header's top-right corner (clear of every stage's bottom row and of the Default Order pill),
-     *  and, when open, the panel down the left from under the header to just above the bottom row - so it never covers
-     *  a bottom button; a narrow window shrinks the panel, not the buttons. */
+    /** The Chat button at the left end of the bottom row and, when open, the panel above it, down the left side: it never
+     *  covers a bottom button, and a narrow window shrinks the panel, not the buttons. */
     private void addChat(boolean typing) {
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal(chat.open ? "Hide Chat" : "Chat"), btn -> {
             chat.open = !chat.open;
@@ -553,11 +555,11 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                 setFocused(chat.input);
                 focusChatAfterClick = true;
             }
-        }).bounds(chatButtonX(), 11, 60, 14).build());
+        }).bounds(MARGIN, rowY(), 60, WindowScreen.CONTROL_H).build());
         if (!chat.open) {
             return;
         }
-        int top = editing == null ? 72 : wizard != null ? 32 : 54;
+        int top = editing == null ? CARDS_Y : wizard != null ? TOP : SPOTS_Y;
         addRenderableWidget(chat.layout(font, width, height, top));
         if (typing) {
             setFocused(chat.input);
@@ -734,8 +736,9 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
             r.outline(x + 1, y + 1, w - 2, h - 2, c);
             r.fill(x + 2, y + 2, x + w - 2, y + h - 2, MenuStyle.alpha(cls.color(), 0x30));
             r.submit();
-            // Three times size, smaller only when the card is too narrow for the name (the chat panel narrows them).
-            float scale = Math.max(1f, Math.min(3f, (w - 8) / (float) Math.max(1, MenuStyle.font().width(cls.displayName()))));
+            // Three times size on all five, smaller when a card is too narrow for the longest name (the chat panel narrows them).
+            float longest = MenuStyle.font().width(DungeonClass.BERSERKER.displayName());
+            float scale = Math.max(Math.min(1f, (w - 8) / longest), Math.min(3f, (w - 16) / longest));
             drawLarge(graphics, cls.displayName(), x + w / 2, y + h / 2 - (int) (4 * scale), scale, c);
         }
 

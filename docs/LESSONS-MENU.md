@@ -275,6 +275,26 @@ killer560 2026-11-25: a search result row showed Auto Routes OFF while it was ON
 - Auto Sell and Bazaar screens (autosell-bazaar-1125): the Bazaar sell flow titles "At what price are you selling?" and "Confirm Sell Offer" match the default title pattern (sell|trade), and a click on an inventory item in the Bazaar opens its product page, so Auto Sell threw him off the price screen three times. `AutoSellFeature.BAZAAR_FLOW` now refuses Bazaar titles (Bazaar, "A ➜ B", price/confirm/order screens) before the pattern or the NPC hopper is asked. A new Bazaar screen title with "sell"/"trade" goes in that regex. Testkit 1125-menu-autosell-bazaar-never.
 - A new mod Screen class or client command root needs a row in the testkit lists the same day: `allow-screens.json` (screens or deny) and `deny-commands.json` (execute or parseOnly). Without it 305-ui-smoke-screens and 306-ui-smoke-commands fail on every build and the lane drops the branch (screenshot-edit-1127: ScreenshotEditorScreen, k560screenshot).
 
+## Own-window screens: gui/WindowScreen
+
+Every window of the mod's own (a list, a form, a page opened by a card or a command) extends `gui/WindowScreen`, never `Screen` with
+its own frame, header and buttons. The class owns the panel's size, the 22 high header with Back at its LEFT end (`back()` may go to a
+previous page first), the title and the count or hint at the header's right, the 8 padding, 4 gaps, 18 high controls, labels 10 above
+their box, the status line in the footer, the list well with rows and scrollbar (`RowList`), a scrolled page (`Page`) and a scrolled
+column of controls (`Column`). A screen only says what stands where in `build()` and draws its own content in `draw()`.
+- No button that only closes a window: Done, Close, OK and Cancel are the header's Back. A button that saves or applies stays, as the
+  `primary` one at the right end of its row; one that deletes is `danger`.
+- `init()` keeps what is typed across a rebuild before it calls `build()`: to fill a box put the text in `typed` just before `box()`, or
+  call `setValue` on the returned box.
+- A form of labeled rows (a node editor, a color picker) extends `gui/FormWindow`: `list()` names the rows, `gone()` says why there is
+  nothing to edit any more, and its rows shrink before the last ones drop on a small window. A color square is a `gui/SwatchButton`.
+- A short message goes through `say`, `flash` or `complain`, never a screen's own timer. List and page scrollbars are 8 wide and cover
+  the row's last 10 pixels; text in a `Page` wraps to the well's width less `PAGE_PAD`.
+- A screen with its own design (a map, a wheel, a full-screen editor, a Hypixel reskin) still takes `ScreenChrome.header` and
+  `SettingsButtonWidget.back` when it has a header.
+- The testkit's `1223-ui-screens-onelook` opens every `WindowScreen` it can build (allow-screens.json, or `specials()` in
+  ScreenGallery1223Cases for one that needs data) at three window sizes and fails on a different header or Back spot, on a control
+  outside the padding or over another, and on text outside the panel, under a control's edge or over other text.
 ## The menu search reads the tabs in steps (menusearch-freeze-1223)
 
 killer560's logs of 2026-12-22: the first letter of a search froze the game for 0.4 to 0.8 s in every session, because the key press built all ~250 tabs, most of them three times (rows, card text, switch).

@@ -59,7 +59,7 @@ import java.util.concurrent.Executors;
  * accounts, and a "Playing as" chip), the accounts as full-width cards ({@link AccountRowWidget}: skin head, name, an
  * Active pill and accent on the signed-in account, its proxy - none, its own, or the Universal one - and its ban status,
  * with Copy ID and the proxy button at the right end) in a smoothly scrolling list, a status line while there is a
- * status, and a footer with Back, Direct Session Login, Set Universal Proxy and the Universal switch.
+ * status, and a footer with Direct Session Login, Set Universal Proxy and the Universal switch.
  */
 public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
@@ -85,7 +85,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     private static final int STRIDE = ROW_H + ROW_GAP;
     private static final int SCROLLBAR_W = 6;
     private static final int BTN_H = 16;
-    private static final int FOOTER_H = 20;
+    private static final int FOOTER_H = 18;
     private static final long UNIVERSAL_HINT_MS = 2500L;
     /** Each row's entrance starts this much after the one above it. */
     private static final long STAGGER_NANOS = 25_000_000L;
@@ -168,10 +168,9 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         int contentX = this.panelX + 8;
         int contentW = this.panelW - 16;
 
-        // Footer: one row of four when it fits, else two rows of two.
-        boolean oneRow = contentW >= 4 * 92 + 3 * 4;
-        int footerRows = oneRow ? 1 : 2;
-        this.footerTop = this.panelY + this.panelH - 8 - (footerRows * FOOTER_H + (footerRows - 1) * 4);
+        // Footer: one row of three when it fits, else the Universal switch gets a row of its own.
+        boolean oneRow = contentW >= 3 * 112 + 2 * 4;
+        this.footerTop = this.panelY + this.panelH - 8 - (oneRow ? FOOTER_H : 2 * FOOTER_H + 4);
         this.statusY = this.footerTop - 6 - 9;
 
         // Toolbar: search box (with enough accounts), the sort and proxy filter, and the "Playing as" chip. The chip is
@@ -271,30 +270,24 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         this.listX = contentX;
         this.listY = this.toolbar ? this.toolbarY + this.toolbarH + 6 : this.panelY + ScreenChrome.HEADER_H + 9;
         this.listW = contentW;
-        // The status row is only there while there is a status to show (signing in, copied, an error; each lays the
+        // The status row is only there while there is a status to show and accounts above it (an empty list shows the
+        // status itself: signing in, copied, an error; each lays the
         // screen out again); otherwise the list runs down to the footer.
-        int listBottom = this.statusMessage != null ? this.statusY - 5 : this.footerTop - 8;
+        int listBottom = this.statusMessage != null && !this.accounts.isEmpty() ? this.statusY - 5 : this.footerTop - 8;
         this.listH = Math.max(STRIDE + 6, listBottom - this.listY);
 
         // Footer buttons go in BEFORE the rows, so a click on the footer is never taken by a row scrolled under it.
         int gap = 4;
-        int fw = oneRow ? (contentW - 3 * gap) / 4 : (contentW - gap) / 2;
-        int[][] at = new int[4][];
-        for (int i = 0; i < 4; i++) {
-            int col = oneRow ? i : i % 2;
-            int rowIdx = oneRow ? 0 : i / 2;
-            at[i] = new int[]{contentX + col * (fw + gap), this.footerTop + rowIdx * (FOOTER_H + 4)};
-        }
-        // the last column takes the rounding remainder, so the footer ends flush with the list
-        int lastW = contentX + contentW - (oneRow ? at[3][0] : at[1][0]);
-        SettingsButtonWidget back = SettingsButtonWidget.builder(Component.literal("Back"), btn -> onBack())
-                .bounds(at[0][0], at[0][1], fw, FOOTER_H).build();
-        this.addRenderableWidget(back);
+        int fw = oneRow ? (contentW - 2 * gap) / 3 : (contentW - gap) / 2;
+        int contentRight = contentX + contentW;
+        int secondX = contentX + fw + gap;
+        // The last one of a row takes the rounding remainder, so the footer ends flush with the list.
+        int universalX = oneRow ? secondX + fw + gap : contentX;
         // "Direct Connect"-style entry point: a temporary login from a raw session token, not one of Prism's saved
         // accounts (see DirectSessionLoginScreen).
         SettingsButtonWidget direct = SettingsButtonWidget.builder(Component.literal("Direct Session Login"), btn ->
                         McCompat.setScreen(Minecraft.getInstance(), new DirectSessionLoginScreen(this, this.parent)))
-                .bounds(at[1][0], at[1][1], oneRow ? fw : lastW, FOOTER_H).build();
+                .bounds(contentX, this.footerTop, fw, FOOTER_H).build();
         direct.setTooltip(Tooltip.create(Component.literal(
                 "Sign in from a Minecraft session token (Shift-click Copy ID gives one) without adding it to the launcher's "
                         + "accounts. The token IS saved, in plain text, in killer560smod-session-login.json so it "
@@ -305,13 +298,13 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         // ON/OFF switch that opens no menu.
         SettingsButtonWidget setUniversal = SettingsButtonWidget.builder(Component.literal("Set Universal Proxy"), btn ->
                         McCompat.setScreen(Minecraft.getInstance(), new com.killer560.hub.proxy.gui.ProxyConfigScreen(this)))
-                .bounds(at[2][0], at[2][1], fw, FOOTER_H).build();
+                .bounds(secondX, this.footerTop, oneRow ? fw : contentRight - secondX, FOOTER_H).build();
         setUniversal.setTooltip(Tooltip.create(Component.literal(
                 "Set the proxy the Universal switch shares with every instance. While Universal is off, only this "
                         + "instance uses it (until an account with its own proxy is swapped to). " + PROXY_COVERS)));
         this.addRenderableWidget(setUniversal);
-        this.universalButton = new UniversalSwitch(at[3][0], at[3][1], oneRow ? fw + (contentX + contentW - (at[3][0] + fw))
-                : lastW, FOOTER_H);
+        this.universalButton = new UniversalSwitch(universalX, this.footerTop + (oneRow ? 0 : FOOTER_H + 4),
+                contentRight - universalX, FOOTER_H);
         this.universalButton.setTooltip(Tooltip.create(Component.literal(
                 "On: every instance on this PC connects through the Universal proxy, whatever its own or its account's proxy "
                         + "is. Off: each instance uses its own.")));
@@ -321,6 +314,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         this.copyW = this.font.width("Copy ID") + 14;
         this.proxyW = Math.max(this.font.width("Set Proxy"), this.font.width("Edit Proxy")) + 14;
         rebuildRows();
+        this.addRenderableWidget(SettingsButtonWidget.back(this.panelX, this.panelY, this::onBack));
     }
 
     private static String playingAs() {
@@ -831,8 +825,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
             }
             String label = font.width("Universal Proxy") <= sx - x - 14 ? "Universal Proxy" : "Universal";
             label = MenuStyle.ellipsize(label, sx - x - 12);
-            int tc = this.hover.get() > 0.5f ? MenuStyle.OR_HOVER : MenuStyle.OR;
-            ScreenChrome.text(g, label, x + 8, y + (h - 8) / 2, tc);
+            ScreenChrome.text(g, label, x + 8, y + (h - 8) / 2, this.hover.get() > 0.5f ? MenuStyle.TXT_HOVER : MenuStyle.TXT);
         }
 
         @Override
@@ -877,12 +870,11 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         layoutRows();
 
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(graphics, panelX, panelY, panelW, this.title.getString());
         int shownN = this.rows.size();
         String count = shownN != this.accounts.size()
                 ? shownN + " of " + this.accounts.size() + " accounts"
                 : this.accounts.size() + (this.accounts.size() == 1 ? " account" : " accounts");
-        ScreenChrome.headerRight(graphics, panelX, panelY, panelW, count, MenuStyle.DIM);
+        ScreenChrome.header(graphics, panelX, panelY, panelW, this.title.getString(), count);
 
         if (this.toolbar && this.chipW > 0) {
             drawChip(graphics);
@@ -900,7 +892,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                         : "No accounts match \"" + this.searchQuery.trim() + "\".")
                         : this.statusMessage != null ? this.statusMessage : "No accounts.";
                 ScreenChrome.centered(graphics, MenuStyle.ellipsize(msg, listW - 16), listX + listW / 2,
-                        listY + listH / 2 - 4, MenuStyle.DIM);
+                        listY + listH / 2 - 4, this.accounts.isEmpty() ? statusColor() : MenuStyle.DIM);
             }
             if (this.bannedStart >= 0) {
                 int hy = this.listY + 4 + this.bannedStart * STRIDE - Math.round(this.scrollAnim.get()) + 3;
@@ -937,16 +929,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         bar.draw(graphics, 0, trackX() + SCROLLBAR_W, trackY(), trackH(), Math.round(this.scrollAnim.get()), contentHeight(), this.listH);
 
         // status line and the footer's rule
-        String status = this.statusMessage != null ? this.statusMessage : "";
-        int sc = switch (this.statusMessage == null ? Kind.INFO : this.statusKind) {
-            case BUSY -> MenuStyle.OR;
-            case OK -> ScreenChrome.good();
-            case ERROR -> MenuStyle.RED;
-            default -> MenuStyle.DIM;
-        };
-        if (!status.isEmpty()) {
-            String s = MenuStyle.ellipsize(status, listW - 4);
-            ScreenChrome.text(graphics, s, listX + 2, statusY, sc);
+        if (this.statusMessage != null && !this.accounts.isEmpty()) {
+            ScreenChrome.text(graphics, MenuStyle.ellipsize(this.statusMessage, listW - 4), listX + 2, statusY, statusColor());
         }
         ScreenChrome.separator(graphics, listX, listX + listW, footerTop - 5);
 
@@ -966,6 +950,15 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         r.fill(x + 5, y + 6, x + 11, y + 12, MenuStyle.alpha(good, 0x30));
         r.submit();
         ScreenChrome.text(g, this.chipText, x + 14, y + 5, MenuStyle.TXT);
+    }
+
+    private int statusColor() {
+        return switch (this.statusMessage == null ? Kind.INFO : this.statusKind) {
+            case BUSY -> MenuStyle.OR;
+            case OK -> ScreenChrome.good();
+            case ERROR -> MenuStyle.RED;
+            default -> MenuStyle.DIM;
+        };
     }
 
     private void setStatus(String message, Kind kind) {

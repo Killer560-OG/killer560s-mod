@@ -66,8 +66,7 @@ public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
         int panelY = (this.height - panelH) / 2;
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(g, panelX, panelY, panelW);
-        ScreenChrome.titleCentred(g, "DUNGEON SIM", panelX + panelW / 2, panelY + 11, false);
+        ScreenChrome.header(g, panelX, panelY, panelW, "Dungeon Sim");
         if (!what.isEmpty()) {
             ScreenChrome.centered(g, what, panelX + panelW / 2, panelY + 38, MenuStyle.TXT);
         }

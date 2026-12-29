@@ -43,16 +43,10 @@ public final class ScreenChrome {
         r.submit();
     }
 
-    /** The header bar across the top of a {@link #frame}: a beveled strip with the title in the brand gradient. */
+    /** The header bar of a window without Back (the sim's loading screen). */
     public static void header(GuiGraphicsExtractor g, int panelX, int panelY, int panelW, String title) {
-        int x = panelX + 4;
-        int y = panelY + 4;
-        int w = panelW - 8;
-        GuiRects r = GuiRects.begin(g);
-        MenuStyle.dropShadow(r, x, y, w, HEADER_H, 2);
-        MenuStyle.bevel(r, x, y, w, HEADER_H, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
-        r.submit();
-        MenuStyle.gradientText(g, title, x + 6, y + (HEADER_H - 8) / 2, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
+        headerBar(g, panelX, panelY, panelW);
+        title(g, title, panelX + 12, panelY + 4 + (HEADER_H - 8) / 2, false);
     }
 
     /** A window's header bar: Back is its left end ({@link SettingsButtonWidget#back} draws it), then the title, and a
@@ -65,14 +59,20 @@ public final class ScreenChrome {
     public static void header(GuiGraphicsExtractor g, int panelX, int panelY, int panelW, String title, boolean cheat,
                               String note, int noteColor) {
         headerBar(g, panelX, panelY, panelW);
-        title(g, title, panelX + 4 + BACK_W + 8, panelY + 4 + (HEADER_H - 8) / 2, cheat);
-        headerRight(g, panelX, panelY, panelW, note, noteColor);
+        String head = headerTitle(title, panelW, cheat);
+        title(g, head, panelX + 4 + BACK_W + 8, panelY + 4 + (HEADER_H - 8) / 2, cheat);
+        String shown = headerNote(note, head, panelW, cheat);
+        text(g, shown, panelX + panelW - 10 - MenuStyle.font().width(shown), panelY + 4 + (HEADER_H - 8) / 2, noteColor);
     }
 
-    /** Header text right-aligned inside the bar (a count, a hint), in {@code colour}. */
-    public static void headerRight(GuiGraphicsExtractor g, int panelX, int panelY, int panelW, String s, int colour) {
-        int w = MenuStyle.font().width(s);
-        text(g, s, panelX + panelW - 10 - w, panelY + 4 + (HEADER_H - 8) / 2, colour);
+    /** {@code title} as far as the header bar has room for it; a cheat title is bold, each letter a unit wider. */
+    static String headerTitle(String title, int panelW, boolean cheat) {
+        return MenuStyle.ellipsize(title, panelW - 24 - BACK_W - (cheat ? title.length() : 0));
+    }
+
+    /** {@code note} as far as the header bar has room for it beside {@code title}. */
+    static String headerNote(String note, String title, int panelW, boolean cheat) {
+        return MenuStyle.ellipsize(note, panelW - 32 - BACK_W - MenuStyle.font().width(title) - (cheat ? title.length() : 0));
     }
 
     /** A recessed well (a list's or a page's background). */
@@ -189,15 +189,6 @@ public final class ScreenChrome {
         r.submit();
     }
 
-    /** A header bar of a given size (compact fixed-size panels: the Inventory Sorter and Custom Items). */
-    public static void headerBar(GuiGraphicsExtractor g, int x, int y, int w, int h, String title) {
-        GuiRects r = GuiRects.begin(g);
-        MenuStyle.dropShadow(r, x, y, w, h, 2);
-        MenuStyle.bevel(r, x, y, w, h, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
-        r.submit();
-        MenuStyle.gradientText(g, title, x + 6, y + (h - 8) / 2, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
-    }
-
     /** {@link #row(GuiRects, int, int, int, int, boolean, boolean, boolean)} as one element of its own. */
     public static void row(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover, boolean selected,
             boolean stripe) {
@@ -282,8 +273,8 @@ public final class ScreenChrome {
         }
     }
 
-    /** {@link #header}'s bar alone, for a screen that writes its own title (centered, two lines, or cheat red). */
-    public static void headerBar(GuiGraphicsExtractor g, int panelX, int panelY, int panelW) {
+    /** {@link #header}'s bar alone. */
+    private static void headerBar(GuiGraphicsExtractor g, int panelX, int panelY, int panelW) {
         GuiRects r = GuiRects.begin(g);
         MenuStyle.dropShadow(r, panelX + 4, panelY + 4, panelW - 8, HEADER_H, 2);
         MenuStyle.bevel(r, panelX + 4, panelY + 4, panelW - 8, HEADER_H, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
@@ -300,12 +291,6 @@ public final class ScreenChrome {
         MenuStyle.gradientText(g, s, x, y, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
     }
 
-    /** {@link #title} centered on {@code cx}. */
-    public static void titleCentred(GuiGraphicsExtractor g, String s, int cx, int y, boolean cheat) {
-        int w = cheat ? MenuStyle.font().width(net.minecraft.network.chat.Component.literal(s)
-                .withStyle(net.minecraft.ChatFormatting.BOLD)) : MenuStyle.font().width(s);
-        title(g, s, cx - w / 2, y, cheat);
-    }
 
     /** A bold section label in the accent (or cheat red) with a separator running on to {@code x1}. */
     public static void section(GuiGraphicsExtractor g, String label, int x, int y, int x1, boolean red) {
@@ -320,7 +305,6 @@ public final class ScreenChrome {
         }
     }
 
-    /** A hover description box in the menu's tooltip look; {@code lines} already wrapped, {@code w}/{@code h} their size. */
     /** {@link #tooltip} beside the mouse at (mx, my), flipped left / up where it would leave a {@code sw x sh} screen. */
     public static void tooltipNear(GuiGraphicsExtractor g, java.util.List<FormattedCharSequence> lines, int mx, int my,
                                    int sw, int sh) {
@@ -334,6 +318,7 @@ public final class ScreenChrome {
         tooltip(g, lines, x, y, w, h);
     }
 
+    /** A hover description box in the menu's tooltip look; {@code lines} already wrapped, {@code w}/{@code h} their size. */
     public static void tooltip(GuiGraphicsExtractor g, java.util.List<FormattedCharSequence> lines, int x, int y, int w,
                                int h) {
         GuiRects r = GuiRects.begin(g);

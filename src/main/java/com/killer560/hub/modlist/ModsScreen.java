@@ -1,14 +1,13 @@
 package com.killer560.hub.modlist;
 
-import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.GuiImages;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.util.ExternalOpen;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
@@ -36,18 +35,11 @@ import java.util.Set;
  * Icons are read from each jar on Minecraft's IO pool only when their row is drawn, uploaded on the render thread, and
  * released when the screen closes (a late read after that is dropped).
  */
-public final class ModsScreen extends Screen implements MenuThemedScreen {
+public final class ModsScreen extends WindowScreen {
 
-    private static final int PANEL_MAX_W = 620;
-    private static final int PANEL_MAX_H = 360;
-    private static final int PAD = 8;
-    private static final int GAP = 4;
-    private static final int ROW_H = 22;
     private static final int ICON = 16;
     private static final int BIG_ICON = 32;
     private static final int INDENT = 12;
-    private static final int SCROLLBAR_W = 6;
-    private static final int TOP = 24;
     private static final int FOLD_W = 30;
     private static final int MAX_ICON_BYTES = 2 << 20;
 
@@ -55,35 +47,92 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
                        FormattedCharSequence fold) {
     }
 
-    private final Screen parent;
     private final Set<String> expanded = new HashSet<>();
     private final GuiImages icons = new GuiImages("modlist/", false);
     private final List<Row> rows = new ArrayList<>();
     private List<FormattedCharSequence> descLines = List.of();
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int listX;
-    private int listY;
     private int listW;
-    private int listRows;
-    private int detailX;
     private int detailW;
-    private int scroll;
-    private int descScroll;
-    private int visibleDescLines;
     private String query = "";
     private ModList.Entry selected;
-    private CommitEditBox search;
     private SettingsButtonWidget configure;
     private SettingsButtonWidget website;
     private SettingsButtonWidget source;
     private SettingsButtonWidget issues;
-    private FormattedCharSequence countLine = FormattedCharSequence.EMPTY;
-    private int countW;
     /** The selected mod's name, version, id and authors lines, fitted once per selection. */
     private FormattedCharSequence[] head = new FormattedCharSequence[0];
+
+    private final RowList list = new RowList(ROW_H) {
+        @Override
+        protected int size() {
+            return rows.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "No mod matches.";
+        }
+
+        @Override
+        protected boolean selected(int i) {
+            return rows.get(i).entry() == selected;
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            Row r = rows.get(i);
+            int ix = x + 4 + r.depth() * INDENT;
+            drawIcon(g, r.entry(), ix, y + 3, ICON);
+            ScreenChrome.text(g, r.name(), ix + ICON + 4, y + 2, MenuStyle.TXT);
+            ScreenChrome.text(g, r.version(), ix + ICON + 4, y + 12, MenuStyle.DIM);
+            if (r.fold() != null) {
+                ScreenChrome.text(g, r.fold(), x + w - FOLD_W + 2, y + 7, MenuStyle.OR);
+            }
+        }
+
+        /** Selects the mod; the fold mark, or a second click, opens or closes what is bundled in it. */
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            Row r = rows.get(i);
+            int[] box = rowBox(i);
+            if (r.fold() != null && query.isEmpty() && (event.x() >= box[0] + box[2] - FOLD_W || r.entry() == selected)) {
+                if (!expanded.remove(r.entry().id)) {
+                    expanded.add(r.entry().id);
+                }
+                rebuildRows();
+                refill();
+            }
+            if (r.entry() != selected) {
+                select(r.entry());
+            }
+            return true;
+        }
+    };
+
+    private final Page details = new Page() {
+        @Override
+        protected int drawPage(GuiGraphicsExtractor g, int x, int y, int w) {
+            if (selected == null) {
+                return 0;
+            }
+            drawIcon(g, selected, x, y, BIG_ICON);
+            int tx = x + BIG_ICON + PAD;
+            ScreenChrome.text(g, head[0], tx, y + 1, MenuStyle.OR);
+            ScreenChrome.text(g, head[1], tx, y + 12, MenuStyle.TXT);
+            ScreenChrome.text(g, head[2], tx, y + 23, MenuStyle.DIM);
+            int ly = y + BIG_ICON + PAD;
+            if (head[3] != null) {
+                ScreenChrome.text(g, head[3], x, ly, MenuStyle.TXT_SOFT);
+                ly += LINE_H;
+            }
+            for (int i = 0; i < descLines.size(); i++) {
+                if (inView(ly + i * 10, 10)) {
+                    ScreenChrome.text(g, descLines.get(i), x, ly + i * 10, MenuStyle.TXT);
+                }
+            }
+            return ly + descLines.size() * 10 - y;
+        }
+    };
 
     /** Opens the list over {@code parent}. Other modules call this, never the constructor: a class that hands a new
      *  ModsScreen on as a Screen is verified against this class, so it cannot load in a jar without the module. */
@@ -92,63 +141,44 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
     }
 
     public ModsScreen(Screen parent) {
-        super(Component.literal("Mods"));
-        this.parent = parent;
+        super("Mods", parent, 620, 360);
+        for (ModList.Entry e : ModList.top()) {
+            if (ModList.OWN_ID.equals(e.id)) {
+                selected = e;
+            }
+        }
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(PANEL_MAX_W, this.width - 8);
-        panelH = Math.min(PANEL_MAX_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = Math.max(2, (this.height - panelH) / 2);
-        listX = panelX + PAD;
-        listW = Math.max(140, panelW * 2 / 5);
-        listY = panelY + TOP + 22;
-        listRows = Math.max(1, (panelY + panelH - PAD - listY) / ROW_H);
-        detailX = listX + listW + GAP + SCROLLBAR_W + GAP;
-        detailW = panelX + panelW - PAD - detailX;
+    protected String headerNote() {
+        int n = ModList.count();
+        return n + (n == 1 ? " mod" : " mods");
+    }
 
-        search = new ThemedEditBox(this.font, listX, panelY + TOP, listW, 18, Component.literal("Search"))
-                .hint("Search mods");
-        search.setMaxLength(64);
-        search.setValue(query);
+    @Override
+    protected void build() {
+        listW = Math.max(140, inner * 2 / 5);
+        int x = left + listW + PAD;
+        detailW = right - x;
+        ThemedEditBox search = bareBox("Search", "Search mods", 64, left, top, listW);
+        ScreenTip.tip(search, "Filters the list to mods whose name, id or description contains what you type.");
         search.setResponder(s -> {
             query = s.trim().toLowerCase(Locale.ROOT);
-            scroll = 0;
             rebuildRows();
+            list.reset();
         });
-        addRenderableWidget(ScreenTip.tip(search, "Filters the list to mods whose name, id or description contains what you type."));
-
-        int by = panelY + panelH - PAD - 18;
-        int third = (detailW - 2 * GAP) / 3;
-        configure = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Configure"), b -> configureSelected())
-                .bounds(detailX, by - 22, detailW, 18).build(), "Opens the selected mod's own settings screen, when it has one."));
-        website = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Website"), b -> link(selected.homepage))
-                .bounds(detailX, by, third, 18).build(), "Opens the selected mod's website in your browser."));
-        source = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Source"), b -> link(selected.sources))
-                .bounds(detailX + third + GAP, by, third, 18).build(), "Opens the selected mod's source code page in your browser."));
-        issues = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Issues"), b -> link(selected.issues))
-                .bounds(detailX + 2 * (third + GAP), by, detailW - 2 * (third + GAP), 18).build(),
-                "Opens the selected mod's bug report page in your browser."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build(), "Closes the mod list and goes back."));
-
-        int n = ModList.count();
-        String count = n + (n == 1 ? " mod" : " mods");
-        countLine = seq(count);
-        countW = this.font.width(count);
+        int by = bottom - CONTROL_H;
+        int step = CONTROL_H + GAP;
+        // select() places these: Configure over a row of the links the mod has.
+        configure = button("Configure", "Opens the selected mod's own settings screen, when it has one.",
+                x, by, detailW, this::configureSelected);
+        website = button("Website", "Opens the selected mod's website in your browser.", x, by, detailW, () -> link(selected.homepage));
+        source = button("Source", "Opens the selected mod's source code page in your browser.", x, by, detailW, () -> link(selected.sources));
+        issues = button("Issues", "Opens the selected mod's bug report page in your browser.", x, by, detailW, () -> link(selected.issues));
         rebuildRows();
-        if (selected == null) {
-            for (ModList.Entry e : ModList.top()) {
-                if (ModList.OWN_ID.equals(e.id)) {
-                    selected = e;
-                }
-            }
-        }
+        list.place(left, top + step, listW, bottom - top - step);
         select(selected);
-        setFocused(search);
-        search.setFocused(true);
+        focus(search);
     }
 
     /** The rows for the current filter: a parent with a matching child is shown with that child opened under it. */
@@ -157,7 +187,6 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
         for (ModList.Entry e : ModList.top()) {
             addRows(e, 0);
         }
-        scroll = Math.max(0, Math.min(scroll, rows.size() - listRows));
     }
 
     /** Adds {@code e} (and its open children) when it or a child passes the filter; returns whether anything was added. */
@@ -175,9 +204,9 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
             rows.remove(at);
             return false;
         }
-        int textW = listW - 8 - depth * INDENT - ICON - 4 - (e.children.isEmpty() ? 0 : FOLD_W);
-        String name = this.font.plainSubstrByWidth(e.name, textW);
-        String version = this.font.plainSubstrByWidth(e.version, textW);
+        int textW = listW - 20 - depth * INDENT - ICON - 4 - (e.children.isEmpty() ? 0 : FOLD_W);
+        String name = MenuStyle.ellipsize(e.name, textW);
+        String version = MenuStyle.ellipsize(e.version, textW);
         FormattedCharSequence fold = e.children.isEmpty() ? null
                 : seq((searching || expanded.contains(e.id) ? "▾ " : "▸ ") + e.children.size());
         rows.set(at, new Row(e, depth, seq(name), seq(version), fold));
@@ -189,28 +218,47 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
     }
 
     private void select(ModList.Entry e) {
+        if (selected != e) {
+            details.scrollTo(0);
+        }
         selected = e;
-        descScroll = 0;
         boolean has = e != null;
         configure.visible = has;
         configure.active = has && ModList.configurable(e);
         website.visible = has && e.homepage != null;
         source.visible = has && e.sources != null;
         issues.visible = has && e.issues != null;
+        SettingsButtonWidget[] links = {website, source, issues};
+        int n = 0;
+        for (SettingsButtonWidget b : links) {
+            n += b.visible ? 1 : 0;
+        }
+        int x = right - detailW;
+        int at = 0;
+        for (SettingsButtonWidget b : links) {
+            if (b.visible) {
+                int from = at * (detailW + GAP) / n;
+                b.setX(x + from);
+                b.setWidth(++at * (detailW + GAP) / n - GAP - from);
+            }
+        }
+        configure.setY(bottom - CONTROL_H - (n == 0 ? 0 : CONTROL_H + GAP));
+        details.place(x, top, detailW, configure.getY() - GAP - top);
         if (!has) {
             descLines = List.of();
             head = new FormattedCharSequence[0];
             return;
         }
-        int tw = detailW - BIG_ICON - 16;
-        head = new FormattedCharSequence[]{seq(this.font.plainSubstrByWidth(e.name, tw)),
-                seq(this.font.plainSubstrByWidth(e.version, tw)), seq(this.font.plainSubstrByWidth(e.id, tw)),
-                e.authors.isEmpty() ? null : seq(this.font.plainSubstrByWidth("By " + e.authors, detailW - 12))};
+        int w = detailW - PAGE_PAD;
+        int tw = w - BIG_ICON - PAD;
+        head = new FormattedCharSequence[]{seq(MenuStyle.ellipsize(e.name, tw)),
+                seq(MenuStyle.ellipsize(e.version, tw)), seq(MenuStyle.ellipsize(e.id, tw)),
+                e.authors.isEmpty() ? null : seq(MenuStyle.ellipsize("By " + e.authors, w))};
         StringBuilder text = new StringBuilder(e.description.isEmpty() ? "No description." : e.description);
         if (!e.children.isEmpty()) {
             text.append("\n\nIncludes ").append(e.children.size()).append(e.children.size() == 1 ? " mod." : " mods.");
         }
-        descLines = this.font.split(Component.literal(text.toString()), detailW - 8);
+        descLines = this.font.split(Component.literal(text.toString()), w);
     }
 
     private void configureSelected() {
@@ -250,106 +298,13 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(g, this.width, this.height);
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(g, panelX + 3, panelY + 2, panelW - 6, 16, "Mods");
-        ScreenChrome.text(g, countLine, panelX + panelW - 60 - countW, panelY + 6, MenuStyle.DIM);
-
-        int rowW = listW;
-        for (int i = 0; i < listRows && scroll + i < rows.size(); i++) {
-            Row r = rows.get(scroll + i);
-            int ry = listY + i * ROW_H;
-            boolean hover = mouseX >= listX && mouseX < listX + rowW && mouseY >= ry && mouseY < ry + ROW_H;
-            ScreenChrome.row(g, listX, ry, rowW, ROW_H, hover, r.entry() == selected, i % 2 == 1);
-            int x = listX + 4 + r.depth() * INDENT;
-            drawIcon(g, r.entry(), x, ry + 3, ICON);
-            ScreenChrome.text(g, r.name(), x + ICON + 4, ry + 2, MenuStyle.TXT);
-            ScreenChrome.text(g, r.version(), x + ICON + 4, ry + 12, MenuStyle.DIM);
-            if (r.fold() != null) {
-                ScreenChrome.text(g, r.fold(), listX + rowW - FOLD_W + 2, ry + 7, MenuStyle.OR);
-            }
-        }
-        if (rows.isEmpty()) {
-            MenuStyle.text(g, "No mod matches.", listX + 4, listY + 4, MenuStyle.DIM);
-        }
-        if (rows.size() > listRows) {
-            ScreenChrome.scrollbar(g, listX + listW + GAP, listY, listRows * ROW_H, scroll, rows.size() - listRows, listRows);
-        }
-
-        ScreenChrome.well(g, detailX, listY - 22, detailW, panelY + panelH - PAD - 22 - GAP - (listY - 22));
-        if (selected != null && head.length == 4) {
-            int x = detailX + 6;
-            int y = listY - 16;
-            drawIcon(g, selected, x, y, BIG_ICON);
-            int tx = x + BIG_ICON + 6;
-            ScreenChrome.text(g, head[0], tx, y + 1, MenuStyle.OR);
-            ScreenChrome.text(g, head[1], tx, y + 12, MenuStyle.TXT);
-            ScreenChrome.text(g, head[2], tx, y + 23, MenuStyle.DIM);
-            int ly = y + BIG_ICON + 8;
-            if (head[3] != null) {
-                ScreenChrome.text(g, head[3], x, ly, MenuStyle.TXT_SOFT);
-                ly += 12;
-            }
-            int bottom = configure.getY() - GAP;
-            visibleDescLines = Math.max(0, (bottom - ly) / 10);
-            for (int i = 0; i < visibleDescLines && descScroll + i < descLines.size(); i++) {
-                ScreenChrome.text(g, descLines.get(descScroll + i), x, ly + i * 10, MenuStyle.TXT);
-            }
-        }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x();
-        double y = event.y();
-        if (x >= listX && x < listX + listW && y >= listY && y < listY + listRows * ROW_H) {
-            int idx = scroll + (int) ((y - listY) / ROW_H);
-            if (idx >= 0 && idx < rows.size()) {
-                Row r = rows.get(idx);
-                if (r.fold() != null && query.isEmpty() && (x >= listX + listW - FOLD_W || r.entry() == selected)) {
-                    if (!expanded.remove(r.entry().id)) {
-                        expanded.add(r.entry().id);
-                    }
-                    rebuildRows();
-                }
-                select(r.entry());
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int step = (int) Math.signum(scrollY);
-        if (mouseX >= detailX) {
-            descScroll = Math.max(0, Math.min(descScroll - step, descLines.size() - visibleDescLines));
-        } else {
-            scroll = Math.max(0, Math.min(scroll - step, rows.size() - listRows));
-        }
-        return true;
-    }
-
-    @Override
     public void removed() {
         icons.close();
         super.removed();
     }
 
     @Override
-    public void onClose() {
-        McCompat.setScreen(Minecraft.getInstance(), parent);
-    }
-
-    @Override
     public boolean isPauseScreen() {
         return parent != null && parent.isPauseScreen();
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 }

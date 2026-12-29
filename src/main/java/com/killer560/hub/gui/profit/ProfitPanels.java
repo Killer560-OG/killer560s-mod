@@ -1,8 +1,11 @@
 package com.killer560.hub.gui.profit;
 
+import com.killer560.hub.gui.MenuStyle;
+import com.killer560.hub.gui.ScreenChrome;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.List;
 import java.util.Locale;
 
 /** The pieces a profit screen is built from: headline cards and a net-per-run graph. Nothing here knows what a dungeon
@@ -19,51 +22,104 @@ public final class ProfitPanels {
     }
 
     /**
-     * One headline figure in the menu's active theme: a raised card with the stripe on its left. Colors given as
-     * {@link #GOOD} / {@link #BAD} / {@link #TEXT} / {@link #ACCENT} / {@link #DIM} are mapped to the theme's own.
+     * One headline figure: what it is, the figure, and what it is made of. Colors given as {@link #GOOD} / {@link #BAD} /
+     * {@link #TEXT} / {@link #ACCENT} / {@link #DIM} are mapped to the theme's own.
      */
-    public static void themedCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
-                                  String label, String value, int valueColor, String sub, int stripe) {
-        com.killer560.hub.gui.ScreenChrome.card(g, x, y, w, h, false);
-        com.killer560.hub.gui.ScreenChrome.stripe(g, x, y, h, themed(stripe));
-        com.killer560.hub.gui.MenuStyle.text(g, label.toUpperCase(Locale.ROOT), x + 10, y + 8,
-                com.killer560.hub.gui.MenuStyle.DIM);
-        com.killer560.hub.gui.MenuStyle.text(g, value, x + 10, y + 22, themed(valueColor));
-        if (sub != null && !sub.isEmpty()) {
-            com.killer560.hub.gui.MenuStyle.text(g, font.plainSubstrByWidth(sub, w - 16), x + 10, y + h - 14,
-                    com.killer560.hub.gui.MenuStyle.DIM2);
+    public record Card(String label, String value, int valueColor, String sub, int stripe) {
+    }
+
+    private static final int CARD_GAP = 6;
+
+    /** How many of {@code n} cards stand side by side: four take two flatter rows on a narrow window. */
+    private static int perRow(int n, int w) {
+        return n == 4 && w < 482 ? 2 : n;
+    }
+
+    private static int cardW(int n, int w) {
+        int side = perRow(n, w);
+        return (w - CARD_GAP * (side - 1)) / side;
+    }
+
+    private static int cardH(List<Card> cards, int w) {
+        int h = perRow(cards.size(), w) < cards.size() ? 34 : 46;
+        for (Card c : cards) {
+            if (MenuStyle.font().width(c.sub()) > cardW(cards.size(), w) - 14) {
+                return h + 10;
+            }
+        }
+        return h;
+    }
+
+    /** The height {@link #cards} takes on a window {@code w} wide inside. */
+    public static int cardsHeight(List<Card> cards, int w) {
+        int rows = cards.size() / perRow(cards.size(), w);
+        return rows * (cardH(cards, w) + CARD_GAP) - CARD_GAP;
+    }
+
+    /** The headline figures over the whole width: raised cards with their stripe on the left. */
+    public static void cards(GuiGraphicsExtractor g, List<Card> cards, int x, int y, int w) {
+        int side = perRow(cards.size(), w);
+        int cardW = cardW(cards.size(), w);
+        int cardH = cardH(cards, w);
+        for (int i = 0; i < cards.size(); i++) {
+            card(g, cards.get(i), x + i % side * (cardW + CARD_GAP), y + i / side * (cardH + CARD_GAP), cardW, cardH,
+                    side < cards.size());
+        }
+    }
+
+    /** {@code flat}: the figure beside its name, not under it. */
+    private static void card(GuiGraphicsExtractor g, Card c, int x, int y, int w, int h, boolean flat) {
+        ScreenChrome.card(g, x, y, w, h, false);
+        ScreenChrome.stripe(g, x, y, h, themed(c.stripe()));
+        Font font = MenuStyle.font();
+        int room = w - 14;
+        int valueW = font.width(c.value());
+        MenuStyle.text(g, MenuStyle.ellipsize(c.label().toUpperCase(Locale.ROOT), flat ? room - valueW - 6 : room), x + 10,
+                y + 8, MenuStyle.DIM);
+        MenuStyle.text(g, c.value(), flat ? x + w - 6 - valueW : x + 10, flat ? y + 8 : y + 22, themed(c.valueColor()));
+        int subY = flat ? y + 20 : y + 32;
+        if (font.width(c.sub()) <= room) {
+            MenuStyle.text(g, c.sub(), x + 10, subY, MenuStyle.DIM2);
+            return;
+        }
+        for (String line : MenuStyle.wrap(c.sub(), room, 2)) {
+            MenuStyle.text(g, line, x + 10, subY, MenuStyle.DIM2);
+            subY += 10;
         }
     }
 
     /** One of this class's fixed colors as the active theme draws it (anything else made readable on the panel). */
     public static int themed(int c) {
         if (c == GOOD) {
-            return com.killer560.hub.gui.ScreenChrome.good();
+            return ScreenChrome.good();
         }
         if (c == BAD) {
-            return com.killer560.hub.gui.ScreenChrome.bad();
+            return ScreenChrome.bad();
         }
         if (c == TEXT) {
-            return com.killer560.hub.gui.MenuStyle.TXT;
+            return MenuStyle.TXT;
         }
         if (c == ACCENT) {
-            return com.killer560.hub.gui.MenuStyle.OR;
+            return MenuStyle.OR;
         }
-        return c == DIM ? com.killer560.hub.gui.MenuStyle.DIM : com.killer560.hub.gui.ScreenChrome.readable(c);
+        return c == DIM ? MenuStyle.DIM : ScreenChrome.readable(c);
     }
 
     /**
      * Net-per-run bars, newest on the right, with a zero line, in the menu's active theme in a recessed well. Drawn
      * straight, not averaged: profit is long flat runs with occasional spikes, and smoothing hides them. Bars narrower than
-     * a pixel are merged by the largest magnitude in the bucket, so a spike is never averaged away.
+     * a pixel are merged by the largest magnitude in the bucket, so a spike is never averaged away. Nothing where the
+     * window leaves no room for bars.
      *
      * @param values net profit per run, oldest first; may be empty
      */
     public static void themedBarGraph(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, long[] values) {
-        com.killer560.hub.gui.ScreenChrome.well(g, x, y, w, h);
-        bars(g, font, x, y, w, h, values, com.killer560.hub.gui.MenuStyle.OR, com.killer560.hub.gui.ScreenChrome.bad(),
-                com.killer560.hub.gui.MenuStyle.DIM, com.killer560.hub.gui.MenuStyle.TRACK,
-                com.killer560.hub.gui.MenuStyle.TEXT_SHADOW);
+        if (h < 24) {
+            return;
+        }
+        ScreenChrome.well(g, x, y, w, h);
+        bars(g, font, x, y, w, h, values, MenuStyle.OR, ScreenChrome.bad(), MenuStyle.DIM, MenuStyle.TRACK,
+                MenuStyle.TEXT_SHADOW);
     }
 
     private static void bars(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, long[] values, int up,

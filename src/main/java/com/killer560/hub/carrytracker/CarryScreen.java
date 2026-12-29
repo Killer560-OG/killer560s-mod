@@ -132,6 +132,8 @@ public class CarryScreen extends WindowScreen {
         // Six columns, the same ones on the list and on a carry's page.
         int step = (inner + GAP) / 6;
         int col = step - GAP;
+        // On a narrow window Runs gives "Pay Every", the longest label, the room it needs.
+        int extra = Math.max(0, this.font.width("Pay Every") + GAP - col);
         int two = step + col;
         int y = top;
         if (edit) {
@@ -147,8 +149,8 @@ public class CarryScreen extends WindowScreen {
                     }).refreshOnOpen(CarryScreen::partyOptions);
         }
         int x = left + 2 * step;
-        runsBox = box("Runs", null, 3, x, y, col);
-        x += step;
+        runsBox = box("Runs", null, 3, x, y, col - extra);
+        x += step - extra;
         List<DropdownWidget.Option<String>> floors = new ArrayList<>();
         for (String f : CarryTracker.FLOORS) {
             floors.add(DropdownWidget.Option.of(f, CarryTracker.floorName(f)));
@@ -156,9 +158,9 @@ public class CarryScreen extends WindowScreen {
         label("Floor", x, y);
         dropdown(floors, floor, null, x, y + LABEL_H, col, v -> floor = v);
         x += step;
-        everyBox = ScreenTip.tip(box("Pay Every", null, 3, x, y, col),
+        everyBox = ScreenTip.tip(box("Pay Every", null, 3, x, y, col + extra),
                 "How many runs each payment covers. Leave it blank if they paid in full: nothing is ever due then.");
-        x += step;
+        x += step + extra;
         amountBox = ScreenTip.tip(box("Amount", null, 16, x, y, right - x),
                 "The coins of each payment, like 500k or 5m. With Pay Every blank: what they paid up front (may stay blank).");
         for (ThemedEditBox box : List.of(runsBox, everyBox, amountBox)) {

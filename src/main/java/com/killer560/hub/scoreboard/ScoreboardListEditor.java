@@ -2,9 +2,7 @@ package com.killer560.hub.scoreboard;
 
 import com.killer560.hub.gui.DragListWidget;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -125,15 +123,14 @@ public final class ScoreboardListEditor {
                     st.selected = null;
                     st.scroll.scroll = 0;
                     rebuild.run();
-                }).bounds(x + half + GAP, y, width - half - GAP, 18).build());
+                }).danger(true).bounds(x + half + GAP, y, width - half - GAP, 18).build());
         y += ROW;
         if (!st.addOpen) return y;
         if (picks.isEmpty()) {
-            out.add(new StringWidget(x, y, width, 12, Component.literal("§7Every " + section.one.toLowerCase()
-                    + " is already on the board."), Minecraft.getInstance().font));
+            ScoreboardEditorScreen.hint(out, x, y + 1, width, "Every " + section.one.toLowerCase() + " is already on the board.");
             return y + 16;
         }
-        int cols = width >= 330 ? 3 : 2;
+        int cols = width >= 330 ? 3 : width >= 200 ? 2 : 1;
         int colW = (width - GAP * (cols - 1)) / cols;
         for (int i = 0; i < picks.size(); i++) {
             E e = picks.get(i);

@@ -112,10 +112,11 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
         Minecraft mc = this.minecraft;
         boolean guest = SimGuest.isGuest(mc);
         if (guest) {
-            nav.addBack(this::addRenderableWidget, parent);
+            nav.addMultiplayer(this::addRenderableWidget, null, parent);
         } else {
             nav.addItems(this::addRenderableWidget, null, parent, null);
         }
+        nav.addBack(this::addRenderableWidget, this::back);
         View v = shown();
         int x = nav.contentX, y = nav.contentY + 20, w = nav.contentW;
         if (v == View.CREATE || v == View.JOIN) {
@@ -135,13 +136,24 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
         if (v == View.JOIN && lanDetector == null) startLan();
     }
 
+    /** Back leaves Invite Players for the room first. */
+    private void back() {
+        if (shown() != View.INVITE) {
+            onClose();
+            return;
+        }
+        view = View.SESSION;
+        message = "";
+        rebuildWidgets();
+    }
+
     private SettingsButtonWidget tabButton(String label, boolean on, int x, int y, int w, View to) {
-        return SettingsButtonWidget.builder(Component.literal(on ? "> " + label + " <" : label), b -> {
+        return SettingsButtonWidget.builder(Component.literal(label), b -> {
             view = to;
             message = "";
             rebuildWidgets();
             if (to == View.JOIN) fetchRooms();
-        }).bounds(x, y, w, 20).build();
+        }).toggle(on).bounds(x, y, w, 20).build();
     }
 
     // ---- Create ----
@@ -168,7 +180,7 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
         addStartAt(x, y, w, false);
         y += ROW + 4;
         SettingsButtonWidget create = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Create Room"),
-                b -> create()).bounds(x, y, w, 20).build());
+                b -> create()).primary().bounds(x, y, w, 20).build());
         nameBox.pressOnEnter(create);
         passwordBox.pressOnEnter(create);
     }
@@ -219,11 +231,11 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Decline"), b -> {
                 SimReach.act(this.minecraft, "decline", inv.id());
                 rebuildWidgets();
-            }).bounds(x + w - 2 * bw - 4, y, bw, 20).build());
+            }).danger(true).bounds(x + w - 2 * bw - 4, y, bw, 20).build());
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Block"), b -> {
                 SimReach.act(this.minecraft, "block", inv.id());
                 rebuildWidgets();
-            }).bounds(x + w - bw, y, bw, 20).build());
+            }).danger(true).bounds(x + w - bw, y, bw, 20).build());
             y += ROW;
         }
         int listed = 0;
@@ -433,7 +445,7 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
         for (SimHost.Guest g : SimHost.guests()) {
             UUID id = g.uuid();
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Kick"),
-                    b -> SimHost.kick(this.minecraft, id)).bounds(x + w - 50, y, 50, 18).build());
+                    b -> SimHost.kick(this.minecraft, id)).danger(true).bounds(x + w - 50, y, 50, 18).build());
             y += ROW;
         }
         guestKey = guestsKey();
@@ -472,14 +484,9 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
     // ---- Invite (owner) ----
 
     private void initInvite(int x, int y, int w) {
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> {
-            view = View.SESSION;
-            message = "";
-            rebuildWidgets();
-        }).bounds(x, y, 60, 18).build());
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Refresh"), b -> fetchReach(true))
                 .bounds(x + w - 70, y, 70, 18).build());
-        y += ROW + 11;
+        y += ROW;
         int bottom = nav.contentBottom - ROW * 2;
         for (String name : reachable) {
             if (y + ROW > bottom) break;
@@ -693,7 +700,7 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
         y += 20;
         if (v == View.SESSION && SimGuest.isGuest(this.minecraft)) {
             SimCoop.Info info = SimGuest.info();
-            y += 0;
+
             ScreenChrome.text(g, "Owner: " + (info == null ? "?" : info.owner()), x, y, MenuStyle.TXT);
             ScreenChrome.text(g, "Playing: " + (info == null ? "?" : info.mode() + " " + info.floor()
                     + (info.mode().equals("boss") ? " " + info.phase() : "")), x, y + 11, MenuStyle.TXT);
@@ -718,26 +725,26 @@ public final class SimMultiplayerScreen extends Screen implements MenuThemedScre
                 py += ROW;
             }
         } else if (v == View.INVITE) {
-            ScreenChrome.text(g, reachState.isEmpty() ? "Friends who can join now:" : reachState, x, y + ROW + 2, MenuStyle.TXT_SOFT);
-            int py = y + ROW + 11 + 5;
+            ScreenChrome.text(g, reachState.isEmpty() ? "Friends who can join now:" : reachState, x, y + 5, MenuStyle.TXT_SOFT);
+            int py = y + ROW + 5;
             for (String n : reachable) {
                 if (py + ROW > nav.contentBottom - ROW * 2) break;
                 ScreenChrome.text(g, n, x, py, MenuStyle.TXT);
                 py += ROW;
             }
-            ScreenChrome.text(g, "Invite by name", x, nav.contentBottom - ROW * 2 + 2 + 5, MenuStyle.TXT);
+            ScreenChrome.text(g, "Invite by name", x, nav.contentBottom - ROW * 2 + 2 + 5, MenuStyle.DIM);
         } else if (v == View.CREATE) {
             y += ROW + 6;
-            ScreenChrome.text(g, "Room Name", x, y + 5, MenuStyle.TXT);
-            ScreenChrome.text(g, "Password", x, y + ROW + 5, MenuStyle.TXT);
+            ScreenChrome.text(g, "Room Name", x, y + 5, MenuStyle.DIM);
+            ScreenChrome.text(g, "Password", x, y + ROW + 5, MenuStyle.DIM);
             if (SimHost.opening()) ScreenChrome.text(g, SimHost.status(), x, y + ROW * 4 + 8, MenuStyle.TXT_SOFT);
         } else {
             y += ROW + 6;
-            ScreenChrome.text(g, "Rooms (" + SimGuest.mc() + ")", x, y + 5, MenuStyle.TXT);
+            ScreenChrome.text(g, "Rooms (" + SimGuest.mc() + ")", x, y + 5, MenuStyle.DIM);
             if (!listState.isEmpty()) ScreenChrome.text(g, listState, x, y + ROW + 5, MenuStyle.TXT_SOFT);
             int by = nav.contentBottom - ROW * 4 + 2 + (passwordFor != null ? ROW : 0);
-            if (passwordFor != null) ScreenChrome.text(g, "Password", x, by - ROW + 5, MenuStyle.TXT);
-            ScreenChrome.text(g, "Join by address", x, by + 5, MenuStyle.TXT);
+            if (passwordFor != null) ScreenChrome.text(g, "Password", x, by - ROW + 5, MenuStyle.DIM);
+            ScreenChrome.text(g, "Join by address", x, by + 5, MenuStyle.DIM);
         }
         if (!message.isEmpty()) ScreenChrome.text(g, message, x, nav.contentBottom - 10, messageColor);
         super.extractRenderState(g, mouseX, mouseY, partialTick);

@@ -65,6 +65,8 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     private static final int CHIP_H = 16;
     /** The narrowest bubble: the nav row under it (Skip Guide, the dots, Previous, Next) fits its width. */
     private static final int NAV_MIN_W = 300;
+    /** The same on a window without that room, where the row has no dots and its buttons are smaller. */
+    private static final int NAV_SMALL_W = 170;
     private static final String TIME_TEXT = "About 1 minute";
 
     private final Screen parent;
@@ -94,6 +96,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     /** The nav row's span (the bubble's target width). */
     private int navX0;
     private int navX1;
+    private boolean navSmall;
 
     /** Widgets drawn inside the bubble (they float with it). */
     private final List<AbstractWidget> bubbleWidgets = new ArrayList<>();
@@ -400,7 +403,9 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                 need = Math.max(need, line.size() * cell + (line.size() - 1) * GAP);
             }
         }
-        int innerW = gridWidth(Math.max(Math.max(bubble.textWidth(), need), NAV_MIN_W - 2 * SpeechBubble.padX()),
+        navSmall = lane[1] - lane[0] < NAV_MIN_W - 12;
+        int innerW = gridWidth(Math.max(Math.max(bubble.textWidth(), need),
+                        (navSmall ? NAV_SMALL_W : NAV_MIN_W) - 2 * SpeechBubble.padX()),
                 Math.max(avail, need), lines);
         int bw = innerW + 2 * SpeechBubble.padX();
         int bh = bubble.textHeight() + 2 * SpeechBubble.padY() + (lines.isEmpty() ? 0 : lines.size() * (CHIP_H + GAP) + 4);
@@ -437,16 +442,18 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         navX1 = bx + bw;
         int ny = navY();
         boolean last = index == scenes.size() - 1;
-        nextButton = new IntroButton(navX1 - 64, ny, 64, NAV_H, last ? "Finish" : "Next", IntroButton.Kind.PRIMARY,
+        int nextW = navSmall ? 44 : 64;
+        int previousW = navSmall ? 54 : 70;
+        nextButton = new IntroButton(navX1 - nextW, ny, nextW, NAV_H, last ? "Finish" : "Next", IntroButton.Kind.PRIMARY,
                 this::next);
         nextButton.active = !nextBlocked();
         add(nextButton, false);
         if (index > 0) {
-            add(new IntroButton(navX1 - 64 - GAP - 70, ny, 70, NAV_H, "Previous", IntroButton.Kind.PLAIN, this::previous),
-                    false);
+            add(new IntroButton(navX1 - nextW - GAP - previousW, ny, previousW, NAV_H, "Previous", IntroButton.Kind.PLAIN,
+                    this::previous), false);
         }
         if (!last) {
-            add(new IntroButton(navX0, ny, 74, NAV_H, "Skip Guide", IntroButton.Kind.PLAIN, this::finish), false);
+            add(new IntroButton(navX0, ny, navSmall ? 60 : 74, NAV_H, "Skip Guide", IntroButton.Kind.PLAIN, this::finish), false);
         }
     }
 
@@ -791,7 +798,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         }
 
         // Nav extras, in the bubble's look: the time estimate in its own small box on the first scene, else the dots.
-        if (!confirmingSkip) {
+        if (!confirmingSkip && !navSmall) {
             if (index == 0) {
                 drawTimeBox(g, timeBox()[0], navY());
             } else {

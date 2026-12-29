@@ -1,109 +1,73 @@
 package com.killer560.hub.inventorytheme;
 
-import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.PanelTheme;
-import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import java.util.function.IntConsumer;
 
 /**
  * The Inventory Theme's Customize screen, opened from the Customize row the tab shows while its Theme is Custom. It
  * holds everything the Custom look is made of: the Base colors (Amber, Dark or Light), and the slot and accent
  * colors, each following the Base or a picked color. Every change is saved at once and drawn in the next inventory.
  */
-public final class InventoryCustomizeScreen extends Screen implements MenuThemedScreen {
+public final class InventoryCustomizeScreen extends WindowScreen {
 
-    private final Screen parent;
-    private int[] themedBounds = new int[4];
+    /** Top of the next row while the window is built. */
+    private int y;
 
     public InventoryCustomizeScreen(Screen parent) {
-        super(Component.literal("Customize Inventory Theme"));
-        this.parent = parent;
+        super("Customize Inventory Theme", parent, 280, 0);
     }
 
     @Override
-    public int[] themedPanelBounds() {
-        return themedBounds.clone();
-    }
-
-    @Override
-    protected void init() {
+    protected void fit() {
         InventoryThemeConfig cfg = InventoryThemeConfig.getInstance();
-        int width = 220;
-        int x = this.width / 2 - width / 2;
-        int y = this.height / 2 - 70;
+        int rows = 3 + (cfg.isUseCustomSlotColor() ? 1 : 0) + (cfg.isUseCustomAccent() ? 1 : 0);
+        maxH = CONTENT_Y + rows * (CONTROL_H + GAP) - GAP + PAD;
+    }
 
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(baseText(cfg), (btn, dir) -> {
-                    cfg.setTheme(SettingsButtonWidget.step(cfg.getTheme(), dir));
-                    cfg.save();
-                    this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build(), "The color theme your inventory and chest screens are drawn in. Left click forward, right click back."));
-        y += 26;
-
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(slotModeText(cfg), (btn, dir) -> {
-                    cfg.setUseCustomSlotColor(!cfg.isUseCustomSlotColor());
-                    cfg.save();
-                    this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build(), "Base: item slots take the theme's color. Custom: they take the Slot Color you pick below."));
-        y += 24;
+    @Override
+    protected void build() {
+        InventoryThemeConfig cfg = InventoryThemeConfig.getInstance();
+        y = top;
+        step(cfg, baseText(cfg), "The color theme your inventory and chest screens are drawn in. Left click forward, right click back.",
+                dir -> cfg.setTheme(SettingsButtonWidget.step(cfg.getTheme(), dir)));
+        step(cfg, slotModeText(cfg), "Base: item slots take the theme's color. Custom: they take the Slot Color you pick below.",
+                dir -> cfg.setUseCustomSlotColor(!cfg.isUseCustomSlotColor()));
         if (cfg.isUseCustomSlotColor()) {
-            this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(ColorSwatch.label("Slot Color", cfg.getSlotColor()), btn ->
-                            McCompat.setScreen(Minecraft.getInstance(), new ColorPickerScreen(this, "Slot Color",
-                                    cfg.getSlotColor(), cfg.getTheme().invSlotBg, argb -> {
-                                cfg.setCustomSlotColor(argb);
-                                cfg.save();
-                            }))).bounds(x, y, width, 20).build(), "Color of the item slots. Click to open the color picker."));
-            y += 24;
+            color(cfg, "Slot Color", cfg.getSlotColor(), cfg.getTheme().invSlotBg, "Color of the item slots. Click to open the color picker.",
+                    cfg::setCustomSlotColor);
         }
-
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(accentModeText(cfg), (btn, dir) -> {
-                    cfg.setUseCustomAccent(!cfg.isUseCustomAccent());
-                    cfg.save();
-                    this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build(), "Base: borders and highlights take the theme's accent. Custom: they take the Accent Color you pick below."));
-        y += 24;
+        step(cfg, accentModeText(cfg), "Base: borders and highlights take the theme's accent. Custom: they take the Accent Color you pick below.",
+                dir -> cfg.setUseCustomAccent(!cfg.isUseCustomAccent()));
         if (cfg.isUseCustomAccent()) {
-            this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(ColorSwatch.label("Accent Color", cfg.getAccentColor()), btn ->
-                            McCompat.setScreen(Minecraft.getInstance(), new ColorPickerScreen(this, "Accent Color",
-                                    cfg.getAccentColor(), cfg.getTheme().invAccent, argb -> {
-                                cfg.setCustomAccentColor(argb);
-                                cfg.save();
-                            }))).bounds(x, y, width, 20).build(), "Color of the screen's borders and highlights. Click to open the color picker."));
-            y += 24;
+            color(cfg, "Accent Color", cfg.getAccentColor(), cfg.getTheme().invAccent,
+                    "Color of the screen's borders and highlights. Click to open the color picker.", cfg::setCustomAccentColor);
         }
-
-        y += 8;
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(x, y, width, 20).build(), "Closes this screen and goes back to the menu. Changes are already saved."));
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        int px = this.width / 2 - 130;
-        int py = this.height / 2 - 104;
-        themedBounds = new int[]{px, py, 260, 214};
-        ScreenChrome.frame(graphics, px, py, 260, 214);
-        ScreenChrome.headerBar(graphics, px, py, 260);
-        ScreenChrome.titleCentred(graphics, "Customize Inventory Theme", this.width / 2, py + 10, false);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    private void step(InventoryThemeConfig cfg, Component text, String tip, IntConsumer change) {
+        add(SettingsButtonWidget.cycling(text, (btn, dir) -> {
+            change.accept(dir);
+            cfg.save();
+            rebuildWidgets();
+        }), tip, left, y, inner);
+        y += CONTROL_H + GAP;
     }
 
-    @Override
-    public void onClose() {
-        McCompat.setScreen(this.minecraft, parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+    private void color(InventoryThemeConfig cfg, String name, int now, int base, String tip, IntConsumer pick) {
+        add(SettingsButtonWidget.builder(ColorSwatch.label(name, now), btn ->
+                McCompat.setScreen(this.minecraft, new ColorPickerScreen(this, name, now, base, argb -> {
+                    pick.accept(argb);
+                    cfg.save();
+                }))), tip, left, y, inner);
+        y += CONTROL_H + GAP;
     }
 
     private static Component baseText(InventoryThemeConfig cfg) {

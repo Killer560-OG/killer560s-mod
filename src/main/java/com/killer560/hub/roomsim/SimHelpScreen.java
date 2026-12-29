@@ -24,8 +24,8 @@ import java.util.Map;
 
 /**
  * "Dungeon Sim Help" (simhelp-1117, simhelp-polish-1118): the sim menu's own frame ({@link SimMenuNav}): its raised column lists
- * the pages with Close at the bottom, the page sits in a recessed well with its pictures under the text, and Back / Next sit at
- * the bottom right with the page count centered on the panel. Pages come from {@link SimHelp#pages()} and are laid out when the
+ * the pages, the page sits in a recessed well with its pictures under the text, and Previous / Next sit at the bottom right
+ * with the page count centered on the panel. Pages come from {@link SimHelp#pages()} and are laid out when the
  * screen opens, resizes or changes page; the pictures are read off the render thread the first time a page shows them and freed
  * when the screen closes ({@link GuiImages}). Nothing runs per tick. Colors are the menu theme's ({@link MenuStyle}).
  */
@@ -92,14 +92,14 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
         out.put("well", new int[]{wx, wy, ww, wh});
         out.put("text", new int[]{tx, ty, tw, th});
         int lw = MenuStyle.font().width(label);
-        out.put("label", new int[]{pageLabelCenter() - lw / 2, nav.backY() + 6, lw, 8});
+        out.put("label", new int[]{pageLabelCenter() - lw / 2, nav.footY() + 5, lw, 8});
         for (int i = 0; i < pics.length; i++) {
             out.put("pic" + i, new int[]{pics[i][0], ty + pics[i][1] - scroll, pics[i][2], pics[i][3]});
         }
         int i = 0;
         for (var w : this.children()) {
             if (!(w instanceof net.minecraft.client.gui.components.AbstractWidget a)) continue;
-            String name = a == back ? "back" : a == next ? "next" : a.getMessage().getString().equals("Close") ? "close" : "page" + i++;
+            String name = a == back ? "back" : a == next ? "next" : a.getMessage().getString().equals("Back") ? "close" : "page" + i++;
             out.put(name, new int[]{a.getX(), a.getY(), a.getWidth(), a.getHeight()});
         }
         return out;
@@ -116,24 +116,27 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
     protected void init() {
         nav = new SimMenuNav(this.width, this.height);
         themedBounds = new int[]{nav.panelX, nav.panelY, nav.panelW, nav.panelH};
-        // The page entries share the column above its Close; they shrink to fit nine in a short window.
+        // The page entries fill the column; they shrink to fit nine in a short window.
         int top = nav.sideY + 6;
-        int itemH = Math.max(12, Math.min(20, (nav.backY() - 12 - top + 3) / pages.size() - 3));
+        int itemH = Math.max(12, Math.min(20, (nav.sideY + nav.sideH - 6 - top + 3) / pages.size() - 3));
         for (int i = 0; i < pages.size(); i++) {
             int p = i;
             addRenderableWidget(new SimMenuNav.Item(pages.get(i).title(), i == page, nav.sideX + 4, top + i * (itemH + 3),
                     nav.sideW - 8, itemH, () -> showPage(p)));
         }
-        nav.addBack(this::addRenderableWidget, "Close", this::onClose);
+        nav.addBack(this::addRenderableWidget, this::onClose);
         int right = nav.contentX + nav.contentW;
+        label = "Page " + (page + 1) + " of " + pages.size();
+        // The page count stands in the panel's middle: a small window's two buttons share what is right of it.
+        int flipW = Math.min(60, (right - pageLabelCenter() - this.font.width(label) / 2 - 8) / 2);
         next = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Next"), b -> showPage(page + 1))
-                .bounds(right - 50, nav.backY(), 50, 20).build());
-        back = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> showPage(page - 1))
-                .bounds(right - 104, nav.backY(), 50, 20).build());
+                .bounds(right - flipW, nav.footY(), flipW, 18).build());
+        back = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Previous"), b -> showPage(page - 1))
+                .bounds(right - 2 * flipW - 4, nav.footY(), flipW, 18).build());
         wx = nav.contentX;
         wy = nav.contentY;
         ww = nav.contentW;
-        wh = nav.backY() - 6 - wy;
+        wh = nav.footY() - 6 - wy;
         tx = wx + PAD;
         ty = wy + PAD - 2;
         tw = ww - 2 * PAD - 6;
@@ -164,7 +167,6 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
             y += h + (cmd ? 2 : 0);
         }
         rows = out;
-        label = "Page " + (page + 1) + " of " + pages.size();
         settingsY = -1;
         if (p.settingsButton()) {
             settingsY = y + 2;
@@ -275,7 +277,7 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        nav.drawFrame(g, this.width, this.height, "DUNGEON SIM HELP", false);
+        nav.drawFrame(g, this.width, this.height, "Dungeon Sim Help", false);
         ScreenChrome.well(g, wx, wy, ww, wh);
         int hovered = rowAt(mouseX, mouseY);
         g.enableScissor(wx + 1, wy + 1, wx + ww - 1, wy + wh - 1);
@@ -329,7 +331,7 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
         picturesShown = shown;
         g.disableScissor();
         if (maxScroll() > 0) ScreenChrome.scrollbar(g, wx + ww - 6, wy + 3, wh - 6, scroll, maxScroll(), th);
-        ScreenChrome.centered(g, label, pageLabelCenter(), nav.backY() + 6, MenuStyle.DIM);
+        ScreenChrome.centered(g, label, pageLabelCenter(), nav.footY() + 5, MenuStyle.DIM);
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 }

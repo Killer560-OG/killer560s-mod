@@ -53,6 +53,9 @@ public final class DropdownWidget<T> extends AbstractWidget {
     private Supplier<List<Option<T>>> source;
     private final Consumer<T> onSelect;
     private int selected;
+    /** What the closed button reads. */
+    private String shown;
+    private final ButtonText text = new ButtonText();
     /** The screen's size the list must stay inside (0: the window's GUI-scaled size). */
     private int limitW;
     private int limitH;
@@ -163,7 +166,8 @@ public final class DropdownWidget<T> extends AbstractWidget {
     }
 
     private void updateMessage() {
-        setMessage(Component.literal(options.get(selected).buttonLabel()));
+        shown = options.get(selected).buttonLabel();
+        setMessage(Component.literal(shown));
     }
 
     private int screenW() {
@@ -289,11 +293,11 @@ public final class DropdownWidget<T> extends AbstractWidget {
         r.submit();
         Font font = Minecraft.getInstance().font;
         int arrowW = font.width(ARROW);
-        String raw = getMessage().getString();
-        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(raw) : raw, w - 14 - arrowW);
         int ty = y0 + (h - 8) / 2;
-        int color = !active ? MenuStyle.DIM2 : (hover || isOpen ? MenuStyle.OR_HOVER : MenuStyle.OR);
-        MenuStyle.text(graphics, label, x0 + 6, ty, faded(color));
+        boolean lit = hover || isOpen;
+        text.fit(shown, w - 14 - arrowW, true, false);
+        text.draw(graphics, x0 + 6, ty, faded(!active ? MenuStyle.DIM2 : lit ? MenuStyle.TXT_HOVER : MenuStyle.TXT),
+                faded(!active ? MenuStyle.DIM2 : lit ? MenuStyle.OR_HOVER : MenuStyle.OR), MenuStyle.TEXT_SHADOW);
         MenuStyle.text(graphics, ARROW, x0 + w - 6 - arrowW, ty, faded(isOpen ? MenuStyle.OR_HOVER : MenuStyle.DIM));
     }
 

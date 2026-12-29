@@ -6,6 +6,7 @@
  },
  "tooltips": {
   "split timers": "Shows a HUD timing each part of a dungeon run.",
+  "split timers/best run pace": "Shows next to each split how much slower (red) or faster (green) it was than in your personal best run on that floor, and a Pace line with the finish time you are heading for. Only finished runs with an S or S+ count.",
   "split timers/counting": "Every 0.01s shows times as measured; Ticks rounds every split time to the nearest 0.05s, one server tick.",
   "split timers/lag lost": "A Lag line under the Total: how much of the run server lag cost (the Total minus the time in parentheses).",
   "split timers/lagless times": "After each split's time, the same split without server lag in parentheses: \"Blood Rush: 22.39s (19.59s)\". Also on the chat lines.",

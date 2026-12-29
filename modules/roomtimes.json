@@ -1,0 +1,27 @@
+{
+  "id": "roomtimes",
+  "name": "Room Times",
+  "blurb": "Your best and average time per room.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "roomtimes"
+    ],
+    "classes": [
+      "gui/tab/RoomTimesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/roomtimes/**"
+  ],
+  "entry": "com.killer560.hub.roomtimes.RoomTimesModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "livemap"
+  ]
+}

@@ -31,6 +31,8 @@ public final class SplitTimersConfig {
     private boolean score300Split = true;
     /** A "300 Score" row on the HUD, on its own or beside the chat line. Default OFF. */
     private boolean score300Hud = false;
+    /** Every split against the best run on this floor, and the finish time that leads to. Default OFF. */
+    private boolean bestPace = false;
     // Core entry times: see CoreEntryTimes.
     private boolean coreEntryTimes = false;
     /** Prints the slowest player into the core as a client-side Mod Chat line. Default OFF. */
@@ -70,6 +72,7 @@ public final class SplitTimersConfig {
             .add("watcherMoveSplit", false, c -> c.watcherMoveSplit, (c, v) -> c.watcherMoveSplit = v)
             .add("score300Split", true, c -> c.score300Split, (c, v) -> c.score300Split = v)
             .add("score300Hud", false, c -> c.score300Hud, (c, v) -> c.score300Hud = v)
+            .add("bestPace", false, c -> c.bestPace, (c, v) -> c.bestPace = v)
             .add("coreEntryTimes", false, c -> c.coreEntryTimes, (c, v) -> c.coreEntryTimes = v)
             .add("coreEntrySlowestChat", false, c -> c.coreEntrySlowestChat, (c, v) -> c.coreEntrySlowestChat = v)
             .add("coreEntrySlowestParty", false, c -> c.coreEntrySlowestParty, (c, v) -> c.coreEntrySlowestParty = v)
@@ -130,6 +133,10 @@ public final class SplitTimersConfig {
     public boolean isScore300Hud() { return score300Hud; }
 
     public void setScore300Hud(boolean v) { score300Hud = v; }
+
+    public boolean isBestPace() { return bestPace; }
+
+    public void setBestPace(boolean v) { bestPace = v; }
 
     public boolean isWatcherMoveSplit() { return watcherMoveSplit; }
 

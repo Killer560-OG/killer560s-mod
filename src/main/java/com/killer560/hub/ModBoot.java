@@ -228,6 +228,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("dungeonalerts");
         Modules.loadHere("croesus");
         Modules.loadHere("carrytracker");
+        Modules.loadHere("roomtimes");
         part("profit commands", () -> com.killer560.hub.gui.profit.ProfitCommands.register());
         part("HUD", () -> com.killer560.hub.hud.HudInGameRenderer.register());
         Modules.loadHere("maskinvincibility");

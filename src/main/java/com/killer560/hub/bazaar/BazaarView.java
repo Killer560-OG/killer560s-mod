@@ -41,7 +41,7 @@ import java.util.regex.Pattern;
 /**
  * The Bazaar screen: one layout for browsing and for Hypixel's real menus.
  * <pre>
- *  ┌ Bazaar  ‹ Back   Farming › Wheat &amp; Seeds › Wheat               [ Search products...   ] [Hypixel menu] ┐
+ *  ┌ ‹ Back   Bazaar  Farming › Wheat &amp; Seeds › Wheat               [ Search products...   ] [Hypixel menu] ┐
  *  │ / Farming  \/ Mining  \/ Combat  \/ Woods &amp; Fishes \/ Oddities \  (folder tabs, the full width)          │
  *  │ Recent        │ content: the product list (API), a product with its four trade buttons, a step of an order,   │
  *  │  Wheat        │          Manage Orders ...                                                                    │
@@ -405,11 +405,9 @@ public final class BazaarView {
 
     private static void drawHeader(int x, int y, int w, BazaarReskin.State cp, Mode shown) {
         region("header", x, y - 1, w, 14);
-        String brand = "§lBazaar";
-        text("header", brand, x, y + 2, t.accentBright());
-        int bx = x + font.width(brand) + 8;
+        int bx = x;
 
-        // Back: Hypixel's own Go Back on a menu page; out of a preview, back to the list.
+        // Back, at the left end as in every window: Hypixel's own Go Back on a menu page; out of a preview, back to the list.
         // A product page has two ("To Wheat & Seeds", "To Bazaar"): one button each, nearest first.
         List<BazaarPages.Item> backs = new ArrayList<>();
         if (shown == Mode.CONTAINER && cp != null) {
@@ -440,7 +438,10 @@ public final class BazaarView {
             }
             bx += bw + 4;
         }
-        bx += backs.isEmpty() ? 0 : 2;
+        String brand = "§lBazaar";
+        bx += backs.isEmpty() ? 0 : 4;
+        text("header", brand, bx, y + 2, t.accentBright());
+        bx += font.width(brand) + 8;
 
         int right = x + w;
         if (cp != null) {

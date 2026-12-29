@@ -4,7 +4,6 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.proxy.config.ProxyConfig;
 import com.killer560.hub.proxy.config.ProxyType;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 /**
  * Proxy editor, opened from the Swap Accounts screen's "Set Universal Proxy" button. While the universal proxy is ON,
@@ -20,7 +19,7 @@ public class ProxyConfigScreen extends ProxyFormScreen {
 
     /** @param target the per-instance proxy ({@link ProxyConfig#getInstance()}) or the shared universal one. */
     public ProxyConfigScreen(Screen parent, ProxyConfig target) {
-        super(parent, Component.literal("Universal Proxy"));
+        super(parent, "Universal Proxy");
         this.target = target;
     }
 

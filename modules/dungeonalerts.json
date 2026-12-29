@@ -23,6 +23,7 @@
       "dungeonalerts/SecretClicked",
       "dungeonalerts/SecretSound",
       "dungeonalerts/ShadowAssassinAlert",
+      "dungeonalerts/StackAlert",
       "dungeonalerts/TerracottaTimer",
       "dungeonalerts/WitherKingAlerts",
       "dungeonalerts/DungeonAlertsModule",

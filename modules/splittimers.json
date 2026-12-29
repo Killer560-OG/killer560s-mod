@@ -27,5 +27,8 @@
     "core",
     "terminals",
     "lib-dungeon"
+  ],
+  "optional": [
+    "runsummary"
   ]
 }

@@ -2,6 +2,7 @@ package com.killer560.hub.gui.profit;
 
 import com.killer560.hub.experiments.ExperimentsConfig;
 import com.killer560.hub.experiments.ExperimentsProfitTracker;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;

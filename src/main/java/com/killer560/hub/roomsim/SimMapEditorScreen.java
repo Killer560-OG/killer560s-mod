@@ -154,6 +154,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
         panelW = nav.panelW;
         panelH = nav.panelH;
         nav.addItems(this::addRenderableWidget, SimMenuNav.Page.DESIGNER, parent, null);
+        nav.addBack(this::addRenderableWidget, this::onClose);
         int cx = nav.contentX;
         int cw = nav.contentW;
 
@@ -192,24 +193,26 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
                 }).bounds(listX + listW - filtersW, nav.contentY, filtersW, 18).toggle(chosen > 0).build());
 
 
-        // Row A - the random floor: its settings and the button that builds one.
+        // Row A - the random floor: its settings and the button that builds one. A narrow page gives Rooms to blood, the
+        // longest, more of the row; the narrowest puts Puzzles and Generate on a row of their own.
         int ay = rowAY();
-        int aAvail = cw - 18;
-        int wFloor = aAvail * 24 / 100;
-        int wSlider = aAvail * 27 / 100;
-        int wGen = aAvail - wFloor - wSlider * 2;
+        int gap = narrow() ? 4 : 6;
+        int aAvail = cw - gap * (twoRows() ? 1 : 3);
+        int wFloor = aAvail * (twoRows() ? 34 : narrow() ? 19 : 24) / 100;
+        int wBlood = twoRows() ? aAvail - wFloor : aAvail * (narrow() ? 40 : 27) / 100;
+        int wPuzzles = aAvail * (twoRows() ? 50 : narrow() ? 21 : 27) / 100;
         int ax = cx;
         addRenderableWidget(SettingsButtonWidget.cycling(
-                Component.literal("§6" + floor.label), (b, dir) -> {
+                Component.literal(floor.label), (b, dir) -> {
                     floor = SettingsButtonWidget.step(floor, dir);
                     floorChanged();
                     rebuildWidgets();
                 }).bounds(ax, ay, wFloor, 20).build());
-        ax += wFloor + 6;
+        ax += wFloor + gap;
         // Both sliders stop at what this floor can hold, and Puzzles follows Rooms to blood (they compete for cells).
         clampSliders();
         SimSlider[] puzzlesRef = new SimSlider[1];
-        addRenderableWidget(new SimSlider(ax, ay, wSlider, "Rooms to blood",
+        addRenderableWidget(new SimSlider(ax, ay, wBlood, "Rooms to blood",
                 SimFloorGen.MIN_ROOMS_TO_BLOOD, floor.maxRoomsToBlood(), roomsToBlood,
                 v -> {
                     roomsToBlood = v;
@@ -217,20 +220,25 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
                         puzzlesRef[0].setMax(puzzlesTop());
                     }
                 }));
-        ax += wSlider + 6;
-        puzzlesRef[0] = addRenderableWidget(new SimSlider(ax, ay, wSlider, "Puzzles",
+        ax += wBlood + gap;
+        if (twoRows()) {
+            ax = cx;
+            ay += 24;
+        }
+        puzzlesRef[0] = addRenderableWidget(new SimSlider(ax, ay, wPuzzles, "Puzzles",
                 SimFloorGen.MIN_PUZZLES, puzzlesTop(), puzzleCount,
                 v -> puzzleCount = v));
-        ax += wSlider + 6;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§aGenerate"), b -> preview())
-                .bounds(ax, ay, wGen, 20).build());
+        ax += wPuzzles + gap;
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Generate"), b -> preview())
+                .bounds(ax, ay, cx + cw - ax, 20).build());
 
         // Row B - the drawn floor: the drawing tools, and Play for what is on the grid.
-        int by = rowAY() + 24;
-        int count = 4;
-        int bw = (cw - 6 * (count - 1)) / count;
-        // The division's remainder goes one unit each to the first buttons so Play's right edge meets Generate's.
-        int extra = cw - 6 * (count - 1) - bw * count;
+        int by = ay + 24;
+        // Equal widths (the first ones take the division's remainder); the narrowest page gives each what its label needs.
+        int even = cw - gap * 3;
+        int wClear = twoRows() ? 36 : (even + 3) / 4;
+        int wLoad = twoRows() ? 33 : (even + 2) / 4;
+        int wMobs = twoRows() ? 55 : (even + 1) / 4;
         int bx = cx;
 
         // Clear takes the generation off first (keeping pinned rooms); with none, it wipes the drawing.
@@ -250,16 +258,16 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
                 rebuildOccupancy();
                 status = "cleared";
             }
-        }).bounds(bx, by, bw + (extra > 0 ? 1 : 0), 20).build());
-        bx += bw + (extra > 0 ? 1 : 0) + 6;
+        }).danger(true).bounds(bx, by, wClear, 20).build());
+        bx += wClear + gap;
 
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Load"), b -> {
             panel = panel == Panel.MAPS ? Panel.ROOMS : Panel.MAPS;
             scroll = 0;
             refilter();
             status = panel == Panel.MAPS ? "pick a floor you played" : "";
-        }).bounds(bx, by, bw + (extra > 1 ? 1 : 0), 20).build());
-        bx += bw + (extra > 1 ? 1 : 0) + 6;
+        }).bounds(bx, by, wLoad, 20).build());
+        bx += wLoad + gap;
 
         // Mobs: the floor Play builds gets starred mobs, Fels, wither doors and keys (SimMobFloor). Remembered.
         addRenderableWidget(SettingsButtonWidget.cycling(mobsLabel(), (b, dir) -> {
@@ -269,10 +277,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
             SimMobFloor.setEnabled(prefs.mobs);
             b.setMessage(mobsLabel());
             status = prefs.mobs ? "mobs, fels, wither doors and keys on the next floor" : "no mobs on the next floor";
-        }).bounds(bx, by, bw + (extra > 2 ? 1 : 0), 20).build());
-        bx += bw + (extra > 2 ? 1 : 0) + 6;
+        }).bounds(bx, by, wMobs, 20).build());
+        bx += wMobs + gap;
 
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§aPlay"), b -> play())
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Play"), b -> play())
                 .bounds(bx, by, cx + cw - bx, 20).primary().build());
 
         refilter();
@@ -697,37 +705,35 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
         drawGrid(g, mouseX, mouseY);
         drawList(g, mouseX, mouseY);
 
-        // Under the grid, fitted to the width before the list so it never runs under it.
+        // Under the grid, fitted to the width before the list so it never runs under it; a narrow page's list stops above it.
         ScreenChrome.text(g, fit(status.isEmpty()
                         ? "click a room, then a cell · right-click a cell to remove"
                         : status,
                 status.isEmpty() ? "click a room, then a cell" : null,
-                listX - 8 - areaX), areaX, areaY + areaSize + 4, MenuStyle.DIM);
+                narrow() ? nav.contentW : listX - 8 - areaX), areaX, narrow() ? listBottom() + 4 : areaY + areaSize + 4, MenuStyle.DIM);
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     /** The longest of {@code full} / {@code shorter} (nullable) that fits {@code maxWidth}, ellipsized if neither does. */
     private String fit(String full, String shorter, int maxWidth) {
         if (maxWidth <= 0 || this.font.width(full) <= maxWidth) return full;
-        if (shorter != null && this.font.width(shorter) <= maxWidth) return shorter;
-        String candidate = shorter != null ? shorter : full;
-        int ellipsis = this.font.width("...");
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < candidate.length(); i++) {
-            if (this.font.width(sb.toString() + candidate.charAt(i)) + ellipsis > maxWidth) break;
-            sb.append(candidate.charAt(i));
-        }
-        return sb + "...";
+        return MenuStyle.ellipsize(shorter != null ? shorter : full, maxWidth);
     }
 
+    /** A page too narrow for the status line to stand beside the list. */
+    private boolean narrow() { return nav.contentW < 380; }
+
+    /** The narrowest pages: the floor's settings take two rows. */
+    private boolean twoRows() { return nav.contentW < 250; }
+
     /** The lowest pixel the room list may use, derived from the button rows. */
-    private int listBottom() { return rowAY() - 8; }
+    private int listBottom() { return rowAY() - 8 - (narrow() ? 12 : 0); }
 
     /** The top of the grid and of the room list: under the search row. Read by the testkit. */
     public int listTop() { return nav.contentY + 24; }
 
-    /** The y of the upper button row (floor, sliders, Generate); the lower row (Clear, Load, Play) is 24 below. */
-    private int rowAY() { return nav.contentBottom - 20 - 24; }
+    /** The y of the upper button row (floor, sliders, Generate); the last row (Clear, Load, Mobs, Play) ends the page. */
+    private int rowAY() { return nav.contentBottom - 20 - (twoRows() ? 48 : 24); }
 
     /**
      * Lays the grid out in grid units of {@link #gk} whole screen pixels (a GUI unit is fractional pixels): lines sit

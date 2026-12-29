@@ -29,7 +29,7 @@ public class DungeonAlertsTab extends BaseTab {
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Shadow Assassin Alert", "Room Alerts", "Key Spawn Alert", "Rare Room Alerts", "Rare Drop Alerts",
-                "Wither King Statue Box", "Dimensional Slash Alert");
+                "Stacking Alert", "Wither King Statue Box", "Dimensional Slash Alert");
     }
 
     @Override
@@ -90,6 +90,30 @@ public class DungeonAlertsTab extends BaseTab {
         header(w, contentX, y, contentWidth, "Rare Drop Alerts");
         master(w, contentX, y, contentWidth, "Rare Drop Alerts", () -> cfg.rareDropAlert, v -> cfg.rareDropAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Rare Drop Sound", () -> cfg.rareDropSound, v -> cfg.rareDropSound = v);
+
+        // --- Stacking Alert --- you and a teammate clearing the same room; see StackAlert.
+        header(w, contentX, y, contentWidth, "Stacking Alert");
+        master(w, contentX, y, contentWidth, "Stacking Alert", () -> cfg.stackAlert, v -> cfg.stackAlert = v, requestRebuild);
+        sound(w, contentX, y, contentWidth, "Stacking Sound", () -> cfg.stackSound, v -> cfg.stackSound = v);
+        if (cfg.stackAlert || isSearchScan()) {
+            toggle(w, contentX, y[0], half, "Teammates Too", () -> cfg.stackOthers, v -> cfg.stackOthers = v);
+            int range = DungeonAlertsConfig.MAX_STACK_SECONDS - DungeonAlertsConfig.MIN_STACK_SECONDS;
+            w.add(new ThemedSliderButton(colB, y[0], half, 18, stackDelayLabel(cfg),
+                    (cfg.stackSeconds - DungeonAlertsConfig.MIN_STACK_SECONDS) / (double) range) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(stackDelayLabel(cfg));
+                }
+
+                @Override
+                protected void applyValue() {
+                    cfg.stackSeconds = DungeonAlertsConfig.MIN_STACK_SECONDS + (int) Math.round(this.value * range);
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+            y[0] += 24;
+        }
+
         header(w, contentX, y, contentWidth, "Wither King (M7)");
         master(w, contentX, y, contentWidth, "Wither King Statue Box", () -> cfg.witherKingStatueBox, v -> cfg.witherKingStatueBox = v, requestRebuild);
         y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.WITHER_KING, contentX, y[0], contentWidth);
@@ -142,6 +166,10 @@ public class DungeonAlertsTab extends BaseTab {
                         DungeonAlertsConfig.getInstance().save();
                     }));
                 }).bounds(x, y, width, 18).build());
+    }
+
+    private static Component stackDelayLabel(DungeonAlertsConfig cfg) {
+        return Component.literal("Stacking Delay: " + cfg.stackSeconds + " s");
     }
 
     private static Component displayLabel(DungeonAlertsConfig cfg) {

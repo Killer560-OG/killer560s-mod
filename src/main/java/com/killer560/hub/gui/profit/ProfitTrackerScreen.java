@@ -1,14 +1,13 @@
 package com.killer560.hub.gui.profit;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.gui.MenuThemedScreen;
+import com.killer560.hub.gui.WindowScreen;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -16,26 +15,23 @@ import java.util.List;
  * list on the left, and on the right a graph or a few detail lines, drawn with {@link ProfitPanels}; a subclass supplies
  * the numbers. Back and Escape return to {@code parent} (the {@code /profit} hub, or the game when opened directly).
  */
-public abstract class ProfitTrackerScreen extends Screen implements MenuThemedScreen {
+public abstract class ProfitTrackerScreen extends WindowScreen {
 
-    /** One headline card. */
-    protected record Card(String label, String value, int valueColor, String sub, int stripe) {
-    }
+    private static final int WELL_GAP = 6;
 
-    private final Screen parent;
-    private final String heading;
     /** When Reset Totals was first clicked (0 = not armed); an array so {@link ProfitScopeBar} can hold it. */
     private final long[] resetArmedAt = {0L};
 
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
+    // What the window shows, read again each tick; texts are cut into lines for the width they have.
+    private List<String> warning = List.of();
+    private List<Card> cards = List.of();
+    private List<String> listed = List.of();
+    private boolean nothing;
+    private List<String> detail = List.of();
+    private long[] graph;
 
     protected ProfitTrackerScreen(Screen parent, String heading) {
-        super(Component.literal(heading));
-        this.parent = parent;
-        this.heading = heading;
+        super(heading, parent, 0, 0);
     }
 
     protected abstract List<Card> cards();
@@ -81,117 +77,76 @@ public abstract class ProfitTrackerScreen extends Screen implements MenuThemedSc
     protected abstract java.util.Collection<ProfitScope.Key> keys();
 
     @Override
-    protected void init() {
-        panelW = Math.min(this.width - 20, Math.max(360, Math.min((int) (this.width * 0.8), 620)));
-        panelH = Math.min(this.height - 20, Math.max(220, Math.min((int) (this.height * 0.85), 330)));
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
+    protected void fit() {
+        maxW = Math.max(460, Math.min((int) (this.width * 0.8), 620));
+        maxH = Math.max(262, Math.min((int) (this.height * 0.85), 330));
+    }
 
-        if (parent != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 6, 56, 18).build());
-        }
-        ProfitScopeBar.add(this::addRenderableWidget, panelX + 6, panelY + 34, panelW - 12, filter(), this::keys,
-                () -> {
-                    saveFilter();
-                    resetArmedAt[0] = 0L;
-                    rebuildWidgets();
-                });
-        // Bottom right: bottom left is where a Back button is expected.
-        addRenderableWidget(ProfitScopeBar.resetButton(panelX + panelW - 116, panelY + panelH - 26, 110, 18, resetArmedAt,
+    @Override
+    protected void build() {
+        ProfitScopeBar.add(this::addRenderableWidget, left, top, inner, filter(), this::keys, () -> {
+            saveFilter();
+            resetArmedAt[0] = 0L;
+            rebuildWidgets();
+        });
+        addRenderableWidget(ProfitScopeBar.resetButton(right - 110, footer(CONTROL_H), 110, CONTROL_H, resetArmedAt,
                 filter(), () -> reset(ProfitScope.resolve(filter())), this::rebuildWidgets));
+        read();
+    }
+
+    private int listW() {
+        return (inner - WELL_GAP) * 2 / 5;
+    }
+
+    private void read() {
+        warning = MenuStyle.wrap(note(), inner, 2);
+        cards = cards();
+        listed = listLines().stream().map(line -> MenuStyle.ellipsize(line, listW() - 2 * PAD)).toList();
+        nothing = listed.isEmpty();
+        if (nothing) {
+            listed = MenuStyle.wrap(emptyText(), listW() - 2 * PAD, 3);
+        }
+        graph = graph();
+        detail = new ArrayList<>();
+        for (String line : graph == null ? detailLines() : List.<String>of()) {
+            detail.addAll(MenuStyle.wrap(line, inner - WELL_GAP - listW() - 2 * PAD, 4));
+        }
     }
 
     @Override
     public void tick() {
         super.tick();
+        read();
         if (ProfitScopeBar.expired(resetArmedAt)) {
             rebuildWidgets(); // the red "Reset ...?" times out back to Reset Totals
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(g, this.width, this.height);
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(g, panelX, panelY, panelW, heading);
-
-        int y = panelY + 36 + ProfitScopeBar.HEIGHT + 4;
-        String note = note();
-        if (note != null) {
-            MenuStyle.text(g, note, panelX + 8, y, ScreenChrome.bad());
-            y += 12;
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int y = top + ProfitScopeBar.HEIGHT + GAP;
+        for (String line : warning) {
+            MenuStyle.text(g, line, left, y, ScreenChrome.bad());
+            y += LINE_H;
         }
-
-        int gap = 6;
-        int cardH = 46;
-        List<Card> cards = cards();
-        int cardW = (panelW - 12 - gap * (cards.size() - 1)) / cards.size();
-        int cx = panelX + 6;
-        for (Card c : cards) {
-            ProfitPanels.themedCard(g, this.font, cx, y, cardW, cardH, c.label(), c.value(), c.valueColor(), c.sub(),
-                    c.stripe());
-            cx += cardW + gap;
+        ProfitPanels.cards(g, cards, left, y, inner);
+        y += ProfitPanels.cardsHeight(cards, inner) + WELL_GAP;
+        int h = bottom - y;
+        well(g, listTitle(), listed, nothing ? MenuStyle.DIM2 : MenuStyle.TXT, left, y, listW(), h);
+        int x = left + listW() + WELL_GAP;
+        well(g, detailTitle(), detail, MenuStyle.TXT, x, y, right - x, h);
+        if (graph != null) {
+            ProfitPanels.themedBarGraph(g, this.font, x + 6, y + 22, right - x - 12, h - 28, graph);
         }
-
-        int bodyY = y + cardH + gap;
-        int bodyH = panelY + panelH - 32 - bodyY;
-        int leftW = (panelW - 12 - gap) * 2 / 5;
-        int rightW = panelW - 12 - gap - leftW;
-        renderList(g, panelX + 6, bodyY, leftW, bodyH);
-        renderDetail(g, panelX + 6 + leftW + gap, bodyY, rightW, bodyH);
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
-    private void renderList(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    private static void well(GuiGraphicsExtractor g, String title, List<String> lines, int color, int x, int y, int w, int h) {
         ScreenChrome.well(g, x, y, w, h);
-        MenuStyle.text(g, listTitle(), x + 8, y + 8, MenuStyle.DIM);
-        List<String> lines = listLines();
-        if (lines.isEmpty()) {
-            MenuStyle.text(g, emptyText(), x + 8, y + 24, MenuStyle.DIM2);
-            return;
-        }
+        MenuStyle.text(g, MenuStyle.ellipsize(title, w - 2 * PAD), x + PAD, y + PAD, MenuStyle.DIM);
         int rowY = y + 22;
-        for (String line : lines) {
-            if (rowY > y + h - 12) {
-                break;
-            }
-            MenuStyle.text(g, ScreenChrome.readable(this.font.plainSubstrByWidth(line, w - 16)), x + 8, rowY,
-                    MenuStyle.TXT);
-            rowY += 12;
+        for (int i = 0; i < lines.size() && rowY <= y + h - 12; i++) {
+            ScreenChrome.text(g, lines.get(i), x + PAD, rowY, color);
+            rowY += LINE_H;
         }
-    }
-
-    private void renderDetail(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        ScreenChrome.well(g, x, y, w, h);
-        MenuStyle.text(g, detailTitle(), x + 8, y + 8, MenuStyle.DIM);
-        long[] values = graph();
-        if (values != null) {
-            ProfitPanels.themedBarGraph(g, this.font, x + 6, y + 22, w - 12, h - 28, values);
-            return;
-        }
-        int rowY = y + 22;
-        for (String line : detailLines()) {
-            if (rowY > y + h - 12) {
-                break;
-            }
-            MenuStyle.text(g, ScreenChrome.readable(this.font.plainSubstrByWidth(line, w - 16)), x + 8, rowY,
-                    MenuStyle.TXT);
-            rowY += 12;
-        }
-    }
-
-    @Override
-    public void onClose() {
-        McCompat.setScreen(this.minecraft, parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 }

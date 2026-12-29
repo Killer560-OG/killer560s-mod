@@ -99,7 +99,7 @@ public final class SimHelp {
                 Line.text("Nothing you do here can touch Hypixel"),
                 Line.text("Pick a floor or a single room; clear it like on Hypixel"),
                 Line.text("The mod keeps your time and score"),
-                Line.text("Pages: click one on the left, or use Next and Back"),
+                Line.text("Pages: click one on the left, or use Next and Previous"),
                 Line.text("Command rows: click to run, or to put in chat if they need a name or number"),
                 Line.text("Esc: close this guide"),
                 cheat ? Line.text("Cheat build: practice Auto Routes, Auto Clear and the other automation here too") : Line.text("Everything you practice here carries over to the real dungeon"))

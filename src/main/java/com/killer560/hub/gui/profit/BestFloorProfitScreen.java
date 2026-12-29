@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.profit;
 
 import com.killer560.hub.croesus.CroesusProfitLog;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import com.killer560.hub.runsummary.RunRecord;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -29,9 +30,9 @@ public class BestFloorProfitScreen extends ProfitTrackerScreen {
     }
 
     @Override
-    protected void init() {
+    protected void build() {
         FloorRates.live(true); // a switch changed the claims the rows read
-        super.init();
+        super.build();
     }
 
     @Override
@@ -80,8 +81,7 @@ public class BestFloorProfitScreen extends ProfitTrackerScreen {
         List<String> out = new ArrayList<>();
         FloorRates.Row b = best();
         if (b == null) {
-            out.add("Claim chests from Croesus after runs");
-            out.add("and each floor gets a rate at " + FloorRates.MIN_RUNS + " runs.");
+            out.add("Claim chests from Croesus after runs and each floor gets a rate at " + FloorRates.MIN_RUNS + " runs.");
             return out;
         }
         out.add(b.floor() + ": run " + time(b.avgRunMs()) + ", between runs "

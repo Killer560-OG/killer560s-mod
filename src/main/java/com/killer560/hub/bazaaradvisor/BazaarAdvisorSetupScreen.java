@@ -1,76 +1,58 @@
 package com.killer560.hub.bazaaradvisor;
 
-import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
-import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.util.ModChat;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
+
+import java.util.function.Consumer;
 
 /**
  * The four trading answers as questions, one a step: {@code /bzflip} opens it, and the Bazaar Flipper asks them before its first
  * start of a game session. The same answers are plain rows on the Flipper card. An answer is stored at once; the last step prints
  * the summary in chat.
  */
-public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemedScreen {
+public final class BazaarAdvisorSetupScreen extends WindowScreen {
 
-    /** Widest the panel gets; on a narrow screen it shrinks to the screen less a 4 unit margin. */
-    private static final int PANEL_MAX_W = 320;
-    /** Header, question, the two answers and Use last, each with room around it. */
-    private static final int PANEL_H = 100;
-    private static final int ANSWER_Y = 42;
+    private static final String[] QUESTIONS = {"Where do you sell?", "What should it optimize?", "How do you buy?",
+            "How do you sell on the Bazaar?"};
 
     private int step;
-    private int panelX;
-    private int panelY;
-    private int panelW = PANEL_MAX_W;
 
     public BazaarAdvisorSetupScreen() {
-        super(Component.literal("Bazaar Advisor Setup"));
+        super("Bazaar Advisor Setup", null, 320, CONTENT_Y + LABEL_H + 2 + CONTROL_H + PAD + CONTROL_H + PAD);
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(PANEL_MAX_W, this.width - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = Math.max(2, (this.height - PANEL_H) / 2);
-        buildButtons();
+    protected String heading() {
+        return "Bazaar Advisor - question " + (step + 1) + " of 4";
     }
 
-    private void buildButtons() {
-        this.clearWidgets();
-        int bx = panelX + 12;
-        int bw = (panelW - 36) / 2;
-        int by = panelY + ANSWER_Y;
+    @Override
+    protected void build() {
+        label(QUESTIONS[step], left, top);
         switch (step) {
             case 0 -> {
-                addButton(bx, by, bw, "NPC", () -> answer(c -> c.setMode(BazaarAdvisorConfig.Mode.NPC), "NPC"));
-                addButton(bx + bw + 12, by, bw, "Bazaar", () -> answer(c -> c.setMode(BazaarAdvisorConfig.Mode.BAZAAR), "Bazaar"));
+                answer(0, "NPC", c -> c.setMode(BazaarAdvisorConfig.Mode.NPC));
+                answer(1, "Bazaar", c -> c.setMode(BazaarAdvisorConfig.Mode.BAZAAR));
             }
             case 1 -> {
-                addButton(bx, by, bw, "Total profit",
-                        () -> answer(c -> c.setGoal(BazaarAdvisorConfig.Goal.TOTAL_PROFIT), "Total profit"));
-                addButton(bx + bw + 12, by, bw, "Best profit %",
-                        () -> answer(c -> c.setGoal(BazaarAdvisorConfig.Goal.PROFIT_PERCENT), "Best profit %"));
+                answer(0, "Total profit", c -> c.setGoal(BazaarAdvisorConfig.Goal.TOTAL_PROFIT));
+                answer(1, "Best profit %", c -> c.setGoal(BazaarAdvisorConfig.Goal.PROFIT_PERCENT));
             }
             case 2 -> {
-                addButton(bx, by, bw, "Insta Buy", () -> answer(c -> c.setBuyMethod(BazaarAdvisorConfig.BuyMethod.INSTA_BUY), "Insta Buy"));
-                addButton(bx + bw + 12, by, bw, "Buy Order", () -> answer(c -> c.setBuyMethod(BazaarAdvisorConfig.BuyMethod.BUY_ORDER), "Buy Order"));
+                answer(0, "Insta Buy", c -> c.setBuyMethod(BazaarAdvisorConfig.BuyMethod.INSTA_BUY));
+                answer(1, "Buy Order", c -> c.setBuyMethod(BazaarAdvisorConfig.BuyMethod.BUY_ORDER));
             }
             default -> {
-                addButton(bx, by, bw, "Insta Sell", () -> answer(c -> c.setSellMethod(BazaarAdvisorConfig.SellMethod.INSTA_SELL), "Insta Sell"));
-                addButton(bx + bw + 12, by, bw, "Sell Offer", () -> answer(c -> c.setSellMethod(BazaarAdvisorConfig.SellMethod.SELL_OFFER), "Sell Offer"));
+                answer(0, "Insta Sell", c -> c.setSellMethod(BazaarAdvisorConfig.SellMethod.INSTA_SELL));
+                answer(1, "Sell Offer", c -> c.setSellMethod(BazaarAdvisorConfig.SellMethod.SELL_OFFER));
             }
         }
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Close"), b -> onClose())
-                // Inside the 16-high header bar (y+2..y+18).
-                .bounds(panelX + panelW - 7 - 44, panelY + 3, 44, 14).build());
-        // Use last keeps the saved answers and carries on.
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Use last"), b -> useLast())
-                .bounds(panelX + 12, panelY + PANEL_H - 28, panelW - 24, 20).build());
+        button("Use last", null, right - 84, footer(CONTROL_H), 84, this::useLast);
+    }
+
+    private void answer(int column, String label, Consumer<BazaarAdvisorConfig> change) {
+        int w = (inner - GAP) / 2;
+        button(label, null, left + column * (w + GAP), top + LABEL_H + 2, w, () -> answer(change));
     }
 
     /** Keeps the saved answers. */
@@ -81,19 +63,14 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
         onClose();
     }
 
-    private void addButton(int x, int y, int w, String label, Runnable action) {
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(label), b -> action.run())
-                .bounds(x, y, w, 20).build());
-    }
-
     /** Stores one answer and moves on. The step after the last one finishes the setup. */
-    private void answer(java.util.function.Consumer<BazaarAdvisorConfig> change, String label) {
+    private void answer(Consumer<BazaarAdvisorConfig> change) {
         BazaarAdvisorConfig cfg = BazaarAdvisorConfig.getInstance();
         change.accept(cfg);
         cfg.save();
         if (step < 3) {
             step++;
-            buildButtons();
+            rebuildWidgets();
             return;
         }
         ModChat.send("Bazaar Advisor", ModChat.text("Setup saved: "), ModChat.value(cfg.summary()));
@@ -102,37 +79,5 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
             ModChat.send("Bazaar Advisor", ModChat.dim("The advisor is off - turn it on in Items > Flipper."));
         }
         onClose();
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, PANEL_H);
-        // The title stops short of the Close button.
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16,
-                MenuStyle.ellipsize("Bazaar Advisor - question " + (step + 1) + " of 4", panelW - 70));
-        String[] questions = {
-                "Where do you sell?",
-                "What should it optimize?",
-                "How do you buy?",
-                "How do you sell on the Bazaar?"
-        };
-        ScreenChrome.text(graphics, MenuStyle.ellipsize(questions[step], panelW - 24), panelX + 12, panelY + 27, MenuStyle.TXT);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public void onClose() {
-        com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(), null);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, PANEL_H};
     }
 }

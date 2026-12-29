@@ -3,8 +3,9 @@ package com.killer560.hub.croesus;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.gui.MenuThemedScreen;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.gui.profit.ProfitPanels;
+import com.killer560.hub.gui.profit.ProfitPanels.Card;
 import com.killer560.hub.gui.profit.ProfitScopeBar;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,16 +16,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * The dungeon profit tracker, opened with {@code /croesus}: Overview (three headline figures, rare drops, a net-per-run
  * graph), By Floor and Loot Log, all read from the existing croesus log json. The cards and graph live in
  * {@link ProfitPanels} and know nothing about dungeons; only this screen does.
  */
-public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
-
-    private static final int ROW_H = 12;
+public class CroesusTrackerScreen extends WindowScreen {
 
     /** Which tab the body is showing. */
     public enum View {
@@ -40,7 +38,6 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     private record Row(String left, int leftColor, String middle, String right, int rightColor) {
     }
 
-    private final Screen parent;
     private View view;
     private List<Row> rows = List.of();
 
@@ -48,28 +45,49 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     private boolean sessionOnly = false;
     private String floorFilter = CroesusProfitLog.ALL;
 
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
-    private int listX;
-    private int listY;
-    private int listW;
-    private int listH;
-    private int scroll = 0;
-    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(4);
-    /** When the header's Reset Totals was first clicked (0 = not armed). */
+    /** When Reset Totals was first clicked (0 = not armed). */
     private final long[] resetArmedAt = {0L};
-    /** Top of the cards / list, below the tab row and the account / profile switches. */
-    private static final int BODY_TOP = 58 + ProfitScopeBar.HEIGHT + 4;
+
+    /** By Floor and the Loot Log. */
+    private final RowList list = new RowList(LINE_H) {
+        @Override
+        protected int size() {
+            return rows.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "Nothing claimed yet.";
+        }
+
+        @Override
+        protected boolean isHeading(int i) {
+            return rows.get(i).right() == null;
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            Row row = rows.get(i);
+            int right = x + w - 6;
+            if (row.right() != null) {
+                right -= font.width(row.right());
+                ScreenChrome.text(g, row.right(), right, y + 2, ProfitPanels.themed(row.rightColor()));
+            }
+            String left = MenuStyle.ellipsize(row.left(), right - x - 12);
+            ScreenChrome.text(g, left, x + 6, y + 2, ProfitPanels.themed(row.leftColor()));
+            int middleX = x + 12 + font.width(left);
+            if (row.middle() != null && right - 6 - middleX > 20) {
+                ScreenChrome.text(g, MenuStyle.ellipsize(row.middle(), right - 6 - middleX), middleX, y + 2, MenuStyle.DIM);
+            }
+        }
+    };
 
     public CroesusTrackerScreen(Screen parent) {
         this(parent, View.OVERVIEW);
     }
 
     public CroesusTrackerScreen(Screen parent, View view) {
-        super(Component.literal("Dungeon Profit"));
-        this.parent = parent;
+        super("Dungeon Profit", parent, 0, 0);
         this.view = view == null ? View.OVERVIEW : view;
     }
 
@@ -81,6 +99,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     private List<CroesusProfitLog.ItemTotals> cachedItems = List.of();
     private CroesusProfitLog.Claim cachedLast = null;
     private String cachedClaimsText = "";
+    private List<Card> cachedCards = List.of();
 
     private void refreshCache() {
         int revision = CroesusProfitLog.revision();
@@ -94,73 +113,76 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
         List<CroesusProfitLog.Claim> claims = CroesusProfitLog.claims();
         cachedLast = claims.isEmpty() ? null : claims.get(claims.size() - 1);
         cachedClaimsText = CroesusProfitLog.entryCount() + " claims";
+        CroesusProfitLog.Totals t = cachedTotals;
+        int net = t.profit >= 0 ? ProfitPanels.GOOD : ProfitPanels.BAD;
+        cachedCards = List.of(
+                new Card("Net Profit", ProfitPanels.signedCoins(t.profit), net, t.chests + " chests", net),
+                new Card("Gross Value", ProfitPanels.coins(t.value), ProfitPanels.TEXT, "Before chest costs", ProfitPanels.ACCENT),
+                new Card("Chest Cost", ProfitPanels.coins(t.cost), ProfitPanels.BAD, "Coins spent opening", ProfitPanels.BAD));
     }
 
     @Override
-    protected void init() {
-        cachedRevision = -1;
-        panelW = Math.min(this.width - 20, Math.max(360, Math.min((int) (this.width * 0.8), 620)));
-        panelH = Math.min(this.height - 20, Math.max(220, Math.min((int) (this.height * 0.85), 460)));
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
+    protected void fit() {
+        maxW = Math.max(460, Math.min((int) (this.width * 0.8), 620));
+        maxH = Math.max(262, Math.min((int) (this.height * 0.85), 460));
+    }
 
-        // Opened from the /profit hub: a Back button in the header returns to it (Escape does too).
-        if (parent != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 6, 56, 18).build());
+    @Override
+    protected void build() {
+        cachedRevision = -1;
+        refreshCache();
+        int bw = Math.min(90, (inner - 4 * GAP) / 5);
+        String[] tabs = new String[View.values().length];
+        for (View v : View.values()) {
+            tabs[v.ordinal()] = v.label;
         }
-        // The reset turns red while it asks, and resets only what the switches select.
-        addRenderableWidget(ProfitScopeBar.resetButton(resetX(), panelY + 6, RESET_W, 18, resetArmedAt,
-                CroesusProfitLog.view(), CroesusProfitLog::resetView, () -> {
-                    if (!floorsSeen().contains(floorFilter)) {
-                        floorFilter = CroesusProfitLog.ALL;
-                    }
-                    rebuildWidgets();
-                }));
-        ProfitScopeBar.add(this::addRenderableWidget, panelX + 6, panelY + 56, panelW - 12, CroesusProfitLog.view(),
+        choice(left, top, bw, view.ordinal(), i -> {
+            view = View.values()[i];
+            list.scrollTo(0);
+            rebuildWidgets();
+        }, tabs);
+        if (view == View.OVERVIEW) {
+            // Session / Overall and the floor filter, as in the concept's performance panel.
+            button(sessionOnly ? "Session" : "Overall", null, right - bw * 2 - GAP, top, bw, () -> {
+                sessionOnly = !sessionOnly;
+                rebuildWidgets();
+            });
+            add(SettingsButtonWidget.cycling(Component.literal(floorFilter), (btn, dir) -> {
+                floorFilter = nextFloor(dir);
+                rebuildWidgets();
+            }), null, right - bw, top, bw);
+        }
+        ProfitScopeBar.add(this::addRenderableWidget, left, top + CONTROL_H + GAP, inner, CroesusProfitLog.view(),
                 CroesusProfitLog::keys, () -> {
                     CroesusProfitLog.saveView();
                     resetArmedAt[0] = 0L;
-                    if (!floorsSeen().contains(floorFilter)) {
-                        floorFilter = CroesusProfitLog.ALL;
-                    }
-                    scroll = 0;
-                    rebuildWidgets();
+                    list.scrollTo(0);
+                    viewChanged();
                 });
-
-        int bw = Math.min(90, (panelW - 24) / 4);
-        int x = panelX + 6;
-        for (View candidate : View.values()) {
-            final View target = candidate;
-            addRenderableWidget(SettingsButtonWidget.builder(
-                    Component.literal((candidate == view ? "§6" : "§f") + candidate.label), btn -> {
-                        view = target;
-                        scroll = 0;
-                        rebuildWidgets();
-                    }).bounds(x, panelY + 34, bw, 18).build());
-            x += bw + 4;
-        }
-
-        if (view == View.OVERVIEW) {
-            // Session / Overall and the floor filter, as in the concept's performance panel.
-            addRenderableWidget(SettingsButtonWidget.builder(
-                    Component.literal(sessionOnly ? "§6Session" : "§fOverall"), btn -> {
-                        sessionOnly = !sessionOnly;
-                        rebuildWidgets();
-                    }).bounds(panelX + panelW - bw * 2 - 10, panelY + 34, bw, 18).build());
-            addRenderableWidget(SettingsButtonWidget.cycling(
-                    Component.literal("§f" + floorFilter), (btn, dir) -> {
-                        floorFilter = nextFloor(dir);
-                        rebuildWidgets();
-                    }).bounds(panelX + panelW - bw - 6, panelY + 34, bw, 18).build());
-        }
-
-        // The Overview draws its own panels; the other two are plain scrolling lists.
-        listX = panelX + 6;
-        listY = panelY + BODY_TOP;
-        listW = panelW - 12;
-        listH = panelH - BODY_TOP - 8;
+        // Turns red while it asks, and resets only what the switches select.
+        addRenderableWidget(ProfitScopeBar.resetButton(right - 110, footer(CONTROL_H), 110, CONTROL_H, resetArmedAt,
+                CroesusProfitLog.view(), CroesusProfitLog::resetView, this::viewChanged));
         rows = view == View.OVERVIEW ? List.of() : buildRows();
+        if (view != View.OVERVIEW) {
+            list.place(left, bodyY(), inner, bottom - bodyY());
+        }
+    }
+
+    /** Top of the cards or the list, below the tab row and the account and profile switches. */
+    private int bodyY() {
+        return top + CONTROL_H + GAP + ProfitScopeBar.HEIGHT + GAP;
+    }
+
+    private void viewChanged() {
+        if (!floorsSeen().contains(floorFilter)) {
+            floorFilter = CroesusProfitLog.ALL;
+        }
+        rebuildWidgets();
+    }
+
+    @Override
+    protected String headerNote() {
+        return cachedClaimsText;
     }
 
     /** Floors seen in the log, so the filter only ever offers something there is data for. */
@@ -228,10 +250,6 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
             }
             case LOOT_LOG -> {
                 List<CroesusProfitLog.ItemTotals> items = CroesusProfitLog.itemIndex();
-                if (items.isEmpty()) {
-                    out.add(new Row("Nothing claimed yet.", ProfitPanels.DIM, null, null, 0));
-                    break;
-                }
                 for (CroesusProfitLog.ItemTotals item : items) {
                     out.add(new Row("x" + item.amount() + " " + item.name(), ProfitPanels.TEXT,
                             floorsText(item.byFloor()) + (item.notableRuns().isEmpty() ? ""
@@ -279,87 +297,18 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
         return sb.toString();
     }
 
-    private int maxScroll() {
-        return Math.max(0, rows.size() * ROW_H - listH);
-    }
-
     @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        if (bar.press(event.x(), event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
-        if (bar.drag(event.y())) {
-            scroll = bar.value();
-            return true;
-        }
-        return super.mouseDragged(event, dx, dy);
-    }
-
-    @Override
-    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        return bar.release() || super.mouseReleased(event);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (view != View.OVERVIEW && mouseX >= listX && mouseX <= listX + listW
-                && mouseY >= listY && mouseY <= listY + listH) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H * 2)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        bar.frame(mouseX, mouseY);
-        // In the menu's theme; every widget keeps its place.
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(graphics, panelX, panelY, panelW, "Dungeon Profit");
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         refreshCache();
-        String claims = cachedClaimsText;
-        MenuStyle.text(graphics, claims, resetX() - 8 - this.font.width(claims), panelY + 12, MenuStyle.DIM);
-
-        if (view == View.OVERVIEW) {
-            renderOverview(graphics);
-        } else {
-            renderList(graphics);
+        if (view != View.OVERVIEW) {
+            return;
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-
-    private void renderOverview(GuiGraphicsExtractor g) {
-        CroesusProfitLog.Totals t = cachedTotals;
-        int cardsY = panelY + BODY_TOP;
-        int cardH = 46;
+        ProfitPanels.cards(g, cachedCards, left, bodyY(), inner);
         int gap = 6;
-        int cardW = (panelW - 12 - gap * 2) / 3;
-        int cx = panelX + 6;
-
-        ProfitPanels.themedCard(g, this.font, cx, cardsY, cardW, cardH, "Net Profit",
-                ProfitPanels.signedCoins(t.profit), t.profit >= 0 ? ProfitPanels.GOOD : ProfitPanels.BAD,
-                t.chests + " chests", t.profit >= 0 ? ProfitPanels.GOOD : ProfitPanels.BAD);
-        cx += cardW + gap;
-        ProfitPanels.themedCard(g, this.font, cx, cardsY, cardW, cardH, "Gross Value",
-                ProfitPanels.coins(t.value), ProfitPanels.TEXT, "Before chest costs", ProfitPanels.ACCENT);
-        cx += cardW + gap;
-        ProfitPanels.themedCard(g, this.font, cx, cardsY, cardW, cardH, "Chest Cost",
-                ProfitPanels.coins(t.cost), ProfitPanels.BAD, "Coins spent opening", ProfitPanels.BAD);
-
-        int bodyY = cardsY + cardH + gap;
-        int bodyH = panelY + panelH - 8 - bodyY;
-        int leftW = (panelW - 12 - gap) * 2 / 5;
-        int rightW = panelW - 12 - gap - leftW;
-
-        renderRareDrops(g, panelX + 6, bodyY, leftW, bodyH);
-        renderPerformance(g, panelX + 6 + leftW + gap, bodyY, rightW, bodyH, t);
+        int y = bodyY() + ProfitPanels.cardsHeight(cachedCards, inner) + gap;
+        int leftW = (inner - gap) * 2 / 5;
+        renderRareDrops(g, left, y, leftW, bottom - y);
+        renderPerformance(g, left + leftW + gap, y, inner - gap - leftW, bottom - y, cachedTotals);
     }
 
     private void renderRareDrops(GuiGraphicsExtractor g, int x, int y, int w, int h) {
@@ -375,7 +324,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
             if (!CroesusProfitLog.isNotable(item.id(), item.value())) {
                 continue;
             }
-            String name = this.font.plainSubstrByWidth(item.name(), w - 70);
+            String name = MenuStyle.ellipsize(item.name(), w - 70);
             MenuStyle.text(g, ScreenChrome.readable(name), x + 8, rowY, MenuStyle.TXT);
             String count = "x" + item.amount();
             MenuStyle.text(g, count, x + 8, rowY + 10, MenuStyle.DIM);
@@ -385,7 +334,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
             shown++;
         }
         if (shown == 0) {
-            MenuStyle.text(g, "No notable drops yet", x + 8, y + 24, MenuStyle.DIM2);
+            MenuStyle.text(g, MenuStyle.ellipsize("No notable drops yet", w - 16), x + 8, y + 22, MenuStyle.DIM2);
         }
     }
 
@@ -405,61 +354,12 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
         CroesusProfitLog.Claim last = cachedLast;
         if (last != null) {
             String recent = "RECENT  " + last.floor() + " " + last.chest();
-            MenuStyle.text(g, ScreenChrome.readable(this.font.plainSubstrByWidth(recent, w - 80)), x + 8, y + h - 12,
+            MenuStyle.text(g, ScreenChrome.readable(MenuStyle.ellipsize(recent, w - 80)), x + 8, y + h - 12,
                     MenuStyle.DIM);
             String v = ProfitPanels.signedCoins(last.profit());
             MenuStyle.text(g, v, x + w - 8 - this.font.width(v), y + h - 12,
                     last.profit() >= 0 ? ScreenChrome.good() : ScreenChrome.bad());
         }
-    }
-
-    private void renderList(GuiGraphicsExtractor graphics) {
-        ScreenChrome.well(graphics, listX - 1, listY - 1, listW + 2, listH + 2);
-        graphics.enableScissor(listX, listY, listX + listW, listY + listH);
-        try {
-            int first = Math.max(0, scroll / ROW_H);
-            for (int i = first; i < rows.size(); i++) {
-                int rowY = listY + i * ROW_H - scroll + 2;
-                if (rowY > listY + listH) {
-                    break;
-                }
-                Row row = rows.get(i);
-                if (row.left().isEmpty() && row.middle() == null) {
-                    continue;
-                }
-                if (row.right() != null) {
-                    ScreenChrome.row(graphics, listX + 1, rowY - 2, listW - 7, ROW_H, false, false, (i) % 2 == 1);
-                }
-                int rightW = 0;
-                if (row.right() != null) {
-                    rightW = this.font.width(row.right());
-                    MenuStyle.text(graphics, row.right(), listX + listW - 10 - rightW, rowY,
-                            ProfitPanels.themed(row.rightColor()));
-                }
-                int leftW = this.font.width(row.left());
-                MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(row.left(), listW - 16 - rightW)),
-                        listX + 4, rowY, ProfitPanels.themed(row.leftColor()));
-                if (row.middle() != null && !row.middle().isEmpty()) {
-                    int space = listW - 20 - rightW - leftW;
-                    if (space > 20) {
-                        MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(row.middle(), space)),
-                                listX + 8 + leftW, rowY, MenuStyle.DIM);
-                    }
-                }
-            }
-        } finally {
-            graphics.disableScissor();
-        }
-        if (maxScroll() > 0) {
-            bar.draw(graphics, 0, listX + listW - 1, listY + 1, listH - 2, scroll, maxScroll() + listH, listH);
-        }
-    }
-
-    private static final int RESET_W = 110;
-
-    /** The header's reset always leaves Back's slot free, with or without a Back button. */
-    private int resetX() {
-        return panelX + panelW - 66 - RESET_W;
     }
 
     @Override
@@ -468,20 +368,6 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
         if (ProfitScopeBar.expired(resetArmedAt)) {
             rebuildWidgets();
         }
-    }
-
-    @Override
-    public void onClose() {
-        McCompat.setScreen(this.minecraft, parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 
     @Override

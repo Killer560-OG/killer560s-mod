@@ -1,20 +1,17 @@
 package com.killer560.hub.autoupdate;
 
 import com.killer560.hub.autoupdate.FeatureList.Feature;
-import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.gui.DragScrollbar;
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuSearch;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.modules.Modules;
 import com.killer560.hub.modules.pack.ModuleSet;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -37,17 +34,17 @@ import java.util.Set;
  * <p>
  * Rows are laid out when the category, the search or the size changes and only the ones in view are drawn.
  */
-public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
+public class ChangeFeaturesScreen extends WindowScreen {
 
     private static final String ALL = "All";
     private static final String INSTALLED = "Installed";
     private static final String CHANGES = "Changes";
     private static final String READY = "Ready: restart the game to get your features.";
     private static final String KEPT = "Ready: you keep the features you have now.";
-    private static final int PAD = 8;
+    private static final String SEARCH = "Search features";
     private static final int SIDE_W = 106;
-    private static final int BOTTOM_H = 50;
-    private static final int TEXT_X = 30;
+    /** From a row's left to its texts, past its switch. */
+    private static final int TEXT_X = 32;
     private static final long TIP_DELAY_MS = 450;
 
     private enum State {
@@ -71,7 +68,6 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     private record Side(String key, FormattedCharSequence name, FormattedCharSequence count, int countW) {
     }
 
-    private final Screen parent;
     private final boolean offer;
     private final boolean legitJar = !"cheat".equals(BuildInfo.variant());
     private final Set<String> picked = new LinkedHashSet<>();
@@ -85,44 +81,128 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     private List<Item> items = List.of();
     private List<Side> sides = List.of();
     private int contentH;
-    private int scroll;
-    private final DragScrollbar bar = new DragScrollbar(6);
 
     private Map<String, State> states = Map.of();
     private final Map<String, String> neededBy = new HashMap<>();
     private int adds;
     private int removes;
-    private String status = "";
+    /** What a click or the download has to say; empty for the footer's usual text. */
+    private String told = "";
     private boolean busy;
     private long shownMegabytes;
 
     private String countText = "";
     private boolean anyChange;
-    private List<FormattedCharSequence> statusLines = List.of();
-    private boolean statusCut;
-    private int statusColor;
 
     private ThemedEditBox search;
     private SettingsButtonWidget apply;
-    private SettingsButtonWidget back;
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
     private int listX;
     private int listY;
     private int listW;
     private int listH;
-    private int sideY;
-    private int sideRow;
 
     private Feature hovered;
     private long hoveredSince;
     private List<FormattedCharSequence> tip;
 
+    private final RowList categories = new RowList(TEXT_ROW_H) {
+        @Override
+        protected int size() {
+            return sides.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "";
+        }
+
+        @Override
+        protected boolean selected(int i) {
+            return lit(sides.get(i));
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            Side s = sides.get(i);
+            ScreenChrome.text(g, s.name(), x + 5, y + 5, lit(s) ? MenuStyle.OR : MenuStyle.TXT);
+            ScreenChrome.text(g, s.count(), x + w - 4 - s.countW(), y + 5,
+                    s.key().equals(CHANGES) && adds + removes > 0 ? MenuStyle.OR : MenuStyle.DIM);
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            if (McInput.button(event) != 0) {
+                return false;
+            }
+            ModScreen.clickSound();
+            category = sides.get(i).key();
+            query = "";
+            fill(SEARCH, "");
+            rows.scrollTo(0);
+            layout();
+            return true;
+        }
+    };
+
+    private final Page rows = new Page(2) {
+        @Override
+        protected int drawPage(GuiGraphicsExtractor g, int x, int y, int w) {
+            Item over = inside(mouseX, mouseY) ? itemAt(mouseY - y) : null;
+            hover(over == null ? null : over.feature());
+            if (items.isEmpty()) {
+                ScreenChrome.centered(g, nothing(), listX + listW / 2, listY + listH / 2 - 4, MenuStyle.DIM);
+                return 0;
+            }
+            GuiRects r = GuiRects.begin(g);
+            for (int n = 0; n < items.size(); n++) {
+                Item i = items.get(n);
+                int iy = y + i.y();
+                if (i.feature() == null || !inView(iy, i.h())) {
+                    continue;
+                }
+                State s = states.get(i.feature().id());
+                ScreenChrome.row(r, x, iy, w, i.h(), i == over, false, n % 2 == 1);
+                if (s == State.ADD || s == State.REMOVE) {
+                    r.fill(x, iy, x + 2, iy + i.h() - 1, s == State.ADD ? ScreenChrome.good() : ScreenChrome.bad());
+                }
+                MenuStyle.toggle(r, x + 4, iy + 4, on(s), i == over && s != State.CHEAT && s != State.ALWAYS);
+            }
+            r.submit();
+            for (Item i : items) {
+                int ty = y + i.y() + 5;
+                if (!inView(y + i.y(), i.h())) {
+                    continue;
+                }
+                if (i.feature() == null) {
+                    ScreenChrome.section(g, i.label(), x + 4, ty, x + w - 4, i.red());
+                    continue;
+                }
+                State s = states.get(i.feature().id());
+                ScreenChrome.text(g, s.text, x + w - 4 - font.width(s.text), ty, color(s));
+                for (FormattedCharSequence line : i.name()) {
+                    ScreenChrome.text(g, line, x + TEXT_X, ty, on(s) ? MenuStyle.TXT_HOVER : MenuStyle.TXT);
+                    ty += 10;
+                }
+                for (FormattedCharSequence line : i.text()) {
+                    ScreenChrome.text(g, line, x + TEXT_X, ty, MenuStyle.DIM);
+                    ty += 10;
+                }
+            }
+            return contentH;
+        }
+
+        @Override
+        protected boolean clickPage(MouseButtonEvent event, int y) {
+            Item row = McInput.button(event) == 0 ? itemAt(y) : null;
+            if (row != null) {
+                toggle(row.feature());
+            }
+            return row != null;
+        }
+    };
+
     private ChangeFeaturesScreen(Screen parent, boolean offer) {
-        super(Component.literal(offer ? "New features" : "Add More Modules"));
-        this.parent = parent;
+        super(offer ? "New features in this update" : "Add More Modules", parent, 660, 450);
         this.offer = offer;
         if (!offer) {
             picked.addAll(FeaturePicks.wanted());
@@ -156,7 +236,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         } else {
             features.addAll(l.listed());
             if (features.isEmpty()) {
-                status = "This jar carries no feature list: build it again on the website.";
+                told = "This jar carries no feature list: build it again on the website.";
             }
         }
         index = new MenuSearch.TextIndex();
@@ -164,7 +244,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
             index.add(f.name(), f.blurb() + " " + String.join(" ", f.parts()) + " " + String.join(" ", f.cheatParts()) + " " + f.id());
         }
         refresh();
-        if (search != null) {
+        if (listW > 0) {
             layout();
         }
     }
@@ -224,7 +304,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         buildSides();
     }
 
-    /** The bottom bar's texts and buttons. */
+    /** The header's count, the footer's text and whether Apply would do anything. */
     private void relabel() {
         boolean switching = legitJar && cheat;
         anyChange = adds + removes > 0 || switching;
@@ -239,23 +319,14 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
             parts.add("Cheat Build");
         }
         countText = parts.isEmpty() ? "No changes" : String.join(", ", parts);
-        if (search == null && !offer || panelW == 0) {
+        if (apply == null) {
             return;
         }
         boolean waiting = !offer && list != null && AutoUpdateFeature.applied() != null && !differsFromStaged();
-        String line = !status.isEmpty() ? status : offer ? "Pick the ones to add; the rest are not offered again."
+        String line = !told.isEmpty() ? told : offer ? "Pick the ones to add; the rest are not offered again."
                 : waiting ? anyChange ? READY : KEPT : "Changes take effect after a restart.";
-        List<FormattedCharSequence> all = this.font.split(Component.literal(line), panelW - 2 * PAD - 4);
-        // a long message takes the count's line too
-        statusCut = all.size() > 2;
-        statusLines = statusCut ? all.subList(0, 2) : all;
-        statusColor = line.startsWith("Ready") ? ScreenChrome.good() : status.startsWith("Could not") ? ScreenChrome.bad() : MenuStyle.DIM;
-        if (apply != null) {
-            apply.active = !busy && list != null && (offer ? adds > 0 : !features.isEmpty() && differsFromStaged());
-        }
-        if (back != null) {
-            back.setMessage(Component.literal(offer ? "Skip" : anyChange && differsFromStaged() ? "Cancel" : "Back"));
-        }
+        say(line, line.startsWith("Ready") ? ScreenChrome.good() : told.startsWith("Could not") ? ScreenChrome.bad() : MenuStyle.DIM);
+        apply.active = !busy && list != null && (offer ? adds > 0 : !features.isEmpty() && differsFromStaged());
     }
 
     /** Whether Apply would do anything: against the jar already waiting for the restart, else against the running one. */
@@ -305,33 +376,59 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     // ---- layout ------------------------------------------------------------------------------------------------
 
     @Override
-    protected void init() {
-        panelW = Math.min(this.width - 8, 660);
-        panelH = Math.min(this.height - 12, 450);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        int top = panelY + 32;
-        int bottom = panelY + panelH - BOTTOM_H;
-        listX = panelX + PAD + (offer ? 0 : SIDE_W + 6);
-        listW = panelX + panelW - PAD - listX;
-        listY = top + (offer ? 0 : 22);
-        listH = bottom - 4 - listY;
-        sideY = top;
-        if (!offer) {
-            search = new ThemedEditBox(this.font, listX, top, listW, 18, Component.literal("Search features")).hint("Search all features").hintWhileFocused();
-            search.setMaxLength(64);
-            search.setValue(query);
+    protected String headerNote() {
+        return countText;
+    }
+
+    @Override
+    protected int noteColor() {
+        return anyChange ? MenuStyle.OR : MenuStyle.DIM;
+    }
+
+    @Override
+    protected String backTip() {
+        return offer ? "Adds none of them and does not ask again." : "Goes back. Changes you did not apply are dropped.";
+    }
+
+    @Override
+    protected void build() {
+        int foot = footer(CONTROL_H);
+        if (inner < 400) {
+            footer(8); // beside the buttons the status would have no room
+        }
+        apply = offer ? primary("Add Picked", "Adds the picked features. They are there after a restart.",
+                right - 84, foot, 84, this::addPicked)
+                : primary("Apply", "Gets a jar with exactly these features. It replaces the running one when you close the game.",
+                right - 84, foot, 84, () -> apply(new ArrayList<>(picked)));
+        listX = left;
+        listY = top;
+        if (offer) {
+            button("Skip", backTip(), right - 84 - GAP - 64, foot, 64, this::onClose);
+        } else {
+            if (legitJar) {
+                onOff("Cheat Build", cheat, "ON gets you the cheat build of the mod, with the same features plus the red ones here. They can get you banned.",
+                        right - 84 - GAP - 110, foot, 110, () -> {
+                            cheat = !cheat;
+                            changed();
+                            rebuildWidgets();
+                        });
+            }
+            categories.place(left, top, SIDE_W, bottom - top);
+            listX += SIDE_W + GAP;
+            listY += CONTROL_H + GAP;
+            search = bareBox(SEARCH, "Search all features", 64, listX, top, right - listX).hintWhileFocused();
             search.setResponder(s -> {
                 if (!s.trim().equals(query)) {
                     query = s.trim();
-                    scroll = 0;
+                    rows.scrollTo(0);
                     layout();
                 }
             });
-            addRenderableWidget(search);
-            setInitialFocus(search);
+            focus(search);
         }
-        buttons(panelY + panelH - 24);
+        listW = right - listX;
+        listH = bottom - listY;
+        rows.place(listX, listY, listW, listH);
         FeatureList.load().thenAccept(l -> {
             if (list == null) {
                 // done already: this runs here and now; else on the client thread once read
@@ -342,45 +439,11 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
                 }
             }
         });
-        if (list != null) {
-            relabel();
-            layout();
-        }
+        relabel();
+        layout();
     }
 
-    private void buttons(int y) {
-        int gap = 6;
-        boolean withCheat = legitJar && !offer;
-        int bw = Math.min(120, (panelW - 2 * PAD - 2 * gap) / 3);
-        int right = panelX + panelW - PAD;
-        apply = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(offer ? "Add Picked" : "Apply"),
-                b -> {
-                    if (offer) {
-                        answer(true);
-                    } else {
-                        apply(new ArrayList<>(picked));
-                    }
-                }).bounds(right - bw, y, bw, 18).build(), offer ? "Adds the picked features. They are there after a restart."
-                : "Gets a jar with exactly these features. It replaces the running one when you close the game."));
-        back = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(offer ? "Skip" : "Back"), b -> onClose())
-                .bounds(right - 2 * bw - gap, y, bw, 18).build(), offer ? "Adds none of them and does not ask again."
-                : "Goes back. Changes you did not apply are dropped."));
-        if (withCheat) {
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(cheatLabel(), b -> {
-                cheat = !cheat;
-                b.setMessage(cheatLabel());
-                changed();
-                layout();
-            }).bounds(panelX + PAD, y, bw, 18).build(),
-                    "ON gets you the cheat build of the mod, with the same features plus the red ones here. They can get you banned."));
-        }
-    }
-
-    private Component cheatLabel() {
-        return Component.literal("Cheat Build: " + (cheat ? "§aON" : "§cOFF"));
-    }
-
-    /** Lays the list out for the category or the search, keeping the scroll position where it fits. */
+    /** Lays the list out for the category or the search. */
     private void layout() {
         if (list == null) {
             return;
@@ -412,8 +475,6 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         }
         items = out;
         contentH = y;
-        sideRow = sides.isEmpty() ? 0 : Math.min(20, (panelY + panelH - BOTTOM_H - 4 - sideY) / sides.size());
-        scrollTo(scroll);
     }
 
     private static int addHeader(List<Item> out, String label, boolean red, int y) {
@@ -422,7 +483,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     }
 
     private int addRow(List<Item> out, Feature f, int y, boolean found) {
-        int w = listW - TEXT_X - 14;
+        int w = listW - TEXT_X - 16;
         int stateW = MenuStyle.font().width(State.CHEAT.label) + 6;
         Component name = Component.literal(f.name());
         if (found) {
@@ -436,10 +497,6 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         return y + h;
     }
 
-    private void scrollTo(int to) {
-        scroll = Math.max(0, Math.min(to, contentH - listH));
-    }
-
     // ---- actions -----------------------------------------------------------------------------------------------
 
     private void toggle(Feature f) {
@@ -449,35 +506,35 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         }
         ModScreen.clickSound();
         if (s == State.ALWAYS) {
-            say(f.name() + " is part of every jar.");
+            tell(f.name() + " is part of every jar.");
         } else if (s == State.CHEAT) {
-            say("Turn on Cheat Build below to add " + f.name() + ".");
+            tell("Turn on Cheat Build below to add " + f.name() + ".");
         } else if (picked.contains(f.id())) {
             picked.remove(f.id());
             changed();
             if (neededBy.containsKey(f.id())) {
-                say(f.name() + " stays: " + neededBy.get(f.id()) + " needs it.");
+                tell(f.name() + " stays: " + neededBy.get(f.id()) + " needs it.");
             }
         } else if (neededBy.containsKey(f.id())) {
-            say(neededBy.get(f.id()) + " needs " + f.name() + ". Take that one out first.");
+            tell(neededBy.get(f.id()) + " needs " + f.name() + ". Take that one out first.");
         } else {
             picked.add(f.id());
             changed();
         }
     }
 
-    private void say(String text) {
-        status = text;
+    private void tell(String text) {
+        told = text;
         relabel();
     }
 
     private void changed() {
-        status = "";
+        told = "";
         refresh();
     }
 
-    private void answer(boolean add) {
-        Set<String> taken = add ? Set.copyOf(picked) : Set.of();
+    private void addPicked() {
+        Set<String> taken = Set.copyOf(picked);
         List<String> ids = withWanted();
         FeaturePicks.answered(taken);
         if (taken.isEmpty()) {
@@ -495,10 +552,10 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         }
         busy = true;
         shownMegabytes = 0;
-        status = "Building your jar...";
+        told = "Building your jar...";
         if (!AutoUpdateFeature.applyPicks(ids, variant, this::done)) {
             busy = false;
-            status = "Could not start: Auto Update is busy. Try again in a moment.";
+            told = "Could not start: Auto Update is busy. Try again in a moment.";
         }
         relabel();
     }
@@ -506,7 +563,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     private void done(AutoUpdater.Outcome o) {
         busy = false;
         String problem = null;
-        status = switch (o.status()) {
+        told = switch (o.status()) {
             case STAGED, ALREADY_STAGED -> (problem = AutoUpdateFeature.installProblem()) != null
                     ? "Could not install it: " + problem
                     : anyChange ? READY
@@ -522,16 +579,13 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         if (offer && !FeaturePicks.offered().isEmpty()) {
             FeaturePicks.answered(Set.of());
         }
-        McCompat.setScreen(this.minecraft, parent);
+        super.onClose();
     }
 
     // ---- input -------------------------------------------------------------------------------------------------
 
-    private Item itemAt(double mx, double my) {
-        if (mx < listX || mx >= listX + listW - 8 || my < listY + 1 || my >= listY + listH - 1) {
-            return null;
-        }
-        int y = (int) my - listY + scroll;
+    /** The feature row {@code y} under the list's top, or null. */
+    private Item itemAt(int y) {
         for (Item i : items) {
             if (y >= i.y() && y < i.y() + i.h()) {
                 return i.feature() == null ? null : i;
@@ -540,62 +594,13 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         return null;
     }
 
-    private Side sideAt(double mx, double my) {
-        if (sides.isEmpty() || mx < panelX + PAD || mx >= panelX + PAD + SIDE_W || my < sideY) {
-            return null;
-        }
-        int i = (int) (my - sideY) / Math.max(1, sideRow);
-        return i < sides.size() ? sides.get(i) : null;
-    }
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            if (bar.press(event.x(), event.y())) {
-                scrollTo(bar.value());
-                return true;
-            }
-            Item row = itemAt(event.x(), event.y());
-            if (row != null) {
-                toggle(row.feature());
-                return true;
-            }
-            Side side = sideAt(event.x(), event.y());
-            if (side != null) {
-                ModScreen.clickSound();
-                category = side.key();
-                query = "";
-                search.setValue("");
-                scroll = 0;
-                layout();
-                return true;
-            }
-        }
         boolean hit = super.mouseClicked(event, doubleClick);
         if (search != null) {
-            setFocused(search); // typing goes on searching after any click
+            focus(search); // typing goes on searching after any click
         }
         return hit;
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (bar.drag(event.y())) {
-            scrollTo(bar.value());
-            return true;
-        }
-        return super.mouseDragged(event, dx, dy);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return bar.release() || super.mouseReleased(event);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        scrollTo(scroll - (int) Math.round(scrollY * 28));
-        return true;
     }
 
     // ---- drawing -----------------------------------------------------------------------------------------------
@@ -606,62 +611,11 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(g, this.width, this.height);
-        ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.header(g, panelX, panelY, panelW, offer ? "New features in this update" : "Add More Modules");
-        if (busy) {
-            long mb = AutoUpdater.downloaded >> 20;
-            if (mb != shownMegabytes) {
-                shownMegabytes = mb;
-                status = mb == 0 ? "Building your jar..." : "Building your jar... " + mb + " MB downloaded";
-                relabel();
-            }
-        }
-        drawSides(g, mouseX, mouseY);
-        drawList(g, mouseX, mouseY);
-        int y = panelY + panelH - BOTTOM_H;
-        ScreenChrome.separator(g, panelX + PAD, panelX + panelW - PAD, y);
-        int ty = y + 4;
-        if (statusLines.size() < 2) {
-            ScreenChrome.text(g, countText, panelX + PAD + 2, ty, anyChange ? MenuStyle.OR : MenuStyle.TXT_SOFT);
-            ty += 10;
-        }
-        for (FormattedCharSequence line : statusLines) {
-            ScreenChrome.text(g, line, panelX + PAD + 2, ty, statusColor);
-            ty += 10;
-        }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-        if (statusCut && mouseY >= y && mouseY < y + 24 && mouseX >= panelX && mouseX < panelX + panelW) {
-            ScreenTip.draw(g, this.font, status, mouseX, mouseY, this.width, this.height);
-        }
-        drawTip(g, mouseX, mouseY);
-    }
-
-    private void drawSides(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        if (sides.isEmpty()) {
-            return;
-        }
-        int x = panelX + PAD;
-        Side over = sideAt(mouseX, mouseY);
-        GuiRects r = GuiRects.begin(g);
-        MenuStyle.well(r, x, sideY, SIDE_W, panelY + panelH - BOTTOM_H - 4 - sideY, MenuStyle.WELL);
-        for (int i = 0; i < sides.size(); i++) {
-            Side s = sides.get(i);
-            ScreenChrome.row(r, x + 1, sideY + 1 + i * sideRow, SIDE_W - 2, sideRow, s == over, lit(s), false);
-        }
-        r.submit();
-        for (int i = 0; i < sides.size(); i++) {
-            Side s = sides.get(i);
-            int ty = sideY + 1 + i * sideRow + (sideRow - 8) / 2;
-            ScreenChrome.text(g, s.name(), x + 7, ty, lit(s) ? MenuStyle.OR : MenuStyle.TXT);
-            ScreenChrome.text(g, s.count(), x + SIDE_W - 6 - s.countW(), ty,
-                    s.key().equals(CHANGES) && adds + removes > 0 ? MenuStyle.OR : MenuStyle.DIM);
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        long mb = AutoUpdater.downloaded >> 20;
+        if (busy && mb != shownMegabytes) {
+            shownMegabytes = mb;
+            tell(mb == 0 ? "Building your jar..." : "Building your jar... " + mb + " MB downloaded");
         }
     }
 
@@ -670,58 +624,9 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         return s.key().equals(query.isEmpty() ? category : ALL);
     }
 
-    private void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        ScreenChrome.well(g, listX, listY, listW, listH);
-        bar.frame(mouseX, mouseY);
-        if (items.isEmpty()) {
-            String empty = list == null ? "Reading the feature list..." : features.isEmpty() ? "No feature list."
-                    : !query.isEmpty() ? "No feature matches that." : category.equals(CHANGES) ? "No changes yet."
-                    : "Nothing here.";
-            ScreenChrome.centered(g, empty, listX + listW / 2, listY + listH / 2 - 4, MenuStyle.DIM);
-            return;
-        }
-        Item over = bar.dragging() ? null : itemAt(mouseX, mouseY);
-        hover(over == null ? null : over.feature());
-        int right = listX + listW - 8;
-        g.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-        GuiRects r = GuiRects.begin(g);
-        for (Item i : items) {
-            int y = listY + 1 + i.y() - scroll;
-            if (y + i.h() < listY || y > listY + listH || i.feature() == null) {
-                continue;
-            }
-            State s = states.get(i.feature().id());
-            boolean on = on(s);
-            ScreenChrome.row(r, listX + 1, y, right - listX - 1, i.h(), i == over, false, false);
-            if (s == State.ADD || s == State.REMOVE) {
-                r.fill(listX + 1, y, listX + 3, y + i.h() - 1, s == State.ADD ? ScreenChrome.good() : ScreenChrome.bad());
-            }
-            MenuStyle.toggle(r, listX + 6, y + 5, on, i == over && s != State.CHEAT && s != State.ALWAYS);
-        }
-        r.submit();
-        for (Item i : items) {
-            int y = listY + 1 + i.y() - scroll;
-            if (y + i.h() < listY || y > listY + listH) {
-                continue;
-            }
-            if (i.feature() == null) {
-                ScreenChrome.section(g, i.label(), listX + 6, y + 6, right - 4, i.red());
-                continue;
-            }
-            State s = states.get(i.feature().id());
-            int ty = y + 5;
-            ScreenChrome.text(g, s.text, right - 4 - MenuStyle.font().width(s.text), ty, color(s));
-            for (FormattedCharSequence line : i.name()) {
-                ScreenChrome.text(g, line, listX + TEXT_X, ty, on(s) ? MenuStyle.TXT_HOVER : MenuStyle.TXT);
-                ty += 10;
-            }
-            for (FormattedCharSequence line : i.text()) {
-                ScreenChrome.text(g, line, listX + TEXT_X, ty, MenuStyle.DIM);
-                ty += 10;
-            }
-        }
-        g.disableScissor();
-        bar.draw(g, 0, listX + listW - 1, listY + 1, listH - 2, scroll, contentH, listH);
+    private String nothing() {
+        return list == null ? "Reading the feature list..." : features.isEmpty() ? "No feature list."
+                : !query.isEmpty() ? "No feature matches that." : category.equals(CHANGES) ? "No changes yet." : "Nothing here.";
     }
 
     private static boolean on(State s) {
@@ -747,7 +652,8 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    private void drawTip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    @Override
+    protected void drawOver(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (hovered == null || System.currentTimeMillis() - hoveredSince < TIP_DELAY_MS) {
             return;
         }
@@ -816,15 +722,15 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         ready();
         for (Item i : items) {
             if (i.feature() != null && i.feature().id().equals(id)) {
-                scrollTo(i.y() - (listH - i.h()) / 2);
-                return new int[]{listX + 60, listY + 1 + i.y() - scroll + i.h() / 2};
+                rows.scrollTo(i.y() - (listH - i.h()) / 2);
+                return new int[]{listX + 60, listY + 2 + i.y() - rows.scrolled() + i.h() / 2};
             }
         }
         return null;
     }
 
     public int scrollForTest() {
-        return scroll;
+        return rows.scrolled();
     }
 
     public String countForTest() {
@@ -852,6 +758,6 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
     }
 
     public String statusForTest() {
-        return status;
+        return told;
     }
 }

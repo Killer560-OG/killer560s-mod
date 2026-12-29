@@ -2,16 +2,12 @@ package com.killer560.hub.armourdye;
 
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.gui.ThemedEditBox;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -23,20 +19,17 @@ import java.util.Optional;
 /** The Custom Items menu: item grid and search on the left; the preview and four buttons (Customize Custom Item,
  *  Customize Custom Color, Clear Changes, Copy Look) on the right. Every change is saved at once; nothing is sent to
  *  the server. */
-public class CustomItemsScreen extends Screen implements MenuThemedScreen {
+public class CustomItemsScreen extends WindowScreen {
 
     static final int SLOT = 22;
     static final int GRID_W = 9 * SLOT;
-    static final int MAX_W = 460;
+    /** This window's width, and the size of the ones it opens. */
+    static final int MAX_W = 470;
     static final int MAX_H = 300;
-    static final int BTN_H = 20;
-    private static final int LEFT_PAD = 8;
     private static final int COL_GAP = 12;
-    private static final int BTN_STEP = 26;
+    private static final int PREVIEW = 52;
     private static final EquipmentSlot[] ARMOUR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
             EquipmentSlot.FEET};
-
-    private final Screen parent;
 
     /** The selected real stack (live, from the inventory), or EMPTY when nothing is selected. */
     private ItemStack selectedStack = ItemStack.EMPTY;
@@ -46,23 +39,13 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
     private boolean copyingLook;
     /** The search text, kept across rebuilds. */
     private String query = "";
-    private String status = "";
-    private boolean statusBad;
-
-    private int panelW;
-    private int panelH;
-    private int panelX;
-    private int panelY;
-    private int gridX;
-    private int gridY;
+    /** The stack under the mouse in this frame, or EMPTY. */
+    private ItemStack hover = ItemStack.EMPTY;
     private int rightX;
     private int rightW;
 
-    private EditBox searchBox;
-
     public CustomItemsScreen(Screen parent) {
-        super(Component.literal("Custom Items"));
-        this.parent = parent;
+        super("Custom Items", parent, MAX_W, CONTENT_Y + 168 + PAD);
     }
 
     static ArmourDyeConfig cfg() {
@@ -290,8 +273,7 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
     }
 
     void say(String text, boolean bad) {
-        status = text;
-        statusBad = bad;
+        say(text, bad ? ScreenChrome.bad() : ScreenChrome.good());
     }
 
     String status() {
@@ -331,76 +313,52 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(MAX_W, this.width - 8);
-        panelH = Math.min(MAX_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        gridX = panelX + LEFT_PAD;
-        gridY = panelY + 48;
-        rightX = gridX + GRID_W + COL_GAP;
-        rightW = Math.max(60, panelX + panelW - 8 - rightX);
-
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), b -> onClose())
-                .bounds(panelX + panelW - 64, panelY + 4, 56, 16).build());
-
-        searchBox = new ThemedEditBox(this.font, gridX, panelY + 24, GRID_W, 18, Component.literal("Search"))
-                .hint("search items by name");
-        searchBox.setMaxLength(64);
-        searchBox.setResponder(text -> query = text);
-        searchBox.setValue(query);
-        addRenderableWidget(searchBox);
-
-        boolean has = selectedKey != null;
-        ArmourDyeEntry e = entry();
-
-        SettingsButtonWidget customItem = SettingsButtonWidget.builder(Component.literal("Customize Custom Item"),
-                        b -> minecraft.setScreenAndShow(new CustomItemPickerScreen(this)))
-                .bounds(rightX, row(0), rightW, BTN_H).build();
-        customItem.active = has;
-        addRenderableWidget(customItem);
-
-        SettingsButtonWidget customColor = SettingsButtonWidget.builder(Component.literal("Customize Custom Color"),
-                        b -> minecraft.setScreenAndShow(new CustomColorScreen(this)))
-                .bounds(rightX, row(1), rightW, BTN_H).build();
-        customColor.active = has;
-        addRenderableWidget(customColor);
-
-        // Clear Changes and Copy Look at the bottom of the panel.
-        int bottom = panelY + panelH - 8 - BTN_H;
-        SettingsButtonWidget clear = SettingsButtonWidget.builder(Component.literal("Clear Changes"), b -> {
-                    clearChanges();
-                    refresh();
-                }).bounds(rightX, bottom - BTN_STEP, rightW, BTN_H).build();
-        clear.active = e != null;
-        addRenderableWidget(clear);
-
-        SettingsButtonWidget copy = SettingsButtonWidget.builder(
-                        Component.literal(copyingLook ? "Pick item to copy to..." : "Copy Look"),
-                        b -> {
-                            copyingLook = !copyingLook;
-                            refresh();
-                        }).bounds(rightX, bottom, rightW, BTN_H).build();
-        copy.active = has;
-        addRenderableWidget(copy);
+    protected String headerNote() {
+        return cfg().isEnabledRaw() ? "" : "Custom Items is OFF in its tab - looks are saved but not drawn.";
     }
 
-    /** Y of right-column button {@code k}, under the preview. */
-    private int row(int k) {
-        return panelY + 100 + k * BTN_STEP;
+    @Override
+    protected int noteColor() {
+        return ScreenChrome.bad();
+    }
+
+    @Override
+    protected void build() {
+        rightX = left + GRID_W + COL_GAP;
+        rightW = right - rightX;
+        bareBox("Search", "search items by name", 64, left, top, GRID_W).setResponder(text -> query = text);
+
+        boolean has = selectedKey != null;
+        int step = CONTROL_H + GAP;
+        int y = top + 16 + PREVIEW + PAD;
+        String verb = rightW < 130 ? "" : "Customize "; // both would be cut to the same words
+        button(verb + "Custom Item", null, rightX, y, rightW,
+                () -> minecraft.setScreenAndShow(new CustomItemPickerScreen(this))).active = has;
+        button(verb + "Custom Color", null, rightX, y + step, rightW,
+                () -> minecraft.setScreenAndShow(new CustomColorScreen(this))).active = has;
+        danger("Clear Changes", null, rightX, bottom - CONTROL_H - step, rightW, () -> {
+            clearChanges();
+            refresh();
+        }).active = entry() != null;
+        button(!copyingLook ? "Copy Look" : rightW < 130 ? "Pick an item" : "Pick item to copy to...", null, rightX,
+                bottom - CONTROL_H, rightW, () -> {
+            copyingLook = !copyingLook;
+            refresh();
+        }).active = has;
     }
 
     /** Top-left of grid cell {@code index}: 0-3 armor (head first), 4-30 main storage (inventory 9-35), 31-39 hotbar. */
     public int[] cellPos(int index) {
+        int gridY = top + CONTROL_H + PAD;
         if (index < 4) {
-            return new int[]{gridX + index * SLOT, gridY};
+            return new int[]{left + index * SLOT, gridY};
         }
         if (index < 31) {
             int r = (index - 4) / 9;
             int c = (index - 4) % 9;
-            return new int[]{gridX + c * SLOT, gridY + SLOT + 4 + r * SLOT};
+            return new int[]{left + c * SLOT, gridY + SLOT + 4 + r * SLOT};
         }
-        return new int[]{gridX + (index - 31) * SLOT, gridY + SLOT + 4 + 3 * SLOT + 4};
+        return new int[]{left + (index - 31) * SLOT, gridY + SLOT + 4 + 3 * SLOT + 4};
     }
 
     private ItemStack cellStack(int index) {
@@ -431,17 +389,8 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Custom Items");
-        if (!cfg().isEnabledRaw()) {
-            MenuStyle.text(graphics, this.font.plainSubstrByWidth(
-                    "Custom Items is OFF in its tab - looks are saved but not drawn.", panelW - 80 - 72),
-                    panelX + 80, panelY + 6, ScreenChrome.bad());
-        }
-
-        ItemStack hover = ItemStack.EMPTY;
+    protected void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        hover = ItemStack.EMPTY;
         for (int i = 0; i < 40; i++) {
             int[] p = cellPos(i);
             ItemStack stack = shownStack(i);
@@ -460,20 +409,21 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
             }
         }
 
-        String title = selectedKey == null ? "Click an item to change its look" : selectedLabel;
-        MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(title, rightW)), rightX, panelY + 24,
+        String title = selectedKey != null ? selectedLabel : rightW < 180 ? "Click an item" : "Click an item to change its look";
+        MenuStyle.text(graphics, ScreenChrome.readable(MenuStyle.ellipsize(title, rightW)), rightX, top + 5,
                 selectedKey == null ? MenuStyle.DIM : MenuStyle.TXT);
-        ScreenChrome.well(graphics, rightX, panelY + 40, 52, 52);
+        ScreenChrome.well(graphics, rightX, top + 16, PREVIEW, PREVIEW);
         if (!selectedStack.isEmpty()) {
             graphics.pose().pushMatrix();
-            graphics.pose().translate(rightX + 6, panelY + 46);
+            graphics.pose().translate(rightX + 4, top + 20);
             graphics.pose().scale(2.75f, 2.75f);
             graphics.item(selectedStack, 0, 0);
             graphics.pose().popMatrix();
         }
+    }
 
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-
+    @Override
+    protected void drawOver(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (!hover.isEmpty()) {
             graphics.setTooltipForNextFrame(this.font, Screen.getTooltipFromItem(this.minecraft, hover),
                     Optional.empty(), mouseX, mouseY);
@@ -500,24 +450,9 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    @Override
-    public void onClose() {
-        this.minecraft.setScreenAndShow(parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
     /** Opens the shared color wheel; the choice is applied to the selection and the wheel returns to {@code back}. */
     static void colourPicker(Screen back, String label, int current, java.util.function.IntConsumer onChange) {
         Minecraft.getInstance().setScreenAndShow(new ColorPickerScreen(back, label + " Color", current, 0xFFFFFFFF, onChange));
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 
     @Override

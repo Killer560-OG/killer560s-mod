@@ -244,8 +244,11 @@ public final class RemindersScreen extends WindowScreen {
         rowLeft = new String[rs.size()];
         for (int i = first; i < end; i++) {
             RemindersConfig.Reminder r = rs.get(i);
-            rowLeft[i] = showPast ? (r.when().isEmpty() ? "" : r.when() + " - ") + RemindersFeature.fired(r.dueMs(), now)
-                    : RemindersFeature.duration(r.dueMs() - now) + " (" + RemindersFeature.clock(r.dueMs()) + ")";
+            String left = showPast ? RemindersFeature.fired(r.dueMs(), now) : RemindersFeature.duration(r.dueMs() - now);
+            String more = !showPast ? left + " (" + RemindersFeature.clock(r.dueMs()) + ")"
+                    : r.when().isEmpty() ? left : r.when() + " - " + left;
+            // A narrow window keeps the note readable.
+            rowLeft[i] = textW - this.font.width(more) < 66 ? left : more;
             rowNote[i] = MenuStyle.ellipsize(r.text(), Math.max(10, textW - this.font.width(rowLeft[i]) - 6));
         }
     }

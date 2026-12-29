@@ -48,7 +48,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     /** Built through {@link #cycling}: a setting that steps through values (a right-click handler alone is not one). */
     private final boolean cycling;
     private final boolean primary;
-    private final boolean danger;
+    private boolean danger;
     /**
      * A chip that is either chosen or not (the sim's filter chips, a nav entry): null for an ordinary button. In a themed
      * screen a chosen one is drawn lit in the accent with bright text, an unchosen one recessed with dim text, so which
@@ -144,9 +144,14 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         return dim;
     }
 
-    /** Whether this was built with {@link Builder#danger(boolean)} on (read by the testkit). */
+    /** Whether this is drawn red ({@link Builder#danger(boolean)}; read by the testkit). */
     public boolean isDanger() {
         return danger;
+    }
+
+    /** Red or not from now on: a button that asks before it acts is red while it asks. */
+    public void setDanger(boolean on) {
+        this.danger = on;
     }
 
     public static Builder builder(Component message, OnPress onPress) {
@@ -158,17 +163,27 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         void onStep(SettingsButtonWidget button, int dir);
     }
 
-    /** A destructive button: the first press asks "Sure?", a second within 3 s runs {@code action}. */
+    /** A destructive button: the first press turns it red and asks "Sure?" for 3 s; a second in that time runs {@code action}. */
     public static Builder confirming(String label, Runnable action) {
-        long[] armedAt = {0L};
-        return builder(Component.literal(label), btn -> {
-            boolean go = System.currentTimeMillis() - armedAt[0] < 3000L;
-            armedAt[0] = go ? 0L : System.currentTimeMillis();
-            btn.setMessage(Component.literal(go ? label : "§cSure? " + label));
+        Component plain = Component.literal(label);
+        return builder(plain, btn -> {
+            boolean go = btn.asking != null && System.currentTimeMillis() < btn.askingUntil;
+            btn.ask(plain, !go);
             if (go) {
                 action.run();
             }
         });
+    }
+
+    /** What a {@link #confirming} button is called while it asks, and until when it asks. */
+    private Component asking;
+    private long askingUntil;
+
+    private void ask(Component label, boolean on) {
+        asking = on ? label : null;
+        askingUntil = System.currentTimeMillis() + 3000L;
+        danger = on;
+        setMessage(on ? Component.literal("Sure? " + label.getString()) : label);
     }
 
     /** Back: the left end of a window's header bar ({@link ScreenChrome#header}), drawn as part of the bar. It has a hover
@@ -329,6 +344,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     private String partsFor;
+    /** {@link #partsFor} without its color codes. */
+    private String plain;
     private Parts parts;
     /** The message object {@link #parts} was last read from: the same object needs no {@code getString} (which builds a
      *  new String every call - several per row per frame in the menu). Messages are replaced with
@@ -349,6 +366,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             return parts;
         }
         partsFor = raw;
+        plain = net.minecraft.ChatFormatting.stripFormatting(raw);
         partsCycling = cycling;
         parts = parse(raw, cycling);
         return parts;
@@ -421,16 +439,18 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         } else if (toggled != null && !danger) {
             renderToggle(graphics, com.killer560.hub.hud.GuiRects.begin(graphics), getX(), getY(), getWidth(), getHeight(),
                     isHovered && active);
-        } else if (!danger && parts().look() == Look.SWITCH
-                && Minecraft.getInstance().font.width(parts().label()) + MenuStyle.SWITCH_W + 16 <= getWidth()) {
+        } else if (!danger && parts().look() == Look.SWITCH && parts().note().isEmpty()) {
             renderSwitch(graphics);
         } else {
-            renderAction(graphics);
+            renderAction(graphics, !danger && !primary);
         }
     }
 
-    /** The raised button with its text in the middle, in the menu and on every window. */
-    private void renderAction(GuiGraphicsExtractor graphics) {
+    private final ButtonText text = new ButtonText();
+
+    /** The raised button with its text in the middle, in the menu and on every window; there {@code setting} gives what it
+     *  is called and what it is set to their own colors. */
+    private void renderAction(GuiGraphicsExtractor graphics, boolean setting) {
         int x0 = getX();
         int y0 = getY();
         int w = getWidth();
@@ -444,20 +464,14 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             MenuStyle.raisedButton(r, x0 + 1, y0 + 1, w - 2, h - 2, hv, primary ? 1f : pr);
         }
         r.submit();
-        var font = Minecraft.getInstance().font;
-        int color = faded(!active ? MenuStyle.DIM2 : (danger ? 0xFFFFD0D0
-                : MenuStyle.ease(MenuStyle.OR, MenuStyle.OR_HOVER, primary ? 1f : Math.max(hv, pr))));
-        if (swatchColour() != null) {
-            // A ColorSwatch label ("Color: ■"): drawn as the Component so the square keeps its own color.
-            graphics.text(font, getMessage(), x0 + (w - font.width(getMessage())) / 2, y0 + (h - 8) / 2, color,
-                    MenuStyle.TEXT_SHADOW);
-            return;
-        }
         parts();
-        String text = themeGold(partsFor); // partsFor is the message's text
-        // a §a / §7 label stays readable on a light theme
-        String label = MenuStyle.ellipsize(MenuStyle.LIGHT ? MenuStyle.lightReadable(text) : text, w - 8);
-        graphics.text(font, label, x0 + (w - font.width(label)) / 2, y0 + (h - 8) / 2, color, MenuStyle.TEXT_SHADOW);
+        Integer swatch = swatchColour();
+        text.fit(danger ? plain : partsFor, w - 8, setting || swatch != null, swatch != null);
+        text.draw(graphics, x0 + (w - text.width()) / 2, y0 + (h - 8) / 2,
+                faded(!active ? MenuStyle.DIM2 : MenuStyle.ease(MenuStyle.TXT, MenuStyle.TXT_HOVER, hv)),
+                faded(swatch != null ? 0xFF000000 | swatch : !active ? MenuStyle.DIM2 : danger ? 0xFFFFD0D0
+                        : MenuStyle.ease(MenuStyle.OR, MenuStyle.OR_HOVER, primary ? 1f : Math.max(hv, pr))),
+                MenuStyle.TEXT_SHADOW);
     }
 
     /** An on/off setting on a window: the raised button with the label at its left and the menu's switch at its right. */
@@ -476,7 +490,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         MenuStyle.toggle(r, x0 + w - 5 - MenuStyle.SWITCH_W, y0 + (h - MenuStyle.SWITCH_H) / 2, anim.on.get(),
                 anim.onColour.get(), hv);
         r.submit();
-        graphics.text(Minecraft.getInstance().font, p.label(), x0 + 6, y0 + (h - 8) / 2,
+        text.fit(p.label(), w - MenuStyle.SWITCH_W - 16, false, false);
+        text.draw(graphics, x0 + 6, y0 + (h - 8) / 2, 0,
                 faded(!active ? MenuStyle.DIM2 : MenuStyle.ease(MenuStyle.TXT, MenuStyle.TXT_HOVER, hv)),
                 MenuStyle.TEXT_SHADOW);
     }
@@ -504,6 +519,19 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         graphics.text(font, "Back", x0 + 16, y, color, MenuStyle.TEXT_SHADOW);
     }
 
+    /** The color this button's text has now, for one that shows an icon instead. */
+    public int inkColor() {
+        boolean over = isHovered && active;
+        if (!active) {
+            return faded(MenuStyle.DIM2);
+        }
+        if (toggled == null) {
+            return faded(over ? MenuStyle.OR_HOVER : MenuStyle.OR);
+        }
+        return faded(toggled ? MenuStyle.luminance(MenuStyle.OR) > 0.55f ? 0xFF1A120A : 0xFFFFFFFF
+                : over ? MenuStyle.TXT_HOVER : MenuStyle.DIM);
+    }
+
     /**
      * A toggle chip: the Filters panel's chip look ({@code SimRoomFilterScreen.Chip}) - the value pill lit in the accent
      * with dark-or-white text when chosen, recessed with dim text when not (hover brightens it).
@@ -516,14 +544,9 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             MenuStyle.glow(r, x0, y0, w, h, MenuStyle.OR, hover ? 0x40 : 0x28);
         }
         r.submit();
-        var font = Minecraft.getInstance().font;
-        String plain = net.minecraft.ChatFormatting.stripFormatting(getMessage().getString());
-        String label = MenuStyle.ellipsize(plain == null ? getMessage().getString() : plain, w - 8);
-        int color = !active ? MenuStyle.DIM2 : on
-                ? (MenuStyle.luminance(MenuStyle.OR) > 0.55f ? 0xFF1A120A : 0xFFFFFFFF)
-                : (hover ? MenuStyle.TXT_HOVER : MenuStyle.DIM);
-        graphics.text(font, label, x0 + (w - font.width(label)) / 2, y0 + (h - 8) / 2, faded(color),
-                MenuStyle.TEXT_SHADOW && !on);
+        parts();
+        text.fit(plain, w - 8, false, false);
+        text.draw(graphics, x0 + (w - text.width()) / 2, y0 + (h - 8) / 2, 0, inkColor(), MenuStyle.TEXT_SHADOW && !on);
     }
 
     /** A left click, as the menu's card and search switches send it: the same {@code onPress} a real click runs. */
@@ -589,7 +612,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         float pr = anim.press.get();
         int textY = y0 + (h - 8) / 2;
         if (danger || primary || p.look() == Look.ACTION) {
-            renderAction(graphics);
+            renderAction(graphics, false);
             return;
         }
         com.killer560.hub.hud.GuiRects r = com.killer560.hub.hud.GuiRects.begin(graphics);
@@ -688,11 +711,6 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         }
     }
 
-    /** "§6" is amber's accent written into a label: under another theme it gives way to the color the text is drawn in. */
-    private static String themeGold(String s) {
-        return ThemeAccent.themed() == null ? s : s.replace("§6", "§r");
-    }
-
     /** The RGB of a {@code ColorSwatch} label's "■", or null when this is not a color setting. */
     private Integer swatchColour() {
         for (net.minecraft.network.chat.Component part : getMessage().getSiblings()) {
@@ -720,7 +738,10 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         if (activeWhen != null) {
             active = activeWhen.getAsBoolean();
         }
-        if (inMenu() && !(toggled != null && inThemedScreen())) {
+        if (asking != null && System.currentTimeMillis() >= askingUntil) {
+            ask(asking, false);
+        }
+        if (inMenu() && !headerBack && !(toggled != null && inThemedScreen())) {
             renderMenu(graphics, mouseX, mouseY);
             return;
         }

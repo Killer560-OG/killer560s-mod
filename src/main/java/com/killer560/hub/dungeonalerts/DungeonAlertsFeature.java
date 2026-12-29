@@ -48,6 +48,7 @@ public final class DungeonAlertsFeature {
         ClassColors.register();
         RoomAlerts.register();
         SecretClicked.register();
+        LiveMapFeature.addScanConsumer("StackAlert", () -> DungeonAlertsConfig.getInstance().stackAlert);
 
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DungeonAlertsFeature", client -> {
             if (client.level != lastLevel) {
@@ -64,12 +65,14 @@ public final class DungeonAlertsFeature {
                 KeySpawnAlert.onWorldChange();
                 RareRoomAlert.onWorldChange();
                 RareDropAlert.onWorldChange();
+                StackAlert.onWorldChange();
                 WitherKingAlerts.onWorldChange();
             }
             LowHealthAlert.tick(client);
             KeySpawnAlert.tick(client);
             RareRoomAlert.tick();
             RareDropAlert.tick(client);
+            StackAlert.tick(client);
             WitherKingAlerts.tick(client);
             SecretSound.tick(client);
         }));
@@ -136,6 +139,7 @@ public final class DungeonAlertsFeature {
             case RareRoomAlert.KEY -> c.rareRoomSound;
             case RareDropAlert.KEY -> c.rareDropSound;
             case WitherKingAlerts.KEY -> c.dimensionalSlashSound;
+            case StackAlert.KEY -> c.stackSound;
             default -> true;
         };
     }

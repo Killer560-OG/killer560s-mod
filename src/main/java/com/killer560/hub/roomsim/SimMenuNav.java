@@ -3,6 +3,7 @@ package com.killer560.hub.roomsim;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.hud.GuiRects;
 
 import net.minecraft.client.Minecraft;
@@ -108,7 +109,7 @@ public final class SimMenuNav {
         contentBottom = panelY + panelH - 8;
     }
 
-    /** Adds the column's entries and Back. A page {@code local} can show goes there, else its screen opens; a null {@code current} is the Multiplayer screen. */
+    /** Adds the column's entries. A page {@code local} can show goes there, else its screen opens; a null {@code current} is the Multiplayer screen. */
     void addItems(Consumer<AbstractWidget> add, Page current, Screen parent, Consumer<Page> local) {
         int x = sideX + 4;
         int w = sideW - 8;
@@ -128,44 +129,39 @@ public final class SimMenuNav {
         // The F7 boss is a start chooser, not a page of this menu.
         add.accept(new Item("F7 Boss", false, x, y, w, ITEM_H, () -> McCompat.setScreen(mc,
                 new com.killer560.hub.bosssim.BossStartScreen(McCompat.screen(mc)))));
-        add.accept(new Item(MULTIPLAYER, current == null, x, multiplayerY(), w, ITEM_H, () -> {
-            if (current != null) McCompat.setScreen(mc, new SimMultiplayerScreen(parent));
-        }));
-        addBack(add, parent);
+        addMultiplayer(add, current, parent);
     }
 
-    /** The Multiplayer entry's label, set apart from the builders between two separators. */
+    /** The Multiplayer entry's label, set apart from the builders by a separator. */
     public static final String MULTIPLAYER = "Multiplayer";
 
-    /** Back alone (a co-op guest's column). */
-    void addBack(Consumer<AbstractWidget> add, Screen parent) {
-        addBack(add, "Back", () -> McCompat.setScreen(Minecraft.getInstance(), parent));
+    /** The Multiplayer entry alone (a co-op guest's column: the builders are the owner's). */
+    void addMultiplayer(Consumer<AbstractWidget> add, Page current, Screen parent) {
+        add.accept(new Item(MULTIPLAYER, current == null, sideX + 4, footY(), sideW - 8, ITEM_H, () -> {
+            if (current != null) McCompat.setScreen(Minecraft.getInstance(), new SimMultiplayerScreen(parent));
+        }));
     }
 
-    /** The column's bottom entry, under its separator: Back here, Close in the sim help. */
-    void addBack(Consumer<AbstractWidget> add, String label, Runnable press) {
-        add.accept(new Item(label, false, sideX + 4, backY(), sideW - 8, ITEM_H, press));
+    /** Back, the left end of the header bar. */
+    void addBack(Consumer<AbstractWidget> add, Runnable press) {
+        add.accept(SettingsButtonWidget.back(panelX, panelY, press));
     }
 
-    /** Top of the column's bottom entry; the help's Back / Next row shares it. */
-    int backY() { return sideY + sideH - 6 - ITEM_H; }
-
-    private int multiplayerY() { return backY() - 12 - ITEM_H; }
+    /** Top of the column's bottom entry; the help's Previous / Next row shares it. */
+    int footY() { return sideY + sideH - 6 - ITEM_H; }
 
     /** The panel, its header bar with the menu's name, and the column's raised box. Widgets draw over it. */
-    void drawFrame(GuiGraphicsExtractor g, int screenW, int screenH) { drawFrame(g, screenW, screenH, "DUNGEON SIM", true); }
+    void drawFrame(GuiGraphicsExtractor g, int screenW, int screenH) { drawFrame(g, screenW, screenH, "Dungeon Sim", true); }
 
     /** The same frame with another title; {@code builders} false leaves out the Multiplayer separator (the sim help). */
     void drawFrame(GuiGraphicsExtractor g, int screenW, int screenH, String title, boolean builders) {
         ScreenChrome.backdrop(g, screenW, screenH);
         ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(g, panelX, panelY, panelW);
-        ScreenChrome.title(g, title, panelX + 10, panelY + 11, false);
+        ScreenChrome.header(g, panelX, panelY, panelW, title, "");
         GuiRects r = GuiRects.begin(g);
         MenuStyle.dropShadow(r, sideX, sideY, sideW, sideH, 2);
         MenuStyle.bevel(r, sideX, sideY, sideW, sideH, MenuStyle.SIDE_TOP, MenuStyle.SIDE_BOTTOM);
-        MenuStyle.separator(r, sideX + 6, sideX + sideW - 6, backY() - 6);
-        if (builders) MenuStyle.separator(r, sideX + 6, sideX + sideW - 6, multiplayerY() - 6);
+        if (builders) MenuStyle.separator(r, sideX + 6, sideX + sideW - 6, footY() - 6);
         r.submit();
     }
 

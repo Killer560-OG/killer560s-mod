@@ -1,106 +1,91 @@
 package com.killer560.hub.armourdye;
 
+import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.function.IntConsumer;
 
 /** The Dye list of the Custom Color page ({@link HypixelDyes}). Left click hands the dye's ARGB color to {@code
  *  onPick}; on an animated dye right click picks the second color. */
-public final class DyePickerScreen extends ListScreenBase {
-
-    private static final int PANEL_MAX_W = 260;
-    private static final int PANEL_MAX_H = 260;
-    private static final int ROW_H = 18;
+public final class DyePickerScreen extends WindowScreen {
 
     private final IntConsumer onPick;
     /** Clear Dye, or null. */
     private final Runnable onClear;
     private final List<HypixelDyes.Dye> dyes = HypixelDyes.all();
 
+    private final RowList list = new RowList(TEXT_ROW_H) {
+        @Override
+        protected int size() {
+            return dyes.size();
+        }
+
+        @Override
+        protected String empty() {
+            return "";
+        }
+
+        @Override
+        protected boolean clickRow(int i, MouseButtonEvent event) {
+            int button = McInput.button(event);
+            if (button > 1) {
+                return false;
+            }
+            HypixelDyes.Dye dye = dyes.get(i);
+            onPick.accept(0xFF000000 | (button == 1 && dye.animated() ? dye.to() : dye.from()));
+            onClose();
+            return true;
+        }
+
+        @Override
+        protected void drawRow(GuiGraphicsExtractor g, int i, int x, int y, int w, boolean hover) {
+            HypixelDyes.Dye dye = dyes.get(i);
+            g.fill(x + 6, y + 3, x + 18, y + 14, 0xFF000000 | dye.from());
+            if (dye.animated()) {
+                // Both colors, split down the middle: left click takes the left one, right click the right one.
+                g.fill(x + 12, y + 3, x + 18, y + 14, 0xFF000000 | dye.to());
+            }
+            ScreenChrome.text(g, MenuStyle.ellipsize(dye.animated() ? dye.name() + " (animated)" : dye.name(), w - 30),
+                    x + 24, y + 5, hover ? MenuStyle.OR_HOVER : MenuStyle.TXT);
+        }
+    };
+
     public DyePickerScreen(Screen parent, IntConsumer onPick) {
         this(parent, onPick, null);
     }
 
     public DyePickerScreen(Screen parent, IntConsumer onPick, Runnable onClear) {
-        super(Component.literal("Dyes"), parent);
+        super("Dyes", parent, 310, 280);
         this.onPick = onPick;
         this.onClear = onClear;
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(PANEL_MAX_W, this.width - 8);
-        panelH = Math.min(PANEL_MAX_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        listY = panelY + 32;
-        rows = Math.max(1, (panelH - 32 - 8) / ROW_H);
-        rowH = ROW_H;
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, dyes.size() - rows)));
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 7 - 48, panelY + 3, 48, 14).build());
+    protected String heading() {
+        return "Dyes (" + dyes.size() + ")";
+    }
+
+    @Override
+    protected void build() {
+        label("Animated: left click first color, right click second", left, top);
         if (onClear != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Clear Dye"), b -> {
-                        onClear.run();
-                        onClose();
-                    }).bounds(panelX + panelW - 7 - 48 - 4 - 64, panelY + 3, 64, 14).build());
-        }
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Dyes (" + dyes.size() + ")");
-
-        for (int row = 0; row < rows && scroll + row < dyes.size(); row++) {
-            HypixelDyes.Dye dye = dyes.get(scroll + row);
-            int ry = listY + row * ROW_H;
-            boolean over = mouseX >= panelX + 8 && mouseX < panelX + panelW - 8 && mouseY >= ry && mouseY < ry + ROW_H;
-            ScreenChrome.row(graphics, panelX + 8, ry, panelW - 16, ROW_H, over, false, row % 2 == 1);
-            if (dye.animated()) {
-                // Both colors, split down the middle: left click takes the left one, right click the right one.
-                graphics.fill(panelX + 12, ry + 3, panelX + 18, ry + ROW_H - 3, 0xFF000000 | dye.from());
-                graphics.fill(panelX + 18, ry + 3, panelX + 24, ry + ROW_H - 3, 0xFF000000 | dye.to());
-            } else {
-                graphics.fill(panelX + 12, ry + 3, panelX + 24, ry + ROW_H - 3, 0xFF000000 | dye.from());
-            }
-            String label = dye.animated() ? dye.name() + " (animated)" : dye.name();
-            MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(label, panelW - 48)),
-                    panelX + 30, ry + 5, MenuStyle.TXT);
-        }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        MenuStyle.text(graphics, this.font.plainSubstrByWidth(
-                        "Animated: left click first color, right click second", panelW - 16),
-                panelX + 8, panelY + 20, MenuStyle.DIM);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x();
-        double y = event.y();
-        if (x >= panelX + 8 && x < panelX + panelW - 8 && y >= listY && y < listY + rows * ROW_H) {
-            int idx = scroll + (int) ((y - listY) / ROW_H);
-            if (idx >= 0 && idx < dyes.size() && (com.killer560.hub.compat.McInput.button(event) == 0 || com.killer560.hub.compat.McInput.button(event) == 1)) {
-                HypixelDyes.Dye dye = dyes.get(idx);
-                int rgb = com.killer560.hub.compat.McInput.button(event) == 1 && dye.animated() ? dye.to() : dye.from();
-                onPick.accept(0xFF000000 | rgb);
+            button("Clear Dye", null, right - 72, footer(CONTROL_H), 72, () -> {
+                onClear.run();
                 onClose();
-                return true;
-            }
+            });
         }
-        return super.mouseClicked(event, doubleClick);
+        int y = top + LABEL_H + GAP;
+        list.place(left, y, inner, bottom - y);
     }
 
     @Override
-    protected int listSize() {
-        return dyes.size();
+    public String themeId() {
+        return "custom_items";
     }
 }

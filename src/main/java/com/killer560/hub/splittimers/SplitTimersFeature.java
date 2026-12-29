@@ -22,7 +22,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.google.gson.JsonObject;
 import com.killer560.hub.compat.McCompat;
 
 /**
@@ -38,6 +40,7 @@ import com.killer560.hub.compat.McCompat;
  *   Boss          the boss's first line                -> the run's "☠ Defeated" line
  *   ----------
  *   Total         the whole run
+ *   Pace          the finish time the run is heading for (Best Run Pace)
  *   Lag           how much of the run was server lag, in seconds
  * </pre>
  *
@@ -49,6 +52,9 @@ import com.killer560.hub.compat.McCompat;
  * starts the clock, and if Mort's line never arrives (a changed line, a late join) the clock starts one second after
  * the arming line, the moment Mort normally speaks. A missed boundary line leaves its row out and the segment before
  * it runs on to the next line that did fire.
+ *
+ * <p>With Best Run Pace every row ends in how much slower (red) or faster (green) it is than in the best run on that
+ * floor ({@link BestSplits}): each split its own, Boss Entry, Boss and Total everything under them.
  *
  * <p>M7 Phase 5 extras ({@link P5Splits}), Core Entry Times ({@link CoreEntryTimes}) and Watcher Move
  * ({@link WatcherMoveTracker}) are optional blocks around this layout, each off by default.
@@ -74,6 +80,8 @@ public final class SplitTimersFeature {
     /** The run's end line. Ends the last boss segment, the Boss row and the Total. */
     private static final SplitDef TOTAL = def(
             "^\\s*☠ Defeated (.+) in 0?([\\dhms ]+?)\\s*(\\(NEW RECORD!\\))?$", "§eTotal");
+    /** Hypixel's score for a run that can be a best one. It prints this line above the end line. */
+    private static final Pattern GOOD_SCORE = Pattern.compile("^\\s*Team Score: [\\d,]{1,15} \\(S\\+?\\)");
     /** The line the blood mobs start on ("Let's see how you handle this!" on F2, ~19 s before the usual one): readers take the first. */
     public static final Pattern WATCHER_FIGHT = Pattern.compile(
             "^\\[BOSS\\] The Watcher: Let's see how you (?:can )?handle this[.!]$");
@@ -139,8 +147,14 @@ public final class SplitTimersFeature {
         return List.copyOf(all);
     }
 
+    /** The plain names of a floor's splits in order, the run's end line left out. */
+    static List<String> splitNames(String floor) {
+        return splitsForFloor(floor).stream().filter(d -> d != TOTAL).map(SplitTimersFeature::plainLabel).toList();
+    }
+
     private static final class RunState {
         List<SplitDef> splits = List.of();
+        String floor;
         /** Wall-clock time each split's trigger line fired (0 = not yet). Parallel to {@link #splits}. */
         long[] timeMs = new long[0];
         /** {@link SplitLagClock#accumulatedLagMs()} snapshotted at the same instant as {@link #timeMs}[i]. */
@@ -151,14 +165,24 @@ public final class SplitTimersFeature {
         /** When the score estimate first read 300 (0 = not yet), and the lag clock then: the chat line and HUD row. */
         long score300Ms = 0L;
         long score300LagMs = 0L;
+        /** Mort's line was missed, so the start is only near: such a run is never a best one. */
+        boolean startGuessed = false;
+        /** Hypixel scored it S or S+. */
+        boolean goodScore = false;
+        /** What {@link #best()} last found for this run. */
+        long[] best;
     }
 
-    /** One line of the layout. {@code lagLessMs} is -1 where it does not apply. */
-    enum Kind { SEGMENT, DIVIDER, LAG }
+    /** One line of the layout. {@code lagLessMs} is -1 where it does not apply, Pace's {@code timeMs} without a best run. */
+    enum Kind { SEGMENT, DIVIDER, LAG, PACE }
 
-    record SplitRow(String name, long timeMs, long lagLessMs, Kind kind) {
-        static SplitRow segment(String name, long timeMs, long lagLessMs) {
-            return new SplitRow(name, timeMs, lagLessMs, Kind.SEGMENT);
+    /** Nothing to say against the best run: there is none, or nothing is finished or over it yet. */
+    static final long NO_GAP = Long.MIN_VALUE;
+
+    /** {@code gapMs} is how much slower (+) or faster (-) than in the best run, or {@link #NO_GAP}. */
+    record SplitRow(String name, long timeMs, long lagLessMs, Kind kind, long gapMs) {
+        SplitRow(String name, long timeMs, long lagLessMs, Kind kind) {
+            this(name, timeMs, lagLessMs, kind, NO_GAP);
         }
     }
 
@@ -281,7 +305,8 @@ public final class SplitTimersFeature {
     static void onLine(String raw, long now) {
         if ("Starting in 1 second.".equals(raw)) {
             RunState fresh = new RunState();
-            fresh.splits = splitsForFloor(DungeonState.getFloor());
+            fresh.floor = DungeonState.getFloor();
+            fresh.splits = splitsForFloor(fresh.floor);
             fresh.timeMs = new long[fresh.splits.size()];
             fresh.lagMs = new long[fresh.splits.size()];
             fresh.armedAtMs = now;
@@ -310,6 +335,10 @@ public final class SplitTimersFeature {
         }
 
         if (run.splits.isEmpty()) return;
+        if (GOOD_SCORE.matcher(raw).find()) {
+            run.goodScore = true;
+            return;
+        }
         int index = -1;
         for (int i = 0; i < run.splits.size(); i++) {
             if (run.splits.get(i).pattern().matcher(raw).matches()) {
@@ -322,8 +351,10 @@ public final class SplitTimersFeature {
         if (index > 0 && run.timeMs[0] == 0L && run.armedAtMs > 0L) {
             run.timeMs[0] = run.armedAtMs + 1000L;
             run.lagMs[0] = run.armedLagMs;
+            run.startGuessed = true;
             LOGGER.warn("[SplitTimers] Mort's line was not seen; run clock started 1 s after \"Starting in 1 second.\"");
         }
+        long[] best = best();
         run.timeMs[index] = now;
         run.lagMs[index] = SplitLagClock.accumulatedLagMs();
         SplitDef split = run.splits.get(index);
@@ -346,12 +377,14 @@ public final class SplitTimersFeature {
         long segment = now - run.timeMs[prev];
         long segmentLagless = Math.max(0L, segment - Math.max(0L, run.lagMs[index] - run.lagMs[prev]));
         boolean last = index == run.splits.size() - 1;
+        if (last && SplitTimersConfig.getInstance().isBestPace()) offerBest(raw, now);
 
         Minecraft client = Minecraft.getInstance();
         if (!SplitTimersConfig.getInstance().isAnnounceInChat() || client.player == null) return;
         boolean lagless = SplitTimersConfig.getInstance().isLaglessTimes();
         Component tookLine = tookLine(run.splits.get(prev).label(),
-                String.format(Locale.US, "%.2fs", segment / 1000.0) + laglessSuffix(lagless, segmentLagless, true), "!");
+                String.format(Locale.US, "%.2fs", segment / 1000.0) + laglessSuffix(lagless, segmentLagless, true),
+                gap(best, prev, index, now), "!");
         if (!last) {
             client.player.sendSystemMessage(tookLine);
             return;
@@ -363,7 +396,7 @@ public final class SplitTimersFeature {
         for (SplitRow row : layoutRows(now)) {
             switch (row.kind()) {
                 case SEGMENT -> lines.add(tookLine(row.name(), formatTime(row.timeMs())
-                        + laglessSuffix(lagless, row.lagLessMs(), false), "."));
+                        + laglessSuffix(lagless, row.lagLessMs(), false), row.gapMs(), "."));
                 case LAG -> lines.add(Component.empty().append(segmentName(row.name())).append(ModChat.text(": "))
                         .append(ModChat.value(lagSeconds(row.timeMs()))).append(ModChat.text(".")));
                 default -> {
@@ -390,11 +423,56 @@ public final class SplitTimersFeature {
         return " (" + (seconds ? String.format(Locale.US, "%.2fs", SplitTimersConfig.shown(laglessMs) / 1000.0) : formatTime(laglessMs)) + ")";
     }
 
-    /** "Watcher took 47.50s." - {@code label} is the HUD row's own label ("§cWatcher"), so the name is drawn in the
-     *  segment's HUD color. */
-    private static Component tookLine(String label, String time, String end) {
-        return Component.empty().append(segmentName(label)).append(ModChat.text(" took "))
-                .append(ModChat.value(time)).append(ModChat.text(end));
+    /** "Watcher took 47.50s." or, against the best run, "Watcher took 47.50s +1.20s." - {@code label} is the HUD row's own
+     *  label ("§cWatcher"), so the name is drawn in the segment's HUD color. */
+    private static Component tookLine(String label, String time, long gap, String end) {
+        MutableComponent line = Component.empty().append(segmentName(label)).append(ModChat.text(" took ")).append(ModChat.value(time));
+        if (gap != NO_GAP) line.append(" ").append(segmentName(gapText(gap)));
+        return line.append(ModChat.text(end));
+    }
+
+    /** "§c+1.20s" slower than the best run, "§a-1.20s" faster. */
+    static String gapText(long gap) { return (gap > 0L ? "§c+" : "§a-") + formatTime(Math.abs(gap)); }
+
+    /** Offers the run that just ended as its floor's best. Left out: the sim's and Hypixel's test server's runs, and one
+     *  {@link BestSplits#entry} cannot place. {@code endLine} is Hypixel's own, with its time. */
+    private static void offerBest(String endLine, long now) {
+        if (DungeonState.simActive() || DungeonState.isRoomSim() || DungeonState.isSimBoss()) return;
+        JsonObject splits = new JsonObject();
+        for (int i = 0; i + 1 < run.timeMs.length; i++) {
+            splits.addProperty(plainLabel(run.splits.get(i)), run.timeMs[i] == 0L ? 0L : run.timeMs[i + 1] - run.timeMs[i]);
+        }
+        Matcher end = TOTAL.pattern().matcher(endLine);
+        String hypixel = end.matches() ? end.group(2) : null;
+        boolean alpha = Boolean.TRUE.equals(DungeonState.alphaBySidebar());
+        JsonObject entry = alpha || run.startGuessed || !run.goodScore || !run.floor.equals(DungeonState.getFloor())
+                ? null : BestSplits.entry(run.floor, splits, hypixel, now);
+        if (entry != null) {
+            BestSplits.offer(run.floor, entry);
+        } else {
+            LOGGER.info("[SplitTimers] {} run left out of the best runs: S {}, start seen {}, alpha {}, splits {}, Hypixel's time {}",
+                    run.floor, run.goodScore, !run.startGuessed, alpha, splits, hypixel);
+        }
+    }
+
+    /** The best run this one is read against, or null. It stands from the run's end on, so a run that became the best itself
+     *  still shows what it beat. */
+    private static long[] best() {
+        if (!SplitTimersConfig.getInstance().isBestPace()) return null;
+        if (run.timeMs[run.timeMs.length - 1] == 0L) run.best = BestSplits.of(run.floor);
+        return run.best;
+    }
+
+    /** How much slower (+) or faster (-) than the best run the stretch between two boundaries is. One still going counts its
+     *  finished splits, and the running one from the moment it is over the best run's. */
+    private static long gap(long[] best, int from, int to, long now) {
+        if (best == null) return NO_GAP;
+        int at = to;
+        while (at > from && run.timeMs[at] == 0L) at--;
+        long gap = run.timeMs[at] - run.timeMs[from] - (best[at] - best[from]);
+        if (at == to) return gap;
+        long over = now - run.timeMs[at] - (best[at + 1] - best[at]);
+        return at == from && over <= 0L ? NO_GAP : gap + Math.max(0L, over);
     }
 
     /** A segment label ("§5Maxor") as chat: the plain name in the color its leading section code gives it on the HUD.
@@ -437,19 +515,20 @@ public final class SplitTimersFeature {
         return latest == run.timeMs.length - 1 ? -1 : latest;
     }
 
-    /** Time and lag at the end of segment {@code i}: the next recorded boundary, else the run's end, else now. */
-    private static long[] segmentEnd(int i, long now, long nowLag) {
-        for (int j = i + 1; j < run.timeMs.length; j++) {
-            if (run.timeMs[j] != 0L) return new long[]{run.timeMs[j], run.lagMs[j]};
-        }
-        return new long[]{now, nowLag};
+    /** Segment {@code i} as a row: to the next recorded boundary, else to now. */
+    private static SplitRow segment(int i, long now, long nowLag, long[] best) {
+        int next = i + 1;
+        while (next < run.timeMs.length && run.timeMs[next] == 0L) next++;
+        boolean done = next < run.timeMs.length;
+        return span(run.splits.get(i).label(), i, done ? new long[]{run.timeMs[next], run.lagMs[next]} : new long[]{now, nowLag},
+                gap(best, i, done ? next : i + 1, now));
     }
 
     /** A span from boundary {@code from}'s time to {@code end}, as a row. */
-    private static SplitRow span(String name, int from, long[] end) {
+    private static SplitRow span(String name, int from, long[] end, long gap) {
         long t = Math.max(0L, end[0] - run.timeMs[from]);
         long lagless = Math.max(0L, t - Math.max(0L, end[1] - run.lagMs[from]));
-        return SplitRow.segment(name, t, lagless);
+        return new SplitRow(name, t, lagless, Kind.SEGMENT, gap);
     }
 
     /**
@@ -467,12 +546,13 @@ public final class SplitTimersFeature {
         boolean ended = run.timeMs[last] != 0L;
         long[] runEnd = ended ? new long[]{run.timeMs[last], run.lagMs[last]} : new long[]{now, nowLag};
         SplitTimersConfig cfg = SplitTimersConfig.getInstance();
+        long[] best = best();
         List<SplitRow> out = new ArrayList<>();
 
         int bossStart = CLEAR_COUNT;
         for (int i = 0; i < Math.min(CLEAR_COUNT, last); i++) {
             if (run.timeMs[i] != 0L) {
-                out.add(span(run.splits.get(i).label(), i, segmentEnd(i, now, nowLag)));
+                out.add(segment(i, now, nowLag, best));
             }
             if (i == 1 && cfg.isWatcherMoveSplit()) {
                 long watcherMoveMs = WatcherMoveTracker.getMoveMs();
@@ -485,24 +565,28 @@ public final class SplitTimersFeature {
         boolean bossStarted = bossStart < last && run.timeMs[bossStart] != 0L;
         // Boss Entry: run start -> the boss's first line (live while the clear is still running).
         long[] bossEntryEnd = bossStarted ? new long[]{run.timeMs[bossStart], run.lagMs[bossStart]} : runEnd;
-        out.add(span("§9Boss Entry", first, bossEntryEnd));
+        out.add(span("§9Boss Entry", first, bossEntryEnd, gap(best, first, bossStart, now)));
 
         if (bossStarted) {
             out.add(new SplitRow(DIVIDER_TEXT, 0L, -1L, Kind.DIVIDER));
             int bossRows = 0;
             for (int i = bossStart; i < last; i++) {
                 if (run.timeMs[i] != 0L) {
-                    out.add(span(run.splits.get(i).label(), i, segmentEnd(i, now, nowLag)));
+                    out.add(segment(i, now, nowLag, best));
                     bossRows++;
                 }
             }
             // One boss segment (F1-F6) IS the boss time; F7/M7 get the overall row under their phases.
             if (last - bossStart > 1 || bossRows > 1) {
-                out.add(span("§4Boss", bossStart, runEnd));
+                out.add(span("§4Boss", bossStart, runEnd, gap(best, bossStart, last, now)));
             }
         }
         out.add(new SplitRow(DIVIDER_TEXT, 0L, -1L, Kind.DIVIDER));
-        out.add(span("§eTotal", first, runEnd));
+        long totalGap = gap(best, first, last, now);
+        out.add(span("§eTotal", first, runEnd, totalGap));
+        if (cfg.isBestPace() && !ended) {
+            out.add(new SplitRow("§bPace", best == null ? -1L : best[last] + (totalGap == NO_GAP ? 0L : totalGap), -1L, Kind.PACE));
+        }
         if (SplitLagClock.isTrustworthy()) {
             out.add(new SplitRow("§cLag", SplitLagClock.shownLag(runEnd[1] - run.lagMs[first]), -1L, Kind.LAG));
         }
@@ -531,7 +615,7 @@ public final class SplitTimersFeature {
             at = i;
             if (inClear) break;
         }
-        rows.add(at, span(SCORE_ROW, firstRecorded(), end));
+        rows.add(at, span(SCORE_ROW, firstRecorded(), end, NO_GAP));
         return rows;
     }
 
@@ -618,13 +702,14 @@ public final class SplitTimersFeature {
             }
         }
 
-        /** A "name§f: time" row split once and measured once, for the name and time columns.
-         *  Keyed by the row text, so a finished row costs one lookup a frame; bounded. */
-        private record Parts(String name, String time, int nameW, int timeW) {
+        /** A "name§f: time" row (then {@link #GAP_SEP} and the gap to the best run) split once and measured once, for the
+         *  columns. Keyed by the row text, so a finished row costs one lookup a frame; bounded. */
+        private record Parts(String name, String time, String gap, int nameW, int timeW, int gapW) {
         }
 
         private static final Map<String, Parts> PARTS = new HashMap<>();
         private static final String NAME_TIME_SEP = "§f: ";
+        private static final char GAP_SEP = '\t';
         private static final int TIME_GAP = 6;
 
         private static Parts parts(String text) {
@@ -634,7 +719,10 @@ public final class SplitTimersFeature {
                 net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
                 String name = i < 0 ? text : text.substring(0, i);
                 String time = i < 0 ? null : text.substring(i + NAME_TIME_SEP.length());
-                p = new Parts(name, time, font.width(name), time == null ? 0 : font.width(time));
+                int j = time == null ? -1 : time.indexOf(GAP_SEP);
+                String gap = j < 0 ? null : time.substring(j + 1);
+                time = j < 0 ? time : time.substring(0, j);
+                p = new Parts(name, time, gap, font.width(name), time == null ? 0 : font.width(time), gap == null ? 0 : font.width(gap));
                 if (PARTS.size() > 96) PARTS.clear();
                 PARTS.put(text, p);
             }
@@ -642,22 +730,27 @@ public final class SplitTimersFeature {
         }
 
         /** Adds {@code texts} down from {@code y} at {@code dx}: names left-aligned in one column, times right-aligned in
-         *  one column (widest name + a gap + widest time). Rows with no "name: time" shape draw as they are. Returns the
-         *  next y. */
+         *  one column (widest name + a gap + widest time), the gaps to the best run in a third. Rows with no "name: time"
+         *  shape draw as they are. Returns the next y. */
         private static int addAligned(List<Line> out, List<String> texts, int dx, int y) {
             int nameW = 0;
             int timeW = 0;
+            int gapW = 0;
             for (String t : texts) {
                 Parts p = parts(t);
                 if (p.time() != null) {
                     nameW = Math.max(nameW, p.nameW());
                     timeW = Math.max(timeW, p.timeW());
+                    gapW = Math.max(gapW, p.gapW());
                 }
             }
             for (String t : texts) {
                 Parts p = parts(t);
                 out.add(p.time() == null ? new Line(t, dx, y)
                         : new Line(p.name(), dx, y, p.time(), dx + nameW + TIME_GAP + timeW - p.timeW(), p.timeW()));
+                if (p.gap() != null) {
+                    out.add(new Line(p.gap(), dx + nameW + TIME_GAP + timeW + TIME_GAP + gapW - p.gapW(), y));
+                }
                 y += ROW_HEIGHT;
             }
             return y;
@@ -706,7 +799,7 @@ public final class SplitTimersFeature {
             lineY = addAligned(out, rows, 0, lineY);
             lineY = addAligned(out, MelodyLost.splitLines(), 0, lineY);
             boolean right = SplitTimersConfig.getInstance().isP5LinesRight();
-            int p5X = right ? SPLIT_COLUMN_WIDTH : 0;
+            int p5X = right ? Math.max(SPLIT_COLUMN_WIDTH, rightEdge(out) + TIME_GAP) : 0;
             int p5Y = addAligned(out, p5Lines(), p5X, right ? 0 : lineY);
             int extraY = right ? lineY : p5Y;
             List<String> cores = coreLines();
@@ -727,15 +820,16 @@ public final class SplitTimersFeature {
             return all;
         }
 
-        @Override
-        public int width() {
-            net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
+        private static int rightEdge(List<Line> lines) {
             int w = 0;
-            for (Line line : layout()) {
-                w = Math.max(w, line.time() != null ? line.timeDx() + line.timeW() : line.dx() + font.width(line.text()));
+            for (Line line : lines) {
+                w = Math.max(w, line.time() != null ? line.timeDx() + line.timeW() : line.dx() + parts(line.text()).nameW());
             }
-            return Math.max(20, w);
+            return w;
         }
+
+        @Override
+        public int width() { return Math.max(20, rightEdge(layout())); }
 
         @Override
         public int height() {
@@ -767,8 +861,10 @@ public final class SplitTimersFeature {
                 out.add(switch (row.kind()) {
                     case DIVIDER -> row.name();
                     case LAG -> row.name() + "§f: " + lagSeconds(row.timeMs());
+                    case PACE -> row.name() + "§f: " + (row.timeMs() < 0L ? "§7No best run yet" : formatTime(row.timeMs()));
                     case SEGMENT -> row.name() + "§f: " + formatTime(row.timeMs())
-                            + (lagless && row.lagLessMs() >= 0L ? " §7(" + formatTime(row.lagLessMs()) + ")" : "");
+                            + (lagless && row.lagLessMs() >= 0L ? " §7(" + formatTime(row.lagLessMs()) + ")" : "")
+                            + (row.gapMs() == NO_GAP ? "" : GAP_SEP + gapText(row.gapMs()));
                 });
             }
             if (Minecraft.getInstance().isSameThread()) {
@@ -788,20 +884,25 @@ public final class SplitTimersFeature {
         /** A finished M7 run, for positioning the element in the HUD editor. */
         private static List<String> editorRows() {
             boolean lagless = SplitTimersConfig.getInstance().isLaglessTimes();
+            boolean pace = SplitTimersConfig.getInstance().isBestPace();
             String[][] sample = {
                     {"§2Blood Open", "22.39s", "19.59s"}, {"§cWatcher", "34.10s", "33.20s"},
                     {"§dPortal Entry", "6.05s", "5.90s"}, {"§9Boss Entry", "1m 2.54s", "58.69s"}, null,
                     {"§5Maxor", "28.40s", "27.95s"}, {"§3Storm", "40.12s", "39.70s"}, {"§6Terminals", "38.55s", "37.10s"},
                     {"§7Goldor", "12.30s", "12.05s"}, {"§cNecron", "31.80s", "31.25s"}, {"§4Dragons", "1m 5.20s", "1m 4.40s"},
                     {"§4Boss", "3m 36.37s", "3m 32.45s"}, null, {"§eTotal", "4m 38.91s", "4m 31.14s"}};
+            long[] gaps = {-1200L, 500L, 100L, -600L, 0L, 900L, -2350L, 1800L, -300L, 400L, 3150L, 3600L, 0L, 3000L};
             List<String> out = new ArrayList<>();
-            for (String[] s : sample) {
-                out.add(s == null ? DIVIDER_TEXT : s[0] + "§f: " + s[1] + (lagless ? " §7(" + s[2] + ")" : ""));
+            for (int i = 0; i < sample.length; i++) {
+                String[] s = sample[i];
+                out.add(s == null ? DIVIDER_TEXT : s[0] + "§f: " + s[1] + (lagless ? " §7(" + s[2] + ")" : "")
+                        + (pace ? GAP_SEP + gapText(gaps[i]) : ""));
             }
+            if (pace) out.add("§bPace§f: 4m 38.91s");
             out.add("§cLag§f: 7.77s");
             if (SplitTimersConfig.getInstance().isScore300Hud()) {
                 // Under Boss, above the divider and Total.
-                out.add(out.size() - 3, SCORE_ROW + "§f: 4m 20.15s" + (lagless ? " §7(4m 12.60s)" : ""));
+                out.add(out.lastIndexOf(DIVIDER_TEXT), SCORE_ROW + "§f: 4m 20.15s" + (lagless ? " §7(4m 12.60s)" : ""));
             }
             return out;
         }

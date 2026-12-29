@@ -11,6 +11,11 @@ public record PanelColours(int panelBg, int border, int hoverBorder, int activeB
                            int viewportBg, int buttonHoverBg, int highlightRgb, int invPanelBg, int invSlotBg, int invAccent,
                            boolean amber) {
 
+    /** Whether text gets a shadow: dark text on a light panel only smears with one. */
+    public boolean textShadow() {
+        return (text & 0xFF00) >= 0x8000;
+    }
+
     /** The overlay's colors in a menu theme: panels take the menu's panel, cells its card, lines and highlights its accent. */
     public static PanelColours fromMenu(OverlayPalette p) {
         int text = p.text() | 0xFF000000;

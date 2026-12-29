@@ -4,8 +4,10 @@ import com.killer560.hub.autopuzzles.AutoPuzzleUtil;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.ItemCell;
 import com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature;
+import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -58,6 +60,7 @@ public final class InvSortLoadoutPick extends Screen implements MenuThemedScreen
     protected void init() {
         panelX = (width - PANEL_W) / 2;
         panelY = (height - PANEL_H) / 2;
+        addRenderableWidget(SettingsButtonWidget.back(panelX, panelY, this::onClose));
     }
 
     /** The /loadouts page shown now (1-based). Public for tests. */
@@ -209,8 +212,7 @@ public final class InvSortLoadoutPick extends Screen implements MenuThemedScreen
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         ScreenChrome.backdrop(g, width, height);
         ScreenChrome.frame(g, panelX, panelY, PANEL_W, PANEL_H);
-        ScreenChrome.header(g, panelX, panelY, PANEL_W, "Hypixel Loadout");
-        ScreenChrome.headerRight(g, panelX, panelY, PANEL_W, "click a loadout", ScreenChrome.readable(0xFFAAAAAA));
+        ScreenChrome.header(g, panelX, panelY, PANEL_W, "Hypixel Loadout", "click a loadout");
         int hover = choiceAt(mouseX, mouseY);
         List<ItemStack> cached = InvSortLoadoutCache.get(page);
         if (cached == null) {
@@ -218,11 +220,10 @@ public final class InvSortLoadoutPick extends Screen implements MenuThemedScreen
                 int n = first() + i + 1;
                 ScreenChrome.slot(g, slotX(i), slotY(i), CELL - 2, current == n, hover == n);
                 ScreenChrome.centered(g, String.valueOf(n), slotX(i) + (CELL - 2) / 2, slotY(i) + (CELL - 2) / 2 - 4,
-                        ScreenChrome.readable(0xFFFFFFFF));
+                        MenuStyle.TXT);
             }
-            ScreenChrome.centered(g, page == 1 ? "Open /loadouts once to see your loadouts here"
-                    : "Open /loadouts page " + page + " once to see it here", panelX + PANEL_W / 2, noneY() - 12,
-                    ScreenChrome.readable(0xFFAAAAAA));
+            ScreenChrome.centered(g, page == 1 ? "Open /loadouts once to see yours here"
+                    : "Open /loadouts page " + page + " once to see it", panelX + PANEL_W / 2, noneY() - 12, MenuStyle.DIM);
             if (navPrevious()) {
                 ScreenChrome.button(g, panelX + PAD, noneY(), NAV_W, 18, "<", hover == PREVIOUS, false);
             }

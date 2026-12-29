@@ -3,12 +3,11 @@ package com.killer560.hub.armourdye;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.WindowScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -30,20 +29,19 @@ import java.util.List;
  * </ul>
  * Every change saves at once and the preview redraws with it. Back returns to the main Custom Items page.
  */
-public final class CustomColorScreen extends Screen implements MenuThemedScreen {
+public final class CustomColorScreen extends WindowScreen {
 
-    private static final int PANEL_W = CustomItemsScreen.MAX_W;
-    private static final int PANEL_H = CustomItemsScreen.MAX_H;
-    private static final int ROW_STEP = 26;
     private static final int CLEAR_W = 110;
+    /** On a window too narrow for the long labels each row's clear only says Clear; the hover text says what. */
+    private static final int SHORT_CLEAR_W = 44;
+    /** The preview's well, and where its top is under {@link #top}. */
+    private static final int PREVIEW = 124;
+    private static final int PREVIEW_Y = 14;
 
     private final CustomItemsScreen main;
-    private int panelX;
-    private int panelY;
-    private int panelW;
-    private int panelH;
     private int controlX;
     private int controlW;
+    private int clearW;
     /** The armor stand that wears the previewed piece; built on first draw, never added to the world. */
     private ArmorStand stand;
     private ItemStack standWears = ItemStack.EMPTY;
@@ -53,27 +51,21 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-armourdye");
 
     public CustomColorScreen(CustomItemsScreen main) {
-        super(Component.literal("Customize Custom Color"));
+        super("Customize Custom Color", main, CustomItemsScreen.MAX_W, CONTENT_Y + PREVIEW_Y + PREVIEW + PAD);
         this.main = main;
     }
 
     private int row(int k) {
-        return panelY + 36 + k * ROW_STEP;
+        return top + PREVIEW_Y + k * (CONTROL_H + GAP);
     }
 
     @Override
-    protected void init() {
-        panelW = Math.min(PANEL_W, this.width - 8);
-        panelH = Math.min(PANEL_H, this.height - 8);
-        panelX = (this.width - panelW) / 2;
-        panelY = (this.height - panelH) / 2;
-        controlX = panelX + 150;
-        controlW = panelX + panelW - 8 - controlX;
-        int mainW = controlW - CLEAR_W - 4;
-        int clearX = controlX + mainW + 4;
-
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 7 - 48, panelY + 3, 48, 14).build());
+    protected void build() {
+        controlX = left + PREVIEW + PAD;
+        controlW = right - controlX;
+        clearW = controlW < 2 * CLEAR_W - PAD ? SHORT_CLEAR_W : CLEAR_W;
+        int mainW = controlW - clearW - GAP;
+        int clearX = controlX + mainW + GAP;
 
         ArmourDyeEntry e = main.entry();
         boolean has = main.selectedKey() != null;
@@ -82,45 +74,24 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
         // Row 0: whose look this is - this item, or every copy of it.
         boolean canSwitch = !main.selectedStack().isEmpty() && ArmourDye.uuidOf(main.selectedStack()) != null
                 && ArmourDye.identityOf(main.selectedStack()) != null;
-        SettingsButtonWidget applies = SettingsButtonWidget.builder(Component.literal("Applies To: "
-                        + (has && main.selectedKey().startsWith(ArmourDyeEntry.UUID_PREFIX) ? "This Item" : "Every Copy")),
-                b -> {
+        button("Applies To: " + (has && main.selectedKey().startsWith(ArmourDyeEntry.UUID_PREFIX) ? "This Item" : "Every Copy"),
+                null, controlX, row(0), controlW, () -> {
                     main.toggleAppliesTo();
                     rebuildWidgets();
-                }).bounds(controlX, row(0), controlW, 20).build();
-        applies.active = canSwitch;
-        addRenderableWidget(applies);
+                }).active = canSwitch;
 
         // Row 1: Color (its picker has the Hypixel Dyes list) | Reset Color.
         boolean coloured = e != null && e.colorEnabled;
-        SettingsButtonWidget colour = SettingsButtonWidget.builder(
-                        coloured ? ColorSwatch.label("Color", e.color) : Component.literal("Color: Off"),
-                        b -> openColourPicker())
-                .bounds(controlX, row(1), mainW, 20).build();
-        colour.active = has;
-        addRenderableWidget(colour);
-        SettingsButtonWidget reset = SettingsButtonWidget.builder(Component.literal("Reset Color"), b -> {
-                    main.resetColour();
-                    rebuildWidgets();
-                }).bounds(clearX, row(1), CLEAR_W, 20).build();
-        reset.active = coloured;
-        addRenderableWidget(reset);
+        add(SettingsButtonWidget.builder(coloured ? ColorSwatch.label("Color", e.color) : Component.literal("Color: Off"),
+                b -> openColourPicker()), null, controlX, row(1), mainW).active = has;
+        clear("Reset Color", clearX, row(1), () -> main.resetColour()).active = coloured;
 
         // Row 2: Skin (Hypixel item skins only) | Clear Skin.
         List<ItemSkins.Skin> skins = ItemSkins.forItem(main.selectedStack());
         String skinText = e != null && !e.skinName.isBlank() ? e.skinName : skins.isEmpty() ? "N/A" : "None";
-        SettingsButtonWidget skin = SettingsButtonWidget.builder(Component.literal("Skin: " + skinText),
-                        b -> minecraft.setScreenAndShow(new HypixelSkinScreen(this, skins,
-                                e == null ? "" : e.skinName, main::applyHypixelSkin)))
-                .bounds(controlX, row(2), mainW, 20).build();
-        skin.active = has && !skins.isEmpty();
-        addRenderableWidget(skin);
-        SettingsButtonWidget clearSkin = SettingsButtonWidget.builder(Component.literal("Clear Skin"), b -> {
-                    main.clearSkin();
-                    rebuildWidgets();
-                }).bounds(clearX, row(2), CLEAR_W, 20).build();
-        clearSkin.active = e != null && (!e.skinName.isBlank() || e.skin != ArmourSkin.NONE);
-        addRenderableWidget(clearSkin);
+        button("Skin: " + skinText, null, controlX, row(2), mainW, () -> minecraft.setScreenAndShow(new HypixelSkinScreen(this,
+                skins, e == null ? "" : e.skinName, main::applyHypixelSkin))).active = has && !skins.isEmpty();
+        clear("Clear Skin", clearX, row(2), () -> main.clearSkin()).active = e != null && (!e.skinName.isBlank() || e.skin != ArmourSkin.NONE);
 
         // Rows 3 and 4: Trim Color and Trim Pattern (armor only), each a dropdown, each with its clear.
         addTrimRow(true, "Trim Color", e == null ? "" : e.trimMaterial, row(3), mainW, clearX, has && armour);
@@ -128,17 +99,18 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
     }
 
     private void addTrimRow(boolean material, String label, String value, int y, int mainW, int clearX, boolean enabled) {
-        SettingsButtonWidget pick = SettingsButtonWidget.builder(
-                        Component.literal(label + ": " + ChoiceListScreen.displayName(value)), b -> openChoices(material))
-                .bounds(controlX, y, mainW, 20).build();
-        pick.active = enabled;
-        addRenderableWidget(pick);
-        SettingsButtonWidget clear = SettingsButtonWidget.builder(Component.literal("Clear " + label), b -> {
-                    main.clearTrim(material);
-                    rebuildWidgets();
-                }).bounds(clearX, y, CLEAR_W, 20).build();
-        clear.active = enabled && value != null && !value.isBlank();
-        addRenderableWidget(clear);
+        button(label + ": " + ChoiceListScreen.displayName(value), null, controlX, y, mainW, () -> openChoices(material))
+                .active = enabled;
+        clear("Clear " + label, clearX, y, () -> main.clearTrim(material)).active =
+                enabled && value != null && !value.isBlank();
+    }
+
+    private SettingsButtonWidget clear(String label, int x, int y, Runnable press) {
+        boolean cut = clearW < CLEAR_W;
+        return button(cut ? label.substring(0, 5) : label, cut ? label : null, x, y, clearW, () -> {
+            press.run();
+            rebuildWidgets();
+        });
     }
 
     /** The color picker, with a Hypixel Dyes button that opens the dye list; a picked dye lands back in the picker. */
@@ -162,18 +134,15 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
                 value -> main.setTrimChoice(material, value)));
     }
 
+    /** The large preview: the item with its look, always (this page is for changing the look). */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        ScreenChrome.backdrop(graphics, this.width, this.height);
-        ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Customize Custom Color");
-
-        // The large preview: the item with its look, always (this page is for changing the look).
+    protected void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         ItemStack stack = main.selectedStack();
         String title = main.selectedKey() == null ? "No item selected" : main.selectedLabel();
-        MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(title, 130)), panelX + 12,
-                panelY + 24, main.selectedKey() == null ? MenuStyle.DIM : MenuStyle.TXT);
-        ScreenChrome.well(graphics, panelX + 12, panelY + 40, 124, 124);
+        ScreenChrome.text(graphics, MenuStyle.ellipsize(title, inner), left, top + 1,
+                main.selectedKey() == null ? MenuStyle.DIM : MenuStyle.TXT);
+        int y = top + PREVIEW_Y;
+        ScreenChrome.well(graphics, left, y, PREVIEW, PREVIEW);
         if (!stack.isEmpty()) {
             ArmorStand wearer = ArmourDye.isArmour(stack) && !standFailed ? standWearing(stack) : null;
             boolean drawn = false;
@@ -183,14 +152,14 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
                     // drawn through Auto Scale's pose scale, so the well's corners (and the mouse) go through the pose
                     // first, or the stand lands beside the well at the wrong size.
                     org.joml.Matrix3x2f m = new org.joml.Matrix3x2f(graphics.pose());
-                    org.joml.Vector2f a = m.transformPosition(new org.joml.Vector2f(panelX + 13, panelY + 41));
-                    org.joml.Vector2f b = m.transformPosition(new org.joml.Vector2f(panelX + 135, panelY + 163));
+                    org.joml.Vector2f a = m.transformPosition(new org.joml.Vector2f(left + 1, y + 1));
+                    org.joml.Vector2f b = m.transformPosition(new org.joml.Vector2f(left + PREVIEW - 1, y + PREVIEW - 1));
                     org.joml.Vector2f mouse = m.transformPosition(new org.joml.Vector2f(mouseX, mouseY));
                     float k = (float) Math.sqrt(m.m00() * m.m00() + m.m01() * m.m01());
                     InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, Math.round(a.x), Math.round(a.y),
                             Math.round(b.x), Math.round(b.y), Math.max(1, Math.round(54 * k)), 0.0625f, mouse.x, mouse.y,
                             wearer);
-                    graphics.item(stack, panelX + 116, panelY + 144); // the icon too, in the corner
+                    graphics.item(stack, left + PREVIEW - 20, y + PREVIEW - 20); // the icon too, in the corner
                     drawn = true;
                 } catch (RuntimeException ex) {
                     // A preview must never take the menu down: the stand is dropped and the icon drawn instead.
@@ -202,14 +171,12 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
             }
             if (!drawn) {
                 graphics.pose().pushMatrix();
-                graphics.pose().translate(panelX + 24, panelY + 52);
+                graphics.pose().translate(left + 14, y + 14);
                 graphics.pose().scale(6f, 6f);
                 graphics.item(stack, 0, 0);
                 graphics.pose().popMatrix();
             }
         }
-
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     /** An armor stand (never added to the world) wearing a copy of {@code stack}, or null without a world. The copy keeps
@@ -249,21 +216,6 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
     /** True when the preview is drawn on an armor stand (the selected item is armor). Public for the testkit. */
     public boolean previewOnStand() {
         return stand != null && ArmourDye.isArmour(main.selectedStack()) && standWears == main.selectedStack();
-    }
-
-    @Override
-    public void onClose() {
-        this.minecraft.setScreenAndShow(main);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public int[] themedPanelBounds() {
-        return new int[]{panelX, panelY, panelW, panelH};
     }
 
     @Override

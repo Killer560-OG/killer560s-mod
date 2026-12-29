@@ -582,7 +582,7 @@ public final class StorageOverlayFeature {
 
             graphics.fill(0, 0, PANEL_WIDTH, panelHeight, bg);
             graphics.outline(0, 0, PANEL_WIDTH, panelHeight, border);
-            graphics.text(font, "Inventory", 3, 3, textColor);
+            graphics.text(font, "Inventory", 3, 3, textColor, theme.textShadow());
 
             int gridY = font.lineHeight + 4;
             drawSlotCells(graphics, 2, gridY, rows, theme);
@@ -849,7 +849,8 @@ public final class StorageOverlayFeature {
             if (contents == null) {
                 graphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + panelHeight, bg);
                 graphics.outline(panelX, panelY, PANEL_WIDTH, panelHeight, border);
-                graphics.text(font, displayLabel(key, prefix) + " §7- Click to load", panelX + 3, panelY + 5, textColor);
+                graphics.text(font, displayLabel(key, prefix) + " §7- Click to load", panelX + 3, panelY + 5, textColor,
+                        theme.textShadow());
                 lastPanelBounds.put(key, new int[]{panelX, panelY, PANEL_WIDTH, panelHeight});
                 continue;
             }
@@ -862,7 +863,7 @@ public final class StorageOverlayFeature {
             if (active && theme.amber()) {
                 graphics.text(font, "§6" + label, panelX + 3, panelY + 3, textColor);
             } else {
-                graphics.text(font, label, panelX + 3, panelY + 3, active ? theme.activeBorder() : textColor);
+                graphics.text(font, label, panelX + 3, panelY + 3, active ? theme.activeBorder() : textColor, theme.textShadow());
             }
             // The label strip is the rename target only; click-to-open covers just the body below it.
             lastLabelBounds.put(key, new int[]{panelX, panelY, PANEL_WIDTH, labelHeight});

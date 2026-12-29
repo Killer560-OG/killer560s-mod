@@ -527,11 +527,12 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             ty = control(g, x, ty, keyW, rows.get(i)[0], rows.get(i)[1]);
         }
         // The estimate is tracked whenever this toggle is on (ScoreCalculatorFeature.estimateWanted), Score Calculator or not.
-        // Before the run's first estimate the section says so in one dim line.
+        // Before the run's first estimate the section says so.
         boolean extra = cfg.isShowExtraInfo() && com.killer560.hub.modules.Modules.installed("scorecalc");
         if (extra && ScoreCalculatorFeature.currentResult() == null) {
             ty = legendHeader(g, "Extra Info", null, x, ty + SECTION_GAP);
-            ty = text(g, fit("Waiting for the run's tab list", LEGEND_W - 2 * PAD), x + PAD, ty, dim());
+            ty = text(g, "Waiting for the run's", x + PAD, ty, dim());
+            ty = text(g, "tab list", x + PAD, ty, dim());
         } else if (extra) {
             ty = legendHeader(g, "Extra Info", null, x, ty + SECTION_GAP);
             ty = infoRow(g, x, ty, "Crypts", "Crypts", ScoreCalculatorFeature.getCrypts() + "/5", text());

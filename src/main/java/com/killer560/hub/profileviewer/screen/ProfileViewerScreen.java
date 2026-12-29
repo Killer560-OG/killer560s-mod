@@ -13,6 +13,7 @@ import com.killer560.hub.profileviewer.data.SbProfile;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedEditBox;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.util.ModChat;
@@ -554,6 +555,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             });
             addRenderableWidget(switchBox);
             updateSuggestions();
+        }
+        if (pvStyle == ProfileViewerConfig.Style.DEFAULT) { // the others copy windows that have no header and no Back
+            addRenderableWidget(SettingsButtonWidget.back(panelX - 2, panelY - 2, this::onClose));
         }
         if (neuChrome && page == PAGE_DUNGEONS && profile() != null) {
             addRenderableWidget(neuDungeon.field(panelX, panelY));
@@ -1101,31 +1105,14 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     private void drawHeader(GuiGraphicsExtractor g, int mx, int my) {
         boolean iconTabs = pvStyle != ProfileViewerConfig.Style.DEFAULT;
-        int nameX;
-        if (iconTabs) {
-            // NEU and SkyBlockPV have no title bar: just the player's name.
-            nameX = panelX + 4;
-        } else {
-            // Header bar (the menu's): the brand-gradient title, then the player's name.
-            GuiRects hr = GuiRects.begin(g);
-            MenuStyle.dropShadow(hr, panelX + 2, panelY + 2, panelW - 4, 22, 2);
-            MenuStyle.bevel(hr, panelX + 2, panelY + 2, panelW - 4, 22, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
-            hr.submit();
-            MenuStyle.gradientText(g, "Profile Viewer", panelX + 8, panelY + 8, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
-            nameX = panelX + 16 + this.font.width("Profile Viewer");
-            tx(g, "·", nameX - 4, panelY + 8, DIM);
-        }
         boolean neuChrome = pvStyle == ProfileViewerConfig.Style.NEU;
         boolean sbChrome = !neuChrome && pvStyle != ProfileViewerConfig.Style.DEFAULT;
-        if (!sbChrome && (!neuChrome || state != State.READY)) { // the originals draw no name over the panel
-            tx(g, displayName == null ? "" : displayName, nameX + 4, panelY + 8, VALUE);
-        }
 
         SbProfile p = profile();
         // NEU's profile button says only the profile's name, its gamemode icon 21 px left of it.
         String profileLabel = p == null ? null : neuChrome ? p.cuteName : sbpvStyle() ? sbpvProfileLabel(p) : "Profile: " + p.cuteName + gameModeTag(p) + " ▾";
         String styleLabel = "Style: " + pvStyle.label;
-        String refresh = neuChrome ? "Refresh" : "⟳ Refresh";
+        String refresh = neuChrome ? "Refresh" : panelW < 420 ? "⟳" : "⟳ Refresh";
         Identifier modeIcon = neuChrome && p != null ? PvStyleChrome.neuGameMode(p.gameMode) : null;
         if (modeIcon != null) {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, modeIcon, panelX - 21, panelY + panelH + 5, 16, 16);
@@ -1157,6 +1144,32 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             px = right; py = ry;
             sw = this.font.width(styleLabel) + 10;
             sx = 5; sy = 5;
+            if (panelY < 24) { // no room over the panel: in its header with the others
+                right -= sw + 4;
+                sx = right; sy = ry;
+            }
+            // Header bar (the menu's): Back at its left end, the brand-gradient title, then the player's name up to the buttons.
+            GuiRects hr = GuiRects.begin(g);
+            MenuStyle.dropShadow(hr, panelX + 2, panelY + 2, panelW - 4, 22, 2);
+            MenuStyle.bevel(hr, panelX + 2, panelY + 2, panelW - 4, 22, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
+            hr.submit();
+            int titleX = panelX + 2 + ScreenChrome.BACK_W + 8;
+            // The player's name says more than the title: a small window leaves the title out whole.
+            boolean titled = right - titleX - 4 >= this.font.width("Profile Viewer");
+            int nameX = titleX;
+            if (titled) {
+                MenuStyle.gradientText(g, "Profile Viewer", titleX, panelY + 8, 1f, MenuStyle.BRAND_TOP, MenuStyle.BRAND_BOTTOM);
+                nameX += this.font.width("Profile Viewer") + 12;
+            }
+            if (displayName != null && right - nameX > 20) {
+                if (titled) {
+                    tx(g, "·", nameX - 8, panelY + 8, DIM);
+                }
+                tx(g, MenuStyle.ellipsize(displayName, right - nameX - 4), nameX, panelY + 8, VALUE);
+            }
+        }
+        if (neuChrome && state != State.READY && displayName != null) { // the originals draw no name over the panel
+            tx(g, displayName, panelX + 8, panelY + 8, VALUE);
         }
         if (sbChrome) {
             iconButton(g, PvStyleChrome.ICON_EDIT, 5, 5, () -> McCompat.setScreen(this.minecraft,
@@ -1250,7 +1263,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
             tr.submit();
             g.item(pageIcon(i), tx + 2, ty + 1);
-            tx(g, this.font.plainSubstrByWidth(PAGES[i], w - 21), tx + 19, ty + 5, sel ? VALUE : TEXT);
+            tx(g, MenuStyle.ellipsize(PAGES[i], w - 21), tx + 19, ty + 5, sel ? VALUE : TEXT);
             hotspots.add(new Hotspot(tx, ty, w, 18, () -> setPage(idx)));
         }
     }
