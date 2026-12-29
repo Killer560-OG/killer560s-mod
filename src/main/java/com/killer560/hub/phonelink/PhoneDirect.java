@@ -63,6 +63,7 @@ final class PhoneDirect implements PhoneRtc.Events {
     private volatile boolean settled;
     private String offer = "";
     private volatile PhoneQuality quality;
+    private final PhoneRoom room = new PhoneRoom(BITRATE / 1000.0);
     /** Every way tried so far, by its name: one that is given up is gone from the library soon. */
     private final java.util.Map<String, Object[]> ways = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -156,6 +157,38 @@ final class PhoneDirect implements PhoneRtc.Events {
             if (said != null) LOGGER.info("[PhoneApp] direct line, the last minute: {}", said);
         });
         RTC.schedule(this::measure, PhoneQuality.STEP_S, TimeUnit.SECONDS);
+    }
+
+    /** {@link #RTC} only. */
+    private void seek() {
+        PhoneRtc.Line l = line;
+        if (l == null || over) return;
+        RTC.schedule(this::seek, PhoneRoom.STEP_MS, TimeUnit.MILLISECONDS);
+        if (viewer != this) return;
+        tryIt(() -> l.numbers(n -> tryIt(() -> {
+            if (!(n.get("availableOutgoingBitrate") instanceof Number bits)) return;
+            double more, kbit = bits.doubleValue() / 1000;
+            long now = System.nanoTime() / 1_000_000;
+            boolean full;
+            synchronized (room) {
+                more = room.look(kbit, now);
+                full = room.full(kbit, "bandwidth".equalsIgnoreCase(String.valueOf(n.get("qualityLimitationReason"))), now);
+            }
+            if (full) RTC.execute(() -> tryIt(l::full));
+            if (more > 0) RTC.execute(() -> tryIt(() -> l.seek(bits.intValue(), (int) (more * 1000))));
+        })));
+    }
+
+    private volatile boolean lookFailed;
+
+    /** A look for more room that fails costs that look only, never the line. */
+    private void tryIt(Runnable what) {
+        try {
+            what.run();
+        } catch (RuntimeException e) {
+            if (!lookFailed) LOGGER.info("[PhoneApp] no look for more room: {}", e.toString());
+            lookFailed = true;
+        }
     }
 
     private void logQuality() {
@@ -262,6 +295,7 @@ final class PhoneDirect implements PhoneRtc.Events {
         log("up");
         quality = new PhoneQuality();
         RTC.schedule(this::measure, PhoneQuality.STEP_S, TimeUnit.SECONDS);
+        RTC.schedule(this::seek, PhoneRoom.STEP_MS, TimeUnit.MILLISECONDS);
         PhoneApp.run(() -> host.direct(this, true));
     }
 

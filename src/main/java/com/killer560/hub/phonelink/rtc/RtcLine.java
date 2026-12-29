@@ -56,7 +56,20 @@ public final class RtcLine implements PhoneRtc.Line {
     /** Longest message a phone may send. */
     private static final int MAX_MESSAGE = 4096;
 
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-phonelink");
     private final PhoneRtc.Events events;
+    private static final int LEAST = 150_000;
+    /**
+     * The library's own numbers but for these. The picture's size is looked at every second or two, not every five, and for a larger one the last two
+     * seconds count, not the last ten (the two memories must be equal: with a shorter second one it drops both). After losses the room may grow
+     * threefold in a second, not by a third, and a look for more may ask for as much.
+     */
+    private static final java.util.Map<String, String> TRIALS = java.util.Map.of(
+            "WebRTC-Video-QualityScalerSettings", "sampling_period_ms:2000,initial_scale_factor:1,scale_factor:0.5",
+            "WebRTC-Video-QualityScaling", "Enabled-29,95,149,205,26,37,26,36,0.9995,0.9995,1",
+            "WebRTC-Bwe-LossBasedBweV2", "MaxIncreaseFactor:3,BwRampupUpperBoundFactor:3,InstantUpperBoundTemporalWeightFactor:0.6",
+            "WebRTC-Bwe-ProbingConfiguration", "loss_limited_scale:3");
+
     private final HeadlessAudioDeviceModule audio = new HeadlessAudioDeviceModule();
     private final PeerConnectionFactory factory;
     private final CustomVideoSource source = new CustomVideoSource();
@@ -74,7 +87,7 @@ public final class RtcLine implements PhoneRtc.Line {
 
     public RtcLine(String[] stun, int bitrate, int fps, PhoneRtc.Events events) {
         this.events = events;
-        factory = PeerConnectionFactory.builder().setAudioDeviceModule(audio).setVideoEncoderFactory(new HardwareVideoEncoderFactory()).build();
+        factory = PeerConnectionFactory.builder().setFieldTrials(TRIALS).setAudioDeviceModule(audio).setVideoEncoderFactory(new HardwareVideoEncoderFactory()).build();
         track = factory.createVideoTrack("game", source);
         track.setContentHint(VideoContentHint.MOTION);
 
@@ -124,12 +137,12 @@ public final class RtcLine implements PhoneRtc.Line {
         keep.addAll(rest);
         video.setCodecPreferences(keep);
         sender = video.getSender();
+        prefer(RTCDegradationPreference.MAINTAIN_FRAMERATE);
         RTCRtpSendParameters p = sender.getParameters();
-        p.degradationPreference = RTCDegradationPreference.MAINTAIN_FRAMERATE;
         p.encodings.get(0).maxBitrate = bitrate;
         p.encodings.get(0).maxFramerate = (double) fps;
         sender.setParameters(p);
-        pc.setBitrate(150_000, Math.min(bitrate, 2_000_000), bitrate);
+        pc.setBitrate(LEAST, Math.min(bitrate, 2_000_000), bitrate);
 
         // What is held down: only the newest counts, a lost one is replaced by the next.
         RTCDataChannelInit loose = new RTCDataChannelInit();
@@ -277,6 +290,40 @@ public final class RtcLine implements PhoneRtc.Line {
             }
             out.accept(all);
         });
+    }
+
+    @Override
+    public synchronized void seek(int room, int more) {
+        if (closed) return;
+        // Only a raised limit makes the library look. The lower one stays above the estimate, so it takes nothing away.
+        int[] l = limits(room, more);
+        pc.setBitrate(LEAST, null, l[0]);
+        pc.setBitrate(LEAST, null, l[1]);
+    }
+
+    /** The lower and the higher limit of a look, both above {@link #LEAST}: the library refuses one below it. */
+    int[] limits(int room, int more) {
+        int low = Math.max(LEAST + 1, Math.min(more - 1, room + room / 10));
+        return new int[]{low, Math.max(low + 1, more)};
+    }
+
+    /** Only a wish: the line goes on without it. */
+    private void prefer(RTCDegradationPreference what) {
+        try {
+            RTCRtpSendParameters p = sender.getParameters();
+            p.degradationPreference = what;
+            sender.setParameters(p);
+        } catch (RuntimeException e) {
+            LOGGER.info("[PhoneApp] the picture's preference {} was refused: {}", what, e.toString());
+        }
+    }
+
+    @Override
+    public synchronized void full() {
+        if (closed) return;
+        // Going to or from BALANCED is what makes the library forget the size it went down to.
+        prefer(RTCDegradationPreference.BALANCED);
+        prefer(RTCDegradationPreference.MAINTAIN_FRAMERATE);
     }
 
     @Override

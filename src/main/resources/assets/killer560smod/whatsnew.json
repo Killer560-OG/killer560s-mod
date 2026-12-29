@@ -89,7 +89,8 @@
      "Dungeon sim: a floor or room built while you are already in the sim no longer keeps the last one's Score Calculator state",
      "Auto Secret and Autopilot now say a start node needs a Superboom when its cracked wall is out of reach from where the warps land",
      "Dungeons Autopilot: Hide When Low now also hits a mob that follows you into melee reach while it waits and heals",
-     "A map room or Autopilot trip into a room the server has not sent yet now goes to the route start instead of ending short and skipping the room, and a press right after a canceled one is no longer ignored"
+     "A map room or Autopilot trip into a room the server has not sent yet now goes to the route start instead of ending short and skipping the room, and a press right after a canceled one is no longer ignored",
+     "Phone App: the picture is back to full size a few seconds after a weak signal, and larger on a middling one."
     ]
    }
   ]
