@@ -142,18 +142,18 @@ public final class PredictedRoomsPainter {
         if (p.certainTiles().length == 0) {
             return;
         }
-        Set<Integer> certain = java.util.Arrays.stream(p.certainTiles()).boxed().collect(java.util.stream.Collectors.toSet());
+        int[] certain = p.certainTiles();
         for (int t : p.certainTiles()) {
             int gx = t % DungeonLayout.GRID;
             int gz = t / DungeonLayout.GRID;
             fill(graphics, ox, oy, ppu, gx, gz, color);
             // Join it to a certain neighbor on the right and below, through the gap between them.
-            if (certain.contains(t + 2)) {
+            if (has(certain, t + 2)) {
                 fill(graphics, ox, oy, ppu, gx + 1, gz, color);
             }
-            if (certain.contains(t + 2 * DungeonLayout.GRID)) {
+            if (has(certain, t + 2 * DungeonLayout.GRID)) {
                 fill(graphics, ox, oy, ppu, gx, gz + 1, color);
-                if (certain.contains(t + 2) && certain.contains(t + 2 * DungeonLayout.GRID + 2)) {
+                if (has(certain, t + 2) && has(certain, t + 2 * DungeonLayout.GRID + 2)) {
                     fill(graphics, ox, oy, ppu, gx + 1, gz + 1, color); // a 2x2's middle
                 }
             }
@@ -163,6 +163,15 @@ public final class PredictedRoomsPainter {
         String[] lines = predictionLines(p, cfg.getRoomLabels());
         MapPainter.drawFittedLines(graphics, font, lines, ox + box[0] * ppu, oy + box[1] * ppu, box[2] * ppu, box[3] * ppu,
                 MapPainter.LABEL_SCALE * cfg.getFontScale() * ppu, PREDICTED_NAME_COLOR, true);
+    }
+
+    private static boolean has(int[] tiles, int tile) {
+        for (int t : tiles) {
+            if (t == tile) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final java.util.Map<RoomPredictor.Prediction, float[]> BOXES = new java.util.IdentityHashMap<>();

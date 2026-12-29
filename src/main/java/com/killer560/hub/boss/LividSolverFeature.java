@@ -420,11 +420,21 @@ public final class LividSolverFeature {
 
     /** The invuln timer's text: "120t", or "6.0s" when Timer Unit is Seconds (killer560, 2026-11-01). */
     static String timerText(int ticks) {
-        if (LividSolverConfig.getInstance().isTimerSeconds()) {
-            return String.format(java.util.Locale.US, "%.1fs", ticks / 20.0);
+        boolean seconds = LividSolverConfig.getInstance().isTimerSeconds();
+        // Asked every frame (render and width) but moves once a tick.
+        if (timerCached == null || ticks != timerCachedTicks || seconds != timerCachedSeconds) {
+            String t = seconds ? String.format(java.util.Locale.US, "%.1fs", ticks / 20.0) : ticks + "t";
+            if (!Minecraft.getInstance().isSameThread()) return t;
+            timerCached = t;
+            timerCachedTicks = ticks;
+            timerCachedSeconds = seconds;
         }
-        return ticks + "t";
+        return timerCached;
     }
+
+    private static String timerCached;
+    private static int timerCachedTicks;
+    private static boolean timerCachedSeconds;
 
     public static final class InvulnTimerHudElement extends BasicHud {
         public InvulnTimerHudElement() {

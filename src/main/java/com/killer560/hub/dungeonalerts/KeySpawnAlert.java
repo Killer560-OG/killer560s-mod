@@ -1,7 +1,6 @@
 package com.killer560.hub.dungeonalerts;
 
 import com.killer560.hub.secrets.DungeonState;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -40,7 +39,7 @@ public final class KeySpawnAlert {
             if (!(entity instanceof ArmorStand) || !entity.hasCustomName()) {
                 continue;
             }
-            String name = ChatFormatting.stripFormatting(entity.getName().getString());
+            String name = com.killer560.hub.util.EntityNames.plain(entity);
             boolean wither = "Wither Key".equals(name);
             if ((wither || "Blood Key".equals(name)) && seen.add(entity.getId())) {
                 alert(wither);

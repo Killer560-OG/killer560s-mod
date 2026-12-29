@@ -107,7 +107,7 @@ public final class ChocolateFactoryHelper {
         try {
             ChocolateFactoryConfig cfg = ChocolateFactoryConfig.getInstance();
             if (!cfg.active() || !(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)
-                    || !ChocolateFactoryMenu.isFactoryTitle(screen.getTitle().getString())) {
+                    || !ChocolateFactoryMenu.isFactoryTitle(com.killer560.hub.util.ScreenTitles.text(screen))) {
                 state = null;
                 stateContainer = -1;
                 refsValid = false;
@@ -223,7 +223,7 @@ public final class ChocolateFactoryHelper {
 
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {
         if (!(screen instanceof AbstractContainerScreen<?> container)
-                || !ChocolateFactoryMenu.isFactoryTitle(container.getTitle().getString())) {
+                || !ChocolateFactoryMenu.isFactoryTitle(com.killer560.hub.util.ScreenTitles.text(container))) {
             return;
         }
         ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, partialTick) -> {
@@ -239,7 +239,7 @@ public final class ChocolateFactoryHelper {
         ChocolateFactoryConfig cfg = ChocolateFactoryConfig.getInstance();
         ChocolateFactoryMenu.State st = state;
         if (!cfg.active() || st == null || screen.getMenu().containerId != stateContainer
-                || !ChocolateFactoryMenu.isFactoryTitle(screen.getTitle().getString())) {
+                || !ChocolateFactoryMenu.isFactoryTitle(com.killer560.hub.util.ScreenTitles.text(screen))) {
             return;
         }
         AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) screen;

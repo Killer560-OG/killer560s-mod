@@ -515,7 +515,7 @@ public final class AutoSellFeature {
     }
 
     private static String titleOf(AbstractContainerScreen<?> screen) {
-        return ChatFormatting.stripFormatting(screen.getTitle().getString()).trim();
+        return com.killer560.hub.util.ScreenTitles.plain(screen);
     }
 
     private static String compiledSource;

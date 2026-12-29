@@ -188,13 +188,13 @@ public final class CommissionMobs {
         return best == null ? mobs.get(0) : best;
     }
 
-    /** Glow mixin hook (cheatutils WitherGlowMinecraftMixin): whether this entity gets the vanilla glow outline. */
+    /** Glow mixin hook (util/GlowHooks): whether this entity gets the vanilla glow outline. */
     public static boolean shouldGlow(Entity entity) {
         int[] ids = glowIds;
         return ids.length != 0 && java.util.Arrays.binarySearch(ids, entity.getId()) >= 0;
     }
 
-    /** Glow mixin hook (cheatutils WitherGlowEntityMixin): the ARGB outline color, or null when not glowing. */
+    /** Glow mixin hook (util/GlowHooks): the ARGB outline color, or null when not glowing. */
     public static Integer glowColor(Entity entity) { return shouldGlow(entity) ? glowArgb : null; }
 
     /** The mob a name-tag stand rides above: the entity with the id before it, else the nearest living one under it. */

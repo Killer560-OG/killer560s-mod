@@ -271,7 +271,14 @@ public final class MapPainter {
     /** Whether {@code group} is the room he is standing in. */
     static boolean isStandingRoom(LiveMapFeature.RoomGroup group) {
         int standing = standingTile();
-        return standing >= 0 && java.util.Arrays.stream(group.tiles).anyMatch(t -> t == standing);
+        if (standing >= 0) {
+            for (int t : group.tiles) {
+                if (t == standing) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Map state of a whole room: the most progressed of its tiles, the way the reference merges a {@code UniqueRoom}.
@@ -300,9 +307,12 @@ public final class MapPainter {
         }
         // A world-scanned tile (grid[] != UNKNOWN) proves the room is open even while the map item still shows a stale "?";
         // the legit build never takes this branch (hideUnrevealed()).
-        if (!hideUnrevealed() && best >= DungeonMapScanner.STATE_UNOPENED
-                && java.util.Arrays.stream(group.tiles).anyMatch(LiveMapFeature::isWorldScanned)) {
-            return DungeonMapScanner.STATE_DISCOVERED;
+        if (!hideUnrevealed() && best >= DungeonMapScanner.STATE_UNOPENED) {
+            for (int t : group.tiles) {
+                if (LiveMapFeature.isWorldScanned(t)) {
+                    return DungeonMapScanner.STATE_DISCOVERED;
+                }
+            }
         }
         return best;
     }
@@ -1595,7 +1605,10 @@ public final class MapPainter {
         if (lines == null || lines.length == 0) {
             return;
         }
-        int maxWidth = java.util.Arrays.stream(lines).mapToInt(font::width).max().orElse(0);
+        int maxWidth = 0;
+        for (String line : lines) {
+            maxWidth = Math.max(maxWidth, font.width(line));
+        }
         float fit = Math.min(boxW / Math.max(1, maxWidth), boxH / (lines.length * font.lineHeight));
         float scale = Math.max(LABEL_MIN_SCALE, Math.min(want, fit));
         graphics.pose().pushMatrix();

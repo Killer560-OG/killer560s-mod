@@ -58,8 +58,7 @@ public final class BazaarFlipMenus {
 
     /** Plain title of an open container screen. */
     public static String titleOf(AbstractContainerScreen<?> screen) {
-        String stripped = ChatFormatting.stripFormatting(screen.getTitle().getString());
-        return stripped == null ? "" : stripped.trim();
+        return com.killer560.hub.util.ScreenTitles.plain(screen);
     }
 
     /**

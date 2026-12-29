@@ -6859,21 +6859,12 @@ public final class AutoSecretFeature {
     }
 
     private static RoomStatus.Room roomNamed(String name) {
-        for (RoomStatus.Room r : RoomStatus.rooms()) {
-            if (r.name().equals(name)) {
-                return r;
-            }
-        }
-        return null;
+        return RoomStatus.room(name);
     }
 
     private static boolean roomCleared(String name) {
-        for (RoomStatus.Room r : RoomStatus.rooms()) {
-            if (r.name().equals(name)) {
-                return r.cleared();
-            }
-        }
-        return false;
+        RoomStatus.Room r = RoomStatus.room(name);
+        return r != null && r.cleared();
     }
 
     private static void handToAutoClear() {

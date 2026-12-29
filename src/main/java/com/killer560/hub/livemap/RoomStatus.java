@@ -47,25 +47,44 @@ public final class RoomStatus {
         List<Room> out = new ArrayList<>();
         List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
         for (int gid = 0; gid < groups.size(); gid++) {
-            LiveMapFeature.RoomGroup g = groups.get(gid);
-            String name = g.entry != null && g.entry.name != null ? g.entry.name : "Unknown";
-            String type = g.entry != null && g.entry.type != null ? g.entry.type.toUpperCase(java.util.Locale.ROOT) : "";
-            int secrets = g.entry != null ? g.entry.secrets : 0;
-            if (hiddenForTest != null && hiddenForTest.equals(name)) {
-                name = "Unknown";
-                type = "";
-                secrets = 0;
-            }
-            int state = MapPainter.visibleState(g);
-            int found = g.entry != null && secrets > 0 ? MapPainter.foundSecretsCount(g) : 0;
-            // The arrays are the group's own, shared: no caller writes to them (they only iterate), and a new group is
-            // built whenever the layout changes, so copying them on every call bought nothing.
-            int[] count = countFor(type, secrets, found);
-            out.add(new Room(gid, name, type, count[0], count[1],
-                    state == DungeonMapScanner.STATE_GREEN || state == DungeonMapScanner.STATE_CLEARED,
-                    state == DungeonMapScanner.STATE_FAILED, g.mainIdx, g.tiles, g.cells));
+            out.add(of(gid, groups.get(gid)));
         }
         return out;
+    }
+
+    /** The first room of this name (as {@link #rooms()} names it), or null; builds only that one. */
+    public static Room room(String name) {
+        List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
+        for (int gid = 0; gid < groups.size(); gid++) {
+            LiveMapFeature.RoomGroup g = groups.get(gid);
+            if ((hidden(g) ? "Unknown" : nameOf(g)).equals(name)) {
+                return of(gid, g);
+            }
+        }
+        return null;
+    }
+
+    private static String nameOf(LiveMapFeature.RoomGroup g) {
+        return g.entry != null && g.entry.name != null ? g.entry.name : "Unknown";
+    }
+
+    private static boolean hidden(LiveMapFeature.RoomGroup g) {
+        return hiddenForTest != null && hiddenForTest.equals(nameOf(g));
+    }
+
+    private static Room of(int gid, LiveMapFeature.RoomGroup g) {
+        boolean hidden = hidden(g);
+        String name = hidden ? "Unknown" : nameOf(g);
+        String type = hidden || g.entry == null || g.entry.type == null ? "" : g.entry.type.toUpperCase(java.util.Locale.ROOT);
+        int secrets = hidden || g.entry == null ? 0 : g.entry.secrets;
+        int state = MapPainter.visibleState(g);
+        int found = g.entry != null && secrets > 0 ? MapPainter.foundSecretsCount(g) : 0;
+        // The arrays are the group's own, shared: no caller writes to them (they only iterate), and a new group is
+        // built whenever the layout changes, so copying them on every call bought nothing.
+        int[] count = countFor(type, secrets, found);
+        return new Room(gid, name, type, count[0], count[1],
+                state == DungeonMapScanner.STATE_GREEN || state == DungeonMapScanner.STATE_CLEARED,
+                state == DungeonMapScanner.STATE_FAILED, g.mainIdx, g.tiles, g.cells);
     }
 
     /**

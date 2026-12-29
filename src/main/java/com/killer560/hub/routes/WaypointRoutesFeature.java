@@ -18,7 +18,6 @@ import org.joml.Vector3fc;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import com.killer560.hub.compat.McCompat;
@@ -380,12 +379,25 @@ public final class WaypointRoutesFeature {
             }
             String distance = null;
             if (isTarget && cfg.isShowDistance()) {
-                distance = String.format(Locale.US, "%.1fm", Math.sqrt(playerPos.distanceToSqr(anchor(p))));
+                distance = distanceText(Math.sqrt(playerPos.distanceToSqr(anchor(p))));
             }
             int labelColor = isTarget ? (0xFF000000 | cfg.getTargetColor()) : 0xFFFFFFFF;
             renderText(context, p.x() + 0.5, p.y() + 1.6, p.z() + 0.5,
                     label, labelColor, distance, 0xFF000000 | ModChat.LIGHT_ORANGE, cfg.getTextScale());
         }
+    }
+
+    private static String distanceCached;
+    private static long distanceCachedTenths = -1;
+
+    /** "12.3m", built again only when the shown tenth changed (drawn every frame). */
+    private static String distanceText(double d) {
+        long tenths = Math.round(d * 10);
+        if (tenths != distanceCachedTenths || distanceCached == null) {
+            distanceCached = tenths / 10 + "." + tenths % 10 + "m";
+            distanceCachedTenths = tenths;
+        }
+        return distanceCached;
     }
 
     /** Billboard text: camera rotation then (+s, -s, +s), the nametag transform. SEE_THROUGH so numbers show through

@@ -3,10 +3,9 @@ package com.killer560.hub.ap3.mixin;
 import com.killer560.hub.ap3.Ap3Executor;
 import com.killer560.hub.ap3.Ap3FreezeState;
 import net.minecraft.client.player.LocalPlayer;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * The screen half of the Camera Planner's view freeze: while an align turns his
@@ -23,8 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LocalPlayer.class)
 public abstract class Ap3ViewYawMixin {
 
-    @Inject(method = "getViewYRot", at = @At("HEAD"), cancellable = true, require = 0)
-    private void killer560smod$ap3FrozenView(float partialTick, CallbackInfoReturnable<Float> cir) {
+    @ModifyReturnValue(method = "getViewYRot", at = @At("RETURN"), require = 0)
+    private float killer560smod$ap3FrozenView(float original, float partialTick) {
         Ap3Executor.onViewMixinApplied();
         // Freeze State's free camera first, then the align/walk view freeze, then anything else holding the
         // camera - today the auto puzzles, which turn him to aim and would otherwise whip the view around
@@ -34,19 +33,15 @@ public abstract class Ap3ViewYawMixin {
         if (Float.isNaN(yaw)) {
             yaw = com.killer560.hub.util.ViewFreeze.viewYaw();
         }
-        if (!Float.isNaN(yaw) && !((LocalPlayer) (Object) this).isPassenger()) {
-            cir.setReturnValue(yaw);
-        }
+        return !Float.isNaN(yaw) && !((LocalPlayer) (Object) this).isPassenger() ? yaw : original;
     }
 
     /** Freeze State only: the free camera's pitch (the align/walk freeze never touches pitch). 26.2 declares
      *  {@code getViewXRot} on LocalPlayer; 26.3 only inherits it from Entity, where {@code Ap3ViewPitchMixin} catches it
      *  (Mixin matches declared methods only, so this injection is a silent no-op on 26.3). */
-    @Inject(method = "getViewXRot", at = @At("HEAD"), cancellable = true, require = 0)
-    private void killer560smod$ap3FrozenPitch(float partialTick, CallbackInfoReturnable<Float> cir) {
+    @ModifyReturnValue(method = "getViewXRot", at = @At("RETURN"), require = 0)
+    private float killer560smod$ap3FrozenPitch(float original, float partialTick) {
         float pitch = com.killer560.hub.ap3.Ap3FreezeState.viewPitchOverride((LocalPlayer) (Object) this);
-        if (!Float.isNaN(pitch)) {
-            cir.setReturnValue(pitch);
-        }
+        return Float.isNaN(pitch) ? original : pitch;
     }
 }

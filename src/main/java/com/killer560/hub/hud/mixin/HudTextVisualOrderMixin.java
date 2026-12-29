@@ -17,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class HudTextVisualOrderMixin {
 
+    // A cancellable HEAD on purpose: a @ModifyExpressionValue would still run the Bidi pass this skips, a @WrapOperation
+    // allocates its Operation per call.
     @Inject(method = "text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)V", at = @At("HEAD"), cancellable = true)
     private void killer560smod$cachedVisualOrder(Font font, String text, int x, int y, int color, boolean shadow,
                                                   CallbackInfo ci) {

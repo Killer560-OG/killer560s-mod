@@ -33,7 +33,7 @@ public final class CarryHud extends BasicHud {
 
     private List<Row> rows = List.of();
     private long key = -1;
-    private static volatile List<String> lastLines = List.of();
+    private static volatile List<Row> lastLines = List.of();
 
     public CarryHud() {
         super(ID, "Carry Tracker", 10, 200);
@@ -71,7 +71,12 @@ public final class CarryHud extends BasicHud {
     @Override
     public int width() {
         List<Row> r = rows();
-        return HudText.width((r.isEmpty() ? SAMPLE : r).stream().map(Row::text).toList());
+        var font = Minecraft.getInstance().font;
+        int w = 1;
+        for (Row row : r.isEmpty() ? SAMPLE : r) {
+            w = Math.max(w, font.width(row.text()));
+        }
+        return w;
     }
 
     @Override
@@ -94,17 +99,19 @@ public final class CarryHud extends BasicHud {
         HudSeen.markDrawn(id());
         int accent = ThemeAccent.onDark(ThemeAccent.accent(0xFF000000 | ModChat.ORANGE));
         var font = Minecraft.getInstance().font;
-        List<String> drawn = new ArrayList<>(r.size());
         for (Row row : r) {
             graphics.text(font, row.text(), x, y, row.color() == THEME ? accent : row.color(), true);
             y += HudText.ROW;
-            drawn.add(row.text());
         }
-        lastLines = drawn;
+        lastLines = r;
     }
 
     /** For the testkit: the rows drawn last. */
     public static List<String> lastLinesForTest() {
-        return lastLines;
+        List<String> out = new ArrayList<>();
+        for (Row row : lastLines) {
+            out.add(row.text());
+        }
+        return out;
     }
 }

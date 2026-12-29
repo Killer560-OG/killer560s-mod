@@ -197,7 +197,10 @@ public final class LeverAuraFeature {
                 // 0.05 short of the range: the push of next tick's keys is not in eyeNext, so a lever predicted in reach by a
                 // hair stayed out and the turn aimed from an eye a tick early missed.
                 if (next && com.killer560.hub.util.BlockHits.boxDistanceSq(eyeNext, pos) > approachSq) {
-                    logLever(pos, "outOfRange", "out of range " + String.format(java.util.Locale.ROOT, "%.2f", cfg.getRange()), d);
+                    // Every tick for every lever out of reach: no text unless it will be logged.
+                    if (!"outOfRange".equals(leverStateLogged.get(pos.asLong()))) {
+                        logLever(pos, "outOfRange", "out of range " + String.format(java.util.Locale.ROOT, "%.2f", cfg.getRange()), d);
+                    }
                     continue;
                 }
                 long key = pos.asLong();
@@ -231,8 +234,11 @@ public final class LeverAuraFeature {
             return;
         }
         if (tick < nextClickDueTick) {
-            logHeld("cooldown", "Lever cooldown: next flick due at tick " + String.format(java.util.Locale.ROOT, "%.2f", nextClickDueTick)
-                    + " (now " + tick + ") lever " + target.toShortString());
+            if (!"cooldown".equals(lastHeldKey) || ActionGate.currentTick() - lastHeldTick >= 20) {
+                logHeld("cooldown", "Lever cooldown: next flick due at tick "
+                        + String.format(java.util.Locale.ROOT, "%.2f", nextClickDueTick) + " (now " + tick + ") lever "
+                        + target.toShortString());
+            }
             return;
         }
         // Last check before anything is mutated, so GrimAC never sees Breaker Aura and a lever flick in one packet; a

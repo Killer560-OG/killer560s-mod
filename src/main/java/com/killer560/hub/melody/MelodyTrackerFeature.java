@@ -144,13 +144,21 @@ public final class MelodyTrackerFeature {
     }
 
 
+    /** The title last judged (the same String while the title is) and whether it is Melody's. */
+    private static String judgedTitle;
+    private static boolean judgedMelody;
+
     private static void tickSelf(Minecraft client) {
         if (!SkyblockGate.allows() || !(McCompat.screen(client) instanceof ContainerScreen screen)) {
             closeIfOpen();
             return;
         }
-        String title = TerminalType.normalizeTitle(screen.getTitle().getString());
-        if (!MELODY_TITLE.matcher(title).matches()) {
+        String raw = com.killer560.hub.util.ScreenTitles.text(screen);
+        if (raw != judgedTitle) {
+            judgedTitle = raw;
+            judgedMelody = MELODY_TITLE.matcher(TerminalType.normalizeTitle(raw)).matches();
+        }
+        if (!judgedMelody) {
             closeIfOpen();
             return;
         }

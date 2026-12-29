@@ -6,13 +6,12 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSink;
 import net.minecraft.util.FormattedCharSequence;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Name Changer's central hooks: all GUI text (chat, tab list, scoreboard, lore, titles) is prepared through
@@ -65,21 +64,19 @@ public abstract class NameChangerFontMixin {
      * {@code width(String)} misreads the {@code §x} hex escape (each hex digit becomes a legacy color that resets bold),
      * so a bold colored name measured narrower than it draws. Only a changed string pays for the sequence.
      */
-    @Inject(method = "width(Ljava/lang/String;)I", at = @At("HEAD"), cancellable = true, require = 0)
-    private void killer560smod$nameChangerWidthString(String text, CallbackInfoReturnable<Integer> cir) {
+    @ModifyReturnValue(method = "width(Ljava/lang/String;)I", at = @At("RETURN"), require = 0)
+    private int killer560smod$nameChangerWidthString(int original, String text) {
         String replaced = NameReplacer.replace(text);
-        if (replaced != text) {
-            cir.setReturnValue(((Font) (Object) this).width(new NameReplacer.Skip(
-                    sink -> com.killer560.hub.namechanger.NameColor.iterateFormatted(replaced, Style.EMPTY, sink))));
+        if (replaced == text) {
+            return original;
         }
+        return ((Font) (Object) this).width(new NameReplacer.Skip(
+                sink -> com.killer560.hub.namechanger.NameColor.iterateFormatted(replaced, Style.EMPTY, sink)));
     }
 
-    @Inject(method = "width(Lnet/minecraft/network/chat/FormattedText;)I",
-            at = @At("HEAD"), cancellable = true, require = 0)
-    private void killer560smod$nameChangerWidthText(FormattedText text, CallbackInfoReturnable<Integer> cir) {
+    @ModifyReturnValue(method = "width(Lnet/minecraft/network/chat/FormattedText;)I", at = @At("RETURN"), require = 0)
+    private int killer560smod$nameChangerWidthText(int original, FormattedText text) {
         FormattedCharSequence replaced = NameReplacer.replaceForWidth(text);
-        if (replaced != null) {
-            cir.setReturnValue(((Font) (Object) this).width(replaced));
-        }
+        return replaced == null ? original : ((Font) (Object) this).width(replaced);
     }
 }

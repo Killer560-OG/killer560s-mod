@@ -40,6 +40,7 @@ import java.util.function.Predicate;
 public final class CoreWho {
 
     private static final Set<String> IN_CORE = new HashSet<>();
+    private static final Set<String> NOW = new HashSet<>();
     private static final boolean[] LIT = new boolean[4];
     private static final int[] FILL = new int[4];
     private static final int[] LINE = new int[4];
@@ -96,10 +97,15 @@ public final class CoreWho {
             clear();
             return;
         }
-        Set<String> now = new HashSet<>();
+        Set<String> now = NOW;
+        now.clear();
         // With the core open, whoever was seen there has gone through, though the fight then takes them out of the box.
         if (P3SectionTracker.section() == 5) {
-            IN_CORE.stream().filter(n -> !PartyTracker.isDead(n)).forEach(now::add);
+            for (String n : IN_CORE) {
+                if (!PartyTracker.isDead(n)) {
+                    now.add(n);
+                }
+            }
         }
         for (Player p : LeapMenuFeature.currentPartyMembers()) {
             String name = p.getGameProfile().name();

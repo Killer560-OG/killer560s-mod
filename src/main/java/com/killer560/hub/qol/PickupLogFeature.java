@@ -52,6 +52,12 @@ public final class PickupLogFeature {
     /** The picture of each of {@link #lines}, in the same order; empty while Show Item Icon is off. */
     private static List<ItemStack> icons = List.of();
     private static int changesLogged;
+    /** The log or a setting the lines read changed since {@link #lines} was built. */
+    private static boolean stale;
+    private static int builtMax;
+    private static boolean builtRemoved;
+    private static boolean builtIcon;
+    private static boolean builtHideName;
 
     private PickupLogFeature() {
     }
@@ -68,6 +74,7 @@ public final class PickupLogFeature {
         if (!cfg.isEnabled() || client.player == null) {
             baseline = null;
             LOG.clear();
+            stale = false;
             lines = List.of();
             return;
         }
@@ -79,7 +86,15 @@ public final class PickupLogFeature {
         }
         baseline = now;
         expire(cfg, t);
-        lines = build(cfg);
+        if (stale || builtMax != cfg.getMaxLines() || builtRemoved != cfg.isShowRemoved()
+                || builtIcon != cfg.isShowIcon() || builtHideName != cfg.isHideName()) {
+            stale = false;
+            builtMax = cfg.getMaxLines();
+            builtRemoved = cfg.isShowRemoved();
+            builtIcon = cfg.isShowIcon();
+            builtHideName = cfg.isHideName();
+            lines = build(cfg);
+        }
     }
 
     /** Item key -> {count}, and the display name of each key remembered in {@link #NAMES}. */
@@ -134,6 +149,7 @@ public final class PickupLogFeature {
         int count = Math.abs(delta) + (old == null ? 0 : old.count());
         String name = NAMES.getOrDefault(key, key);
         LOG.put(k, new Entry(key, name, count, now)); // re-inserted last: the newest line goes to the top
+        stale = true;
         changesLogged++;
     }
 
@@ -142,6 +158,7 @@ public final class PickupLogFeature {
         for (Iterator<Entry> it = LOG.values().iterator(); it.hasNext(); ) {
             if (now - it.next().atMs() > keep) {
                 it.remove();
+                stale = true;
             }
         }
         if (NAMES.size() > 512) {
@@ -179,6 +196,7 @@ public final class PickupLogFeature {
     public static void reset() {
         LOG.clear();
         baseline = null;
+        stale = false;
         lines = List.of();
     }
 

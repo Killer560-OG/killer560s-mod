@@ -267,7 +267,7 @@ public final class HarpHelperFeature {
     private static void tick(Minecraft client) {
         Screen sc = McCompat.screen(client);
         AbstractContainerScreen<?> screen = sc instanceof AbstractContainerScreen<?> s ? s : null;
-        String title = screen == null ? "" : screen.getTitle().getString();
+        String title = screen == null ? "" : com.killer560.hub.util.ScreenTitles.text(screen);
         boolean harp = CFG.isEnabled() && screen != null && AutoHarpFeature.isHarpTitle(title);
         int wanted = 0;
         if (CFG.isEnabled() && CFG.on("scaleOn") && screen != null && (harp || isListTitle(title))) {

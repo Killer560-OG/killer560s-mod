@@ -9,7 +9,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -138,18 +137,9 @@ public final class SlotTextFeature {
         return anyOn;
     }
 
-    private static Component lastTitle;
-    private static String lastTitleText = "";
-
-    /** The screen title's text, worked out once per title object: {@code getString} builds a new String, and this is
-     *  asked for every slot of the menu every frame. Render thread only. */
+    /** Asked for every slot of the menu every frame. */
     private static String titleOf(AbstractContainerScreen<?> screen) {
-        Component title = screen.getTitle();
-        if (title != lastTitle) {
-            lastTitleText = title.getString();
-            lastTitle = title;
-        }
-        return lastTitleText;
+        return com.killer560.hub.util.ScreenTitles.text(screen);
     }
 
     /** Vanilla draws a stack's count in the bottom-right corner, so with a count showing (above 1) an entry placed there

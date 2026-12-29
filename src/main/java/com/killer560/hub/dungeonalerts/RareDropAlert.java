@@ -2,7 +2,6 @@ package com.killer560.hub.dungeonalerts;
 
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.SkyblockGate;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -38,7 +37,7 @@ final class RareDropAlert {
             if (!(e instanceof ArmorStand || e instanceof ItemEntity) || !e.hasCustomName()) {
                 continue;
             }
-            String name = ChatFormatting.stripFormatting(e.getName().getString());
+            String name = com.killer560.hub.util.EntityNames.plain(e);
             if (("Ice Spray Wand".equals(name) || "Skeleton Master Chestplate".equals(name)) && seen.add(e.getId())) {
                 DungeonAlertsFeature.alert(KEY, "§d" + name + " §7dropped!", "Rare drop");
             }

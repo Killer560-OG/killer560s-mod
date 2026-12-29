@@ -45,8 +45,8 @@ import java.util.Set;
  * Hypixel puts a starred mob's "✯ ... ❤" name on an invisible armor stand, so each stand maps to the mob at id
  * {@code standId - 1} (Withermancers {@code - 3}), else the first valid entity in the stand's box shifted 1 block down;
  * player-model minibosses are matched by name. Bats: a visible, alive, non-passenger {@link Bat} whose max health isn't 6.
- * Styles: Outline Box / Filled Box ({@link EspRenderer}) or Glow (vanilla's outline via the cheatutils
- * {@code WitherGlow*Mixin}s, so no entity data is mutated).
+ * Styles: Outline Box / Filled Box ({@link EspRenderer}) or Glow (vanilla's outline via util/GlowHooks
+ *, so no entity data is mutated).
  * <p>
  * Legit: a target shows only with a clear {@code Level#clip} line of sight, and boxes are depth-tested. Through Walls
  * (cheat only) skips both for starred mobs and bats. Starred mobs have no range or room limit; bats are chosen by Range or,

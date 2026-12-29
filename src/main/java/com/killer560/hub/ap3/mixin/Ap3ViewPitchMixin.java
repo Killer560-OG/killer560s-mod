@@ -2,10 +2,9 @@ package com.killer560.hub.ap3.mixin;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * The pitch half of {@link Ap3ViewYawMixin} where 26.3 put it: LocalPlayer no longer declares {@code getViewXRot(float)},
@@ -15,14 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public abstract class Ap3ViewPitchMixin {
 
-    @Inject(method = "getViewXRot", at = @At("HEAD"), cancellable = true, require = 0)
-    private void killer560smod$ap3FrozenPitchEntity(float partialTick, CallbackInfoReturnable<Float> cir) {
+    @ModifyReturnValue(method = "getViewXRot", at = @At("RETURN"), require = 0)
+    private float killer560smod$ap3FrozenPitchEntity(float original, float partialTick) {
         if (!((Object) this instanceof LocalPlayer player)) {
-            return;
+            return original;
         }
         float pitch = com.killer560.hub.ap3.Ap3FreezeState.viewPitchOverride(player);
-        if (!Float.isNaN(pitch)) {
-            cir.setReturnValue(pitch);
-        }
+        return Float.isNaN(pitch) ? original : pitch;
     }
 }

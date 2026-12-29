@@ -103,6 +103,13 @@ public final class SuperpairsHud {
                 pos[0], pos[1], pos[0] + size[0] * scale, pos[1] + size[1] * scale);
     }
 
+    /** {@code replaceAll("§.", "")} without a regex compile per name per frame. */
+    private static String stripCodes(String name) {
+        return name.indexOf('§') < 0 ? name : CODES.matcher(name).replaceAll("");
+    }
+
+    private static final java.util.regex.Pattern CODES = java.util.regex.Pattern.compile("§.");
+
     static List<String> lines(ExperimentSolver.SuperpairsSummary s) {
         List<String> out = new ArrayList<>();
         out.add("§6Superpairs");
@@ -113,7 +120,7 @@ public final class SuperpairsHud {
                 out.add(" §7... " + (s.found().size() - shown) + " more");
                 break;
             }
-            String name = kind.name() == null ? "?" : kind.name().replaceAll("§.", "");
+            String name = kind.name() == null ? "?" : stripCodes(kind.name());
             out.add(kind.claimed() ? " §a" + name : kind.seen() >= 2 ? " §f" + name : " §71/2 " + name);
             shown++;
         }

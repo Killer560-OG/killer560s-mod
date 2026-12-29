@@ -114,8 +114,7 @@ public final class AhReskin {
     }
 
     private static String plainTitle(Screen screen) {
-        String s = ChatFormatting.stripFormatting(screen.getTitle().getString());
-        return s == null ? "" : s.trim();
+        return com.killer560.hub.util.ScreenTitles.plain(screen);
     }
 
     private static State stateFor(Screen screen) {

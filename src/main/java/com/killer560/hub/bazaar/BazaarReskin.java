@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.Event;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -95,8 +94,7 @@ public final class BazaarReskin {
     }
 
     static String plainTitle(Screen screen) {
-        String s = ChatFormatting.stripFormatting(screen.getTitle().getString());
-        return s == null ? "" : s.trim();
+        return com.killer560.hub.util.ScreenTitles.plain(screen);
     }
 
     private static State stateFor(Screen screen) {

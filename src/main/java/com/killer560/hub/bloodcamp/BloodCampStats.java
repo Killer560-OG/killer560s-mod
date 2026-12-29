@@ -65,6 +65,7 @@ public final class BloodCampStats {
         });
         // One step per server tick of util.PerTickServerClock (not ServerTickClock, which an anticheat's pings make "ping-driven").
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("BloodCampStats.tick", client -> {
+            hudTick++;
             long now = com.killer560.hub.util.PerTickServerClock.now();
             long steps = Math.max(0L, Math.min(200L, now - lastClock));
             lastClock = now;
@@ -346,6 +347,31 @@ public final class BloodCampStats {
         return out;
     }
 
+    private static int hudTick;
+    private static int builtTick = -1;
+    private static String[] labels = new String[0];
+    private static String[] values = new String[0];
+
+    /** The live HUD's label/value pairs, built at most once a client tick (the render runs every frame). */
+    private static void buildHud() {
+        if (builtTick == hudTick) {
+            return;
+        }
+        builtTick = hudTick;
+        split(lines(false));
+    }
+
+    private static void split(List<String> lines) {
+        labels = new String[lines.size()];
+        values = new String[lines.size()];
+        for (int i = 0; i < labels.length; i++) {
+            String line = lines.get(i);
+            int colon = line.indexOf(':');
+            labels[i] = line.substring(0, colon + 1);
+            values[i] = line.substring(colon + 1);
+        }
+    }
+
     /**
      * Mobs Left: every blood mob the camp still needs (alive and not spawned yet), read off the Watcher's boss bar
      * ({@link WatcherBar}). Without it the HUD shows "?" until "That will be enough for now.", then the mobs it counts.
@@ -424,17 +450,21 @@ public final class BloodCampStats {
             if (!preview && (HudVisibility.hidesHud() || !DungeonState.isInDungeon())) {
                 return;
             }
-            List<String> lines = lines(preview);
-            if (lines.isEmpty()) {
+            if (preview) {
+                builtTick = -1;
+                split(lines(true));
+            } else {
+                buildHud();
+            }
+            if (labels.length == 0) {
                 return;
             }
             HudSeen.markDrawn(id());
             Minecraft client = Minecraft.getInstance();
             int lineY = y;
-            for (String line : lines) {
-                int colon = line.indexOf(':');
-                String label = line.substring(0, colon + 1);
-                String value = line.substring(colon + 1);
+            for (int i = 0; i < labels.length; i++) {
+                String label = labels[i];
+                String value = values[i];
                 graphics.text(client.font, label, x, lineY, ThemeAccent.onDark(ThemeAccent.accent(0xFF000000 | ModChat.ORANGE)), true);
                 graphics.text(client.font, value, x + com.killer560.hub.compat.McRender.textWidth(client.font, label), lineY,
                         0xFFFFFFFF, true);

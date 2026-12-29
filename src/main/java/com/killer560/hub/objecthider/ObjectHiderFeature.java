@@ -156,6 +156,7 @@ public final class ObjectHiderFeature {
 
     /** Live orb stand positions (x, y + 2, z), refreshed each client tick; read by the particle-packet hook. */
     private static volatile double[][] orbPositions = new double[0][];
+    private static final List<ArmorStand> ORB_SCRATCH = new ArrayList<>();
 
     private static volatile boolean bossDone = false;
     private static volatile boolean chestsSpawned = false;
@@ -328,20 +329,29 @@ public final class ObjectHiderFeature {
             }
             return;
         }
-        List<double[]> found = new ArrayList<>();
+        List<ArmorStand> found = ORB_SCRATCH;
         for (Entity entity : client.level.entitiesForRendering()) {
             if (entity instanceof ArmorStand stand && isOrbStand(stand)) {
+                found.add(stand);
+            }
+        }
+        // Orbs rarely move: a new array (read by the packet hook) only when one appeared, left or moved.
+        double[][] old = orbPositions;
+        boolean same = old.length == found.size();
+        for (int i = 0; same && i < old.length; i++) {
+            ArmorStand s = found.get(i);
+            same = old[i][0] == s.getX() && old[i][1] == s.getY() + 2.0 && old[i][2] == s.getZ();
+        }
+        if (!same) {
+            double[][] next = new double[found.size()][];
+            for (int i = 0; i < next.length; i++) {
+                ArmorStand s = found.get(i);
                 // The orb's particle origin is the stand position raised by 2 blocks.
-                found.add(new double[] {stand.getX(), stand.getY() + 2.0, stand.getZ()});
+                next[i] = new double[] {s.getX(), s.getY() + 2.0, s.getZ()};
             }
+            orbPositions = next;
         }
-        if (found.isEmpty()) {
-            if (orbPositions.length != 0) {
-                orbPositions = new double[0][];
-            }
-            return;
-        }
-        orbPositions = found.toArray(new double[0][]);
+        found.clear();
     }
 
     // Entity render gate - called once per entity per frame from ObjectHiderRenderMixin

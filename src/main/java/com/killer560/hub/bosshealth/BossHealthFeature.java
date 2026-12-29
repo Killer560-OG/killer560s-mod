@@ -88,6 +88,11 @@ public final class BossHealthFeature {
         return true;
     }
 
+    /** As {@link #hidesBar(String)}; the bar's text is built only on a floor whose bars may be hidden (called per bar per frame). */
+    public static boolean hidesBar(Component name) {
+        return coverFloor != 0 && hidesBar(name.getString());
+    }
+
     /** How many bar draws were skipped so far. Read by the testkit. */
     public static int barsHidden() {
         return barsHidden;

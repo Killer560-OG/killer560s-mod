@@ -582,8 +582,9 @@ project CLAUDE.md. Compiling lessons
   Mob Hitboxes does (mithril-mobs-1103, 1103-mining-mob-range). Do not add entity-type-only rules for Skyblock mobs
   unless the type is unique on the island: goblins and Treasure Hoarders are player-model NPCs like every NPC, and
   the MobFilter also names these mobs only through their stands.
-- The vanilla glow outline is shared: the cheatutils WitherGlow mixins (shouldEntityAppearGlowing, getTeamColor) serve
-  Dungeon Mob Highlight and Commission Mobs' Glow style; a new glow user adds a check there instead of a second pair of mixins.
+- The vanilla glow outline is shared: `util/GlowHooks` (one `@ModifyReturnValue` each on shouldEntityAppearGlowing and getTeamColor)
+  serves Dungeon Mob Highlight, Commission Mobs and Thorn ESP in a fixed order; a new glow user adds a slot there, never a second
+  pair of mixins (two HEAD injects on one method answer in mixin-apply order, which nobody chose).
 - `PriceData` (Price Tooltip prices: hysky lowest BIN and 1/3-day average lowest BIN, Bazaar, item facts) refreshes only
   while the Price Tooltip is ON, and that is OFF by default; any other feature reading it gets only the disk cache.
   Call `PriceData.touchFromOtherFeature()` (AH Price Buttons, ahbuttons-1103). Its averages are of LOWEST BINs, not sales.

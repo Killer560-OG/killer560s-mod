@@ -110,7 +110,7 @@ public final class PartyFinderOverlay {
             clearScan();
             return;
         }
-        String title = screen.getTitle().getString();
+        String title = com.killer560.hub.util.ScreenTitles.text(screen);
         if (title.equals(PartyFinderParser.CATACOMBS_GATE_TITLE)) {
             if (screen.getMenu().slots.size() > PartyFinderParser.GATE_CLASS_SLOT) {
                 DungeonClass selected = PartyFinderParser.selectedClass(

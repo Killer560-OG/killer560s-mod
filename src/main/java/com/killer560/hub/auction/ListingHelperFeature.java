@@ -8,7 +8,6 @@ import com.killer560.hub.profileviewer.item.LegacyItems;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -59,7 +58,7 @@ public final class ListingHelperFeature {
             return;
         }
         copyButtonRect = null;
-        if (active() && AhPages.titleCandidate(plainTitle(screen))) {
+        if (active() && AhPages.titleCandidate(com.killer560.hub.util.ScreenTitles.plain(screen))) {
             AuctionHouseApi.FEED.used(); // a scan takes half a minute: begin at the first Auction House menu
         }
         com.killer560.hub.gui.BelowTooltip.register(screen, (s, graphics, mouseX, mouseY, partialTick) -> {
@@ -80,11 +79,6 @@ public final class ListingHelperFeature {
             }
             return true;
         });
-    }
-
-    private static String plainTitle(Screen screen) {
-        String s = ChatFormatting.stripFormatting(screen.getTitle().getString());
-        return s == null ? "" : s.trim();
     }
 
     private static void copyLowestMinusOne(AbstractContainerScreen<?> screen) {
@@ -152,7 +146,8 @@ public final class ListingHelperFeature {
         if (!active() || McCompat.screen(Minecraft.getInstance()) != screen) {
             return;
         }
-        if (!SCREEN_TITLE.equalsIgnoreCase(plainTitle(screen))) {
+        String title = com.killer560.hub.util.ScreenTitles.plain(screen);
+        if (!SCREEN_TITLE.equalsIgnoreCase(title)) {
             return;
         }
         ItemStack listed = findListedItem(screen);

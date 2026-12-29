@@ -5,6 +5,8 @@
 	"package": "com.killer560.hub.util.mixin",
 	"client": [
 		"MissingItemModelMixin",
+		"GlowEntityMixin",
+		"GlowMinecraftMixin",
 		"MissingTooltipStyleMixin",
 		"TitleWrapMixin",
 		"StillHoldMixin",

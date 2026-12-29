@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.Entity;
@@ -96,7 +95,7 @@ public final class DoorKeysFeature {
             if (!(entity instanceof ArmorStand) || !entity.hasCustomName()) {
                 continue;
             }
-            String name = ChatFormatting.stripFormatting(entity.getName().getString());
+            String name = com.killer560.hub.util.EntityNames.plain(entity);
             if (name == null) {
                 continue;
             }

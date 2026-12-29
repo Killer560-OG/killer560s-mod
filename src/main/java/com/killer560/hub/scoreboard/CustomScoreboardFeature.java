@@ -393,13 +393,13 @@ public final class CustomScoreboardFeature {
         for (String raw : sidebar) {
             String line = ScoreboardData.removeResets(raw);
             if (line.isBlank() || line.trim().length() <= 3) continue;
-            String norm = normalise(line);
-            boolean known = false;
-            for (Pattern pattern : allPatterns()) {
-                if (pattern.matcher(line).matches() || pattern.matcher(norm).matches()) {
-                    known = true;
-                    break;
+            Boolean known = KNOWN.get(line);
+            if (known == null) {
+                known = matchesAny(line);
+                if (KNOWN.size() >= 512) {
+                    KNOWN.clear();
                 }
+                KNOWN.put(line, known);
             }
             if (!known) {
                 out.add(line);
@@ -424,6 +424,19 @@ public final class CustomScoreboardFeature {
         removeSection(out, sidebar, ScoreboardPattern.MOB_LOCATION, "Tracker Mob Location:", 1);
         removeSection(out, sidebar, ScoreboardPattern.DARK_AUCTION_CURRENT_ITEM, "Current Item:", 1);
         return out;
+    }
+
+    /** Line text -> matched a known pattern: only a changed line runs the ~100 patterns again. */
+    private static final java.util.Map<String, Boolean> KNOWN = new java.util.HashMap<>();
+
+    private static boolean matchesAny(String line) {
+        String norm = normalise(line);
+        for (Pattern pattern : allPatterns()) {
+            if (pattern.matcher(line).matches() || pattern.matcher(norm).matches()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void removeSection(List<String> unknownLines, List<String> sidebar, Pattern pattern,

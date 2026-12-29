@@ -194,13 +194,13 @@ public final class PlayerStatsFeature {
         if (message == null || message == lastRead) return;
         // Marked first, so the second sighting of the same line (ALLOW_GAME, then setOverlayMessage) is skipped with the HUD off too.
         lastRead = message;
+        String text = message.getString();
         // Read before the enabled gate: an etherwarp route needs to know about an empty mana bar even with the HUD off.
-        noteManaShort(message.getString());
+        noteManaShort(text);
         // The area on the action bar: the mining features' area check reads it with the HUD off too.
-        com.killer560.hub.pathfinding.IslandDetector.noteActionBar(message.getString());
+        com.killer560.hub.pathfinding.IslandDetector.noteActionBar(text);
         // The dungeon map's per-room secret count is the server's own "x/y Secrets" (its GAME listener never saw the packet path).
         // Same for every other feature that reads the bar (a plain GAME / MODIFY_GAME listener never sees it, or loses it to Hide actionbar).
-        String text = message.getString();
         for (java.util.function.Consumer<String> reader : BAR_READERS) {
             try {
                 reader.accept(text);
@@ -214,11 +214,11 @@ public final class PlayerStatsFeature {
             com.killer560.hub.util.FeatureGuard.caught("Action bar reader", e); // packet path: never throws
         }
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.modules.Modules.installed("i4sensors")) {
-            com.killer560.hub.i4sensors.TerrorAim.noteActionBar(message.getString());
+            com.killer560.hub.i4sensors.TerrorAim.noteActionBar(text);
         }
         if (!PlayerStatsConfig.getInstance().isEnabled()) return;
         try {
-            read(message.getString());
+            read(text);
         } catch (RuntimeException e) {
             // Packet path (ALLOW_GAME and setOverlayMessage): a throw here would disconnect him from Hypixel.
         }

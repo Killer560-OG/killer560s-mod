@@ -322,7 +322,7 @@ public final class ObjectHiderConfig {
 
     public boolean isDisableBlindness() { return objectHiderEnabled && disableBlindness && SkyblockGate.allows(); }
 
-    /** Vanilla glow outlines are hidden (our own ESP glow is exempt, see WitherGlowMinecraftMixin). */
+    /** Vanilla glow outlines are hidden (our own ESP glow is exempt, see util/GlowHooks). */
     public boolean isNoGlow() { return objectHiderEnabled && noGlow; }
 
     public boolean getNoGlowRaw() { return noGlow; }
