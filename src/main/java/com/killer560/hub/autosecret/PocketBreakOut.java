@@ -542,6 +542,9 @@ final class PocketBreakOut {
             BODY.turn(p, yaw, pitch);   // the tap goes a tick later, from a body a movement packet has reported
             return DONE_NOT;
         }
+        if (!com.killer560.hub.util.DigAim.heardOrHoldUse(mc, p, wall)) {
+            return DONE_NOT;
+        }
         if (com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(mc)) {
             return DONE_NOT;   // his attack goes after a dig of ours in this tick: experimental GrimAC PacketOrderI
         }

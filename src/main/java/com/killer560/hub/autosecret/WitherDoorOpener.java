@@ -180,7 +180,7 @@ final class WitherDoorOpener {
              // no turn tick: it goes now. Not with a Dungeonbreaker in hand or with only the sim's key item.
             left = (blood || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0)
                     && !"DUNGEONBREAKER".equals(ItemIdentity.skyblockId(player.getMainHandItem()));
-            if (!left || !com.killer560.hub.util.DigAim.heardLookStrikes(player, lock)) {
+            if (!left || !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, lock)) {
                 // Tick t: the slot (right click only) and the body's facing; this tick's movement packet reports it.
                 // The key item when there is one (the sim's); otherwise a hand that does nothing on a right click (an Aspect of the Void would teleport; Hypixel's abilities fire on a block click too).
                 int slot = left ? -1 : blood ? -1 : keySlot(player);
@@ -199,7 +199,7 @@ final class WitherDoorOpener {
         // Tick t+1 (t for a left click on the heard look): at the START, before this tick's movement packet; the body
         // still faces the point.
         // A warp that landed since the aim leaves the heard look missing the door (GrimAC RotationPlace): aim again first.
-        if (reaims < 2 && !com.killer560.hub.util.DigAim.heardLookStrikes(player, lock)) {
+        if (reaims < 2 && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, lock)) {
             reaims++;
             aim(player, eye, hit);
             return;

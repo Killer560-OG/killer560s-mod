@@ -103,3 +103,4 @@ paths:
   must meet the target. Two aimed packets in a row (`util/PacketLook`) around HIS attack draw Hitboxes on what he hit, so `PacketLook.apply` leaves the
   second one out, and an aura whose click the gate refused never sends its look again in that tick. With his clicks on every second tick it must also change
   phase (Terminal Aura leaves one tick out after two refusals), else each of its click ticks is one of his.
+- (arflags-1229) His right click with the camera held turns the body to his view for that tick's movement packet, so a dig that waits for a heard look never gets one while he clicks every tick, or goes on his view (RotationBreak). Wait through `DigAim.heardOrHoldUse` (holds his click one tick), not bare `heardLookStrikes`.

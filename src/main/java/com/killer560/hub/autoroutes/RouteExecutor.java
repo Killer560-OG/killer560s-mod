@@ -7502,7 +7502,7 @@ public final class RouteExecutor {
                 }
                 return;
             }
-            if (!legit && (cooldown > 0 || !com.killer560.hub.util.DigAim.heardLookStrikes(player, hit.getBlockPos()))) {
+            if (!legit && (cooldown > 0 || !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, hit.getBlockPos()))) {
                 // The tap is a dig: it goes only on a look the server has already processed (rbcause-1102, killer560
                 // 2026-11-02 "Spend the extra tick"). Turn now; the tap goes next tick.
                 if (cooldown > 0 || aimTurns(hit.getBlockPos()) <= AIM_TRIES) {
@@ -8039,7 +8039,7 @@ public final class RouteExecutor {
                 // A dig that rides the next movement packet's look is judged by it only when the server processes that
                 // packet within 15 ms of the dig, which a loaded server did not do (rbcause-1102): turn now, dig next
                 // tick. No tick is spent when the look is already on it, and each later block's turn rides a dig's tick.
-                if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
+                if (!legitMode && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, pos)) {
                     if (aimTurns(pos) > AIM_TRIES) {
                         breakerQueue.remove(0);
                         LOGGER.info("[AutoRoutes] Breaker block {} skipped: no look the server had struck it after {} "
@@ -8131,7 +8131,7 @@ public final class RouteExecutor {
                     return;
                 }
                 if (!AutoRoutesConfig.getInstance().isLegitMode()
-                        && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos) && aimTurns(pos) <= AIM_TRIES) {
+                        && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, pos) && aimTurns(pos) <= AIM_TRIES) {
                     // Started only on a look the server has already processed (rbcause-1102): turn now, start next tick.
                     breakerObsidian.add(0, pos);
                     turnBodyToward(player, digPoint(player, pos));
@@ -8302,6 +8302,7 @@ public final class RouteExecutor {
                 }
                 if (!AutoRoutesConfig.getInstance().isLegitMode() && !AutoRoutesConfig.getInstance().breakAnyLook()
                         && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+                    com.killer560.hub.util.ActionGate.holdHisUse(client);
                     burstTurn.add(pos);
                     continue;
                 }
@@ -8318,7 +8319,7 @@ public final class RouteExecutor {
                 return false; // a dig already went this server tick (GrimAC MultiBreak): next tick
             }
             if (!AutoRoutesConfig.getInstance().isLegitMode()
-                    && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
+                    && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, pos)) {
                 // Dug next tick on the look the server then has (rbcause-1102: never on a look still in flight).
                 turnBodyToward(player, digPoint(player, pos));
                 return true;
@@ -8614,6 +8615,7 @@ public final class RouteExecutor {
                 }
                 if (!legitMode && !AutoRoutesConfig.getInstance().breakAnyLook()
                         && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+                    com.killer560.hub.util.ActionGate.holdHisUse(client);
                     lingerTurn.add(pos);
                     continue;
                 }
@@ -8633,7 +8635,7 @@ public final class RouteExecutor {
             }
             // Aimed as GrimAC's RotationBreak judges it (util/DigAim): only on a look the server has already processed;
             // otherwise turn now and dig it next tick (rbcause-1102).
-            if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
+            if (!legitMode && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, pos)) {
                 turnBodyToward(player, digPoint(player, pos));
                 return;
             }
@@ -8745,6 +8747,7 @@ public final class RouteExecutor {
             if (aimed && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
                 // Burst digs are aimed too (killer560, 2026-11-02): only blocks the look the server has already
                 // processed strikes go in this tick's burst; the rest wait for the turn below and go next tick.
+                com.killer560.hub.util.ActionGate.holdHisUse(client);
                 unaimed.add(pos);
                 continue;
             }

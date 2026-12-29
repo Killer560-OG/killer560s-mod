@@ -1,5 +1,6 @@
 package com.killer560.hub.util;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -37,6 +38,16 @@ public final class DigAim {
         double eye = player.getEyeHeight();
         if (strikes(feet, eye, look[0], look[1], pos)) return true;
         if (strikes(feet, eye, player.getYRot(), player.getXRot(), pos)) RightClick.askForLook();
+        return false;
+    }
+
+    /**
+     * {@link #heardLookStrikes} for a dig that waits on it: his right click turns the body to his view for its own packets
+     * ({@link HandDigAim}), so while the dig's look is not heard his click waits a tick, else it never is.
+     */
+    public static boolean heardOrHoldUse(Minecraft client, LocalPlayer player, BlockPos pos) {
+        if (heardLookStrikes(player, pos)) return true;
+        ActionGate.holdHisUse(client);
         return false;
     }
 
