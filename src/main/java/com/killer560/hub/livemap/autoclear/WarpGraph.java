@@ -155,6 +155,25 @@ public final class WarpGraph {
         return reps;
     }
 
+    /** Workers' expanders between jobs: a re-check batch is milliseconds and each new one was ~100 KB. No more than have run at once. */
+    private final java.util.concurrent.ConcurrentLinkedQueue<Expander> spare = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    private Expander borrow(EtherSearch.Grid grid) {
+        Expander x = spare.poll();
+        if (x == null) {
+            x = new Expander();
+        }
+        x.search.extraPoints = extraAimPoints;
+        x.inner = grid;
+        return x;
+    }
+
+    private void giveBack(Expander x) {
+        x.inner = null;   // the grid holds the world
+        x.tracking = false;
+        spare.add(x);
+    }
+
     /** Fills the representatives of every column within reach of a standing position. Owning thread. */
     private void ensureRepsAround(double x, double z) {
         double reach = range + 1.0;
@@ -190,6 +209,10 @@ public final class WarpGraph {
         float[] outPitch = new float[1024];
         long[] usedColumns = new long[64];
         int usedColumnCount;
+        // revalCompute's scratch: a node's old targets, packed and sorted, and which of them went.
+        long[] oldKeys = new long[64];
+        long[] sortedKeys = new long[64];
+        boolean[] removed = new boolean[64];
 
         Expander() {
             Arrays.fill(tKeys, EMPTY);
@@ -570,6 +593,7 @@ public final class WarpGraph {
             repsByColumn.clear();
             rechecks.clear();
             bannedEdges.clear();   // a new floor
+            bannedFrom.clear();
             SETTLED_MISSES.clear();
         }
         int[] c;
@@ -840,9 +864,9 @@ public final class WarpGraph {
             try {
                 lastWorkers.execute(() -> {
                     if (next.get() < batch.length) {
-                        Expander x = new Expander();
-                        x.inner = grids.get();
+                        Expander x = borrow(grids.get());
                         run.accept(x);
+                        giveBack(x);
                     }
                 });
             } catch (java.util.concurrent.RejectedExecutionException e) {
@@ -1061,10 +1085,17 @@ public final class WarpGraph {
         float[] oldYaw = eYaw[u];
         float[] oldPitch = ePitch[u];
         int on = oldTo.length;
+        if (x.removed.length < on) {
+            x.oldKeys = new long[on * 2];
+            x.sortedKeys = new long[on * 2];
+            x.removed = new boolean[on * 2];
+        }
+        long[] oldKeys = x.oldKeys;
+        long[] sorted = x.sortedKeys;
+        boolean[] removed = x.removed;
+        Arrays.fill(removed, 0, on, false);
         // The old targets' packed positions, and those sorted: filled when a first aim is cast again (most nodes have none).
-        long[] oldKeys = null;
-        long[] sorted = null;
-        boolean[] removed = new boolean[on];
+        boolean keyed = false;
         double ex = standX(u);
         double ey = standY(u) + EtherSearch.SNEAK_EYE;
         double ez = standZ(u);
@@ -1114,13 +1145,14 @@ public final class WarpGraph {
                             && nearAnyBox(ex, ey, ez, tx + 0.5, ty + 0.5, tz + 0.5, bx))) {
                         continue;   // keeps the answer it had
                     }
-                    if (sorted == null) {
-                        oldKeys = keysOf(oldTo);
-                        sorted = oldKeys.clone();
-                        Arrays.sort(sorted);
+                    if (!keyed) {
+                        keysOf(oldTo, oldKeys);
+                        System.arraycopy(oldKeys, 0, sorted, 0, on);
+                        Arrays.sort(sorted, 0, on);
+                        keyed = true;
                     }
                     boolean has = x.fastAim(ex, ey, ez, tx, ty, tz);
-                    if (Arrays.binarySearch(sorted, rep) >= 0) {
+                    if (Arrays.binarySearch(sorted, 0, on, rep) >= 0) {
                         for (int k = 0; !has && k < on; k++) {
                             if (oldKeys[k] == rep && !removed[k]) {
                                 removed[k] = true;
@@ -1161,8 +1193,8 @@ public final class WarpGraph {
         r.sections = x.touched();
         r.rays = x.search.rays - raysBefore;
         if (added != 0 || nRemoved != 0) {
-            if (oldKeys == null) {
-                oldKeys = keysOf(oldTo);
+            if (!keyed) {
+                keysOf(oldTo, oldKeys);
             }
             int n = on - nRemoved + added;
             r.pos = new long[n];
@@ -1184,13 +1216,11 @@ public final class WarpGraph {
         return r;
     }
 
-    /** The packed positions of these nodes. */
-    private long[] keysOf(int[] ids) {
-        long[] keys = new long[ids.length];
-        for (int k = 0; k < keys.length; k++) {
+    /** The packed positions of these nodes, into the front of {@code keys}. */
+    private void keysOf(int[] ids, long[] keys) {
+        for (int k = 0; k < ids.length; k++) {
             keys[k] = EtherSearch.pack(nx[ids[k]], ny[ids[k]], nz[ids[k]]);
         }
-        return keys;
     }
 
     /** The columns whose representatives changed, with their old and new representatives (sorted). */
@@ -2003,7 +2033,7 @@ public final class WarpGraph {
             int u = find(m[0]);
             int v = find(m[1]);
             if (u >= 0 && v >= 0) {
-                bannedEdges.add(edgeKey(u, v));
+                ban(u, v);
             }
         }
         bannedFromStart.clear();
@@ -2082,6 +2112,14 @@ public final class WarpGraph {
     /** Per plan: his own position has no firm aim onto the exact goal. */
     private boolean directBanned;
 
+    /** Nodes with a banned edge: a search asks this before it boxes each edge's key. */
+    private final java.util.BitSet bannedFrom = new java.util.BitSet();
+
+    private void ban(int from, int to) {
+        bannedEdges.add(edgeKey(from, to));
+        bannedFrom.set(from);
+    }
+
     private static long edgeKey(int from, int to) {
         return ((long) from << 32) | (to & 0xFFFFFFFFL);
     }
@@ -2126,7 +2164,7 @@ public final class WarpGraph {
                 directBanned = true;
             }
         } else if (from >= 0) {
-            bannedEdges.add(edgeKey(from, land));
+            ban(from, land);
         } else {
             bannedFromStart.add(land);
         }
@@ -2739,7 +2777,7 @@ public final class WarpGraph {
             double base = gDist[u];
             int ng = g + 1;
             edgesScanned += to.length;
-            boolean anyBanned = !bannedEdges.isEmpty();
+            boolean anyBanned = bannedFrom.get(u);
             for (int e = 0; e < to.length; e++) {
                 int v = to[e];
                 if (anyBanned && bannedEdges.contains(edgeKey(u, v))) {
@@ -3129,8 +3167,8 @@ public final class WarpGraph {
                     selves[k] = EtherSearch.pack(nx[slice[k]], ny[slice[k]], nz[slice[k]]);
                 }
                 jobs.add(() -> {
-                    Expander x = new Expander();
-                    x.inner = grids.get();
+                    Expander x = borrow(grids.get());
+                    long raysBefore = x.search.rays;
                     List<Result> out = new ArrayList<>(selves.length);
                     // Up to the slice's end (at least one node): the rest go back on the queue, so a batch never holds a waiting search past the slice.
                     for (int k = 0; k < selves.length && (k == 0 || System.nanoTime() <= end && !stop.getAsBoolean()); k++) {
@@ -3138,8 +3176,9 @@ public final class WarpGraph {
                         out.add(capture(x, selves[k]));
                     }
                     synchronized (WarpGraph.this) {
-                        totalRays += x.search.rays;
+                        totalRays += x.search.rays - raysBefore;
                     }
+                    giveBack(x);
                     return out;
                 });
             }

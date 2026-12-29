@@ -465,31 +465,40 @@ public final class EtherSearch {
     static boolean segmentThroughBlock(double ex, double ey, double ez, double tx, double ty, double tz, int x, int y,
                                        int z) {
         final double eps = 1e-6;
-        double[] t = {0.0, 1.0};
-        return slab(ex, tx - ex, x + eps, x + 1 - eps, t) && slab(ey, ty - ey, y + eps, y + 1 - eps, t)
-                && slab(ez, tz - ez, z + eps, z + 1 - eps, t);
-    }
-
-    /** One axis of the slab test: narrows t = {t0, t1}; false once the segment is outside. */
-    private static boolean slab(double e, double d, double lo, double hi, double[] t) {
-        if (Math.abs(d) < 1e-12) {
-            return e > lo && e < hi;
+        // Plain locals: this runs for every candidate of every aim, and an array here was half the warm-up's garbage.
+        double t0 = 0.0;
+        double t1 = 1.0;
+        for (int a = 0; a < 3; a++) {
+            double e = a == 0 ? ex : a == 1 ? ey : ez;
+            double d = (a == 0 ? tx : a == 1 ? ty : tz) - e;
+            int cell = a == 0 ? x : a == 1 ? y : z;
+            double lo = cell + eps;
+            double hi = cell + 1 - eps;
+            if (Math.abs(d) < 1e-12) {
+                if (e > lo && e < hi) {
+                    continue;
+                }
+                return false;
+            }
+            double inv = 1.0 / d;
+            double ta = (lo - e) * inv;
+            double tb = (hi - e) * inv;
+            if (ta > tb) {
+                double q = ta;
+                ta = tb;
+                tb = q;
+            }
+            if (ta > t0) {
+                t0 = ta;
+            }
+            if (tb < t1) {
+                t1 = tb;
+            }
+            if (!(t0 < t1)) {
+                return false;
+            }
         }
-        double inv = 1.0 / d;
-        double ta = (lo - e) * inv;
-        double tb = (hi - e) * inv;
-        if (ta > tb) {
-            double q = ta;
-            ta = tb;
-            tb = q;
-        }
-        if (ta > t[0]) {
-            t[0] = ta;
-        }
-        if (tb < t[1]) {
-            t[1] = tb;
-        }
-        return t[0] < t[1];
+        return true;
     }
 
     /**

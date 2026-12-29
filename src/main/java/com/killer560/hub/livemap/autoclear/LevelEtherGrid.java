@@ -68,7 +68,8 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     // A direct window of section refs around where the search starts (33 x 33 columns by 32 sections, covers any dungeon), so the common case is an array index, not a hash probe.
     private static final int WIN_XZ = 33;
     private static final int WIN_Y = 32;
-    private byte[][] window;
+    /** Column by column, made as read: one flat array of every section was 140 KB for each grid. */
+    private byte[][][] window;
     private int winX;
     private int winY;
     private int winZ;
@@ -102,7 +103,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             arr = last;
         } else {
             if (window == null) {
-                window = new byte[WIN_XZ * WIN_XZ * WIN_Y][];
+                window = new byte[WIN_XZ * WIN_XZ][][];
                 winX = sx - WIN_XZ / 2;
                 winY = sy - WIN_Y / 2;
                 winZ = sz - WIN_XZ / 2;
@@ -110,17 +111,22 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             int wx = sx - winX;
             int wy = sy - winY;
             int wz = sz - winZ;
-            int wi = (wx | wy | wz) >= 0 && wx < WIN_XZ && wz < WIN_XZ && wy < WIN_Y
-                    ? (wy * WIN_XZ + wz) * WIN_XZ + wx : -1;
-            arr = wi >= 0 ? window[wi] : null;
+            byte[][] column = null;
+            if ((wx | wy | wz) >= 0 && wx < WIN_XZ && wz < WIN_XZ && wy < WIN_Y) {
+                column = window[wz * WIN_XZ + wx];
+                if (column == null) {
+                    column = window[wz * WIN_XZ + wx] = new byte[WIN_Y][];
+                }
+            }
+            arr = column != null ? column[wy] : null;
             if (arr == null) {
                 arr = localGet(key);
                 if (arr == null) {
                     arr = load(sx, sy, sz, key);
                     localPut(key, arr);
                 }
-                if (wi >= 0) {
-                    window[wi] = arr;
+                if (column != null) {
+                    column[wy] = arr;
                 }
             }
             lastKey = key;
