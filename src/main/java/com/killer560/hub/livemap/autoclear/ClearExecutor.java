@@ -156,6 +156,13 @@ public final class ClearExecutor {
 
     /** Where each hop issued on this path should land, in order. */
     private static final List<Vec3> issued = new ArrayList<>();
+    /** The running queue started on the landing of a warp still in flight ({@link #startFeet}). */
+    private static boolean flightStart;
+    /** The queue's first hop leaves from a landing that has not arrived: what the server last heard is behind it. */
+    private static boolean flightAhead() {
+        return flightStart && confirmed == 0;
+    }
+
     /** How many of {@link #issued} the server has put him on. */
     private static int confirmed = 0;
     /** The spot the path started from, or the last confirmed landing - a packet leaving him there is ignored. */
@@ -534,7 +541,7 @@ public final class ClearExecutor {
                 || AutoClearUtils.etherwarpRefusedHere()) {
             return false;
         }
-        Vec3 at = player.position();
+        Vec3 at = startFeet(player);
         Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
         TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, to, hopRange() + 1.0);
         if (rot == null || directRefused(at, to)) {
@@ -650,6 +657,15 @@ public final class ClearExecutor {
     private static java.util.function.Predicate<BlockPos> goalNearVeto;
     private static java.util.function.Predicate<BlockPos> nextNearVeto;
 
+    /** Where a trip starts: the landing of a stopped Auto Route's warp still in flight (the server casts the trip's first
+     *  warp from there, having run that one first), else where he stands. */
+    private static Vec3 startFeet(LocalPlayer player) {
+        Vec3 at = player.position();
+        Vec3 land = com.killer560.hub.modules.Modules.installed("autoroutes")
+                ? com.killer560.hub.autoroutes.RouteExecutor.stoppedWarpLanding(at) : null;
+        return land != null ? land : at;
+    }
+
     /** One search toward a goal: {@link #etherPath} for a new goal, {@link #tickReplan} for the same one again. */
     private static void plan(BlockPos to, int tileIdx, Runnable complete) {
         Minecraft client = Minecraft.getInstance();
@@ -719,7 +735,7 @@ public final class ClearExecutor {
         goalComplete = complete;
         pressNanos = System.nanoTime();
         long pressAt = pressNanos;
-        Vec3 from = player.position();
+        Vec3 from = startFeet(player);
         int packetsAtPlan = positionPackets;
         planPackets = packetsAtPlan;
         planFrom = from;
@@ -1588,7 +1604,7 @@ public final class ClearExecutor {
      */
     private static boolean runPlanned(List<EtherwarpPathfinder.Node> path, Vec3 from, BlockPos to, int tileIdx,
                                       Runnable complete, LocalPlayer player, String source, BlockPos lastLanding) {
-        Vec3 at = player.position();
+        Vec3 at = startFeet(player);
         List<ClearNode> list = new ArrayList<>();
         for (EtherwarpPathfinder.Node n : path) {
             list.add(ClearNode.toEther(n));
@@ -1687,7 +1703,7 @@ public final class ClearExecutor {
      * is dropped and the trip is searched as usual, at once.
      */
     private static boolean adoptCached(BlockPos to, int tileIdx, Runnable complete, LocalPlayer player) {
-        TripCache.Entry e = TripCache.find(player.position(), to, tileIdx, goalExact);
+        TripCache.Entry e = TripCache.find(startFeet(player), to, tileIdx, goalExact);
         if (e == null) {
             if (TripCache.counting()) {
                 TripCache.miss();
@@ -1735,7 +1751,7 @@ public final class ClearExecutor {
     private static boolean reaimFirstHop(Minecraft client) {
         List<ClearNode> current = nodes;
         if (current == null || current.isEmpty() || !(current.get(0) instanceof ClearNode.EtherNode first)
-                || client.player == null) {
+                || client.player == null || flightStart) {
             return true;
         }
         Vec3 at = client.player.position();
@@ -2102,7 +2118,13 @@ public final class ClearExecutor {
         confirmed = 0;
         usesAtQueueStart = com.killer560.hub.util.RightClick.usesSent();
         LocalPlayer player = Minecraft.getInstance().player;
-        lastGood = player == null ? null : player.position();
+        lastGood = player == null ? null : startFeet(player);
+        // The route's landing: its teleport then reads as leaving him where the path starts, and the path is aimed there.
+        flightStart = player != null && !lastGood.equals(player.position());
+        if (flightStart) {
+            position = new double[]{lastGood.x, lastGood.y, lastGood.z};
+            LOGGER.info("[Path] starting from the landing of the route's warp still in flight {}", fmt(lastGood));
+        }
         positionPacketsSeen = positionPackets;
         ticksSinceProgress = 0;
         waitReason = null;
@@ -2440,8 +2462,8 @@ public final class ClearExecutor {
      */
     private static boolean movedWhilePlanning(int packets, Vec3 at, Vec3 before, boolean searching) {
         double moved = before == null ? ServerCorrections.lastMoveDistance() : at.distanceTo(before);
-        if (moved < CORRECTION_MIN_MOVE) {
-            return false;
+        if (moved < CORRECTION_MIN_MOVE || searching && planFrom != null && landedOn(at, planFrom, LAND_XZ, LAND_Y)) {
+            return false;   // not moved, or he has arrived where the search started (a route's warp landing)
         }
         if (strayDue()) {
             int ours = Math.min(strayWarps, packets);
@@ -3886,7 +3908,7 @@ public final class ClearExecutor {
         // openclick-nolanding-1125). The sneak is pressed again and the hop goes once the server has heard it.
         Vec3 plainFeet = pendingBlock == null || pendingFrom == null || player.getLastSentInput().shift() || activeNode == null
                 || activeNode.getClass() != ClearNode.EtherNode.class ? null
-                : confirmed == issued.size() - 1 ? com.killer560.hub.util.RightClick.heardFeet(player) : pendingFrom;
+                : confirmed == issued.size() - 1 && !flightAhead() ? com.killer560.hub.util.RightClick.heardFeet(player) : pendingFrom;
         float[] plain = plainFeet == null ? null : plainLook(plainFeet, pendingBlock, 0);
         if (pendingBlock != null && plain == null && !player.getLastSentInput().shift()) {
             // No stop and no skip, but a hold past 5 s says what holds it (blazechest-1202: an open chest window held one 828 s).
@@ -3909,7 +3931,7 @@ public final class ClearExecutor {
         // With no landing of ours in flight (a queue's first hop, or a later burst's) the server casts from the spot the last
         // movement packet reported: he may have fallen, or settled the 0.05 under the landing the hop was planned from, and a
         // flat ray then clips a block early. Aimed again from there, no tick spent; with no look that lands, planned again.
-        if (pendingBlock != null && pendingFrom != null && confirmed == issued.size() - 1) {
+        if (pendingBlock != null && pendingFrom != null && confirmed == issued.size() - 1 && !flightAhead()) {
             Vec3 heard = com.killer560.hub.util.RightClick.heardFeet(player);
             double off = heard.distanceTo(pendingFrom);
             if (off > 0.01 && plain == null) {

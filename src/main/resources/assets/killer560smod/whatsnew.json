@@ -58,7 +58,8 @@
      "Auto Clear no longer takes an earlier room's leftover key for the current room's and leaves a mob behind.",
      "Auto Clear and Auto Secret no longer walk off a step into a pit toward a ledge a ladder cannot reach, and then stand there stuck.",
      "Auto Tic Tac Toe fetches a chest it has to walk to right after your square, so your next square is no longer held up",
-     "Bazaar lists SkyBlock 0.28's new product groups; Profile Viewer counts Tier V Wolf kills and non-cosmetic networth leaves out helmet and backpack skins; Personal Deletor and Compactor tooltips show their slots again; the boss sim has one boss bar; Blessings HUD does less work each frame; long sessions use less RAM with Connected Textures"
+     "Bazaar lists SkyBlock 0.28's new product groups; Profile Viewer counts Tier V Wolf kills and non-cosmetic networth leaves out helmet and backpack skins; Personal Deletor and Compactor tooltips show their slots again; the boss sim has one boss bar; Blessings HUD does less work each frame; long sessions use less RAM with Connected Textures",
+     "Interactive Map: a trip pressed while an Auto Route warp is still unanswered now starts from where that warp lands, so it no longer casts warps from the old spot"
     ]
    }
   ]

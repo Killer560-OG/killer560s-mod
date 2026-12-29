@@ -1018,6 +1018,9 @@ public final class RouteExecutor {
             stoppedByUser = true;
         }
         clearZeroPing("route stopped: " + reason);
+        if (wasRunning && newestWarp != null && newestWarp.landing() != null && warpOut(newestWarp)) {
+            stoppedWarp = newestWarp;
+        }
         newestWarp = null;
         chainHoldWarp = null;
         chainHoldFrom = Long.MIN_VALUE / 2;
@@ -9433,6 +9436,18 @@ public final class RouteExecutor {
     /** The newest warp sent, and the one a broken chain still has out. */
     private static InFlight newestWarp;
     private static InFlight chainHoldWarp;
+    /** The warp a route that stopped or ended had sent and the server had not answered ({@link #stoppedWarpLanding}). */
+    private static InFlight stoppedWarp;
+
+    /** Where that warp is taking him, or null once it is answered (or he stands there): what a trip starts from. */
+    public static Vec3 stoppedWarpLanding(Vec3 at) {
+        InFlight f = stoppedWarp;
+        if (f != null && (!warpOut(f) || onTile(at, f.landing()))) {
+            f = stoppedWarp = null;
+        }
+        return f == null ? null : f.landing();
+    }
+
     /** {@link #execTicks} a chain's warp was last refused at. */
     private static long chainRefusedAt = -1;
 
