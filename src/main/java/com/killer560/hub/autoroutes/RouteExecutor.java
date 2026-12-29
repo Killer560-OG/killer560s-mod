@@ -5998,22 +5998,14 @@ public final class RouteExecutor {
         return false;
     }
 
-    /** Ticks in a row a route use waited for his attack; at {@link #WALK_ALIGN_YIELD_MAX} it goes anyway. */
-    private static int useAttackYields;
-
     /**
-     * His attack goes out in this tick's handleKeybinds, after a use or block click sent now: an attack after a use in
-     * one server tick is experimental GrimAC PacketOrderI (type=attack, rightClicking=true), and the other order is
-     * PacketOrderJ. His click goes first with his own item and view, the route's use the tick after (the warp's and the
-     * boom's rule); a tick is lost only when he attacks in that very tick. True = send nothing this tick.
+     * {@code ActionGate.useWaitsForHisAttack} for a route use: the body faces his view for the click that goes first.
+     * A node is never more than a tick late, whatever his clicking. True = send nothing this tick.
      */
     private static boolean useYieldsToHisAttack(Minecraft client, LocalPlayer player, RouteNode node) {
-        if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
-                || useAttackYields >= WALK_ALIGN_YIELD_MAX) {
-            useAttackYields = 0;
+        if (!com.killer560.hub.util.ActionGate.useWaitsForHisAttack(client)) {
             return false;
         }
-        useAttackYields++;
         BODY.giveBack(player);
         if (holdDue("useattack:", traceIndex(node))) {
             logHold("useattack:", traceIndex(node), "node {}: your attack goes out this tick - the use goes after",
@@ -8898,7 +8890,7 @@ public final class RouteExecutor {
                 && (activeNode != null || !stackQueue.isEmpty() || settleTicks > 0 || landedFrom != null))
                 // A trap room's held walk keeps the body on the walk and the camera held for as long as it lasts.
                 || (running && walkHoldYaw != null && walkHoldBody);
-        BODY.tick(client.player, acting);
+        BODY.tick(client.player, acting && !com.killer560.hub.util.ActionGate.heldAttackGoesNow());
     }
 
     /**

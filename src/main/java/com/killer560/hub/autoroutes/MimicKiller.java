@@ -240,7 +240,7 @@ public final class MimicKiller {
                 if (RouteExecutor.turnFirst(player, player.getYRot(), STRAIGHT_DOWN, "[AutoRoutes] Kill Mimic")) {
                     return;
                 }
-                if (yieldsToHisAttack(client)) {
+                if (yieldsToHisClick(client)) {
                     return;
                 }
                 use(client, player);
@@ -315,7 +315,7 @@ public final class MimicKiller {
                     }
                     return;
                 }
-                if (AwaitEvents.now() - lastUseTick >= delay && !yieldsToHisAttack(client)
+                if (AwaitEvents.now() - lastUseTick >= delay && !yieldsToHisClick(client)
                         && !RouteExecutor.turnFirst(player, player.getYRot(), STRAIGHT_DOWN, "[AutoRoutes] Kill Mimic")) {
                     use(client, player);
                 }
@@ -356,7 +356,7 @@ public final class MimicKiller {
             }
             float error = (float) Math.hypot(net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot()),
                     pitch - player.getXRot());
-            if (!due || error > LEGIT_AIM_TOLERANCE || yieldsToHisAttack(client)
+            if (!due || error > LEGIT_AIM_TOLERANCE || yieldsToHisClick(client)
                     || RouteExecutor.turnFirst(player, player.getYRot(), player.getXRot(), "[AutoRoutes] Kill Mimic")) {
                 return;
             }
@@ -372,7 +372,7 @@ public final class MimicKiller {
         }
         // The look exactly as the server heard it, expressed on his running yaw.
         float useYaw = player.getYRot() + net.minecraft.util.Mth.wrapDegrees(heard[0] - player.getYRot());
-        if (!due || yieldsToHisAttack(client) || RouteExecutor.turnFirst(player, useYaw, heard[1], "[AutoRoutes] Kill Mimic")) {
+        if (!due || yieldsToHisClick(client) || RouteExecutor.turnFirst(player, useYaw, heard[1], "[AutoRoutes] Kill Mimic")) {
             return;
         }
         aimedUse(client, player, useYaw, heard[1], at);
@@ -388,18 +388,17 @@ public final class MimicKiller {
                 String.format(java.util.Locale.ROOT, "%.1f", player.getEyePosition().distanceTo(at)));
     }
 
-    private static int attackYields;
+    private static int useYields;
 
-    /** His attack or block click goes out after a use of ours in this tick's handleKeybinds: GrimAC PacketOrderI / PacketOrderN. His click goes first,
-     *  the use the tick after (at most {@code 10} ticks in a row, so a held attack cannot stall Kill Mimic). */
-    private static boolean yieldsToHisAttack(Minecraft client) {
-        if (!(com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
-                || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) || attackYields >= 10) {
-            attackYields = 0;
-            return false;
+    /** His click goes first: a right click of his for up to 10 ticks in a row (so a held one cannot stall Kill Mimic), his
+     *  attack by {@code ActionGate.useWaitsForHisAttack}. */
+    private static boolean yieldsToHisClick(Minecraft client) {
+        if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse) && useYields < 10) {
+            useYields++;
+            return true;
         }
-        attackYields++;
-        return true;
+        useYields = 0;
+        return com.killer560.hub.util.ActionGate.useWaitsForHisAttack(client);
     }
 
     private static void use(Minecraft client, LocalPlayer player) {

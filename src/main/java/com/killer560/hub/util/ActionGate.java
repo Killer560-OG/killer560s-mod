@@ -493,6 +493,32 @@ public final class ActionGate {
     /** His own use must not go now ({@code LeftClickEtherwarpMinecraftMixin}). */
     public static boolean holdsHisUse() { return heldUseTick == tick; }
 
+    /** The tick a use of ours last let his attack go first, and his attack clicks moved off the tick after ({@link #useWaitsForHisAttack}). */
+    private static long attackFirstTick = -2L;
+    private static long heldAttackTick = -2L;
+    private static int heldAttack;
+
+    /**
+     * A use of ours is due and his attack is queued: one tick cannot carry both (an attack after a use is GrimAC
+     * PacketOrderI, a use after an attack PacketOrderJ). His goes first and the use the tick after; queued again then (he
+     * attacks every tick), his click waits one tick instead, as under AP3's held-back act. True = send nothing this tick.
+     */
+    public static boolean useWaitsForHisAttack(Minecraft client) {
+        if (!hisClickQueued(client.options.keyAttack)) {
+            return false;
+        }
+        if (tick - attackFirstTick != 1) {
+            attackFirstTick = tick;
+            return true;
+        }
+        heldAttack += setClicks(client.options.keyAttack, 0);
+        heldAttackTick = tick;
+        return false;
+    }
+
+    /** His attack held last tick goes in this one: a body still turned for our use is given back before it. */
+    public static boolean heldAttackGoesNow() { return heldAttackTick == tick - 1; }
+
     /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
      *  a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
     public static boolean hisAttackOrSwapQueued(Minecraft client) {
@@ -561,6 +587,10 @@ public final class ActionGate {
         if (heldUse > 0) {
             setClicks(client.options.keyUse, setClicks(client.options.keyUse, 0) + heldUse);
             heldUse = 0;
+        }
+        if (heldAttack > 0) {
+            setClicks(client.options.keyAttack, setClicks(client.options.keyAttack, 0) + heldAttack);
+            heldAttack = 0;
         }
         System.arraycopy(WANTED_THIS_TICK, 0, WANTED_LAST_TICK, 0, COUNT);
         Arrays.fill(WANTED_THIS_TICK, false);
