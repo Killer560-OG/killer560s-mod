@@ -932,6 +932,7 @@ public final class ClearExecutor {
                     LOGGER.info("[Path] planned {} warp(s) through the shut entrance gate ({} block(s)) - the first waits"
                             + " for the run to start", list.size(), gate.size());
                     ModChat.log(CHAT, ModChat.text("Route planned - waiting for the door"));
+                    fewestThroughGate(result, to, tileIdx, layout, packed(gate));
                 } else if (!wayIn) {
                     improveInBackground(result, to, tileIdx, layout);
                 }
@@ -1990,6 +1991,52 @@ public final class ClearExecutor {
                 // Not done in its slice: again from the next warp he has not made, at least one further on.
                 k = Math.max(k + 1, warpsMade(plan.size()) + 1);
             }
+        });
+    }
+
+    /**
+     * A plan through the shut entrance gate is made room by room (the floor graph reads the gate shut), often with more
+     * warps than there need be, and the in-flight search never looks at the first ones. While it waits for the gate they
+     * are searched with the gate read as air ({@link ExactWarpSearch#WINDOW} of a long trip), then the rest as any other
+     * trip's. Client thread.
+     */
+    private static void fewestThroughGate(List<EtherwarpPathfinder.Node> plan, BlockPos to, int tileIdx,
+                                          DungeonLayout layout, java.util.Set<Long> air) {
+        if (plan.size() < 2) {
+            return;
+        }
+        Vec3 from = plan.get(0).vec();
+        int end = plan.size() > ExactWarpSearch.WINDOW + 1 ? ExactWarpSearch.WINDOW : plan.size();
+        boolean whole = end == plan.size();
+        int gen = improveGen;
+        long t0 = System.nanoTime();
+        IMPROVER.submit(() -> {
+            List<EtherwarpPathfinder.Node> now = plan;
+            try {
+                EtherwarpPathfinder.Prover p = EtherwarpPathfinder.remainderProver(from, whole ? to : plan.get(end).pos,
+                        whole ? tileIdx : -1, end, layout, air);
+                if (p == null) {
+                    return;
+                }
+                improving = p;
+                if (gen != improveGen) {
+                    p.cancel();
+                    return;
+                }
+                List<EtherwarpPathfinder.Node> better = p.run(System.nanoTime() + IMPROVE_SLICE_NANOS);
+                if (better != null && !EtherwarpPathfinder.refusesFirst(
+                        com.killer560.hub.pathfinding.MoveHooks.refusedLandings.apply(from), better, whole ? to : plan.get(end).pos)) {
+                    List<EtherwarpPathfinder.Node> joined = new ArrayList<>(better);
+                    joined.addAll(plan.subList(end, plan.size()));
+                    now = joined;
+                    double ms = (System.nanoTime() - t0) / 1e6;
+                    Minecraft.getInstance().execute(() -> splice(gen, from, joined, 0, plan.size(), ms));
+                }
+            } catch (RuntimeException e) {
+                LOGGER.warn("[Path] improving the trip failed: {}", e.toString());
+                return;
+            }
+            improveInBackground(now, to, tileIdx, layout);
         });
     }
 

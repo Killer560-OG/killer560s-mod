@@ -41,7 +41,8 @@
      "Auto Water Board, Auto Ice Fill and Auto Blaze each take about one tick less on their puzzle: the chest click no longer holds back the next warp, the Ice Fill chest is clicked the moment it is solved, and Blaze sneaks ahead for its first warp. Puzzle reward chests are also claimed while you keep right clicking.",
      "Short walks (to a mob, key or missed secret) are no longer planned into a moving crusher wall; a warp is used instead",
      "Auto Blood Camp's Trigger Bot and Aura now work with Blood Camp switched off.",
-     "Auto Routes: when another right click has just gone out, the Dungeon Breaker's follow-up digs wait a moment before turning, so they no longer draw an anticheat flag"
+     "Auto Routes: when another right click has just gone out, the Dungeon Breaker's follow-up digs wait a moment before turning, so they no longer draw an anticheat flag",
+     "Auto Clear, Autopilot and map trips: the first trip through the entrance gate takes the fewest warps, saving ticks at the start of a run"
     ]
    }
   ]
