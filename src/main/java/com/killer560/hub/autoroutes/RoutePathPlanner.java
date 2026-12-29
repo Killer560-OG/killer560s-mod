@@ -655,8 +655,9 @@ public final class RoutePathPlanner {
         for (int i = 0; i < path.size(); i++) {
             EtherwarpPathfinder.Node n = path.get(i);
             BlockPos target = i + 1 < path.size() ? path.get(i + 1).pos : goal;
-            if (!airy) {
-                Vec3 eye = new Vec3(n.x, n.y + TeleportUtils.eyeHeight(true), n.z);
+            Vec3 eye = new Vec3(n.x, n.y + TeleportUtils.eyeHeight(true), n.z);
+            // A line through a crusher's sweep is trusted as planned: the executor waits for the slice to move on.
+            if (!airy && !com.killer560.hub.crushers.CrusherField.crosses(eye, Vec3.atCenterOf(target))) {
                 TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, n.yaw, n.pitch, range);
                 if (hit == null || !hit.succeeded() || hit.pos() == null) {
                     return "a planned warp does not reach a block";

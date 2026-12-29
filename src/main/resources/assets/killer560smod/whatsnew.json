@@ -44,7 +44,8 @@
      "Auto Routes: when another right click has just gone out, the Dungeon Breaker's follow-up digs wait a moment before turning, so they no longer draw an anticheat flag",
      "Auto Clear, Autopilot and map trips: the first trip through the entrance gate takes the fewest warps, saving ticks at the start of a run",
      "Phone App: on a weak signal the picture stays large and readable at 30 pictures a second instead of shrinking to a blur.",
-     "Dungeon sim: Real Mob Looks works in 12 more spawn spots, and standing in the boss room no longer counts a corner Fairy room as completed"
+     "Dungeon sim: Real Mob Looks works in 12 more spawn spots, and standing in the boss room no longer counts a corner Fairy room as completed",
+     "Auto Routes: warps and paths across crushers wait for them to move instead of planning a way round or stopping"
     ]
    }
   ]

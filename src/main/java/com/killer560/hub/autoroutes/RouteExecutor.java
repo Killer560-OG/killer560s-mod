@@ -5509,6 +5509,13 @@ public final class RouteExecutor {
                     warpAimFrom = at;
                 }
             }
+            // Before the line and landing checks: a slice in the way moves on, and they would plan round it.
+            if (warpLanding != null && com.killer560.hub.crushers.CrusherField.warpBlocked(player.getEyePosition(), warpLanding)) {
+                if (holdDue("crusher:", traceIndex(node))) {
+                    logHold("crusher:", traceIndex(node), "Etherwarp ({}): held - a crusher is in the line or at the landing", what);
+                }
+                return false;
+            }
             // A block that was not there when the node was placed, standing in its line: his rule is to wait for it to
             // move (newBlockInLine), not to aim round it - so this goes before the landing check below.
             if (hopIndex < 0 && !warpForced && newBlockInLine(client, player, node)) {
@@ -5561,12 +5568,6 @@ public final class RouteExecutor {
                     warpAimFrom = at;
                     standingReaims++;
                 }
-            }
-            if (warpLanding != null && com.killer560.hub.crushers.CrusherField.warpBlocked(player.getEyePosition(), warpLanding)) {
-                if (holdDue("crusher:", traceIndex(node))) {
-                    logHold("crusher:", traceIndex(node), "Etherwarp ({}): held - a crusher is in the line or at the landing", what);
-                }
-                return false;
             }
             if (turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;

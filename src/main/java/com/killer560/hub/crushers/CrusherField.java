@@ -135,6 +135,14 @@ public final class CrusherField {
         return false;
     }
 
+    /** Whether the line {@code a} to {@code b} passes through a sweep: what stands in it now is not what the warp meets. */
+    public static boolean crosses(Vec3 a, Vec3 b) {
+        for (Live l : live) {
+            if (l.volume.contains(a) || l.volume.clip(a, b).isPresent()) return true;
+        }
+        return false;
+    }
+
     /** Whether this floor holds any mover: callers gate on it. */
     public static boolean any() {
         return !live.isEmpty();
