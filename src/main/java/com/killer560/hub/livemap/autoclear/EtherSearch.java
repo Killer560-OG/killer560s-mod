@@ -1075,9 +1075,11 @@ public final class EtherSearch {
      * The fewest warps over a plan's OWN stops: stop i (i < k) stands where {@code hops[i]} stands, stop k is the plan's last
      * landing ({@code lx, ly, lz}), and any stop may warp straight onto any later one that {@link #aimExact} reaches. A dynamic
      * program from the last stop back, nearest-to-goal stops first so the furthest reachable wins a tie. Every landing is one
-     * the plan already had. Returns {@code hops} itself when nothing is shorter or the deadline passes.
+     * the plan already had. Returns {@code hops} itself when nothing is shorter. Past {@code maxRays} of {@link #rays} no more
+     * jumps are tried and the savings found so far stand. Bounded by work, never by the clock: two plans of one trip must
+     * save the same warps however busy the PC is.
      */
-    public List<Hop> shortcut(List<Hop> hops, int lx, int ly, int lz, double range, long deadlineNanos,
+    public List<Hop> shortcut(List<Hop> hops, int lx, int ly, int lz, double range, long maxRays,
                               StopFilter filter) {
         int k = hops.size();
         if (k < 2) {
@@ -1088,15 +1090,12 @@ public final class EtherSearch {
         float[] yaw = new float[k];
         float[] pitch = new float[k];
         for (int i = k - 1; i >= 0; i--) {
-            if (System.nanoTime() > deadlineNanos) {
-                return hops;
-            }
             Hop h = hops.get(i);
             best[i] = best[i + 1] + 1;
             next[i] = i + 1;
             yaw[i] = h.yaw;
             pitch[i] = h.pitch;
-            for (int j = k; j > i + 1; j--) {
+            for (int j = k; j > i + 1 && rays < maxRays; j--) {
                 if (best[j] + 1 >= best[i] || !filter.ok(i, j)) {
                     continue;
                 }

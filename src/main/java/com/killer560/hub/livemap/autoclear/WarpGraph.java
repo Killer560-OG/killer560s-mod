@@ -1931,6 +1931,7 @@ public final class WarpGraph {
                 : planAimed(grid, start, goal, deadlineNanos, maxWarps);
         shortcutSaved = 0;
         shortcutNanos = 0;
+        shortcutRays = 0;
         if (!shortcut || path == null || path.size() < 2) {
             return path;
         }
@@ -1949,7 +1950,7 @@ public final class WarpGraph {
         int ly = es.hitY;
         int lz = es.hitZ;
         List<EtherSearch.Hop> hops = path;
-        List<EtherSearch.Hop> cut = es.shortcut(path, lx, ly, lz, range, System.nanoTime() + SHORTCUT_NANOS,
+        List<EtherSearch.Hop> cut = es.shortcut(path, lx, ly, lz, range, SHORTCUT_RAYS,
                 // An exact aim holds by construction, so firmUp's bans do not apply; a hop that really missed in play
                 // (SETTLED_MISSES) and a landing refused for the first warp still do.
                 (i, j) -> {
@@ -1963,6 +1964,7 @@ public final class WarpGraph {
                     return !settledMiss(EtherSearch.pack(h.bx, h.by, h.bz), EtherSearch.pack(bx, by, bz));
                 });
         shortcutSaved = path.size() - cut.size();
+        shortcutRays = es.rays;
         shortcutNanos = System.nanoTime() - c0;
         return cut;
     }
@@ -1971,10 +1973,11 @@ public final class WarpGraph {
     public boolean shortcut = true;
     /** Warps the last plan's shortcut saved. */
     public int shortcutSaved;
-    /** How long the last plan's shortcut took. */
+    /** How long the last plan's shortcut took, and the rays it cast. */
     public long shortcutNanos;
-    /** The shortcut's own budget: about a millisecond on a whole-floor trip. */
-    private static final long SHORTCUT_NANOS = 6_000_000L;
+    public long shortcutRays;
+    /** The shortcut's own budget in rays (about 1 us each warm). */
+    private static final long SHORTCUT_RAYS = 40_000L;
 
     /**
      * {@link #plan} while the graph is being brought up to date after a block change: no waiting for that, only the nodes

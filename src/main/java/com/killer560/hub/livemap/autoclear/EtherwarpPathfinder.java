@@ -783,9 +783,11 @@ public final class EtherwarpPathfinder {
             }
             return legacyDungeonPath(from, to, cfg, dist, layout);
         }
-        String landing = graph.firmFixed > 0 || graph.firmDropped > 0 || graph.fragileLeft
+        // Read before the check plan below runs the shortcut again.
+        String cut = "; shortcut -" + graph.shortcutSaved + " (" + graph.shortcutRays + " ray(s), " + ms(graph.shortcutNanos) + " ms)";
+        String landing = cut + (graph.firmFixed > 0 || graph.firmDropped > 0 || graph.fragileLeft
                 ? "; " + graph.firmFixed + " aim(s) moved to one that holds, " + graph.firmDropped
-                + " fragile hop(s) dropped (searches " + graph.firmMs + " ms)" + (graph.fragileLeft ? ", ONE STILL FRAGILE" : "") : "";
+                + " fragile hop(s) dropped (searches " + graph.firmMs + " ms)" + (graph.fragileLeft ? ", ONE STILL FRAGILE" : "") : "");
         if (tile6 >= 0 && !graphs.usedExact && graph.lastDepth >= 0) {
             landing += "; landing " + graph.lastDepth + " block(s) from the tile center" + (graph.leftOut > 0 ? ", a plan of "
                     + graph.leftOut + " warp(s) left out: a hop of it holds only at its exact aim" : "");
