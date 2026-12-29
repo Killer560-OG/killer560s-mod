@@ -1,0 +1,7 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "keep cursor position": "The game puts your mouse back in the middle for every menu that opens, even when Hypixel closes one only to open the next, as between storage pages, in Croesus or in the Bazaar. This keeps it where you left it.",
+  "keep cursor position/longest gap": "How soon after a menu closes the next one has to open for the mouse to stay where it was. Opened later, it starts in the middle as usual."
+ }
+}

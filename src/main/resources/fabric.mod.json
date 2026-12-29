@@ -63,6 +63,7 @@
     "killer560smod-chatingui.mixins.json",
     "killer560smod-itemalerts.mixins.json",
     "killer560smod-window.mixins.json",
+    "killer560smod-cursorstay.mixins.json",
     "killer560smod-simonsays.mixins.json",
     "killer560smod-autoclosechest.mixins.json",
     "killer560smod-islands.mixins.json",

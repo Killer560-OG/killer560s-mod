@@ -81,7 +81,8 @@
      "The Bazaar scan command (/bzscan) always lists the flips that make the most coins per run first. An old settings file could make it sort by margin instead, and no menu row could change that back.",
      "Phone App: Open a Router Port (off by default) lets a phone on a strict mobile network reach your PC. A phone that plays can only open the chat or press Chat Keybinds with Phone Can Send Chat on. The phone switches are no longer part of a profile. Open a Router Port and the Dungeon Sim's co-op port also understand eero routers.",
      "Price lists, auction pages and other public data are downloaded packed, so they use far less of your connection",
-     "Auto Routes: a pearl or other throw node no longer draws an anticheat flag when you attack in the same tick; it goes out one tick later"
+     "Auto Routes: a pearl or other throw node no longer draws an anticheat flag when you attack in the same tick; it goes out one tick later",
+     "New Keep Cursor Position card (off by default): the mouse stays where it was when a menu is replaced by the next one"
     ]
    }
   ]
