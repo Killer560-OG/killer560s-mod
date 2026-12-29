@@ -95,7 +95,7 @@ public final class BloodCampFeature {
         // The box, the kill sound and the Trigger Bot's lead all time themselves by the measured round trip.
         com.killer560.hub.util.PingTracker.register();
         com.killer560.hub.util.PerTickServerClock.register();
-        com.killer560.hub.util.PingTracker.addDemand(() -> BloodCampConfig.getInstance().isEnabled());
+        com.killer560.hub.util.PingTracker.addDemand(() -> BloodCampConfig.getInstance().isNeeded());
         WorldRenderUtils.initThroughWalls();
         BloodCampMoveTimer.register();
         BloodCampStats.register();
@@ -136,7 +136,7 @@ public final class BloodCampFeature {
     private static boolean isActive() {
         // Every floor's Blood Room, never the boss fight; also runs for Dungeon ESP's Blood Mobs with Blood Camp off.
         // The field is read first so no config is consulted outside a dungeon.
-        return DungeonState.isInDungeon() && (BloodCampConfig.getInstance().isEnabled()
+        return DungeonState.isInDungeon() && (BloodCampConfig.getInstance().isNeeded()
                 || com.killer560.hub.modules.Modules.installed("mobesp")
                 && com.killer560.hub.mobesp.MobEspConfig.getInstance().isBloodMobsEnabled())
                 && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
@@ -581,8 +581,8 @@ public final class BloodCampFeature {
         long now = client.level.getGameTime();
         int pingMs = pingMs(client);
         tagBloodMobs(client, now);
-        if (!cfg.isEnabled()) {
-            // Blood Camp switched off while the Aura held the camera or was turning: let go (tick() below no longer runs the aim)
+        if (!cfg.isNeeded()) {
+            // Everything that acts switched off while the Aura held the camera or was turning: let go (tick() below no longer runs the aim)
             if (AIM.isTurning() || AIM.ownsCamera()) {
                 AIM.reset(client.player);
             }
@@ -1856,7 +1856,7 @@ public final class BloodCampFeature {
     /** Go To Portal When Done can act (cheat, Blood Camp, Aura, Move Around and the switch on): the Score Calculator keeps its estimate for it. */
     public static boolean portalScoreWanted() {
         BloodCampConfig c = BloodCampConfig.getInstance();
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && c.isGoToPortal() && c.isMoveAround() && c.isAuraEnabled() && c.isEnabled();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && c.isGoToPortal() && c.isMoveAround() && c.isAuraEnabled();
     }
 
     /** A trip the Aura and the Trigger Bot still act on: it has a path, its stand is there, and it is not settled. */
@@ -2597,7 +2597,7 @@ public final class BloodCampFeature {
             kill |= remaining > -RETRY_STALE_TICKS;
         }
         float volume = cfg.getSoundVolume();
-        if (kill && cfg.isKillSound() && volume > 0f && nowTick - lastKillSoundTick >= SOUND_MIN_GAP_TICKS) {
+        if (kill && cfg.isEnabled() && cfg.isKillSound() && volume > 0f && nowTick - lastKillSoundTick >= SOUND_MIN_GAP_TICKS) {
             lastKillSoundTick = nowTick;
             killSoundsPlayed++;
             LOGGER.info("[BloodCamp] Kill Sound played: clickBelow={} tick={}", String.format(Locale.ROOT, "%.1f", clickBelow),

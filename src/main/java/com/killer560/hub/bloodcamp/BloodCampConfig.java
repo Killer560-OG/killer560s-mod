@@ -211,6 +211,11 @@ public final class BloodCampConfig {
         return enabled;
     }
 
+    /** The camp is tracked for Blood Camp's own displays, or for the Trigger Bot or Aura with it off. */
+    public boolean isNeeded() {
+        return isEnabled() || isTriggerBotEnabled() || isAuraEnabled();
+    }
+
     public void setEnabled(boolean enabled) {
         this.enabled = enabled; com.killer560.hub.util.FeatureBits.changed();
     }

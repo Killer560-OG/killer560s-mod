@@ -5,7 +5,6 @@ import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -63,13 +62,6 @@ public class AutoBloodCampTab extends BaseTab {
         }
         int y = contentY;
         BloodCampConfig cfg = BloodCampConfig.getInstance();
-        if (!cfg.isEnabledRaw()) {
-            widgets.add(new StringWidget(contentX, y, contentWidth, 12,
-                    Component.literal("§7Needs Blood Camp ON (its own tab) - it predicts the mobs these act on."),
-                    net.minecraft.client.Minecraft.getInstance().font));
-            y += 16;
-        }
-
         // One block per mode (header, switch, its settings), then the rows both use.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot", true));
         y += 16;

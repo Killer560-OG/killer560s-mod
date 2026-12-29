@@ -1671,7 +1671,7 @@ final class SettingTooltipsData {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Cheat-only tabs (2026-10-07): Blood Camp's automation in its own Auto Blood Camp tab, and Auto Close
             // Chest. Inside the constant, so a legit jar carries none of these strings.
-            d.put("auto blood camp/trigger bot", "Cheat build: clicks a blood mob on its kill timer when you aim at it, never faster than your attack speed. Needs Blood Camp on.");
+            d.put("auto blood camp/trigger bot", "Cheat build: clicks a blood mob on its kill timer when you aim at it, never faster than your attack speed. Works with Blood Camp on or off.");
             d.put("auto blood camp/aura", "Cheat build, Blood Room only: turns you to the next blood mob you can see and clicks it at your weapon's attack speed until it dies; moving your mouse takes over. Turning the Aura on turns the Trigger Bot off (and the other way round).");
             d.put("auto blood camp/never miss", "No mob timer: once the Kill Popup's KILL is up, attacks a blood mob the tick after it spawns, once it is under your look and in sight, and keeps hitting one that survives. Overrides Trigger Offset (hidden while on).");
             d.put("auto blood camp/auto detect lag", "Times the click from the kill timer, which allows for your measured ping. Off: from the countdown's own end.");
@@ -1689,7 +1689,7 @@ final class SettingTooltipsData {
             d.put("auto blood camp/look speed", "Aura, Rotate mode: how fast it turns to a mob, 1 (slow) to 10 (fastest). 5 by default. It also starts turning the moment a mob's spot is known, unless it is still killing another.");
             d.put("auto blood camp/human turn paths", "Aura, Rotate mode: the camera follows recorded-style human mouse turns instead of the formula turn. The turn paths download once (about 4 MB); until then the formula turn is used. Look Speed does not change these turns. Off by default.");
             d.put("auto blood camp/freecam mode", "The Aura turns only your body; your camera stays where you point it. Moving the mouse hands the aim straight back.");
-            d.put("auto blood camp", "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.");
+            d.put("auto blood camp", "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, with Blood Camp on or off.");
         }
         d.put("auto fairy souls/auto mode", "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).");
         d.put("croesus/highlight runs", "Marks each run in the Croesus menu by what is left in it: orange unclaimed, magenta with a key mark worth a Dungeon Chest Key, a teal outline not looked at yet, a gray-blue outline nothing left worth a key, a dark fill key already used.");
