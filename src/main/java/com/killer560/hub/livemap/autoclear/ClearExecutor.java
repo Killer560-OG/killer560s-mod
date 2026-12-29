@@ -69,12 +69,34 @@ public final class ClearExecutor {
     private static final java.util.concurrent.atomic.AtomicInteger externalPlans =
             new java.util.concurrent.atomic.AtomicInteger();
 
+    /** Those of {@link #externalPlans} a route or the player stands waiting on, not searches planning ahead for later. */
+    private static final java.util.concurrent.atomic.AtomicInteger plansWaitedOn =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     /**
      * Runs {@code task} on the Interactive Map's planner thread, the only thread the floor graph may be used from
      * ({@link EtherwarpPathfinder#findDungeonPath} and the warm-up share one graph, which is not thread-safe). The
-     * warm-up yields to it at its next slice, as it does to a map click.
+     * warm-up yields to it at its next slice and searches planning ahead stop for it ({@link #tripSearchWaiting}), as
+     * they do for a map click.
      */
     public static void onPlanner(Runnable task) {
+        plansWaitedOn.incrementAndGet();
+        try {
+            onPlannerSlice(() -> {
+                try {
+                    task.run();
+                } finally {
+                    plansWaitedOn.decrementAndGet();
+                }
+            });
+        } catch (RuntimeException e) {
+            plansWaitedOn.decrementAndGet();
+            throw e;
+        }
+    }
+
+    /** {@link #onPlanner} for one slice of a search planning ahead: the warm-up yields to it, it yields to every other plan. */
+    public static void onPlannerSlice(Runnable task) {
         externalPlans.incrementAndGet();
         try {
             PLANNER.submit(() -> {
@@ -1550,10 +1572,10 @@ public final class ClearExecutor {
         plan(a.to(), a.tileIdx(), a.complete());
     }
 
-    /** Whether a trip search of the map is queued or running ({@link #etherPath} and its kin): searches planning ahead
-     *  for later give way to it. Any thread. */
+    /** Whether a trip search of the map ({@link #etherPath} and its kin) or a plan a route waits on is queued or running:
+     *  searches planning ahead for later give way to it. Any thread. */
     public static boolean tripSearchWaiting() {
-        return tripQueued.get() > 0;
+        return tripQueued.get() > 0 || plansWaitedOn.get() > 0;
     }
 
     /** Whether a trip or another feature's plan is waited for, up to its result in the client thread's hands. Any thread. */

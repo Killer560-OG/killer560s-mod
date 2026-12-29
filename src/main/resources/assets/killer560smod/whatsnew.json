@@ -69,7 +69,8 @@
      "Proxy pages stay open while you type the login; the first-launch tour says what skipping it turns on; /bzscan goes off with the Bazaar Flipper; Simon Says shows its Reset Message box when only the Announce Key is set",
      "Less work every tick and frame in glow outlines, map room checks, menu titles and scoreboard and action bar reading.",
      "Planning etherwarp paths makes far less memory garbage, which means fewer stutters from memory cleanup. Paths and aims are unchanged.",
-     "Your own double right click with a Hyperion or Aspect is no longer called a server correction by Auto Clear and the other walkers."
+     "Your own double right click with a Hyperion or Aspect is no longer called a server correction by Auto Clear and the other walkers.",
+     "Auto Routes: a path planned again on the way is found much faster in rooms with Dungeon Breaker nodes, so you stand held for less time"
     ]
    }
   ]

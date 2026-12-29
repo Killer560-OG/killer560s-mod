@@ -510,7 +510,8 @@ public final class EtherwarpPathfinder {
     private static List<Node> planFloor(Vec3 from, BlockPos to, int tileIdx, PathConfig cfg, double dist,
                                         DungeonLayout layout, boolean exactWanted, long exactNanos, boolean onBlock,
                                         java.util.Set<Long> air) {
-        List<Node> plan = planFloorAny(from, to, tileIdx, cfg, dist, layout, exactWanted, exactNanos, onBlock, air);
+        List<Node> plan = planFloorAny(from, to, tileIdx, cfg, dist, layout, exactWanted, exactNanos, onBlock,
+                stillThere(air));
         if (!onBlock || plan == null || plan.isEmpty()) {
             return plan;
         }
@@ -546,6 +547,23 @@ public final class EtherwarpPathfinder {
             }
         }
         return plan;
+    }
+
+    /** The blocks of {@code air} that still stand, null for none: a pick already broken is air in the world itself, and a
+     *  plan with no other needs no world of its own (the quick search and every fallback read the real one). */
+    private static java.util.Set<Long> stillThere(java.util.Set<Long> air) {
+        Level level = Minecraft.getInstance().level;
+        if (air == null || air.isEmpty() || level == null) {
+            return null;
+        }
+        LevelEtherGrid grid = new LevelEtherGrid(level);
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (long p : air) {
+            if ((grid.flags(WarpGraph.unpackX(p), WarpGraph.unpackY(p), WarpGraph.unpackZ(p)) & EtherSearch.AIR) == 0) {
+                out.add(p);
+            }
+        }
+        return out.isEmpty() ? null : out;
     }
 
     /** Set by {@link #findOptimalPath} when it refused a plan because it does not end on the block itself (not reachable by etherwarp), so the caller can say so. */
@@ -607,13 +625,14 @@ public final class EtherwarpPathfinder {
             lastRefusal = NO_WAY_OUT;
             return null;
         }
-        if (exactNanos < 0 && tileIdx < 0 && !airy) {
+        if (exactNanos < 0 && tileIdx < 0) {
             // A held hop planned again in the room he stands in: the room's own exact search answers in about a
             // millisecond, where the graph's miss, the exact search and the fine room search ran 375 ms first.
             int sr = layout.roomAtWorld(from.x, from.z);
             if (sr >= 0 && sr == layout.roomAtWorld(to.getX(), to.getZ())) {
-                List<Node> quick = avoidRefused(from, null, a -> sameRoomPath(grid, new EtherSearch(grid), level, from, to,
-                        cfg, dist, layout, sr, System.nanoTime(), 1));
+                List<Node> quick = avoidRefused(from, air, a -> sameRoomPath(grid,
+                        new EtherSearch(AirOverride.wrap(grid, a)), level, from, to, cfg, dist, layout, sr,
+                        System.nanoTime(), 1));
                 if (quick != null) {
                     return quick;
                 }

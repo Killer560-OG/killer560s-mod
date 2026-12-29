@@ -356,7 +356,7 @@ final class RoomTour {
         }
 
         void submit() {
-            ClearExecutor.onPlanner(this);
+            ClearExecutor.onPlannerSlice(this);
         }
 
         @Override
