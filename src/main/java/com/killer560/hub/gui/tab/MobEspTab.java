@@ -82,7 +82,7 @@ public class MobEspTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getStyle() != com.killer560.hub.util.MobStyle.GLOW) {
+        if (cfg.getStyle() != com.killer560.hub.util.MobStyle.GLOW || isSearchScan()) {
             float min = MobEspConfig.MIN_LINE_WIDTH;
             float max = MobEspConfig.MAX_LINE_WIDTH;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, lineWidthText(cfg), (cfg.getLineWidth() - min) / (max - min)) {
@@ -104,7 +104,7 @@ public class MobEspTab extends BaseTab {
         if (cfg.getBatsRaw() || isSearchScan()) {
         widgets.add(onOffButton("Room Scoped", cfg::isRoomScoped, cfg::setRoomScoped, cfg::save,
                 requestRebuild, contentX, y, colW, 18));
-        if (cfg.isRoomScoped()) {
+        if (cfg.isRoomScoped() || isSearchScan()) {
             double minMargin = MobEspConfig.MIN_ROOM_MARGIN;
             double maxMargin = MobEspConfig.MAX_ROOM_MARGIN;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, roomMarginText(cfg),
@@ -120,7 +120,8 @@ public class MobEspTab extends BaseTab {
                     saveOnRelease(() -> cfg.save());
                 }
             });
-        } else {
+        }
+        if (!cfg.isRoomScoped() || isSearchScan()) {
             double minRange = MobEspConfig.MIN_RANGE;
             double maxRange = MobEspConfig.MAX_RANGE;
             widgets.add(new ThemedSliderButton(col2X, y, colW, 18, rangeText(cfg), (cfg.getRange() - minRange) / (maxRange - minRange)) {
@@ -209,7 +210,7 @@ public class MobEspTab extends BaseTab {
         widgets.add(onOffButton("Wither ESP", cfg::getWithersRaw, cfg::setWithers, cfg::save,
                 null, col2X, y, colW, 18));
         // Never the Color rows: targetRow builds each only when it belongs, and they share one name.
-        dependents(widgets, requestRebuild, "Wither Boss Highlight", "Wither Style");
+        dependents(widgets, requestRebuild, "Wither Boss Highlight|Wither ESP", "Wither Style");
         return widgets;
     }
 

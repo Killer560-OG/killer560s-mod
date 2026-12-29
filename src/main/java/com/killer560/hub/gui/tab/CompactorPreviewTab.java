@@ -69,7 +69,7 @@ public class CompactorPreviewTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        if (cfg.getMode() == CompactorPreviewConfig.Mode.WHILE_HOLDING_KEY) {
+        if (cfg.getMode() == CompactorPreviewConfig.Mode.WHILE_HOLDING_KEY || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(keyText(cfg), btn -> {
                         capturing = true;
                         btn.setMessage(Component.literal("Press any key..."));

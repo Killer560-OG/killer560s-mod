@@ -61,7 +61,7 @@ public class P3NavTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getGateStyle() != P3NavConfig.Style.FILLED) {
+        if (cfg.getGateStyle() != P3NavConfig.Style.FILLED || isSearchScan()) {
             widthSlider(widgets, col2X, y, colW, "Gate Line Width", cfg.getGateLineWidth(), v -> {
                 cfg.setGateLineWidth(v);
                 ThemedSliderButton.saveOnRelease(() -> cfg.save());
@@ -98,7 +98,7 @@ public class P3NavTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getTerminalStyle() != P3NavConfig.Style.FILLED) {
+        if (cfg.getTerminalStyle() != P3NavConfig.Style.FILLED || isSearchScan()) {
             widthSlider(widgets, col2X, y, colW, "Highlight Line Width", cfg.getTerminalLineWidth(), v -> {
                 cfg.setTerminalLineWidth(v);
                 ThemedSliderButton.saveOnRelease(() -> cfg.save());

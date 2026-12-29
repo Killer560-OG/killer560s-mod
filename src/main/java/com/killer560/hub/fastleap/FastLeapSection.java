@@ -124,11 +124,12 @@ public final class FastLeapSection {
         y += ROW + GAP;
 
         y += GROUP_GAP - GAP;
-        return buildClickBehavior(widgets, x, y, w, includeHidden) + GROUP_GAP - GAP;
+        return buildClickBehavior(widgets, x, y, w, requestRebuild, includeHidden) + GROUP_GAP - GAP;
     }
 
     /** Click Behavior, the front page's second section: what happens while a leap is clicking the menu. One row each. */
-    public static int buildClickBehavior(List<AbstractWidget> widgets, int x, int y, int width, boolean includeHidden) {
+    public static int buildClickBehavior(List<AbstractWidget> widgets, int x, int y, int width, Runnable requestRebuild,
+                                         boolean includeHidden) {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return y;
         }
@@ -136,7 +137,11 @@ public final class FastLeapSection {
         int w = Math.max(1, width);
         widgets.add(sectionHeader(x, y, w, "Click Behavior"));
         y += SECTION_HEADER_H;
-        widgets.add(toggle(x, y, w, "Block Inputs", cfg::isBlockInputs, v -> cfg.setBlockInputs(v), cfg));
+        widgets.add(SettingsButtonWidget.builder(onOff("Block Inputs", cfg.isBlockInputs()), btn -> {
+            cfg.setBlockInputs(!cfg.isBlockInputs());
+            cfg.save();
+            requestRebuild.run(); // Fast Mode shows only while it is on
+        }).bounds(x, y, w, ROW).build());
         y += ROW + GAP;
         // Fast Mode only changes what Block Inputs does, so it sits under it, indented, while Block Inputs is on.
         if (cfg.isBlockInputs() || includeHidden) {

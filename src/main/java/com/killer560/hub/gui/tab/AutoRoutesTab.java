@@ -248,10 +248,12 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         toggleCell(w, x, y[0], half, "Uniform Color", cfg::isUniformColor, cfg::setUniformColor, rebuild);
         colorButton(w, x + half + GAP, y[0], right, "Active Node Color", cfg.getActiveColorArgb(), 0xFFFFFFFF, cfg::setActiveColorArgb);
         y[0] += 24;
-        if (cfg.isUniformColor()) {
+        if (cfg.isUniformColor() || scanningForSearch) {
             colorButton(w, x, y[0], width, "Color", cfg.getUniformColorArgb(), 0xFF00FFFF, cfg::setUniformColorArgb);
             y[0] += 24 + GAP;
-            return;
+            if (!scanningForSearch) {
+                return;
+            }
         }
         RouteNode.Type[] types = RouteNode.Type.values();
         for (int i = 0; i < types.length; i += 2) {

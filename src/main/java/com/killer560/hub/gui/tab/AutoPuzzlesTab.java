@@ -119,7 +119,7 @@ public class AutoPuzzlesTab extends BaseTab {
             widgets.add(onOffButton("Adaptive Ice Fill", cfg::isIceFillAdaptive, cfg::setIceFillAdaptive, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 20));
             y += ROW_STEP;
-            if (!cfg.isIceFillAdaptive()) {
+            if (!cfg.isIceFillAdaptive() || isSearchScan()) {
                 widgets.add(rangeSlider(contentX, y, contentWidth, "Ice Fill Delay", cfg.getIceFillDelayTicks(),
                         AutoPuzzlesConfig.ICE_FILL_DELAY_MIN, AutoPuzzlesConfig.ICE_FILL_DELAY_MAX, 1, "t",
                         v -> {

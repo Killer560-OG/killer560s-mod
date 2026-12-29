@@ -48,7 +48,7 @@ public class HeldOutlineTab extends BaseTab {
         y[0] += 22;
 
         HeldOutlineConfig.Style style = cfg.getStyle();
-        if (style.outline) {
+        if (style.outline || isSearchScan()) {
             w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Outline Side: " + cfg.getSide().label), cfg::getSide, cfg::setSide, cfg::save).bounds(contentX, y[0], contentWidth, 18).build());
             y[0] += 22;
             color(w, contentX, y[0], contentWidth, "Outline Color", cfg::getOutlineColor, cfg::setOutlineColor,
@@ -75,7 +75,7 @@ public class HeldOutlineTab extends BaseTab {
             });
             y[0] += 22;
         }
-        if (style.fill) {
+        if (style.fill || isSearchScan()) {
             color(w, contentX, y[0], contentWidth, "Fill Color", cfg::getFillColor, cfg::setFillColor,
                     HeldOutlineConfig.DEFAULT_FILL_COLOR, cfg);
             y[0] += 22;

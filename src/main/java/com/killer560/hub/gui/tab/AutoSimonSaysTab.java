@@ -141,7 +141,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                     }).bounds(col2bX, y, col2W, 18).build());
             y += 22;
 
-            if (cfg.isAutoSolveFixedDelayMode()) {
+            if (cfg.isAutoSolveFixedDelayMode() || isSearchScan()) {
                 double fixedDelayNorm = cfg.getAutoSolveFixedDelayMs() / 3000.0;
                 widgets.add(new ThemedSliderButton(col2aX, y, col2W, 18,
                         Component.literal("Click Delay: " + cfg.getAutoSolveFixedDelayMs() + " ms"), fixedDelayNorm) {
@@ -172,7 +172,8 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                     }
                 });
                 y += 22;
-            } else {
+            }
+            if (!cfg.isAutoSolveFixedDelayMode() || isSearchScan()) {
                 // Arms once per full device attempt and paces across the total of all rounds, so the target is the
                 // time for the whole solve, not per round.
                 int minTarget = SimonSaysConfig.MIN_CLICK_TIMER_TARGET_MS;

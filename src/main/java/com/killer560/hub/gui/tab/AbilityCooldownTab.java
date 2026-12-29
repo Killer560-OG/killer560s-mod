@@ -95,7 +95,7 @@ public class AbilityCooldownTab extends BaseTab {
         header(w, contentX, y, contentWidth, "Abilities");
         boolean left = true;
         for (ItemAbility ability : ItemAbility.values()) {
-            if (cfg.isDungeonOnly() && !ability.isDungeon()) {
+            if (cfg.isDungeonOnly() && !ability.isDungeon() && !isSearchScan()) {
                 continue;
             }
             String label = ability.label() + " (" + ability.cooldownSeconds() + "s)";

@@ -97,7 +97,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, half, 18).build());
         y += 22;
 
-        if (cfg.getAutoMaskMode() == MaskInvincibilityConfig.AutoMaskMode.KEYBIND) {
+        if (cfg.getAutoMaskMode() == MaskInvincibilityConfig.AutoMaskMode.KEYBIND || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(swapKeyLabel(cfg), btn -> {
                         capturing = true;
                         btn.setMessage(Component.literal("Press any key..."));
@@ -156,7 +156,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
         y += 22;
 
         // No rod text box: MaskSwapper#findRodSlot finds the hotbar rod itself and falls back to the /pets menu route.
-        if (cfg.getPhoenixRoute() == MaskInvincibilityConfig.PhoenixRoute.ROD) {
+        if (cfg.getPhoenixRoute() == MaskInvincibilityConfig.PhoenixRoute.ROD || isSearchScan()) {
             widgets.add(onOffButton("Return To Slot", cfg::isRodReturnToPreviousSlot, cfg::setRodReturnToPreviousSlot,
                     cfg::save, null, contentX, y, 220, 18));
         }

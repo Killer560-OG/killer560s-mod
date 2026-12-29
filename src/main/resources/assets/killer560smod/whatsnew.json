@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-29",
-  "summary": "Terminal Aura no longer draws an anticheat flag beside Break",
+  "summary": "Game data is up to SkyBlock 0.28",
   "sections": [
    {
     "title": "More",
@@ -63,14 +63,15 @@
      "Reset on a card now works where cards share a settings file, such as the Dungeon Map: it puts back that card's own settings and leaves the others alone",
      "Dungeon Autopilot clicks a wither door on the way past when it holds the key, so the door is already open when the room behind it is next",
      "Inventory Theme's Custom look, the Dungeon Map's custom scheme and Storage Search's Sort and Show now sit on their cards",
-     "Auto puzzles now work with their puzzle solvers switched off; a solver's switch only decides what is drawn and said. Auto Ice Fill no longer refuses when the solver's Alternate Path is on."
+     "Auto puzzles now work with their puzzle solvers switched off; a solver's switch only decides what is drawn and said. Auto Ice Fill no longer refuses when the solver's Alternate Path is on.",
+     "Menu: a setting that belongs to a switch or a mode now hides and shows with it on more pages, and search finds settings that only show in another mode. What's New headings are whole phrases instead of cut lines."
     ]
    }
   ]
  },
  {
   "date": "2026-12-28",
-  "summary": "Legit GFS: a second item can be asked for as soon as Hypixel",
+  "summary": "Legit GFS: a second item can be asked for as soon as Hypixel answered the first",
   "sections": [
    {
     "title": "More",
@@ -170,7 +171,7 @@
  },
  {
   "date": "2026-12-27",
-  "summary": "Auto Routes no longer draws its path nodes in the New Trap a",
+  "summary": "Auto Routes no longer draws its path nodes in the New Trap and Old Trap rooms",
   "sections": [
    {
     "title": "More",
@@ -229,7 +230,7 @@
  },
  {
   "date": "2026-12-26",
-  "summary": "Auto Clear, Auto Secret and Dungeon Autopilot leave a room f",
+  "summary": "Auto Clear, Auto Secret and Dungeon Autopilot leave a room from the air",
   "sections": [
    {
     "title": "More",
@@ -273,7 +274,6 @@
      "New Class Reminders card in Dungeons (off by default): a title and a sound remind a Healer to use Wish and a Tank to use Castle of Stone, when it is ready again and at the boss moments it is for. It only reminds you, it never uses anything.",
      "New Lag Cost card in Dungeons (off by default): one chat line at the end of a run with the time lag cost you, split into the server, your own game freezing, and your connection.",
      "Long sessions: three small lists that only ever grew (Auto Kick's sent kicks, the Party Finder join links shown, player head lookups) are now capped",
-     "Testkit and lesson notes only: the Auto Routes empty-hand chest cases expect the window to be closed again, and each case forgets learned secret counts.",
      "Storage Overlay and Storage Search now update when an item is swapped for another of the same type and count, and the Inventory Sorter bind editor no longer draws armor-slot binds on hotbar squares.",
      "Dungeon sim: rebuilding a floor in the same world now clears mask, ability and leap cooldowns, a pending Tactical Insertion and the Watcher's blood camp, and Sim Teammates move to the new floor.",
      "Menu search now finds the settings under a feature that is switched off.",
@@ -317,7 +317,7 @@
  },
  {
   "date": "2026-12-25",
-  "summary": "Dungeons Autopilot no longer goes back to a Quiz whose quest",
+  "summary": "Multi Warps now works for Auto Routes and Interactive Map trips only",
   "sections": [
    {
     "title": "More",
@@ -376,7 +376,7 @@
  },
  {
   "date": "2026-12-24",
-  "summary": "Dungeons Autopilot: leaving Ice Fill between two sections fo",
+  "summary": "Dungeons Secret Waypoints, Auto Clear and Auto Crypt",
   "sections": [
    {
     "title": "More",
@@ -428,7 +428,6 @@
      "Under the hood: sturdier Sim co-op hosting",
      "Under the hood: web requests and lyrics lookups are a little sturdier",
      "Auto Clear, Auto Secret and the Interactive Map find the way out of a shut chamber even when the first landing outside it is shut in too",
-     "none (docs, code comments and tests: a kept teleport under Blink Charge must draw no anticheat line)",
      "Stream Safe: turning All Features on and off again no longer turns Only Certain Features off.",
      "Build your own mod: Add More Modules can now download new features.",
      "Auto Routes, Auto Clear and Auto Secret: a Superboom the server refuses for coming too close behind the last one is sent again until one is taken. A route no longer walks on past a wall that still stands, and a tomb or a closed pocket is no longer given up after three refused tries. Auto Clear counts the kill of a crypt's mob the moment its death is heard instead of sometimes missing it.",
@@ -448,7 +447,7 @@
  },
  {
   "date": "2026-12-23",
-  "summary": "Auto Sell works again in a jar picked on the website without",
+  "summary": "Auto Sell works again in a jar picked on the website without Chest Value",
   "sections": [
    {
     "title": "More",
@@ -492,7 +491,7 @@
  },
  {
   "date": "2026-12-22",
-  "summary": "Auto Sell no longer moves items into a player trade window (",
+  "summary": "Auto Sell no longer moves items into a player trade window or Legacy Trades",
   "sections": [
    {
     "title": "More",
@@ -533,7 +532,7 @@
  },
  {
   "date": "2026-12-17",
-  "summary": "Dungeon sim: a failed Quiz, Three Weirdos or Tic Tac Toe now",
+  "summary": "HUD, map and theme fixes",
   "sections": [
    {
     "title": "More",
@@ -547,7 +546,7 @@
  },
  {
   "date": "2026-12-16",
-  "summary": "Auto Clear: the Superboom for the King Midas altar, a prince",
+  "summary": "AH Flipper's Auto Relist now claims what it bought and lists it again",
   "sections": [
    {
     "title": "More",
@@ -560,14 +559,12 @@
      "Dungeon Map: the Map Theme after Real Map now draws that map's whole look instead of only its colors: its exact room colors, unexplored rooms at half brightness with light gray names, a door into an unexplored room drawn dark, your own marker as the green map pointer, and a thin white frame close to the rooms. The Extra Info lines under the map are unchanged.",
      "Order Helper: a 100% filled order is green again instead of your menu theme's color, which on the Amber theme looked like the red Expired mark. A filled order is never shown as expired, in Manage Orders, Manage Auctions, Your Bids and the Bazaar view's order rows.",
      "Bazaar Flipper Autopilot and Bazaar Advisor no longer place buy orders on junk books: a bid under 1% of what the item sells for (Respite V at 1.1 coins against a 719k sale) is skipped, since it rarely fills and holds an order slot.",
-     "Testkit: the Profile Viewer HotM tree case checks the new tree layout and hovers, and the Stream Safe terminal-hand cases keep the client drawing at full speed and judge the hand on its real pace.",
      "New Flipper card in Items: one switch and one Flipper menu now hold every Bazaar Advisor, Bazaar Flipper, AH Advisor and AH Flipper setting in Shared, Bazaar and Auction House sections; the four old cards are merged into it and saved settings and keybinds carry over. Shared settings: one Reserve both flippers leave alone, a Bazaar Share of the spendable purse, Priority for who goes first, and one Start/Stop key and button for both. The two flippers take turns: only one sends a command or holds a menu at a time and each counts the coins the other has committed. New Hold Time Scoring, off by default: each flip is scored by profit per hour of its expected hold, learned from your own buys and sells and from how fast the market moves; Min Profit Per Day and Max Hold Time drop slow small flips while a very large flip may still wait, an item that struggled to fill or sell is put last for a while, and advisor lines show the expected hold.",
      "Auto Simon Says: when the start presses leave the device stopped (even after it lit its first light), Auto Start presses start again instead of solving a dead device, and it no longer presses start in the pause after a round it just solved.",
      "Tools for lowballing (Items, off by default, information only): Lowball Calculator (/lowball on the item you hold or a typed price shows the market value, your offer range, what a resale leaves after tax and the profit; optional tooltip line), Trade Log (/tradelog keeps every finished trade with what moved, both values and the profit), and Trade Total can now rate the deal (percent of value you pay: Lowball, Fair or Overpay) and list the other player's items with their values.",
      "Auto Blaze no longer fires once more from a spot it has just given up: after a miss it holds the shot until the move to another spot starts, so the same missed aim is not repeated.",
      "Auto Blaze and the other short walks no longer stand still on a short step at high Speed (that step is taken crouched) and no longer run back and forth over a nearby standing spot.",
      "Menu search now finds the DVD settings while DVD is off.",
-     "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short.",
      "Auto Fairy Souls no longer stands still at high Speed on the walk to a soul that sits off its route or on a way back: the step a full key press would overshoot is taken crouched.",
      "The README now lists every feature card, and the Dungeon Map's theoretical wither door, reported room mark and etherwarp path follow the menu theme.",
      "Click Sounds now has its own on/off switch, off by default; if you had already picked a sound or a louder volume it stays on.",
@@ -630,7 +627,7 @@
  },
  {
   "date": "2026-12-15",
-  "summary": "The How Lucky Are You buttons and the Chocolate Factory rows",
+  "summary": "Typed boxes save by themselves, so the Set buttons are gone",
   "sections": [
    {
     "title": "More",
@@ -656,7 +653,6 @@
       "removed20": true
      },
      "A nicked teammate is now treated as a teammate: Blood Camp, Iced Mobs and crypt clearing no longer take them for a mob, and class colors, leap counts, core tracking and the maps include them.",
-     "Testkit: the Party Finder Overlay style case now judges the pulsing highlight by hue.",
      "Solver highlights: new Solver Precise Outline switch (off by default) on the Boulder, Quiz, Ice Path, Weirdos, Water Board, Creeper Beams, Teleport Maze and Tic Tac Toe solvers traces the exact shape of each highlighted block, like Etherwarp Overlay's Precise Outline.",
      "The game no longer freezes for seconds after you send a command while the disk is busy.",
      "Profile Viewer SkyBlockPV styles: the Pets page lists pets by rarity then level and its Info box shows Progress Next and Progress Max, and the status box under the player is a live button that retries on a click.",
@@ -693,7 +689,7 @@
  },
  {
   "date": "2026-12-14",
-  "summary": "Terminal Aura's Delay and Leap Delay Time are now sliders.",
+  "summary": "Terminal Aura's Delay and Leap Delay Time are now sliders",
   "sections": [
    {
     "title": "More",
@@ -773,7 +769,7 @@
  },
  {
   "date": "2026-12-13",
-  "summary": "Text fixes: the docs name Minecraft 26.3 and 26.2, five hove",
+  "summary": "Added a security policy: how to report a security problem privately",
   "sections": [
    {
     "title": "More",
@@ -824,7 +820,7 @@
  },
  {
   "date": "2026-12-12",
-  "summary": "New Trade Total card in Items (off by default): in the playe",
+  "summary": "New Trade Total card in Items",
   "sections": [
    {
     "title": "More",
@@ -863,7 +859,7 @@
  },
  {
   "date": "2026-12-11",
-  "summary": "Auto Clear no longer turns itself off when a correction or a",
+  "summary": "New Trade Total card in Items",
   "sections": [
    {
     "title": "More",
@@ -916,7 +912,7 @@
  },
  {
   "date": "2026-12-10",
-  "summary": "Wither Door highlights now switch the moment you step into t",
+  "summary": "Wither Door highlights now switch the moment you step into the next room",
   "sections": [
    {
     "title": "More",
@@ -960,7 +956,7 @@
  },
  {
   "date": "2026-12-09",
-  "summary": "Under the hood: etherwarp planning, Short Walk, Zero Ping Et",
+  "summary": "Arrow Align's Only During P3 settings",
   "sections": [
    {
     "title": "More",
@@ -1037,7 +1033,7 @@
  },
  {
   "date": "2026-12-08",
-  "summary": "Secret Aura and Lever Aura in their default Rotate mode no l",
+  "summary": "Sharp Shooter is split in two: the Solver keeps its tab on every build",
   "sections": [
    {
     "title": "More",
@@ -1082,7 +1078,7 @@
  },
  {
   "date": "2026-12-07",
-  "summary": "Auto Routes: a secret wait met only by a bat no longer leave",
+  "summary": "Bug reports now always include your AP3 route",
   "sections": [
    {
     "title": "More",
@@ -1111,7 +1107,7 @@
  },
  {
   "date": "2026-12-06",
-  "summary": "Under the hood: features now ask whether another feature is ",
+  "summary": "Menu cleanup under the hood",
   "sections": [
    {
     "title": "More",
@@ -1140,15 +1136,10 @@
      "Auto Clear: etherwarp trips no longer stall while you click in your inventory every few ticks, and a starred mob that wandered into a done neighbor room is killed before the room counts as done",
      "Full Block has a new Ignore Useless Blocks switch (levers and buttons that need no click, such as dummy levers, buttons in clear rooms except puzzle rooms and boss buttons except Simon Says, keep their normal shape, plus your own list with /fullblock ignore) and a Lights Device: Solve Levers Only switch.",
      "Breaker Aura has a cheat-only Triggerbot switch (default off): it breaks a picked block only while your crosshair is on it, never turning your view.",
-     "Testkit: the map fit and Stream Safe map cases draw floors whose every room can be reached from the Entrance",
      "Fast/Auto Leap: new I4 Leap row below I3 Leap. While section 1 or 2 is active and you stand at the Simon Says device, a Fast Leap click goes to I4 Leap's target, and on Auto you leap to it when you complete the Simon Says device; None keeps using S1 to S2's target.",
-     "Testkit: the Shoot Cooldown same-tick cases skip on a legit jar instead of going missing.",
      "Auto Routes: new Start On Predicted Landing switch (cheat, default off): Dungeon Autopilot's route starts on its start-node trip's last warp while the server has not answered the landing; a held start warp is no longer sent twice.",
-     "Testkit: the Split Timers layout case sets the lag count the way the mod now keeps it.",
      "Dungeons Autopilot (Solo) no longer calls its plan used up when a key room's key has not shown yet: it waits a moment for the key instead of taking a crypt trip and then sweeping every room behind the wither door",
      "Blood Rush Helper: new Dungeon Map Mini Boss switch (off by default) marks on the Dungeon Map and the Interactive Map where the miniboss of a big room will stand, in the room's real rotation; never ordinary mobs, and gone once the room is cleared or the miniboss is dead.",
-     "Testkit: the AH Price Buttons cases say that nothing was checked on a machine whose clipboard cannot be written, instead of failing.",
-     "Testkit: the Auto Clear arrival wait case skips rooms behind a keyless wither door and counts trips that stand by a room's spawn spots",
      "Inventory Sorter: Slot Binds are now saved per layout, so each layout keeps its own binds and switching layouts switches them; your existing binds go into the first layout you pick.",
      "King Relics works on M7: the relic spawn countdown starts when Necron goes down (M7 has no death line) instead of at the Wither King's first line, which only comes once all five relics are placed; your cauldron highlight, place time and the party summary with who carried each relic now show every run. Every relic setting is on its own Relics card in Dungeons, out of Wither Dragons.",
      "Dungeon sim: a teleport into an armed room insta clears it only after you stay three ticks, so a hop straight through no longer clears it",
@@ -1161,13 +1152,10 @@
      "Secret Aura and other block-clicking automation no longer draw an anticheat flag for a repeated turn after a teleport while you right click every tick",
      "Interactive Map: with Ticks Between Etherwarps above 1, a hop that left a tick late no longer lets the next one follow a tick too soon. Dungeon sim /help lists /loadouts and /class",
      "Auto Clear no longer stands still for good in an unsolved Teleport Maze or Boulder room (it walks out through the door), and it no longer picks a kill spot or a Hyperion hop landing inside a trap room or the Teleport Maze.",
-     "Testkit: the Secret Aura same-tick lever cases clear the aura's run memory first, and the lost warp case accepts a retry that lands on another block of the same tile",
      "Auto Clear: a tick that already carries the Multi Warp mode's cap of warps sends no further hop, and a hop held for your right click starts its landing wait when it is sent.",
      "Secret Aura no longer draws an anticheat flag when your own right click on a block lands in the same tick as its click: your click now goes out one tick later.",
-     "Testkit: the inventory search caret case no longer fails when the world's light behind the chest screen drifts between two screenshots.",
      "Dungeons Autopilot: new Auto Crypt switch (off by default, Solo 300). At the end of a run, while the score is still short of 300, it counts the crypts the tab shows and the crypts its planned routes will kill, and weighs a trip to a crypt or prince tomb it has seen (a Superboom, then the kill) against more secrets by time; it never goes for a crypt once the score is met. Auto Clear's tomb steps wait a tick when your own right click goes out in the same tick, so the Superboom tap no longer draws an anticheat flag.",
      "Blink Charge: a block the server changes farther than 3 blocks ahead of you (a wall or door that opens in your path) is now held with the rest of the charge, so a fast shot no longer shows it early and draws an anticheat flag.",
-     "Testkit: the Breaker Aura default case skips on a legit jar instead of failing.",
      "Under the hood: the dungeon state, party, class picks and room questions now live in one dungeon library that names no feature, another step toward picking your own features; nothing changes in game.",
      "Under the hood: item ids, prices, Bazaar data and item looks now live in one item library that names no feature, another step toward picking your own features; nothing changes in game.",
      "Under the hood: the relay connection, Mod Chat, player names, party and Profile Viewer data now live in one social library that names no feature, another step toward picking your own features; nothing changes in game.",
@@ -1178,7 +1166,7 @@
  },
  {
   "date": "2026-12-05",
-  "summary": "Quick Drop: \"You cannot drop items yet!\" right after joining",
+  "summary": "Dungeons Autopilot: new Predict Doors switch",
   "sections": [
    {
     "title": "More",
@@ -1229,7 +1217,7 @@
  },
  {
   "date": "2026-12-04",
-  "summary": "Auto Clear no longer stands still after warping into a room:",
+  "summary": "Auto Clear no longer stands still after warping into a room",
   "sections": [
    {
     "title": "More",
@@ -1280,7 +1268,7 @@
  },
  {
   "date": "2026-12-03",
-  "summary": "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when on",
+  "summary": "Inventory Sorter: new Sell/Drop Listed Items Before Sorting switch",
   "sections": [
    {
     "title": "More",
@@ -1331,18 +1319,18 @@
  },
  {
   "date": "2026-12-02",
-  "summary": "Dungeon sim: the Section 4 start spot now faces the other wa",
+  "summary": "Dungeon sim: punching a fire no longer puts it out",
   "sections": [
    {
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Dungeon sim: the Section 4 start spot now faces the other way, both when you reset to Section 4 and when you leap to the Mage there. |",
-     "AP3: S2 no longer stalls on the quartz stair when Lights Aura holds its lever click; in S3 Breaker Aura leaves standing the shaft walls the route slides along, so the lava bounce reaches the terminal ledge; Breaker Aura no longer swaps back over the leap item when S3 finishes, and never turns your body off a running AP3 walk to aim a dig, so the S3 walk past the low lever no longer bends sideways. |",
+     "Dungeon sim: the Section 4 start spot now faces the other way, both when you reset to Section 4 and when you leap to the Mage there.",
+     "AP3: S2 no longer stalls on the quartz stair when Lights Aura holds its lever click; in S3 Breaker Aura leaves standing the shaft walls the route slides along, so the lava bounce reaches the terminal ledge; Breaker Aura no longer swaps back over the leap item when S3 finishes, and never turns your body off a running AP3 walk to aim a dig, so the S3 walk past the low lever no longer bends sideways.",
      "Auto Clear and the Interactive Map no longer give up a trip when you are out of mana: the warp waits for mana and goes on, instead of counting as lost and planning again.",
-     "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA. |",
+     "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA.",
      "AP3: a boss lever Secret Aura flicks while an AP3 route runs no longer waits out the click delay, so S3's low lever is clicked in the few ticks it is in reach.",
-     "Dungeon sim: punching a fire no longer puts it out, so the two blocks under it stay unbreakable, as on Hypixel. |",
+     "Dungeon sim: punching a fire no longer puts it out, so the two blocks under it stay unbreakable, as on Hypixel.",
      "Dungeon sim: leaving the sim world now drops its floor height shift, so room identification on a real server no longer reads every room as unknown after using the sim.",
      "AP3 Blink: a charge AP3 started now ends when AP3 stops (a leap, a stop, the end of the route) or a release finishes, unless a later Blink Release node in the route can still spend it, so held answers never stay held behind a Toggle Charge key; Arrow Align Aura and Trigger Bot now also act inside a Blink release, so a release that carries you past the arrows device still solves it.",
      "Auto Routes: mining down with the Dungeon Breaker no longer stops on blocks while the server lags: a block it breaks in one hit leaves your world with the dig, so in a test fall through a mined column under a stall it took 19 ticks instead of 46 with no stops instead of 22 (at 50 ms and 0 ms ping the time is about the same)",
@@ -1361,7 +1349,7 @@
  },
  {
   "date": "2026-12-01",
-  "summary": "Joining a world: the floor-graph warm-up, the Auction House ",
+  "summary": "New Quick Drop in the Auto Sell tab",
   "sections": [
    {
     "title": "More",
@@ -1392,7 +1380,6 @@
      "Dungeon sim S3 check now runs his Lever Jump route through both levers, the gate boom and the leap, with the section ending and the leap going to the next section's Mage.",
      "Maxor's Crystals: new Aggro Sphere (off by default, Phase 1): a see-through sphere around Maxor out to the closest player, so stepping inside it means you take his aggro. While you are the closest it reaches the 2nd closest instead, your margin, in its own color. It follows the menu theme, has its own colors and a through-walls switch, and only measures, it sends nothing.",
      "Puzzle HUD now shows only inside a dungeon run, and a new Hide In Boss switch (on by default) hides it in every boss phase.",
-     "Testkit: cheat-only cases on a legit jar report SKIP instead of PASS, the lever no-turn, blink control and setback, walk-open, plan probe and Inventory Walk play cases now assert that the feature acted, and cases for the features removed for 2.0 report SKIP.",
      "Split Timers: new 300 Score Split (on with Split Timers) prints one chat line, only to you, the moment the run's score first reaches 300, with the time with lag and without lag.",
      "Main menu: the Mods button and the Mod Settings button swapped places (Mods on top).",
      "Dungeon sim practice: the Simon Says restart buttons are now on the right side of the two emerald blocks (both restart it), the fourth device restart button sits on a block side facing you with its text lower, and pressing restart wipes the Simon Says and i4 solver progress.",
@@ -1405,16 +1392,16 @@
      "Inventory Walk: new Arrow Keys Turn setting (off by default) lets the arrow keys turn you while a menu is open, at a speed you set, so you can steer while walking in a menu; Menu Walk no longer sends a doubled sprint stop when you click in a server menu.",
      "Dungeons Autopilot now opens a closed pocket it cannot warp out of (Melon's blood spot): one thin wall block with the Dungeon Breaker when it has charges, else a Superboom, then it plans the warps through the hole",
      "Sharp Shooter (i4): the Solver alone now highlights only the blocks you hit, in a new Hit Color; a new Show Predictions switch (off by default) shows the aim dots in Prediction Color, and hides a spot once either block beside it is hit.",
-     "AP3: a run node you cross on the way into an align no longer walks you back and forth after the align has put you on its point (seen at the end of EE3). |",
-     "AP3: a Use node now makes sure the server has heard the node's look before the item is used, so a Bonzo or Jerry staff shot flies along the node's angle instead of the run's; a use aimed at a block the item does nothing to now also sends the second half of the right click, as a normal click does |",
-     "AP3 routes and Auto Routes no longer have a node limit: a Brute Combined route with every section no longer loses its last section on load. |"
+     "AP3: a run node you cross on the way into an align no longer walks you back and forth after the align has put you on its point (seen at the end of EE3).",
+     "AP3: a Use node now makes sure the server has heard the node's look before the item is used, so a Bonzo or Jerry staff shot flies along the node's angle instead of the run's; a use aimed at a block the item does nothing to now also sends the second half of the right click, as a normal click does",
+     "AP3 routes and Auto Routes no longer have a node limit: a Brute Combined route with every section no longer loses its last section on load."
     ]
    }
   ]
  },
  {
   "date": "2026-11-30",
-  "summary": "Auto Blood Camp: Move Around now walks out of a Boomer's lit",
+  "summary": "Water Board Solver times its levers on server ticks",
   "sections": [
    {
     "title": "More",
@@ -1451,7 +1438,7 @@
  },
  {
   "date": "2026-11-29",
-  "summary": "Ender Nodes: Highlight Boxes now has a Box Style (Outline, F",
+  "summary": "Ender Nodes: Highlight Boxes now has a Box Style with a Fill Opacity slider",
   "sections": [
    {
     "title": "More",
@@ -1488,7 +1475,7 @@
  },
  {
   "date": "2026-11-28",
-  "summary": "Autopilot insta clears pick better rooms: it no longer swaps",
+  "summary": "Autopilot insta clears pick better rooms",
   "sections": [
    {
     "title": "More",
@@ -1533,7 +1520,7 @@
  },
  {
   "date": "2026-11-27",
-  "summary": "Dungeons Autopilot: Allow Insta Clearing now values each roo",
+  "summary": "Dungeons Autopilot and Auto Clear",
   "sections": [
    {
     "title": "More",
@@ -1570,7 +1557,7 @@
  },
  {
   "date": "2026-11-26",
-  "summary": "Dungeons Autopilot: switched on in the green room before the",
+  "summary": "Auto Tune finishes Upgrade Signal Strength much faster",
   "sections": [
    {
     "title": "More",
@@ -1597,19 +1584,6 @@
      "Share To Website now sends every finished F7 and M7 run to the website's leaderboards, not only a personal best, with the run's score, tick time, floor and party; Fastest P3 is now the Terminals split only (F7 and M7), and nothing from the sim or a test server is ever sent.",
      "Auto Routes: a node on the block you are left standing on now fires whatever its number (one placed later in the list than the node that brought you there, with other nodes elsewhere between them, or an earlier one a landing out of order went past) instead of the route sitting idle",
      "Auto Secret and Dungeons Autopilot Insta Clear: a room with a known insta clear entry is now actually taken, warping in from whatever reachable room sits on the entry's warp tile (not only a room one or two doors away), including a room behind a closed door",
-     "Test-only change, nothing user-visible."
-    ]
-   }
-  ]
- },
- {
-  "date": "2026-11-26",
-  "summary": "Dungeons Autopilot has a new Face Door on Arrival switch (of",
-  "sections": [
-   {
-    "title": "More",
-    "blurb": "Changes in this update.",
-    "items": [
      "Dungeons Autopilot has a new Face Door on Arrival switch (off by default) that turns you to look at the wither or blood door when it gets there.",
      "Etherwarp tab: the Multi Warps and Warps Per Tick hovers now say plainly that warp chains (Auto Routes, Interactive Map, Dungeons Autopilot and Auto Clear trips) and Tick Split go several to a tick only while Blink Charge is charging; without a Blink bank a chain goes one warp per tick",
      "Auto Routes no longer freezes on an etherwarp after a chest or item click: the Dungeon Breaker use that clears the click goes once and the warp follows the next tick, instead of swapping to the breaker and back every tick until you moved",
@@ -1632,7 +1606,7 @@
  },
  {
   "date": "2026-11-25",
-  "summary": "Profile Viewer SkyBlockPV styles: the profile list now looks",
+  "summary": "Compactor Preview now previews only the Personal Deletor",
   "sections": [
    {
     "title": "More",
@@ -1675,7 +1649,6 @@
      "Profile Viewer's gold tier and tab colors are recognized as meaningful colors, not menu theme leftovers.",
      "Auto Clear: when the server moves you off a room's kill plan (your own Hyperion click or a correction), the plan is planned again from where you stand instead of being dropped, so its faster casts keep going.",
      "AP3 no longer draws an anticheat flag when your right click lands on a jump tick of a held walk, and Lever Aura no longer throws away a lever click the anticheat would cancel: it waits one tick for a look that reaches the lever instead, so the high Section 2 lever is not missed when you swap items during the EE3 route.",
-     "Testkit: new case 1125-autoharp-campfire plays a full 197-note Melody's Harp song with rests and same-column repeats at a 100 ms round trip and needs every note.",
      "Chest Value: when the list is longer than the panel shows, scroll the mouse wheel over the panel to move through the items (the last line says how many are below and above), and the Reset Position button is gone from its tab.",
      "Etherwarp Overlay: the box now goes through the same blocks the server's etherwarp goes through, including big dripleaf stems (the hanging vines on Galatea's mangrove trees) and candles, which used to stop it although the warp went past them.",
      {
@@ -1718,7 +1691,7 @@
  },
  {
   "date": "2026-11-24",
-  "summary": "Dungeon sim: a new floor no longer shows chunks of the floor",
+  "summary": "Dungeon sim: a new floor no longer shows chunks of the floor before it",
   "sections": [
    {
     "title": "More",
@@ -1799,7 +1772,7 @@
  },
  {
   "date": "2026-11-23",
-  "summary": "GIF Player: still pictures (PNG, JPG, WebP, BMP) in the GIF ",
+  "summary": "GIF Player: still pictures in the GIF folder are now listed and shown like a GIF",
   "sections": [
    {
     "title": "More",
@@ -1853,14 +1826,14 @@
       "removed20": true
      },
      "Auto Trap: editing the built-in New Trap or Old Trap route with the node editor, undo or the Dungeon Breaker block pick now starts your own route from a copy of it and saves your change, like adding or deleting a node already does.",
-     "Auto Clear: it no longer warps into a closed-off pocket it cannot get back out of (it picks another spot or skips that mob), and between Quiz questions it finishes what it started before going back instead of sometimes returning early. |"
+     "Auto Clear: it no longer warps into a closed-off pocket it cannot get back out of (it picks another spot or skips that mob), and between Quiz questions it finishes what it started before going back instead of sometimes returning early."
     ]
    }
   ]
  },
  {
   "date": "2026-11-22",
-  "summary": "Lever Aura flicks again while the server keeps teleporting y",
+  "summary": "Lever Aura flicks again while the server keeps teleporting you",
   "sections": [
    {
     "title": "More",
@@ -1915,7 +1888,7 @@
  },
  {
   "date": "2026-11-21",
-  "summary": "Fast Leap now works in the dungeon sim even with no Sim Team",
+  "summary": "Fast Leap now works in the dungeon sim even with no Sim Teammate placed",
   "sections": [
    {
     "title": "More",
@@ -1947,7 +1920,7 @@
  },
  {
   "date": "2026-11-20",
-  "summary": "Inventory Sorter now waits 0.25 s between sack fetches inste",
+  "summary": "Inventory Sorter now waits 0.25 s between sack fetches instead of 3 s",
   "sections": [
    {
     "title": "More",
@@ -1964,7 +1937,6 @@
      "Share To Website now records your terminal solve times in the F7 and M7 boss and times your Fastest F7, M7, F7 Solo Clear, M7 Solo Clear and P3 in real runs, uploading each new personal best to the website's leaderboards on its own; nothing is sent until you have seen its notice.",
      "Carnival is not part of the mod until after 2.0: its tracker, Fruit Digging, Zombie Shootout and Catch a Fish helpers, their cheat autos and the Carnival Games row of Auto Dialogue are removed for now; saved Carnival settings are kept.",
      "Slot Text now also shows the level number on level I perks in the Essence Shops.",
-     "Test-only fix: two menu test cases that never ran in the ship lanes are now listed so they run.",
      "Time Lost To Melody: new Send To Party Chat switch posts the run's total and each section's share to party chat after Goldor's last section; a Melody you finished earlier is no longer blamed on a later terminal. Core Entry Times: new Only Slowest switch shows just the slowest player.",
      "Auto Terminals: Burst Size and Max Clicks Per Burst now top out at 5 and Burst Mode sends at most 5 terminal clicks in 550 ms, the most Hypixel takes in 10 ticks; the bug report now states the exact build (commit, variant, release or dev, testing, jar).",
      "No Rotate was removed because Hypixel no longer turns you on a leap.",
@@ -1973,7 +1945,6 @@
      "Auto Tic Tac Toe: the Walk Out When Done setting is removed; after the solve nothing moves you, so you can etherwarp out yourself.",
      "Auto Clear with a Hyperion: one Wither Impact now aims across to reach more mobs, a cast chains on to the next mob instead of an etherwarp trip when that is quicker, the Hyperion is already in hand and aimed when a trip lands, and a clear no longer skips a starred mob because the clear before went to the same spot",
      "Sim co-op now goes through the private relay by default: no player sees anyone's IP address, and a new Share My IP setting (off by default) lets a friend connect directly when the relay is full or down.",
-     "Test fix only: the join fingerprint smoke case no longer fails on a starved test server (opensign resent, more join tries).",
      "Breaker Aura Auto Swap no longer gets stuck after you change your own hotbar slot, and its obsidian dig now waits for the look the server heard before stopping or restarting.",
      "Sound Disabler: new Custom Sounds screen lists every sound in the game with a search, a 0 to 200 percent volume slider, Mute and Preview per sound, plus a Volume Sliders option that puts the same slider under each preset sound. Above 100 percent a sound plays as two copies (about twice as loud at most).",
      "Magic Find reads Hypixel's current drop line so Luck counts kills at your real Magic Find, Run History and Share To Website time a run from the same start as Split Timers, Auto Requeue stops sending /instancerequeue once the server says only the instance creator can, and the Maxor crystal respawn timer is 6 ticks longer while the Storm Purple audit row is gone."
@@ -1983,7 +1954,7 @@
  },
  {
   "date": "2026-11-19",
-  "summary": "Low Health Alert: new Alert For Yourself switch (on by defau",
+  "summary": "The Dungeon ESP card is now Dungeon Mob Highlight",
   "sections": [
    {
     "title": "More",
@@ -2042,7 +2013,7 @@
  },
  {
   "date": "2026-11-18",
-  "summary": "Pickaxe ability HUD: \"Active\" is now green and the time left",
+  "summary": "Dungeon map: a room's name is now centered on the room's shape",
   "sections": [
    {
     "title": "More",
@@ -2082,7 +2053,7 @@
  },
  {
   "date": "2026-11-17",
-  "summary": "Inventory Sorter: Fetch Missing From Sacks now waits 3 secon",
+  "summary": "Dungeon sim: etherwarping in the boss room no longer disconnects you",
   "sections": [
    {
     "title": "More",
@@ -2091,7 +2062,6 @@
      "Inventory Sorter: Fetch Missing From Sacks now waits 3 seconds between /gfs commands and sends a refused one again instead of calling the item empty; items spread over several storage stacks are combined first, the extra goes back to storage, and only the exact rest comes from sacks.",
      "Main menu: with the custom title screen off, the vanilla title screen now has Dungeon Sim, Mod Settings, What's New, Mods and Swap Accounts as plain vanilla buttons",
      "Dungeon sim: etherwarping in the boss room no longer disconnects you.",
-     "none (test fix: the luck cases turn on the default-off RNG Meter and Experiments tracker; mod unchanged, lesson only)",
      "Deployable range spheres and circles (Mining) now stay put: each deployable keeps the spot it was first seen at instead of following its bobbing label, so the sphere no longer shifts and flickers.",
      "New Chat Channel Indicator (off by default, Chat category): a line just above the chat input, \"Chat: Party (5 members)\", names the Hypixel chat channel your next message goes to (All, Party, Guild, Officer, Skyblock Co-op or a private conversation), with Show Member Count and Use Hypixel Colors settings.",
      {
@@ -2124,7 +2094,7 @@
  },
  {
   "date": "2026-11-16",
-  "summary": "Auto Terminals: Burst Finish (cheat, off by default) sends a",
+  "summary": "Multi Warp Mode: Burst or Tick Split",
   "sections": [
    {
     "title": "More",
@@ -2175,7 +2145,7 @@
  },
  {
   "date": "2026-11-15",
-  "summary": "Sim: the Dungeon Breaker can no longer break smooth granite,",
+  "summary": "Auto Routes: a bat the route gave up on is left alone instead of being revisited",
   "sections": [
    {
     "title": "More",
@@ -2226,7 +2196,7 @@
  },
  {
   "date": "2026-11-14",
-  "summary": "Sim F7: after Goldor dies Necron pulls everyone down into hi",
+  "summary": "Boss sim: the Hyperion no longer teleports you in the boss fight",
   "sections": [
    {
     "title": "More",
@@ -2242,7 +2212,6 @@
       "text": "Treasure Chest Highlight: a chest that appears beside a block you just dug is now always boxed, even when the chat line is missing, you have moved away, or another player's chest appeared near you first",
       "removed20": true
      },
-     "Internal test fixes for Blink and Auto Path Pilot test cases (no change for players)",
      "Fewer anticheat flags while you move: Auto Close Chest waits until you stand still before it closes the chest (chat and commands are never delayed)",
      "Profiles: AP3 routes, Auto Routes, waypoints, Breaker Aura and Inventory Sorter layouts and imported fonts and sounds are now shared by every profile on the instance, so loading another profile never loses a route; each profile still keeps which route file it uses",
      "Inventory Sorter (cheat): items a layout needs that storage did not supply are taken from your sacks with /gfs, only the shortfall (Fetch Missing From Sacks, on by default)",
@@ -2260,7 +2229,7 @@
  },
  {
   "date": "2026-11-13",
-  "summary": "Proxy Client: servers on localhost, your LAN or a private ad",
+  "summary": "Friends List: online friends are listed first, even while a sync is running",
   "sections": [
    {
     "title": "More",
@@ -2273,7 +2242,6 @@
      "Sim F7: terminal stands no longer burn, the Arrows device lights only behind solved arrows, clicking a terminal never takes your held item, and Necron's health drops only when you hit him",
      "Breaker Aura: Edit Mode now turns itself off when you change worlds (leaving the dungeon) and after a restart, so picked blocks no longer stay drawn with the aura off.",
      "Party Commands: !killer560 / !k560 / !killer now reply with the Discord invite code instead of a link Hypixel censored to ****, and clicking the already-selected Chat Tab no longer sends a second /chat that drew \"You're already in this channel!\"",
-     "none (test fixes; profiles no longer carry sim mob looks / Carnival history records)",
      "Online Count: /online now counts you in a singleplayer world (the sim) or on another server too",
      "Dungeon Breaker: removed the Zero Ping option (it never acted); Don't break secrets stays",
      {
@@ -2485,7 +2453,7 @@
  },
  {
   "date": "2026-11-05",
-  "summary": "The sim counts as a dungeon for every gated feature.",
+  "summary": "The sim counts as a dungeon for every gated feature",
   "sections": [
    {
     "title": "Dungeons",
@@ -2571,7 +2539,7 @@
  },
  {
   "date": "2026-11-03",
-  "summary": "Auto Terminals: First Click Delay setting.",
+  "summary": "Auto Terminals: First Click Delay setting",
   "sections": [
    {
     "title": "Mining",

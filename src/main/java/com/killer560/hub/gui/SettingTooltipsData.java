@@ -1815,7 +1815,7 @@ final class SettingTooltipsData {
         // (killer560: "Remove all that extra text next to f0 f1 f2 command shortcuts").
         d.put("hide effect icons (hud)", "Also hides the effect icons vanilla draws in the top right of the screen while you play. Off by default.");
         d.put("video browser/site", "Which site opens in the companion window.");
-        d.put("video browser/set url", "The web address to open when Site is set to Custom URL.");
+        d.put("video browser/url", "The web address to open when Site is set to Custom URL.");
         d.put("video browser/placement", "Where the window sits: anchored to a screen edge, at a custom spot, or bouncing like a DVD logo.");
         d.put("video browser/edit window", "Gives the window a title bar so you can drag it to move and resize it, then turn off to save.");
         d.put("video browser/zoom", "Sets the page's zoom level when the window launches.");

@@ -70,6 +70,7 @@ public class RelicHelpersTab extends BaseTab {
         }
         y[0] = hudTextRows(w, "king_relic_timer", "King Relic Timer ", true, contentX, contentWidth);
 
+        dependents(w, requestRebuild, "Relic Spawn Timer", "Relic Spawn Ticks");
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return w;
         }
@@ -109,7 +110,6 @@ public class RelicHelpersTab extends BaseTab {
             }).bounds(contentX, y[0], halfW, ROW).build());
             y[0] += ROW + GAP;
         }
-        dependents(w, requestRebuild, "Relic Spawn Timer", "Relic Spawn Ticks");
         dependents(w, requestRebuild, "Relic Triggerbot", "Pick Up Relics", "Place Relics", "Swap To Relic", "Cooldown");
         dependents(w, requestRebuild, "Relic Look", "Look At Relic", "Look At Cauldron", "Look Range");
         return w;

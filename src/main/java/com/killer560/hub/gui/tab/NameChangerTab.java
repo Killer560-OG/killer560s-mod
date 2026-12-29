@@ -86,7 +86,7 @@ public class NameChangerTab extends BaseTab {
                         cfg.save();
                         requestRebuild.run();
                     }).bounds(contentX, y, rankW, 18).build());
-            if (cfg.getOwnRank() != NameRank.Preset.DEFAULT && cfg.getOwnRank() != NameRank.Preset.NONE) {
+            if (cfg.getOwnRank() != NameRank.Preset.DEFAULT && cfg.getOwnRank() != NameRank.Preset.NONE || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.cycling(rankColorText("Rank Color", cfg.getOwnRankColor()), (btn, dir) -> {
                             cfg.setOwnRankColor(stepColor(cfg.getOwnRankColor(), dir));
                             cfg.save();
@@ -95,7 +95,7 @@ public class NameChangerTab extends BaseTab {
                         }).bounds(contentX + rankW + gap, y, contentWidth - rankW - gap, 18).build());
             }
             y += 24;
-            if (cfg.getOwnRank() == NameRank.Preset.CUSTOM) {
+            if (cfg.getOwnRank() == NameRank.Preset.CUSTOM || isSearchScan()) {
                 CommitEditBox rankField = new CommitEditBox(font, contentX, y, contentWidth, 18,
                         Component.literal("Rank text"));
                 rankField.setMaxLength(NameRank.MAX_TEXT);

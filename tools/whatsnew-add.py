@@ -2,7 +2,8 @@
 
 python tools/whatsnew-add.py "line one" "line two" [--date YYYY-MM-DD] [--summary TEXT] [--section Title]
 Lines go in one section (default "More") of that date's update; a new date is added at the top. Run by the merge train.
-Lines about a Remove-for-2.0 feature are marked removed20 (tools/whatsnew_removed20.py) and stay hidden until 2.0.
+tools/whatsnew_removed20.py then goes over the whole file: lines about a Remove-for-2.0 feature are marked removed20 and stay
+hidden until 2.0, a day without a summary of its own is headed by a phrase of its lines, lines about our tests are left out.
 """
 import argparse, datetime, json, pathlib, sys
 
@@ -19,17 +20,8 @@ ap.add_argument("--section", default="More")
 a = ap.parse_args()
 
 data = json.loads(F.read_text(encoding="utf-8"))
-up = next((u for u in data if u["date"] == a.date), None)
-if up is None:
-    up = {"date": a.date, "summary": a.summary or a.lines[0][:60], "sections": []}
-    data.insert(0, up)
-sec = next((s for s in up["sections"] if s["title"] == a.section), None)
-if sec is None:
-    sec = {"title": a.section, "blurb": "Changes in this update.", "items": []}
-    up["sections"].append(sec)
-for l in a.lines:
-    if l not in map(whatsnew_removed20.text, sec["items"]):
-        sec["items"].append(l)
+data.append({"date": a.date, "summary": a.summary,
+             "sections": [{"title": a.section, "blurb": "Changes in this update.", "items": a.lines}]})
 whatsnew_removed20.tag(data)
 F.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-print(f"{a.date}: {len(sec['items'])} line(s) in {a.section}")
+print(f"{a.date}: {len(a.lines)} line(s) for {a.section}")

@@ -93,7 +93,7 @@ public class FullBlockTab extends BaseTab {
                                  java.util.function.IntSupplier l, java.util.function.IntConsumer setL) {
         widgets.add(onOffButton(name, () -> enabled.getAsBoolean(), v -> setEnabled.accept(v), () -> SecretsConfig.getInstance().save(), requestRebuild, x, y, 220, 20));
         y += 24;
-        if (!enabled.getAsBoolean()) {
+        if (!enabled.getAsBoolean() && !isSearchScan()) {
             return y + 2;
         }
         widgets.add(SettingsButtonWidget.cycling(shapeText(name, shape.get()), (btn, dir) -> {
@@ -102,7 +102,7 @@ public class FullBlockTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(x + 10, y, 210, 20).build());
         y += 24;
-        if (shape.get() == SecretsConfig.Shape.CUSTOM) {
+        if (shape.get() == SecretsConfig.Shape.CUSTOM || isSearchScan()) {
             y = sizeSlider(widgets, x + 10, y, "Width", w, setW);
             y = sizeSlider(widgets, x + 10, y, "Height", h, setH);
             y = sizeSlider(widgets, x + 10, y, "Length", l, setL);

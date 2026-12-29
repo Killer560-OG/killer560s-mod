@@ -95,15 +95,14 @@ public class BloodRushHelperTab extends BaseTab {
                 contentX, y, colW, 18));
         y += 26;
 
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            return w;
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
+            y += 16;
+            w.add(onOffButton("Through Walls", cfg::isThroughWallsRaw, cfg::setThroughWalls, cfg::save, null,
+                    contentX, y, colW, 18));
+            w.add(onOffButton("Whole Rush Path", cfg::isWholePathRaw, cfg::setWholePath, cfg::save, null,
+                    colB, y, colW, 18));
         }
-        w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
-        y += 16;
-        w.add(onOffButton("Through Walls", cfg::isThroughWallsRaw, cfg::setThroughWalls, cfg::save, null,
-                contentX, y, colW, 18));
-        w.add(onOffButton("Whole Rush Path", cfg::isWholePathRaw, cfg::setWholePath, cfg::save, null,
-                colB, y, colW, 18));
         dependents(w, requestRebuild, "Show Others' Spots", cfg.isShowOthers(), "Others' Spots Color");
         return w;
     }

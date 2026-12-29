@@ -70,7 +70,7 @@ public class SlotTextTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        if (cfg.getMode() != SlotTextConfig.Mode.ALWAYS) {
+        if (cfg.getMode() != SlotTextConfig.Mode.ALWAYS || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(keyText(cfg), btn -> {
                         capturing = true;
                         btn.setMessage(Component.literal("Press any key..."));

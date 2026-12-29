@@ -75,7 +75,7 @@ public class EnchantColorsTab extends BaseTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(contentX, y, cfg.isOnlyKnownEnchants() ? contentWidth : half, 18).build());
-        if (!cfg.isOnlyKnownEnchants()) {
+        if (!cfg.isOnlyKnownEnchants() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Unknown Enchants", cfg.getUnknownColor()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Unknown Enchant Color",
@@ -116,7 +116,7 @@ public class EnchantColorsTab extends BaseTab {
                         cfg.save();
                     }));
                 }).bounds(contentX, y, half, 18).build());
-        if (!cfg.isPerfectChroma()) {
+        if (!cfg.isPerfectChroma() || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Perfect", cfg.getPerfectColor()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Perfect Enchant Color",

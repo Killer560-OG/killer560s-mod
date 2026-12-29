@@ -47,7 +47,7 @@ public class DiscordRpcTab extends BaseTab {
         widgets.add(onOffButton("Show Elapsed Time", cfg::isShowElapsed, cfg::setShowElapsed, () -> { cfg.save(); DiscordRpcFeature.onSettingsChanged(); }, null, contentX + halfW + gap, y, halfW, 18));
         y += 22;
 
-        if (!cfg.isHideDetails()) {
+        if (!cfg.isHideDetails() || isSearchScan()) {
             widgets.add(onOffButton("Show Island / Area", cfg::isShowArea, cfg::setShowArea, () -> { cfg.save(); DiscordRpcFeature.onSettingsChanged(); }, null, contentX, y, halfW, 18));
             widgets.add(onOffButton("Show Dungeon Info", cfg::isShowDungeonInfo, cfg::setShowDungeonInfo, () -> { cfg.save(); DiscordRpcFeature.onSettingsChanged(); }, null, contentX + halfW + gap, y, halfW, 18));
             y += 22;

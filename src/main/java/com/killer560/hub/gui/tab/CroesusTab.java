@@ -48,7 +48,7 @@ public class CroesusTab extends BaseTab {
                     cfg::save, requestRebuild, contentX + half + GAP, y, half, 18));
             y += 20;
             widgets.add(onOffButton("Highlight Runs", cfg::isHighlightRuns, cfg::setHighlightRuns, cfg::save,
-                    null, contentX, y, half, 18));
+                    requestRebuild, contentX, y, half, 18));
             widgets.add(onOffButton("Highlight Key Chest", cfg::isHighlightKeyChest, cfg::setHighlightKeyChest,
                     cfg::save, requestRebuild, contentX + half + GAP, y, half, 18));
             y += 20;

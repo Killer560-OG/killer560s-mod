@@ -56,7 +56,6 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // Style and fill: always shown, whatever the style, so rows never move under the cursor when the style is cycled.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> styleText(cfg), cfg::getStyle, cfg::setStyle, cfg::save).bounds(col2aX, y, col2W, 18).build());
         int fMin = WitherDoorsConfig.MIN_FILL_OPACITY;
         int fMax = WitherDoorsConfig.MAX_FILL_OPACITY;
@@ -109,8 +108,7 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // The Fairy door, both builds: without Show All Doors only once the held map and his own eyes say it is the Fairy
-        // door. Both rows always built, so cycling the toggle never moves a row under the cursor.
+        // The Fairy door, both builds: without Show All Doors only once the held map and your own eyes say it is one.
         widgets.add(onOffButton("Fairy Door", cfg::isFairyDoorRaw, cfg::setFairyDoor, cfg::save,
                 null, col2aX, y, col2W, 18));
         widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Fairy Door Color", cfg.getFairyDoorColor()), btn -> {
@@ -136,15 +134,13 @@ public class WitherDoorsTab extends BaseTab {
                 v -> cfg.setLineWidth((float) v), cfg::save));
         y += 26;
 
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            return widgets;
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
+            y += 16;
+
+            widgets.add(onOffButton("Show All Doors", cfg::isShowAllDoorsRaw, cfg::setShowAllDoors, cfg::save,
+                    null, contentX, y, contentWidth, 18));
         }
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
-        y += 16;
-
-        widgets.add(onOffButton("Show All Doors", cfg::isShowAllDoorsRaw, cfg::setShowAllDoors, cfg::save,
-                null, contentX, y, contentWidth, 18));
 
         dependents(widgets, requestRebuild, "Fairy Door", cfg.isFairyDoorRaw(), "Fairy Door Color");
         dependents(widgets, requestRebuild, "Style", cfg.getStyle() != com.killer560.hub.witherdoors.WitherDoorsConfig.Style.OUTLINE, "Fill Opacity", "Fill Color", "Custom Fill Color");

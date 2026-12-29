@@ -1,5 +1,6 @@
 package com.killer560.hub.profileviewer.data;
 
+import com.killer560.hub.itemrarity.ItemRarity;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -329,16 +330,8 @@ public final class LevelTables {
     }
 
     public static int rarityColor(String tier) {
-        return switch (tier == null ? "" : tier.toUpperCase(Locale.ROOT)) {
-            case "UNCOMMON" -> 0x55FF55;
-            case "RARE" -> 0x5555FF;
-            case "EPIC" -> 0xAA00AA;
-            case "LEGENDARY" -> 0xFFAA00;
-            case "MYTHIC" -> 0xFF55FF;
-            case "DIVINE" -> 0x55FFFF;
-            case "SPECIAL", "VERY_SPECIAL" -> 0xFF5555;
-            default -> 0xFFFFFF;
-        };
+        ItemRarity rarity = ItemRarity.byName(tier);
+        return rarity == null ? 0xFFFFFF : rarity.rgb;
     }
 
     /** skyblock-pv {@code PetsData}: curve = xp_curve.drop(offset(rarity)).take(levelCap - 1), cumulative

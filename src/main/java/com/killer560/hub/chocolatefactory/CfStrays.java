@@ -2,6 +2,7 @@ package com.killer560.hub.chocolatefactory;
 
 import com.killer560.hub.chocolatefactory.ChocolateFactoryConfig.Opt;
 import com.killer560.hub.compat.McInput;
+import com.killer560.hub.itemrarity.ItemRarity;
 import com.killer560.hub.util.Alerts;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -61,20 +63,14 @@ public final class CfStrays {
         }
     }
 
-    /** The rarity the name's color stands for. */
+    /** The rarity the name's color stands for, spelled as the saved counts have it; Common for any other color. */
     private static String rarity(ItemStack stack) {
         Optional<TextColor> color = stack.getHoverName().visit((style, text) ->
                 text.isBlank() || style.getColor() == null ? Optional.empty() : Optional.of(style.getColor()),
                 net.minecraft.network.chat.Style.EMPTY);
-        return switch (color.map(TextColor::getValue).orElse(0xFFFFFF)) {
-            case 0x55FF55 -> "Uncommon";
-            case 0x5555FF -> "Rare";
-            case 0xAA00AA -> "Epic";
-            case 0xFFAA00 -> "Legendary";
-            case 0xFF55FF -> "Mythic";
-            case 0x55FFFF -> "Divine";
-            default -> "Common";
-        };
+        String name = color.map(c -> ItemRarity.byColor(c.getValue())).filter(r -> r.compareTo(ItemRarity.DIVINE) <= 0)
+                .orElse(ItemRarity.COMMON).name();
+        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
     static boolean shouldFlash() {

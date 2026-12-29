@@ -96,7 +96,7 @@ public class DoorKeysTab extends BaseTab {
             }
         });
         y += 22;
-        if (!sphere) {   // the sphere has no line, and keeps its center on the key's stand
+        if (!sphere || isSearchScan()) {   // the sphere has no line, and keeps its center on the key's stand
             float tSpan = DoorKeysConfig.MAX_CIRCLE_THICKNESS - DoorKeysConfig.MIN_CIRCLE_THICKNESS;
             widgets.add(new ThemedSliderButton(col2aX, y, col2W, 18, circleThicknessText(cfg),
                     (cfg.getCircleThickness() - DoorKeysConfig.MIN_CIRCLE_THICKNESS) / tSpan) {
@@ -143,19 +143,17 @@ public class DoorKeysTab extends BaseTab {
         y += 22;
         y += 4;
 
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            return widgets;
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
+            y += 16;
+
+            widgets.add(onOffButton("ESP Through Walls", cfg::isThroughWallsRaw, cfg::setThroughWalls, cfg::save,
+                    null, contentX, y, contentWidth, 18));
         }
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - ESP", true));
-        y += 16;
-
-        widgets.add(onOffButton("ESP Through Walls", cfg::isThroughWallsRaw, cfg::setThroughWalls, cfg::save,
-                null, contentX, y, contentWidth, 18));
-
         dependents(widgets, requestRebuild, "Show Tracer", "Tracer Thickness");
-        dependents(widgets, requestRebuild, "Blood Key", "Blood Circle Color");
-        dependents(widgets, requestRebuild, "Wither Key", "Wither Circle Color");
+        dependents(widgets, requestRebuild, "Blood Key", "Blood " + shape + " Color");
+        dependents(widgets, requestRebuild, "Wither Key", "Wither " + shape + " Color");
         return widgets;
     }
 

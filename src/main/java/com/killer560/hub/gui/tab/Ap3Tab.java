@@ -184,13 +184,15 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
             return;
         }
         toggle(w, x, y, "Uniform Node Color", cfg::isUniformColor, cfg::setUniformColor, rebuild);
-        if (cfg.isUniformColor()) {
+        if (cfg.isUniformColor() || scanningForSearch) {
             colorButton(w, x, y[0], half, "Chain Color", cfg.getUniformColorArgb(),
                     Ap3Config.DEFAULT_UNIFORM_COLOR, cfg::setUniformColorArgb, null);
             colorButton(w, x + half + GAP, y[0], half, "Current Node Color", cfg.getActiveColorArgb(), 0xFFFFFFFF,
                     cfg::setActiveColorArgb, null);
             y[0] += 24;
-            return;
+            if (!scanningForSearch) {
+                return;
+            }
         }
         colorButton(w, x, y[0], half, "Current Node Color", cfg.getActiveColorArgb(), 0xFFFFFFFF, cfg::setActiveColorArgb, null);
         y[0] += 24;
@@ -218,7 +220,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         w.add(onOffButton("Show Node Labels", cfg::isShowLabels, cfg::setShowLabels, cfg::save,
                 rebuild, x, y[0], width, 20));
         y[0] += 24;
-        if (!cfg.isShowLabels()) {
+        if (!cfg.isShowLabels() && !scanningForSearch) {
             return;
         }
         int right = Math.max(1, width - half - GAP);
@@ -233,7 +235,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
                     rebuild.run();
                 }).bounds(x + half + GAP, y[0], right, ROW).build());
         y[0] += ROW + GAP;
-        if (!cfg.isLabelUseNodeColor()) {
+        if (!cfg.isLabelUseNodeColor() || scanningForSearch) {
             colorButton(w, x, y[0], width, "Fixed Label Color", cfg.getLabelColorArgb(),
                     Ap3Config.DEFAULT_LABEL_COLOR, cfg::setLabelColorArgb, null);
             y[0] += 24;

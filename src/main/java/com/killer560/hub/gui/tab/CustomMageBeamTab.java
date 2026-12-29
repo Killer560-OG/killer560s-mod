@@ -95,7 +95,7 @@ public class CustomMageBeamTab extends BaseTab {
                     }
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 20;
-        if (cfg.getMageBeamColorMode() == DungeonExtrasConfig.BEAM_COLOR_FADE) {
+        if (cfg.getMageBeamColorMode() == DungeonExtrasConfig.BEAM_COLOR_FADE || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Fade Color", cfg.getMageBeamColor2()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Fade Color",

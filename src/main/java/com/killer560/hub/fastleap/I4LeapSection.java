@@ -2,8 +2,10 @@ package com.killer560.hub.fastleap;
 
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.fastleap.I4LeapConfig.BackupType;
+import com.killer560.hub.fastleap.I4LeapConfig.TargetType;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.tab.BaseTab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StringWidget;
@@ -35,7 +37,8 @@ public final class I4LeapSection {
             requestRebuild.run();
         }).bounds(x, y, width, ROW).build());
         y += ROW + GAP;
-        if (!cfg.isEnabled()) {
+        boolean scan = BaseTab.isSearchScan(); // the menu search finds the rows of every target
+        if (!cfg.isEnabled() && !scan) {
             return y + 8;
         }
 
@@ -54,33 +57,36 @@ public final class I4LeapSection {
             cfg.save();
             requestRebuild.run();
         }).bounds(x, y, half, ROW).build());
-        switch (cfg.getTargetType()) {
-            case CLASS -> widgets.add(FastLeapSection.classButton(rightX, y, rightW, "Class", cfg.getTargetClass(), c -> {
+        if (cfg.getTargetType() == TargetType.CLASS || scan) {
+            widgets.add(FastLeapSection.classButton(rightX, y, rightW, "Class", cfg.getTargetClass(), c -> {
                 cfg.setTargetClass(c);
                 cfg.save();
             }));
-            case PLAYER -> widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getTargetName(), "Player", 16, v -> {
+        }
+        if (cfg.getTargetType() == TargetType.PLAYER || scan) {
+            widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getTargetName(), "Player", 16, v -> {
                 cfg.setTargetName(v);
                 cfg.save();
             }));
-            default -> {
-                y += ROW + GAP;
-                widgets.add(SettingsButtonWidget.cycling(Component.literal("Backup: §6" + cfg.getBackupType().label), (btn, dir) -> {
-                    cfg.setBackupType(SettingsButtonWidget.step(cfg.getBackupType(), dir));
+        }
+        if (cfg.getTargetType() == TargetType.MELODY || scan) {
+            y += ROW + GAP;
+            widgets.add(SettingsButtonWidget.cycling(Component.literal("Backup: §6" + cfg.getBackupType().label), (btn, dir) -> {
+                cfg.setBackupType(SettingsButtonWidget.step(cfg.getBackupType(), dir));
+                cfg.save();
+                requestRebuild.run();
+            }).bounds(x, y, half, ROW).build());
+            if (cfg.getBackupType() == BackupType.CLASS || scan) {
+                widgets.add(FastLeapSection.classButton(rightX, y, rightW, "Backup Class", cfg.getBackupClass(), c -> {
+                    cfg.setBackupClass(c);
                     cfg.save();
-                    requestRebuild.run();
-                }).bounds(x, y, half, ROW).build());
-                if (cfg.getBackupType() == BackupType.CLASS) {
-                    widgets.add(FastLeapSection.classButton(rightX, y, rightW, "Backup Class", cfg.getBackupClass(), c -> {
-                        cfg.setBackupClass(c);
-                        cfg.save();
-                    }));
-                } else {
-                    widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getBackupName(), "Backup player", 16, v -> {
-                        cfg.setBackupName(v);
-                        cfg.save();
-                    }));
-                }
+                }));
+            }
+            if (cfg.getBackupType() != BackupType.CLASS || scan) {
+                widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getBackupName(), "Backup player", 16, v -> {
+                    cfg.setBackupName(v);
+                    cfg.save();
+                }));
             }
         }
         y += ROW + GAP;

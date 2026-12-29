@@ -98,7 +98,8 @@ public final class WhatsNewScreen extends WindowScreen {
 
     private void read(WhatsNewData.Update u) {
         longDate = format(u.date(), LONG);
-        summary = MenuStyle.ellipsize(u.summary(), inner - this.font.width(longDate) - 16);
+        int room = inner - this.font.width(longDate) - 16;
+        summary = MenuStyle.ellipsize(u.heading(t -> this.font.width(t) <= room), room);
         int textW = inner - PAGE_PAD;
         for (WhatsNewData.Section s : u.sections()) {
             lines.add(new Line(Line.SECTION, s.title()));

@@ -36,7 +36,7 @@ public class BloodCampTab extends BaseTab {
         y += 26;
 
         widgets.add(onOffButton("Show Overlay", cfg::getShowOverlayRaw, cfg::setShowOverlay, cfg::save,
-                null, col2aX, y, col2W, 18));
+                requestRebuild, col2aX, y, col2W, 18));
 
         widgets.add(onOffButton("Kill Popup", cfg::getKillPopupRaw, cfg::setKillPopup, cfg::save,
                 requestRebuild, col2bX, y, col2W, 18));

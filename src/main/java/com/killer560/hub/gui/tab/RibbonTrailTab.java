@@ -132,7 +132,7 @@ public class RibbonTrailTab extends BaseTab {
                 }).bounds(x, y[0], width, 18).build());
         y[0] += 22;
 
-        if (cfg.getColorMode() == RibbonTrailConfig.ColorMode.GRADIENT) {
+        if (cfg.getColorMode() == RibbonTrailConfig.ColorMode.GRADIENT || isSearchScan()) {
             w.add(SettingsButtonWidget.cycling(colorCountLabel(cfg), (btn, dir) -> {
                         cfg.setColorCount(cfg.getColorCount() == 2 ? 3 : 2);
                         cfg.save();
@@ -142,7 +142,7 @@ public class RibbonTrailTab extends BaseTab {
             w.add(colorButton(x, y[0], width, "Head Color", cfg.getHeadColor(), RibbonTrailConfig.DEFAULT_HEAD_COLOR,
                     cfg::setHeadColor));
             y[0] += 22;
-            if (cfg.getColorCount() >= 3) {
+            if (cfg.getColorCount() >= 3 || isSearchScan()) {
                 w.add(colorButton(x, y[0], width, "Middle Color", cfg.getMidColor(), RibbonTrailConfig.DEFAULT_MID_COLOR,
                         cfg::setMidColor));
                 y[0] += 22;

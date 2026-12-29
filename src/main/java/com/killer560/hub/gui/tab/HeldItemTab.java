@@ -58,7 +58,7 @@ public class HeldItemTab extends BaseTab {
         y += 14;
 
         widgets.add(onOffButton("No Swing Animation", cfg::isNoSwing, cfg::setNoSwing, cfg::save,
-                null, contentX, y, contentWidth, 18));
+                requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
         widgets.add(onOffButton("No Equip Animation", cfg::isNoEquip, cfg::setNoEquip, cfg::save,
@@ -69,7 +69,7 @@ public class HeldItemTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
-        if (!cfg.isNoSwing()) {
+        if (!cfg.isNoSwing() || isSearchScan()) {
             widgets.add(slider(contentX, y, contentWidth, "Swing Speed", "x",
                     HeldItemConfig.MIN_SWING_SPEED, HeldItemConfig.MAX_SWING_SPEED, 0.05f, 2,
                     cfg::getSwingSpeed, cfg::setSwingSpeed, cfg));

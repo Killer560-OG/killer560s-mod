@@ -42,7 +42,7 @@ public class ChatHistoryTab extends BaseTab {
                     }
                 }).bounds(contentX, y, contentWidth, ROW).build());
         y += GAP;
-        if (cfg.getLength() == ChatHistoryConfig.Length.LIMITED) {
+        if (cfg.getLength() == ChatHistoryConfig.Length.LIMITED || isSearchScan()) {
             widgets.add(steppedSlider(contentX, y, contentWidth, ROW, limitText(cfg),
                     ChatHistoryConfig.LIMIT_MIN, ChatHistoryConfig.LIMIT_MAX, cfg.getCustomLimit(),
                     ChatHistoryConfig.LIMIT_STEP, v -> cfg.setCustomLimit((int) Math.round(v)),

@@ -90,12 +90,12 @@ public class CrosshairTab extends BaseTab {
 
         Style style = cfg.getStyle();
         header(w, sx, y, sw, "Shape");
-        if (style != Style.DOT) {
+        if (style != Style.DOT || isSearchScan()) {
             toggle(w, sx, y[0], sw, "Center Dot", cfg::isDot, cfg::setDot, cfg, requestRebuild);
             y[0] += STEP;
         }
-        if (style.hasArms()) {
-            if (style != Style.T_SHAPE) {
+        if (style.hasArms() || isSearchScan()) {
+            if (style != Style.T_SHAPE || isSearchScan()) {
                 toggle(w, sx, y[0], half, "Top Arm", cfg::isArmTop, cfg::setArmTop, cfg, null);
             }
             toggle(w, sx + half + COL_GAP, y[0], half, "Bottom Arm", cfg::isArmBottom, cfg::setArmBottom, cfg, null);
@@ -110,11 +110,11 @@ public class CrosshairTab extends BaseTab {
             slider(w, sx, y, sw, "Gap", "", CustomCrosshairConfig.MIN_GAP, CustomCrosshairConfig.MAX_GAP, 0.5f,
                     cfg::getGap, cfg::setGap, cfg);
         }
-        if (style == Style.DOT || cfg.isDot()) {
+        if (style == Style.DOT || cfg.isDot() || isSearchScan()) {
             slider(w, sx, y, sw, "Dot Size", "", CustomCrosshairConfig.MIN_DOT, CustomCrosshairConfig.MAX_DOT, 0.5f,
                     cfg::getDotSize, cfg::setDotSize, cfg);
         }
-        if (style.hasCircle()) {
+        if (style.hasCircle() || isSearchScan()) {
             slider(w, sx, y, sw, "Circle Radius", "", CustomCrosshairConfig.MIN_RADIUS,
                     CustomCrosshairConfig.MAX_RADIUS, 0.5f, cfg::getCircleRadius, cfg::setCircleRadius, cfg);
             slider(w, sx, y, sw, "Circle Thickness", "", CustomCrosshairConfig.MIN_RING,
@@ -133,11 +133,11 @@ public class CrosshairTab extends BaseTab {
             slider(w, sx, y, sw, "Chroma Speed", "x", CustomCrosshairConfig.MIN_CHROMA, CustomCrosshairConfig.MAX_CHROMA,
                     0.1f, cfg::getChromaSpeed, cfg::setChromaSpeed, cfg);
         }
-        if (style == Style.DOT || cfg.isDot()) {
+        if (style == Style.DOT || cfg.isDot() || isSearchScan()) {
             toggle(w, sx, y[0], sw, "Separate Dot Color", cfg::isSeparateDotColor, cfg::setSeparateDotColor, cfg,
                     requestRebuild);
             y[0] += STEP;
-            if (cfg.isSeparateDotColor()) {
+            if (cfg.isSeparateDotColor() || isSearchScan()) {
                 color(w, sx, y[0], sw, "Dot Color", cfg::getDotColor, cfg::setDotColor, 0xFFFF3030, cfg);
                 y[0] += STEP;
             }
@@ -162,7 +162,7 @@ public class CrosshairTab extends BaseTab {
         toggle(w, sx, y[0], sw, "Spread When Jumping", cfg::isSpreadJumping, cfg::setSpreadJumping, cfg,
                 requestRebuild);
         y[0] += STEP;
-        if (cfg.anySpread()) {
+        if (cfg.anySpread() || isSearchScan()) {
             slider(w, sx, y, sw, "Spread Amount", "", CustomCrosshairConfig.MIN_SPREAD,
                     CustomCrosshairConfig.MAX_SPREAD, 0.5f, cfg::getSpreadAmount, cfg::setSpreadAmount, cfg);
         }
@@ -174,13 +174,13 @@ public class CrosshairTab extends BaseTab {
         }
         toggle(w, sx, y[0], sw, "Color On Entity", cfg::isColorOnEntity, cfg::setColorOnEntity, cfg, requestRebuild);
         y[0] += STEP;
-        if (cfg.isColorOnEntity()) {
+        if (cfg.isColorOnEntity() || isSearchScan()) {
             color(w, sx, y[0], sw, "Entity Color", cfg::getEntityColor, cfg::setEntityColor, 0xFFFF3030, cfg);
             y[0] += STEP;
         }
         toggle(w, sx, y[0], sw, "Color On Block", cfg::isColorOnBlock, cfg::setColorOnBlock, cfg, requestRebuild);
         y[0] += STEP;
-        if (cfg.isColorOnBlock()) {
+        if (cfg.isColorOnBlock() || isSearchScan()) {
             color(w, sx, y[0], sw, "Block Color", cfg::getBlockColor, cfg::setBlockColor, 0xFF40B0FF, cfg);
             y[0] += STEP;
         }

@@ -60,7 +60,7 @@ public class AutoTerminalTab extends BaseTab {
             widgets.add(onOffButton("No First Click Delay In Melody", () -> cfg().isNoFirstClickDelayMelody(), v -> cfg().setNoFirstClickDelayMelody(v), () -> cfg().save(),
                     requestRebuild, contentX, y, 220, 20));
             y += 24;
-            if (streamSafe) {
+            if (streamSafe || isSearchScan()) {
                 widgets.add(intSlider(contentX, y, 220, TerminalSolverConfig.MIN_FAKE_CURSOR_SPEED, TerminalSolverConfig.MAX_FAKE_CURSOR_SPEED,
                         () -> TerminalSolverConfig.getInstance().getFakeCursorSpeed(),
                         v -> TerminalSolverConfig.getInstance().setFakeCursorSpeed(v),
@@ -81,7 +81,8 @@ public class AutoTerminalTab extends BaseTab {
                         v -> TerminalSolverConfig.getInstance().setCursorOvershootChance(v),
                         () -> Component.literal("Overshoot Chance: " + TerminalSolverConfig.getInstance().getCursorOvershootChance() + "%")));
                 y += 24;
-            } else {
+            }
+            if (!streamSafe || isSearchScan()) {
                 // Screen-share privacy: hide the real pointer while clicks land.
                 widgets.add(SettingsButtonWidget.builder(onOff("Hide Mouse Cursor", TerminalSolverConfig.getInstance().isHideMouseCursor()), btn -> {
                             TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
@@ -214,7 +215,7 @@ public class AutoTerminalTab extends BaseTab {
                 y += 24;
                 boolean skipAll = TerminalSolverConfig.getInstance().getMelodySkipMode() == TerminalSolverConfig.MelodySkipMode.ALL;
 
-                if (!skipAll) {
+                if (!skipAll || scan) {
                     double lookaheadNormalized = (TerminalSolverConfig.getInstance().getMelodyLookaheadClicks() - TerminalSolverConfig.MIN_MELODY_LOOKAHEAD)
                             / (double) (TerminalSolverConfig.MAX_MELODY_LOOKAHEAD - TerminalSolverConfig.MIN_MELODY_LOOKAHEAD);
                     widgets.add(new ThemedSliderButton(contentX, y, 220, 20, melodyLookaheadText(), lookaheadNormalized) {

@@ -74,7 +74,7 @@ public class InventoryHudTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(colBX, y, colW, 18).build());
         y += 22;
 
-        if (cfg.getVisibility() != InventoryHudConfig.Visibility.ALWAYS) {
+        if (cfg.getVisibility() != InventoryHudConfig.Visibility.ALWAYS || isSearchScan()) {
             Component keyLabel = capturingKey ? Component.literal("Press any key...") : keyText(cfg);
             widgets.add(SettingsButtonWidget.builder(keyLabel, btn -> {
                         capturingKey = true;

@@ -68,7 +68,7 @@ public class AutoKickTab extends BaseTab {
                     cycleFloorSource(cfg, dir);
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        if (cfg.getFloorSource() == FloorSource.FIXED) {
+        if (cfg.getFloorSource() == FloorSource.FIXED || isSearchScan()) {
             widgets.add(SettingsButtonWidget.cycling(fixedFloorText(cfg.getQueueFloor()), (btn, dir) -> {
                         cycleFixedFloor(cfg, dir);
                         btn.setMessage(fixedFloorText(cfg.getQueueFloor()));

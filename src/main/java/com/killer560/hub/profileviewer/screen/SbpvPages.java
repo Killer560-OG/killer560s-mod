@@ -1419,15 +1419,11 @@ final class SbpvPages {
         CompletableFuture<Object[]> gear;
     }
 
-    /** A grouped slot: rarity group (index in GROUP_ORDER, -1 = none, drawn last), slot tint, hover, the filters it shows in
+    /** A grouped slot: rarity group (index in LevelTables.RARITIES, -1 = none, drawn last), slot tint, hover, the filters it shows in
      *  (bit per filter), the search text (null = always matches), the real icon and the one drawn when {@code flag} says so. */
     private record GCell(int group, int color, List<Component> tip, int filters, String search, boolean flag, ItemStack icon, ItemStack dim) {
     }
 
-    private static final List<String> GROUP_ORDER = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL",
-            "VERY_SPECIAL");
-    /** Each rarity's color, and the darker one VisitorScreen and MutationScreen tint a slot not visited / not analyzed. */
-    private static final int[] GROUP_COLOR = {0xFFFFFF, 0x55FF55, 0x5555FF, 0xAA00AA, 0xFFAA00, 0xFF55FF, 0x55FFFF, 0xFF5555, 0xFF5555};
     private static final int GRAY = 0xAAAAAA, DARK_GRAY = 0x555555;
     private static final String[][] GROUP_FILTERS = {{"All", "Never Visited", "Visited", "Visited (None Completed)", "Offer Completed"},
             {"All", "Undiscovered", "Discovered", "Discovered (not analyzed)", "Analyzed"}};
@@ -1459,9 +1455,9 @@ final class SbpvPages {
             String id = idEl.getAsString(), nm = names.has(id) ? names.get(id).getAsString() : "U" + id;
             known.add(id);
             int r = Math.max(0, rarities.indexOf(nm.charAt(0)));
-            int group = GROUP_ORDER.indexOf(rarityNames[r]);
+            int group = LevelTables.RARITIES.indexOf(rarityNames[r]);
             boolean has = visits != null && visits.has(id);
-            vc.add(visitorCell(group, has ? GROUP_COLOR[group] : notVisited[r], VISITOR_NAME[r].substring(0, 2) + nm.substring(1), id, rarityNames[r],
+            vc.add(visitorCell(group, has ? LevelTables.rarityColor(rarityNames[r]) : notVisited[r], VISITOR_NAME[r].substring(0, 2) + nm.substring(1), id, rarityNames[r],
                     has ? (int) SbProfile.num(visits.get(id)) : -1, (int) gnum(done, id), visitorIcon(skins, id), new ItemStack(McItems.GRAY_DYE)));
         }
         if (visits != null) {
@@ -1490,9 +1486,9 @@ final class SbpvPages {
             JsonArray d = data.get(id);
             boolean analyzable = d == null || d.get(3).getAsInt() != 0;
             boolean an = analyzed.contains(id) || !analyzable, disc = discovered.contains(id);
-            int group = d == null ? -1 : GROUP_ORDER.indexOf(d.get(2).getAsString());
+            int group = d == null ? -1 : LevelTables.RARITIES.indexOf(d.get(2).getAsString());
             int ti = d == null ? -1 : List.of(tint).indexOf(d.get(2).getAsString());
-            int color = an && d == null ? DARK_GRAY : !an && ti >= 0 ? tintColor[ti] : group >= 0 ? GROUP_COLOR[group] : DARK_GRAY;
+            int color = an && d == null ? DARK_GRAY : !an && ti >= 0 ? tintColor[ti] : group >= 0 ? LevelTables.rarityColor(d.get(2).getAsString()) : DARK_GRAY;
             ItemStack base = d == null ? null : ItemIcons.catalogIcon(d.get(0).getAsString());
             List<Component> tip = new ArrayList<>();
             tip.add(base != null ? base.getHoverName() : Component.literal(id));
@@ -1557,8 +1553,8 @@ final class SbpvPages {
         int filter = groupFilter[kind];
         int perRow = Math.max(1, bw / 24), fy = by + 45, fh = bh - 50;
         List<List<GCell>> groups = new ArrayList<>();
-        for (int gi = 0; gi <= GROUP_ORDER.size(); gi++) {
-            int want = gi == GROUP_ORDER.size() ? -1 : gi;
+        for (int gi = 0; gi <= LevelTables.RARITIES.size(); gi++) {
+            int want = gi == LevelTables.RARITIES.size() ? -1 : gi;
             List<GCell> in = new ArrayList<>();
             for (GCell c : cells) {
                 if (c.group == want && (c.filters >> filter & 1) != 0 && (query.isEmpty() || c.search == null || c.search.contains(query))) in.add(c);

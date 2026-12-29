@@ -34,18 +34,22 @@ final class SpotifyF5Rows {
     static int build(List<AbstractWidget> widgets, int x, int y, int w, boolean withMyName, Runnable requestRebuild) {
         int half = (w - 8) / 2;
         widgets.add(BaseTab.onOffButton("My Lyrics In F5", () -> tag().isLyricsOverHead(),
-                v -> tag().setLyricsOverHead(v), () -> tag().save(), null, x, y, half, 20));
+                v -> tag().setLyricsOverHead(v), () -> tag().save(), requestRebuild, x, y, half, 20));
         widgets.add(BaseTab.onOffButton("Highlight Word In F5", () -> tag().isHighlightWordInF5(),
                 v -> tag().setHighlightWordInF5(v), () -> tag().save(), null, x + half + 8, y, w - half - 8, 20));
         y += 24;
         widgets.add(BaseTab.onOffButton("Song In F5", () -> tag().isSongInF5(),
-                v -> tag().setSongInF5(v), () -> tag().save(), null, x, y, withMyName ? half : w, 20));
+                v -> tag().setSongInF5(v), () -> tag().save(), requestRebuild, x, y, withMyName ? half : w, 20));
         if (withMyName) {
             widgets.add(BaseTab.onOffButton("My Name in F5", () -> SupportersConfig.getInstance().isOwnNameInF5(),
                     v -> SupportersConfig.getInstance().setOwnNameInF5(v), () -> SupportersConfig.getInstance().save(),
                     null, x + half + 8, y, w - half - 8, 20));
         }
         y += 24;
+        // The colors are drawn in your own lyric and song lines and in the lines others share with you.
+        if (!tag().isLyricsOverHead() && !tag().isSongInF5() && !tag().isShowOthers() && !BaseTab.isSearchScan()) {
+            return y;
+        }
         widgets.add(SettingsButtonWidget.cycling(colorsText(), (btn, dir) -> {
                     tag().setCustomF5Colors(!tag().isCustomF5Colors());
                     tag().save();

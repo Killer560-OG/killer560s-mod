@@ -3,9 +3,26 @@
   "DungeonQueueTab": "Re-queue and Party Finder."
  },
  "tooltips": {
+  "dungeon queue/$cata": "Adds the member's Catacombs level to the style.",
+  "dungeon queue/$name": "Adds the member's name to the style.",
+  "dungeon queue/$namecolor": "Adds the color of the member's name; what follows it is drawn in that color.",
+  "dungeon queue/$pb": "Adds the member's personal best on the floor, or NO PB without one.",
+  "dungeon queue/$role": "Adds the member's class, such as Healer.",
+  "dungeon queue/$rolecolor": "Adds the color of the member's class; what follows it is drawn in that color.",
+  "dungeon queue/$rolelevel": "Adds the member's class level.",
+  "dungeon queue/$roleshort": "Adds the member's class in short form.",
+  "dungeon queue/$rolesingle": "Adds the first letter of the member's class.",
+  "dungeon queue/$secretavg": "Adds the member's average secrets per run, with two decimals.",
+  "dungeon queue/$secrets": "Adds the member's total secrets.",
+  "dungeon queue/$secretshortavg": "Adds the member's average secrets per run, with one decimal.",
+  "dungeon queue/$secretsshort": "Adds the member's total secrets in short form.",
+  "dungeon queue/delete": "Deletes the saved style named on the left.",
   "dungeon queue/highlight": "Colors each party head in Party Finder as joinable or blocked.",
+  "dungeon queue/load built-in": "Copies one of the built-in styles into the style text, to change it from there.",
   "dungeon queue/party finder style": "How party member lines look in Party Finder tooltips.",
   "dungeon queue/party finder style preview": "A preview of how a party member line looks in Party Finder tooltips with the style chosen above.",
-  "dungeon queue/save style": "Saves the Party Finder style under the name typed to its left."
+  "dungeon queue/save style": "Saves the Party Finder style under the name typed to its left.",
+  "dungeon queue/saved style": "Steps through your saved styles and loads the one shown.",
+  "dungeon queue/style name": "The name to save the style under, or the saved style to delete."
  }
 }

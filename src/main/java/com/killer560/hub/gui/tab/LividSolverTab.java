@@ -78,7 +78,7 @@ public class LividSolverTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
-        if (cfg.getColourMode() == LividSolverConfig.ColourMode.CUSTOM) {
+        if (cfg.getColourMode() == LividSolverConfig.ColourMode.CUSTOM || isSearchScan()) {
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Highlight Color", cfg.getHighlightColour()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Highlight Color",
@@ -114,7 +114,7 @@ public class LividSolverTab extends BaseTab {
             SolverEspRows.throughWallsRow(widgets, SOLVER, contentX, contentWidth, y);
         }
 
-        dependents(widgets, requestRebuild, "Draw Line To Livid", cfg.isShowLine(), "Tracer Color", "Tracer Thickness*");
+        dependents(widgets, requestRebuild, "Draw Line To Livid", cfg.isShowLine(), "Tracer Thickness*");
         dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }

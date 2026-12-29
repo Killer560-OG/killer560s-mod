@@ -17,6 +17,7 @@
   "name changer/clear letter colors": "Removes every per-letter color so the name's normal color or fade shows again.",
   "name changer/color": "Opens the color picker for this name.",
   "name changer/letter colors": "Opens a row with one button per letter of your display name, to color each letter.",
+  "name changer/rank text": "The word inside your custom rank's brackets, up to 12 characters. + signs at its end take the Plus Color.",
   "name changer/reset name to default": "Clears your display name, its color, fade and letter colors.",
   "name changer/text shadow": "Draws your display name with a drop shadow everywhere, name tags included, in a dark shade of its own color. Only you see it.",
   "nickhider/base name": "The name every other player is shown as, followed by their own number. Empty uses made-up names. & color codes work.",

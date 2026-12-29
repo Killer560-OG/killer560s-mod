@@ -56,7 +56,7 @@ public class LiveMapTab extends BaseTab {
         if (cfg.isEnabledRaw() || isSearchScan()) {
             // Predictive Rooms sits under the map's switch. Hidden while Funny Map is on, which already covers it; saved values are kept.
             PredictiveRoomsConfig pcfg = PredictiveRoomsConfig.getInstance();
-            if (!cfg.isFunnyMap()) {
+            if (!cfg.isFunnyMap() || isSearchScan()) {
                 widgets.add(onOffButton("Predictive Rooms", pcfg::isEnabledRaw, pcfg::setEnabled, pcfg::save,
                         null, contentX, y, contentWidth, 18));
                 y += 20;
@@ -132,7 +132,7 @@ public class LiveMapTab extends BaseTab {
                         requestRebuild.run();
                     }).bounds(contentX, y, full, 18).build());
             y += 20;
-            if (cfg.getCheckmarkSource() == 1) {
+            if (cfg.getCheckmarkSource() == 1 || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.builder(Component.literal("Open Sprite Folder"), btn -> {
                             MapMarks.reloadUserSprites();
                             MapMarks.openSpriteFolder();
@@ -150,7 +150,7 @@ public class LiveMapTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, full, 18).build());
         y += 20;
-        if (cfg.getMapTheme() == MapThemes.Theme.CUSTOM && cfg.getActiveScheme() >= 0) {
+        if (cfg.getMapTheme() == MapThemes.Theme.CUSTOM && cfg.getActiveScheme() >= 0 || isSearchScan()) {
             // Room colors can only be adjusted under Custom.
             schemeRow = SettingsButtonWidget.cycling(schemeText(cfg), (btn, dir) -> {
                         cfg.useScheme(SettingsButtonWidget.step(cfg.getActiveScheme(), dir, cfg.getSchemes().size()));

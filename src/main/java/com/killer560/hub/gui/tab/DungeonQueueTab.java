@@ -131,7 +131,7 @@ public class DungeonQueueTab extends BaseTab {
                 }).bounds(contentX, y, colW, 18).build());
         widgets.add(toggle("Rank Name Colors", pf::isRankNameColors, pf::setRankNameColors, pf::save, colBX, y, colW));
         y += 20;
-        if (pf.getCompactMode() == CompactMode.CUSTOM) {
+        if (pf.getCompactMode() == CompactMode.CUSTOM || isSearchScan()) {
             y = buildCustomStyleEditor(widgets, pf, requestRebuild, contentX, y, contentWidth, colW, colBX);
         }
 

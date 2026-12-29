@@ -79,7 +79,7 @@ public class AutoI4Tab extends BaseTab {
                     }
                 });
             }
-            if (terminator) {
+            if (terminator || isSearchScan()) {
                 int predX = cfg.isAutoI4Rotate() ? col2bX : contentX;
                 int predW = cfg.isAutoI4Rotate() ? col2W : contentWidth;
                 widgets.add(onOffButton("Predictions", cfg::getAutoI4PredictionsSetting, cfg::setAutoI4Predictions,
@@ -88,7 +88,7 @@ public class AutoI4Tab extends BaseTab {
             if (cfg.isAutoI4Rotate() || terminator) {
                 y += 22;
             }
-            if (terminator) {
+            if (terminator || isSearchScan()) {
                 double leadNorm = cfg.getAutoI4PrefireLeadMs() / (double) I4SensorsConfig.MAX_PREFIRE_LEAD_MS;
                 widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
                         Component.literal(prefireLeadLabel(cfg)), leadNorm) {

@@ -175,7 +175,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 20;
 
-        if (cfg.getSite() == ShortsConfig.Site.CUSTOM) {
+        if (cfg.getSite() == ShortsConfig.Site.CUSTOM || isSearchScan()) {
             CommitEditBox urlField = new CommitEditBox(Minecraft.getInstance().font, col2aX, y, col2bX + col2W - col2aX, 18, Component.literal("URL"));
             urlField.setMaxLength(512);
             urlField.setValue(cfg.getCustomUrl());

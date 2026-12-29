@@ -50,7 +50,7 @@ public class GyroOverlayTab extends BaseTab {
                             }));
                 }).bounds(colBX, y, colW, 18).build());
         y += 20;
-        if (cfg.getStyle() == GyroOverlayConfig.Style.CIRCLE_OUTLINE) {
+        if (cfg.getStyle() == GyroOverlayConfig.Style.CIRCLE_OUTLINE || isSearchScan()) {
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, widthText(cfg),
                     (cfg.getLineWidth() - 1.0) / 9.0) {
                 @Override

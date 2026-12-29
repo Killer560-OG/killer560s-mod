@@ -417,12 +417,17 @@ public class CosmeticsTab extends BaseTab {
         return bottom;
     }
 
-    /** The menu search's scan: the embedded Name Changer and Held Item rows, never this tab's own build (it would fire a
+    /** The menu search's scan: the embedded Name Changer, Held Item and Ribbon Trail rows, never this tab's own build (it would fire a
      *  live {@code GET /supporters/me}); its own rows are {@link #searchExtraTexts}. */
     @Override
     public List<AbstractWidget> searchScanWidgets() {
-        List<AbstractWidget> out = new ArrayList<>(nameChangerTab.searchScanWidgets());
-        out.addAll(heldItemTab.searchScanWidgets());
+        List<AbstractWidget> out = new ArrayList<>();
+        for (BaseTab part : List.of(nameChangerTab, heldItemTab, ribbonTrailTab)) {
+            for (AbstractWidget w : part.searchScanWidgets()) {
+                SettingTooltips.scope(w, part.name); // each row's own hover text, as on the page
+                out.add(w);
+            }
+        }
         return out;
     }
 

@@ -80,7 +80,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         y += 24;
         widgets.add(onOffButton("Spotify HUD", () -> hud().isHudEnabled(), v -> hud().setHudEnabled(v), () -> hud().save(), null, contentX, y, contentWidth, 20));
         y += 24;
-        // Which player to follow and what the display stars out, for the HUD, F5 and shared lines alike.
+        // Shared by the HUD, F5 and others' lines: the player to follow, what the display stars out, Hide In Dungeons (chat too).
         widgets.add(SettingsButtonWidget.cycling(sourceText(), (btn, dir) -> {
                     // Music Players <-> Anything Playing.
                     SpotifyHudConfig.MusicSource[] all = SpotifyHudConfig.MusicSource.offered();
@@ -94,6 +94,8 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                     hud().save();
                     btn.setMessage(censorText());
                 }).bounds(contentX + half + 8, y, contentWidth - half - 8, 20).build());
+        y += 24;
+        widgets.add(onOffButton("Hide In Dungeons", () -> hud().isHideLyricsInDungeons(), v -> hud().setHideLyricsInDungeons(v), () -> hud().save(), null, contentX, y, contentWidth, 20));
         y += 26;
         if (!com.killer560.hub.util.Platform.isWindows()) {
             widgets.add(new net.minecraft.client.gui.components.StringWidget(contentX, y, contentWidth, 12,
@@ -141,8 +143,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Word-Timed Lyrics", () -> hud().isWordTimedLyrics(), v -> hud().setWordTimedLyrics(v), () -> hud().save(), null, contentX, y, half, 20));
         widgets.add(onOffButton("Always Show Controls", () -> hud().isAlwaysShowControls(), v -> hud().setAlwaysShowControls(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
         y += 24;
-        widgets.add(onOffButton("Hide In Dungeons", () -> hud().isHideLyricsInDungeons(), v -> hud().setHideLyricsInDungeons(v), () -> hud().save(), null, contentX, y, half, 20));
-        widgets.add(onOffButton("Video Captions", () -> hud().isVideoCaptions(), v -> hud().setVideoCaptions(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
+        widgets.add(onOffButton("Video Captions", () -> hud().isVideoCaptions(), v -> hud().setVideoCaptions(v), () -> hud().save(), null, contentX, y, half, 20));
         y += 26;
 
         // Lyrics In F5: every F5 row, the same rows (same values) as Player Cosmetics' Spotify In F5.
@@ -177,7 +178,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, half, 20).build());
         widgets.add(onOffButton("Share Current Word", () -> tag().isShareWord(), v -> tag().setShareWord(v), () -> tag().save(), null, contentX + half + 8, y, contentWidth - half - 8, 20));
         y += 24;
-        SettingsButtonWidget others = onOffButton("Show Others' Songs", () -> tag().isShowOthers(), v -> tag().setShowOthers(v), () -> tag().save(), null, contentX, y, contentWidth, 20);
+        SettingsButtonWidget others = onOffButton("Show Others' Songs", () -> tag().isShowOthers(), v -> tag().setShowOthers(v), () -> tag().save(), requestRebuild, contentX, y, contentWidth, 20);
         widgets.add(others);
         // Says whose songs can reach you (the relay room decides).
         SettingTooltips.live(others, () -> !tag().isShowOthers() ? null
@@ -186,10 +187,10 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
 
         dependents(widgets, requestRebuild, "Send Lyrics To Chat", SpotifyLyricsFeature.isSendLyricsToChat(), "Chat Destination", "Lyrics Mode", "Chat Censor");
         dependents(widgets, requestRebuild, "Spotify HUD", hud().isHudEnabled(), "Spotify HUD", "HUD Lyrics", "Word Highlight", "Hide When Paused",
-                "Smooth Lyric Scroll", "Word-Timed Lyrics", "Always Show Controls", "Hide Lyrics In Dungeons", "Video Captions");
+                "Smooth Lyric Scroll", "Word-Timed Lyrics", "Always Show Controls", "Video Captions");
+        dependents(widgets, requestRebuild, "Spotify HUD|Send Lyrics To Chat|My Lyrics In F5|Show Others' Songs", "Hide In Dungeons");
         dependents(widgets, requestRebuild, "HUD Lyrics", hud().isShowLyrics(), "Word Highlight", "Smooth Lyric Scroll");
         dependents(widgets, requestRebuild, "Share My Song", tag().isShareSong(), "Share What", "Share Current Word");
-        dependents(widgets, requestRebuild, "My Lyrics In F5|Highlight Word In F5|Song In F5|My Name in F5", "F5 Colors");
         return widgets;
     }
 

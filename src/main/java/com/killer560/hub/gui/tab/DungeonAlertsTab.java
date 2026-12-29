@@ -44,7 +44,7 @@ public class DungeonAlertsTab extends BaseTab {
         header(w, contentX, y, contentWidth, "Shadow Assassin Alert");
         master(w, contentX, y, contentWidth, "Shadow Assassin Alert", () -> cfg.shadowAssassinEnabled,
                 v -> cfg.shadowAssassinEnabled = v, requestRebuild);
-        if (cfg.shadowAssassinEnabled) {
+        if (cfg.shadowAssassinEnabled || isSearchScan()) {
             colorButton(w, contentX, y[0], contentWidth, "Alert Color", () -> cfg.shadowAssassinColor,
                     v -> cfg.shadowAssassinColor = v, DungeonAlertsConfig.DEFAULT_SHADOW_ASSASSIN_COLOR);
             y[0] += 24;

@@ -42,7 +42,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(col2aX, y, pushToTalk ? col2W : contentWidth, 18).build());
-        if (pushToTalk) {
+        if (pushToTalk || isSearchScan()) {
             Component keyLabel = capturingKey ? Component.literal("Press any key...") : keyText(cfg);
             widgets.add(SettingsButtonWidget.builder(keyLabel, btn -> {
                         capturingKey = true;
@@ -69,7 +69,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        if (!pushToTalk) {
+        if (!pushToTalk || isSearchScan()) {
             // Open Mic's end-of-speech pause, 0.3 s to 3.0 s in 0.1 s steps.
             int min = VoiceToTextConfig.MIN_OPEN_MIC_SILENCE_MS;
             int range = VoiceToTextConfig.MAX_OPEN_MIC_SILENCE_MS - min;

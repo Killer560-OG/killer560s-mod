@@ -92,7 +92,7 @@ public class RealTimeTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        if (!custom) {
+        if (!custom && !isSearchScan()) {
             return widgets;
         }
 

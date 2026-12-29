@@ -35,7 +35,7 @@ public class ItemRarityTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        if (cfg.getStyle() == ItemRarityConfig.Style.OUTLINE) {
+        if (cfg.getStyle() == ItemRarityConfig.Style.OUTLINE || isSearchScan()) {
             double span = ItemRarityConfig.MAX_OUTLINE_WIDTH - ItemRarityConfig.MIN_OUTLINE_WIDTH;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, outlineWidthLabel(cfg),
                     (cfg.getOutlineWidth() - ItemRarityConfig.MIN_OUTLINE_WIDTH) / span) {

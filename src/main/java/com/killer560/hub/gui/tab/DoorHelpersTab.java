@@ -45,7 +45,7 @@ public class DoorHelpersTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX, y, cfg.getAutoDoorMode() == DoorHelpersConfig.OpenerMode.AURA ? col2W : contentWidth, 18)
                 .build());
-        if (cfg.getAutoDoorMode() == DoorHelpersConfig.OpenerMode.AURA) {
+        if (cfg.getAutoDoorMode() == DoorHelpersConfig.OpenerMode.AURA || isSearchScan()) {
             double span = DoorHelpersConfig.RANGE_MAX - DoorHelpersConfig.RANGE_MIN;
             widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18, rangeText(cfg),
                     (cfg.getAutoDoorRange() - DoorHelpersConfig.RANGE_MIN) / span) {
@@ -63,7 +63,7 @@ public class DoorHelpersTab extends BaseTab {
         }
         y += 20;
 
-        if (cfg.getAutoDoorMode() == DoorHelpersConfig.OpenerMode.TRIGGERBOT) {
+        if (cfg.getAutoDoorMode() == DoorHelpersConfig.OpenerMode.TRIGGERBOT || isSearchScan()) {
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, triggerDelayText(cfg),
                     cfg.getAutoDoorTriggerDelayMs() / (double) DoorHelpersConfig.TRIGGER_DELAY_MAX_MS) {
                 @Override
