@@ -1069,10 +1069,14 @@ public final class AutoPuzzleUtil {
      * @return true when the body was turned
      */
     static boolean aimBodyAt(LocalPlayer player, net.minecraft.world.phys.AABB box, FreeCam camera) {
-        if (player == null || box == null) {
+        return player != null && aimBodyAt(player, box, camera, settledEye(player));
+    }
+
+    /** The same from {@code eye}, where he will be when the act goes. */
+    static boolean aimBodyAt(LocalPlayer player, net.minecraft.world.phys.AABB box, FreeCam camera, Vec3 eye) {
+        if (box == null) {
             return false;
         }
-        Vec3 eye = settledEye(player);
         if (box.contains(eye)) {
             return false;
         }

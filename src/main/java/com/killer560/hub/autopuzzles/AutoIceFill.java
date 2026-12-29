@@ -214,9 +214,8 @@ final class AutoIceFill {
             done = true;
             REPOSITION.cancel(client);
             AutoReposition.releaseSneak(client);
-            CAMERA.release(client.player);
-            // The chest step begins in this tick (its body turn; the click goes the next), not a tick later with nothing sent.
-            CHEST.start();
+            // The chest step begins in this tick, the body already on the chest (aimAhead below): its click goes now.
+            CHEST.start(CAMERA, client.player);
             CHEST.tick(client);
             return;
         }
@@ -322,6 +321,7 @@ final class AutoIceFill {
             ticks = 0;
         }
         if (lastIndex >= path.size() - 1) {
+            CHEST.aimAhead(player, CAMERA, path.get(path.size() - 1)); // while the last hop is out
             return;
         }
         // A hop goes only from the point he is standing on, and waits for the last hop's landing (the stair step's too): two
@@ -813,6 +813,23 @@ final class AutoIceFill {
     /** For the testkit's GrimAC case (GrimAC has no Ice Fill room): one hop exactly as the auto sends it, true when sent. */
     static boolean hopForTest(Minecraft client, Vec3 current, Vec3 next) {
         return client.player != null && sendHop(client, client.player, current, next) != null;
+    }
+
+    /** testkit (a Grim session, no dungeon room): the turn onto {@code chest} from {@code feet}, then the chest step on it. */
+    static void aimAheadForTest(Minecraft client, BlockPos chest, Vec3 feet) {
+        RewardChest.aimAt(client.player, CAMERA, feet, chest);
+    }
+
+    static void chestForTest(Minecraft client, BlockPos chest, boolean start) {
+        if (start) {
+            CHEST.reset(client);
+            CHEST.startAt(chest);
+        }
+        CHEST.tick(client);
+    }
+
+    static int chestClicksForTest() {
+        return CHEST.clicks();
     }
 
     static int aheadForTest() {

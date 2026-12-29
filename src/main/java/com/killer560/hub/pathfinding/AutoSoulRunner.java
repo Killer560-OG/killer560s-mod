@@ -114,6 +114,18 @@ public final class AutoSoulRunner {
 
     public static int noWayOuts() { return noWayOuts; }
 
+    private static int hisWaits;
+
+    /** Ticks a soul click or pearl throw gave way to his own action (ever; only goes up) - read by the testkit. */
+    public static int hisWaits() { return hisWaits; }
+
+    /** His right click, left click or hotbar change goes out this tick: it goes first (GrimAC RotationPlace, PacketOrderE). */
+    static boolean hisActionFirst(Minecraft client, boolean swapped) {
+        if (!swapped && !ActionGate.hisUseGoesThisTick(client) && !ActionGate.hisAttackOrSwapQueued(client)) return false;
+        hisWaits++;
+        return true;
+    }
+
     public static boolean isActive() { return active; }
 
     public static void start() {
@@ -733,7 +745,7 @@ public final class AutoSoulRunner {
             FairySoulsFeature.skipCurrent();
             return;
         }
-        if (!ActionGate.tryAct(ActionGate.Actor.FAIRY_SOUL)) return;
+        if (hisActionFirst(client, false) || !ActionGate.tryAct(ActionGate.Actor.FAIRY_SOUL)) return;
         client.gameMode.interact(player, stand, new EntityHitResult(stand, held.get()), InteractionHand.MAIN_HAND);
         clicksSent++;
         clicksForSoul++;

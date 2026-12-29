@@ -45,6 +45,8 @@ public final class EnderPearlHopper {
     private static Runnable pendingDone;
     private static int waitTicks;
     private static Vec3 throwOrigin;
+    /** The held slot a tick ago while aiming: a change is his scroll, which vanilla sends later this tick. */
+    private static int heldBefore;
 
     private EnderPearlHopper() {
     }
@@ -151,6 +153,7 @@ public final class EnderPearlHopper {
         lagMark = com.killer560.hub.util.ServerLag.mark();
         throwOrigin = player.position();
         expectedLanding = result.landing();
+        heldBefore = player.getInventory().getSelectedSlot();
         pendingDone = onDone;
         AutoWalker.lookAtAngle(result.yaw(), result.pitch());
         return true;
@@ -172,6 +175,8 @@ public final class EnderPearlHopper {
                 finish();
                 return;
             }
+            boolean swapped = player.getInventory().getSelectedSlot() != heldBefore;
+            heldBefore = player.getInventory().getSelectedSlot();
             if (!WalkCamera.isLocked()) {
                 if (AutoWalker.aimError() <= 1.0f) {
                     // Judge the look he really has (the hand is never exact): it must land the pearl too.
@@ -190,7 +195,8 @@ public final class EnderPearlHopper {
                 finish();
                 return;
             }
-            if (!com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.FAIRY_SOUL)) return;
+            if (AutoSoulRunner.hisActionFirst(client, swapped) || com.killer560.hub.util.HotbarSelect.swapWouldFlag()
+                    || !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.FAIRY_SOUL)) return;
             // START_CLIENT_TICK (PathfindingFeature.tick): the slot goes out now, ahead of the use below.
             com.killer560.hub.util.HotbarSelect.select(client, player, slot);
             // A block click unpaired on the server gets vanilla's block half first (util/RightClick).

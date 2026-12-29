@@ -311,6 +311,9 @@ final class AutoBlaze {
             return;
         }
         if (blazes.isEmpty()) {
+            if (lastBlazeCount == 0) {
+                entrySneak(client, player, roomName);
+            }
             if (lastBlazeCount > 0) {
                 if (++emptyTicks == 1) {
                     emptyLag = com.killer560.hub.util.ServerLag.mark();
@@ -405,9 +408,15 @@ final class AutoBlaze {
             return;
         }
         if (REPOSITION.isActive()) {
+            entryHeld = entryDrop = false; // the warp has the sneak now
             REPOSITION.tick(client);
             LOGGER.debug("[AutoPuzzles] Blaze: reposition under way (visit tick {})", ticks);
             return;
+        }
+        if (entryDrop) {
+            // No warp came of that tick: the sneak would slow a walk and stay down for the room.
+            entryDrop = false;
+            AutoReposition.releaseSneak(client);
         }
         if (walkDone != null) {
             stepWalk(client, player);
@@ -463,11 +472,15 @@ final class AutoBlaze {
         }
 
         if (!BlazeSolverFeature.isListSettled()) {
+            entrySneak(client, player, roomName);
             // The room's blazes are still arriving (a teleport entry): the first of a partial list is not the first of
             // the room, and a shot at it fails the puzzle.
             say("waiting: " + blazes.size() + " blaze(s) listed and the list may still be growing");
             return;
         }
+        // The first tick on a settled list acts with the entry sneak still down (a warp's use goes now).
+        entryDrop = entryHeld;
+        entryHeld = false;
         Entity blaze = blazes.get(0);
         List<BlazeHitbox> hitboxes = hitboxes(blazes, blaze);
         if (blaze != loggedTarget) {
@@ -1260,6 +1273,23 @@ final class AutoBlaze {
             mz *= 0.99;
         }
         return false;
+    }
+
+    /** Ticks after the entry the sneak waits for the first warp. */
+    private static final int ENTRY_SNEAK_TICKS = 40;
+    /** The entry sneak is down and no list has been acted on; then, one acted on without a warp. */
+    private static boolean entryHeld;
+    private static boolean entryDrop;
+
+    /** While the room's blazes arrive: the sneak down ahead, so the first warp's use goes the tick its spot is chosen. */
+    private static void entrySneak(Minecraft client, LocalPlayer player, String room) {
+        if (ticks <= ENTRY_SNEAK_TICKS && !endedSent && !AutoPuzzleActivity.solvedByHim(room) && AutoPuzzlesConfig.getInstance().isEtherwarpReposition()
+                && !AutoPuzzleUtil.isMoving(player)) {
+            AutoReposition.holdSneak(client);
+            entryHeld = true;
+        } else {
+            AutoReposition.releaseSneak(client);
+        }
     }
 
     /**
@@ -2314,6 +2344,7 @@ final class AutoBlaze {
         secretMapOffWarned = false;
         earlyPending = false;
         ticks = 0;
+        entryHeld = entryDrop = false;
         finalReleaseTick = -1;
         secretWalkTick = -1;
         secretAuraTick = -1;

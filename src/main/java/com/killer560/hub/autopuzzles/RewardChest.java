@@ -106,6 +106,8 @@ public final class RewardChest {
     /** Ticks the step waits for a locked chest's unlock before letting Autopilot go on. */
     private static final int LOCKED_GIVE_UP_TICKS = 1200;
     private boolean unlockSeen = false;
+    /** The tick his own right click was last due beside this chest's click. */
+    private long hisUseTick = Long.MIN_VALUE / 4;
     private int unlockedClicks = 0;
     /** {@link com.killer560.hub.util.ChestWindows#lockedCount} as the last click went out. */
     private int lockedMark = 0;
@@ -164,10 +166,20 @@ public final class RewardChest {
 
     /** The body onto the place the chest will stand on, under the auto's own camera, so that its click goes the tick the chest is there. */
     void aimAhead(LocalPlayer player, FreeCam held) {
+        aimAhead(player, held, player.position());
+    }
+
+    /** The same for where he is about to land: {@code feet}. A chest standing already is the one aimed at, not the anchor. */
+    void aimAhead(LocalPlayer player, FreeCam held, Vec3 feet) {
         int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (cr != null) {
-            AutoPuzzleUtil.aimBodyAt(player, AutoBlaze.CHEST_BOX.move(PuzzleCoords.real(anchorRel[0], anchorRel[1], anchorRel[2], cr)), held);
+            BlockPos chest = pick(Minecraft.getInstance(), cr);
+            aimAt(player, held, feet, chest != null ? chest : PuzzleCoords.real(anchorRel[0], anchorRel[1], anchorRel[2], cr));
         }
+    }
+
+    static void aimAt(LocalPlayer player, FreeCam held, Vec3 feet, BlockPos chest) {
+        AutoPuzzleUtil.aimBodyAt(player, AutoBlaze.CHEST_BOX.move(chest), held, feet.add(0.0, player.getEyeHeight(), 0.0));
     }
 
     /** A chest was clicked on the way out and never answered: the room was gone back to for it. */
@@ -486,7 +498,8 @@ public final class RewardChest {
                 return;
             }
         }
-        if (AutoReposition.mustStandFor(player)) {
+        // A second click goes unsneaked whatever the hand: the next trip's sneak went down with the first.
+        if (AutoReposition.mustStandFor(player) || clicks > 0 && player.isShiftKeyDown()) {
             AutoReposition.releaseSneak(client);
             if (client.options.keyShift.isDown()) {
                 note("sneaking - a sneak-click would use the held item, not open the chest");
@@ -495,13 +508,24 @@ public final class RewardChest {
             }
             return;
         }
+        // Clicking every other tick he would take the body back between the turn and the click for good: his waits one tick.
+        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
+            long now = com.killer560.hub.util.ActionGate.currentTick();
+            if (now - hisUseTick <= 2) {
+                com.killer560.hub.util.ActionGate.holdHisCast(client);
+            }
+            hisUseTick = now;
+        }
         if (!AutoPuzzleUtil.gateWorldClick(client, target)) {
             return;
         }
         // Marked BEFORE the click goes: the integrated server can answer on its own thread before the next line runs.
         int mark = com.killer560.hub.util.ChestWindows.count();
         int lockedNow = com.killer560.hub.util.ChestWindows.lockedCount();
-        boolean quick = unlocked == null && !careful && AutoPuzzleUtil.tripFollows() && AutoPuzzleUtil.handForLastClick(client, player);
+        // A locked chest is waited for, but its last click still goes from the hand the trip's first warp waits least after.
+        boolean hand = !careful && (unlocked == null || unlockSeen && opened.size() + 1 >= maxChests) && AutoPuzzleUtil.tripFollows()
+                && AutoPuzzleUtil.handForLastClick(client, player);
+        boolean quick = unlocked == null && hand;
         if (!AutoPuzzleUtil.interactBlock(client, target)) {
             LOGGER.info("[AutoPuzzles] {}: the reward chest at {} has no clickable shape - skipped elapsedTicks={}", tag,
                     AutoPuzzleUtil.fmt(target), elapsed());

@@ -486,8 +486,14 @@ public final class ActionGate {
 
     /** A feature clicks now: his own right click waits one tick (GrimAC MultiPlace beside a block, MultiActionsF for block and entity). */
     public static void holdHisUse(Minecraft client) {
-        if (hisUseGoesThisTick(client) && client.hitResult != null
-                && client.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+        if (client.hitResult != null && client.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+            holdHisCast(client);
+        }
+    }
+
+    /** {@link #holdHisUse} for a cast on the air too: it gives a turned body back before the turn's click. */
+    public static void holdHisCast(Minecraft client) {
+        if (hisUseGoesThisTick(client)) {
             heldUse += setClicks(client.options.keyUse, 0);
             heldUseTick = tick;
         }
