@@ -631,7 +631,9 @@ public final class RouteExecutor {
 
     /** Obvious mode turns the body to the obsidian before each of its dig packets (GrimAC RotationBreak); legit, nothing. */
     private static java.util.function.Consumer<BlockPos> obsidianAim(LocalPlayer player) {
-        return AutoRoutesConfig.getInstance().isLegitMode() ? null : p -> turnBodyToward(player, digPoint(player, p));
+        return AutoRoutesConfig.getInstance().isLegitMode() ? null : p -> {
+            if (lookFree()) turnBodyToward(player, digPoint(player, p));
+        };
     }
     private static BlockPos boomTarget;
     /** The block (and face) a boom node's recorded look meets from the node's own standing eye - the block it was recorded
@@ -8583,7 +8585,7 @@ public final class RouteExecutor {
         if (inReach.isEmpty()) {
             LOGGER.debug("[AutoRoutes] Breaker linger: none of {} block(s) in reach yet ({} tick(s) in)",
                     lingerBlocks.size(), lingerTicks);
-            aimAhead(player);
+            if (lookFree()) aimAhead(player);
             return;
         }
         // Nearest first, whatever order the node lists them (newtrap-fall-1127): falling through a column listed bottom-up,
@@ -8644,7 +8646,7 @@ public final class RouteExecutor {
             // Aimed as GrimAC's RotationBreak judges it (util/DigAim): only on a look the server has already processed;
             // otherwise turn now and dig it next tick (rbcause-1102).
             if (!legitMode && !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, pos)) {
-                turnBodyToward(player, digPoint(player, pos));
+                if (lookFree()) turnBodyToward(player, digPoint(player, pos));
                 return;
             }
             if (com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(client.level.getBlockState(pos))) {
@@ -8666,14 +8668,14 @@ public final class RouteExecutor {
             if (!legitMode && inReach.size() > 1) {
                 // The next block's turn rides this tick's movement packet: dug next tick with no turn tick between.
                 BlockPos next = inReach.get(inReach.indexOf(pos) + 1 < inReach.size() ? inReach.indexOf(pos) + 1 : 0);
-                if (!next.equals(pos) && !com.killer560.hub.util.DigAim.strikes(player.position(),
+                if (!next.equals(pos) && lookFree() && !com.killer560.hub.util.DigAim.strikes(player.position(),
                         player.getEyeHeight(), player.getYRot(), player.getXRot(), next)) {
                     turnBodyToward(player, digPoint(player, next));
                 }
             }
         }
         if (!lingerTurn.isEmpty()) {
-            turnForMost(player, lingerTurn); // rides this tick's movement packet, so they go next tick
+            if (lookFree()) turnForMost(player, lingerTurn); // rides this tick's movement packet, so they go next tick
             if (sentNow == 0) {
                 return;
             }
@@ -8681,6 +8683,12 @@ public final class RouteExecutor {
         swingAfterDig(player);
         LOGGER.info("[AutoRoutes] Breaker linger: {} block(s) broken {} tick(s) after the node, eye y {}", sentNow,
                 lingerTicks, String.format(java.util.Locale.US, "%.2f", eye.y));
+    }
+
+    /** False once a use went out this server tick: the tick's movement packet must report its look, so the linger turns
+     *  next tick (GrimAC BadPacketsJ). */
+    private static boolean lookFree() {
+        return com.killer560.hub.util.HotbarSelect.usesInWireTick() == 0;
     }
 
     /** How far past the reach a block below him in a fall is already looked at. */

@@ -74,7 +74,7 @@ public final class BodyAim {
             return;
         }
         ticksSinceTurn++;
-        if (acting || ticksSinceTurn < 1) {
+        if (acting || ticksSinceTurn < 1 || HotbarSelect.usesInWireTick() > 0) {   // giving back is a turn too (BadPacketsJ)
             ViewFreeze.hold(player.getYRot(), player.getXRot());
             return;
         }
