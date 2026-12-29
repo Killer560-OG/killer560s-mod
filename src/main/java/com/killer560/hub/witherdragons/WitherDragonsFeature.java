@@ -71,6 +71,7 @@ public final class WitherDragonsFeature {
     private static final Pattern WITHER_KING_REGEX =
             Pattern.compile("^\\[BOSS] (?:The )?Wither King: (Oh, this one hurts!|I have more of those\\.|My soul is disposable\\.)$");
 
+    private static final WitherDragon[] ALL = WitherDragon.values();
     private static WitherDragon priorityDragon = null;
     private static WitherDragon lastDragonDeath = null;
     private static final Map<UUID, EnderDragon> DRAGON_ENTITIES = new LinkedHashMap<>();
@@ -453,6 +454,30 @@ public final class WitherDragonsFeature {
     }
 
     public static WitherDragon priorityDragon() { return priorityDragon; }
+
+    /** The living dragon's entity, or null until the server has sent it: the countdown can end before that. */
+    public static EnderDragon entityOf(WitherDragon d) {
+        EnderDragon e = d.state == WitherDragon.State.ALIVE && d.entityUUID != null ? DRAGON_ENTITIES.get(d.entityUUID) : null;
+        return e == null || e.isRemoved() || e.isDeadOrDying() ? null : e; // its last spawn's body can still be falling
+    }
+
+    /** The one whose countdown ends first, or null with none running. */
+    public static WitherDragon nextSpawning() {
+        WitherDragon next = null;
+        for (WitherDragon d : ALL) {
+            if (d.state == WitherDragon.State.SPAWNING && (next == null || d.timeToSpawn < next.timeToSpawn)) next = d;
+        }
+        return next;
+    }
+
+    /** The one, spawning or alive, whose killbox a place is in or nearest to; null with none. */
+    public static WitherDragon nearest(double x, double z) {
+        WitherDragon best = null;
+        for (WitherDragon d : ALL) {
+            if (d.state != WitherDragon.State.DEAD && (best == null || d.outside(x, z) < best.outside(x, z))) best = d;
+        }
+        return best;
+    }
 
     private static void onWorldRender(LevelRenderContext context) {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();

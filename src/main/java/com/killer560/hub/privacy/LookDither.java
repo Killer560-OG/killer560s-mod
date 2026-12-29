@@ -36,6 +36,12 @@ public final class LookDither {
         hCarryPitch = 0;
     }
 
+    /** Degrees of one mouse count as his turns show it: the fake step while Fingerprint Scramble is on, else his own. */
+    public static double count() {
+        Minecraft mc = Minecraft.getInstance();
+        return (pickStep(mc) ? g : step(mc.options.sensitivity().get())) * 0.15;
+    }
+
     /** Vanilla's turn per mouse count at sensitivity {@code s}. */
     static double step(double s) {
         double f = s * 0.6 + 0.2;

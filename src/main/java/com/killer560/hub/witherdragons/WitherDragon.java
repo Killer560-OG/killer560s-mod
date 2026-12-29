@@ -67,6 +67,11 @@ public enum WitherDragon {
         this.skipKillTicks = skipKillTicks;
     }
 
+    /** Blocks from its killbox, the height aside; 0 in it. */
+    public double outside(double x, double z) {
+        return Math.hypot(Math.max(0, Math.max(box.minX - x, x - box.maxX)), Math.max(0, Math.max(box.minZ - z, z - box.maxZ)));
+    }
+
     /** Inclusive particle range check. */
     boolean particleInRange(double x, double z) { return x >= minX && x <= maxX && z >= minZ && z <= maxZ; }
 
@@ -77,6 +82,9 @@ public enum WitherDragon {
     public int timesSpawned() { return timesSpawned; }
 
     public float health() { return health; }
+
+    /** Whether Ice Spray's packed ice has been seen on it since it spawned. */
+    public boolean sprayed() { return sprayed; }
 
     /** Wither Dragons' Name Style is TYPE (set by that feature). */
     private static java.util.function.BooleanSupplier typeNames = () -> false;

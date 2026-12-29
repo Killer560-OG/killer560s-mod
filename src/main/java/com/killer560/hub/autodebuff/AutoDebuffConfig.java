@@ -26,25 +26,14 @@ public final class AutoDebuffConfig {
     private boolean onHealer = true;
     private boolean onTank = true;
 
-    /** Mage only: whether to keep meleeing after the opening hit. */
+    /** Runs to the dragon the split gives him; off, it takes the one he goes to himself. */
+    private boolean walk = true;
+
+    /** Smooth looks, varied timing and never the same spot, a few ticks slower. */
+    private boolean human = false;
+
+    /** Mage only: whether to keep hitting the dragon after the Ice Spray. */
     private boolean meleeAfter = true;
-
-    /**
-     * Ticks before spawn to stop firing Last Breath: the Ice Spray Wand must be in hand and used on the spawn tick, so the
-     * swap finishes first and the jump goes in 6 ticks out.
-     */
-    private int stopLastBreathTicks = 10;
-
-    /** Ticks before spawn to jump: 300 ms is 6 ticks. */
-    private int jumpLeadTicks = 6;
-
-    /**
-     * Shift everything by your real ping: 300 ms is 6 ticks only at 0 ping, and the jump and spray have no slack.
-     */
-    private boolean pingCompensation = true;
-
-    /** Extra ticks applied on top, for hand-tuning when ping compensation is off or not quite right. */
-    private int manualOffsetTicks = 0;
 
     private AutoDebuffConfig() {
     }
@@ -69,11 +58,9 @@ public final class AutoDebuffConfig {
             c.onMage = ConfigJson.getBool(o, "onMage", true);
             c.onHealer = ConfigJson.getBool(o, "onHealer", true);
             c.onTank = ConfigJson.getBool(o, "onTank", true);
+            c.walk = ConfigJson.getBool(o, "walk", true);
+            c.human = ConfigJson.getBool(o, "human", false);
             c.meleeAfter = ConfigJson.getBool(o, "meleeAfter", true);
-            c.stopLastBreathTicks = ConfigJson.getInt(o, "stopLastBreathTicks", 10);
-            c.jumpLeadTicks = ConfigJson.getInt(o, "jumpLeadTicks", 6);
-            c.pingCompensation = ConfigJson.getBool(o, "pingCompensation", true);
-            c.manualOffsetTicks = ConfigJson.getInt(o, "manualOffsetTicks", 0);
             instance = c;
         } catch (Exception e) {
             instance = new AutoDebuffConfig();
@@ -86,11 +73,9 @@ public final class AutoDebuffConfig {
         o.addProperty("onMage", onMage);
         o.addProperty("onHealer", onHealer);
         o.addProperty("onTank", onTank);
+        o.addProperty("walk", walk);
+        o.addProperty("human", human);
         o.addProperty("meleeAfter", meleeAfter);
-        o.addProperty("stopLastBreathTicks", stopLastBreathTicks);
-        o.addProperty("jumpLeadTicks", jumpLeadTicks);
-        o.addProperty("pingCompensation", pingCompensation);
-        o.addProperty("manualOffsetTicks", manualOffsetTicks);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -102,14 +87,10 @@ public final class AutoDebuffConfig {
     public void setOnHealer(boolean v) { onHealer = v; }
     public boolean isOnTank() { return onTank; }
     public void setOnTank(boolean v) { onTank = v; }
+    public boolean isWalk() { return walk; }
+    public void setWalk(boolean v) { walk = v; }
+    public boolean isHuman() { return human; }
+    public void setHuman(boolean v) { human = v; }
     public boolean isMeleeAfter() { return meleeAfter; }
     public void setMeleeAfter(boolean v) { meleeAfter = v; }
-    public int getStopLastBreathTicks() { return stopLastBreathTicks; }
-    public void setStopLastBreathTicks(int v) { stopLastBreathTicks = Math.max(0, Math.min(60, v)); }
-    public int getJumpLeadTicks() { return jumpLeadTicks; }
-    public void setJumpLeadTicks(int v) { jumpLeadTicks = Math.max(0, Math.min(40, v)); }
-    public boolean isPingCompensation() { return pingCompensation; }
-    public void setPingCompensation(boolean v) { pingCompensation = v; }
-    public int getManualOffsetTicks() { return manualOffsetTicks; }
-    public void setManualOffsetTicks(int v) { manualOffsetTicks = Math.max(-20, Math.min(20, v)); }
 }

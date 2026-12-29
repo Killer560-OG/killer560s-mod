@@ -33,14 +33,15 @@ public class AutoDebuffTab extends BaseTab {
         int half = Math.max(100, (contentWidth - 8) / 2);
         int colB = contentX + half + 8;
         int y = contentY + 24;
+        toggle(w, contentX, y, half, "Walk To Dragon", cfg::isWalk, cfg::setWalk, cfg);
+        toggle(w, colB, y, half, "Human Mode", cfg::isHuman, cfg::setHuman, cfg);
+        y += 22;
         // Per class; Archer and Berserker are absent because they take no part in the debuff.
         toggle(w, contentX, y, half, "On Mage", cfg::isOnMage, cfg::setOnMage, cfg);
-        toggle(w, colB, y, half, "On Healer", cfg::isOnHealer, cfg::setOnHealer, cfg);
-        y += 22;
-        toggle(w, contentX, y, half, "On Tank", cfg::isOnTank, cfg::setOnTank, cfg);
         toggle(w, colB, y, half, "Mage Melee After", cfg::isMeleeAfter, cfg::setMeleeAfter, cfg);
         y += 22;
-        toggle(w, contentX, y, half, "Ping Compensation", cfg::isPingCompensation, cfg::setPingCompensation, cfg);
+        toggle(w, contentX, y, half, "On Healer", cfg::isOnHealer, cfg::setOnHealer, cfg);
+        toggle(w, colB, y, half, "On Tank", cfg::isOnTank, cfg::setOnTank, cfg);
         return w;
     }
 

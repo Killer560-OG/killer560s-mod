@@ -23,13 +23,19 @@ public final class ShortWalk {
 
     /** Ticks with no progress of {@link #PROGRESS} blocks before the walk is called stuck. A failsafe, not a wait. */
     static final int STUCK_TICKS = 16;
+    /** A run without progress for this many ticks is caught on something. */
+    static final int CAUGHT = 4;
     static final double PROGRESS = 0.25;
     /** A route point counts as passed within this, horizontally. */
     static final double PASSED = 0.55;
     /** Arrived: this close to the last point horizontally, within a block and a half of its height. */
     static final double ARRIVED = 0.45;
+    /** A run that passes the last point stays where it stops this near to it, rather than turn round. */
+    static final double NEAR_END = 1.0;
     /** Further than this off the planned line (horizontally) and the walk is off its route. */
     static final double OFF_ROUTE = 2.5;
+    /** How far beside its point a run may aim to pass something without a jump. */
+    private static final double[] ASIDE = {0.5, -0.5, 1, -1, 2, -2};
     /** Points ahead looked at for the farthest straight-line carrot. */
     static final int CARROT_LOOKAHEAD = 6;
     /** Ticks the ground push takes to reach most of its top speed from a standstill (estimate only). */
@@ -85,6 +91,9 @@ public final class ShortWalk {
     private static int teleportTick = Integer.MIN_VALUE;
     private static boolean pressed;
     private static boolean reminderWait;
+    private static boolean runs;
+    /** Whether his body took the way's yaw on the run's last tick (it keeps its own while he aims). */
+    private static boolean turned;
     /** The caller presses the want-keys and turns to {@link #wantYaw} itself ({@link TrapWalk#beginClimb}), the input mixin does not. */
     private static boolean callerKeys;
     private static float wantYaw;
@@ -120,12 +129,28 @@ public final class ShortWalk {
         }
         List<Vec3> points = LocalPlanner.toPoints(withGoal);
         points.remove(0);   // his own block
-        if (points.isEmpty()) return null;
+        return points.isEmpty() ? null : planOf(player, points, goalFeet, doneAt);
+    }
+
+    /** One straight run to the ground at {@code (x, z)}, without a search; null when a wall, a deep drop or lava is in its way. */
+    public static Plan straight(Level level, LocalPlayer player, double x, double z) {
+        List<Vec3> points = new ArrayList<>();
+        Vec3 from = player.position();
+        boolean free = WalkTerrain.walkable(level, from, new Vec3(x, from.y, z), WalkTerrain.jumpHeight(player), points);
+        return !free || points.isEmpty() ? null
+                : planOf(player, points, BlockPos.containing(points.get(points.size() - 1).add(0, 0.01, 0)), null);
+    }
+
+    /** Blocks a tick he sprints at his Speed on the ground he is on. */
+    public static double topSpeed(LocalPlayer player) {
         WalkPhysics.Model model = WalkPhysics.read(player);
-        double k = model.friction * WalkPhysics.FRICTION_SCALE;
         double push = model.walkAttr * WalkPhysics.SPRINT_MULTIPLIER
                 * (WalkPhysics.GROUND_CONSTANT / (model.friction * model.friction * model.friction));
-        double top = push / (1.0 - k);
+        return push / (1.0 - model.friction * WalkPhysics.FRICTION_SCALE);
+    }
+
+    private static Plan planOf(LocalPlayer player, List<Vec3> points, BlockPos goalFeet, Predicate<Vec3> doneAt) {
+        double top = topSpeed(player);
         double length = 0;
         double toDone = -1;
         int jumps = 0;
@@ -169,6 +194,7 @@ public final class ShortWalk {
     public static void start(Plan plan, String who, boolean sprint, boolean waitReminder) {
         callerKeys = false;
         reminderWait = waitReminder;
+        runs = false;
         sprintAllowed = sprint;
         active = plan;
         owner = who;
@@ -186,6 +212,21 @@ public final class ShortWalk {
         sprintTicks = 0;
         LOGGER.info("[ShortWalk] {}: walking to {} - {}, sprinting {} (sprint pressed from the first tick)", who,
                 plan.goal().toShortString(), plan.describe(), sprinting() ? "already" : "not yet");
+    }
+
+    /** The walk just started is a run at a high Speed: each tick tries the next ones first ({@link RunAhead}). */
+    public static void jumpEarly() { runs = turned = true; }
+
+    /** The run goes on to {@code (x, z)} without a stop when the straight line there is free. @return whether it does */
+    public static boolean goOnTo(Level level, LocalPlayer player, double x, double z) {
+        Plan plan = active == null ? null : straight(level, player, x, z);
+        if (plan == null) return false;
+        active = plan;
+        next = 0;
+        carrotAt = 0;
+        best = Double.MAX_VALUE;
+        sinceProgress = 0;
+        return true;
     }
 
     /** As {@link #start}, never sprinting, for a caller with an input of its own ({@link #callerKeys}). */
@@ -209,6 +250,9 @@ public final class ShortWalk {
     }
 
     public static boolean isActive() { return active != null; }
+
+    /** Whether the walk under way is {@code who}'s. */
+    public static boolean isActive(String who) { return active != null && owner.equals(who); }
 
     /** For the testkit and the logs: this walk's ticks so far and the ticks he was sprinting in them. */
     public static int walkedTicks() { return walkedTicks; }
@@ -244,8 +288,8 @@ public final class ShortWalk {
         });
     }
 
-    /** {@link #tick}; {@code turned} is given the yaw toward the way and answers with the yaw the body gets this tick. */
-    static Status drive(Level level, LocalPlayer player, java.util.function.UnaryOperator<Float> turned) {
+    /** {@link #tick}; {@code turn} is given the yaw toward the way and answers with the yaw the body gets this tick. */
+    static Status drive(Level level, LocalPlayer player, java.util.function.UnaryOperator<Float> turn) {
         Plan plan = active;
         if (plan == null) return Status.ARRIVED;
         clearKeys();
@@ -312,8 +356,11 @@ public final class ShortWalk {
             Vec3 b = pts.get(next);
             if (offLine(pos, a, b) > OFF_ROUTE) return Status.OFF_ROUTE;
         }
-        double jumpH = WalkTerrain.jumpHeight(player);
+        if (runs) {
+            return run(level, player, model, pts, turn);
+        }
         int ci = next;
+        double jumpH = WalkTerrain.jumpHeight(player);
         for (int i = Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
             if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH)) {
                 ci = i;
@@ -332,7 +379,7 @@ public final class ShortWalk {
         }
         if (horizontal > 0.3) {
             float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
-            wantYaw = turned.apply(wantYaw + Mth.wrapDegrees(yaw - wantYaw));
+            wantYaw = turn.apply(wantYaw + Mth.wrapDegrees(yaw - wantYaw));
         }
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(toGo, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
@@ -362,6 +409,84 @@ public final class ShortWalk {
             wantJump = true;
             jumpsPressed++;
         }
+        return Status.WALKING;
+    }
+
+    /** A tick of a run ({@link #jumpEarly}): the ticks to come are tried first, so he jumps a step in his stride and comes to rest in one go. */
+    private static Status run(Level level, LocalPlayer player, WalkPhysics.Model model, List<Vec3> pts,
+                              java.util.function.UnaryOperator<Float> turn) {
+        Vec3 pos = player.position();
+        boolean sprint = sprintAllowed && !player.isInWater();
+        float look = turned ? Float.NaN : player.getYRot();
+        double jumpH = WalkTerrain.jumpHeight(player);
+        int end = pts.size() - 1;
+        // The farthest point ahead he gets to in one go; else carefully to the next one.
+        RunAhead ahead = null;
+        RunAhead.Go go = RunAhead.Go.NOT_THIS_WAY;
+        double after = 0;
+        double low = 0;
+        for (carrotAt = Math.min(end, next + CARROT_LOOKAHEAD); carrotAt >= next && go == RunAhead.Go.NOT_THIS_WAY; carrotAt--) {
+            if (carrotAt == next || WalkTerrain.walkable(level, pos, pts.get(carrotAt), jumpH)) {
+                after = 0;
+                low = pts.get(carrotAt).y;
+                for (int i = carrotAt; i < end; i++) {
+                    after += Math.hypot(pts.get(i + 1).x - pts.get(i).x, pts.get(i + 1).z - pts.get(i).z);
+                    low = i < carrotAt + 3 ? Math.min(low, pts.get(i + 1).y) : low;
+                }
+                ahead = new RunAhead(level, player, pts.get(carrotAt), after, low, sprint, look);
+                go = ahead.atSpeed();
+            }
+        }
+        carrotAt++;
+        if (go == RunAhead.Go.NOT_THIS_WAY) {
+            after = 0;
+            ahead = new RunAhead(level, player, pts.get(next), 0, low, sprint, look);
+            go = ahead.carefully();
+        }
+        Vec3 to = pts.get(carrotAt);
+        double dx = to.x - pos.x;
+        double dz = to.z - pos.z;
+        double far = Math.max(1.0e-6, Math.hypot(dx, dz));
+        // In the air he goes half as fast: what he only brushes on his way is passed a little to the side of it.
+        for (int i = 0; i < ASIDE.length && ahead.blocked && after > 0; i++) {
+            Vec3 aside = to.add(-dz / far * ASIDE[i], 0, dx / far * ASIDE[i]);
+            if (new RunAhead(level, player, aside, after, low, sprint, look).free()) {
+                go = RunAhead.Go.ON;
+                ahead.blocked = false;
+                dx = aside.x - pos.x;
+                dz = aside.z - pos.z;
+                far = Math.hypot(dx, dz);
+            }
+        }
+        boolean brake = false;
+        if (carrotAt == end) {
+            Vec3 rest = ahead.rest();
+            double off = Math.hypot(to.x - rest.x, to.z - rest.z);
+            boolean past = (rest.x - to.x) * dx + (rest.z - to.z) * dz > 0;
+            boolean leaving = model.vx * dx + model.vz * dz < -0.05 * far;
+            double press = model.push(false) / (1 - model.friction * WalkPhysics.FRICTION_SCALE); // what one tick of a key carries him
+            if (off < Math.max(0.8 * ARRIVED, 0.6 * press) || player.onGround() && off < NEAR_END && (past || leaving || model.speed() < 0.02)) {
+                return model.speed() < 0.12 && player.onGround() ? Status.ARRIVED : Status.WALKING;
+            }
+            // In the air nothing slows him, so there his landing counts, not the distance; and past it he brakes, he does not turn round.
+            brake = past && !player.onGround() || leaving && far < 2 * NEAR_END;
+        }
+        float way = far < 0.3 || brake ? player.getYRot() : (float) -Math.toDegrees(Math.atan2(dx, dz));
+        turn.apply(player.getYRot() + Mth.wrapDegrees(way - player.getYRot()));
+        turned = Math.abs(Mth.wrapDegrees(player.getYRot() - way)) < 5;
+        double allowed = brake ? 0 : WalkPhysics.speedToStopWithin(far + after, model.friction) + 0.04;
+        wantX = dx / far * allowed;
+        wantZ = dz / far * allowed;
+        sprintOk = sprint && far + after > 1.5;
+        // Caught on a corner the wanted move goes into the wall for good: the key that brings him nearer leads round it.
+        double[] safe = go == RunAhead.Go.NOT_THIS_WAY || sinceProgress > CAUGHT ? ahead.safeMove(player.getYRot()) : null;
+        if (safe != null) {
+            wantX = safe[0];
+            wantZ = safe[1];
+        }
+        chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk);
+        wantJump = go == RunAhead.Go.JUMP;
+        if (wantJump) jumpsPressed++;
         return Status.WALKING;
     }
 

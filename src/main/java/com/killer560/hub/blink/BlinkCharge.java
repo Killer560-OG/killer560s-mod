@@ -2962,26 +2962,7 @@ public final class BlinkCharge {
         if (dx * dx + dz * dz < 1.0E-4) {
             return null;
         }
-        net.minecraft.world.level.Level level = p.level();
-        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-        com.killer560.hub.ap3.Ap3RouteCollide.Shapes world = (minX, minY, minZ, maxX, maxY, maxZ, out) -> {
-            for (int bx = (int) Math.floor(minX); bx <= (int) Math.floor(maxX); bx++) {
-                for (int bz = (int) Math.floor(minZ); bz <= (int) Math.floor(maxZ); bz++) {
-                    // One block lower too: a fence's or wall's 1.5-high shape reaches up out of the block below.
-                    for (int by = (int) Math.floor(minY) - 1; by <= (int) Math.floor(maxY); by++) {
-                        net.minecraft.world.phys.shapes.VoxelShape shape = level.getBlockState(pos.set(bx, by, bz))
-                                .getCollisionShape(level, pos);
-                        if (shape.isEmpty()) {
-                            continue;
-                        }
-                        for (net.minecraft.world.phys.AABB b : shape.toAabbs()) {
-                            out.add(new com.killer560.hub.ap3.Ap3RouteCollide.Box(bx + b.minX, by + b.minY, bz + b.minZ,
-                                    bx + b.maxX, by + b.maxY, bz + b.maxZ));
-                        }
-                    }
-                }
-            }
-        };
+        com.killer560.hub.ap3.Ap3RouteCollide.Shapes world = com.killer560.hub.pathfinding.RunAhead.blocks(p.level());
         com.killer560.hub.ap3.Ap3RouteCollide.Scratch sc = com.killer560.hub.ap3.Ap3RouteCollide.scratch();
         double x = p.getX();
         double y = p.getY();

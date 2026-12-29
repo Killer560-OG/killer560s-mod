@@ -226,6 +226,7 @@ public final class PlayerStatsFeature {
 
     /** Set while the action bar reads NOT ENOUGH MANA; cleared by the next line with a mana figure. An Aspect of the Void cast then fails on the server. */
     private static volatile boolean manaShort;
+    private static volatile int manaRefusals;
     /** Mana an Aspect of the Void costs (its lore in roomsim/SimItemLore). */
     public static final long AOTV_MANA = com.killer560.hub.pathfinding.MoveHooks.AOTV_MANA;
 
@@ -248,6 +249,7 @@ public final class PlayerStatsFeature {
                 SPENT.clear();
             }
             manaShort = true;
+            manaRefusals++;
             manaSeen = 0;
             manaOutAt = now;
             return;
@@ -367,6 +369,9 @@ public final class PlayerStatsFeature {
 
     /** True while the action bar reads NOT ENOUGH MANA and nothing can have come back since. */
     public static boolean manaShortNow() { return manaShort && backSinceShort() == 0; }
+
+    /** NOT ENOUGH MANA lines since launch: one more behind a use says that use was refused. */
+    public static int manaRefusals() { return manaRefusals; }
 
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }

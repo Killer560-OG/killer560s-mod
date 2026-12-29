@@ -207,6 +207,9 @@ public final class ActionGate {
         /** Auto M5 (cheat build, stormm5-1111): the Ragnarock cast with its swaps, and the hits on the real Livid. */
         M5_HOTBAR(Kind.HOTBAR, "m5"),
         M5_WORLD(Kind.WORLD, "m5"),
+        /** Auto Debuff (cheat build, M7 P5): the Last Breath draws, Ice Spray and the hits on his dragon, and their swaps. */
+        AUTO_DEBUFF_HOTBAR(Kind.HOTBAR, "autodebuff"),
+        AUTO_DEBUFF(Kind.WORLD, "autodebuff"),
         /** Relic Triggerbot (M7 P5): picking up the aimed relic and placing it on the aimed cauldron. Wired in
          *  {@code witherdragons.RelicHelpersFeature}, its only caller. */
         RELIC(Kind.WORLD),
@@ -558,7 +561,7 @@ public final class ActionGate {
         return hisClickQueued(client.options.keyAttack) || hisDropQueued(client) || hisSwapQueued(client);
     }
 
-    /** Whether a hotbar key press of his is queued for this tick's {@code handleKeybinds}. */
+    /** One of his hotbar keys goes out in this tick's handleKeybinds, after us; it may be the one of the slot he already holds. */
     public static boolean hisSwapQueued(Minecraft client) {
         for (net.minecraft.client.KeyMapping k : client.options.keyHotbarSlots) {
             if (hisClickQueued(k)) {
@@ -884,8 +887,9 @@ public final class ActionGate {
         // Secret Aura waives the teleport settle only (tickledger-1127): it re-picks its secret, face and turn from this tick's
         // eye, so nothing is stale; the quiet tick after a server position below still holds its block click (RotationPlace).
         // The settle held every route await's chest, lever and essence 3-4 ticks after the landing (379 ticks in 9 runs).
+        // Auto Debuff the same: a leap to a dragon that is spawning leaves it a few ticks for the Ice Spray.
         if (armed && tick < teleportSettleUntilTick && actor.kind != Kind.HOTBAR && !actor.freshEachTick
-                && actor != Actor.SECRET_AURA && actor != Actor.QUIZ_PRESS
+                && actor != Actor.SECRET_AURA && actor != Actor.QUIZ_PRESS && actor != Actor.AUTO_DEBUFF
                 && !(actor == Actor.PUZZLE_WORLD && tick <= mapLandingUntilTick)
                 && !(actor == selfTeleportActor && tick <= selfTeleportUntilTick)) {
             return deny(actor, "settling after a teleport");

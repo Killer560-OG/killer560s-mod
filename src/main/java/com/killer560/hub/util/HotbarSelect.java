@@ -36,6 +36,9 @@ public final class HotbarSelect {
     private static final Identifier HEAD = Identifier.fromNamespaceAndPath("killer560smod", "hotbar_select_head");
     /** Render thread only. */
     private static boolean inTick;
+    /** The slot last selected here, and the client tick of it. */
+    private static int lastSlot = -1;
+    private static long lastTick;
     /** The held slot as last seen or set here; any other one in hand is a pick of his ({@link SlotLoan}). */
     private static int seen = -1;
     private static int picks;
@@ -190,6 +193,9 @@ public final class HotbarSelect {
     /** Whether a held-item change sent now goes ahead of this tick's {@code client_tick_end}. */
     public static boolean inTick() { return inTick && Minecraft.getInstance().isSameThread(); }
 
+    /** Whether a feature put {@code slot} in hand in this tick or the last one: any other change is the player's own. */
+    public static boolean selectedLately(int slot) { return slot == lastSlot && ActionGate.currentTick() - lastTick <= 1; }
+
     /**
      * Selects {@code slot} (0-8). @return true when the server was told now; false when the slot was already held, or
      * when vanilla tells it at the start of the next tick (called outside a tick).
@@ -198,6 +204,8 @@ public final class HotbarSelect {
         if (player.getInventory().getSelectedSlot() == slot) return false;
         hisPicks(player);
         player.getInventory().setSelectedSlot(slot);
+        lastSlot = slot;
+        lastTick = ActionGate.currentTick();
         seen = slot;
         if (!inTick()) return false;
         if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {

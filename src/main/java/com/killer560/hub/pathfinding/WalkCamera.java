@@ -1,5 +1,7 @@
 package com.killer560.hub.pathfinding;
 
+import com.killer560.hub.privacy.LookDither;
+import com.killer560.hub.util.PlaceRotationGuard;
 import com.killer560.hub.util.ServerCorrections;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -136,7 +138,15 @@ public final class WalkCamera {
     }
 
     /** Per render frame. {@code paused} (an etherwarp turn by the map executor) re-bases and writes nothing. */
-    public static void frame(boolean paused) {
+    public static void frame(boolean paused) { move(paused, 0); }
+
+    /** One tick's worth of it in whole mouse counts, for a driver that turns the body under a held camera, where only ticks are seen. */
+    public static void tick() {
+        lastFrameNanos = 0L;
+        move(false, LookDither.count());
+    }
+
+    private static void move(boolean paused, double count) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (!active || player == null) {
             lastFrameNanos = 0L;
@@ -207,6 +217,14 @@ public final class WalkCamera {
         velPitch = approach(velPitch, profile(errPitch, peak * 0.6f, accel * 0.6f), accel * 0.6f, dt);
         float stepYaw = limit(velYaw * (float) dt, errYaw);
         float stepPitch = limit(velPitch * (float) dt, errPitch);
+        if (count > 0) {
+            stepYaw = (float) (Math.rint(stepYaw / count) * count);
+            stepPitch = (float) (Math.rint(stepPitch / count) * count);
+            // A turn that repeats one before a click would go out a hundredth of a degree off: it is a count longer instead.
+            for (int i = 0; i < 16 && PlaceRotationGuard.steer(currentYaw + stepYaw) != currentYaw + stepYaw; i++) {
+                stepYaw += (float) count;
+            }
+        }
         if (Math.abs(stepYaw) < 1.0e-4f && Math.abs(stepPitch) < 1.0e-4f) {
             lastAppliedYaw = currentYaw;
             lastAppliedPitch = currentPitch;

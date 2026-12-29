@@ -243,10 +243,8 @@ Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` 
 `modules/lib-movement.json` (library, strict, requires core and lib-dungeon) owns the planning and warping engine Auto Clear,
 the Interactive Map, Auto Routes, AP3 and the fairy soul walker share: `TeleportUtils` (etherwarp ray math, the hotbar
 etherwarp item's reach, `hopRange`, `standYOn`), `EtherwarpPathfinder`, `DungeonMapPathfinder`, `EtherSearch`,
-`ExactWarpSearch`, `FloorGraphs`, `LevelEtherGrid`, `WarpGraph`, `WarpPace`, `AirOverride`, Short Walk with its planner and
-physics (`ShortWalk`, `LocalPlanner`, `StopShort`, `WalkPhysics`, `WalkTerrain`), Zero Ping Etherwarp's engine and settings
 `ExactWarpSearch`, `FloorGraphs`, `LevelEtherGrid`, `WarpGraph`, `WarpPace`, `TripPrice`, `AirOverride`, Short Walk with its planner and
-physics (`ShortWalk`, `LocalPlanner`, `WalkPhysics`, `WalkTerrain`), Zero Ping Etherwarp's engine and settings
+physics (`ShortWalk`, `LocalPlanner`, `RunAhead`, `StopShort`, `WalkPhysics`, `WalkTerrain`), Zero Ping Etherwarp's engine and settings
 (`ZeroPingEtherwarp`, `ZpewSource`, `ZeroPingEtherwarpConfig`), `BlinkCharge` with `BlinkConfig` and `BlinkLog`,
 `Ap3RouteCollide` (Blink Charge's collision), and Cheat Utils' shared helpers (`CheatUtils`, `CheatUtilsConfig`).
 It is not marked `cheat` yet: legacy (legit) requires it, and its classes are in today's legit jar; it becomes a cheat

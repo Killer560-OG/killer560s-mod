@@ -17,7 +17,8 @@
      "Dungeons Autopilot and map trips: when nothing is known yet of the next room, the first warp toward it goes out at once again instead of a short stand still",
      "Auto Clear, Dungeons Autopilot and Interactive Map: a warp trip at the start of a run or right after a door opens no longer waits up to 0.6 s for the floor to be mapped when the PC is busy",
      "Simon Says: the automatic start retry no longer restarts a device that is already running, and the Restart Key and retries press nothing while Auto Simon Says is off",
-     "AP3: Fast Align no longer draws an anticheat flag when an old copy of your sprint state arrives from the server mid-align"
+     "AP3: Fast Align no longer draws an anticheat flag when an old copy of your sprint state arrives from the server mid-align",
+     "Auto Debuff (M7 dragons, cheat, off by default) now walks itself to your dragon with a new Walk To Dragon setting, on foot with real keys, and works with Human Mode."
     ]
    }
   ]

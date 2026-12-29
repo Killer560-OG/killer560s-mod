@@ -706,6 +706,19 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
 - ActionGate's fixed settles (6 ticks after a >4-block jump, 3 after any screen change) held Breaker Aura's first dig after
   every etherwarp and leap (2026-10-22). An actor that re-picks its target each tick from his current position
   (`Actor.freshEachTick`, only BREAKER_AURA) waives both; the WORLD container rule still applies. Testkit 1022-ap3-breaker-*.
+- **A held use begun in the tick after a release is forgotten by the client** (testkit 1223-autodebuff-draw-ping-40): the server's
+  "not using" for the release arrives behind the new use, and `LocalPlayer.onSyncedDataUpdated` ends it here while the server draws on.
+  Until the next answer brings it back keep the slot and the look, hold the key up and drop his clicks; a second use restarts the draw.
+- **A flying entity is drawn about 3 ticks plus the ping behind the server** (testkit 1222-boss-autodebuff-five): at the edge of an
+  ability's reach measure to `at + (at - lastAt) * (3 + ping / 50)`, not to `position()`, or half of the casts on a moving dragon miss.
+- **At Speed 400 a walk tries the coming ticks first instead of steering by the next waypoint** (`pathfinding/RunAhead`, the run mode
+  `ShortWalk.jumpEarly()` turns on; testkit 1225-boss-autodebuff-starts). He goes 1.1 blocks a tick, slides on for 2 and jumps 9, so
+  steering alone ran into lava beside the way, swung round the end point and stopped at steps. Each tick the run is played on with
+  vanilla's travel and collision: go on, jump now, or take the key after which he can still stop clear of lava.
+  - Never hand back a tick without keys while he still slides (`YIELD_KEYLESS`): it takes his brake away. Under 0.1 blocks a tick it is fine.
+  - With his look held he has only 8 ways to go and one press carries 0.86 blocks: the end needs that much room, and on a corner the wanted
+    move goes into the wall for good, so after 4 ticks without progress the key that brings him nearer decides.
+  - Do not score the ways by progress: a jump one tick later always looks as good, and he never jumps.
 
 ## Threads
 

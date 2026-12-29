@@ -14,11 +14,12 @@
   "relics/place relics": "Cheat build: places your relic when your crosshair is on its own cauldron.",
   "relics/swap to relic": "Cheat build: holds the relic one tick before placing it.",
   "wither dragons": "Tracks the five M7 Phase 5 dragons with spawn timers, health and which one to take (the first to spawn).",
-  "auto debuff": "Cheat build: in M7 prefires Last Breath, jumps, sprays Ice Spray on the dragon's spawn tick, then swaps to your damage weapon and hits it while it is in the killbox.",
-  "auto debuff/mage melee after": "As Mage, keeps meleeing after the Ice Spray hit. Off, stops after the spray.",
+  "auto debuff": "Cheat build: in M7 it runs you to your dragon's spawn, shoots drawn Last Breath arrows up, jumps, uses the Ice Spray Wand the moment the dragon is there, then hits it while it is in its killbox.",
+  "auto debuff/mage melee after": "As Mage, keeps hitting the dragon after the Ice Spray: left clicks, and Wither Impact in between with a Hyperion. Off, stops after the spray.",
+  "auto debuff/human mode": "Does all of it like a person: his look turns the way a hand turns it, he reacts to the dragon, and no two dragons are done from the same spot or with the same timing. Ice Spray lands mostly 2 to 4 ticks later and about 30% fewer hits fit in.",
   "auto debuff/on healer": "Run Auto Debuff while you play Healer.",
   "auto debuff/on mage": "Run Auto Debuff while you play Mage.",
   "auto debuff/on tank": "Run Auto Debuff while you play Tank.",
-  "auto debuff/ping compensation": "Shifts the jump and spray by your real ping so they still land on the spawn tick."
+  "auto debuff/walk to dragon": "Runs you to your dragon's spawn, and on to the next one in time. A movement key of yours takes over; it goes on half a second after you let go. Off, you walk yourself and it takes the dragon you go to."
  }
 }

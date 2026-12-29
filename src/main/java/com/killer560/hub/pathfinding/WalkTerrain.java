@@ -131,8 +131,11 @@ final class WalkTerrain {
         return Double.MAX_VALUE;
     }
 
-    /** Can a player walk (stepping, jumping up to {@code jumpHeight}, dropping up to {@link #MAX_DROP}) straight from {@code from} to {@code to}? Checks the center line and both shoulders; a ladder is trusted. */
-    static boolean walkable(Level level, Vec3 from, Vec3 to, double jumpHeight) {
+    /** Can a player walk (stepping, jumping up to {@code jumpHeight}, dropping up to {@link #MAX_DROP}) straight from {@code from} to {@code to}? Checks the center line and both shoulders; never through lava; a ladder is trusted. */
+    static boolean walkable(Level level, Vec3 from, Vec3 to, double jumpHeight) { return walkable(level, from, to, jumpHeight, null); }
+
+    /** {@link #walkable} for a whole run: refuses ladders, takes any height at the end, and leaves a point of the ground in {@code way} every few blocks. */
+    static boolean walkable(Level level, Vec3 from, Vec3 to, double jumpHeight, java.util.List<Vec3> way) {
         double dx = to.x - from.x;
         double dz = to.z - from.z;
         double length = Math.sqrt(dx * dx + dz * dz);
@@ -148,7 +151,7 @@ final class WalkTerrain {
             double x = from.x + ux * t;
             double z = from.z + uz * t;
             BlockPos feet = BlockPos.containing(x, y + 0.01, z);
-            if (climbable(level, feet) || climbable(level, feet.above())) return true;
+            if (climbable(level, feet) || climbable(level, feet.above())) return way == null;
             double r = rise(level, x, z, y);
             if (r > 0.01) {
                 if (r > jumpHeight - 0.05) return false;
@@ -156,17 +159,21 @@ final class WalkTerrain {
             } else {
                 double drop = dropBelow(level, x, z, y);
                 if (drop > MAX_DROP) return false;
+                if (way != null && drop > 0.01 && !headroom(level, x, z, y)) return false; // he goes in before he drops
                 y -= drop;
             }
             if (!headroom(level, x, z, y)) return false;
+            if (way != null && i % 10 == 0 && i < steps) way.add(new Vec3(x, y, z));
             for (int side = -1; side <= 1; side += 2) {
                 double sx = x + px * side;
                 double sz = z + pz * side;
+                if (LocalPlanner.lava(level, BlockPos.containing(sx, y + 0.01, sz))) return false;
                 BlockPos body = BlockPos.containing(sx, y + 1.2, sz);
                 if (solid(level, body) && collidesNear(level, body, sx, sz, 0.02)) return false;
             }
         }
-        return Math.abs(y - to.y) <= 1.6;
+        if (way != null) way.add(new Vec3(to.x, y, to.z));
+        return way != null || Math.abs(y - to.y) <= 1.6;
     }
 
     /** The nearest climbable block within {@code radius} horizontally of {@code pos}, from the feet up two blocks. */

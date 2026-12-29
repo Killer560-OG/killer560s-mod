@@ -1,6 +1,7 @@
 package com.killer560.hub.pathfinding.mixin;
 
 import com.killer560.hub.pathfinding.AutoWalker;
+import com.killer560.hub.pathfinding.HeldBodyKeys;
 import com.killer560.hub.pathfinding.ShortWalk;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
@@ -43,6 +44,13 @@ public abstract class PathWalkInputMixin extends ClientInput {
             this.keyPresses = new Input(f, b, l, r, ShortWalk.wantJump(), this.keyPresses.shift() || ShortWalk.wantSneak(),
                     ShortWalk.wantSprint());
             this.moveVector = new Vec2((l ? 1f : 0f) - (r ? 1f : 0f), (f ? 1f : 0f) - (b ? 1f : 0f)).normalized();
+            return;
+        }
+        Input turned = HeldBodyKeys.turned(net.minecraft.client.Minecraft.getInstance().player, this.keyPresses);
+        if (turned != this.keyPresses) {
+            this.keyPresses = turned;
+            this.moveVector = new Vec2((turned.left() ? 1f : 0f) - (turned.right() ? 1f : 0f),
+                    (turned.forward() ? 1f : 0f) - (turned.backward() ? 1f : 0f)).normalized();
             return;
         }
         if (!AutoWalker.isSessionActive()) return;
