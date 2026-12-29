@@ -7,7 +7,7 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** The Phone App card's switches, all off by default. The pairings live apart, in {@link PhoneStore}. */
+/** The Phone App card's switches. What a phone may do is off by default. The pairings live apart, in {@link PhoneStore}. */
 public final class PhoneConfig {
 
     private static final Path FILE = ModPaths.config("killer560smod-phonelink.json");
@@ -16,11 +16,12 @@ public final class PhoneConfig {
             .add("control", false, c -> c.control, (c, v) -> c.control = v)
             .add("chat", false, c -> c.chat, (c, v) -> c.chat = v)
             .add("play", false, c -> c.play, (c, v) -> c.play = v)
-            .add("port", false, c -> c.port, (c, v) -> c.port = v);
+            .add("port", false, c -> c.port, (c, v) -> c.port = v)
+            .add("closeAway", true, c -> c.closeAway, (c, v) -> c.closeAway = v);
 
     private static volatile PhoneConfig instance;
 
-    private volatile boolean enabled, control, chat, play, port;
+    private volatile boolean enabled, control, chat, play, port, closeAway = true;
 
     private PhoneConfig() {
     }
@@ -69,4 +70,8 @@ public final class PhoneConfig {
     public boolean isPort() { return port; }
 
     public void setPort(boolean on) { port = may(on, port); }
+
+    public boolean isCloseAway() { return closeAway; }
+
+    public void setCloseAway(boolean on) { closeAway = may(on, closeAway); }
 }

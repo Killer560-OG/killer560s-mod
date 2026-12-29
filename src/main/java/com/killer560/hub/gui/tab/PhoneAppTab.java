@@ -48,6 +48,8 @@ public class PhoneAppTab extends BaseTab {
                 out.add(chatSwitch(cfg, x, y, w));
             }
         }
+        y += 24;
+        out.add(onOffButton("Close Game When Phone Leaves", cfg::isCloseAway, cfg::setCloseAway, cfg::save, rebuild, x, y, w, 18));
         y += 26;
 
         PhoneApp.Pair pair = PhoneApp.pair();

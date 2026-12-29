@@ -4388,6 +4388,8 @@ public final class Ap3Executor {
     private static final double PUSH_SCALE_ALPHA = 0.5;
     private static boolean pushPending;
     private static double pushModelX, pushModelZ, pushBeforeX, pushBeforeZ, pushFriction;
+    /** The movement speed the pending push was priced at. */
+    private static double pushSpeed;
     private static boolean pushAssumedSprint, pushForward;
     /**
      * Whether a forward press RESTARTS a sprint here. It cannot be read from the sprint key: AP3 writes that key's
@@ -4421,6 +4423,7 @@ public final class Ap3Executor {
         pushBeforeX = Ap3AlignMath.horizontalZeroed(v.x, v.z) ? 0.0 : v.x;
         pushBeforeZ = Ap3AlignMath.horizontalZeroed(v.x, v.z) ? 0.0 : v.z;
         pushFriction = m.friction();
+        pushSpeed = Ap3RouteRunner.speedOf(player);
         pushPending = Math.hypot(px, pz) > 1e-6;
     }
 
@@ -4455,6 +4458,10 @@ public final class Ap3Executor {
             // pushed. Reading it anyway is what dragged the scale 0.909 -> 0.705 in one tick at the top of
             // killer560's staircase on 2026-09-22 (model 0.59104, "actual" 0.00006) and then mis-drove everything
             // after it. There is no measurement on a tick the world ate - so do not take one.
+            return;
+        }
+        if (Math.abs(Ap3RouteRunner.speedOf(player) - pushSpeed) > pushSpeed * 1.0E-6) {
+            // His speed changed under the press, and the model reads the new one itself: learned here too it counts twice.
             return;
         }
         Vec3 v = player.getDeltaMovement();

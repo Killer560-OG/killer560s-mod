@@ -125,7 +125,10 @@ public final class PhoneApp {
         if (!PhoneConfig.getInstance().isPlay()) PhoneDirect.endView("Phone Can Play was switched off on the PC.");
         if (!PhoneConfig.getInstance().isPlay() || !PhoneConfig.getInstance().isPort()) PhonePort.closeAny();
         boolean second = ++ticks % 20 == 0;
-        if (second) run(PhoneApp::maintain);
+        if (second) {
+            run(PhoneApp::maintain);
+            PhoneAway.tick(mc);
+        }
         if (!watched || !second && !stateNow) return;
         long now = System.currentTimeMillis();
         JsonArray autos = PhoneState.autos();
@@ -166,13 +169,15 @@ public final class PhoneApp {
             Link l = LINKS.computeIfAbsent(p.id(), id -> new Link(p));
             if (l.wire == null && now >= l.nextTry) l.dial();
         }
-        boolean any = false;
+        boolean any = false, here = false;
         for (Link l : LINKS.values()) {
             if (l.wire != null) l.wire.keepAlive(now);
             l.expire(now);
             any |= l.watching(now);
+            here |= l.direct() || l.watching(now) && !l.left;
         }
         watched = any;
+        PhoneAway.look(here);
         if (pairing != null && now > pair.until()) endPairing(PairState.FAILED, "The code ran out.");
         else if (pairSocket != null) pairSocket.keepAlive(now);
     }
@@ -351,6 +356,8 @@ public final class PhoneApp {
         private final Deque<Long> tries = new ArrayDeque<>();
         /** The phone looks at another game: see {@link PhoneState#BRIEF}. */
         private boolean brief;
+        /** The relay said the phone went, and nothing came from it since. A hint: only {@link PhoneAway} goes by it. */
+        private boolean left;
         private long nextTry, backoff = MIN_BACKOFF_MS, openedAt, heardAt, lastChat;
         /** Each section as this phone last got it. */
         private final Map<String, JsonElement> told = new HashMap<>();
@@ -429,6 +436,7 @@ public final class PhoneApp {
                     JsonObject body = channel.open(m);
                     if (body != null) said(body);
                 }
+                case "peer" -> left = m.has("on") && !m.get("on").getAsBoolean();
                 default -> {
                 }
             }
@@ -555,6 +563,7 @@ public final class PhoneApp {
             // Meant for another open game: a relay that mixes up two lines gets nothing done here.
             if (b.has("g") && !a.equals("stop") && !GAME.equals(PhoneActions.text(b, "g"))) return;
             heardAt = now;
+            left = false;
             if (a.equals("sync") || a.equals("hb")) {
                 boolean was = brief;
                 brief = b.has("brief");

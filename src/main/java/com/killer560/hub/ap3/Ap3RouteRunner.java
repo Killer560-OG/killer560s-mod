@@ -111,9 +111,18 @@ final class Ap3RouteRunner {
     private static Ap3RouteMath.RouteState planStart;
     private static Ap3RouteMath.RouteState predicted;
     private static Ap3DiscretePlanner.Model planModel;
-    /** The movement speed attribute (no sprint) {@link #planModel} was read at, and a change of it no re-plan has answered yet. */
+    /** The movement speed attribute (no sprint) {@link #planModel} was read at. */
     private static double planSpeed;
-    private static boolean speedMoved;
+    /** The plan in hand will not end where it should (made for another speed, or taken up late) until a re-plan lands in time. */
+    private static boolean stale;
+    /** The step from which an unanswered re-plan may be asked for again. */
+    private static int askFrom;
+    /** Ticks a re-plan starts ahead: {@link #PLAN_LATENCY}, and more after one came late. */
+    private static int ahead = PLAN_LATENCY;
+    /** A re-plan's beam once one ran out of time unfinished (0: the configured one): a wide beam gets only a few ticks deep in 300 ms. */
+    private static volatile int narrowBeam;
+    /** Blocks he came off the plan before the last re-plan request measured from where he was. */
+    private static double driftSum;
     /** The world the current plan was made against - the renderer draws the path at its heights. */
     private static volatile Ap3RoutePlanner.Terrain snapshot;
     /** Set by /ap3 dump: the next plan writes everything it was given to a file, for replaying offline. */
@@ -290,6 +299,7 @@ final class Ap3RouteRunner {
                         + " keeping the current one", late, fresh.steps.length);
                 pending = null;
                 fresh = null;
+                stale = true;
             } else {
                 if (late > 0) {
                     LOGGER.info("[AP3 route] the plan arrived {} tick(s) late - starting it at step {}/{}",
@@ -300,7 +310,12 @@ final class Ap3RouteRunner {
                 stepIndex = late;
                 lastPlanStep = late;
                 predicted = stateOf(player);
+                driftSum = 0;
+                // He played the old plan's keys on the late ticks, so this one ends off its mark: one more, asked sooner.
+                stale = late > 0;
+                askFrom = 0;
             }
+            ahead = Math.min(PLAN_LATENCY * 2, Math.max(ahead, PLAN_LATENCY + late));
         }
         if (plan == null) {
             // Nothing to drive. If nobody is working on one either, ask again - a pre-plan still in flight when he
@@ -325,7 +340,10 @@ final class Ap3RouteRunner {
                 retryIn = 0; // the branch above asks for the next one, rate limited
                 return true;
             }
-            return finishLeg(client, player);
+            if (!stale || route.get(route.size() - 1).contains(player.position())) {
+                return finishLeg(client, player);
+            }
+            rest(player); // short of the last node, or past it
         }
         if (predicted != null && planModel != null) {
             // A blessing or a potion: the plan's keys go on at the new speed, and one made for it is asked for at once.
@@ -336,7 +354,12 @@ final class Ap3RouteRunner {
                 planModel = planModel.at(planModel.baseSpeedAttr * speed / planSpeed);
                 planSpeed = speed;
                 predicted = stateOf(player);
-                speedMoved = true;
+                stale = true;
+                askFrom = 0;
+                driftSum = 0;
+                planning = false; // what is searched for or waiting now is for the old speed
+                pending = null;
+                acceptFrom = planSeq.get() + 1;
             }
         }
         // Drift: the game and the plan disagree (a mob, a slab, a lag spike). Re-plan from where you really are.
@@ -345,7 +368,7 @@ final class Ap3RouteRunner {
         if (predicted != null) {
             double off = Math.hypot(player.getX() - predicted.x, player.getZ() - predicted.z);
             drifted = off > DRIFT_LIMIT;
-            lost = off > LOST_LIMIT;
+            lost = off + driftSum > LOST_LIMIT;
             if (drifted) {
                 LOGGER.info("[AP3 route] {} blocks off the plan - re-planning{}",
                         String.format(Locale.US, "%.2f", off), lost ? " (lost - holding still)" : "");
@@ -355,25 +378,21 @@ final class Ap3RouteRunner {
         // The routine re-sync is there to catch the world moving under a plan. When the plan is complete and the
         // game is following it to within a few hundredths, there is nothing to re-sync and a re-plan only risks
         // arriving late - so leave a route that is working alone.
-        boolean worthReplanning = drifted || speedMoved || !plan.complete
+        boolean worthReplanning = !plan.complete
                 || (predicted != null && Math.hypot(player.getX() - predicted.x, player.getZ() - predicted.z) > 0.05);
         if (lost) {
             // Properly lost (a correction, a wall, a leap): the schedule means nothing here. No keys for the few ticks a
             // re-plan takes, and it goes on from where that lets him come to rest. (With no plan at all it would be a
             // first plan, which searches for seconds.)
-            Ap3RoutePlanner.Plan rest = new Ap3RoutePlanner.Plan();
-            rest.steps = new Ap3RoutePlanner.Step[PLAN_LATENCY];
-            java.util.Arrays.fill(rest.steps, new Ap3RoutePlanner.Step(Ap3DiscretePlanner.NONE, player.getYRot(), false, false));
-            plan = rest;
-            stepIndex = 0;
-            predicted = stateOf(player);
-            planning = false;
-            pending = null;
-            acceptFrom = planSeq.get() + 1;
+            rest(player);
         }
-        if (!planning && worthReplanning && (drifted || speedMoved || stepIndex - lastPlanStep >= REPLAN_EVERY)) {
+        // An answer that waits for its step is left to land: asked for again every tick, each new one would start further
+        // on and none would ever be driven. Only a new drift (measured from that request on) replaces it.
+        boolean due = stale || !plan.complete && plan.steps.length - stepIndex <= ahead;
+        if (!planning && (drifted || pending == null
+                && (due && stepIndex >= askFrom || worthReplanning && stepIndex - lastPlanStep >= REPLAN_EVERY))) {
             lastPlanStep = stepIndex;
-            speedMoved = false;
+            askFrom = stepIndex + 3;
             replanAhead(client, player);
         }
         Ap3RoutePlanner.Step step = plan.steps[stepIndex++];
@@ -396,22 +415,42 @@ final class Ap3RouteRunner {
         return true;
     }
 
+    /** No keys for the few ticks a re-plan takes: whatever was being driven or searched for is dropped. */
+    private static void rest(LocalPlayer player) {
+        Ap3RoutePlanner.Plan rest = new Ap3RoutePlanner.Plan();
+        rest.steps = new Ap3RoutePlanner.Step[PLAN_LATENCY];
+        java.util.Arrays.fill(rest.steps, new Ap3RoutePlanner.Step(Ap3DiscretePlanner.NONE, player.getYRot(), false, false));
+        plan = rest;
+        stepIndex = 0;
+        askFrom = 0;
+        predicted = stateOf(player);
+        driftSum = 0;
+        planning = false;
+        pending = null;
+        acceptFrom = planSeq.get() + 1;
+    }
+
     /** His movement speed attribute with sprinting's share out. */
-    private static double speedOf(LocalPlayer player) {
+    static double speedOf(LocalPlayer player) {
         double v = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
         return player.isSprinting() ? v / Ap3AlignMath.SPRINT_MULTIPLIER : v;
     }
 
     /**
-     * Starts a search from where the plan says you will be {@link #PLAN_LATENCY} ticks from now (or from the measured
+     * Starts a search from where the plan says you will be {@link #ahead} ticks from now (or from the measured
      * state when the two have already come apart), so the answer is still current when it arrives.
      */
     private static void replanAhead(Minecraft client, LocalPlayer player) {
         // Start from where he REALLY is, carried forward by the steps the current plan will drive in the meantime,
         // so the new schedule begins exactly where the old one hands over and nothing has to stop.
         Ap3RouteMath.RouteState from = stateOf(player);
+        if (predicted != null) {
+            driftSum += Math.hypot(from.x - predicted.x, from.z - predicted.z);
+        }
+        predicted = from.copy();
+        pending = null;
         int at = stepIndex;
-        for (int i = 0; i < PLAN_LATENCY && stepIndex + i < plan.steps.length; i++) {
+        for (int i = 0; i < ahead && stepIndex + i < plan.steps.length; i++) {
             Ap3RoutePlanner.Step st = plan.steps[stepIndex + i];
             Ap3RouteMath.step(from, st.keys(), st.yaw(), st.jump(), st.sprint(), planModel, planWorld());
             at = stepIndex + i + 1;
@@ -553,6 +592,11 @@ final class Ap3RouteRunner {
 
     private static void begin(Minecraft client, LocalPlayer player, Ap3Node first) {
         collectRoute(first);
+        stale = false;
+        ahead = PLAN_LATENCY;
+        narrowBeam = 0;
+        driftSum = 0;
+        askFrom = 0;
         if (takePrePlan(first, player)) {
             acceptFrom = planSeq.get() + 1; // the pre-plan is in hand; ignore any other one still being computed
             // Walked up to it with a plan already in hand: drive that, and correct it from the measured state.
@@ -692,7 +736,8 @@ final class Ap3RouteRunner {
         // on a worker, nothing in the game waits on it, and Ap3RouteCache keeps the answer so the price is paid
         // once and never again. A re-plan mid-run gets the old small budget: there, every millisecond it spends is
         // a tick the route is coasting.
-        options.beam = firstPlan ? Math.min(4000, cfg.getRouteBeam() * 3) : cfg.getRouteBeam();
+        options.beam = firstPlan ? Math.min(4000, cfg.getRouteBeam() * 3)
+                : narrowBeam > 0 ? Math.min(narrowBeam, cfg.getRouteBeam()) : cfg.getRouteBeam();
         // A long route is a bigger problem and needs proportionally more of everything.
         // Both the time AND the tick ceiling scale with how far there is to go - 160 ticks is only eight seconds of
         // running, which a long chain passes without reaching the end, and no amount of budget helps once the
@@ -780,6 +825,9 @@ final class Ap3RouteRunner {
                 // he really uses and push it out of the file.
                 if (firstPlan) {
                     Ap3RouteCache.offer(signature, start, p);
+                }
+                if (!firstPlan && !p.complete && p.note.contains("time budget")) {
+                    narrowBeam = Math.max(100, options.beam / 4);
                 }
                 // Only publish if no newer request has been made since this one started. Writing the plan and its
                 // sequence as two separate fields let a slow worker overwrite a fresher answer and then have its
