@@ -223,6 +223,10 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static final ConcurrentHashMap<Long, byte[]> PREVIOUS = new ConcurrentHashMap<>();
 
+    static {
+        com.killer560.hub.crushers.CrusherField.dropped = LevelEtherGrid::recheck;
+    }
+
     private static void markDirty(long key) {
         Entry old = CACHE.remove(key);
         if (old != null) {
@@ -450,11 +454,25 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         if (watch != null && watch.distSqr(pos) <= WATCH_RANGE_SQ) {
             watchHits++;
         }
-        markDirty(sectionKey(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
+        // A crusher's slices move every few ticks: counted as changes they never let a search be ready.
+        if (!com.killer560.hub.crushers.CrusherField.swept(pos)) {
+            markDirty(sectionKey(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
+        }
         if (mirrorOn && FRESH_COLUMNS.add(columnKey(pos.getX() >> 4, pos.getZ() >> 4))) {
             // The server only sends block changes for a chunk it sent him, so his copy is current and the whole column
             // now reads from it instead of the snapshot.
             columnSwitched(pos.getX() >> 4, pos.getZ() >> 4);
+        }
+    }
+
+    /** Reads the sections a box touches again: changes in it were left out. */
+    private static void recheck(net.minecraft.world.phys.AABB box) {
+        for (int x = (int) box.minX >> 4; x <= (int) box.maxX - 1 >> 4; x++) {
+            for (int y = (int) box.minY >> 4; y <= (int) box.maxY - 1 >> 4; y++) {
+                for (int z = (int) box.minZ >> 4; z <= (int) box.maxZ - 1 >> 4; z++) {
+                    markDirty(sectionKey(x, y, z));
+                }
+            }
         }
     }
 

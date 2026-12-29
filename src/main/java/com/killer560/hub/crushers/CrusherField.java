@@ -65,7 +65,7 @@ public final class CrusherField {
 
     private static void tick(Minecraft client) {
         if (client.level == null || !DungeonState.isInDungeon()) {
-            live = List.of();
+            replace(List.of());
             built = "";
             return;
         }
@@ -116,7 +116,23 @@ public final class CrusherField {
                 if (m.room().equalsIgnoreCase(names.get(n))) next.add(new Live(m, found.get(n)));
             }
         }
+        replace(next);
+    }
+
+    /** A sweep no longer read as air: the block cache reads it again. */
+    public static java.util.function.Consumer<AABB> dropped = box -> {};
+
+    private static void replace(List<Live> next) {
+        for (Live l : live) dropped.accept(l.volume);
         live = next;
+    }
+
+    /** Whether a planner reads {@code pos} as air whatever it holds ({@link #planFlags}). */
+    public static boolean swept(BlockPos pos) {
+        for (Live l : live) {
+            if (l.volume.contains(pos.getX(), pos.getY(), pos.getZ())) return true;
+        }
+        return false;
     }
 
     /** Whether this floor holds any mover: callers gate on it. */
