@@ -1293,6 +1293,12 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - An Auto Clear hop that lands in a route node's ring would start that route mid-clear: `AutoRoutesFeature` latches the node while `AutoClearFeature.isBusy()`; a start-node trip clears the latch.
 - A handed-over key room whose own key was picked up must hand back at once: the key drops at its last starred death, so a remembered mob or spawn spot of it is stale (flake1020-1208; 6eaa588389 exempted only the spawn-spot hold and 1020-sim-ac-keyroom handover-far still waited 8-36 ticks on "a mob of the room is still known").
 - A key pickup belongs to the room he stood in when its chat line came (`DungeonKeys.ownPickupAt`), not to the room he is in when `decide()` next runs: nothing is decided on a trip, so the last room's key, coming with the trip to the next room under way, was taken for that room's own and the room left with all its mobs. Not judged by deaths: on Hypixel a room is rightly left with 0 counted deaths, its last mob dying in the tick the key is picked up (8 of his 167 pickups).
+- Hypixel takes a key's stand away 1 to 3 ticks AFTER the pickup line, a teammate's too, and the stand and the line mostly come in
+  the same tick. A reader of the stands alone goes for the key again: in his logs Auto Clear 411 times (675 ticks) and the
+  Autopilot 9 times (12 ticks each), and a teammate's pickup out of view stayed as a key still lying there. So
+  `DungeonKeys.dropped` and `known` leave out every stand of that kind for 20 ticks after a pickup line (two of a kind never lie at
+  once: none in 527 drops); what times the drop itself reads `stands`. The sim keeps the stand that tick too (`SimKeys`).
+- `TripCache` corridors hold a landing as feet height, the block's y + 1. `dropSettledMiss` compared the block's y and never dropped a trip.
 - `KeyRooms` counts a room entered only while he STANDS in it: a map trip that hops through an unentered key room in the air is not an entry (the sim, like Hypixel, insta clears it on the next teleport in), and counting it let Auto Clear etherwarp in and lose the key (1020-sim-ac-keyroom "nothing ran").
 ## Looking for starred mobs where there are none (starsearch-1223, his 19 runs of 12-23)
 - 401 "looking" ticks in 120 looks: 52 after a landing (213 ticks), 59 after a death (164), 9 others (24). The list and the

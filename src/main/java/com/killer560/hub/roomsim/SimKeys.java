@@ -15,6 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,6 +34,8 @@ public final class SimKeys {
 
     /** Dropped keys not yet picked up: the stand's UUID -> blood key? */
     private static final Map<UUID, Boolean> DROPPED = new ConcurrentHashMap<>();
+    /** Stands picked up in the last server tick: Hypixel takes one away a tick after its pickup line. Server thread. */
+    private static final List<Entity> PICKED = new ArrayList<>();
     private static volatile int witherKeys;
     private static volatile boolean bloodKey;
     private static volatile String lastPickup;
@@ -45,7 +49,7 @@ public final class SimKeys {
         // A right click on a key's stand would take its head off (vanilla armor-stand swap). Refused on the server
         // only, so the client sends exactly what it would send on Hypixel.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-                !level.isClientSide() && entity != null && DROPPED.containsKey(entity.getUUID())
+                !level.isClientSide() && entity != null && (DROPPED.containsKey(entity.getUUID()) || PICKED.contains(entity))
                         ? InteractionResult.FAIL : InteractionResult.PASS);
     }
 
@@ -106,6 +110,8 @@ public final class SimKeys {
     }
 
     private static void tick(MinecraftServer server) {
+        PICKED.forEach(Entity::discard);
+        PICKED.clear();
         if (!SimState.isActive() || DROPPED.isEmpty()) return;
         try {
             ServerLevel level = server.overworld();
@@ -120,7 +126,7 @@ public final class SimKeys {
                     if (d > range) continue;
                     boolean blood = e.getValue();
                     DROPPED.remove(e.getKey());
-                    stand.discard();
+                    PICKED.add(stand);
                     if (blood) {
                         bloodKey = true;
                     } else {

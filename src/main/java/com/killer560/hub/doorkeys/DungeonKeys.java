@@ -1,6 +1,7 @@
 package com.killer560.hub.doorkeys;
 
 import com.killer560.hub.secrets.DungeonState;
+import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ChatObserver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -118,10 +119,22 @@ public final class DungeonKeys {
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
             var player = Minecraft.getInstance().player;
             Dropped key = player == null ? null : keyOf(entity);
-            if (key != null && flatDistance(player, key) > SURELY_IN_VIEW) {
+            if (key != null && flatDistance(player, key) > SURELY_IN_VIEW && !taken(key)) {
                 LEFT_VIEW.put(key.id(), key);
             }
         });
+    }
+
+    /** Stands lying there at a pickup line of their kind, by id, and its tick. Two keys of a kind never lie at once (none in
+     *  527 drops), and Hypixel takes the stand away 1 to 3 ticks after the line: until then it is no key to go for, and
+     *  going then it did not leave his view. */
+    private static final Map<Integer, Long> TAKEN = new HashMap<>();
+    /** Longer than a taken stand stays: one still there then was not picked up. */
+    private static final int TAKEN_TICKS = 20;
+
+    private static boolean taken(Dropped key) {
+        Long at = TAKEN.get(key.id());
+        return at != null && ActionGate.currentTick() - at <= TAKEN_TICKS;
     }
 
     /** Keys whose stand left the client's view far off: still lying there. Forgotten on a pickup line of their kind, a new
@@ -139,8 +152,14 @@ public final class DungeonKeys {
         return Math.hypot(from.getX() - key.x(), from.getZ() - key.z());
     }
 
-    private static void forget(boolean blood) {
+    /** A pickup line, anyone's: the key of that kind is no longer lying anywhere. */
+    private static void pickedUp(boolean blood) {
         LEFT_VIEW.values().removeIf(k -> k.blood() == blood);
+        for (Dropped key : stands(Minecraft.getInstance())) {
+            if (key.blood() == blood) {
+                TAKEN.put(key.id(), ActionGate.currentTick());
+            }
+        }
     }
 
     static void onChat(String raw) {
@@ -160,14 +179,14 @@ public final class DungeonKeys {
             lastPickupLine = msg;
             logUnfetched(msg);
             witherAhead(1);
-            forget(false);
+            pickedUp(false);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
             // May come beside the "has obtained" line: never more than one key from it.
             chatWither = Math.max(chatWither, 1);
             pickups++;
             lastPickupLine = msg;
             logUnfetched(msg);
-            forget(false);
+            pickedUp(false);
         } else if (WITHER_DOOR_OPENED.matcher(msg).matches()) {
             chatWither = Math.max(0, chatWither - 1);
             witherAhead(-1);
@@ -179,7 +198,7 @@ public final class DungeonKeys {
             }
             lastPickupLine = msg;
             bloodAhead(1);
-            forget(true);
+            pickedUp(true);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
             chatBlood = false;
             bloodDoorOpened = true;
@@ -249,6 +268,7 @@ public final class DungeonKeys {
             bloodDoorOpened = false;
             LEFT_VIEW.clear();
             LYING.clear();
+            TAKEN.clear();
         }
     }
 
@@ -310,8 +330,15 @@ public final class DungeonKeys {
         return lastPickupLine;
     }
 
-    /** Every dropped key the client can see. Client thread. */
+    /** Every dropped key the client can see that has not just been picked up. Client thread. */
     public static List<Dropped> dropped(Minecraft client) {
+        List<Dropped> out = stands(client);
+        out.removeIf(DungeonKeys::taken);
+        return out;
+    }
+
+    /** Every key stand the client can see, one just picked up too (most are taken in the tick they drop). Client thread. */
+    public static List<Dropped> stands(Minecraft client) {
         List<Dropped> out = new ArrayList<>();
         if (client == null || client.level == null) {
             return out;

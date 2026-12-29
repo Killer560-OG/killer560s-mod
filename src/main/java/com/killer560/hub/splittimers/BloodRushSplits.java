@@ -238,7 +238,7 @@ public final class BloodRushSplits {
             boolean aFirst = dist[sides[0]] <= dist[sides[1]];
             onDoorDown(now, side(layout, aFirst ? sides[0] : sides[1]), side(layout, aFirst ? sides[1] : sides[0]));
         }
-        for (DungeonKeys.Dropped key : DungeonKeys.dropped(client)) {
+        for (DungeonKeys.Dropped key : DungeonKeys.stands(client)) {
             if (keyStandsSeen.add(key.id())) {
                 int room = layout.roomAtWorld(key.x(), key.z());
                 double d = Math.sqrt(client.player.distanceToSqr(key.x(), key.y(), key.z()));

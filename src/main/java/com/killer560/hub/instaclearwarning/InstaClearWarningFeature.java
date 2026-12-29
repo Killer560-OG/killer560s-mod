@@ -386,7 +386,7 @@ public final class InstaClearWarningFeature {
 
         @Override
         public boolean keyOnGround(boolean blood) {
-            return DungeonKeys.dropped(client).stream().anyMatch(d -> d.blood() == blood);
+            return DungeonKeys.stands(client).stream().anyMatch(d -> d.blood() == blood);
         }
 
         @Override

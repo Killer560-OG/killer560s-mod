@@ -196,7 +196,7 @@ public final class TripCache {
             for (Map.Entry<String, Entry> me : byFrom.entrySet()) {
                 double[] c = me.getValue().corridor;
                 for (int i = 0; i + 5 < c.length; i += 6) {
-                    if ((int) Math.floor(c[i + 3]) == landing.getX() && (int) Math.floor(c[i + 4]) == landing.getY()
+                    if ((int) Math.floor(c[i + 3]) == landing.getX() && (int) Math.floor(c[i + 4]) == landing.getY() + 1
                             && (int) Math.floor(c[i + 5]) == landing.getZ() && (int) Math.floor(c[i]) == stand.getX()
                             && (int) Math.floor(c[i + 2]) == stand.getZ()
                             && (int) Math.floor(c[i + 1] - EtherSearch.SNEAK_EYE - 0.2) == stand.getY()) {

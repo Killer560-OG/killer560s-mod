@@ -50,7 +50,9 @@
      "Auto Boulder, Auto Fairy Souls and Auto Secret no longer announce your own Hyperion or Aspect teleport as a server correction.",
      "Auto Routes Superboom, use and Dungeon Breaker nodes go with their own item when you change hotbar slots while the look turns.",
      "After switching accounts in game, Discord Link and Share To Website use the new account: no more of the last account's code, link, board times or unfinished delete.",
-     "Auto Clear, Interactive Map and Autopilot: a short teleport past a hopper is planned the way Hypixel cuts it short, so the warps after it no longer land off; the etherwarp box and the dungeon sim's warps now follow Hypixel's exact look at block corners"
+     "Auto Clear, Interactive Map and Autopilot: a short teleport past a hopper is planned the way Hypixel cuts it short, so the warps after it no longer land off; the etherwarp box and the dungeon sim's warps now follow Hypixel's exact look at block corners",
+     "Your own attack while AP3 is lining you up is no longer sent aimed wrong, which drew an anticheat flag",
+     "Auto Clear and Dungeons Autopilot no longer go for a key that was just picked up."
     ]
    }
   ]
