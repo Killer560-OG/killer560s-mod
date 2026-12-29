@@ -30,7 +30,9 @@
      "Dungeon sim: the map in hand opens the room behind the green room's gate as the run starts and the room behind a wither or blood door as that door opens, as Hypixel's map does, and draws a room not opened yet as one tile.",
      "Dungeons Autopilot: a room whose route once counted none of its secrets is no longer left out of every later run",
      "Auto Clear, Dungeons Autopilot and map trips are planned ahead again at the start of a run on floors with crusher rooms: the moving crushers no longer stop the planning",
-     "Auto Routes and Auto Secret no longer draw an anticheat flag when you right click while they dig"
+     "Auto Routes and Auto Secret no longer draw an anticheat flag when you right click while they dig",
+     "Auto Boulder with Secret Aura on no longer waits on itself: it turns and runs from the first tick, the chest is clicked the moment it is in reach, and it runs out on that click, going back only if the chest never answers",
+     "Dungeon sim: an L room on a drawn floor or map code shows as one room on the map, and no door opens into the empty quarter of its box"
     ]
    }
   ]

@@ -601,11 +601,13 @@ public final class RewardChest {
      * since. The ack keeps a busy server from being clicked twice; a server that sends none is given {@link #NO_ACK_ROUND_TRIPS}.
      */
     private boolean unanswered() {
+        return unanswered(clickSeq, sinceClick);
+    }
+
+    /** {@link #unanswered()} for the chest click sent {@code since} ticks ago with prediction sequence {@code seq}. */
+    static boolean unanswered(int seq, int since) {
         int due = answerTicks();
-        if (sinceClick <= due) {
-            return false;
-        }
-        return com.killer560.hub.util.ChestWindows.acked(clickSeq) || sinceClick > due * NO_ACK_ROUND_TRIPS;
+        return since > due && (com.killer560.hub.util.ChestWindows.acked(seq) || since > due * NO_ACK_ROUND_TRIPS);
     }
 
     /** Ticks a click's window takes to come back: his measured round trip, any server stall in progress, and the slack. */

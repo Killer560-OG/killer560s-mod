@@ -23,6 +23,7 @@ public final class AutoPuzzlesModule implements ModModule {
         PuzzleHooks.note = AutoPuzzleActivity::note;
         com.killer560.hub.dungeon.SimHost.puzzleFailed = AutoPuzzleActivity::simFailed;
         PuzzleHooks.boulderPosition = AutoBoulder::onServerPosition;
+        PuzzleHooks.awaitsChest = AutoBoulder::awaits;
         PuzzleHooks.beamsSound = AutoBeams::onSound;
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoPuzzlesTab::new);

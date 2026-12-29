@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 
 import java.util.function.BooleanSupplier;
@@ -21,6 +22,8 @@ public final class PuzzleHooks {
     public static volatile BooleanSupplier waterWarps = () -> false;
     /** Auto Water Board plays the board he is at and opens its chest itself: Secret Aura leaves that chest alone. */
     public static volatile BooleanSupplier waterChest = () -> false;
+    /** Auto Boulder runs up to this chest for Secret Aura's click: no in-range wait before it. */
+    public static volatile Predicate<BlockPos> awaitsChest = p -> false;
     public static volatile Supplier<String> what = () -> "";
     public static volatile Consumer<String> note = tag -> { };
     public static volatile Runnable boulderPosition = () -> { };

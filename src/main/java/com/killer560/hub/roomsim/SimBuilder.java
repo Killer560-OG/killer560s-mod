@@ -137,6 +137,8 @@ public final class SimBuilder {
             RoomDoorPieces.takeSwapped();   // counted by the pastes below, reported with the doors
             DeucesChestDoorway.clearWorld();
             boolean[] handled = new boolean[decoded.cellRoom().length];
+            // The cells the map is given: the paste keeps an L's whole 2x2 box, the room is three of its tiles.
+            int[] mapCells = decoded.cellRoom().clone();
             for (int cell = 0; cell < decoded.cellRoom().length; cell++) {
                 if (handled[cell]) continue;
                 int nameIndex = decoded.cellRoom()[cell];
@@ -195,11 +197,10 @@ public final class SimBuilder {
                 final RoomLibrary.Room fr = room;
                 // After the whole map is placed: a secret written before the paste reaches its cell is pasted over.
                 afterBuild.add(() -> SimSecrets.place(level, fr, fgx, fgz, rot));
-                // For Secret Waypoints, on the cells the map gives the room (an L is three tiles, not its 2x2 box).
-                int[] footprintCells = new int[footprint.size()];
-                for (int i = 0; i < footprintCells.length; i++) {
-                    footprintCells[i] = footprint.get(i);
-                }
+                cutNotch(mapCells, gx, gz, RoomLShape.missingTilePasted(room, rot));
+                // For Secret Waypoints, on the cells the map gives the room.
+                int[] footprintCells = footprint.stream().mapToInt(Integer::intValue)
+                        .filter(c -> mapCells[c] == nameIndex).toArray();
                 SimRoomIndex.add(room, gx, gz, rot, footprintCells);
                 // So the build can read the blocks back and check them (SimBuildAudit).
                 SimBuildAudit.record(room, gx, gz, rot);
@@ -452,7 +453,7 @@ public final class SimBuilder {
                 // Client thread, where LiveMapFeature's arrays live; without it the live map and every layout
                 // reader are blank in the sim (the world scan only fills from Hypixel's markers).
                 com.killer560.hub.livemap.LiveMapFeature.publishSimFloor(
-                        decoded.cellRoom(), decoded.cellDoor(), decoded.nameTable(), clayByRoom);
+                        mapCells, decoded.cellDoor(), decoded.nameTable(), clayByRoom);
                 SimWorld.buildFinished(client, null);
                 ModChat.send("Sim", ModChat.text("Built "), ModChat.value(String.valueOf(roomCount)),
                         ModChat.text(" room(s)."));
@@ -1646,40 +1647,32 @@ public final class SimBuilder {
     /**
      * The map cells one room loaded on its own covers (index 0): tiles and the connectors between them.
      * An L is not its bounding box: the live map's union refuses a fourth tile for shape "L", so filling the box
-     * split it into two labeled groups. The missing quarter comes from {@link RoomLShape#missingTile}, and its
-     * connectors and the box's middle cell go with it.
+     * split it into two labeled groups.
      */
     static int[] singleRoomCells(RoomLibrary.Room room, int centre) {
         int g = DungeonLayout.GRID;
         int[] cellRoom = new int[g * g];
         java.util.Arrays.fill(cellRoom, MapCode.NO_ROOM);
-        int tilesX = tilesOf(room.sizeX);
-        int tilesZ = tilesOf(room.sizeZ);
-        boolean[][] present = new boolean[tilesX][tilesZ];
-        for (boolean[] row : present) {
-            java.util.Arrays.fill(row, true);
+        for (int gx = centre; gx <= centre + (tilesOf(room.sizeX) - 1) * 2; gx++) {
+            for (int gz = centre; gz <= centre + (tilesOf(room.sizeZ) - 1) * 2; gz++) {
+                put(cellRoom, gx, gz);
+            }
         }
-        int[] missing = RoomLShape.missingTilePasted(room, 0);
-        if (missing != null && tilesX == 2 && tilesZ == 2) {
-            present[missing[0]][missing[1]] = false;
-        }
-        for (int tx = 0; tx < tilesX; tx++) {
-            for (int tz = 0; tz < tilesZ; tz++) {
-                if (!present[tx][tz]) continue;
-                put(cellRoom, centre + tx * 2, centre + tz * 2);
-                if (tx + 1 < tilesX && present[tx + 1][tz]) {
-                    put(cellRoom, centre + tx * 2 + 1, centre + tz * 2);
-                }
-                if (tz + 1 < tilesZ && present[tx][tz + 1]) {
-                    put(cellRoom, centre + tx * 2, centre + tz * 2 + 1);
-                }
-                if (tx + 1 < tilesX && tz + 1 < tilesZ && present[tx + 1][tz] && present[tx][tz + 1]
-                        && present[tx + 1][tz + 1]) {
-                    put(cellRoom, centre + tx * 2 + 1, centre + tz * 2 + 1);
+        cutNotch(cellRoom, centre, centre, RoomLShape.missingTilePasted(room, 0));
+        return cellRoom;
+    }
+
+    /** Takes an L's missing quarter ({@link RoomLShape#missingTilePasted}, null for any other room) out of the room
+     *  anchored at {@code gx, gz}: that tile, its two connectors and the box's middle cell. */
+    private static void cutNotch(int[] cellRoom, int gx, int gz, int[] missing) {
+        if (missing == null) return;
+        for (int x = gx + missing[0] * 2 - 1; x <= gx + missing[0] * 2 + 1; x++) {
+            for (int z = gz + missing[1] * 2 - 1; z <= gz + missing[1] * 2 + 1; z++) {
+                if (x >= gx && x <= gx + 2 && z >= gz && z <= gz + 2) {
+                    cellRoom[z * DungeonLayout.GRID + x] = MapCode.NO_ROOM;
                 }
             }
         }
-        return cellRoom;
     }
 
     /** The grid cells a {@link #singleRoomCells} array gives the room. */

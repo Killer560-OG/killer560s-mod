@@ -100,6 +100,7 @@ public final class SecretAuraFeature {
     private static final Map<Long, Boolean> leverInitialState = new HashMap<>();
     private static long lastClickMs = 0;
     private static Long lastClickKey = null;
+    private static int lastClickSeq = -1;
     /** {@code util/ChestWindows.count} as the last chest click went out: a chest window since then is its answer, shown
      *  or not (Auto Close Chest cancels the screen, so "a screen opened" never fires with it on). */
     private static int lastClickWindows = 0;
@@ -434,7 +435,8 @@ public final class SecretAuraFeature {
             }
             seenNow.add(key);
             long first = firstSeenMs.computeIfAbsent(key, k -> now);
-            if (!routeWaits && !(ap3Running && "bossLever".equals(kind)) && now - first < cfg.getAuraCooldownMs()) {
+            if (!routeWaits && !(ap3Running && "bossLever".equals(kind)) && now - first < cfg.getAuraCooldownMs()
+                    && !com.killer560.hub.autopuzzles.PuzzleHooks.awaitsChest.test(pos)) {
                 logCand(key, "inRangeWaitingClickDelay", kind, pos, distSq, "inRangeMs=" + (now - first)
                         + " needMs=" + cfg.getAuraCooldownMs());
                 continue;
@@ -614,6 +616,7 @@ public final class SecretAuraFeature {
         com.killer560.hub.util.ActionGate.holdHisUse(client);
         int windowsBefore = lastClickWindows;
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
+        lastClickSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
         LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
                 bestKind, xyz(bestPos), hit.getDirection(), fmt(hit.getLocation().x), fmt(hit.getLocation().y),
                 fmt(hit.getLocation().z), fmt(Math.sqrt(bestDist)), count, MAX_ATTEMPTS, powered,
@@ -1106,6 +1109,11 @@ public final class SecretAuraFeature {
     /** Shared with {@code secrettrigger.SecretTriggerbotFeature}: whether this secret is already looted/flipped. */
     public static boolean isDone(BlockPos pos) {
         return done.contains(pos.asLong());
+    }
+
+    /** The prediction sequence of this aura's last click when it went to the chest at {@code pos}, else -1. */
+    public static int chestClick(BlockPos pos) {
+        return lastClickKey != null && lastClickKey == pos.asLong() ? lastClickSeq : -1;
     }
 
     /** Shared with {@code secrettrigger.SecretTriggerbotFeature}: record a secret it confirmed looted. */

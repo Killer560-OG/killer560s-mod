@@ -243,6 +243,16 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   to ask `player.maxUpStep()` first.
 - **Boulder looks at the chest before it is in reach**: Secret Aura's click goes at once along a look the server has heard,
   and waited up to 10 ticks for the turn when the look came down only at the bars.
+- **Boulder's Secret Aura run has no wait of its own left** (boulder-speed-1225; it spent 15 to 17 ticks a room on them). The
+  body turns whole in one tick: the camera is held, so nothing is seen of it (his "really choppy" of 10-06 was his real look,
+  which the Buttons mode still turns at a hand's pace). The aura's Click Delay is skipped for this one chest
+  (`PuzzleHooks.awaitsChest`). He runs out on the tick after the click, not after its answer: of 959 chest clicks in his logs of
+  12-20 to 12-24 none was lost and 957 were answered within 9 ticks, so after 10 he goes back for it (`AutoBoulder.clickLost`).
+  No turn in the click's own tick: GrimAC's RotationPlace judges the click by that tick's look too. The window now arrives on the
+  run, and `util/StillHold` keeps Auto Close Chest's close until he is still, so one tick goes with no key down.
+- **Hypixel refuses warps INTO Boulder as well as out of it** ("You cannot do that in this room!" for warps aimed at it from
+  outside: 11-11 9:42:20 PM, 11-15 8:25:45 PM, 12-03 11:38:51 PM, 12-04 1:39:06 PM, 12-10 12:25:39 PM), so the run down the
+  roof and back, about 30 ticks each way at his speed of 350, is forced.
 - **Boulder's fast walk (Buttons mode, over speed 200) keeps the sneak down while his slide would take him off a stair, and
   all the way with the talisman**: the first tick of W after a new sneak press is not slowed (0.76 of a block at 600, 1.65
   with the slide), which is quick on the flat but carried him off the stair's side once the sneak was let go for the turn.

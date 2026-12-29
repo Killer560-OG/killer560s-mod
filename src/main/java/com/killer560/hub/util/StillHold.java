@@ -37,6 +37,11 @@ public final class StillHold {
         return true;
     }
 
+    /** A close waits for a still tick: whoever drives his keys can let them go for one. */
+    public static boolean holding() {
+        return !HELD.isEmpty();
+    }
+
     /**
      * A server-opened window (render thread, HEAD of handleOpenScreen) makes every held close stale: the server already
      * replaced the window it was for, and Hypixel closes whatever window is open on any close, so a late one shut the
@@ -60,6 +65,10 @@ public final class StillHold {
 
     /** Client tick end: lets one held close go once the server has him still. */
     public static void tick(Minecraft mc) {
+        boolean gap = wait > 0;
+        if (gap) {
+            wait--; // runs out with nothing held too: a close long after the last one waits only for stillness
+        }
         if (HELD.isEmpty()) {
             return;
         }
@@ -67,11 +76,7 @@ public final class StillHold {
             HELD.clear();
             return;
         }
-        if (wait > 0) {
-            wait--;
-            return;
-        }
-        if (!AutoHooks.serverStill.getAsBoolean()) {
+        if (gap || !AutoHooks.serverStill.getAsBoolean()) {
             return;
         }
         releasing = true;

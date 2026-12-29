@@ -385,6 +385,7 @@ public final class SimFloorGen {
         Set<Long> filled = new java.util.HashSet<>();
         List<int[]> occupied = new ArrayList<>();
         List<String> dropped = new ArrayList<>();
+        Set<Long> notches = new java.util.HashSet<>();
         int[] entrance = null;
         int[] blood = null;
 
@@ -423,6 +424,10 @@ public final class SimFloorGen {
                 occupied.add(c);
             }
             markRoomCells(cellRoom, cellRotation, cells, id, 0);
+            int[] notch = RoomLShape.missingTilePasted(room, 0);
+            if (notch != null) {
+                notches.add(key(new int[]{at[0] + notch[0], at[1] + notch[1]}));
+            }
             String type = typeOf(name);
             if (entrance == null && "ENTRANCE".equals(type)) {
                 entrance = at;
@@ -441,6 +446,9 @@ public final class SimFloorGen {
         if (entrance == null) {
             entrance = new int[]{keys.get(0) % ROOM_GRID, keys.get(0) / ROOM_GRID};
         }
+        // An L's missing quarter keeps its box reserved but is solid wall: no door may open onto it.
+        filled.removeAll(notches);
+        occupied.removeIf(c -> notches.contains(key(c)));
         int doors = linkDoors(cellRoom, cellDoor, occupied, filled, entrance, blood, nameTable);
 
         for (String d : quiet ? List.<String>of() : dropped) {
