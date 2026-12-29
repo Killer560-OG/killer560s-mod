@@ -244,7 +244,7 @@ heuristic still needs 940-2,600 nodes.
 doorway's own center line (7 columns per door), no partial-occlusion aims. A tenth of the rays: warm in ~0.3-0.5 s,
 6.4-7.8k nodes. It is warmed first, follows the full graph's block changes (`WarpGraph.follower`), and until the full
 graph is warm a click is planned on it - exact on its own landings, every hop a verified aim (0 invalid on replay). A click
-before it is warm finishes it (at most 600 ms). Chosen by sweep: bucket 4 is ~0.2 warps better but a click at t=0 waits
+before it is warm finishes it (at most 600 ms; a plain map trip 150 ms, then room by room, since a cut-short finish left the search no time: 0.9 s for the same room by room plan). Chosen by sweep: bucket 4 is ~0.2 warps better but a click at t=0 waits
 ~150 ms longer; door boxes instead of lines buy nothing; a 25 ms look on the half-warm full graph bought 0.0-0.3 warps and
 was dropped. Memory: 10-13.5 MB beside the full graph's 51-70 MB (`-Dmemcheck`), kept for the floor.
 

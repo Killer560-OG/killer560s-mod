@@ -185,6 +185,8 @@ public final class ClearExecutor {
     private static int replanWaitTicks = 0;
     /** The goal is planned again only once he stands: nothing was found from where he was in the air. */
     private static boolean replanStanding;
+    /** ... or only once the floor graph is warm ({@link #REPLAN_WAIT_TICKS} at most). */
+    private static boolean replanWarm;
     /** Not planned again before this many position packets have come, or this tick: warps already sent still move him, and
      *  one sent ahead of their landings starts from a spot he is moved off, as does each plan after it. */
     private static int replanPackets;
@@ -771,9 +773,12 @@ public final class ClearExecutor {
             }
             long took = System.currentTimeMillis() - start;
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
-            List<EtherwarpPathfinder.Node> result = path;
             String refused = EtherwarpPathfinder.lastRefusal;
             boolean wayIn = EtherwarpPathfinder.lastWayInOnly;
+            boolean miss = testColdMiss && !EtherwarpPathfinder.graphWarm();
+            testColdMiss &= !miss;
+            List<EtherwarpPathfinder.Node> result = miss ? null : path;
+            boolean cold = miss || EtherwarpPathfinder.lastColdMiss;
             sleepIfTestLate();
             back.set(() -> {
                 if (gen == pendingGen) {
@@ -843,6 +848,16 @@ public final class ClearExecutor {
                     LOGGER.info("[Path] no plan to {} through the shut entrance gate in {} ms - planning again when it opens",
                             to.toShortString(), took);
                     ModChat.log(CHAT, ModChat.text("Waiting for the run to start"));
+                    return;
+                }
+                if (result == null && cold && !externalOwner && replans < MAX_REPLANS) {
+                    // His press only: Auto Clear and Autopilot plan again themselves, maybe to another goal.
+                    replans++;
+                    LOGGER.info("[Path] no plan to {} in {} ms while the floor is still being mapped - planning again"
+                            + " once it is", to.toShortString(), took);
+                    replanGoal(to, tileIdx, complete, false);
+                    replanWarm = true;
+                    searchSneak = false;   // up to 3 s: he may walk meanwhile, the next plan sneaks again
                     return;
                 }
                 if (result == null) {
@@ -980,6 +995,9 @@ public final class ClearExecutor {
         testLateSearch = on;
         handedBackLate = false;   // a search handed back before the switch is not counted after it
     }
+
+    /** Test hook (docs/TESTING-HOOKS.md): the next search on a graph not warm finds nothing, out of time. */
+    private static volatile boolean testColdMiss;
 
     private static void sleepIfTestLate() {
         if (!testLateSearch) {
@@ -2142,6 +2160,7 @@ public final class ClearExecutor {
         replanPending = true;
         replanWaitTicks = 0;
         replanStanding = standing;
+        replanWarm = false;
         replanPackets = positionPackets + (strayDue() ? strayWarps : 0);
         replanBy = lastHopTick() + WarpPace.slowestRecentLanding() + 1;
         replanLag = hopLags.isEmpty() ? ServerLag.mark() : hopLags.get(hopLags.size() - 1);
@@ -2588,7 +2607,12 @@ public final class ClearExecutor {
         // killer560: "the entire portion of interactive map is the teleport pathing" - there is no separate
         // pathing toggle any more, so Interactive Map itself being on is what keeps a queued path alive.
         if (!externalOwner && !cfg.isInteractiveMapEnabled() && (nodes != null || pathPending)) {
+            // Said and counted as a failed trip: dropped in silence, it looked planned and he stood still.
+            LOGGER.info("[Path] the trip to {} is dropped: {}", goalTo == null ? "?" : goalTo.toShortString(), MAP_OFF);
             cancel();
+            lastPathFailed = true;
+            failSeq++;
+            lastFailReason = MAP_OFF;
         }
         EtherwarpPathfinder.hurryHelpers(planWaiting());
         // Keep the floor-wide etherwarp graph warm while he is in a dungeon, so a click only has to search it.
@@ -3301,6 +3325,7 @@ public final class ClearExecutor {
         ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text(why));
     }
 
+    private static final String MAP_OFF = "Interactive Map is off";
     private static final String NO_WARP_HERE = "etherwarp does not work in this room";
 
     /** A trip that cannot leave from where he stands: one line for one he started, silent for automation (it walks out). */
@@ -3325,6 +3350,13 @@ public final class ClearExecutor {
         }
         if (positionPackets < replanPackets && clientTicks < replanBy + ServerLag.ticksSince(replanLag)) {
             return;
+        }
+        if (replanWarm) {
+            if (!EtherwarpPathfinder.graphWarm() && ++replanWaitTicks < REPLAN_WAIT_TICKS) {
+                return;
+            }
+            replanWarm = false;
+            replanWaitTicks = 0;
         }
         DungeonLayout layout = DungeonLayout.capture();
         if (AutoClearUtils.etherwarpRefusedHere() || AutoClearUtils.inTrap(layout, client.player)) {

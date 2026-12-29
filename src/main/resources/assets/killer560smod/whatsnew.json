@@ -33,7 +33,8 @@
      "Auto Routes and Auto Secret no longer draw an anticheat flag when you right click while they dig",
      "Auto Boulder with Secret Aura on no longer waits on itself: it turns and runs from the first tick, the chest is clicked the moment it is in reach, and it runs out on that click, going back only if the chest never answers",
      "Dungeon sim: an L room on a drawn floor or map code shows as one room on the map, and no door opens into the empty quarter of its box",
-     "Auto Routes: after a warp is refused or corrected mid-chain, a node no longer fires again before the answers of warps already sent arrive, so it no longer lands a couple of blocks off"
+     "Auto Routes: after a warp is refused or corrected mid-chain, a node no longer fires again before the answers of warps already sent arrive, so it no longer lands a couple of blocks off",
+     "Interactive Map, Dungeons Autopilot and Auto Clear: a warp trip early in a run, or right after rooms change, starts up to 0.7 s sooner while the floor is still being mapped; a press the half-mapped floor had no time for is planned another way instead of failing"
     ]
    }
   ]

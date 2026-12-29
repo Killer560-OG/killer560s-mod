@@ -555,7 +555,10 @@ public final class EtherwarpPathfinder {
     public static volatile String lastRefusal;
     /** The last search's plan only gets him back inside the rooms; it does not reach the goal. */
     static volatile boolean lastWayInOnly;
+    /** The last search ran out of time on a floor graph still being built: its "nothing" proves nothing. */
+    static volatile boolean lastColdMiss;
 
+    private static final String DOORS_LOCKED = "every door on the way reads as locked";
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
     /** {@link #lastRefusal} for a plan that could only end near the goal, on a block nothing warps out of. */
@@ -581,6 +584,7 @@ public final class EtherwarpPathfinder {
         lastExact = null;
         unreachable = false;
         lastRefusal = null;
+        lastColdMiss = false;
         lastProver = null;
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -771,6 +775,8 @@ public final class EtherwarpPathfinder {
                     graphs.timedOut ? "out of time" : "no way", graphs.usedName, graph.expandedCold, graph.nodeCount(),
                     graph.warmDone() ? "done" : "still running");
             LOGGER.info("[Path] not a proof of no way because: {}", graph.noWayWhy);
+            // A locked door on the way is an answer; a warm graph finds nothing either.
+            lastColdMiss = graphs.timedOut && !graph.warmDone() && !DOORS_LOCKED.equals(lastRefusal);
             if (airy || roomsFailed) {
                 // The room-by-room planner reads the world with the picks in it; the exact search above searched the one without.
                 return null;
@@ -1614,7 +1620,7 @@ public final class EtherwarpPathfinder {
                 LOGGER.info("[Path] No ROOM route from room {} to room {}: every door between them reads as"
                         + " locked or missing. {} door(s) on the grid are currently locked.", startRoom, goalRoom, locked);
             }
-            lastRefusal = "every door on the way reads as locked";
+            lastRefusal = DOORS_LOCKED;
             return null;
         }
         long deadline = searchStart + legacyBudgetNanos(cfg.timeout() * 1_000_000L, air != null && !air.isEmpty());

@@ -272,6 +272,9 @@ over from an earlier case is never counted in the next one. The search ahead of 
 `autopuzzles/AutoBeams.testLiveOrder(boolean)`: Melee plays the lit pairs nearest first, as for a room the hit order file has
 nothing for (testkit 1226-beams-melee-layouts plays each layout both ways, 1225-sim-beams-exit-* need a last hit in the air).
 
+`ClearExecutor.testColdMiss` (private field, set by reflection): the next etherwarp search that ends while the floor graph is not
+warm hands back no plan, as one out of time does; it clears itself (95-sim-map-warming).
+
 `ClearExecutor.testSearchEveryTrip(boolean)`: while on, no one-warp trip skips the planner (`etherDirectFast` declines),
 so every Auto Clear trip is searched. 62-argrim-1127-same-latesearch-* turn it on with testLateSearch: their arena's
 trips are all one straight warp, so without it no search ran and the late start was never reached (lane1127-1425).

@@ -38,7 +38,8 @@ public final class FloorGraphs {
 
     /** A click's first look at a full graph still without its fields: nearly every find comes well inside it, a miss used to cost the whole 670 ms. */
     public static final long NO_FIELDS_LOOK_NANOS = 150_000_000L;
-    /** Set by the caller for one {@link #plan} it can answer another way: a full graph without its fields gets only that first look. */
+    /** Set by the caller for one {@link #plan} it can answer another way: a full graph without its fields, or
+     *  the finish of a cold quick graph, gets only that first look. */
     public boolean firstLook;
     /** The last {@link #plan} stopped at the first look: its null is no answer. */
     public boolean cutShort;
@@ -187,9 +188,14 @@ public final class FloorGraphs {
                     return now;
                 }
             }
-            quick.finishWarm(grid, grids, workers, threads, start.x, start.y, start.z,
-                    Math.max(1, Math.min(QUICK_FINISH_NANOS, t0 + timeout - System.nanoTime())), stop);
+            quick.finishWarm(grid, grids, workers, threads, start.x, start.y, start.z, Math.max(1,
+                    Math.min(firstLook ? NO_FIELDS_LOOK_NANOS : QUICK_FINISH_NANOS, t0 + timeout - System.nanoTime())), stop);
             nanosQuickFinish = System.nanoTime() - q0;
+            if (firstLook && !quick.warmDone()) {
+                // The rest took the whole timeout and left the search nothing: 0.9 s standing for a room by room plan.
+                cutShort = true;
+                return null;
+            }
         }
         // "Has been warm" is not "knows the floor": the last warm can have covered only the sealed entrance or the few
         // hundred landings loaded early. Warm on the whole floor it has about 2.6 times the quick graph's nodes; at
@@ -213,6 +219,16 @@ public final class FloorGraphs {
             long look = System.nanoTime() + NO_FIELDS_LOOK_NANOS;
             boolean shortLook = firstLook && !full.warmDone() && look < deadline;
             List<EtherSearch.Hop> p = onFull(grid, start, goal, exactFallback, shortLook ? look : deadline, maxWarps);
+            if (p == null && full.timedOut && !full.warmDone() && giveWay == null && quick.warmDone()) {
+                // Out of time without its fields. The quick graph has its own and answers in milliseconds, a warp or so longer.
+                List<EtherSearch.Hop> q = on(quick, grid, start, goal, exactFallback,
+                        System.nanoTime() + COLD_BUDGET_NANOS, maxWarps);
+                if (q != null) {
+                    used = quick;
+                    usedName = "quick";
+                    return q;
+                }
+            }
             cutShort = shortLook && p == null && full.timedOut;
             return p;
         }
