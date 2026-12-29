@@ -7,11 +7,13 @@ import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonObject;
 import com.killer560.hub.interop.DetectedMods;
 import com.killer560.hub.partyfinder.PartyFinderOverlayConfig.CompactMode;
+import com.killer560.hub.blacklist.PlayerBlacklist;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.partyfinder.PartyFinderParser.Party;
 import com.killer560.hub.partyfinder.PartyFinderParser.Status;
 import com.killer560.hub.partyfinder.PartyFinderStatsApi.PlayerStats;
 import com.killer560.hub.util.ChatObserver;
-import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -67,6 +69,8 @@ public final class PartyFinderOverlay {
     private static AbstractContainerScreen<?> scannedScreen;
     private static final ItemStack[] scannedStacks = new ItemStack[SCAN_SLOTS];
     private static final Party[] parties = new Party[SCAN_SLOTS];
+    /** Parties with a player from Player Blacklist in them. */
+    private static final boolean[] listed = new boolean[SCAN_SLOTS];
     private static DungeonClass scannedRole;
     private static int ticksUntilRequest = 0;
     /** The world the last tick saw; a different one drops every unanswered stats lookup. */
@@ -102,7 +106,7 @@ public final class PartyFinderOverlay {
             return;
         }
         PartyFinderOverlayConfig cfg = PartyFinderOverlayConfig.getInstance();
-        if (!cfg.isEnabled() || !(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)) {
+        if (!cfg.isEnabled() && !marksListed() || !(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)) {
             clearScan();
             return;
         }
@@ -135,12 +139,15 @@ public final class PartyFinderOverlay {
             ItemStack stack = slot.getItem();
             if (stack == scannedStacks[slot.index]) continue;
             scannedStacks[slot.index] = stack;
-            parties[slot.index] = PartyFinderParser.parse(slot.index, stack, currentRole);
+            Party party = PartyFinderParser.parse(slot.index, stack, currentRole);
+            parties[slot.index] = party;
+            listed[slot.index] = Modules.installed("blacklist") && party != null
+                    && party.members().stream().anyMatch(m -> PlayerBlacklist.find(m.name()) != null);
             changed = true;
         }
 
         // Skip when devonianConflict: the other mod has overwritten every member line, so no name can be parsed and lookups would be wasted.
-        if (cfg.isTooltip() && !devonianConflict && (changed || --ticksUntilRequest <= 0)) {
+        if (cfg.isEnabled() && cfg.isTooltip() && !devonianConflict && (changed || --ticksUntilRequest <= 0)) {
             ticksUntilRequest = REQUEST_INTERVAL_TICKS;
             Set<String> names = new LinkedHashSet<>();
             for (Party party : parties) {
@@ -161,7 +168,13 @@ public final class PartyFinderOverlay {
         devonianConflict = false;
         Arrays.fill(scannedStacks, null);
         Arrays.fill(parties, null);
+        Arrays.fill(listed, false);
         ticksUntilRequest = 0;
+    }
+
+    /** Player Blacklist marks its players in this menu whether the overlay is on or not. */
+    private static boolean marksListed() {
+        return Modules.installed("blacklist") && PlayerBlacklist.CFG.isEnabled();
     }
 
     private static Party partyAt(AbstractContainerScreen<?> screen, Slot slot) {
@@ -174,10 +187,11 @@ public final class PartyFinderOverlay {
 
     /** Highlight: called right before the slot's item is drawn. */
     public static void drawSlotBackground(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics, Slot slot) {
-        PartyFinderOverlayConfig cfg = PartyFinderOverlayConfig.getInstance();
-        if (!cfg.isEnabled() || !cfg.isHighlight()) return;
         Party party = partyAt(screen, slot);
-        if (party == null || !SlotHighlights.claim(SlotHighlights.Layer.PARTY_FINDER, slot)) return;
+        if (party == null) return;
+        PartyFinderOverlayConfig cfg = PartyFinderOverlayConfig.getInstance();
+        if (!listed[slot.index] && !(cfg.isEnabled() && cfg.isHighlight())
+                || !SlotHighlights.claim(SlotHighlights.Layer.PARTY_FINDER, slot)) return;
         EnumSet<Status> blockers = EnumSet.noneOf(Status.class);
         blockers.addAll(party.blockers());
         if (cfg.isIgnoreCataRequirement()) {
@@ -190,7 +204,7 @@ public final class PartyFinderOverlay {
             blockers.remove(Status.DUPE_CLASS);
         }
         int color = SlotHighlights.drew(SlotHighlights.Layer.PARTY_FINDER,
-                blockers.isEmpty() ? cfg.drawnJoinableColor() : cfg.getBlockedColor());
+                blockers.isEmpty() && !listed[slot.index] ? cfg.drawnJoinableColor() : cfg.getBlockedColor());
         if (SlotStyles.fills(SlotHighlights.Layer.PARTY_FINDER)) {
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
         }
@@ -213,9 +227,11 @@ public final class PartyFinderOverlay {
     /** @return the rewritten tooltip for a Party Finder party head, or null to leave it unchanged. */
     public static List<Component> rewriteTooltip(AbstractContainerScreen<?> screen, ItemStack stack, List<Component> lines) {
         PartyFinderOverlayConfig cfg = PartyFinderOverlayConfig.getInstance();
-        if (!cfg.isEnabled() || !cfg.isTooltip() || lines == null || screen != scannedScreen) return null;
+        boolean stats = cfg.isEnabled() && cfg.isTooltip();
+        if (!stats && !marksListed() || lines == null || screen != scannedScreen) return null;
         Party party = PartyFinderParser.parse(-1, stack, currentRole);
         if (party == null) return null;
+        if (!stats) return listedLines(lines);
 
         if (!devonianConflict && !party.members().isEmpty()) {
             // The party he is looking at goes to the front of both lookup paths.
@@ -272,8 +288,26 @@ public final class PartyFinderOverlay {
                 withoutStats.add(m.group(1));
             }
             out.add(memberLine(cfg, party, line, m.group(1), DungeonClass.from(m.group(2)), m.group(3), stats));
+            addListed(out, m.group(1));
         }
         return out;
+    }
+
+    /** Hypixel's own lines, with a line under each member who is on Player Blacklist. */
+    private static List<Component> listedLines(List<Component> lines) {
+        List<Component> out = new ArrayList<>(lines.size() + 1);
+        for (Component line : lines) {
+            out.add(line);
+            Matcher m = PartyFinderParser.USER_ROLE.matcher(line.getString());
+            if (m.find()) addListed(out, m.group(1));
+        }
+        return out;
+    }
+
+    private static void addListed(List<Component> out, String name) {
+        if (!Modules.installed("blacklist")) return;
+        PlayerBlacklist.Entry e = PlayerBlacklist.find(name);
+        if (e != null) out.add(ModChat.bad("   On your blacklist" + (e.reason().isEmpty() ? "" : ": " + e.reason())));
     }
 
     /** Why some member lines show {@code ?}: still loading, or the lookup failed (the reason goes only to the log). */
@@ -306,7 +340,7 @@ public final class PartyFinderOverlay {
         String pbTime = pb[0];
         String pbType = pb[1];
         // The PB as each style shows it: "&a4:12" (S+ or S), "&74:12" (Both, a clear below S), "&cNO PB" (never cleared), "&7?" while unknown.
-        String pbCell = !known ? "&7?" : pbTime == null ? "&cNO PB" : (ANY.equals(pbType) ? "&7" : "&a") + pbTime;
+        String pbCell = !known ? "&7?" : pbTime == null ? "&cNO PB" : (PartyFinderStatsApi.ANY.equals(pbType) ? "&7" : "&a") + pbTime;
         String nameColor = role.colorCode;
         if (cfg.isRankNameColors()) {
             String rank = rankColorCode(original, name);
@@ -347,7 +381,7 @@ public final class PartyFinderOverlay {
                         + (known ? NumberFormat.getNumberInstance(Locale.US).format(stats.secrets()) : "?")
                         + " &7| &b" + avg2 + "&8]";
                 if (known && pbTime != null && cfg.getPbMode() == PartyFinderOverlayConfig.PbMode.BOTH) {
-                    suffix += " &8[" + (ANY.equals(pbType) ? "&7" : "&a") + pbType + " " + pbTime + "&8]";
+                    suffix += " &8[" + (PartyFinderStatsApi.ANY.equals(pbType) ? "&7" : "&a") + pbType + " " + pbTime + "&8]";
                 } else {
                     suffix += " &8[" + pbCell + "&8]";
                 }
@@ -408,20 +442,13 @@ public final class PartyFinderOverlay {
         return out;
     }
 
-    /** The PB label for a clear below S (Hypixel's {@code fastest_time}), shown only in Both mode. */
-    static final String ANY = "Any";
-
-    /** @return {time or null, "S"/"S+"/"Any"} for the party's floor, per the PB mode. Both is S+, then S, then the floor's fastest clear at any score, so a player with runs but no S does not read "NO PB". */
+    /** @return {time or null, "S"/"S+"/"Any"} for the party's floor, per the PB mode; only Both shows a clear below S ("Any"). */
     private static String[] personalBest(PartyFinderOverlayConfig cfg, Party party, PlayerStats stats) {
         JsonObject map = party.masterMode() ? stats.pbMaster() : stats.pbNormal();
-        String floorKey = "floor_" + party.floor();
-        String s = ConfigJson.getString(ConfigJson.getObject(map, "s"), floorKey, null);
-        String sPlus = ConfigJson.getString(ConfigJson.getObject(map, "s_plus"), floorKey, null);
-        String any = ConfigJson.getString(ConfigJson.getObject(map, "any"), floorKey, null);
         return switch (cfg.getPbMode()) {
-            case S -> new String[]{s, "S"};
-            case S_PLUS -> new String[]{sPlus, "S+"};
-            case BOTH -> sPlus != null ? new String[]{sPlus, "S+"} : s != null ? new String[]{s, "S"} : new String[]{any, ANY};
+            case S -> new String[]{PartyFinderStatsApi.best(map, "s", party.floor()), "S"};
+            case S_PLUS -> new String[]{PartyFinderStatsApi.best(map, "s_plus", party.floor()), "S+"};
+            case BOTH -> PartyFinderStatsApi.bestClear(stats, party.masterMode(), party.floor());
         };
     }
 

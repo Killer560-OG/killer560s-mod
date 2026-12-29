@@ -83,7 +83,7 @@ public final class BloodRushData {
         }
     }
 
-    /** Our own static boxes for rooms the shared table lacks ({@code fallback-boxes.json}, built once from the spots shipped before 2026-11-17). */
+    /** Our own static boxes for rooms the shared table lacks ({@code fallback-boxes.json}, built from our own runs by tools/bloodrush/build-fallback-boxes.py). */
     private static Map<String, int[][]> fallback() {
         Map<String, int[][]> out = new HashMap<>();
         try (InputStream in = BloodRushData.class.getResourceAsStream(FALLBACK)) {
@@ -168,10 +168,11 @@ public final class BloodRushData {
         return data().mini.contains(key(room));
     }
 
-    /** Test hook: gives {@code room} these boxes as our own fallback ones (and takes it out of the shared table), until {@link #resetForTest}. */
+    /** Test hook: gives {@code room} these boxes as our own fallback ones (and takes it out of the shared table and the miniboss rooms), until {@link #resetForTest}. */
     public static void putForTest(String room, int[][] boxes) {
         Data d = data();
         d.boxes.remove(key(room));
+        d.mini.remove(key(room));
         d.fallback.put(key(room), boxes);
     }
 

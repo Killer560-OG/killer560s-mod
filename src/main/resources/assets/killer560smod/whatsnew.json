@@ -24,7 +24,9 @@
      "New Room Times card (off by default): times how long you are in each dungeon room until it is cleared and its secrets are done, keeps your best and average per floor, tells you when you beat a best, and lists every room Split Timers: new Best Run Pace (off by default) shows next to every split how far ahead of or behind your best run on that floor you are, and the finish time you are heading for; the M7 P5 lines on the right no longer stand on the split times with Lagless Times on Dungeon Alerts: new Stacking Alert (off by default) tells you when you and a teammate are clearing the same room, so one of you can move on",
      "Every screen the mod opens now has the same window look, follows the menu theme, fits small windows, and has Back in its header",
      "Etherwarp trips and Auto Secret now wait for your open menu to close instead of giving up",
-     "A running route no longer swaps the Architect's First Draft out of your hand while Auto Restart is about to use it"
+     "A running route no longer swaps the Architect's First Draft out of your hand while Auto Restart is about to use it",
+     "Blood Rush Helper now boxes the miniboss's spawn spot in the big miniboss rooms (Mossy, Market, Melon, Hallway and 15 more) and the starred spots in the yellow rooms. Auto Clear knows those spots from afar, the dungeon sim puts the room's one miniboss there instead of several mobs, and the Dungeon Map's Mini Boss marker now has Melon.",
+     "Party Finder: a chat line says who just joined your party (Joiner Stats), you can keep your own Player Blacklist with warnings and kicks, and Auto Kick can require levels, secrets, runs and items (all off by default)"
     ]
    }
   ]

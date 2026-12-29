@@ -1,16 +1,20 @@
 package com.killer560.hub.autokick;
 
+import com.killer560.hub.itembrowser.SkyblockItemRepository;
 import com.killer560.hub.profileviewer.api.ProfileViewerApi;
 import com.killer560.hub.profileviewer.data.SbProfile;
 import net.minecraft.client.Minecraft;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 /**
- * Fills {@link AutoKickConfig}'s per-floor target times from the player's Hypixel S+ clear time (PB + 20 s, rounded to
- * the slider step and clamped to the floor's range). Reuses {@link ProfileViewerApi}; floors without a time and the
+ * Auto Kick's reads of whole profiles, through {@link ProfileViewerApi} and its cache: {@link #joiner} for a player who
+ * just joined, and {@link #populate}, which fills {@link AutoKickConfig}'s per-floor target times from the player's Hypixel
+ * S+ clear time (PB + 20 s, rounded to the slider step and clamped to the floor's range). Floors without a time and the
  * floors' on/off switches are untouched. An explicit button press or command, so it overwrites.
  */
 public final class AutoKickApi {
@@ -20,6 +24,40 @@ public final class AutoKickApi {
 
     /** One populate run's outcome, for the command/button to report back to him. */
     public record PopulateResult(String playerName, int floorsSet, int floorsNoData, int floorsAlreadySet) {
+    }
+
+    /** What only a joiner's whole profile says: their finished runs on the floor, and whether {@code item} ("" when none is asked for) is worn, carried or stored, null when the profile hides its items. */
+    record Joiner(long runs, String item, Boolean hasItem) {
+    }
+
+    /** {@code name}'s runs on {@code floor}, and {@code item} ("" for none) looked for in everything they own. Fails when they cannot be looked up. */
+    static CompletableFuture<Joiner> joiner(String name, AutoKickConfig.Floor floor, String item) {
+        return ProfileViewerApi.resolve(name).thenCompose(player -> ProfileViewerApi.fetchProfiles(player.uuid(), false, true)).thenComposeAsync(result -> {
+            SbProfile profile = SbProfile.dungeonProfile(result.profiles());
+            if (profile == null) {
+                throw new ProfileViewerApi.ApiException("No SkyBlock profile.");
+            }
+            SbProfile.Floor f = (floor.master() ? profile.dungeons.master() : profile.dungeons.normal()).get(floor.number());
+            long runs = f == null ? 0 : f.completions();
+            String asked = item.isEmpty() || !isItem(item) ? "" : item;
+            return asked.isEmpty() || !profile.inventoryApi ? CompletableFuture.completedFuture(new Joiner(runs, asked, null))
+                    : profile.inventories().thenApply(inv -> new Joiner(runs, asked, has(inv, asked)));
+        }, ProfileViewerApi.EXECUTOR);
+    }
+
+    private static boolean has(SbProfile.Inventories inv, String item) {
+        return Stream.of(Stream.of(inv.inventory(), inv.armor(), inv.equipment(), inv.personalVault()), inv.enderChest().stream(),
+                        inv.backpacks().stream().map(SbProfile.Backpack::items), inv.wardrobe().stream(), inv.accessories().stream())
+                .flatMap(lists -> lists).flatMap(List::stream).anyMatch(stack -> named(stack.getHoverName().getString(), item));
+    }
+
+    private static boolean named(String name, String part) {
+        return name.toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether some SkyBlock item has {@code part} in its name: a mistyped one, or any while the item list cannot be read, is not asked for. The first call reads that list from disk, so never on the render thread. */
+    public static boolean isItem(String part) {
+        return SkyblockItemRepository.getItems().stream().anyMatch(i -> named(i.name(), part));
     }
 
     /** @param nameOrBlank a player's IGN, or blank/null for "look up my own profile". */

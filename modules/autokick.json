@@ -1,7 +1,7 @@
 {
   "id": "autokick",
   "name": "Auto Kick",
-  "blurb": "Warns about or kicks joiners with a slow S+ time.",
+  "blurb": "Kicks Party Finder joiners who miss your requirements.",
   "kind": "feature",
   "cheat": false,
   "category": "Dungeons",
@@ -22,6 +22,7 @@
   "requires": [
     "core",
     "lib-dungeon",
+    "lib-items",
     "lib-social"
   ]
 }

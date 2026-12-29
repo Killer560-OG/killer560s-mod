@@ -1,0 +1,31 @@
+{
+  "id": "blacklist",
+  "name": "Player Blacklist",
+  "blurb": "Warns you when a player on your own list joins your party.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [
+    "autokick",
+    "dungeonqueue",
+    "joinerstats"
+  ],
+  "owns": {
+    "packages": [
+      "blacklist"
+    ],
+    "classes": [
+      "gui/tab/PlayerBlacklistTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/blacklist/**"
+  ],
+  "entry": "com.killer560.hub.blacklist.BlacklistModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

@@ -75,6 +75,9 @@ final class NextRooms {
                 continue;
             }
             String name = layout.name(next);
+            if (BloodRushData.isMini(name)) {
+                continue; // its one starred mob is the miniboss, known by its name from any distance
+            }
             for (AABB spot : BloodRushData.worldBoxes(name, new RouteCoords.Frame(name, frame[0], frame[1], frame[2]))) {
                 SPOTS.add(spot.inflate(REACH));
             }

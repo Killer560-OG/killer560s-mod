@@ -1,0 +1,12 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "player blacklist": "Your own list of players you do not want in your parties, with a reason for each. When one joins your party, or is already in a party you join, a red line in chat says so and why. In Party Finder a party with one of them gets the overlay's Blocked color and the reason under their name, even with Party Finder Overlay off, and Custom Party Finder turns their join requests away. The list stays on this PC: it is never shared or uploaded, and bug reports leave it out.",
+  "player blacklist/warning sound": "Also plays a sound with the warning.",
+  "player blacklist/kick on join": "Also kicks a player on the list who joins while you lead the party, the way Auto Kick does. Works with Auto Kick off. Never kicks during a run, or anyone who was already in a party you join.",
+  "player blacklist/player name": "The player to put on the list. Press Enter or click + Add Player. The account is remembered, so changing names does not take them off.",
+  "player blacklist/+ add player": "Puts the typed player on your list. /blacklist add NAME REASON does the same from chat.",
+  "player blacklist/reason": "Why this player is on your list. It shows in the warning and in Party Finder. Saves as you type.",
+  "player blacklist/remove": "Takes this player off your list."
+ }
+}

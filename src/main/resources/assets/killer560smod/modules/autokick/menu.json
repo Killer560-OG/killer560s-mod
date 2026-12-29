@@ -3,10 +3,18 @@
   "AutoKickTab": "Kicks joiners under your limits."
  },
  "tooltips": {
-  "auto kick": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, or who has no such time. A failed lookup never kicks.",
+  "auto kick": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, who has no such time, or who misses another requirement you set. A failed lookup never kicks.",
+  "auto kick/catacombs level": "The lowest Catacombs level a joiner may have. Any asks for none.",
+  "auto kick/class level": "The lowest level of the class they join with, read from the join message. Any asks for none.",
   "auto kick/fixed floor": "The floor Auto Kick judges joiners on while Floor Source is Fixed.",
   "auto kick/floor source": "Where the queued floor comes from. Detect Queued reads the floor and Master Mode you queue in Party Finder (only Party Finder); until you have queued one it uses Last Run. Last Run is the floor of the last run you were in. Fixed uses Fixed Floor.",
+  "auto kick/judge floor time": "Judge joiners by their time on the floor. Off, only the other requirements count.",
+  "auto kick/let friends through": "Never judge or kick players on your friends list.",
+  "auto kick/needed item": "An item a joiner must have, worn, carried or stored: any part of its name. Red is not a SkyBlock item, and nobody is asked for it. A profile that hides its items is not kicked for it.",
   "auto kick/judge by": "Which of a joiner's times is judged: S+, S, or S+ else S (his S+, and his S only when he has no S+).",
-  "auto kick/populate my times from api": "Sets each floor's limit to your S+ PB on it + 20 s, rounded to the slider's step; floors you have no PB on and the floor switches are left alone. /autokick populate <name> uses someone else's."
+  "auto kick/populate my times from api": "Sets each floor's limit to your S+ PB on it + 20 s, rounded to the slider's step; floors you have no PB on and the floor switches are left alone. /autokick populate <name> uses someone else's.",
+  "auto kick/runs on the floor": "How many times a joiner must have finished the floor you queue for. Any asks for none.",
+  "auto kick/secrets per run": "The lowest average of secrets per run a joiner may have. Any asks for none.",
+  "auto kick/tell them why": "Say in party chat what a joiner missed, a second before the kick."
  }
 }

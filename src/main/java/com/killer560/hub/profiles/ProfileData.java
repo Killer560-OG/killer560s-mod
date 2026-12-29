@@ -96,6 +96,8 @@ public final class ProfileData {
             "leapmenu.json",
             // Full Block's personal ignore list (/fullblock ignore): blocks he marked, not a setting.
             "secretsignore.json",
+            // Player Blacklist's list: people he picked, whichever profile is on.
+            "blacklist-players.json",
             // Mod Chat's ignored players: people, not a setting, and nothing to hand on with a shared profile.
             "modchat-ignored.json",
             // Position Messages' list (the switch stays per profile), Cringe lines, and the old Class Overrides file

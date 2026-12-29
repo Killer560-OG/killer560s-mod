@@ -1,0 +1,7 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "joiner stats": "Prints one chat line when someone joins your dungeon party: class and Catacombs level, secrets per run, best time on the floor you are queuing, and how many of your saved runs they were in. [PV] opens their profile, and [Blacklist] puts them on your list while Player Blacklist is on. A player whose profile cannot be read shows no stats. While this is on, PV Link on Join prints no line of its own.",
+  "joiner stats/kick button": "Adds [Kick] to the line while you lead the party. Nothing is sent until you click it."
+ }
+}

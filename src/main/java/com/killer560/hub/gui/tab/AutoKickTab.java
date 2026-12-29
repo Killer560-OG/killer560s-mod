@@ -4,7 +4,9 @@ import com.killer560.hub.autokick.AutoKickApi;
 import com.killer560.hub.autokick.AutoKickConfig;
 import com.killer560.hub.autokick.AutoKickConfig.Floor;
 import com.killer560.hub.autokick.AutoKickConfig.FloorSource;
+import com.killer560.hub.autokick.AutoKickConfig.Need;
 import com.killer560.hub.autokick.AutoKickConfig.TimeMode;
+import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
@@ -17,13 +19,17 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Auto Kick: Party Finder only. See {@code autokick.AutoKickFeature} for the logic: a joiner whose S+ (or S, per Time Mode)
- * personal best on the queued floor is slower than that floor's slider is kicked. Time Mode: S+ / S / S+ else S.
- * Floor Source: Detect Queued / Last Run / Fixed.
+ * personal best on the queued floor is slower than that floor's slider, or who misses one of the Other Requirements, is
+ * kicked. Time Mode: S+ / S / S+ else S. Floor Source: Detect Queued / Last Run / Fixed.
  */
 public class AutoKickTab extends BaseTab {
+
+    private static final int TEXT = 0xFFE0E0E0;
+    private static final int REFUSED = 0xFFFF5555;
 
     public AutoKickTab() {
         super("Auto Kick");
@@ -44,13 +50,18 @@ public class AutoKickTab extends BaseTab {
         }
         y += 26;
 
-        // Party Finder only; no Action Mode: a joiner who misses the time is kicked.
+        // Party Finder only; no Action Mode: a joiner who misses a requirement is kicked.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Action", false));
         y += 16;
-        widgets.add(SettingsButtonWidget.cycling(timeModeText(cfg.getTimeMode()), (btn, dir) -> {
-                    cycleTimeMode(cfg, dir);
-                    btn.setMessage(timeModeText(cfg.getTimeMode()));
-                }).bounds(contentX, y, colW, 18).build());
+        boolean time = cfg.isJudgeTime() || isSearchScan();
+        widgets.add(onOffButton("Judge Floor Time", cfg::isJudgeTime, cfg::setJudgeTime, cfg::save, requestRebuild,
+                contentX, y, colW, 18));
+        if (time) {
+            widgets.add(SettingsButtonWidget.cycling(timeModeText(cfg.getTimeMode()), (btn, dir) -> {
+                        cycleTimeMode(cfg, dir);
+                        btn.setMessage(timeModeText(cfg.getTimeMode()));
+                    }).bounds(colBX, y, colW, 18).build());
+        }
         y += 22;
         // The Fixed Floor row only matters (and only shows) when the Floor Source is Fixed.
         widgets.add(SettingsButtonWidget.cycling(floorSourceText(cfg.getFloorSource()), (btn, dir) -> {
@@ -63,29 +74,56 @@ public class AutoKickTab extends BaseTab {
                         btn.setMessage(fixedFloorText(cfg.getQueueFloor()));
                     }).bounds(colBX, y, colW, 18).build());
         }
+        y += 22;
+        widgets.add(onOffButton("Let Friends Through", cfg::isFriendsPass, cfg::setFriendsPass, cfg::save, null,
+                contentX, y, colW, 18));
+        widgets.add(onOffButton("Tell Them Why", cfg::isTellWhy, cfg::setTellWhy, cfg::save, null, colBX, y, colW, 18));
         y += 26;
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Slowest Time Allowed", false));
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Other Requirements", false));
         y += 16;
-
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Populate My Times From API"), btn -> {
-                    btn.active = false;
-                    ModChat.send("Auto Kick", ModChat.text("Looking up your dungeon clear times..."));
-                    AutoKickApi.populate("").whenComplete((result, error) -> Minecraft.getInstance().execute(() -> {
-                        if (error != null) {
-                            ModChat.send("Auto Kick", ModChat.bad(ProfileViewerApi.messageFor(error)));
-                        } else {
-                            ModChat.send("Auto Kick",
-                                    ModChat.text("Set "), ModChat.value(String.valueOf(result.floorsSet())),
-                                    ModChat.text(" floor time(s) to your S+ personal best + 20 s."));
-                        }
-                        requestRebuild.run();
-                    }));
-                }).bounds(contentX, y, contentWidth, 18).build());
+        widgets.add(needSlider(cfg, Need.CATACOMBS, contentX, y, colW));
+        widgets.add(needSlider(cfg, Need.CLASS, colBX, y, colW));
         y += 22;
+        widgets.add(needSlider(cfg, Need.SECRETS, contentX, y, colW));
+        widgets.add(needSlider(cfg, Need.RUNS, colBX, y, colW));
+        y += 22;
+        int itemX = boxLabel(widgets, "Needed Item", contentX, y, 18);
+        CommitEditBox item = new CommitEditBox(Minecraft.getInstance().font, itemX, y, contentX + contentWidth - itemX, 18,
+                Component.literal("Needed Item"));
+        item.setMaxLength(AutoKickConfig.MAX_ITEM);
+        item.setHint(Component.literal("§8any part of its name, like Hyperion"));
+        item.setValue(cfg.getNeededItem());
+        colorItem(item);
+        item.setResponder(text -> colorItem(item));
+        widgets.add(item.applies(() -> {
+            cfg.setNeededItem(item.getValue());
+            cfg.save();
+        }));
+        y += 26;
+
+        if (time) {
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Slowest Time Allowed", false));
+            y += 16;
+            widgets.add(SettingsButtonWidget.builder(Component.literal("Populate My Times From API"), btn -> {
+                        btn.active = false;
+                        ModChat.send("Auto Kick", ModChat.text("Looking up your dungeon clear times..."));
+                        AutoKickApi.populate("").whenComplete((result, error) -> Minecraft.getInstance().execute(() -> {
+                            if (error != null) {
+                                ModChat.send("Auto Kick", ModChat.bad(ProfileViewerApi.messageFor(error)));
+                            } else {
+                                ModChat.send("Auto Kick",
+                                        ModChat.text("Set "), ModChat.value(String.valueOf(result.floorsSet())),
+                                        ModChat.text(" floor time(s) to your S+ personal best + 20 s."));
+                            }
+                            requestRebuild.run();
+                        }));
+                    }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
+        }
 
         // Two headed groups (Master Mode and regular), each floor with its own switch at the row's left: OFF and Auto Kick
-        // never judges or kicks anyone for that floor.
+        // never judges or kicks anyone for that floor. The times beside them only while times are judged.
         Floor[] floors = Floor.values();
         int switchW = 50;
         int sliderX = contentX + switchW + 4;
@@ -99,7 +137,9 @@ public class AutoKickTab extends BaseTab {
                 }
                 widgets.add(onOffButton(f.name(), () -> cfg.isFloorEnabled(f), v -> cfg.setFloorEnabled(f, v), cfg::save,
                         null, contentX, y, switchW, 18));
-                widgets.add(floorSlider(cfg, f, sliderX, y, sliderW));
+                if (time) {
+                    widgets.add(floorSlider(cfg, f, sliderX, y, sliderW));
+                }
                 y += 22;
             }
             y += 4;
@@ -150,6 +190,40 @@ public class AutoKickTab extends BaseTab {
 
     private static Component fixedFloorText(Floor floor) {
         return Component.literal("Fixed Floor: §6" + floor.label());
+    }
+
+    /** Red for a text no SkyBlock item has in its name: nobody is asked for that one. */
+    private static void colorItem(CommitEditBox box) {
+        String text = box.getValue().strip();
+        box.setTextColor(TEXT);
+        if (!text.isEmpty()) {
+            CompletableFuture.supplyAsync(() -> AutoKickApi.isItem(text)).thenAcceptAsync(item -> {
+                if (!item && text.equals(box.getValue().strip())) {
+                    box.setTextColor(REFUSED);
+                }
+            }, Minecraft.getInstance());
+        }
+    }
+
+    /** Any (0) up to the need's own top, in its own steps. */
+    private static AbstractWidget needSlider(AutoKickConfig cfg, Need need, int x, int y, int w) {
+        return new ThemedSliderButton(x, y, w, 18, needText(cfg, need), cfg.getNeed(need) / (double) need.max()) {
+            @Override
+            protected void updateMessage() {
+                setMessage(needText(cfg, need));
+            }
+
+            @Override
+            protected void applyValue() {
+                cfg.setNeed(need, (int) Math.round(this.value * need.max() / need.step()) * need.step());
+                saveOnRelease(() -> cfg.save());
+            }
+        };
+    }
+
+    private static Component needText(AutoKickConfig cfg, Need need) {
+        int least = cfg.getNeed(need);
+        return Component.literal(need.label() + ": §6" + (least == 0 ? "Any" : least + "+"));
     }
 
     /** 30 s up to the floor's own top (4 min; F7 6 min, M7 7 min), in 5 s steps. */

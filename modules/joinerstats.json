@@ -1,0 +1,32 @@
+{
+  "id": "joinerstats",
+  "name": "Joiner Stats",
+  "blurb": "Shows the stats of each player who joins your dungeon party.",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [
+    "autokick",
+    "blacklist",
+    "teamledger"
+  ],
+  "owns": {
+    "packages": [
+      "joinerstats"
+    ],
+    "classes": [
+      "gui/tab/JoinerStatsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/joinerstats/**"
+  ],
+  "entry": "com.killer560.hub.joinerstats.JoinerStatsModule",
+  "requires": [
+    "core",
+    "dungeonqueue",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

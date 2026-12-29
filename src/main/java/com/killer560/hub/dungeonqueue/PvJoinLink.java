@@ -1,9 +1,12 @@
 package com.killer560.hub.dungeonqueue;
 
 import com.killer560.hub.autokick.QueuedFloorDetector;
+import com.killer560.hub.joinerstats.JoinerStats;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.SkyblockGate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -27,7 +30,7 @@ public final class PvJoinLink {
     private static final Logger LOGGER = ModLog.get("killer560smod-pvjoin");
 
     public static final Pattern PF_JOINED = Pattern.compile(
-            "^Party Finder > ([A-Za-z0-9_]{1,16}) joined the dungeon group! \\([A-Za-z]{1,12} Level \\d{1,3}\\)$");
+            "^Party Finder > ([A-Za-z0-9_]{1,16}) joined the dungeon group! \\(([A-Za-z]{1,12}) Level (\\d{1,3})\\)$");
     static final Pattern PARTY_JOINED = Pattern.compile(
             "^(?:\\[[A-Za-z+]{1,12}] )?([A-Za-z0-9_]{1,16}) joined the party\\.$");
 
@@ -58,26 +61,39 @@ public final class PvJoinLink {
         }
     }
 
-    /** One chat line (color codes already stripped). */
-    public static void onLine(String plain) {
-        DungeonQueueConfig cfg = DungeonQueueConfig.getInstance();
-        if (!cfg.isPvLinkOnJoin() || !com.killer560.hub.util.SkyblockGate.allows()) {
-            return;
-        }
+    /** Someone who joined the dungeon party; {@code role} and {@code level} are null when the line did not say. */
+    public record Joiner(String name, String role, String level) {
+    }
+
+    /** Who a chat line (color codes stripped) says just joined the dungeon party; null for any other line and for the player. */
+    public static Joiner joiner(String plain) {
         Matcher m = PF_JOINED.matcher(plain);
-        if (!m.matches()) {
+        boolean finder = m.matches();
+        if (!finder) {
             m = PARTY_JOINED.matcher(plain);
             if (!m.matches() || !(DungeonState.isInDungeon()
-                    || com.killer560.hub.modules.Modules.installed("autokick") && QueuedFloorDetector.hasDetection())) {
-                return;
+                    || Modules.installed("autokick") && QueuedFloorDetector.hasDetection())) {
+                return null;
             }
         }
-        String name = m.group(1);
         Minecraft client = Minecraft.getInstance();
         String self = client.player == null ? null : client.player.getGameProfile().name();
-        if (self == null || self.equalsIgnoreCase(name)) {
+        return self == null || self.equalsIgnoreCase(m.group(1)) ? null
+                : new Joiner(m.group(1), finder ? m.group(2) : null, finder ? m.group(3) : null);
+    }
+
+    /** One chat line (color codes already stripped). Joiner Stats' own line has the link, so it takes this one's place. */
+    public static void onLine(String plain) {
+        if (!DungeonQueueConfig.getInstance().isPvLinkOnJoin() || !SkyblockGate.allows()
+                || Modules.installed("joinerstats") && JoinerStats.CFG.isEnabled()) {
             return;
         }
+        Joiner joined = joiner(plain);
+        if (joined == null) {
+            return;
+        }
+        String name = joined.name();
+        Minecraft client = Minecraft.getInstance();
         // One component carries the click and hover, so the whole line opens the viewer; the children inherit it.
         int accent = com.killer560.hub.gui.ThemeAccent.onDark(com.killer560.hub.gui.ThemeAccent.light(0xFFAA00)) & 0xFFFFFF;
         MutableComponent line = Component.literal(">> [PV] ").withStyle(s -> s.withColor(accent).withBold(true)

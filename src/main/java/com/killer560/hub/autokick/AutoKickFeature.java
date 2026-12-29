@@ -2,20 +2,24 @@ package com.killer560.hub.autokick;
 
 import com.google.gson.JsonObject;
 import com.killer560.hub.autokick.AutoKickConfig.Floor;
+import com.killer560.hub.autokick.AutoKickConfig.Need;
 import com.killer560.hub.autokick.AutoKickConfig.TimeMode;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.partyfinder.PartyFinderStatsApi;
 import com.killer560.hub.secrets.DungeonState;
+import com.killer560.hub.social.FriendsListConfig;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.OutgoingChat;
 import com.killer560.hub.util.ServerCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -24,13 +28,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Auto Kick, Party Finder only: on "Party Finder > Name joined the dungeon group!" outside a dungeon, looks up the
  * joiner's time on the queued floor ({@link PartyFinderStatsApi}) and sends {@code /p kick <name>} when it is slower than
- * the floor's setting or missing. A failed lookup never kicks. Never yourself, never in a dungeon, one kick at a time
+ * the floor's setting or missing, or when they fall short of another requirement that is set ({@link Need}, the needed
+ * item). A failed lookup never kicks. Never yourself, never in a dungeon, one kick at a time
  * through {@link ActionGate} plus {@link #KICK_MIN_GAP_MS}; the name comes from an anchored pattern on a line starting
  * "Party Finder > ", which no player's chat can forge.
  */
@@ -40,12 +48,14 @@ public final class AutoKickFeature {
 
     /** The same line {@code leapmenu.PartyTracker} reads. */
     static final Pattern PF_JOINED = Pattern.compile(
-            "^Party Finder > ([A-Za-z0-9_]{1,16}) joined the dungeon group! \\((\\w+) Level \\d+\\)$");
+            "^Party Finder > ([A-Za-z0-9_]{1,16}) joined the dungeon group! \\((\\w+) Level (\\d{1,4})\\)$");
 
     /** A Party Finder PB as the stats lookup formats it ("4:12"). */
     private static final Pattern MM_SS = Pattern.compile("^(\\d{1,3}):(\\d{2})$");
 
     private static final long KICK_MIN_GAP_MS = 3_000L;
+    /** From the party line that says why to the kick itself: Hypixel refuses a second party command sent right after one. */
+    private static final long TELL_GAP_MS = 1_000L;
     /** How long a joiner's lookup may take before Auto Kick gives up on him (and kicks nobody). */
     private static final long LOOKUP_TIMEOUT_MS = 15_000L;
 
@@ -53,16 +63,29 @@ public final class AutoKickFeature {
     static final java.util.regex.Pattern YOU_JOINED = java.util.regex.Pattern.compile(
             "^You have joined (?:\\[[A-Za-z+]{1,12}] )?[A-Za-z0-9_]{1,16}'s? party!$");
 
-    private record Pending(String name, Floor floor, long requestedAtMs) {
+    /** A joiner still to be judged: {@code stats} when their Party Finder numbers were asked for, {@code profile} (or null) their whole profile. */
+    private record Pending(String name, String role, int classLevel, Floor floor, long requestedAtMs, boolean stats,
+                           CompletableFuture<AutoKickApi.Joiner> profile) {
+    }
+
+    /** One thing asked of a joiner: what they have, what was asked for, and whether that is enough. {@code ofFloor}: it is about the floor. */
+    private record Check(String has, String asked, boolean met, boolean ofFloor) {
+    }
+
+    /** A kick on its way out; dropped once {@code wanted} says no. */
+    private record Kick(String name, BooleanSupplier wanted) {
     }
 
     private static final Map<String, Pending> waiting = new LinkedHashMap<>();
-    private static final List<String> pendingKicks = new ArrayList<>();
+    private static final List<Kick> pendingKicks = new ArrayList<>();
     private static long lastKickAtMs = 0L;
+    private static long lastTellAtMs;
     private static Floor lastRunFloor = null;
     /** Every decision, newest last ("name F7 S+ 4:12 limit 5:00 -> kick"), for logs and the testkit. */
     private static final List<String> decisions = new ArrayList<>();
     private static final List<String> kicksSent = new ArrayList<>();
+    /** Joiners another feature kicks ({@link #queueKick}) whatever their times: not judged, so Auto Kick says nothing. */
+    public static java.util.function.Predicate<String> kickedElsewhere = name -> false;
     /** Hypixel answered "You are not this party's leader.": PartyTracker then forgets the leader, so this holds until he leads or leaves. */
     private static boolean refusedNotLeader = false;
 
@@ -148,8 +171,18 @@ public final class AutoKickFeature {
             decide(name + " " + floor.name() + " floor off -> none");
             return;
         }
-        waiting.put(name.toLowerCase(Locale.ROOT), new Pending(name, floor, System.currentTimeMillis()));
-        PartyFinderStatsApi.requestHot(List.of(name));
+        if (cfg.isFriendsPass() && FriendsListConfig.getInstance().byName(name) != null) {
+            decide(name + " " + floor.name() + " friend -> none");
+            return;
+        }
+        int classLevel = Integer.parseInt(m.group(3));
+        boolean lookUp = classLevel >= cfg.getNeed(Need.CLASS); // too low: the line itself says enough
+        boolean stats = lookUp && cfg.needsStats();
+        if (stats) {
+            PartyFinderStatsApi.requestHot(List.of(name));
+        }
+        waiting.put(name.toLowerCase(Locale.ROOT), new Pending(name, m.group(2), classLevel, floor, System.currentTimeMillis(), stats,
+                lookUp && cfg.needsProfile() ? AutoKickApi.joiner(name, floor, cfg.getNeededItem()) : null));
     }
 
     private static void tick() {
@@ -166,26 +199,29 @@ public final class AutoKickFeature {
         AutoKickConfig cfg = AutoKickConfig.getInstance();
         if (!cfg.isEnabled()) {
             waiting.clear();
-            pendingKicks.clear();
+        }
+        if (waiting.isEmpty() && pendingKicks.isEmpty()) {
             return;
         }
         long now = System.currentTimeMillis();
-        for (Iterator<Map.Entry<String, Pending>> it = waiting.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<String, Pending> e = it.next();
-            Pending p = e.getValue();
+        for (Iterator<Pending> it = waiting.values().iterator(); it.hasNext(); ) {
+            Pending p = it.next();
             String name = p.name();
-            PartyFinderStatsApi.PlayerStats stats = PartyFinderStatsApi.get(name);
-            boolean fresh = stats != null && PartyFinderStatsApi.hasFreshAnswer(name);
-            boolean late = PartyFinderStatsApi.hasFailed(name) || now - p.requestedAtMs() > LOOKUP_TIMEOUT_MS;
-            if (fresh || (stats != null && late)) {
-                // An old answer (disk cache, the relay's stale copy) is judged only once the refresh has had its time.
-                it.remove();
-                judge(cfg, name, p.floor(), stats, !fresh);
-            } else if (late) {
+            CompletableFuture<AutoKickApi.Joiner> profile = p.profile();
+            PartyFinderStatsApi.PlayerStats stats = p.stats() ? PartyFinderStatsApi.get(name) : null;
+            boolean over = now - p.requestedAtMs() > LOOKUP_TIMEOUT_MS;
+            boolean fresh = !p.stats() || stats != null && PartyFinderStatsApi.hasFreshAnswer(name);
+            // An old answer (disk cache, the relay's stale copy) is judged only once the refresh has had its time.
+            boolean settled = fresh || over || PartyFinderStatsApi.hasFailed(name);
+            boolean noProfile = profile != null && (profile.isCompletedExceptionally() || over && !profile.isDone());
+            if (noProfile || settled && !fresh && stats == null) {
                 it.remove();
                 ModChat.send("Auto Kick", ModChat.text("Couldn't look up "), ModChat.value(name),
-                        ModChat.text("'s times"), ModChat.dim(" - not kicked."));
+                        ModChat.text(noProfile ? "'s profile" : "'s times"), ModChat.dim(" - not kicked."));
                 decide(name + " " + p.floor().name() + " lookup failed -> none");
+            } else if (settled && (profile == null || profile.isDone())) {
+                it.remove();
+                judge(cfg, p, stats, !fresh);
             }
         }
         if (!pendingKicks.isEmpty()) {
@@ -193,13 +229,78 @@ public final class AutoKickFeature {
         }
     }
 
-    private static void judge(AutoKickConfig cfg, String name, Floor floor, PartyFinderStatsApi.PlayerStats stats,
-                              boolean cached) {
+    /** Holds what was looked up against what is asked for now; {@code stats} null when nothing asked for them. */
+    private static void judge(AutoKickConfig cfg, Pending p, PartyFinderStatsApi.PlayerStats stats, boolean cached) {
+        String name = p.name();
+        Floor floor = p.floor();
+        if (kickedElsewhere.test(name)) {
+            decide(name + " " + floor.name() + " kicked elsewhere -> none");
+            return;
+        }
         if (!cfg.isFloorEnabled(floor)) {
             // Switched off while the lookup was out.
             decide(name + " " + floor.name() + " floor off -> none");
             return;
         }
+        List<Check> checks = new ArrayList<>();
+        if (stats != null && cfg.isJudgeTime()) {
+            checks.add(time(cfg, floor, stats));
+        }
+        atLeast(checks, p.role() + " " + p.classLevel(), p.classLevel(), cfg.getNeed(Need.CLASS), false);
+        if (stats != null) {
+            int cata = (int) stats.level();
+            atLeast(checks, "Cata " + cata, cata, cfg.getNeed(Need.CATACOMBS), false);
+            double secrets = Math.round(stats.averageSecrets() * 10) / 10.0; // as shown, so 7.96 is not "8.0, needs 8"
+            atLeast(checks, secrets + " secrets/run", secrets, cfg.getNeed(Need.SECRETS), false);
+        }
+        AutoKickApi.Joiner joiner = p.profile() == null ? null : p.profile().join();
+        boolean hidden = false;
+        if (joiner != null) {
+            atLeast(checks, "runs " + joiner.runs(), joiner.runs(), cfg.getNeed(Need.RUNS), true);
+            if (!joiner.item().isEmpty() && !cfg.getNeededItem().isEmpty()) {
+                hidden = joiner.hasItem() == null;
+                checks.add(new Check(hidden ? joiner.item() + " hidden" : (joiner.hasItem() ? "has " : "no ") + joiner.item(), "needs one",
+                        hidden || joiner.hasItem(), false));
+            }
+        }
+        List<Check> missed = checks.stream().filter(c -> !c.met()).toList();
+        String all = checks.isEmpty() ? "nothing asked" : checks.stream().map(c -> c.has() + " " + c.asked()).collect(Collectors.joining(", "));
+        String old = cached ? " (cached)" : "";
+        boolean cannot = !missed.isEmpty() && notLeader();
+        decide(name + " " + floor.name() + " " + all + (missed.isEmpty() ? " -> ok" : cannot ? " -> not leader, none" : " -> kick") + old);
+        if (missed.isEmpty()) {
+            if (hidden) {
+                ModChat.send("Auto Kick", ModChat.value(name), ModChat.text("'s profile hides its items"),
+                        ModChat.dim(" - " + joiner.item() + " not checked, not kicked."));
+            }
+            return;
+        }
+        MutableComponent why = Component.empty();
+        for (Check c : missed) {
+            if (c != missed.get(0)) {
+                why.append(ModChat.text("; "));
+            }
+            why.append(ModChat.text(c.ofFloor() ? floor.label() + " " : "")).append(ModChat.value(c.has()))
+                    .append(ModChat.text(", " + c.asked()));
+        }
+        ModChat.send("Auto Kick", ModChat.value(name), ModChat.text(" - "), why,
+                ModChat.dim(old + (cannot ? " - not kicked, you are not the party leader." : ". Kicking.")));
+        if (cannot) {
+            return;
+        }
+        if (cfg.isTellWhy() && OutgoingChat.command("pc " + OutgoingChat.chatSafe("Kicking " + name + ": " + why.getString(), "pc "))) {
+            lastTellAtMs = System.currentTimeMillis();
+        }
+        enqueue(name, () -> AutoKickConfig.getInstance().isEnabled());
+    }
+
+    private static void atLeast(List<Check> checks, String has, double value, int need, boolean ofFloor) {
+        if (need > 0) {
+            checks.add(new Check(has, "needs " + need, value >= need, ofFloor));
+        }
+    }
+
+    private static Check time(AutoKickConfig cfg, Floor floor, PartyFinderStatsApi.PlayerStats stats) {
         int limit = cfg.getTargetSeconds(floor);
         int sPlus = pbSeconds(stats, floor, "s_plus");
         int s = pbSeconds(stats, floor, "s");
@@ -207,26 +308,25 @@ public final class AutoKickFeature {
         // Which time is judged, and its label: S+ else S falls to S only when there is no S+ at all.
         boolean useS = mode == TimeMode.S || (mode == TimeMode.S_PLUS_ELSE_S && sPlus <= 0);
         int pb = useS ? s : sPlus;
-        String kind = useS ? "S" : "S+";
-        String limitStr = mmSs(limit);
-        String old = cached ? " (cached)" : "";
-        if (pb > 0 && pb <= limit) {
-            decide(name + " " + floor.name() + " " + kind + " " + mmSs(pb) + " limit " + limitStr + " -> ok" + old);
-            return;
+        return new Check((useS ? "S " : "S+ ") + (pb > 0 ? mmSs(pb) : "none"), "limit " + mmSs(limit), pb > 0 && pb <= limit, true);
+    }
+
+    /**
+     * Kicks {@code name} the way Auto Kick does (never in a run or while someone else leads, seconds apart, one action a
+     * tick), whether Auto Kick is on or not; dropped once {@code wanted} says no. @return false when it cannot kick now.
+     */
+    public static boolean queueKick(String name, BooleanSupplier wanted) {
+        if (DungeonState.isInDungeon() || notLeader()) {
+            return false;
         }
-        String pbStr = pb > 0 ? mmSs(pb) : "none";
-        if (notLeader()) {
-            decide(name + " " + floor.name() + " " + kind + " " + pbStr + " limit " + limitStr + " -> not leader, none" + old);
-            ModChat.send("Auto Kick", ModChat.value(name), ModChat.text(" - " + floor.label() + " " + kind + " "),
-                    ModChat.value(pbStr + old), ModChat.dim(" - not kicked, you are not the party leader."));
-            return;
-        }
-        decide(name + " " + floor.name() + " " + kind + " " + pbStr + " limit " + limitStr + " -> kick" + old);
-        ModChat.send("Auto Kick", ModChat.value(name), ModChat.text(" - " + floor.label() + " " + kind + " "),
-                ModChat.value(pbStr + old), ModChat.text(", limit "), ModChat.value(limitStr),
-                ModChat.dim(". Kicking."));
-        if (!pendingKicks.contains(name)) {
-            pendingKicks.add(name);
+        waiting.remove(name.toLowerCase(Locale.ROOT)); // his times no longer matter: no second kick for them
+        enqueue(name, wanted);
+        return true;
+    }
+
+    private static void enqueue(String name, BooleanSupplier wanted) {
+        if (pendingKicks.stream().noneMatch(k -> k.name().equalsIgnoreCase(name))) {
+            pendingKicks.add(new Kick(name, wanted));
         }
     }
 
@@ -259,15 +359,19 @@ public final class AutoKickFeature {
     }
 
     private static void drainPendingKicks() {
+        pendingKicks.removeIf(k -> !k.wanted().getAsBoolean());
+        if (pendingKicks.isEmpty()) {
+            return;
+        }
         if (notLeader()) {
             dropQueued("not the party leader");
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - lastKickAtMs < KICK_MIN_GAP_MS || !ActionGate.tryAct(ActionGate.Actor.AUTO_KICK)) {
+        if (now - lastKickAtMs < KICK_MIN_GAP_MS || now - lastTellAtMs < TELL_GAP_MS || !ActionGate.tryAct(ActionGate.Actor.AUTO_KICK)) {
             return;
         }
-        String name = pendingKicks.remove(0);
+        String name = pendingKicks.remove(0).name();
         if (!ServerCommands.toServer("p kick " + name)) {
             LOGGER.warn("[AutoKick] Couldn't send \"p kick {}\" - no connection. Dropping {} queued kick(s).",
                     name, pendingKicks.size());

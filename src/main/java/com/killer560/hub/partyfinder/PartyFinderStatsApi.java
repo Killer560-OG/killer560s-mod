@@ -8,6 +8,7 @@ import com.killer560.hub.profileviewer.api.ProfileViewerApi;
 import com.killer560.hub.profileviewer.data.LevelTables;
 import com.killer560.hub.profileviewer.data.SbProfile;
 import com.killer560.hub.relay.RelayEndpoint;
+import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
@@ -122,8 +123,24 @@ public final class PartyFinderStatsApi {
                               JsonObject pbMaster, JsonObject classXp, long fetchedAtMs) {
     }
 
+    /** The type {@link #bestClear} gives a clear below S (Hypixel's {@code fastest_time}). */
+    public static final String ANY = "Any";
+
+    /** A floor's best clear as {time or null, "S+"/"S"/{@link #ANY}}: S+, then S, then the fastest at any score, so a player with runs but no S does not read as having none. */
+    public static String[] bestClear(PlayerStats stats, boolean master, int floor) {
+        JsonObject map = master ? stats.pbMaster() : stats.pbNormal();
+        String sPlus = best(map, "s_plus", floor);
+        String s = best(map, "s", floor);
+        return sPlus != null ? new String[]{sPlus, "S+"} : s != null ? new String[]{s, "S"} : new String[]{best(map, "any", floor), ANY};
+    }
+
+    /** The floor's time under {@code type} ("s", "s_plus", "any") of a {@code pbNormal}/{@code pbMaster} map, or null. */
+    static String best(JsonObject map, String type, int floor) {
+        return ConfigJson.getString(ConfigJson.getObject(map, type), "floor_" + floor, null);
+    }
+
     /** The party lore's class level, which Hypixel caps at 50; past that, the level the class XP makes (overflow as Catacombs). */
-    static String classLevel(String lore, DungeonClass role, PlayerStats stats) {
+    public static String classLevel(String lore, DungeonClass role, PlayerStats stats) {
         if (stats == null || stats.classXp() == null || lore.length() < 2) return lore;
         JsonElement xp = stats.classXp().get(role.displayName.toLowerCase(Locale.ROOT));
         if (xp == null) return lore;
@@ -268,6 +285,7 @@ public final class PartyFinderStatsApi {
                 if (isFresh(name, now)) continue;
                 Long retryAt = FAILED.get(name);
                 if (retryAt != null && now < retryAt) continue;
+                FAILED.remove(name); // asked again: the old failure says nothing about this lookup
                 if (WANTS.size() >= MAX_WANTS) {
                     dropOldestWant();
                 }

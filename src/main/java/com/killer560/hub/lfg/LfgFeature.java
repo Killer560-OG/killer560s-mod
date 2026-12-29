@@ -3,7 +3,9 @@ package com.killer560.hub.lfg;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.killer560.hub.blacklist.PlayerBlacklist;
 import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.partyfinder.PartyFinderStatsApi;
 import com.killer560.hub.relay.RelayCalls;
 import com.killer560.hub.secrets.DungeonState;
@@ -163,11 +165,14 @@ public final class LfgFeature {
         return out;
     }
 
-    /** The joiner's stats against the leader's own listing: any unmet requirement or unreadable stats is REJECTED; stats still loading are CHECKING; else OK. */
+    /** The joiner's stats against the leader's own listing: a player on Player Blacklist, any unmet requirement or unreadable stats is REJECTED; stats still loading are CHECKING; else OK. */
     static InboxRow verdict(LfgListing.Request r) {
         LfgListing mine = myListing;
         if (mine == null) {
             return new InboxRow(r, Verdict.CHECKING, "");
+        }
+        if (Modules.installed("blacklist") && PlayerBlacklist.find(r.joiner()) != null) {
+            return new InboxRow(r, Verdict.REJECTED, "on your blacklist");
         }
         List<LfgRequirements.Check> checks = LfgRequirements.check(mine.category(), mine.activity(), mine.reqs(), r.joiner());
         List<String> unmet = checks.stream().filter(c -> c.result() == LfgRequirements.Result.UNMET).map(LfgRequirements.Check::plain).toList();

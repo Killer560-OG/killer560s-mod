@@ -28,7 +28,7 @@ final class ReportPrivacy {
             // Logins and accounts.
             "session-login", "account-proxies", "account-swapper-view",
             // Other players.
-            "friendslist", "bestfriends", "playernames", "partyfinder-stats-cache", "supporters-cache", "classoverrides",
+            "friendslist", "bestfriends", "playernames", "partyfinder-stats-cache", "supporters-cache", "classoverrides", "blacklist-players",
             // History, money, and what the player owns or looked at.
             "bazaar-orders", "bazaar-recent", "auction-cache", "auction-history", "mining-lobbies", "mining-fiestaflask",
             "mining-profit", "nucleus-profit", "qol-reminder-list", "profileviewer-reminders", "storageoverlay-cache",

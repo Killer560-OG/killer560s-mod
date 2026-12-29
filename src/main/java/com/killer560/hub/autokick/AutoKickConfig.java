@@ -2,6 +2,7 @@ package com.killer560.hub.autokick;
 
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
+import com.killer560.hub.util.BoolFields;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.SkyblockGate;
 import java.nio.file.Path;
@@ -77,6 +78,35 @@ public final class AutoKickConfig {
         }
     }
 
+    /** What a joiner can be asked for besides the floor time: the least that is enough, 0 for anyone. */
+    public enum Need {
+        CATACOMBS("Catacombs Level", 60, 1), CLASS("Class Level", 50, 1),
+        SECRETS("Secrets Per Run", 20, 1), RUNS("Runs On The Floor", 500, 10);
+
+        private final String label;
+        private final int max;
+        private final int step;
+
+        Need(String label, int max, int step) {
+            this.label = label;
+            this.max = max;
+            this.step = step;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public int max() {
+            return max;
+        }
+
+        /** The slider moves in steps of this much. */
+        public int step() {
+            return step;
+        }
+    }
+
     /** Which of a joiner's times is judged. */
     public enum TimeMode {
         /** His S+ personal best only - the behavior before this setting existed, and the default. */
@@ -121,6 +151,14 @@ public final class AutoKickConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-autokick.json");
 
+    /** The longest Needed Item. */
+    public static final int MAX_ITEM = 40;
+
+    private static final BoolFields<AutoKickConfig> BOOLS = new BoolFields<AutoKickConfig>()
+            .add("judgeTime", true, c -> c.judgeTime, (c, v) -> c.judgeTime = v)
+            .add("friendsPass", false, c -> c.friendsPass, (c, v) -> c.friendsPass = v)
+            .add("tellWhy", false, c -> c.tellWhy, (c, v) -> c.tellWhy = v);
+
     private static AutoKickConfig instance;
 
     private boolean enabled = false;
@@ -132,6 +170,13 @@ public final class AutoKickConfig {
     /** Each floor's own on/off. OFF: Auto Kick never judges or kicks anyone for that floor. Every floor defaults ON, so an
      *  older file behaves as before. */
     private final EnumMap<Floor, Boolean> floorEnabled = new EnumMap<>(Floor.class);
+    /** On by default: before the other requirements existed the floor time was the only one. */
+    private boolean judgeTime = true;
+    private boolean friendsPass;
+    private boolean tellWhy;
+    private final EnumMap<Need, Integer> needs = new EnumMap<>(Need.class);
+    /** Part of a SkyBlock item's name, "" for none. */
+    private String neededItem = "";
 
     private AutoKickConfig() {
         for (Floor f : Floor.values()) {
@@ -164,6 +209,11 @@ public final class AutoKickConfig {
                 cfg.setTargetSeconds(f, ConfigJson.getInt(obj, f.key(), 0));
                 cfg.setFloorEnabled(f, ConfigJson.getBool(obj, f.judgeKey(), true));
             }
+            BOOLS.load(cfg, obj);
+            for (Need n : Need.values()) {
+                cfg.setNeed(n, ConfigJson.getInt(obj, "need." + n.name(), 0));
+            }
+            cfg.setNeededItem(ConfigJson.getString(obj, "neededItem", ""));
         }
         instance = cfg;
     }
@@ -178,6 +228,11 @@ public final class AutoKickConfig {
             obj.addProperty(f.key(), getTargetSeconds(f));
             obj.addProperty(f.judgeKey(), isFloorEnabled(f));
         }
+        BOOLS.save(this, obj);
+        for (Need n : Need.values()) {
+            obj.addProperty("need." + n.name(), getNeed(n));
+        }
+        obj.addProperty("neededItem", neededItem);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -240,6 +295,62 @@ public final class AutoKickConfig {
     /** The slowest personal best (of the Time Mode's kind) a joiner may have on {@code floor}, in seconds. */
     public int getTargetSeconds(Floor floor) {
         return floor == null ? 0 : targetSeconds.getOrDefault(floor, floor.maxSeconds());
+    }
+
+    /** Whether a joiner's time on the floor is judged at all. */
+    public boolean isJudgeTime() {
+        return judgeTime;
+    }
+
+    public void setJudgeTime(boolean on) {
+        judgeTime = on;
+    }
+
+    /** Whether players on the friends list are never judged. */
+    public boolean isFriendsPass() {
+        return friendsPass;
+    }
+
+    public void setFriendsPass(boolean on) {
+        friendsPass = on;
+    }
+
+    /** Whether party chat says why before a kick. */
+    public boolean isTellWhy() {
+        return tellWhy;
+    }
+
+    public void setTellWhy(boolean on) {
+        tellWhy = on;
+    }
+
+    /** Whether judging a joiner takes their Party Finder numbers. */
+    boolean needsStats() {
+        return judgeTime || getNeed(Need.CATACOMBS) > 0 || getNeed(Need.SECRETS) > 0;
+    }
+
+    /** Whether judging a joiner takes their whole profile. */
+    boolean needsProfile() {
+        return getNeed(Need.RUNS) > 0 || !neededItem.isEmpty();
+    }
+
+    /** The least of {@code need} a joiner must have, 0 when nobody is asked for it. */
+    public int getNeed(Need need) {
+        return needs.getOrDefault(need, 0);
+    }
+
+    public void setNeed(Need need, int value) {
+        needs.put(need, Math.max(0, Math.min(need.max(), value)));
+    }
+
+    /** Part of the name of a SkyBlock item a joiner must have, "" for none. */
+    public String getNeededItem() {
+        return neededItem;
+    }
+
+    public void setNeededItem(String item) {
+        String s = item == null ? "" : item.strip();
+        neededItem = s.length() > MAX_ITEM ? s.substring(0, MAX_ITEM) : s;
     }
 
     /** Clamped into the floor's range; 0 (an old file's "disabled") is the top of it. */

@@ -51,7 +51,7 @@ public final class SimLiveMobs {
 
     /**
      * Live mobs from the next GO on: {@code perTile} a tile (0 = off), {@code health} each, {@code wander}, and a
-     * miniboss in each CHAMPION room when {@code bosses}.
+     * miniboss in each miniboss room (CHAMPION, and the big ones Blood Rush's table names) when {@code bosses}.
      */
     public static void configure(int perTile, double health, boolean wander, boolean bosses) {
         SimLiveMobs.perTile = Math.max(0, Math.min(12, perTile));
@@ -147,7 +147,7 @@ public final class SimLiveMobs {
                 cs.add(DungeonLayout.cellCenter(t));
             }
             tiles.put(name, cs);
-            champion.put(name, type.equals("CHAMPION"));
+            champion.put(name, type.equals("CHAMPION") || com.killer560.hub.bloodrush.BloodRushData.isMini(name));
             roomIndex.put(name, i);
             // Blood Rush Helper's spawn boxes, one spot per box, turned with the room; a room with none keeps seeded spots.
             int[] cr = layout.clayRotation(i);

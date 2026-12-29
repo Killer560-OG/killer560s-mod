@@ -794,7 +794,8 @@ public final class BloodRushHelperFeature {
             doors.put(room, door);
             boolean late = late(room);
             Integer playing = BloodRushRoles.playing(cfg, late);
-            BloodRushData.Plan plan = BloodRushData.isShared(name) ? planOf(layout, room, name, boxes.size(), door, cfg, late) : null;
+            BloodRushData.Plan plan = BloodRushData.isShared(name) || BloodRushData.isMini(name)
+                    ? planOf(layout, room, name, boxes.size(), door, cfg, late) : null;
             BloodRushData.Look[] looks = looks(boxes.size(), plan, playing);
             List<int[]> mine = new ArrayList<>(); // {order, box index}
             for (int i = 0; i < looks.length; i++) {

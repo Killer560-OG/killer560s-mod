@@ -87,6 +87,11 @@ public final class PlayerNames {
     }
 
 
+    /** Whether {@code text} could be a Minecraft account's name. */
+    public static boolean isName(String text) {
+        return text != null && VALID_NAME.matcher(text).matches();
+    }
+
     /** The UUID for {@code name} from the lobby tab list or the cache; never touches the network. */
     public static UUID uuidFor(String name) {
         if (name == null || name.isBlank()) return null;
@@ -155,7 +160,7 @@ public final class PlayerNames {
         String clean = name.trim();
         UUID known = uuidFor(clean);
         onResolved.accept(known);
-        if (known != null || !VALID_NAME.matcher(clean).matches()) return;
+        if (known != null || !isName(clean)) return;
         String key = clean.toLowerCase(Locale.ROOT);
         Long failedAt = NAME_FAILED_AT.get(key);
         if (failedAt != null && System.currentTimeMillis() - failedAt < NAME_FAILURE_RETRY_MS) return;

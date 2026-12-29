@@ -102,6 +102,10 @@ public final class PartyTracker {
     /** Lowercase names that left or were kicked: Hypixel's dungeon tab keeps them until the run ends, so the tab read
      *  must not put them back. Cleared on a rejoin, a new party and the end of the dungeon. */
     private static final Set<String> LEFT_NAMES = new HashSet<>();
+    /** Told each player found in the party: the name, and whether a join line said it (else the party was already there). */
+    private static final List<java.util.function.BiConsumer<String, Boolean>> MEMBER_LISTENERS = new ArrayList<>();
+    /** Lowercase names {@link #MEMBER_LISTENERS} were told, until they leave or the party ends. */
+    private static final Set<String> TOLD = new HashSet<>();
     private static boolean wasInDungeon = false;
     /** Your class level from the dungeon tab, and Hypixel's own Mage cooldown cut for this run (-1 = not said). */
     private static int selfLevel = 0;
@@ -164,6 +168,17 @@ public final class PartyTracker {
         }));
     }
 
+    /** {@code listener} is told every other player found in the party, once until they leave or the party ends: the name, and whether a join line said it. */
+    public static void onMember(java.util.function.BiConsumer<String, Boolean> listener) {
+        MEMBER_LISTENERS.add(listener);
+    }
+
+    private static void tell(String name, boolean joined) {
+        if (TOLD.add(name.toLowerCase(Locale.US)) && !name.equalsIgnoreCase(selfName())) {
+            MEMBER_LISTENERS.forEach(l -> l.accept(name, joined));
+        }
+    }
+
     /** A party line that never reaches chat because a feature hid it (Kick Rejoin Timer's own /pl reply): read it as if it had. */
     public static void feed(Component message) {
         onChat(message);
@@ -223,13 +238,14 @@ public final class PartyTracker {
         }
         boolean hit = true;
         if ((m = JOINED.matcher(plain)).matches()) {
-            add(m.group(1));
+            add(m.group(1), true);
         } else if ((m = PARTY_CHAT.matcher(plain)).matches()) {
             add(m.group(1));
             hit = false;
         } else if ((m = YOU_JOINED.matcher(plain)).matches()) {
             MEMBERS.clear();
             LEFT_NAMES.clear();
+            TOLD.clear();
             leader = m.group(1);
             add(m.group(1));
         } else if ((m = PARTYING_WITH.matcher(plain)).matches()) {
@@ -240,7 +256,7 @@ public final class PartyTracker {
                 }
             }
         } else if ((m = PF_JOINED.matcher(plain)).matches()) {
-            add(m.group(1));
+            add(m.group(1), true);
             DungeonClass c = parseClass(m.group(2));
             if (c != null) {
                 detect(m.group(1), c);
@@ -387,6 +403,7 @@ public final class PartyTracker {
         if (!fromTab.isEmpty() && !new ArrayList<>(MEMBERS).equals(fromTab)) {
             MEMBERS.clear();
             MEMBERS.addAll(fromTab);
+            fromTab.forEach(n -> tell(n, false));
         }
         if (fromTab.size() > 1 && !partyGone) {
             inParty = true;
@@ -441,6 +458,8 @@ public final class PartyTracker {
                 if (!new ArrayList<>(MEMBERS).equals(names)) {
                     MEMBERS.clear();
                     MEMBERS.addAll(names);
+                    TOLD.removeIf(told -> names.stream().noneMatch(told::equalsIgnoreCase)); // left while chat missed it
+                    names.forEach(n -> tell(n, false));
                 }
                 if (leader != null && names.stream().noneMatch(leader::equalsIgnoreCase)) {
                     leader = null;
@@ -493,6 +512,7 @@ public final class PartyTracker {
         MEMBERS.clear();
         CHAT_NAMES.clear();
         LEFT_NAMES.clear();
+        TOLD.clear();
         inParty = false;
         leader = null;
     }
@@ -515,19 +535,29 @@ public final class PartyTracker {
     }
 
     private static void add(String name) {
+        add(name, false);
+    }
+
+    private static void add(String name, boolean joined) {
         inParty = true;
         partyGone = false;
         CHAT_NAMES.put(name.toLowerCase(Locale.US), name);
         LEFT_NAMES.remove(name.toLowerCase(Locale.US));
-        if (MEMBERS.stream().noneMatch(existing -> existing.equalsIgnoreCase(name))) {
+        if (!isMember(name)) {
             MEMBERS.add(name);
         }
+        tell(name, joined);
+    }
+
+    public static boolean isMember(String name) {
+        return MEMBERS.stream().anyMatch(existing -> existing.equalsIgnoreCase(name));
     }
 
     private static void remove(String name) {
         if (LEFT_NAMES.size() < 64) {
             LEFT_NAMES.add(name.toLowerCase(Locale.US));
         }
+        TOLD.remove(name.toLowerCase(Locale.US));
         MEMBERS.removeIf(existing -> existing.equalsIgnoreCase(name));
         CHAT_NAMES.remove(name.toLowerCase(Locale.US));
     }

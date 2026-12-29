@@ -39,8 +39,8 @@ for m in mobs:
         continue
     if r in br['mini'] or len(br['b'].get(r, [])) <= MAX_OTHERS:
         out.setdefault(r, []).append([m['x'], m['y'], m['z']])
-# spots the recordings may miss: Stairs' lower miniboss (the recording and br-data's starred box agree)
-for r, s in {"Stairs": [[12, 69, 47]]}.items():
+# spots the recordings may miss: Stairs' lower miniboss (the recording and br-data's starred box agree), Melon's (build-fallback-boxes.py)
+for r, s in {"Stairs": [[12, 69, 47]], "Melon": [[48, 69, 47]]}.items():
     out.setdefault(r, []).extend(x for x in s if x not in out.get(r, []))
 out = {k: sorted(v) for k, v in sorted(out.items())}
 path = os.path.join(root, 'bloodrush', 'br-minispots.json')

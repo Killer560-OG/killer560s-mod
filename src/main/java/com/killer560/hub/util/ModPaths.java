@@ -257,6 +257,10 @@ public final class ModPaths {
         t.put("legitgfs", "skyblock/legitgfs");
         t.put("autokick", "skyblock/autokick");
         t.put("dungeon-teamledger", "skyblock/teamledger");
+        t.put("dungeon-joinerstats", "skyblock/joinerstats");
+        // Player Blacklist: its switches, and the list itself (blacklist-players.json).
+        t.put("dungeon-blacklist", "skyblock/blacklist");
+        t.put("blacklist", "skyblock/blacklist");
         t.put("autojoinskyblock", "skyblock/autojoinskyblock");
         // Kick Rejoin Timer (killer560smod-kickrejoin.json, 2026-11-03).
         t.put("kickrejoin", "skyblock/kickrejoin");
