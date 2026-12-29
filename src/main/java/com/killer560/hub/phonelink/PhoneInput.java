@@ -1,6 +1,7 @@
 package com.killer560.hub.phonelink;
 
 import com.google.gson.JsonObject;
+import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.ModScreen;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -93,6 +95,16 @@ public final class PhoneInput {
     public static boolean watched() { return PhoneDirect.watched(); }
 
     public static boolean shiftHeld() { return shift; }
+
+    /** A Chat Keybind pressed by the phone is chat too. */
+    static boolean holdsChat() { return playing() && !PhoneConfig.getInstance().isChat(); }
+
+    /** Phone Can Send Chat holds for a phone that plays too: neither the chat's keys nor anything in it. */
+    private static boolean noChat() {
+        if (PhoneConfig.getInstance().isChat()) return false;
+        ModOverlayMessage.show("§cPhone Can Send Chat is off on your PC.", 3000);
+        return true;
+    }
 
     private static boolean pcTurn() {
         return !PC_HELD.isEmpty() || pcAt != 0 && System.nanoTime() - pcAt < PC_MS * 1_000_000;
@@ -215,7 +227,9 @@ public final class PhoneInput {
     /** One event of the phone. True when it was a press: the next one waits for the next tick. */
     private static boolean play(Minecraft mc, JsonObject e) {
         Screen screen = McCompat.screen(mc);
-        switch (e.get("k").getAsString()) {
+        String kind = e.get("k").getAsString();
+        if (screen instanceof ChatScreen && !kind.equals("up") && !(kind.equals("key") && e.get("id").getAsString().equals("esc")) && noChat()) return false;
+        switch (kind) {
             case "key" -> {
                 return key(mc, screen, e.get("id").getAsString());
             }
@@ -289,7 +303,7 @@ public final class PhoneInput {
             case "view" -> o.keyTogglePerspective;
             default -> id.matches("s[1-9]") ? o.keyHotbarSlots[id.charAt(1) - '1'] : null;
         };
-        if (m == null) return false;
+        if (m == null || (m == o.keyChat || m == o.keyCommand) && noChat()) return false;
         tap(mc, InputConstants.getKey(m.saveString()));
         return true;
     }

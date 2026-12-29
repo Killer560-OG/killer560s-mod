@@ -21,6 +21,9 @@ import java.util.Set;
  */
 public final class OutgoingChat {
 
+    /** Whether a line the player's own press would send stays back: a phone plays that may not chat (Phone App). */
+    public static java.util.function.BooleanSupplier held = () -> false;
+
     private static final Logger LOGGER = ModLog.get("killer560smod-outgoingchat");
 
     /** Command words that are chat lines to Hypixel (the sim answers them itself, ServerCommands.simChat). */

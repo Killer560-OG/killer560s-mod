@@ -172,7 +172,7 @@ public final class GraphRepository {
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setRequestProperty("User-Agent", "killer560smod/pathfinding");
-        try (InputStream in = connection.getInputStream()) {
+        try (InputStream in = ModNet.text(connection)) {
             // Never read an unbounded body into memory: past the cap it is a broken mirror or hostile response and counts as a failed fetch (backs off).
             byte[] body = in.readNBytes(MAX_DOWNLOAD_BYTES + 1);
             if (body.length > MAX_DOWNLOAD_BYTES) {

@@ -56,6 +56,11 @@ final class PhoneDirect implements PhoneRtc.Events {
     private volatile String mine = "", theirs = "", state = "not started";
     private volatile int late;
     private boolean logged;
+    /** The router's port for this line; null without the switch. */
+    private volatile PhonePort port;
+    private volatile String noPort = "off";
+    private volatile boolean settled;
+    private String offer = "";
 
     PhoneDirect(Host host, long n) {
         this.host = host;
@@ -70,7 +75,17 @@ final class PhoneDirect implements PhoneRtc.Events {
             PhoneRtc.load(PhoneStore.library());
             line = PhoneRtc.open(BITRATE, MAX_FPS, this);
             line.offer();
-            RTC.schedule(this::gathered, GATHER_MS, TimeUnit.MILLISECONDS);
+            PhoneConfig cfg = PhoneConfig.getInstance();
+            if (cfg.isPort() && cfg.isPlay()) {
+                port = PhonePort.ask();
+                if (port == null) noPort = "another device has it";
+            }
+            if (port != null) port.ready.thenRun(() -> offerOut(false));
+            if (over && port != null) port.close(); // ended before the port was known here
+            RTC.schedule(() -> {
+                settled = true;
+                offerOut(true);
+            }, GATHER_MS, TimeUnit.MILLISECONDS);
             RTC.schedule(() -> {
                 if (!answered) end("nodirect", "Your phone's answer never reached your PC.");
             }, GATHER_MS + ANSWER_MS, TimeUnit.MILLISECONDS);
@@ -115,10 +130,14 @@ final class PhoneDirect implements PhoneRtc.Events {
             answered = true;
             theirs = kinds(all.toString()) + theirs;
             RTC.schedule(() -> {
-                if (!up) end("nodirect", "Your phone and your PC can't reach each other directly.");
+                if (!up) end("nodirect", "Your phone and your PC can't reach each other directly." + (port != null && !port.isOpen()
+                        ? " Your PC's router did not open a port: " + port.state() + "." : PhoneConfig.getInstance().isPort() ? ""
+                        : " Open a Router Port on the Phone App card on your PC can help."));
             }, TRY_MS, TimeUnit.MILLISECONDS);
             RTC.execute(() -> {
-                if (line != null && !over) line.answer(all.toString());
+                if (line == null || over) return;
+                if (port != null && port.isOpen()) port.let(offer, all.toString());
+                line.answer(all.toString());
             });
         } catch (RuntimeException e) {
             // not one of ours
@@ -136,9 +155,19 @@ final class PhoneDirect implements PhoneRtc.Events {
 
     @Override
     public void gathered() {
+        settled = true;
+        offerOut(false);
+    }
+
+    /** Once this PC's addresses are known and the router has answered, or when there is no more time. */
+    private void offerOut(boolean now) {
         RTC.execute(() -> {
+            PhonePort p = port;
+            if (!settled || !now && p != null && !p.ready.isDone()) return;
             String sdp = line == null || over ? null : line.localOffer();
             if (sdp == null) return;
+            if (p != null) sdp = p.into(sdp);
+            offer = sdp;
             mine = kinds(sdp);
             tell("sdp", sdp);
         });
@@ -168,9 +197,9 @@ final class PhoneDirect implements PhoneRtc.Events {
             if (logged) return;
             logged = true;
         }
-        LOGGER.info("[PhoneApp] direct line try: {} after {} s; phone's answer {}, {} later address(es); PC has{}; phone has{}; last state {}", outcome,
+        LOGGER.info("[PhoneApp] direct line try: {} after {} s; phone's answer {}, {} later address(es); PC has{}; phone has{}; last state {}; router port: {}", outcome,
                 (System.currentTimeMillis() - startedAt) / 1000, answered ? "came" : "never came", late, mine.isEmpty() ? " nothing" : mine,
-                theirs.isEmpty() ? " nothing" : theirs, state);
+                theirs.isEmpty() ? " nothing" : theirs, state, port == null ? noPort : port.state());
     }
 
     @Override
@@ -201,7 +230,8 @@ final class PhoneDirect implements PhoneRtc.Events {
 
     @Override
     public void failed(String why) {
-        LOGGER.warn("[PhoneApp] direct line: {}", why);
+        // The library may quote the offer or answer, with a password or an address in it.
+        LOGGER.warn("[PhoneApp] direct line: {}", why.replaceAll("(?s)a=.*", "").replaceAll("[0-9a-fA-F]*[.:][0-9a-fA-F.:]{3,}", "(address)"));
         end("nodirect", "The direct line could not be set up.");
     }
 
@@ -265,6 +295,8 @@ final class PhoneDirect implements PhoneRtc.Events {
         if (viewer == this) Minecraft.getInstance().execute(() -> {
             if (viewer == this) endView(null);
         });
+        PhonePort p = port;
+        if (p != null) p.close();
         RTC.schedule(() -> {
             PhoneRtc.Line l = line;
             line = null;

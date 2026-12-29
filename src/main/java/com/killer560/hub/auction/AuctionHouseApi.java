@@ -2,7 +2,6 @@ package com.killer560.hub.auction;
 
 import com.killer560.hub.util.ModNet;
 import java.io.InputStreamReader;
-import java.io.InputStream;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -522,8 +521,7 @@ public final class AuctionHouseApi {
         try {
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(pageUrl(0)))
                     .timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "Killer560sMod-AuctionHouse/1.0")
-                    .header("Accept-Encoding", "gzip");
+                    .header("User-Agent", "Killer560sMod-AuctionHouse/1.0");
             if (since != null) {
                 request.header("If-Modified-Since", since);
             }
@@ -534,11 +532,8 @@ public final class AuctionHouseApi {
             if (response.statusCode() != 200) {
                 return null;
             }
-            InputStream body = new ByteArrayInputStream(response.body());
-            if (response.headers().firstValue("Content-Encoding").orElse("").equals("gzip")) {
-                body = new GZIPInputStream(body);
-            }
-            JsonObject page = JsonParser.parseReader(new InputStreamReader(body, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject page = JsonParser.parseReader(new InputStreamReader(new ByteArrayInputStream(response.body()),
+                    StandardCharsets.UTF_8)).getAsJsonObject();
             if (!page.has("success") || !page.get("success").getAsBoolean()) {
                 return null;
             }

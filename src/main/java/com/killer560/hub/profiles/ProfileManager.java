@@ -42,6 +42,8 @@ public final class ProfileManager {
 
     private static final Set<String> EXCLUDED_FILES = Set.of(
             "killer560smod-session-login.json",
+            // What a paired phone may do on this PC: a permission, never brought in by a profile.
+            "killer560smod-phonelink.json",
             // Bazaar Flipper stock bought and not yet sold (data, sold by the next start).
             "killer560smod-bazaarflip-held.json",
             // Missed secrets Auto Routes has learned (a shared record, not a setting).

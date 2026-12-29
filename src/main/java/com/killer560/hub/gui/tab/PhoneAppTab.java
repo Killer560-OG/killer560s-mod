@@ -38,7 +38,16 @@ public class PhoneAppTab extends BaseTab {
         y += 26;
         out.add(onOffButton("Phone Can Control", cfg::isControl, cfg::setControl, cfg::save, rebuild, x, y, w, 18));
         y += 24;
-        out.add(onOffButton("Phone Can Play", cfg::isPlay, cfg::setPlay, cfg::save, null, x, y, w, 18));
+        out.add(onOffButton("Phone Can Play", cfg::isPlay, cfg::setPlay, cfg::save, rebuild, x, y, w, 18));
+        if (cfg.isPlay() || isSearchScan()) {
+            y += 24;
+            out.add(onOffButton("Open a Router Port", cfg::isPort, cfg::setPort, cfg::save, rebuild, x, y, w, 18));
+            if (cfg.isPort() && !PhoneApp.routerPort().isEmpty()) y = text(out, "§7Router port: " + PhoneApp.routerPort() + ".", x, y + 21, w) - 20;
+            if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
+                y += 24;
+                out.add(chatSwitch(cfg, x, y, w));
+            }
+        }
         y += 26;
 
         PhoneApp.Pair pair = PhoneApp.pair();
@@ -82,13 +91,17 @@ public class PhoneAppTab extends BaseTab {
             out.add(button("Unpair", () -> PhoneApp.unpair(p.id()), x + w - 70, y, 70));
             y += 22;
         }
-        if (BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isControl() || isSearchScan())) {
+        if (BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isControl() || cfg.isPlay() || isSearchScan())) {
             y += 4;
             out.add(SectionHeaders.row(x, y, w, "Cheat", true));
             y += 14;
-            out.add(onOffButton("Phone Can Send Chat", cfg::isChat, cfg::setChat, cfg::save, null, x, y, w, 18));
+            out.add(chatSwitch(cfg, x, y, w));
         }
         return out;
+    }
+
+    private AbstractWidget chatSwitch(PhoneConfig cfg, int x, int y, int w) {
+        return onOffButton("Phone Can Send Chat", cfg::isChat, cfg::setChat, cfg::save, null, x, y, w, 18);
     }
 
     private static String ago(long at) {

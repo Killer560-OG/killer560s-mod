@@ -3,20 +3,27 @@ package com.killer560.hub.util;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLConnection;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.zip.GZIPInputStream;
 
 /**
  * The one place every external service's address is resolved, so a test harness can point the mod at local
  * fakes or cut it off from the internet. With none of the properties below set, {@link #url} returns its
- * default argument unchanged and the send helpers only cap how long an answer can be.
+ * default argument unchanged and the send helpers cap how long an answer can be.
+ *
+ * <p>And the one place answers are packed: every request asks for gzip and the caller's body handler gets the unpacked
+ * bytes. The answer's own headers ({@code Content-Length}) still describe what was sent. A caller that sets
+ * {@code Accept-Encoding} itself gets the bytes as sent: a download of a file that is packed already sets {@code identity}.
  *
  * <h2>Properties</h2>
  * <ul>
@@ -238,13 +245,30 @@ public final class ModNet {
     /** Far above any answer the mod asks for: a host that never ends its body fails here instead of filling the memory. */
     private static final long MAX_BODY_BYTES = 64L << 20;
 
+    /** The caller chose the encoding itself, so it gets the bytes as they were sent. */
+    private static boolean asSent(HttpRequest request) {
+        return request.headers().firstValue("Accept-Encoding").isPresent();
+    }
+
+    private static HttpRequest askingGzip(HttpRequest request) {
+        return asSent(request) ? request
+                : HttpRequest.newBuilder(request, (name, value) -> true).header("Accept-Encoding", "gzip").build();
+    }
+
+    /** {@code handler} gets at most {@link #MAX_BODY_BYTES}, unpacked when the answer is packed. */
+    private static <T> HttpResponse.BodyHandler<T> limited(HttpResponse.BodyHandler<T> handler, boolean asSent) {
+        return info -> !asSent && "gzip".equalsIgnoreCase(info.headers().firstValue("Content-Encoding").orElse(""))
+                ? new GunzipBody<>(handler.apply(info), MAX_BODY_BYTES)
+                : HttpResponse.BodySubscribers.limiting(handler.apply(info), MAX_BODY_BYTES);
+    }
+
     /** {@link HttpClient#send}, refused with a {@link ConnectException} when offline. */
     public static <T> HttpResponse<T> send(HttpClient client, HttpRequest request,
                                            HttpResponse.BodyHandler<T> handler) throws IOException, InterruptedException {
         record(request.uri());
         if (forbidden(request.uri())) throw forbiddenError(request.uri());
         if (blocked(request.uri())) throw offlineError(request.uri());
-        return client.send(request, HttpResponse.BodyHandlers.limiting(handler, MAX_BODY_BYTES));
+        return client.send(askingGzip(request), limited(handler, asSent(request)));
     }
 
     /** {@link HttpClient#sendAsync}, completed exceptionally with a {@link ConnectException} when offline. */
@@ -253,7 +277,7 @@ public final class ModNet {
         record(request.uri());
         if (forbidden(request.uri())) return CompletableFuture.failedFuture(forbiddenError(request.uri()));
         if (blocked(request.uri())) return CompletableFuture.failedFuture(offlineError(request.uri()));
-        return client.sendAsync(request, HttpResponse.BodyHandlers.limiting(handler, MAX_BODY_BYTES));
+        return client.sendAsync(askingGzip(request), limited(handler, asSent(request)));
     }
 
     /** {@code URI.create(url).toURL().openConnection()}, refused with a {@link ConnectException} when offline. */
@@ -263,6 +287,20 @@ public final class ModNet {
         if (forbidden(target)) throw forbiddenError(target);
         if (blocked(target)) throw offlineError(target);
         return target.toURL().openConnection();
+    }
+
+    /** The body of a text file read through {@link #open}, sent as gzip where the server can. Its timeouts must be set
+     *  already, and the caller bounds what it reads. */
+    public static InputStream text(URLConnection connection) throws IOException {
+        connection.setRequestProperty("Accept-Encoding", "gzip");
+        InputStream in = connection.getInputStream();
+        if (!"gzip".equalsIgnoreCase(connection.getContentEncoding())) return in;
+        try {
+            return new GZIPInputStream(in, 1 << 14);
+        } catch (IOException e) {
+            in.close();
+            throw e;
+        }
     }
 
     /** {@link WebSocket.Builder#buildAsync}, completed exceptionally with a {@link ConnectException} when offline. */

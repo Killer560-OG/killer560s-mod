@@ -78,7 +78,9 @@
      "AP3: a boom that went on in the background now counts the gate destroyed line, so it no longer reports that it broke nothing. Auto Routes breaker redig turns for missed blocks in the same tick as its digs.",
      "A part of the mod that breaks while starting, drawing on screen or reading chat is skipped or switched off and named in the log, instead of taking the game or the HUD down with it",
      "Auto Stun Goldor: picking a hotbar slot yourself while it draws, or before it swaps back, ends it and leaves you on the slot you picked. Storm Bow, Auto Livid, Hide When Low, Secret Triggerbot, Kill Mimic, the crypt node, Auto Clear and AP3's Block node no longer swap you off a slot you picked either, and Kill Mimic stops there instead of using your item",
-     "The Bazaar scan command (/bzscan) always lists the flips that make the most coins per run first. An old settings file could make it sort by margin instead, and no menu row could change that back."
+     "The Bazaar scan command (/bzscan) always lists the flips that make the most coins per run first. An old settings file could make it sort by margin instead, and no menu row could change that back.",
+     "Phone App: Open a Router Port (off by default) lets a phone on a strict mobile network reach your PC. A phone that plays can only open the chat or press Chat Keybinds with Phone Can Send Chat on. The phone switches are no longer part of a profile. Open a Router Port and the Dungeon Sim's co-op port also understand eero routers.",
+     "Price lists, auction pages and other public data are downloaded packed, so they use far less of your connection"
     ]
    }
   ]

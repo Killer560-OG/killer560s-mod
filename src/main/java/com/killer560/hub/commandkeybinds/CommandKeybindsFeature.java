@@ -50,7 +50,7 @@ public final class CommandKeybindsFeature {
         }
         // With a screen open nothing fires, but the held state is still tracked: a key that closed the screen (a bind on E
         // while the inventory is open) is still down on the first free tick and must not read as a fresh press.
-        boolean fire = McCompat.screen(client) == null;
+        boolean fire = McCompat.screen(client) == null && !com.killer560.hub.util.OutgoingChat.held.getAsBoolean();
 
         for (int i = 0; i < binds.size(); i++) {
             CommandKeybindsConfig.Bind bind = binds.get(i);

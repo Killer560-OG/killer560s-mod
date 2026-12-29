@@ -591,7 +591,7 @@ public final class AutoUpdater {
         // No HttpRequest.timeout here: on this JDK it also cuts the BODY of an ofInputStream response when it runs out. The header wait is bounded by the stall limit,
          // the body by the watchdog below, which closes the stream once no byte has arrived for stallMillis().
         java.util.concurrent.CompletableFuture<HttpResponse<InputStream>> pending = ModNet.sendAsync(http,
-                HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+                HttpRequest.newBuilder(URI.create(url)).header("Accept-Encoding", "identity").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
         HttpResponse<InputStream> res;
         try {
             res = pending.get(stallMs, java.util.concurrent.TimeUnit.MILLISECONDS);

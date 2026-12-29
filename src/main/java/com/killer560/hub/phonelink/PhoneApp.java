@@ -100,11 +100,13 @@ public final class PhoneApp {
     }
 
     static void register() {
+        com.killer560.hub.util.OutgoingChat.held = PhoneInput::holdsChat;
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PhoneApp.send", PhoneActions::tick));
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PhoneInput", PhoneInput::tick));
         PhoneNote.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PhoneApp", PhoneApp::tick));
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> run(PhoneApp::closeAll));
+        run(PhonePort::sweep);
     }
 
     private static void tick(Minecraft mc) {
@@ -112,6 +114,7 @@ public final class PhoneApp {
             if (wasOn) {
                 wasOn = false;
                 PhoneDirect.endView("The Phone App was switched off on the PC.");
+                PhonePort.closeAny();
                 PhoneActions.dropWaiting();
                 run(PhoneApp::closeAll);
             }
@@ -120,6 +123,7 @@ public final class PhoneApp {
         if (!wasOn) run(PhoneStore::forgetStops);
         wasOn = true;
         if (!PhoneConfig.getInstance().isPlay()) PhoneDirect.endView("Phone Can Play was switched off on the PC.");
+        if (!PhoneConfig.getInstance().isPlay() || !PhoneConfig.getInstance().isPort()) PhonePort.closeAny();
         boolean second = ++ticks % 20 == 0;
         if (second) run(PhoneApp::maintain);
         if (!watched || !second && !stateNow) return;
@@ -185,6 +189,9 @@ public final class PhoneApp {
     public static Pair pair() { return pair; }
 
     /** Told on the client thread when {@link #pair} or the list of phones changes. */
+    /** What came of the last router port, for the card. */
+    public static String routerPort() { return PhonePort.said(); }
+
     public static void watch(Runnable r) { watcher = r; }
 
     private static void show(Pair p) {
@@ -192,13 +199,13 @@ public final class PhoneApp {
         changed();
     }
 
-    private static void changed() {
+    static void changed() {
         Runnable r = watcher;
         if (r != null) Minecraft.getInstance().execute(r);
     }
 
     public static void startPairing() {
-        if (!PhoneConfig.getInstance().isEnabled()) return;
+        if (!PhoneConfig.getInstance().isEnabled() || PhoneInput.playing()) return; // a phone that plays does not let in another
         run(() -> {
             endPairing(PairState.OFF, "");
             if (PhoneStore.known().size() >= PhoneStore.MAX_DEVICES) {
@@ -533,6 +540,14 @@ public final class PhoneApp {
             });
         }
 
+        private static boolean fresh(JsonObject b, long now) {
+            try {
+                return Math.abs(now - b.get("at").getAsLong()) <= LATE_MS;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
         @Override
         public void said(JsonObject b) {
             long now = System.currentTimeMillis();
@@ -552,17 +567,18 @@ public final class PhoneApp {
                 return;
             }
             if (a.equals("rtc") || a.equals("view")) {
+                // A relay may hold one back: a line or the picture is asked for now or not at all.
+                if (!fresh(b, now) && (a.equals("rtc") || b.has("on") && b.get("on").getAsBoolean())) return;
                 line(a, b, now);
                 return;
             }
             long id;
-            boolean late;
             try {
                 id = b.has("id") ? b.get("id").getAsLong() : 0;
-                late = !a.equals("stop") && Math.abs(now - b.get("at").getAsLong()) > LATE_MS;
             } catch (RuntimeException e) {
                 return;
             }
+            boolean late = !fresh(b, now);
             // Before every limit, and before whatever else waits.
             if (a.equals("stop")) {
                 stopAll(r -> result(id, "Stop Everything", PhoneActions.Result.ok(r), null));
@@ -665,7 +681,8 @@ public final class PhoneApp {
             long now = System.currentTimeMillis();
             String pub = PhoneActions.text(b, "pub"), typed = cleanName(PhoneActions.text(b, "name")), name = typed == null ? "Device" : typed;
             while (!ADDED.isEmpty() && now - ADDED.peekFirst() >= 3_600_000) ADDED.removeFirst();
-            PhoneActions.Result no = PhoneStore.known().size() >= PhoneStore.MAX_DEVICES
+            PhoneActions.Result no = PhoneInput.watched() ? PhoneActions.Result.no("refused", "Not while a phone plays. Close Watch and play first.")
+                    : PhoneStore.known().size() >= PhoneStore.MAX_DEVICES
                     ? PhoneActions.Result.no("refused", "At most " + PhoneStore.MAX_DEVICES + " devices. Remove one first.")
                     : ADDED.size() >= ADDS_PER_HOUR ? PhoneActions.Result.no("rate", "At most " + ADDS_PER_HOUR + " new devices an hour.")
                     : USED.contains(pub) ? PhoneActions.Result.no("refused", "That device was let in already.") : null;

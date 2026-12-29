@@ -118,7 +118,7 @@ public final class CommunityRoutes {
                 conn.setReadTimeout(30_000);
                 Files.createDirectories(cache.getParent());
                 Path tmp = cache.resolveSibling(cache.getFileName() + ".tmp");
-                try (InputStream in = conn.getInputStream()) {
+                try (InputStream in = ModNet.text(conn)) {
                     BoundedDownload.toFile(in, tmp, MAX_BYTES, "community routes");
                 }
                 if (parse(Files.readString(tmp, StandardCharsets.UTF_8)).isEmpty()) {

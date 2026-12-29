@@ -4,6 +4,7 @@ import com.killer560.hub.phonelink.PhoneRtc;
 import dev.onvoid.webrtc.CreateSessionDescriptionObserver;
 import dev.onvoid.webrtc.PeerConnectionFactory;
 import dev.onvoid.webrtc.PeerConnectionObserver;
+import dev.onvoid.webrtc.RTCBundlePolicy;
 import dev.onvoid.webrtc.RTCConfiguration;
 import dev.onvoid.webrtc.RTCDataChannel;
 import dev.onvoid.webrtc.RTCDataChannelBuffer;
@@ -79,6 +80,7 @@ public final class RtcLine implements PhoneRtc.Line {
             s.urls.add(url);
             cfg.iceServers.add(s);
         }
+        cfg.bundlePolicy = RTCBundlePolicy.MAX_BUNDLE; // one socket for everything
         pc = factory.createPeerConnection(cfg, new PeerConnectionObserver() {
             @Override
             public void onIceCandidate(RTCIceCandidate candidate) {
