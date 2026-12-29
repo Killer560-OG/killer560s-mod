@@ -90,6 +90,7 @@ public final class AutoTicTacToe {
     private static int totalPlaced = 0;
     /** The client tick of the last square clicked this visit, -1 before any ({@link #replyWaitTicks}). */
     private static long lastClickTick = -1L;
+    private static long walkTripClick = -1L;
     /** The room's secret chest trip is over on this floor: a visit after leaving mid-game does not walk to it again. */
     private static boolean chestDoneThisFloor = false;
     /** One attempt per room visit, so a board that reads as finished for many ticks queues a single walk. */
@@ -262,7 +263,8 @@ public final class AutoTicTacToe {
             stopApproach(client, "no move left");
         }
         if (chestStage == ChestStage.DOOR && best == null && (gameOver
-                || com.killer560.hub.util.SessionRecorderSink.tick() - lastClickTick <= TRIP_BY_TICKS)) {
+                || com.killer560.hub.util.SessionRecorderSink.tick() - lastClickTick <= TRIP_BY_TICKS
+                && !walkTrip(client, client.player, cr))) {
             grab(client, client.player, cr, "its door is open");
             if (onTrip()) {
                 return;
@@ -546,6 +548,29 @@ public final class AutoTicTacToe {
             LOGGER.info("[AutoPuzzles] TicTacToe: grab secret {} held - {} (tick {})", chestStage, why,
                     com.killer560.hub.util.SessionRecorderSink.tick());
         }
+    }
+
+    /** No warp reaches the chest: the walk takes about the whole computer turn, so it starts right after a square. */
+    private static boolean walkTrip(Minecraft client, LocalPlayer player, int[] cr) {
+        if (walkTripClick == lastClickTick) {
+            return true;
+        }
+        // Not findChest: from the board a chest the server has not sent yet would read as taken.
+        RoomEntry entry = DungeonModel.currentRoomEntry();
+        List<RoomEntry.Pos> chests = entry == null || cr == null ? null : TicTacToeSecret.chests(entry, cr[0], cr[1], cr[2]);
+        BlockPos chest = chestReal != null ? chestReal
+                : chests == null || chests.isEmpty() ? null : PuzzleCoords.real(chests.get(0), cr);
+        if (chest == null || boxDistance(player, chest) <= chestSpotReach()) {
+            return false;
+        }
+        for (BlockPos spot : AutoPuzzleUtil.reachSpots(client, List.of(chest), chestSpotReach(), false,
+                Vec3.atCenterOf(chest), true)) {
+            if (AutoPuzzleUtil.etherwarpAim(client.level, player, spot) != null) {
+                return false;
+            }
+        }
+        walkTripClick = lastClickTick;
+        return true;
     }
 
     /** On to the next step to the secret as its room stands now: the lever that shuts it away, that lever's door, or the chest. */
@@ -942,6 +967,7 @@ public final class AutoTicTacToe {
         roomSpotAttempted = false;
         totalPlaced = 0;
         lastClickTick = -1L;
+        walkTripClick = -1L;
         chestStage = ChestStage.NONE;
         chestReal = null;
         chestLegStartMs = 0L;

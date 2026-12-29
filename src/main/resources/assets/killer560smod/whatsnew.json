@@ -56,7 +56,8 @@
      "Chocolate Factory, Run History and other shared records are read off the game thread, so they no longer freeze it, also when switching accounts. How Lucky Are You reads its drop table ahead of time, and Spotify no longer leaves its cover picture in the temp folder.",
      "Dungeon sim: an L room missing its top left corner on a map you drew no longer lands one tile off",
      "Auto Clear no longer takes an earlier room's leftover key for the current room's and leaves a mob behind.",
-     "Auto Clear and Auto Secret no longer walk off a step into a pit toward a ledge a ladder cannot reach, and then stand there stuck."
+     "Auto Clear and Auto Secret no longer walk off a step into a pit toward a ledge a ladder cannot reach, and then stand there stuck.",
+     "Auto Tic Tac Toe fetches a chest it has to walk to right after your square, so your next square is no longer held up"
     ]
    }
   ]
