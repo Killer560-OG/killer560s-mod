@@ -224,6 +224,7 @@ public final class RouteExecutor {
     private static void noteWarpSent(RouteNode node) {
         InFlight sent = new InFlight(node, warpLanding, warpTarget,
                 com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq);
+        newestWarp = sent;
         if (burst == null || burst.sentAt() != sent.sentAt()) {
             burst = sent;
             burstWarps = 0;
@@ -270,6 +271,7 @@ public final class RouteExecutor {
                     com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() - ageTicks,
                     com.killer560.hub.util.RightClick.lastUseSequence()));
         }
+        newestWarp = inFlight.peekLast();
         Vec3 landing = landings.get(landings.size() - 1);
         zpFeet = landing;
         zpChained++;
@@ -1014,6 +1016,8 @@ public final class RouteExecutor {
             stoppedByUser = true;
         }
         clearZeroPing("route stopped: " + reason);
+        newestWarp = null;
+        chainHoldWarp = null;
         chainHoldFrom = Long.MIN_VALUE / 2;
         chainRefire = List.of();
         warpAimHoldTicks = 0;
@@ -1451,6 +1455,9 @@ public final class RouteExecutor {
         serverMovedAt = execTicks;
         if (!inFlight.isEmpty() && zeroPingPacket(client, player)) {
             return;
+        }
+        if (chainHoldWarp != null && onTile(player.position(), chainHoldWarp.landing())) {
+            chainHoldWarp = null; // answered: on p3sim no ack says so
         }
         if (chainHeld()) {
             chainHoldFrom = execTicks; // still being answered: the time limit is the quiet after the last answer
@@ -1942,6 +1949,7 @@ public final class RouteExecutor {
         if (com.killer560.hub.util.ChestWindows.ran(chainHoldSeq)) {
             chainHoldFrom = Long.MIN_VALUE / 2; // the last use of the broken chain is answered: nothing of it is still to come
             chainHoldSeq = -1;
+            chainHoldWarp = null;
         }
         if (!AutoRoutesConfig.getInstance().isChargedChain()) {
             // Nothing of the route waits behind Blink Charge's answers (killer560 2026-11-11, routes crawled with Charge on).
@@ -5402,7 +5410,7 @@ public final class RouteExecutor {
                 if (holdDue("chainhold:", traceIndex(node))) {
                     logHold("chainhold:", traceIndex(node), "Etherwarp ({}): a chain broke {} tick(s) ago - nothing is sent "
                             + "until its warps are answered ({} tick(s) left)", nodeTag(node), execTicks - chainHoldFrom,
-                            chainHoldTicks() - (execTicks - chainHoldFrom));
+                            Math.max(1, chainHoldTicks() - (execTicks - chainHoldFrom)));
                 }
                 return false;
             }
@@ -9392,6 +9400,9 @@ public final class RouteExecutor {
     private static long chainHoldLag;
     /** The last use sent before the break, or -1: the hold ends once the server has run it. */
     private static int chainHoldSeq = -1;
+    /** The newest warp sent, and the one a broken chain still has out. */
+    private static InFlight newestWarp;
+    private static InFlight chainHoldWarp;
     /** {@link #execTicks} a chain's warp was last refused at. */
     private static long chainRefusedAt = -1;
 
@@ -9408,7 +9419,14 @@ public final class RouteExecutor {
     }
 
     private static boolean chainHeld() {
-        return execTicks - chainHoldFrom < chainHoldTicks();
+        return execTicks - chainHoldFrom < chainHoldTicks() || chainHoldWarp != null && warpOut(chainHoldWarp);
+    }
+
+    /** Sent and not yet run by the server, for as long as {@link #zeroPingTimeout} gives a warp: the measured ping can be
+     *  under the flight of a warp already out, and a use sent before its teleport leaves from the wrong spot. */
+    private static boolean warpOut(InFlight f) {
+        return !com.killer560.hub.util.ChestWindows.ran(f.seq())
+                && warpAge(f) <= WarpPace.refusedRetryTicks() + serverLagTicks();
     }
 
     /**
@@ -9421,6 +9439,7 @@ public final class RouteExecutor {
         chainHoldFrom = execTicks;
         chainHoldLag = com.killer560.hub.util.ServerLag.mark();
         chainHoldSeq = com.killer560.hub.util.RightClick.lastUseSequence();
+        chainHoldWarp = newestWarp;
         lateLanded = null;
         lateWarps.clear();
         RouteNode node = activeNode;
