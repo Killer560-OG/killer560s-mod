@@ -79,14 +79,18 @@ final class MapDoors {
         int shown = 0;
         for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
             if (!HeldMap.isDoorCell(idx)) continue;
+            // Most cells show no wither or blood door: they are dropped before anything is made for them.
+            int type = HeldMap.doorType(idx);
+            if (type != DungeonLayout.DOOR_WITHER && type != DungeonLayout.DOOR_BLOOD
+                    && (type != DungeonLayout.DOOR_NONE || here < 0)) continue;
             int[] s = HeldMap.sides(idx);
             // The room he stands in counts as opened whatever the map says: the map item lags his steps by seconds.
             boolean hereA = here >= 0 && layout.roomOfCell(s[0]) == here;
             boolean hereB = here >= 0 && layout.roomOfCell(s[1]) == here;
+            if (type == DungeonLayout.DOOR_NONE && !hereA && !hereB) continue;
             BlockPos pos = DungeonLayout.doorBlock(idx);
             boolean loaded = client.level.isLoaded(pos);
-            int type = HeldMap.doorType(idx);
-            if (type == DungeonLayout.DOOR_NONE && (hereA || hereB) && loaded) {
+            if (type == DungeonLayout.DOOR_NONE && loaded) {
                 // The map has not drawn this door of his room yet: read its lock block.
                 var block = client.level.getBlockState(pos).getBlock();
                 type = block == Blocks.COAL_BLOCK ? DungeonLayout.DOOR_WITHER

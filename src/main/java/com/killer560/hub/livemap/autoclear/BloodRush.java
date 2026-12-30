@@ -14,7 +14,19 @@ public final class BloodRush {
     }
 
     /** First locked door on the room path toward the Blood door, else nearest wither, else nearest locked door. */
+    /** A layout never changes once made, so its answer is searched once. Client thread. */
+    private static DungeonLayout answered;
+    private static int answer;
+
     public static int nextDoor(DungeonLayout layout) {
+        if (layout != answered) {
+            answer = search(layout);
+            answered = layout;
+        }
+        return answer;
+    }
+
+    private static int search(DungeonLayout layout) {
         int room = layout.currentRoom();
         if (room < 0) {
             return -1;

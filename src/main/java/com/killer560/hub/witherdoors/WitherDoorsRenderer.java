@@ -6,6 +6,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.StringDecomposer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -90,6 +93,9 @@ final class WitherDoorsRenderer {
             labelFor = new WitherDoorsFeature.DoorLabel[all.length];
             labelMetres = new long[all.length];
             labelText = new String[all.length];
+            labelSeq = new FormattedCharSequence[all.length];
+            labelWidth = new int[all.length];
+            labelEstimates = new long[all.length];
         }
         for (int i = 0; i < all.length; i++) {
             WitherDoorsFeature.DoorLabel l = all[i];
@@ -99,16 +105,23 @@ final class WitherDoorsRenderer {
             if (labelFor[i] != l || labelMetres[i] != metres) {
                 labelFor[i] = l;
                 labelMetres[i] = metres;
-                labelText[i] = l.text() + " " + metres + "m";
+                String text = l.text() + " " + metres + "m";
+                labelText[i] = text;
+                labelSeq[i] = sink -> StringDecomposer.iterateFormatted(text, Style.EMPTY, sink);
+                labelEstimates[i] = -1;
             }
-            String text = labelText[i];
+            // A width estimated inside a render pass is asked again once it has been measured.
+            if (labelEstimates[i] != McRender.textWidthEstimates()) {
+                labelWidth[i] = McRender.textWidth(font, labelText[i]);
+                labelEstimates[i] = McRender.textWidthEstimates();
+            }
             float s = 0.025f * (float) Math.min(8.0, Math.max(1.0, dist / 12.0));
             poseStack.pushPose();
             try {
                 poseStack.translate(l.pos().x - cam.x, l.pos().y - cam.y, l.pos().z - cam.z);
                 com.killer560.hub.compat.McRender.rotate(poseStack, McRender.cameraRotation(context));
                 poseStack.scale(s, -s, s);
-                McRender.drawText(context, font, text, -McRender.textWidth(font, text) / 2f, -font.lineHeight / 2f,
+                McRender.drawText(context, font, labelSeq[i], -labelWidth[i] / 2f, -font.lineHeight / 2f,
                         0xFF000000 | l.argb(), false, poseStack, net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH,
                         0x40000000, 0xF000F0);
             } finally {
@@ -117,10 +130,13 @@ final class WitherDoorsRenderer {
         }
     }
 
-    /** Render-thread cache for {@link #drawLabels}: the label each slot last showed, its meters and its text. */
+    /** Render-thread cache for {@link #drawLabels}: the label each slot last showed, its meters, text and width. */
     private static WitherDoorsFeature.DoorLabel[] labelFor = new WitherDoorsFeature.DoorLabel[0];
     private static long[] labelMetres = new long[0];
     private static String[] labelText = new String[0];
+    private static FormattedCharSequence[] labelSeq = new FormattedCharSequence[0];
+    private static int[] labelWidth = new int[0];
+    private static long[] labelEstimates = new long[0];
 
     private static void lineBox(PoseStack.Pose pose, VertexConsumer buffer, AABB b, float r, float g, float bl,
                                 float width) {
