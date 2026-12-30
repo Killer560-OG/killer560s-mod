@@ -4643,6 +4643,12 @@ public final class AutoClearFeature {
             }
             seenMobs.put(mob.getId(), new Seen(mob, mob.getName().getString(), pos, mob.distanceTo(player), false, room,
                     vel, hp, tick));
+            // One that loads after the last death was counted: its room is back now, not when the wait for the map runs out.
+            if (before == null && !doomed.containsKey(mob.getId())
+                    && (pendingClears.containsKey(room) || handedBack.containsKey(room))
+                    && !AutoClearTargets.isCleared(layout, AutoClearTargets.roomByName(layout, room))) {
+                takeBackRoom(room);
+            }
         }
         for (var it = seenMobs.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
