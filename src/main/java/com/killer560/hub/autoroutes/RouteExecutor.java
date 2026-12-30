@@ -178,6 +178,13 @@ public final class RouteExecutor {
     /** {@link #execTicks} until which a packet is presumed to be the answer to a node that may teleport him itself (a
      *  USE_ITEM such as an AOTV, a COMMAND), not a correction. */
     private static long ownTeleportUntil;
+    /** {@link #execTicks} of a teleport of ours that leaves him on his spot and has not been answered yet. */
+    private static long stillAnswerAt = Long.MIN_VALUE / 2;
+
+    /** A cast that only settles him onto his block is out: its answer is not a correction, however late. */
+    static void expectStillAnswer() {
+        stillAnswerAt = execTicks;
+    }
     /** How long after such a node its teleport may still arrive (ping). */
     private static final int OWN_TELEPORT_GRACE_TICKS = 20;
     // ---- the warp being flown: an etherwarp node's own, or one saved hop of a path node ----
@@ -1328,6 +1335,7 @@ public final class RouteExecutor {
         secretGapWhy.setLength(0);
         positionPacketsHandled = positionPackets;
         ownTeleportUntil = 0;
+        stillAnswerAt = Long.MIN_VALUE / 2;
         manualUseAt = Long.MIN_VALUE / 2;
         nextWarpAt = Double.NEGATIVE_INFINITY;
         forceSneak = false;
@@ -1592,14 +1600,23 @@ public final class RouteExecutor {
         }
         int arrived = packets - positionPacketsHandled;
         positionPacketsHandled = packets;
-        if (ServerCorrections.lastMoveDistance() < ServerCorrections.MIN_MOVE_BLOCKS) {
+        // Our own cast on the spot answers with a few hundredths of height, maybe after the next warp has gone.
+        boolean still = execTicks - stillAnswerAt <= (long) warpRoundTripTicks() * NO_ACK_ROUND_TRIPS
+                && arrived == 1 && ServerCorrections.lastMoveDistance() < 0.1
+                && ServerCorrections.lastMoveDistance() >= ServerCorrections.MIN_MOVE_BLOCKS;
+        stillAnswerAt = Long.MIN_VALUE / 2;
+        if (still) {
+            LOGGER.info("[AutoRoutes] position packet moved {}: our own cast on the spot, not a correction",
+                    ServerCorrections.lastMoveDistance());
+        }
+        if (still || ServerCorrections.lastMoveDistance() < ServerCorrections.MIN_MOVE_BLOCKS) {
             LOGGER.debug("[AutoRoutes] position packet moved {} (< {}) - rotation-only, not a correction",
                     ServerCorrections.lastMoveDistance(), ServerCorrections.MIN_MOVE_BLOCKS);
             if (activeNode != null && activeNode.type == RouteNode.Type.ETHERWARP && awaitPhaseDone && step == Step.CONFIRM
                     && warpLanding != null && player.position().distanceTo(warpLanding) > LANDING_TOLERANCE) {
                 teleportPacketSeen = false; // not this warp's landing: the refused-warp retry stays open
             }
-            return; // rotation-only: he is where he was
+            return; // he is where he was, or where his own cast put him
         }
         serverMovedAt = execTicks;
         if (!inFlight.isEmpty() && zeroPingPacket(client, player)) {
@@ -10241,6 +10258,9 @@ public final class RouteExecutor {
             }
             boolean moved = actionOrigin == null || pos.distanceTo(actionOrigin) > 0.5;
             boolean originWasLanding = actionOrigin != null && actionOrigin.distanceTo(landing) <= 0.5;
+            if (!teleportPacketSeen && !moved && originWasLanding) {
+                expectStillAnswer();
+            }
             return teleportPacketSeen || moved || originWasLanding;
         }
         return actionOrigin != null && pos.distanceTo(actionOrigin) > 3.0;

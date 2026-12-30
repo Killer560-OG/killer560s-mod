@@ -403,6 +403,9 @@ public final class MimicKiller {
 
     private static void use(Minecraft client, LocalPlayer player) {
         RouteExecutor.useHeldItem(client, player, player.getYRot(), STRAIGHT_DOWN, false);
+        if (mode == AutoRoutesConfig.KillMimic.HYPERION) {
+            RouteExecutor.expectStillAnswer(); // the Wither Impact's own teleport
+        }
         uses++;
         lastUseTick = AwaitEvents.now();
         // The pitch the use went out at in legit mode is the camera's (obvious mode sends 90 in the packet).

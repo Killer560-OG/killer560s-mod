@@ -48,7 +48,8 @@
      "Auto Routes: after a node that waits on an item secret, the next warp goes right behind the pickup, about half a second a clear faster",
      "Your right click on a door or block just after an automatic warp now waits one tick while the server still has the warp's look, so it no longer draws an anticheat flag under server lag",
      "Dungeon Autopilot now counts a tomb as under a second of work, as measured, so a cheap crypt is no longer passed over for a slower secret route",
-     "AP3 Path routes no longer run past the last node when a speed change lands while the PC is busy"
+     "AP3 Path routes no longer run past the last node when a speed change lands while the PC is busy",
+     "Auto Routes: killing a mimic with Hyperion no longer shows a false server correction or sends the next warp twice"
     ]
    }
   ]
