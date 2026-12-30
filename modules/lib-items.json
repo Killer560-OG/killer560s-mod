@@ -12,6 +12,7 @@
     ],
     "classes": [
       "autoroutes/ItemIdentity",
+      "autoroutes/KitInBag",
       "pricetooltip/ItemKeys",
       "pricetooltip/PriceData",
       "itembrowser/SkyblockItemRepository",

@@ -66,6 +66,9 @@ public final class AutoSuperboomFeature {
         }
         int slot = ItemIdentity.superboomSlot(player);
         int held = player.getInventory().getSelectedSlot();
+        if (slot < 0) {
+            com.killer560.hub.autoroutes.KitInBag.note(player, "SUPERBOOM_TNT");
+        }
         if (slot < 0 || slot == held || !ActionGate.tryAct(ActionGate.Actor.SUPERBOOM_SWAP)) {
             return;
         }

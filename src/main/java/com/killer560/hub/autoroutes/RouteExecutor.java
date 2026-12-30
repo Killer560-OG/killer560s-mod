@@ -6344,6 +6344,7 @@ public final class RouteExecutor {
         if (slot >= 0) {
             select(client, player, slot);
         } else if (node.item != null) {
+            com.killer560.hub.autoroutes.KitInBag.note(player, node.item);
             stop(node.item + " is not in the hotbar");
             return false;
         } else if (step == Step.PREP) {
@@ -7448,8 +7449,12 @@ public final class RouteExecutor {
     public static boolean startBoomMissing(Route r) {
         RouteNode s = r.startNode();
         LocalPlayer p = Minecraft.getInstance().player;
-        return s != null && s.type == RouteNode.Type.BOOM && p != null && ItemIdentity.superboomSlot(p) < 0
+        boolean missing = s != null && s.type == RouteNode.Type.BOOM && p != null && ItemIdentity.superboomSlot(p) < 0
                 && !RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(r, s));
+        if (missing) {
+            com.killer560.hub.autoroutes.KitInBag.note(p, "SUPERBOOM_TNT");
+        }
+        return missing;
     }
 
     private static void tickBoom(Minecraft client, LocalPlayer player, RouteNode node) {
@@ -7470,6 +7475,7 @@ public final class RouteExecutor {
             if (slot < 0) {
                 LOGGER.info("[AutoRoutes] Node #{} BOOM: no INFINITE_SUPERBOOM_TNT / SUPERBOOM_TNT in the hotbar - stopping",
                         route.indexOf(node) + 1);
+                com.killer560.hub.autoroutes.KitInBag.note(player, "SUPERBOOM_TNT");
                 stop("no Superboom in the hotbar");
                 return;
             }
@@ -9077,6 +9083,16 @@ public final class RouteExecutor {
         swingAfterDig(player);
     }
 
+    /** The block {@link #digOut} digs, gone from his world with the dig. */
+    private static BlockPos goneWithDig;
+
+    /** {@link #digBlock} for a block a warp goes through next tick: the server takes it out on the dig however long vanilla
+     *  would need, so it is predicted gone as a one-hit break is. Never for a block he stands on. */
+    public static void digOut(Minecraft client, LocalPlayer player, BlockPos pos) {
+        goneWithDig = pos.immutable();
+        digBlock(client, player, pos);
+    }
+
     /** The swing that goes with {@link #sendBreak}'s digs, behind them. */
     private static void swingAfterDig(LocalPlayer player) {
         com.killer560.hub.util.BeforeMove.afterDigs(() -> com.killer560.hub.compat.McCompat.swingAttack(player));
@@ -9101,9 +9117,11 @@ public final class RouteExecutor {
                 // applies that only after the server's update (newtrap-fall-1127). Nor in a tick his own block click went out:
                 // a server that cancels that click acknowledges its sequence at once, ahead of the dig, and vanilla then
                 // puts the block back and him up where he dug it.
-                if (ClickGap.sinceClick() != 0 && client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f) {
+                if (ClickGap.sinceClick() != 0 && (pos.equals(goneWithDig)
+                        || client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f)) {
                     client.gameMode.destroyBlock(pos);
                 }
+                goneWithDig = null;
                 return new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, face,
                         sequence);
             });

@@ -177,6 +177,7 @@ public final class AutoTrap {
         for (RouteNode n : r.nodes()) {
             if (n.type() == RouteNode.Type.USE_ITEM && n.item != null
                     && com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlot(p, n.item) < 0) {
+                com.killer560.hub.autoroutes.KitInBag.note(p, n.item);
                 return n.item;
             }
         }

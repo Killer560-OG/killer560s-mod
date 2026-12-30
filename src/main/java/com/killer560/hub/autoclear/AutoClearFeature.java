@@ -5467,6 +5467,7 @@ public final class AutoClearFeature {
         }
         int slot = com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(player);
         if (slot < 0) {
+            com.killer560.hub.autoroutes.KitInBag.note(player, "SUPERBOOM_TNT");
             fail.accept("no Superboom in the hotbar to open " + what);
             return true;
         }
@@ -5601,9 +5602,13 @@ public final class AutoClearFeature {
 
     /** Whether a tomb left for last in {@code room} still adds score and is untried (a room next door may have taken it), and he has a Superboom for it. */
     public static boolean princeLaterHas(String room) {
-        return princeLater.getOrDefault(room, java.util.Map.of()).entrySet().stream()
-                .anyMatch(t -> tombWanted(t.getValue()) && !princeTried.contains(t.getKey()))
-                && com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(Minecraft.getInstance().player) >= 0;
+        boolean wanted = princeLater.getOrDefault(room, java.util.Map.of()).entrySet().stream()
+                .anyMatch(t -> tombWanted(t.getValue()) && !princeTried.contains(t.getKey()));
+        if (!wanted || com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(Minecraft.getInstance().player) >= 0) {
+            return wanted;
+        }
+        com.killer560.hub.autoroutes.KitInBag.note(Minecraft.getInstance().player, "SUPERBOOM_TNT");
+        return false;
     }
 
     /** Whether the step is finished with the tomb at {@code anchor}, opened or not. */
@@ -5798,6 +5803,7 @@ public final class AutoClearFeature {
         }
         if (com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(client.player) < 0) {
             // Known now: found at the room's last death instead, it cost that tick.
+            com.killer560.hub.autoroutes.KitInBag.note(client.player, "SUPERBOOM_TNT");
             LOGGER.info("[AutoClear] Prince: no Superboom in the hotbar to open the {} at {} beside {} - leaving it",
                     tombWord(best.type()), best.anchor().toShortString(), roomName);
             return;

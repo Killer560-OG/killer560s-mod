@@ -1541,6 +1541,13 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `SecretCoverage` learned "0 secrets" from one run and the Autopilot then valued the room at nothing in every later run ("1 candidate(s), none
   worth score"), so nothing ever measured it again. `worth` keeps it at one secret until three runs counted nothing; the go-back in the
   same run still goes by `reachable`. The route hash leaves out saved landings, so the coverage cache keys on the route's points too.
+- A room so tall that its way down is 13 or more warps was searched from cold after its last lever moved the gates (0.2-0.8 s standing).
+  `TallExit` holds ways worked out offline from the capture, per door, each hop aimed and cast on the live blocks before it is used; what
+  comes after the door is searched while he falls. Another tall room is one more entry in `TallExit.WAYS`.
+- A dig between two warps costs 3 ticks (landing and turn, dig, warp) and pays only when it saves more warps than that. Two traps: turning the
+  body for the dig in the tick a warp went out is BadPacketsJ (that tick's movement packet must carry the warp's look), and a block vanilla
+  would not break in one hit stays in the client's world until the server answers, two more ticks: predict it gone with the dig
+  (`RouteExecutor.digOut`).
 
 ## Wither Impact goes every second server tick, no faster (midasread-1229, alpha 12-29) - do not retest
 

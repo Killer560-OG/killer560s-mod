@@ -2,6 +2,7 @@ package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -93,6 +94,9 @@ public abstract class ClearNode {
      *  sneak above all) is an {@code instanceof EtherNode}. Its own node was a plain {@code ClearNode}, so the sneak was
      *  never forced and no hop of it ever went out ("the sneak never reached the server", testkit 1017-fairy-escape-ether). */
     public static class EtherNode extends ClearNode {
+        /** The block the breaker takes out of this hop's line first ({@code ClearExecutor.tickExit}), null for none. */
+        BlockPos dig;
+
         public EtherNode(Vec3 pos, float yaw, float pitch, int colour, List<Vec3> points) {
             super(pos, yaw, pitch, colour, points);
         }

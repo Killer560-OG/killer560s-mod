@@ -135,7 +135,11 @@ final class PocketBreakOut {
 
     /** Whether another pocket exit may still be tried this run, with a tool for it. */
     static boolean canTry(LocalPlayer p) {
-        return !active && runs < MAX_RUNS && (breakerSlot(p) >= 0 || ItemIdentity.superboomSlot(p) >= 0);
+        boolean tool = breakerSlot(p) >= 0 || ItemIdentity.superboomSlot(p) >= 0;
+        if (!active && !tool) {
+            com.killer560.hub.autoroutes.KitInBag.note(p, "SUPERBOOM_TNT");
+        }
+        return !active && runs < MAX_RUNS && tool;
     }
 
     /** Starts the break-out (its search first) when he stands in a sealed pocket with a tool for it. False otherwise. */

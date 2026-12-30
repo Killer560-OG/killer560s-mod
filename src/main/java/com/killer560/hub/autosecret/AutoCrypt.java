@@ -311,7 +311,10 @@ public final class AutoCrypt {
         String before = princeRoom;
         princeRoom = null;
         Minecraft mc = Minecraft.getInstance();
-        if (hunting() && mc.level != null && ItemIdentity.superboomSlot(mc.player) >= 0) {
+        boolean hunt = hunting() && mc.level != null;
+        if (hunt && ItemIdentity.superboomSlot(mc.player) < 0) {
+            com.killer560.hub.autoroutes.KitInBag.note(mc.player, "SUPERBOOM_TNT");
+        } else if (hunt) {
             sameDungeon();
             prune(mc.level);
             for (Site s : KNOWN.values()) {

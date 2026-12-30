@@ -12,7 +12,9 @@
      "Secret Waypoints show secret bats where Hypixel really spawns them (29 spots corrected, up to nearly 7 blocks off), and missed secrets, route coverage and the Dungeon Sim use the same spots",
      "Auto Sell and Quick Drop now know a rune when the Trades menu writes the stack count after its name, so listing a rune once sells it at any count.",
      "Dungeon sim: like Hypixel, a Wither Impact one server tick after an accepted one now does nothing",
-     "Auto Blaze takes a short step when a planned spot's line of fire is blocked, instead of warping from spot to spot"
+     "Auto Blaze takes a short step when a planned spot's line of fire is blocked, instead of warping from spot to spot",
+     "Auto Clear and Auto Routes now tell you once a run when Superboom TNT or Ender Pearls are only in your backpack, so a skipped boom or throw is no longer a mystery.",
+     "Leaving the top of Supertall is faster: the map takes a known way to each door at once, digging two blocks out with the Dungeon Breaker when you carry one"
     ]
    }
   ]

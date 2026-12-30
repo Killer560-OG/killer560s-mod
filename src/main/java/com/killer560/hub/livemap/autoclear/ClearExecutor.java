@@ -727,6 +727,9 @@ public final class ClearExecutor {
             return;
         }
         gateRetry = null;
+        if (gate == null && leaveTall(to, tileIdx, complete, player)) {
+            return;
+        }
         if (gate == null && adoptPreplan(to, tileIdx, complete, player)) {
             return;
         }
@@ -986,6 +989,193 @@ public final class ClearExecutor {
         TRIPS.add(search);
         PLANNER.execute(() -> {
         });   // wakes the thread when it has nothing else
+    }
+
+    /** {@link #improveGen} of the queue whose last hop waits for the rest of its trip ({@link #leaveTall}). */
+    private static int exitGen = -1;
+    /** That search is back and found nothing: the trip is planned again from the last stand. */
+    private static boolean exitFailed;
+    /** Ticks the block in the next hop's line has been dug at, and until when no way is dug again after one failed. */
+    private static int digTicks;
+    /** The tick a dig last went out: the block is given its round trip before it is dug at again. */
+    private static long digSentAt = -1;
+    private static long noDigUntil;
+    private static final int MAX_DIG_TICKS = 12;
+    private static final int DIG_PAUSE_TICKS = 200;
+    /** Charges a dug way leaves in the breaker for the route after it. */
+    private static final int SPARE_CHARGES = 10;
+    private static final String[] BREAKER = {com.killer560.hub.autoroutes.ItemIdentity.BREAKER_ID};
+
+    /** Leaves the top of a tall room by a known way ({@link TallExit}) this tick; what comes after it is searched meanwhile. */
+    private static boolean leaveTall(BlockPos to, int tileIdx, Runnable complete, LocalPlayer player) {
+        Vec3 from = startFeet(player);
+        DungeonLayout layout = DungeonLayout.capture();
+        long t0 = System.nanoTime();
+        TallExit.Way way = replans > 1 ? null : TallExit.find(from, to, layout, hopRange(), digCost(player));
+        if (way == null) {
+            return false;
+        }
+        goalTo = to;
+        goalTile = tileIdx;
+        goalComplete = complete;
+        pressNanos = t0;
+        lastPathFailed = false;
+        lastFailReason = null;
+        LOGGER.info("[Path] running {} warp(s) from {} to {} - no search, the known way out of the room by {} ({} dig(s),"
+                + " worked out in {} ms)", way.hops().size(), fmt(from), to, way.end().toShortString(), way.digs(),
+                String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - t0) / 1e6));
+        startQueue(way.hops(), complete);
+        if (nodes == null || nodes.size() != way.hops().size()) {
+            return true;   // not run, or it ends on the way
+        }
+        int gen = improveGen;
+        exitGen = gen;
+        exitFailed = false;
+        digTicks = 0;
+        digSentAt = -1;
+        searchPastExit(way, to, tileIdx, layout, gen);
+        sendFromThisTick(way.hops());
+        return true;
+    }
+
+    /** Ticks a dug hop costs over a chained one, or -1: no breaker with charges to spare, or Multi Warps sends the undug way at once. */
+    private static int digCost(LocalPlayer player) {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || clientTicks < noDigUntil
+                || !com.killer560.hub.modules.Modules.installed("autoroutes")
+                || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().multiWarpsFor(hopSource())
+                && com.killer560.hub.blink.BlinkCharge.banked() > SPARE_CHARGES / 2 && com.killer560.hub.blink.BlinkCharge.shotCovered()) {
+            return -1;
+        }
+        int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player, BREAKER[0]);
+        return slot < 0 || com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot))
+                < SPARE_CHARGES + 2 ? -1 : Math.max(2, WarpPace.slowestRecentLanding());
+    }
+
+    /** The trip from the way's last two stands on, the shorter of the two: it takes the last hop's place in the queue. */
+    private static void searchPastExit(TallExit.Way way, BlockPos to, int tileIdx, DungeonLayout layout, int gen) {
+        EtherwarpPathfinder.PathConfig cfg = pathConfig();
+        double range = hopRange();
+        boolean exact = goalExact;
+        ClearNode last = way.hops().get(way.hops().size() - 1);
+        Vec3 end = Vec3.upFromBottomCenterOf(way.end(), 1.05);
+        tripQueued.incrementAndGet();
+        EtherwarpPathfinder.hurryHelpers(true);
+        TRIPS.add(new java.util.concurrent.FutureTask<>(() -> {
+            List<ClearNode> best = null;
+            try {
+                for (Vec3 at : new Vec3[]{last.pos, end}) {
+                    List<EtherwarpPathfinder.Node> path = gen != improveGen ? null : tileIdx >= 0
+                            ? EtherwarpPathfinder.findDungeonPathToTile(at, to, tileIdx, cfg, range, layout)
+                            : EtherwarpPathfinder.findDungeonPath(at, to, cfg, range, layout, exact);
+                    if (path == null || EtherwarpPathfinder.lastWayInOnly) {
+                        continue;
+                    }
+                    List<ClearNode> hops = new ArrayList<>();
+                    if (at == end) {
+                        hops.add(last);
+                    }
+                    path.forEach(n -> hops.add(ClearNode.toEther(n)));
+                    if (!hops.isEmpty() && (best == null || hops.size() < best.size())) {
+                        best = hops;
+                    }
+                }
+            } catch (Throwable e) {
+                LOGGER.warn("[InteractiveMap] Path search failed: {}", e.toString());
+            }
+            tripQueued.decrementAndGet();
+            List<ClearNode> rest = best;
+            Minecraft.getInstance().execute(() -> joinPastExit(rest, last, to, tileIdx, gen));
+        }, null));
+        PLANNER.execute(() -> {
+        });   // wakes the thread when it has nothing else
+    }
+
+    private static void joinPastExit(List<ClearNode> rest, ClearNode last, BlockPos to, int tileIdx, int gen) {
+        if (gen != improveGen || nodes == null || nodes.isEmpty() || nodes.get(nodes.size() - 1) != last) {
+            return;
+        }
+        BlockPos land = rest == null ? null : landing(rest.get(rest.size() - 1));
+        if (land == null || implausible(last.pos, rest, hopRange()) != null || endsOffGoal(land, to, tileIdx)
+                || goalNearVeto != null && !land.equals(to) && goalNearVeto.test(land)) {
+            exitFailed = true;
+            return;
+        }
+        exitGen = -1;
+        List<ClearNode> all = new ArrayList<>(nodes.subList(0, nodes.size() - 1));
+        all.addAll(rest);
+        queueWarps += rest.size() - 1;
+        nodes = trimmedForGoal(all);
+        LOGGER.info("[Path] past the known way out: {} more warp(s) to {}, {} left in all", rest.size(), to.toShortString(),
+                nodes.size());
+    }
+
+    /**
+     * A known way's own waits, ahead of the tick's hop: the block in the next hop's line is dug once the server has him on
+     * its stand (the body turned to the hop while the warp there is still in flight), and a way whose rest was not found, or
+     * whose block will not go, is planned again from where he is in this tick.
+     */
+    private static void tickExit(Minecraft client) {
+        if (nodes == null || nodes.isEmpty() || !(nodes.get(0) instanceof ClearNode.EtherNode n) || syncDelay != 0
+                || pendingInteract != null || eatenHop != null) {
+            return;
+        }
+        LocalPlayer player = client.player;
+        boolean landed = confirmed >= issued.size() && !flightAhead() && player.position().distanceTo(n.pos) < 0.3;
+        if (nodes.size() == 1 && exitGen == improveGen && exitFailed && landed) {
+            LOGGER.info("[Path] nothing found past the known way out - planning again from its last stand");
+            exitGen = -1;
+            planGoalAgain();
+            tickReplan(client);
+            return;
+        }
+        if (n.dig == null) {
+            digTicks = 0;
+            return;
+        }
+        if (client.level.getBlockState(n.dig).isAir()) {
+            n.dig = null;   // the hop goes this tick
+            digSentAt = -1;
+            return;
+        }
+        active = true;
+        boolean held = heldIsAny(BREAKER);
+        int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player, BREAKER[0]);
+        if (landed && ++digTicks > MAX_DIG_TICKS || !TallExit.breakable(client.level, n.dig) || slot < 0
+                || com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot)) < 1) {
+            LOGGER.info("[Path] the block at {} cannot be dug ({} tick(s), breaker slot {}, waited for {}) - planning again",
+                    n.dig.toShortString(), digTicks, slot, waitReason);
+            noDigUntil = clientTicks + DIG_PAUSE_TICKS;
+            planGoalAgain();
+            tickReplan(client);
+            return;
+        }
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)) {
+            waitReason = "his click";   // one after a dig of ours in this tick is GrimAC PacketOrderI
+            return;
+        }
+        if (com.killer560.hub.util.RightClick.itemUsesSent() != itemUsesAtTickStart) {
+            waitReason = "the end of the last warp's tick";   // its movement packet must carry that warp's look (BadPacketsJ)
+            return;
+        }
+        BODY.turn(player, player.getYRot() + Mth.wrapDegrees(n.yaw - player.getYRot()), n.pitch);
+        if (!held) {
+            waitReason = "the breaker in hand";
+            swapById(BREAKER);
+            return;
+        }
+        if (!landed || hasSwappedThisTick) {
+            waitReason = landed ? "the swap to the breaker" : "the landing";
+        } else if (digSentAt >= 0 && clientTicks - digSentAt <= WarpPace.slowestRecentLanding() + 2) {
+            waitReason = "the server's answer to the dig";
+        } else if (!com.killer560.hub.util.DigWindow.mayDigOrHold(n.dig)
+                || !com.killer560.hub.util.DigAim.heardOrHoldUse(client, player, n.dig)) {
+            waitReason = "the server hearing the look";
+        } else {
+            LOGGER.info("[Path] digging {} out of the next warp's line", n.dig.toShortString());
+            digSentAt = clientTicks;
+            com.killer560.hub.autoroutes.RouteExecutor.digOut(client, player, n.dig);
+        }
     }
 
     /** The block {@code hop} lands on, cast in the world as it is now, or null (a hop's own position is where it starts). */
@@ -2736,6 +2926,7 @@ public final class ClearExecutor {
         if (tickHold(client)) {
             return;
         }
+        tickExit(client);
         if (!canNext()) {
             return;
         }
@@ -4303,6 +4494,16 @@ public final class ClearExecutor {
     }
 
     private static boolean hopHeld() {
+        if (nodes != null && !nodes.isEmpty()) {
+            if (nodes.size() == 1 && exitGen == improveGen) {
+                waitReason = "the rest of the trip being searched";
+                return true;
+            }
+            if (nodes.get(0) instanceof ClearNode.EtherNode d && d.dig != null) {
+                waitReason = "the block in its line";
+                return true;
+            }
+        }
         java.util.function.Predicate<BlockPos> h = hopHold;
         if (h == null || nodes == null || nodes.isEmpty() || !(nodes.get(0) instanceof ClearNode.EtherNode n)) {
             return false;
