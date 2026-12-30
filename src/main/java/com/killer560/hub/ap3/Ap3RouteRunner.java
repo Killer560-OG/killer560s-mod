@@ -65,6 +65,8 @@ final class Ap3RouteRunner {
     private static final int PLAN_LATENCY = 6;
     /** A fresh plan is started this often while running, so the route keeps correcting instead of drifting. */
     private static final int REPLAN_EVERY = 20;
+    /** Ticks a run-out partial's last keys may go on: a re-plan's whole search budget and its pick-up. */
+    private static final int HOLD_LIMIT = PLAN_LATENCY + 2;
     /** How often a route with no plan at all may ask for another one. See the plan == null branch in tick(). */
     private static final int RETRY_EVERY = 20;
     private static int retryIn;
@@ -115,6 +117,8 @@ final class Ap3RouteRunner {
     private static double planSpeed;
     /** The plan in hand will not end where it should (made for another speed, or taken up late) until a re-plan lands in time. */
     private static boolean stale;
+    /** Ticks added so far to the plan in hand by {@link #holdLastKeys}. */
+    private static int held;
     /** The step from which an unanswered re-plan may be asked for again. */
     private static int askFrom;
     /** Ticks a re-plan starts ahead: {@link #PLAN_LATENCY}, and more after one came late. */
@@ -308,6 +312,7 @@ final class Ap3RouteRunner {
                 pending = null;
                 plan = fresh;
                 stepIndex = late;
+                held = 0;
                 lastPlanStep = late;
                 predicted = stateOf(player);
                 driftSum = 0;
@@ -332,7 +337,7 @@ final class Ap3RouteRunner {
         }
         retryIn = 0;
         if (stepIndex >= plan.steps.length) {
-            if (!plan.complete) {
+            if (!plan.complete && !holdLastKeys()) {
                 // A partial that ran out before REPLAN_EVERY could fire. Finishing here would mark the node done
                 // having never reached its last gate, and the rest of the chain would run from the wrong place.
                 plan = null;
@@ -340,10 +345,12 @@ final class Ap3RouteRunner {
                 retryIn = 0; // the branch above asks for the next one, rate limited
                 return true;
             }
-            if (!stale || route.get(route.size() - 1).contains(player.position())) {
-                return finishLeg(client, player);
+            if (plan.complete) {
+                if (!stale || route.get(route.size() - 1).contains(player.position())) {
+                    return finishLeg(client, player);
+                }
+                rest(player); // short of the last node, or past it
             }
-            rest(player); // short of the last node, or past it
         }
         if (predicted != null && planModel != null) {
             // A blessing or a potion: the plan's keys go on at the new speed, and one made for it is asked for at once.
@@ -412,6 +419,27 @@ final class Ap3RouteRunner {
             Ap3RouteMath.step(predicted, step.keys(), step.yaw(), step.jump(), step.sprint(), planModel, planWorld());
         }
         drive.accept(step);
+        return true;
+    }
+
+    /**
+     * A partial ran out before the re-plan asked for its end has landed: its last keys go on for one more tick, so the
+     * answer is taken up at the step that belongs to that tick. Dropping the plan instead played the answer from its
+     * first step, blocks past where it was made for, and ran him off the last node. Never off a floor, never for long.
+     */
+    private static boolean holdLastKeys() {
+        Ap3RoutePlanner.Step last = plan.steps[plan.steps.length - 1];
+        if (held >= HOLD_LIMIT || predicted == null || planModel == null || last.keys() == Ap3DiscretePlanner.NONE) {
+            return false;
+        }
+        Ap3RouteMath.RouteState next = predicted.copy();
+        Ap3RouteMath.step(next, last.keys(), last.yaw(), false, last.sprint(), planModel, planWorld());
+        if (predicted.onGround && !next.onGround) {
+            return false;
+        }
+        held++;
+        plan.steps = java.util.Arrays.copyOf(plan.steps, plan.steps.length + 1);
+        plan.steps[plan.steps.length - 1] = new Ap3RoutePlanner.Step(last.keys(), last.yaw(), false, last.sprint());
         return true;
     }
 
