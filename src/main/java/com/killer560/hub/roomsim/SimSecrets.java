@@ -65,6 +65,8 @@ public final class SimSecrets {
             TAKING.put(at, new Object[]{sp, level, ESSENCE_TAKE_TICKS});
             return net.minecraft.world.InteractionResult.SUCCESS;
         });
+        // A take still counting holds the world it was clicked in: run by the next world's server, it froze that server for good.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> TAKING.clear());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (TAKING.isEmpty()) return;
             var it = TAKING.entrySet().iterator();
