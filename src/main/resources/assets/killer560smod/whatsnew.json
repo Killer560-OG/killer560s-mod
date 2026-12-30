@@ -25,7 +25,8 @@
      "Dungeons Autopilot: a wait at the Quiz, Tic Tac Toe or Water Board goes to a room next door when mana is low too, once the mana for the way there is back",
      "Auto Clear no longer stands still when a Wither Impact leaves you inside a fence, wall or pane: it finishes walking out before planning its next teleport, and a walk that gets interrupted is tried again.",
      "Auto Routes: with Auto Secret driving, a node waiting for a secret no longer stands 10 seconds beside a secret bat that had already appeared before the wait began",
-     "Profile Viewer: a pet head whose download fails no longer stays a bone until you restart; it is tried again while you look at it"
+     "Profile Viewer: a pet head whose download fails no longer stays a bone until you restart; it is tried again while you look at it",
+     "Auto Routes: in a trap room, a walk node reached from the edge of its spot no longer turns away from the next node and stops there."
     ]
    }
   ]

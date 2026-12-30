@@ -412,13 +412,23 @@ public final class RouteExecutor {
                         RouteCoords.toRealBlock(frame, b)) < 4.4 * 4.4);
     }
 
-    /** How far a walk node's yaw turns so the walk still ends at the next node from where he stands, off its own spot (a pearl's landing). */
+    /**
+     * How far a walk node's yaw turns so the walk still ends at the next node from where he stands, off its own spot (a pearl's
+     * landing). Not for a walk that from its own spot passes beside that node: only his yaw as set can reach it then.
+     */
     private static float offsetTurn(LocalPlayer player, RouteNode walk) {
         int i = ordered.indexOf(walk);
         while (i >= 0 && ++i < ordered.size()) {
             if (!ordered.get(i).sameTile(walk)) {
                 Vec3 from = RouteCoords.toReal(frame, walk.relativePos());
                 Vec3 to = RouteCoords.toReal(frame, ordered.get(i).relativePos());
+                double r = Math.toRadians(RouteCoords.toRealYaw(frame, walk.yaw));
+                double along = -Math.sin(r) * (to.x - from.x) + Math.cos(r) * (to.z - from.z);
+                double half = player.getBbWidth() / 2.0;
+                if (Math.abs(from.x - Math.sin(r) * along - to.x) >= ordered.get(i).halfRealX(frame.rotation()) + half
+                        || Math.abs(from.z + Math.cos(r) * along - to.z) >= ordered.get(i).halfRealZ(frame.rotation()) + half) {
+                    return 0f;
+                }
                 return from.distanceTo(to) < 4 || from.distanceTo(to) > 16 ? 0f : Mth.wrapDegrees((float) Math.toDegrees(
                         Math.atan2(player.getX() - to.x, to.z - player.getZ()) - Math.atan2(from.x - to.x, to.z - from.z)));
             }
