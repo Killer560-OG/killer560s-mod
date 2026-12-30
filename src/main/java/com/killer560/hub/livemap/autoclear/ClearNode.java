@@ -79,7 +79,8 @@ public abstract class ClearNode {
         ClearExecutor.queueInteract(yaw, pitch, new Vec3(playerPos[0], playerPos[1], playerPos[2]),
                 sneak ? res.pos() : null, items);
         playerPos[0] = res.pos().getX() + 0.5;
-        playerPos[1] = res.pos().getY() + yOff;
+        // An etherwarp stands him on top of the block's shape: a fence or wall is a block and a half, so two up.
+        playerPos[1] = sneak ? TeleportUtils.standYOn(Minecraft.getInstance().level, res.pos()) + yOff - 1.0 : res.pos().getY() + yOff;
         playerPos[2] = res.pos().getZ() + 0.5;
         return true;
     }
