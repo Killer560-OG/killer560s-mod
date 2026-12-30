@@ -4170,10 +4170,11 @@ public final class RouteExecutor {
                 return false;
             }
         }
-        // AwaitEvents counts a bat within a distance, so one in a corner of this box holds nothing.
+        // AwaitEvents counts a bat within a distance, so one in a corner of this box holds nothing; nor does one that already
+        // appeared this run, which neither its kill nor its sight counts again.
         if (!client.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
                 player.getBoundingBox().inflate(AwaitEvents.BAT_SPAWN_RANGE),
-                b -> b.distanceTo(player) <= AwaitEvents.BAT_SPAWN_RANGE).isEmpty()) {
+                b -> b.distanceTo(player) <= AwaitEvents.BAT_SPAWN_RANGE && !RouteRunMemory.has("bat " + b.getId())).isEmpty()) {
             return false;
         }
         int index = route.indexOf(node) + 1;

@@ -23,7 +23,8 @@
      "Auto Clear and Auto Routes save mana when it is running out: with under 1,000 mana left, a short warp that opens a trip or a route goes as the Aspect of the Void's plain teleport for a quarter of the mana",
      "Dungeons Autopilot: when the last secret or room is shut in, the run ends at once and goes to the green room instead of trying again from spot after spot; a go-back whose node is shut in starts at the dig before it; what was left out is taken when its way opens",
      "Dungeons Autopilot: a wait at the Quiz, Tic Tac Toe or Water Board goes to a room next door when mana is low too, once the mana for the way there is back",
-     "Auto Clear no longer stands still when a Wither Impact leaves you inside a fence, wall or pane: it finishes walking out before planning its next teleport, and a walk that gets interrupted is tried again."
+     "Auto Clear no longer stands still when a Wither Impact leaves you inside a fence, wall or pane: it finishes walking out before planning its next teleport, and a walk that gets interrupted is tried again.",
+     "Auto Routes: with Auto Secret driving, a node waiting for a secret no longer stands 10 seconds beside a secret bat that had already appeared before the wait began"
     ]
    }
   ]
