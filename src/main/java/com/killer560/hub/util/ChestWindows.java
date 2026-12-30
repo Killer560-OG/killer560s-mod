@@ -155,14 +155,19 @@ public final class ChestWindows {
         /** {@code RightClick.containerClicks} with our click: any more is his. */
         private int clicks;
         private int level;
+        /** The newest armed click of any of ours, client thread. */
+        private static OwnClick newest;
 
         /** After the click went out; {@code markBefore} is {@link ChestWindows#count} taken just before it. */
         public void arm(int markBefore) {
-            if (mark < 0 || level != levels || RightClick.containerClicks() != clicks + 1) {
-                mark = markBefore;
-                windows = 0;
-            }
-            windows++;
+            // Ours before this one (another feature's too: an aura, then a puzzle on the same chest) still owes its
+            // window: this click takes its count over, else two windows read as one of his and neither is closed.
+            OwnClick prev = newest;
+            boolean owes = prev != null && prev.mark >= 0 && prev.level == levels && RightClick.containerClicks() == prev.clicks + 1
+                    && (prev == this || prev.mark == markBefore);
+            windows = (owes ? prev.windows : 0) + 1;
+            mark = owes ? prev.mark : markBefore;
+            newest = this;
             clicks = RightClick.containerClicks();
             level = levels;
             seq = RightClick.lastUseOnSequence();
