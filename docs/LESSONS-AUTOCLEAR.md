@@ -1541,3 +1541,11 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - `SecretCoverage` learned "0 secrets" from one run and the Autopilot then valued the room at nothing in every later run ("1 candidate(s), none
   worth score"), so nothing ever measured it again. `worth` keeps it at one secret until three runs counted nothing; the go-back in the
   same run still goes by `reachable`. The route hash leaves out saved landings, so the coverage cache keys on the route's points too.
+
+## Wither Impact goes every second server tick, no faster (midasread-1229, alpha 12-29) - do not retest
+
+- Alpha, no mobs: casts 1 client tick apart gave 30 implosions from 60 casts (16 of 16 arriving 1 server tick after an accepted one refused); 2 ticks apart 55 of 60
+  (every miss a 1-server-tick arrival); 2 or more server ticks apart 51 of 51. A refused cast costs no mana (108 an implosion at his gear either way), so damage per mana is the same.
+- His 230 logger sessions on main: a second implosion heard 25% of 12 pairs 1 tick apart, 74.5% of 420 pairs 2 apart, 87.9% of 911 pairs 4 apart (the sound itself is missed in ~12%).
+- Pressing every tick could only win back jitter refusals: about 1 tick on 7-15% of repeat casts (422 such in 349 recorded room clears, at most ~0.1 s a floor), at twice the use
+  packets and with `ImpactAnswer` counting refused casts. Left at `FAST_REPEAT_TICKS = 2`. The sim has no such cooldown and takes every cast.
