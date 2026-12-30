@@ -406,12 +406,12 @@ public final class AutoSoulRunner {
             }
             return;
         }
+        // A guide already on was ordered from where it started (the join spot): plan again from here.
+        FairySoulsFeature.stopGuide(false);
+        FairySoulsFeature.start(PathfindingConfig.SoulMode.ROUTE);
         if (!FairySoulsFeature.isGuiding()) {
-            FairySoulsFeature.start(PathfindingConfig.SoulMode.ROUTE);
-            if (!FairySoulsFeature.isGuiding()) {
-                stop("nothing to collect here", false);
-                return;
-            }
+            stop("nothing to collect here", false);
+            return;
         }
         state = State.IDLE;
     }

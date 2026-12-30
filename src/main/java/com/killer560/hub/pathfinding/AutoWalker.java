@@ -356,7 +356,7 @@ public final class AutoWalker {
     /** The respawn is done: a fresh start for the path, the camera and the stuck clock. */
     private static void resumeAfterRespawn(LocalPlayer player, String why) {
         respawning = false;
-        settleTicks = SETTLE_TICKS;
+        settleTicks = RESPAWN_SETTLE_TICKS;
         graceUntilMs = Math.max(graceUntilMs, System.currentTimeMillis() + 2_000L);
         lastHurtTime = player.hurtTime;
         WalkCamera.rebase();
@@ -382,7 +382,8 @@ public final class AutoWalker {
     /** Per render frame: the body's turn (see {@link WalkCamera}). */
     public static void frame() {
         if (sessionActive) {
-            WalkCamera.frame(EtherwarpHopper.isBusy() || respawning);
+            // Still while waiting after a teleport: a look-only packet then draws GrimAC NoFall after a respawn.
+            WalkCamera.frame(EtherwarpHopper.isBusy() || respawning || settleTicks > 0);
         }
     }
 
@@ -411,7 +412,8 @@ public final class AutoWalker {
             return;
         }
         if (settleTicks > 0) {
-            settleTicks--;
+            // Another teleport while waiting starts the wait over.
+            settleTicks = positionPacketsSeen == ServerCorrections.packetCount() ? settleTicks - 1 : Math.max(settleTicks - 1, SETTLE_TICKS);
             clearKeys();
             releaseFallbackKey();
             positionPacketsSeen = ServerCorrections.packetCount();
@@ -485,6 +487,11 @@ public final class AutoWalker {
                 // A late respawn teleport (or its rotation): the death's, not a correction or a staff check.
                 NavigationManager.recalculate(true);
                 LOGGER.info("[AutoWalker] server move of {} blocks inside the respawn grace - not a correction", moved);
+                // A teleport landing like any other: no key yet (see acceptServerMoves).
+                settleTicks = RESPAWN_SETTLE_TICKS;
+                clearKeys();
+                releaseFallbackKey();
+                return;
             } else if (!EtherwarpHopper.isBusy() && !EnderPearlHopper.isBusy()) {
                 if (moved <= CORRECTION_MAX_BLOCKS && moved >= ServerCorrections.MIN_MOVE_BLOCKS) {
                     // A correction never stops anything: chat line + alarm, the path is planned again from where the server put him.
@@ -927,7 +934,9 @@ public final class AutoWalker {
         while (rescueIndex < pts.size()) {
             Vec3 p = pts.get(rescueIndex);
             double h = Math.hypot(p.x - pos.x, p.z - pos.z);
-            if (h < (tightCell(level, p) ? 0.3 : 0.45) && Math.abs(p.y - pos.y) < 0.9) {
+            // A way out of water is not over while he is still in it: its last cell can be "reached" from the water below.
+            boolean stillWet = rescueIndex == pts.size() - 1 && "in water".equals(rescueWhy) && player.isInWater();
+            if (!stillWet && h < (tightCell(level, p) ? 0.3 : 0.45) && Math.abs(p.y - pos.y) < 0.9) {
                 rescueIndex++;
             } else {
                 break;
@@ -1316,6 +1325,8 @@ public final class AutoWalker {
     }
 
     private static final int SETTLE_TICKS = 3;
+    /** After a respawn: a step taken sooner draws GrimAC Simulation now and then. */
+    private static final int RESPAWN_SETTLE_TICKS = 20;
     private static int settleTicks;
 
     /** After an escape landed (or a skip): walk on from wherever he is now. */
