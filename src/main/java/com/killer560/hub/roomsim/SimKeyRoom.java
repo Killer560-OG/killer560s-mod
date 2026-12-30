@@ -368,6 +368,23 @@ public final class SimKeyRoom {
                 keyless ? "" : "; its " + (a.blood ? "Blood Key" : "Wither Key") + " is lost");
     }
 
+    /** A walk and a warp can reach the server in one tick: the step he walked in by counts, not only where the tick ends. */
+    static void beforeTeleport(ServerPlayer sp) {
+        Vec3 pos = sp.position();
+        Vec3 before = lastPos;
+        if (before == null || Math.hypot(pos.x - before.x, pos.z - before.z) > TELEPORT_BLOCKS) return;
+        for (Armed a : ARMED.values()) {
+            if (!a.lost && !a.entered && a.inside(pos.x, pos.z)) walkedIn(a, pos);
+        }
+    }
+
+    private static void walkedIn(Armed a, Vec3 pos) {
+        a.entered = true;
+        a.enteredBy = "walk";
+        LOGGER.info(String.format(Locale.US, "Sim key room: %s entered on foot at %.1f %.1f %.1f - it"
+                + " clears when its starred mobs die", a.name, pos.x, pos.y, pos.z));
+    }
+
     private static void tick(MinecraftServer server) {
         if (ARMED.isEmpty() || !SimState.isActive()) return;
         try {
@@ -438,8 +455,7 @@ public final class SimKeyRoom {
                 } else if (teleport) {
                     a.stay = 1;
                 } else {
-                    LOGGER.info(String.format(Locale.US, "Sim key room: %s entered on foot at %.1f %.1f %.1f - it"
-                            + " clears when its starred mobs die", a.name, pos.x, pos.y, pos.z));
+                    walkedIn(a, pos);
                 }
             }
         } catch (RuntimeException e) {

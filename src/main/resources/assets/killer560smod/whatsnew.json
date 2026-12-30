@@ -79,7 +79,8 @@
      "A puzzle chest the mod clicks twice before its window comes is now still closed, so warps no longer wait under it for good with Auto Close Chest off.",
      "Auto Routes: a breaker node that waits for a secret now sneaks again for blocks it can only reach crouched, so the path behind it no longer stands about half a second waiting for one",
      "Dungeon sim: a floor whose Tic Tac Toe board lost its buttons while being built now puts them back, so the puzzle can be played",
-     "Auto puzzles open their reward chest again while you left click in the air."
+     "Auto puzzles open their reward chest again while you left click in the air.",
+     "Dungeon sim: walking into a key room and warping at once no longer loses its key"
     ]
    }
   ]

@@ -679,6 +679,7 @@ public final class SimAbilities {
      * sends. Rotation is RELATIVE and zero: the client keeps the camera it has.
      */
     private static void teleport(ServerPlayer sp, double x, double y, double z) {
+        SimKeyRoom.beforeTeleport(sp);
         sp.teleportTo((ServerLevel) sp.level(), x, y, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
         SimLeap.noteTeleport(sp);
         // Ice Fill judges every landing, not one position a tick.
