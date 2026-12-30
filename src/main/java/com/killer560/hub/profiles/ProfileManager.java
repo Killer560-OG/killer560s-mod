@@ -101,6 +101,7 @@ public final class ProfileManager {
             "killer560smod-autopilot-costs.json",
             "killer560smod-route-times.json",
             "killer560smod-route-runs.json",
+            "killer560smod-clear-times.json",
             "killer560smod-covered-secrets.json",
             "killer560smod-dungeon-floors.json",
             "killer560smod-guild-list.json",

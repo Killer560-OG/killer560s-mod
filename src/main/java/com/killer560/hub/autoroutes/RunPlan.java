@@ -13,6 +13,10 @@ import java.util.List;
  */
 public final class RunPlan {
 
+    private static final double RISE = 2.0;
+    private static final double FALL = 3.0;
+    private static final double ROOM_AT_LEAST = 0.2;
+
     /** Who is running. Priority order: the first live one wins. */
     public enum Source {
         AUTOPILOT("Autopilot"), AUTO_SECRET("Auto Secret"), AUTO_CLEAR("Auto Clear");
@@ -33,18 +37,26 @@ public final class RunPlan {
      * @param tags  what is done in each room ("Clear", "Secret"...) where a planner mixes kinds, else "" - same size as rooms
      * @param done  rooms (for Autopilot, actions) finished this run
      */
-    public record Snapshot(Source source, List<String> rooms, List<String> tags, int done, double etaSeconds, long atMs) {
+    public record Snapshot(Source source, List<String> rooms, List<String> tags, int done, double etaSeconds, long atMs,
+                           double shownSeconds) {
 
         public Snapshot(Source source, List<String> rooms, List<String> tags, int done) {
-            this(source, rooms, tags, done, Double.NaN, 0L);
+            this(source, rooms, tags, done, Double.NaN, 0L, Double.NaN);
         }
 
         /**
-         * Seconds until the whole plan is done, counting down from the planner's estimate at its last pick. Never
-         * below 0; NaN when there is no estimate.
+         * Seconds until the whole plan is done. Counts down from what was showing at the last pick, closing on that pick's
+         * estimate by a share of the time gone by, so it never leaps: a longer estimate holds the number until it is
+         * reached ({@link #RISE}), a shorter one runs it down faster ({@link #FALL}). Never under one warp per room left; NaN for no estimate.
          */
         public double secondsLeft(long nowMs) {
-            return Double.isNaN(etaSeconds) ? Double.NaN : Math.max(0.0, etaSeconds - Math.max(0L, nowMs - atMs) / 1000.0);
+            if (Double.isNaN(etaSeconds)) {
+                return Double.NaN;
+            }
+            double gone = Math.max(0L, nowMs - atMs) / 1000.0;
+            double from = Double.isNaN(shownSeconds) ? etaSeconds : shownSeconds;
+            double closing = Math.clamp(etaSeconds - from, -FALL * gone, RISE * gone);
+            return Math.max(Math.min(etaSeconds, rooms.size() * ROOM_AT_LEAST), from - gone + closing);
         }
 
         /** Rooms finished plus rooms left. */
@@ -87,8 +99,9 @@ public final class RunPlan {
             LOGGER.info("[AutoRoutes] run plan from {}: {} done, {} left {}{}", source.label(), Math.max(0, done),
                     rooms.size(), rooms, Double.isNaN(eta) ? "" : String.format(java.util.Locale.ROOT, ", eta %.0fs", eta));
         }
-        LIVE[source.ordinal()] = new Snapshot(source, List.copyOf(rooms), List.copyOf(t), Math.max(0, done), eta,
-                System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        LIVE[source.ordinal()] = new Snapshot(source, List.copyOf(rooms), List.copyOf(t), Math.max(0, done), eta, now,
+                before == null ? Double.NaN : before.secondsLeft(now));
     }
 
     /** "1:23" (or "12:05", "0:07") for a count of seconds, rounded up so it never reads 0:00 while work is left. */

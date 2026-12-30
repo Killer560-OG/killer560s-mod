@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 final class ReportPrivacy {
 
     /** Records that are learned game data a bug may depend on; every other {@link RecordCatalog} record stays out. */
-    private static final Set<RecordCatalog.Kind> GAME_DATA = Set.of(RecordCatalog.ROOM_COSTS, RecordCatalog.AUTOPILOT_COSTS,
+    private static final Set<RecordCatalog.Kind> GAME_DATA = Set.of(RecordCatalog.ROOM_COSTS, RecordCatalog.AUTOPILOT_COSTS, RecordCatalog.CLEAR_TIMES,
             RecordCatalog.ROUTE_TIMES, RecordCatalog.ROUTE_RUNS, RecordCatalog.COVERED_SECRETS, RecordCatalog.MISSED_SECRETS, RecordCatalog.SIM_ROOM_DRILLS,
             RecordCatalog.SIM_DEVICE_PRACTICE, RecordCatalog.SIM_MOB_LOOKS, RecordCatalog.INVISIBUG_SPOTS);
 

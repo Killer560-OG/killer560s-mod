@@ -186,6 +186,7 @@ final class Autopilot {
         currentFailed = false;
         currentPaused = false;
         actionsDone = 0;
+        ClearEta.newRun();
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT);
         hudAction = "Starting";
         hudWhy = "";
@@ -1782,6 +1783,7 @@ final class Autopilot {
                 case PRINCE -> "Prince";
             });
         }
+        eta = ClearEta.now(DungeonState.getFloor(), rooms.size(), eta);
         com.killer560.hub.autoroutes.RunPlan.publish(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT, rooms, tags,
                 actionsDone, eta);
         LOGGER.info(String.format(Locale.US, "[Autopilot] estimated time to finish: %.1f s (%d action(s) left)", eta,

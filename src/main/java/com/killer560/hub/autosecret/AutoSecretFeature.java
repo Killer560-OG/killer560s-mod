@@ -4357,6 +4357,7 @@ public final class AutoSecretFeature {
 
     /** Dungeons Autopilot ran out of things to reach: a Solo run goes to the green room and ends there. */
     private static void endRun(String why) {
+        ClearEta.finished(DungeonState.getFloor());
         if (AutoSecretConfig.getInstance().getRunMode() != AutoSecretConfig.RunMode.PARTY
                 && HideWhenLow.goHome(Minecraft.getInstance(), why)) {
             say(ModChat.bad("Stopped"), ModChat.dim(" - " + why + " - going to the green room"));
