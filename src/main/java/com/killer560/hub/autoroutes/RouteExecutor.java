@@ -704,6 +704,8 @@ public final class RouteExecutor {
      *  the finished node's window start, or the carry it began with if that is earlier. {@code Integer.MAX_VALUE} when
      *  there is no node before it (the route's start has its own lookback). */
     private static int carryFrom = Integer.MAX_VALUE;
+    /** Set when a bat node gives its bat up: a secret await on the same tile counts it, as it counts one that spawned. */
+    private static RouteRunMemory.Got batLeft;
     /** The carry the active node began with. It is passed on whether or not the node has an await of its own: a node
      *  claims only the secrets its await met (RouteRunMemory.met), so what it did not use is still the next await's,
      *  however many nodes come between (fullclear-1016, his Double Diamond; 2026-10-18, a PATH that acted 67 ticks). */
@@ -1089,6 +1091,13 @@ public final class RouteExecutor {
         return stopReason;
     }
 
+    private static void leaveBat(boolean bat, RouteNode node) {
+        if (bat) {
+            batLeft = new RouteRunMemory.Got("batgiven " + RouteRunMemory.nodeKey(route, node), node.relativePos(),
+                    AwaitEvents.now(), "the bat this run gave up on");
+        }
+    }
+
     /** Auto Secret is leaving the route at this node because it cannot be done: no auto goes back for it this run. */
     public static void giveUpActiveNode() {
         RouteNode node = activeNode();
@@ -1198,6 +1207,7 @@ public final class RouteExecutor {
         awaitPhaseDone = true;
         carryFrom = Integer.MAX_VALUE;
         nodeCarry = Integer.MAX_VALUE;
+        batLeft = null;
         earlySkipClickAt = Long.MIN_VALUE / 2;
         refireHoldAt = null;
         secretLeftThisRun = false;
@@ -3044,6 +3054,16 @@ public final class RouteExecutor {
                         LOGGER.info("[AutoRoutes] Node #{} {}: await prefilled 1 - {}", route.indexOf(node) + 1, node.type,
                                 what);
                     }
+                }
+                if (batLeft != null && node.awaitCondition == RouteNode.AwaitCondition.SECRET) {
+                    if (batLeft.pos().distanceTo(node.relativePos()) < 1
+                            && window.stream().noneMatch(k -> k.startsWith("bat "))
+                            && remembered.stream().noneMatch(g -> g.key().startsWith("bat "))) {
+                        remembered.add(batLeft);
+                        LOGGER.info("[AutoRoutes] Node #{} {}: await counts {}", route.indexOf(node) + 1, node.type,
+                                batLeft.what());
+                    }
+                    batLeft = null;
                 }
                 awaitRemembered = remembered;
                 int already = AwaitEvents.secrets() + remembered.size();
@@ -6617,6 +6637,7 @@ public final class RouteExecutor {
         boolean quick = quickCrypt(weapon) && quickClickWaits < QUICK_CLICK_WAIT;
         if (step == Step.PREP && RouteRunMemory.givenUp(RouteRunMemory.nodeKey(route, node))) {
             LOGGER.info("[AutoRoutes] Node #{} {}: given up on earlier this run - not attacking", route.indexOf(node) + 1, KIND);
+            leaveBat(bat, node);
             finishAction();
             return;
         }
@@ -6827,6 +6848,7 @@ public final class RouteExecutor {
                             route.indexOf(node) + 1, KIND, cryptManaTicks, toPay, CRYPT_MANA_WAIT);
                     RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
                     AutoRoutesFeature.chatBad((bat ? "Bat" : "Crypt") + " node: not enough mana - moving on.");
+                    leaveBat(bat, node);
                     endCrypt(client, player);
                     return;
                 }
@@ -6878,6 +6900,7 @@ public final class RouteExecutor {
                 RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
                 AutoRoutesFeature.chatBad(String.format(java.util.Locale.US,
                         "%s node: no kill in %.1f s - moving on.", bat ? "Bat" : "Crypt", attackTicks / 20.0));
+                leaveBat(bat, node);
                 endCrypt(client, player);
                 return;
             }

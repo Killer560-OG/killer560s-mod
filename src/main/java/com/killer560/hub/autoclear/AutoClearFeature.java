@@ -1897,7 +1897,12 @@ public final class AutoClearFeature {
             travelStarted = false;
             return true;
         }
-        if (travelStarted && failed) {
+        if (travelStarted && failed && action.startsWith("etherwarp to ") && action.endsWith("tomb")) {
+            // A tomb is a bonus: a trip to it that fails is never one of the room's tries (the tomb step caps its own).
+            if (EtherwarpPathfinder.NO_CHAIN.equals(ClearExecutor.lastFailReason())) {
+                tombNoWay();
+            }
+        } else if (travelStarted && failed) {
             pathFailures++;
             LOGGER.info("[AutoClear] trip {} failed ({} of {})", action, pathFailures, MAX_PATH_FAILURES);
             // The same room trip from the same block, twice with nothing found: nothing changes between two ticks.
@@ -5610,6 +5615,19 @@ public final class AutoClearFeature {
         princeHunt = false;
         princeDone = true;
         princeTried.add(princeAnchor.asLong());
+        princeLater.put(roomName, tombsHere);
+    }
+
+    /**
+     * No chain of warps reaches the tomb from here: the next stand would cost the same long search, so the tomb is left
+     * and the room goes on. The last phase may look once more from where it comes in; a second time it is given up.
+     */
+    private static void tombNoWay() {
+        LOGGER.info("[AutoClear] Prince: no chain of warps reaches its tomb from here - leaving it, on with {}", roomName);
+        princeDone = true;
+        if (!princeShutNoted.add(roomName)) {
+            princeTried.add(princeAnchor.asLong());
+        }
         princeLater.put(roomName, tombsHere);
     }
 
