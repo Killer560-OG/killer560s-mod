@@ -34,7 +34,8 @@
      "Auto Routes: when a moving wall is in the way of a saved path warp, it now goes round it if that is quicker than waiting for the wall. Legit mode still waits.",
      "Dungeons Autopilot no longer learns a far too short clear time for a room from its last visit for the Prince or a crypt",
      "Auto Clear: a Wither Impact sent ahead of a landing and answered together with it is no longer reported as a server correction",
-     "Interactive Map, Auto Clear and Autopilot: a warp path asked for right after the floor changes starts up to 1.9 s sooner"
+     "Interactive Map, Auto Clear and Autopilot: a warp path asked for right after the floor changes starts up to 1.9 s sooner",
+     "Auto Blaze: a path you are waiting for no longer queues behind its search for where to stand"
     ]
    }
   ]

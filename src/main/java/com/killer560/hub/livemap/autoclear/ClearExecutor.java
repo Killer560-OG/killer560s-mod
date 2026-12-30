@@ -1665,28 +1665,51 @@ public final class ClearExecutor {
         DungeonLayout layout = DungeonLayout.capture();
         EtherwarpPathfinder.PathConfig cfg = pathConfig();
         double range = hopRange();
-        onPlanner(() -> {
-            BlockPos goal = goals.get(0);
-            List<EtherwarpPathfinder.Node> found = null;
+        firstLandable(goals, 0, from, cfg, range, layout, chosen);
+    }
+
+    /**
+     * One goal a turn, behind anything waited on. {@code i} counts the floor graph's look at each goal (it gives way to a
+     * waiting trip), then, only if it lands none, the full search of each.
+     */
+    private static void firstLandable(List<BlockPos> goals, int i, Vec3 from, EtherwarpPathfinder.PathConfig cfg,
+            double range, DungeonLayout layout, java.util.function.Consumer<BlockPos> chosen) {
+        onPlannerSlice(() -> {
+            int next = i + 1;
+            BlockPos to = goals.get(i % goals.size());
+            List<EtherwarpPathfinder.Node> path = null;
             try {
-                for (BlockPos to : goals) {
-                    List<EtherwarpPathfinder.Node> path = EtherwarpPathfinder.findDungeonPath(from, to, cfg, range, layout, true);
-                    if (to.equals(EtherwarpPathfinder.lastLanding(path, range))) {
-                        goal = to;
-                        found = path;
-                        break;
+                if (tripSearchWaiting()) {
+                    next = i;
+                } else if (i < goals.size()) {
+                    EtherwarpPathfinder.CachePlan plan =
+                            EtherwarpPathfinder.planForCache(from, to, -1, cfg, range, layout, true);
+                    if (plan != null && to.equals(plan.lastLanding())) {
+                        path = plan.path();
+                    } else if (EtherwarpPathfinder.gaveWay()) {
+                        next = i;
+                    }
+                } else {
+                    List<EtherwarpPathfinder.Node> found =
+                            EtherwarpPathfinder.findDungeonPath(from, to, cfg, range, layout, true);
+                    if (to.equals(EtherwarpPathfinder.lastLanding(found, range))) {
+                        path = found;
                     }
                 }
             } catch (RuntimeException e) {
                 LOGGER.warn("[InteractiveMap] Path search ahead failed: {}", e.toString());
             }
-            BlockPos to = goal;
-            List<EtherwarpPathfinder.Node> path = found;
+            if (path == null && next < 2 * goals.size()) {
+                firstLandable(goals, next, from, cfg, range, layout, chosen);
+                return;
+            }
+            BlockPos goal = path == null ? goals.get(0) : to;
+            List<EtherwarpPathfinder.Node> found = path;
             Minecraft.getInstance().execute(() -> {
-                if (path != null) {
-                    offerPreplan(from, to, -1, true, path);
+                if (found != null) {
+                    offerPreplan(from, goal, -1, true, found);
                 }
-                chosen.accept(to);
+                chosen.accept(goal);
             });
         });
     }
