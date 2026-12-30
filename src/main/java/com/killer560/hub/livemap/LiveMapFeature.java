@@ -1899,6 +1899,12 @@ public final class LiveMapFeature {
         return foundSecrets(roomName);
     }
 
+    /** The room's secrets the action bar last showed as taken, 0 when it has shown none. */
+    public static int barSecrets(String roomName) {
+        long[] line = barLines.get(roomName);
+        return line == null ? 0 : (int) line[0];
+    }
+
     /**
      * A secret of his was just taken at (x, z) - a click or a pickup, counted on the packet. The map's count otherwise
      * waits for the action bar's next line, so a room left straight after a secret read one short until he came back in

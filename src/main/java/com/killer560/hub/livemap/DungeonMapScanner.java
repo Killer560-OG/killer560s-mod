@@ -176,7 +176,7 @@ final class DungeonMapScanner {
         if (state == STATE_GREEN || state == STATE_FAILED || !com.killer560.hub.dungeon.PuzzleDone.marked(idx)) {
             return state;
         }
-        return com.killer560.hub.dungeon.PuzzleDone.noSecret(idx) ? STATE_GREEN : STATE_CLEARED;
+        return com.killer560.hub.dungeon.PuzzleDone.green(idx) ? STATE_GREEN : STATE_CLEARED;
     }
 
     static LiveMapFeature.Tile doorTileAt(int idx) {

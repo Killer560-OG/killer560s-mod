@@ -25,11 +25,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
- * Higher / Lower Blaze and Creeper Beams count as done the tick the last blaze or pair is, from the world itself: Hypixel's
- * tab list and map say so up to 15 seconds later. No solver needed. A done room reads cleared on the map (Creeper Beams
- * green) until the run ends; a failed puzzle never does. The sim marks its own rooms.
+ * Puzzle rooms whose end is known before Hypixel's map says so, which is up to 15 seconds later: Higher / Lower Blaze and
+ * Creeper Beams from the world (no solver needed), Tic Tac Toe, Three Weirdos and Quiz from Hypixel's chat line. A done room
+ * reads cleared on the map, green once it has no secret left to get; a failed puzzle never does. Only Blaze and Beams are
+ * told to listeners and counted by {@link #doneRooms}. The sim marks its own rooms.
  */
 public final class PuzzleDone {
 
@@ -52,6 +55,8 @@ public final class PuzzleDone {
         int[] clayAndRotation;
         boolean done;
         boolean failed;
+        /** Done with every secret of the room known taken. */
+        boolean green;
 
         Puzzle(String tabName) {
             this.tabName = tabName;
@@ -63,11 +68,18 @@ public final class PuzzleDone {
             clayAndRotation = null;
             done = false;
             failed = false;
+            green = false;
         }
     }
 
     private static final Puzzle BLAZE = new Puzzle("Higher Or Lower");
     private static final Puzzle BEAM = new Puzzle(BEAMS);
+    private static final Puzzle TTT = new Puzzle("Tic Tac Toe");
+    private static final Puzzle WEIRDOS = new Puzzle("Three Weirdos");
+    private static final Puzzle QUIZ = new Puzzle("Quiz");
+    private static final Puzzle[] ALL = {BLAZE, BEAM, TTT, WEIRDOS, QUIZ};
+    /** Whether a click of his in this room still waits for the server to show it took (the cheat build's clicks). */
+    public static volatile Predicate<String> unanswered = room -> false;
     private static final List<Listener> LISTENERS = new ArrayList<>();
     private static final DungeonRun.Tracker RUN = new DungeonRun.Tracker();
     private static final Map<Integer, Blaze> LIVE = new HashMap<>();
@@ -77,6 +89,9 @@ public final class PuzzleDone {
     private static int generation;
     private static int ticks;
     private static List<int[]> pairs;
+
+    /** The most secrets a teammate has reported for this room, 0 when none (set where party data is read). */
+    public static volatile ToIntFunction<String> partyFound = room -> 0;
 
     private PuzzleDone() {
     }
@@ -92,12 +107,27 @@ public final class PuzzleDone {
 
     /** Whether this map cell is a puzzle room found done. */
     public static boolean marked(int tile) {
-        return BLAZE.done && BLAZE.tile == tile || BEAM.done && BEAM.tile == tile;
+        for (Puzzle p : ALL) {
+            if (p.done && p.tile == tile) return true;
+        }
+        return false;
     }
 
-    /** Whether this map cell is a done puzzle room with no secret to get (Creeper Beams): the map goes straight to green. */
-    public static boolean noSecret(int tile) {
-        return BEAM.done && BEAM.tile == tile;
+    /** Whether this map cell is a done puzzle room with no secret left to get: the map goes straight to green. */
+    public static boolean green(int tile) {
+        for (Puzzle p : ALL) {
+            if (p.done && p.green && p.tile == tile) return true;
+        }
+        return false;
+    }
+
+    private static boolean allTaken(Puzzle p) {
+        RoomEntry entry = p.tile < 0 ? null : DungeonModel.roomEntryAt(p.tile);
+        if (entry == null) return false;
+        if (entry.secrets <= 0 || Math.max(LiveMapFeature.barSecrets(p.room), partyFound.applyAsInt(p.room)) >= entry.secrets) {
+            return true;
+        }
+        return LiveMapFeature.foundSecretsForRoom(p.room) >= entry.secrets && !unanswered.test(p.room);
     }
 
     /** The room names found done this run. */
@@ -159,11 +189,17 @@ public final class PuzzleDone {
         if (BEAM.tile >= 0 && !BEAM.failed) {
             watchBeams(client);
         }
+        for (Puzzle p : ALL) {
+            if (p.done && !p.green && allTaken(p)) {
+                p.green = true;
+                LiveMapFeature.puzzleMarked();
+                ModLog.get("killer560smod-puzzles").info("[PuzzleDone] {} green", p.room);
+            }
+        }
     }
 
     private static void reset() {
-        BLAZE.clear();
-        BEAM.clear();
+        for (Puzzle p : ALL) p.clear();
         resetBlazes();
         joinedBefore = -1;
     }
@@ -174,14 +210,21 @@ public final class PuzzleDone {
     }
 
     private static void findRooms() {
-        for (Puzzle p : new Puzzle[]{BLAZE, BEAM}) {
+        for (Puzzle p : ALL) {
             RoomEntry now = p.tile < 0 ? null : DungeonModel.roomEntryAt(p.tile);
             if (p.tile >= 0 && (now == null || !p.room.equals(now.name))) p.clear();
         }
         for (int[] r : DungeonModel.identifiedRoomsWithRotation()) {
             RoomEntry entry = DungeonModel.roomEntryAt(r[0]);
             String name = entry == null ? null : entry.name;
-            Puzzle p = "Lower Blaze".equals(name) || "Higher Blaze".equals(name) ? BLAZE : BEAMS.equals(name) ? BEAM : null;
+            Puzzle p = null;
+            if ("Lower Blaze".equals(name) || "Higher Blaze".equals(name)) {
+                p = BLAZE;
+            } else {
+                for (Puzzle other : ALL) {
+                    if (other.tabName.equals(name)) p = other;
+                }
+            }
             if (p != null) {
                 p.room = name;
                 p.tile = r[0];
@@ -236,6 +279,7 @@ public final class PuzzleDone {
             // No joined pair left and lit ones again: the room was armed anew.
             if (joined == 0 && lit >= BEAMS_TO_SOLVE) {
                 BEAM.done = false;
+                BEAM.green = false;
                 tell(BEAM.room, false);
             }
         } else if (before > 0 && before < BEAMS_TO_SOLVE && joined >= BEAMS_TO_SOLVE) {
@@ -246,12 +290,25 @@ public final class PuzzleDone {
     private static void done(Minecraft client, Puzzle p) {
         if (tabFailed(client, p)) return;
         p.done = true;
-        ModLog.get("killer560smod-puzzles").info("[PuzzleDone] {} done", p.room);
+        p.green = allTaken(p);
+        ModLog.get("killer560smod-puzzles").info("[PuzzleDone] {} done{}", p.room, p.green ? ", green" : "");
         tell(p.room, true);
+    }
+
+    /** A puzzle Hypixel's own line ended: the map only, the score and Puzzle HUD read the line themselves. */
+    private static void solvedByLine(Puzzle p) {
+        if (DungeonState.simActive() || !DungeonState.isInDungeon() || p.done) return;
+        findRooms();
+        p.done = true;
+        p.green = allTaken(p);
+        LiveMapFeature.puzzleMarked();
+        ModLog.get("killer560smod-puzzles").info("[PuzzleDone] {} done by its chat line{}", p.tabName,
+                p.green ? ", green" : "");
     }
 
     private static void fail(Puzzle p) {
         p.failed = true;
+        p.green = false;
         if (p.done) {
             p.done = false;
             tell(p.room, false);
@@ -276,7 +333,13 @@ public final class PuzzleDone {
     }
 
     private static void onChat(String plain) {
-        if (plain.startsWith("PUZZLE FAIL! ")) {
+        if (plain.startsWith("PUZZLE SOLVED! ") && plain.endsWith("! Good job!")) {
+            if (plain.contains(" tied Tic Tac Toe")) solvedByLine(TTT);
+            else if (plain.contains(" wasn't fooled by ")) solvedByLine(WEIRDOS);
+        } else if (plain.startsWith("[STATUE] Oruo the Omniscient: ")
+                && plain.endsWith(" answered the final question correctly!")) {
+            solvedByLine(QUIZ);
+        } else if (plain.startsWith("PUZZLE FAIL! ")) {
             if (plain.contains("Blaze") || plain.contains(BLAZE.tabName)) fail(BLAZE);
             else if (plain.contains("Beams")) fail(BEAM);
         } else if (plain.startsWith("You used the Architect's First Draft to reset ")) {

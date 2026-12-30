@@ -27,7 +27,8 @@
      "Auto Routes: with Auto Secret driving, a node waiting for a secret no longer stands 10 seconds beside a secret bat that had already appeared before the wait began",
      "Profile Viewer: a pet head whose download fails no longer stays a bone until you restart; it is tried again while you look at it",
      "Auto Routes: in a trap room, a walk node reached from the edge of its spot no longer turns away from the next node and stops there.",
-     "Map predictor: the guessed map is always a floor that can exist - puzzle, trap, miniboss and other one-door rooms never get a second door, also right after a room opens"
+     "Map predictor: the guessed map is always a floor that can exist - puzzle, trap, miniboss and other one-door rooms never get a second door, also right after a room opens",
+     "Dungeon map: a puzzle room turns green as soon as its puzzle is done and its secret is taken (Tic Tac Toe, Three Weirdos and Quiz included)"
     ]
    }
   ]

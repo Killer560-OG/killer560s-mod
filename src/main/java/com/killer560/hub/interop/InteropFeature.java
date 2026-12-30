@@ -42,6 +42,10 @@ public final class InteropFeature {
 
     public static void register() {
         SelfDerivation.register();
+        com.killer560.hub.dungeon.PuzzleDone.partyFound = room -> {
+            var fact = PartyInteropState.roomSecrets(room);
+            return fact == null || fact.source() == InteropSource.SELF ? 0 : fact.value().found();
+        };
         InteropChatParser.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InteropFeature.tick", InteropFeature::tick));
         LOGGER.info("[Interop] Registered (other dungeon mods detected here: {})", DetectedMods.describe());

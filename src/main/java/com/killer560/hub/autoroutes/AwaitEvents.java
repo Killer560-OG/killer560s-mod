@@ -119,6 +119,7 @@ public final class AwaitEvents {
             return;
         }
         registered = true;
+        com.killer560.hub.dungeon.PuzzleDone.unanswered = AwaitEvents::unanswered;
         com.killer560.hub.util.ReaderHooks.SOUND.add(CryptMobs::onSound);
         com.killer560.hub.util.ReaderHooks.SOUND.add(com.killer560.hub.util.BoomTap::onSound);
         ChatObserver.subscribe(message -> {
@@ -826,6 +827,33 @@ public final class AwaitEvents {
                 com.killer560.hub.util.ServerLag.mark(), System.currentTimeMillis(), powered));
     }
 
+    private static boolean took(Minecraft client, Unconfirmed u, boolean menu) {
+        BlockState st = client.level.getBlockState(u.pos());
+        return u.powered() != null ? st.getBlock() != Blocks.LEVER || st.getValue(LeverBlock.POWERED) != u.powered()
+                : st.getBlock() == Blocks.CHEST
+                ? menu || com.killer560.hub.util.ChestWindows.lidOpen(client.level, u.pos())
+                || com.killer560.hub.dungeon.SecretDrops.gaveLoot(u.pos())
+                : !(st.getBlock() instanceof AbstractSkullBlock);
+    }
+
+    /** A click in {@code room} the server has not yet shown it took. Asked on demand: the tick only runs with routes on. */
+    private static boolean unanswered(String room) {
+        Minecraft client = Minecraft.getInstance();
+        if (unconfirmed.isEmpty() || unconfirmedLevel != client.level) {
+            return false;
+        }
+        boolean menu = com.killer560.hub.compat.McCompat.screen(client)
+                instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen;
+        long now = System.currentTimeMillis();
+        for (Unconfirmed u : unconfirmed.values()) {
+            if (now - u.ms() <= STALE_MS && room.equals(com.killer560.hub.dungeon.DungeonModel.roomNameAt(u.pos().getX(), u.pos().getZ()))
+                    && !took(client, u, menu)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void tickUnconfirmed(Minecraft client) {
         if (unconfirmed.isEmpty()) {
             return;
@@ -848,13 +876,7 @@ public final class AwaitEvents {
             if (!client.level.isLoaded(u.pos())) {
                 continue;
             }
-            BlockState st = client.level.getBlockState(u.pos());
-            boolean took = u.powered() != null ? st.getBlock() != Blocks.LEVER || st.getValue(LeverBlock.POWERED) != u.powered()
-                    : st.getBlock() == Blocks.CHEST
-                    ? menu || com.killer560.hub.util.ChestWindows.lidOpen(client.level, u.pos())
-                    || com.killer560.hub.dungeon.SecretDrops.gaveLoot(u.pos())
-                    : !(st.getBlock() instanceof AbstractSkullBlock);
-            if (took) {
+            if (took(client, u, menu)) {
                 it.remove();
                 confirmedClicks++;
                 continue;
