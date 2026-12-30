@@ -9550,8 +9550,12 @@ public final class RouteExecutor {
     /** Sent and not yet run by the server, for as long as {@link #zeroPingTimeout} gives a warp: the measured ping can be
      *  under the flight of a warp already out, and a use sent before its teleport leaves from the wrong spot. */
     private static boolean warpOut(InFlight f) {
-        return !com.killer560.hub.util.ChestWindows.ran(f.seq())
-                && warpAge(f) <= WarpPace.refusedRetryTicks() + serverLagTicks();
+        return !com.killer560.hub.util.ChestWindows.ran(f.seq()) && warpDue(f);
+    }
+
+    /** Its teleport may still come. A stall since the WARP counts, not only since the step: the chain has moved on. */
+    private static boolean warpDue(InFlight f) {
+        return warpAge(f) <= WarpPace.refusedRetryTicks() + com.killer560.hub.util.ServerLag.ticksSince(f.lag());
     }
 
     /**
@@ -9772,7 +9776,7 @@ public final class RouteExecutor {
         InFlight head = inFlight.peekFirst();
         // Called as soon as a refused warp is: at its ack, or past twice the slowest recent landing.
         boolean ran = head != null && com.killer560.hub.util.ChestWindows.ran(head.seq());
-        if (head == null || !ran && warpAge(head) <= WarpPace.refusedRetryTicks() + serverLagTicks()) {
+        if (head == null || !ran && warpDue(head)) {
             return;
         }
         zpBroken++;
