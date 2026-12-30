@@ -80,7 +80,8 @@
      "Auto Routes: a breaker node that waits for a secret now sneaks again for blocks it can only reach crouched, so the path behind it no longer stands about half a second waiting for one",
      "Dungeon sim: a floor whose Tic Tac Toe board lost its buttons while being built now puts them back, so the puzzle can be played",
      "Auto puzzles open their reward chest again while you left click in the air.",
-     "Dungeon sim: walking into a key room and warping at once no longer loses its key"
+     "Dungeon sim: walking into a key room and warping at once no longer loses its key",
+     "With a shader pack on, boxes, ESP, waypoints and route lines draw again. Beside a mod that lets you join other Minecraft versions, the server list no longer crashes the game, and remembered chunks are no longer see-through beside a common performance mod. Party data also reads a bat kill from a mod that counts bats."
     ]
    }
   ]

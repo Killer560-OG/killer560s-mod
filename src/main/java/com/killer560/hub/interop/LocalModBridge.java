@@ -25,7 +25,7 @@ import java.util.Map;
  * {@code getData().getSecrets()} maximum. Nothing else.</li>
  * <li><b>Odin</b> {@code utils.skyblock.dungeon.DungeonUtils} (Kotlin {@code object}, and deliberately its
  * read-only facade rather than the mutable {@code DungeonListener} behind it): {@code getMimicKilled()},
- * {@code getPrinceKilled()}, {@code getBatKilled()}, {@code getBloodDone()}, {@code getSecretCount()},
+ * {@code getPrinceKilled()}, {@code getBatKilled()} (a count on 26.2), {@code getBloodDone()}, {@code getSecretCount()},
  * {@code getCryptCount()}, {@code getDeathCount()}. Nothing else.</li>
  * </ul>
  */
@@ -64,16 +64,9 @@ public final class LocalModBridge {
 
     private static void pollNoammAddons(boolean includeRooms) {
         String who = "NoammAddons";
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getMimicKilled").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.MIMIC_KILLED, InteropSource.BRIDGE, who);
-        }
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getPrinceKilled").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.PRINCE_KILLED, InteropSource.BRIDGE, who);
-        }
-        Integer bats = ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getBatCount").readInt();
-        if (bats != null && bats > 0) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.BRIDGE, who);
-        }
+        offerFlag(PartyInteropState.Flag.MIMIC_KILLED, NOAMM_SCORE, "getMimicKilled", who);
+        offerFlag(PartyInteropState.Flag.PRINCE_KILLED, NOAMM_SCORE, "getPrinceKilled", who);
+        offerFlag(PartyInteropState.Flag.BAT_KILLED, NOAMM_SCORE, "getBatCount", who);
         offerCounter(PartyInteropState.Counter.SECRETS_FOUND, NOAMM_SCORE, "getFoundSecrets", who);
         offerCounter(PartyInteropState.Counter.CRYPTS, NOAMM_SCORE, "getCryptsCount", who);
         offerCounter(PartyInteropState.Counter.DEATHS, NOAMM_SCORE, "getDeathCount", who);
@@ -117,21 +110,21 @@ public final class LocalModBridge {
      *  Its room objects are map tiles, so there is no per-room secret map to read. */
     private static void pollOdin() {
         String who = "Odin";
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(ODIN_DUNGEON, "getMimicKilled").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.MIMIC_KILLED, InteropSource.BRIDGE, who);
-        }
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(ODIN_DUNGEON, "getPrinceKilled").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.PRINCE_KILLED, InteropSource.BRIDGE, who);
-        }
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(ODIN_DUNGEON, "getBatKilled").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.BRIDGE, who);
-        }
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(ODIN_DUNGEON, "getBloodDone").readBoolean())) {
-            PartyInteropState.offerFlag(PartyInteropState.Flag.BLOOD_DONE, InteropSource.BRIDGE, who);
-        }
+        offerFlag(PartyInteropState.Flag.MIMIC_KILLED, ODIN_DUNGEON, "getMimicKilled", who);
+        offerFlag(PartyInteropState.Flag.PRINCE_KILLED, ODIN_DUNGEON, "getPrinceKilled", who);
+        offerFlag(PartyInteropState.Flag.BAT_KILLED, ODIN_DUNGEON, "getBatKilled", who);
+        offerFlag(PartyInteropState.Flag.BLOOD_DONE, ODIN_DUNGEON, "getBloodDone", who);
         offerCounter(PartyInteropState.Counter.SECRETS_FOUND, ODIN_DUNGEON, "getSecretCount", who);
         offerCounter(PartyInteropState.Counter.CRYPTS, ODIN_DUNGEON, "getCryptCount", who);
         offerCounter(PartyInteropState.Counter.DEATHS, ODIN_DUNGEON, "getDeathCount", who);
+    }
+
+    /** The bat getter is a boolean in one release and a count in another: true, or above 0, is a yes. */
+    private static void offerFlag(PartyInteropState.Flag flag, String className, String getter, String who) {
+        Object value = ReadOnlyReflect.objectGetter(className, getter).read();
+        if (Boolean.TRUE.equals(value) || value instanceof Number n && n.intValue() > 0) {
+            PartyInteropState.offerFlag(flag, InteropSource.BRIDGE, who);
+        }
     }
 
     private static void offerCounter(PartyInteropState.Counter counter, String className, String getter, String who) {

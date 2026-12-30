@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 
+import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -132,6 +134,31 @@ public final class EspTypes {
                             .withCull(false)
                             .withDepthStencilState(DEPTH_BIASED)
                             .build()))).createRenderSetup());
+
+    static {
+        nameToShaderMod();
+    }
+
+    /** With a shader pack on, the shader mod skips every world draw whose pipeline it was not told about: name each one. */
+    private static void nameToShaderMod() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Class<?> program = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
+            Object shaders = api.getMethod("getInstance").invoke(null);
+            Object fill = program.getField("BASIC").get(null), line = program.getField("LINES").get(null);
+            Method assign = api.getMethod("assignPipeline", RenderPipeline.class, program);
+            for (RenderType type : List.of(FILLED_NEAREST, FILLED_SHELL, FILLED, HULL, FILLED_THRU, FILLED_THRU_DEPTH)) {
+                assign.invoke(shaders, type.pipeline(), fill);
+            }
+            for (RenderType type : List.of(LINES, LINES_THRU, LINES_THRU_DEPTH)) {
+                assign.invoke(shaders, type.pipeline(), line);
+            }
+        } catch (ClassNotFoundException e) {
+            // no shader mod
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            ModLog.get("killer560smod-esp").warn("Highlights may not show with a shader pack on", e);
+        }
+    }
 
     /** The depth-only type drawn with a through-walls one, or null for any other type. */
     public static RenderType depthPass(RenderType type) {

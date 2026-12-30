@@ -54,11 +54,6 @@ final class ReadOnlyReflect {
             }
         }
 
-        Boolean readBoolean() {
-            Object value = read();
-            return value instanceof Boolean b ? b : null;
-        }
-
         Integer readInt() {
             Object value = read();
             return value instanceof Number n ? n.intValue() : null;

@@ -12,8 +12,10 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Keeps collision vanilla: {@code getChunkForCollisions} must return null for unloaded terrain, or entities and
  * particles at the storage edge would collide with chunks the client only remembers.
+ * <p>Priority above 1000: a common performance mod replaces this method at 1000, and Mixin refuses an injector of the same
+ * priority there.
  */
-@Mixin(Level.class)
+@Mixin(value = Level.class, priority = 1100)
 public abstract class ChunkCacheLevelMixin {
 
     @WrapOperation(method = "getChunkForCollisions",
