@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "A left click in the air no longer sends the Hyperion warp of Auto Clear or an Auto Routes crypt node forward instead of down."
+     "A left click in the air no longer sends the Hyperion warp of Auto Clear or an Auto Routes crypt node forward instead of down.",
+     "Auto Trap: the first trap room of a session now takes its built-in walk from the first step"
     ]
    }
   ]

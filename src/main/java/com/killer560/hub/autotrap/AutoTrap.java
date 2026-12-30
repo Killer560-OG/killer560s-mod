@@ -236,6 +236,10 @@ public final class AutoTrap {
 
     private static void tick(Minecraft client) {
         checkLeft();
+        // Read before a trap room is reached: the start warp lands and the first walk begins in one tick.
+        if (isEnabled() && com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+            TrapPrePlans.warm();
+        }
         if (inTrap == null || !plays(inTrap) || !client.player.onGround() || !RouteExecutor.awaitingWalk()
                 || !inTrap.equals(RouteExecutor.runningRoom())) {
             standTicks = 0;
