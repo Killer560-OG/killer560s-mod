@@ -132,6 +132,7 @@ public final class ViewFreeze {
         player.setXRot(x);
         player.yRotO = y;
         player.xRotO = x;
+        HandDigAim.bodyGivenBack();
         float shift = y - viewYaw;
         player.yBob += shift;
         player.yBobO += shift;

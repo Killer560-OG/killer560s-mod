@@ -73,6 +73,9 @@ public final class HandDigAim {
         p.setXRot(prevPitch);
     }
 
+    /** The body was given back under its view: that wins over {@link #restore}, even onto the very look set here. */
+    static void bodyGivenBack() { turned = false; }
+
     /** HEAD of a held {@code continueAttack}: as {@link #beforeDig} when a dig packet goes this tick. */
     public static boolean beforeHeldDig(Minecraft mc) {
         return !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || mc.player == null || !DigWindow.handDigsThisTick(mc)
