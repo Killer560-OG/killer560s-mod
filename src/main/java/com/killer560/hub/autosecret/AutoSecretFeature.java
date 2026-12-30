@@ -208,7 +208,12 @@ public final class AutoSecretFeature {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoSecretFeature.tick", AutoSecretFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoSecretFeature.tick", client -> {
+            tick(client);
+            if (pilot && phase != Phase.IDLE) {
+                Autopilot.playAhead();
+            }
+        }));
         // Escape, the chat key and the Emergency Cancel Key stop it too (killer560, 2026-11-01: movement macros stop on
         // "any movement key or escape or chat or the emergency cancel key"); its own movement-key watch stays below.
         com.killer560.hub.macrostop.MacroStop.register("Auto Secret", com.killer560.hub.macrostop.MacroStop.Kind.MOVEMENT, AutoSecretFeature::isRunning,
@@ -1937,7 +1942,7 @@ public final class AutoSecretFeature {
                 return true;
             }
             if (pick != null && quizTripSparesInsta(quizGapSlack)
-                    && instaOnTheWay(layout, rooms, dist, pick, "the Quiz gap trip to " + pick.name())) {
+                    && instaOnTheWay(layout, rooms, dist, pick, "the Quiz gap trip to " + pick.name(), false)) {
                 return true;
             }
             if (pick != null && goSecret(layout, pick, dist, "-", "-")) {
@@ -1978,7 +1983,7 @@ public final class AutoSecretFeature {
             beginQuizWait();
             return true;
         }
-        if (leave && quizTripSparesInsta(left - quizTripBackTicks()) && instaOnTheWay(layout, rooms, dist, quiz, "the trip back to the Quiz")) {
+        if (leave && quizTripSparesInsta(left - quizTripBackTicks()) && instaOnTheWay(layout, rooms, dist, quiz, "the trip back to the Quiz", plans)) {
             return true;
         }
         LOGGER.info("[AutoSecret] Quiz: question {} opens in {} tick(s) - back to the Quiz (the trip back ~{}, work left {})",
@@ -2123,8 +2128,8 @@ public final class AutoSecretFeature {
     /**
      * What the Quiz's countdown goes to in Solo 300: the first room of the plan over everything left with the Quiz's own answers in
      * it ({@link Autopilot#inWait}), so a room far off waits for a later way past it and a short puzzle next door counts like any
-     * other room. With the question already open only the room he stands in is finished first: never left half done for a question
-     * nothing times.
+     * other room. With the question already open the plan finishes only the room he stands in first; the run played on goes by its end. The last one ({@link QuizPlan#lastFree})
+     * starts no countdown: open or not it waits for its place in that plan, and a puzzle with waits of its own may come before it.
      */
     private static boolean quizGapPlan(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                        RoomStatus.Room quiz, long left) {
@@ -2134,7 +2139,8 @@ public final class AutoSecretFeature {
                 + com.killer560.hub.puzzlesolvers.QuizState.LATER_LOCK_TICKS) / 20.0);
         waits[0] = Math.max(0, left) / 20.0;
         AutopilotPlanner.Choice c = Autopilot.inWait(layout, rooms, dist, secreted, clearsDone, puzzlesDone, quiz, waits,
-                r -> (left > 0 || r.room() == layout.currentRoom()) && gapRoom(layout, r));
+                r -> (left > 0 || QuizPlan.lastFree() || r.room() == layout.currentRoom()) && gapRoom(layout, r, QuizPlan.lastFree()),
+                r -> gapRoom(layout, r, QuizPlan.lastFree()));
         RoomStatus.Room to = c == null || c.pick() == null ? null : byKey(rooms, c.pick().room());
         if (to == null) {
             LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; nothing better than the Quiz ({})", left, next,
@@ -2145,7 +2151,7 @@ public final class AutoSecretFeature {
         LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; {} {} meanwhile ({})", left, next, clear ? "clearing"
                 : "doing", to.name(), c.why());
         if (quizTripSparesInsta(left - c.pick().seconds() * 20 - quizTripBackTicks())
-                && instaOnTheWay(layout, rooms, dist, to, "the Quiz gap trip to " + to.name())) {
+                && instaOnTheWay(layout, rooms, dist, to, "the Quiz gap trip to " + to.name(), true)) {
             return true;
         }
         if (clear) {
@@ -2165,11 +2171,15 @@ public final class AutoSecretFeature {
         return null;
     }
 
-    /** A room the plan may send a puzzle's wait to: no teammate in it, no other key room to clear on the way, no puzzle with waits of its own. */
-    private static boolean gapRoom(DungeonLayout layout, RoomStatus.Room r) {
+    /**
+     * A room the plan may send a puzzle's wait to: no teammate in it, no other key room to clear on the way, no puzzle with
+     * waits of its own unless the step left starts none ({@code anyPuzzle}).
+     */
+    private static boolean gapRoom(DungeonLayout layout, RoomStatus.Room r, boolean anyPuzzle) {
         RoomStatus.Room key = keyRoomFirst(layout, r);
         return (key == null || key.room() == r.room()) && !RoomStatus.teammateInside(r.cells()) && (!r.isType("PUZZLE")
-                || gapPuzzle(r) && !"Water Board".equals(r.name()) && !"Tic Tac Toe".equals(r.name()));
+                || (anyPuzzle ? !"Quiz".equals(r.name()) && !puzzlesDone.contains(r.name()) && Autopilot.puzzleOpen(r)
+                : gapPuzzle(r) && !"Water Board".equals(r.name()) && !"Tic Tac Toe".equals(r.name())));
     }
 
     /** Ticks kept in hand when a clear fills a Quiz gap (the clear's estimate is a straight-line one). */
@@ -2181,11 +2191,11 @@ public final class AutoSecretFeature {
      * since an insta clear takes a few seconds. Autopilot only.
      */
     private static boolean instaOnTheWay(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
-                                         RoomStatus.Room target, String what) {
+                                         RoomStatus.Room target, String what, boolean planned) {
         if (!pilot) {
             return false;
         }
-        Autopilot.Order o = Autopilot.instaOnTheWay(layout, rooms, dist, secreted, clearsDone, puzzlesDone, target, what);
+        Autopilot.Order o = Autopilot.instaOnTheWay(layout, rooms, dist, secreted, clearsDone, puzzlesDone, target, what, planned);
         if (o == null || o.room() == null) {
             return false;
         }
@@ -3913,8 +3923,9 @@ public final class AutoSecretFeature {
         double[] waits = new double[tttSquares];
         java.util.Arrays.fill(waits, TTT_REPLY_TICKS / 20.0);
         waits[0] = Math.max(0, left) / 20.0;
+        java.util.function.Predicate<RoomStatus.Room> can = r -> gapRoom(layout, r, false) && !"Unknown".equals(r.name());
         AutopilotPlanner.Choice c = board == null ? null : Autopilot.inWait(layout, rooms, dist, secreted, clearsDone, puzzlesDone,
-                board, waits, r -> gapRoom(layout, r) && !"Unknown".equals(r.name()));
+                board, waits, can, can);
         if (c != null) {
             LOGGER.info("[AutoSecret] Tic Tac Toe gap, the plan: {}", c.why());
         }
@@ -4084,7 +4095,8 @@ public final class AutoSecretFeature {
         if (tttGapRoom != null && "Tic Tac Toe".equals(gapPuzzle)) {
             // Its board waits as long as it has to: a key the gap's room gave opens the way to the Quiz or Ice Fill first.
             Autopilot.closeAction();
-            if (decideQuiz(layout, rooms, dist) || decideIceFill(layout, rooms, dist)) {
+            // The Quiz's last answer is not what goes first: it waits for its place in the route.
+            if (!QuizPlan.lastFree() && decideQuiz(layout, rooms, dist) || decideIceFill(layout, rooms, dist)) {
                 LOGGER.info("[AutoSecret] {} gap: {} left for what goes first - back to the board later", gapPuzzle, tttGapRoom);
                 tttGapRoom = null;
                 PuzzleWaits.back();
@@ -4114,7 +4126,7 @@ public final class AutoSecretFeature {
         // clears that room first (autopilot-instaclear-roomcost-1126); then the trip goes as before.
         RoomStatus.Room prio = priorityTrip(layout, rooms, Autopilot.distOnceOpen(layout, rooms, dist));
         Autopilot.Order o = prio == null ? null : Autopilot.instaOnTheWay(layout, rooms, dist, secreted, clearsDone,
-                puzzlesDone, prio, prio.name() + " first");
+                puzzlesDone, prio, prio.name() + " first", false);
         if (o == null && prio != null && !dist.containsKey(prio.room())) {
             o = Autopilot.doorToward(layout, prio.room(), dist, prio.name() + " first");   // behind a door already falling
         }

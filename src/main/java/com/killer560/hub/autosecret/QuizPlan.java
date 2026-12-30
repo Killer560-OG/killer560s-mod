@@ -25,9 +25,15 @@ final class QuizPlan {
         return AutoSecretConfig.getInstance().isQuizFirst() && AutoPuzzlesConfig.getInstance().isAutoQuizEnabled();
     }
 
-    /** This run is working the Quiz now: wanted, not given up, and Oruo has begun and is not done. */
+    /** This run has an answer to be back on time for: wanted, not given up, begun, and not only the last answer left ({@link #lastFree}). */
     static boolean running() {
-        return wanted() && !gaveUp && QuizState.inProgress();
+        return wanted() && !gaveUp && QuizState.inProgress() && !lastFree();
+    }
+
+    /** Only the last answer is left to a Dungeon Autopilot that plans its waits: it starts no countdown, so it is one more stop of the route. */
+    static boolean lastFree() {
+        return QuizState.answeredCount() == 2 && AutoSecretFeature.pilotDrives() && Autopilot.plansWaits()
+                && AutoSecretConfig.getInstance().leavesQuiz();
     }
 
     static boolean gaveUp() {

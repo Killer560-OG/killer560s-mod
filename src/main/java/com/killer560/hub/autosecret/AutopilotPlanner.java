@@ -24,7 +24,7 @@ public final class AutopilotPlanner {
     public enum Kind { SECRET, CLEAR, PUZZLE, EXPLORE, KEY, CRYPT, PRINCE }
 
     /** What comes first of the work in one room: its clear or puzzle, then its route (its crypt node may take the Prince), then the Prince. */
-    private static int turn(Candidate c) {
+    static int turn(Candidate c) {
         return c.kind() == Kind.SECRET ? 1 : c.kind() == Kind.PRINCE ? 2 : 0;
     }
 
@@ -97,8 +97,13 @@ public final class AutopilotPlanner {
     }
 
     /** The pick, why, and every candidate in the order it was weighed (best first); {@code tour}: the order it plans to
-     *  take them in (by {@link #chooseTour}; empty from {@link #choose}). */
-    public record Choice(Candidate pick, String why, List<Candidate> ranked, List<Candidate> tour) {
+     *  take them in (by {@link #chooseTour}; empty from {@link #choose}). {@code stops}: that order's rooms with every step of a board
+     *  in it, {@code end}: the seconds it takes; empty and 0 when {@link RunPlan} made none. */
+    public record Choice(Candidate pick, String why, List<Candidate> ranked, List<Candidate> tour, List<String> stops, double end) {
+        public Choice(Candidate pick, String why, List<Candidate> ranked, List<Candidate> tour) {
+            this(pick, why, ranked, tour, List.of(), 0);
+        }
+
         public Choice(Candidate pick, String why, List<Candidate> ranked) {
             this(pick, why, ranked, List.of());
         }
@@ -136,7 +141,7 @@ public final class AutopilotPlanner {
         }
     }
 
-    private static Mana mana(Travel travel) {
+    static Mana mana(Travel travel) {
         return travel instanceof ManaTravel t ? t.mana() : null;
     }
 
@@ -144,7 +149,7 @@ public final class AutopilotPlanner {
         return new RunPlan(stops, fromHere, between, mana(travel), charges(travel)).resting(travel instanceof ManaTravel t ? t.manaResting() : null);
     }
 
-    private static Charges charges(Travel travel) {
+    static Charges charges(Travel travel) {
         return travel instanceof ManaTravel t ? t.charges() : null;
     }
 
@@ -455,14 +460,14 @@ public final class AutopilotPlanner {
         if (!last.isEmpty()) {
             List<Candidate> tour = new ArrayList<>(v.tour());
             tour.addAll(last);
-            v = new Visits(tour, v.rooms(), v.travel(), v.work(), v.note() + ", " + cryptTrips + CRYPT_TRIPS);
+            v = new Visits(tour, v.rooms(), v.travel(), v.work(), v.note() + ", " + cryptTrips + CRYPT_TRIPS, v.stops(), v.end());
         }
         long behind = v.tour().stream().filter(k -> isLater(k, later)).map(Candidate::room).distinct().count();
         String why = String.format(Locale.US, "%s: fastest to %s - %d room visit(s), %d route(s) for %.1f of %.1f secret"
                         + " score, travel %.1f s, all in %.1f s%s%s", party ? "Party, secrets first" : "Solo",
                 party ? "the secret need" : "300", v.rooms(), chosen.size() - cryptTrips, covered, secretScoreNeeded, v.travel(),
                 v.travel() + v.work(), behind > 0 ? ", " + behind + " behind shut wither doors" : "", v.note());
-        return new Choice(v.tour().get(0), why, byRate.ranked(), v.tour());
+        return new Choice(v.tour().get(0), why, byRate.ranked(), v.tour(), v.stops(), v.end());
     }
 
     /** The decide line's note when the plan takes crypt trips (Auto Crypt). */
@@ -504,6 +509,51 @@ public final class AutopilotPlanner {
         }
         return best == null ? c : new Choice(best, why + " (was: " + c.pick().describe() + ")", c.ranked(),
                 fronted(c.tour(), best));
+    }
+
+    /**
+     * {@link #roomFirst} for the secrets of the room he stands in, unless the plan {@code c} ends sooner by {@link #SURE} with them where it
+     * has them: a route whose breaker nodes wait for charges is better taken once other work has filled them.
+     */
+    static Choice hereFirst(Choice c, List<Candidate> all, String here, Travel travel, Shape shape, String why) {
+        Choice first = roomFirst(c, all, here, why);
+        if (first == c || mana(travel) == null || c.stops().isEmpty() || !c.stops().contains(here)) {
+            return first;
+        }
+        List<String> now = new ArrayList<>(c.stops());
+        now.remove(here);
+        now.add(0, here);
+        double wait = endOf(now, first.tour(), travel, shape) - endOf(c.stops(), c.tour(), travel, shape);
+        return wait > SURE ? c : first;
+    }
+
+    /** Seconds the rooms of {@code tour} take in the order of {@code stops}, waits for mana and breaker charges included. */
+    private static double endOf(List<String> stops, List<Candidate> tour, Travel travel, Shape shape) {
+        Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
+        for (Candidate c : tour) {
+            rooms.computeIfAbsent(c.room(), k -> new ArrayList<>()).add(c);
+        }
+        List<String> keys = new ArrayList<>(rooms.keySet());
+        double[] fromHere = keys.stream().mapToDouble(k -> Math.max(0, travel.fromHere(k))).toArray();
+        double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> a.equals(b) ? 0
+                : Math.max(0, travel.between(a, b))).toArray()).toArray(double[][]::new);
+        List<RunPlan.Stop> all = stops(keys, rooms, fromHere, travel, boards(rooms), null, false);
+        RunPlan plan = plan(all, fromHere, between, travel).insta(insta(keys, instaSaving(keys, rooms, shape), shape, travel));
+        int[] order = underWay(plan, all, keys, stops);
+        return order == null ? Double.MAX_VALUE : plan.run(order).end();
+    }
+
+    /** The puzzles of {@code rooms} that may be left early, with the seconds until each of their steps. */
+    static Map<String, double[]> boards(Map<String, List<Candidate>> rooms) {
+        Map<String, double[]> boards = new java.util.LinkedHashMap<>();
+        if (AutoSecretConfig.getInstance().leavesTicTacToe()) {
+            boards.put(TTT, TTT_WAITS);
+        }
+        if (AutoSecretConfig.getInstance().leavesQuiz()) {
+            boards.put(QUIZ, QUIZ_WAITS);
+        }
+        boards.keySet().removeIf(b -> rooms.getOrDefault(b, List.of()).stream().noneMatch(c -> c.kind() == Kind.PUZZLE));
+        return boards;
     }
 
     /** {@code here} when it is cleared and {@code take} has its fresh route: its secrets come before he leaves it. Null otherwise. */
@@ -612,8 +662,8 @@ public final class AutopilotPlanner {
     }
 
     /** A plan of room visits: candidates in visit order, rooms visited, seconds of travel and of work (insta savings
-     *  taken off), and a note for the decide line (each insta clear counted). */
-    record Visits(List<Candidate> tour, int rooms, double travel, double work, String note) {
+     *  taken off), and a note for the decide line (each insta clear counted). {@code stops}, {@code end}: {@link Choice}'s. */
+    record Visits(List<Candidate> tour, int rooms, double travel, double work, String note, List<String> stops, double end) {
     }
 
     /**
@@ -650,6 +700,13 @@ public final class AutopilotPlanner {
     public static WorkPlan workPlan(List<Candidate> all, List<Candidate> unseen, Travel travel,
                                     java.util.function.Function<String, Double> need, Map<String, Double> roomPart,
                                     int cryptsLeft, String here, double value) {
+        return workPlan(all, unseen, travel, need, roomPart, cryptsLeft, here, value, new ArrayList<>());
+    }
+
+    /** {@code each} gets the best plan of each choice about the traps: with them, and with one left undone. */
+    static WorkPlan workPlan(List<Candidate> all, List<Candidate> unseen, Travel travel,
+                             java.util.function.Function<String, Double> need, Map<String, Double> roomPart,
+                             int cryptsLeft, String here, double value, List<WorkPlan> each) {
         List<String> options = new ArrayList<>(roomPart.keySet());
         options.add(0, null);
         WorkPlan best = null;
@@ -712,13 +769,15 @@ public final class AutopilotPlanner {
                 }
             }
             cost = withMana(cost, all, take, undone, visited, travel);
+            // Short of the need the cost is Double.MAX_VALUE: every route is taken and there is no time to give.
+            String trap = traps.isEmpty() ? "" : " with the trap";
+            WorkPlan plan = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score%s", best == null ? ""
+                    : best.why() + "; without " + undone + ": ", want, path.seconds() == Double.MAX_VALUE
+                    ? trap + ", more than the secrets known and expected so far give"
+                    : String.format(Locale.US, " in %.1f s%s", cost, trap)));
+            each.add(plan);
             if (best == null || cost < bestCost - UNDONE_MIN_SAVES) {
-                // Short of the need the cost is Double.MAX_VALUE: every route is taken and there is no time to give.
-                String trap = traps.isEmpty() ? "" : " with the trap";
-                best = new WorkPlan(take, undone, last, String.format(Locale.US, "%s%.1f secret score%s", best == null ? ""
-                        : best.why() + "; without " + undone + ": ", want, path.seconds() == Double.MAX_VALUE
-                        ? trap + ", more than the secrets known and expected so far give"
-                        : String.format(Locale.US, " in %.1f s%s", cost, trap)));
+                best = plan;
                 bestCost = cost;
             }
         }
@@ -1081,8 +1140,11 @@ public final class AutopilotPlanner {
             }
         }
         compared = null;
-        int[] order = mana(travel) == null ? leastTravel(fromHere, between, budgetNanos)
-                : soonest(keys, rooms, fromHere, between, (ManaTravel) travel);
+        // Allow Insta Clearing: a clear whose room is still unshown costs its saving less while no neighbor is visited before it.
+        java.util.Map<String, Double> saving = instaSaving(keys, rooms, shape);
+        Planned planned = mana(travel) == null ? null : soonest(keys, rooms, fromHere, between, (ManaTravel) travel,
+                RunPlan.asBefore ? null : insta(keys, saving, shape, travel));
+        int[] order = planned == null ? leastTravel(fromHere, between, budgetNanos) : planned.rooms();
         if (mana(travel) == null && AutoSecretConfig.getInstance().leavesTicTacToe()) {
             order = tttGapOrder(order, keys, fromHere, between, rooms);
         }
@@ -1092,16 +1154,8 @@ public final class AutopilotPlanner {
             order = water.order();
             saved = water.saves();
         }
-        // Allow Insta Clearing: a clear whose room is still unshown costs its saving less, and such a room moves ahead of
-        // its first neighbor when that is sooner overall (the neighbor's visit would show it).
-        java.util.Map<String, Double> saving = new java.util.HashMap<>();
-        for (String k : keys) {
-            double s = shape.instaSaving().getOrDefault(k, 0.0);
-            if (s > 0 && rooms.get(k).stream().anyMatch(c -> c.kind() == Kind.CLEAR)) {
-                saving.put(k, s);
-            }
-        }
-        if (!saving.isEmpty()) {
+        double counted = saved;
+        if (!saving.isEmpty() && (planned == null || RunPlan.asBefore)) {
             order = instaOrder(order, keys, fromHere, between, saving, shape.neighbours());
         }
         List<String> held = heldInsta(order, keys, saving, shape.neighbours());
@@ -1123,30 +1177,55 @@ public final class AutopilotPlanner {
                 note.append(", no insta clear for ").append(k).append(" (a room next door comes first)");
             }
         }
-        return new Visits(tour, n, TourPlanner.travel(order, fromHere, between), Math.max(0, work - saved), note.toString());
+        double moved = TourPlanner.travel(order, fromHere, between);
+        return new Visits(tour, n, moved, Math.max(0, work - saved), note.toString(),
+                planned == null || RunPlan.asBefore || !java.util.Arrays.equals(order, planned.rooms()) ? List.of() : planned.stops(),
+                planned == null ? moved + work - saved : planned.end() - counted);
+    }
+
+    /** The rooms of {@code keys} whose clear is credited an insta clear, and its seconds. */
+    private static Map<String, Double> instaSaving(List<String> keys, Map<String, List<Candidate>> rooms, Shape shape) {
+        Map<String, Double> saving = new java.util.HashMap<>();
+        for (String k : keys) {
+            double s = shape.instaSaving().getOrDefault(k, 0.0);
+            if (s > 0 && rooms.getOrDefault(k, List.of()).stream().anyMatch(c -> c.kind() == Kind.CLEAR)) {
+                saving.put(k, s);
+            }
+        }
+        return saving;
+    }
+
+    /** {@code saving} for {@link RunPlan}, null when there is none. */
+    private static RunPlan.Insta insta(List<String> keys, Map<String, Double> saving, Shape shape, Travel travel) {
+        if (saving.isEmpty()) {
+            return null;
+        }
+        double warp = mana(travel) == null ? 0 : mana(travel).warp() * RunPlan.warpsPerSecond(Kind.CLEAR);
+        double[] seconds = keys.stream().mapToDouble(k -> saving.getOrDefault(k, 0.0)).toArray();
+        long[] near = keys.stream().mapToLong(k -> shape.neighbours().getOrDefault(k, List.of()).stream().mapToInt(keys::indexOf)
+                .filter(i -> i >= 0).mapToLong(i -> 1L << i).reduce(0, (a, b) -> a | b)).toArray();
+        return new RunPlan.Insta(seconds, java.util.Arrays.stream(seconds).map(s -> s * warp).toArray(), near);
+    }
+
+    /** An order of rooms, its stops by room (a board once for each of its steps) and the seconds it takes. */
+    private record Planned(int[] rooms, List<String> stops, double end) {
     }
 
     /** The order {@link RunPlan} ends soonest with; Tic Tac Toe and the Quiz with their waits when they may be left early, so rooms are left near them to fill those. */
-    private static int[] soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between,
-                                 ManaTravel travel) {
-        Map<String, double[]> boards = new java.util.LinkedHashMap<>();
-        if (AutoSecretConfig.getInstance().leavesTicTacToe()) {
-            boards.put(TTT, TTT_WAITS);
-        }
-        if (AutoSecretConfig.getInstance().leavesQuiz()) {
-            boards.put(QUIZ, QUIZ_WAITS);
-        }
-        boards.keySet().removeIf(b -> rooms.getOrDefault(b, List.of()).stream().noneMatch(c -> c.kind() == Kind.PUZZLE));
+    private static Planned soonest(List<String> keys, Map<String, List<Candidate>> rooms, double[] fromHere, double[][] between,
+                                 ManaTravel travel, RunPlan.Insta insta) {
+        Map<String, double[]> boards = boards(rooms);
         List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, null, true);
-        RunPlan plan = plan(stops, fromHere, between, travel);
-        int[] order = plan.best(underWay(plan, stops, keys, travel.underWay()));
+        RunPlan plan = plan(stops, fromHere, between, travel).insta(insta);
+        int[] kept = underWay(plan, stops, keys, travel.underWay());
+        int[] order = plan.best(kept);
         boards.remove(QUIZ);
         List<RunPlan.Stop> plain = stops(keys, rooms, fromHere, travel, boards, null, false);
-        int[] near = underWay(plan, stops, keys, java.util.Arrays.stream(plan(plain, fromHere, between, travel)
-                .plain()).mapToObj(i -> keys.get(plain.get(i).site())).distinct().toList());
+        int[] near = RunPlan.light ? null : underWay(plan, stops, keys, java.util.Arrays.stream(plan(plain, fromHere, between, travel)
+                .insta(insta).plain()).mapToObj(i -> keys.get(plain.get(i).site())).distinct().toList());
         double wide = plan.cost(order);
         double narrow = near == null ? Double.MAX_VALUE : plan.cost(near);
-        boolean stands = near != null && narrow <= wide + SURE;
+        boolean stands = near != null && (order == kept && !RunPlan.asBefore ? narrow < wide - RunPlan.KEEP : narrow <= wide + SURE);
         for (int i = 0; near != null && i < order.length; i++) {
             if (stops.get(order[i]).site() != stops.get(near[i]).site()) {
                 compared = String.format(Locale.US, "%s order used, new %.1f s, plain %.1f s; stop %d: new %s, plain %s", stands ? "plain" : "new",
@@ -1157,31 +1236,57 @@ public final class AutopilotPlanner {
         if (stands) {
             order = near;
         }
-        return java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray();
+        return new Planned(java.util.Arrays.stream(order).map(i -> stops.get(i).site()).distinct().toArray(), names(order, stops, keys),
+                plan.run(order).end());
+    }
+
+    private static List<String> names(int[] order, List<RunPlan.Stop> stops, List<String> keys) {
+        return java.util.Arrays.stream(order).mapToObj(i -> keys.get(stops.get(i).site())).toList();
     }
 
     /**
      * Seconds the order that knows of key rooms and the Quiz's waits has to save on the plain one to be taken: with it, half as many of
-     * his recorded floors ended later than by the plain order alone. Also what a room taken in a wait has to save ({@link #fill}).
+     * his recorded floors ended later than by the plain order alone. The plan under way goes on unless the plain one is clearly sooner. Also what a room taken in a wait has to save ({@link #fill}).
      */
     private static final double SURE = 0.3;
     /** How the last plan's two orders differ (which one it used, their prices, the first stop they part at), or null: for the log. */
     static String compared;
 
+    /** Where stop {@code i} stands in {@code rooms}, or -1. The steps a board has done since are its first ones there. */
+    private static int place(List<String> rooms, List<RunPlan.Stop> stops, List<String> keys, int i) {
+        String room = keys.get(stops.get(i).site());
+        int step = 0;
+        int left = 0;
+        for (int j = 0; j < stops.size(); j++) {
+            if (stops.get(j).site() == stops.get(i).site()) {
+                left++;
+                step += j < i ? 1 : 0;
+            }
+        }
+        step += Math.max(0, java.util.Collections.frequency(rooms, room) - left);
+        for (int at = 0; at < rooms.size(); at++) {
+            if (rooms.get(at).equals(room) && step-- == 0) {
+                return at;
+            }
+        }
+        return -1;
+    }
+
     /** {@code rooms}, the plan under way, as an order of today's stops, a stop new to it where it costs least; null when most are new or it cannot be gone. */
     private static int[] underWay(RunPlan plan, List<RunPlan.Stop> stops, List<String> keys, List<String> rooms) {
         List<Integer> order = new ArrayList<>();
         List<Integer> added = new ArrayList<>();
-        List<Integer> steps = new ArrayList<>();   // a board's later ones: where they cost least, not all at its first visit
+        List<Integer> steps = new ArrayList<>();   // a board's later ones the plan has no place for: where they cost least
+        int[] where = new int[stops.size()];
         for (int i = 0; i < stops.size(); i++) {
             RunPlan.Stop s = stops.get(i);
-            (s.after() >= 0 && stops.get(s.after()).site() == s.site() ? steps
-                    : rooms != null && rooms.contains(keys.get(s.site())) ? order : added).add(i);
+            where[i] = rooms == null ? -1 : place(rooms, stops, keys, i);
+            (where[i] >= 0 ? order : s.after() >= 0 && stops.get(s.after()).site() == s.site() ? steps : added).add(i);
         }
         if (order.size() <= added.size()) {
             return null;
         }
-        order.sort(Comparator.comparingInt(i -> rooms.indexOf(keys.get(stops.get(i).site()))));
+        order.sort(Comparator.comparingInt(i -> where[i]));
         added.addAll(steps);
         for (int stop : added) {
             List<Integer> best = null;
@@ -1232,7 +1337,7 @@ public final class AutopilotPlanner {
                 stops.add(new RunPlan.Stop(i, seconds, use, digs, gain, -1, 0, 0));
             }
             for (int k = 0; k < waits.length; k++) {
-                stops.add(new RunPlan.Stop(i, BOARD_SECONDS, 0, List.of(), (points == null ? gain : points) / waits.length,
+                stops.add(new RunPlan.Stop(i, BOARD_SECONDS, 0, List.of(), (gain > 0 ? gain : points) / waits.length,
                         k == 0 ? -1 : stops.size() - 1, waits[k],
                         k == waits.length - 1 && TTT.equals(keys.get(i)) ? TTT_REPLY : 0));
             }
@@ -1255,22 +1360,22 @@ public final class AutopilotPlanner {
         return stops;
     }
 
-    private static double workMana(Candidate c, double seconds, Mana mana) {
+    static double workMana(Candidate c, double seconds, Mana mana) {
         return mana == null || mana.free().contains(c.room()) ? 0 : seconds * RunPlan.warpsPerSecond(c.kind()) * mana.warp();
     }
 
-    private static final String TTT = "Tic Tac Toe";
+    static final String TTT = "Tic Tac Toe";
     /** Seconds the computer takes to reply; the board is solved only once it answered his last square too, nobody needed there. */
-    private static final double TTT_REPLY = AutoSecretFeature.TTT_REPLY_TICKS / 20.0;
+    static final double TTT_REPLY = AutoSecretFeature.TTT_REPLY_TICKS / 20.0;
     /** Seconds until each of his squares on a new board: the first at once, the others after the computer's reply. */
     private static final double[] TTT_WAITS = {0, TTT_REPLY, TTT_REPLY, TTT_REPLY};
-    private static final String QUIZ = "Quiz";
+    static final String QUIZ = "Quiz";
     private static final double NEXT_QUESTION = (com.killer560.hub.puzzlesolvers.QuizState.NEXT_LINE_TICKS
             + com.killer560.hub.puzzlesolvers.QuizState.LATER_LOCK_TICKS) / 20.0;
     /** Seconds until Oruo's start and each of his questions. */
     private static final double[] QUIZ_WAITS = {0, com.killer560.hub.puzzlesolvers.QuizState.FIRST_LOCK_TICKS / 20.0, NEXT_QUESTION, NEXT_QUESTION};
     /** Seconds one step at a puzzle's board takes him (a square, an answer). */
-    private static final double BOARD_SECONDS = 0.45;
+    static final double BOARD_SECONDS = 0.45;
 
     /**
      * What the wait at a puzzle's board goes to: the first room of the soonest plan over the {@code tour} left with the board's own
@@ -1280,6 +1385,12 @@ public final class AutopilotPlanner {
      */
     public static Choice inWait(List<Candidate> tour, Travel travel, String board, double[] waits, double points,
                                 java.util.function.Predicate<String> can) {
+        return inWait(tour, travel, board, waits, points, can, Shape.NONE);
+    }
+
+    /** {@link #inWait} with the insta clears of {@code shape}. */
+    static Choice inWait(List<Candidate> tour, Travel travel, String board, double[] waits, double points,
+                         java.util.function.Predicate<String> can, Shape shape) {
         Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
         for (Candidate c : tour) {
             if (c.gain() > 0 && !c.room().equals(board)) {
@@ -1291,12 +1402,15 @@ public final class AutopilotPlanner {
         double[] fromHere = keys.stream().mapToDouble(k -> Math.max(0, travel.fromHere(k))).toArray();
         double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> a.equals(b) ? 0
                 : Math.max(0, travel.between(a, b))).toArray()).toArray(double[][]::new);
-        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, Map.of(board, waits), points, true);
+        Map<String, double[]> boards = RunPlan.asBefore ? new java.util.LinkedHashMap<>() : boards(rooms);
+        boards.put(board, waits);
+        List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, points, true);
         int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
-        stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
+        stops.replaceAll(s -> s.site() == keys.size() - 1 || s.gap() > 0 || can.test(keys.get(s.site())) ? s
                 : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0, s.tail()));
-        RunPlan plan = plan(stops, fromHere, between, travel);
-        int[] order = plan.best(null);
+        RunPlan plan = plan(stops, fromHere, between, travel).insta(RunPlan.asBefore ? null
+                : insta(keys, instaSaving(keys, rooms, shape), shape, travel));
+        int[] order = plan.best(underWay(plan, stops, keys, travel instanceof ManaTravel t && !RunPlan.asBefore ? t.underWay() : null));
         String stay = "";
         if (stops.get(order[0]).site() == keys.size() - 1) {
             double[] rounds = new double[keys.size() - 1];   // there, the work and back; endless for a room shut to him
@@ -1341,7 +1455,8 @@ public final class AutopilotPlanner {
         }
         RunPlan.Run run = plan.run(order);
         return new Choice(pick, String.format(Locale.US, "%s, all in %.1f s%s%s%s", String.join(" > ", names), run.end(),
-                waiting(run.waited(), "mana"), waiting(run.charging(), "breaker charges"), pick == null ? stay : ""), tour, planned);
+                waiting(run.waited(), "mana"), waiting(run.charging(), "breaker charges"), pick == null ? stay : ""), tour, planned,
+                names, run.end());
     }
 
     /** Share of a wait a room's round trip may take and still fill it: the trips are estimates. */
@@ -1453,7 +1568,7 @@ public final class AutopilotPlanner {
     }
 
     /** What taking {@code c} adds: its route, and when its room is not visited anyway, the trip there and back. */
-    private static double secretCost(Candidate c, java.util.Set<String> visited, Travel travel) {
+    static double secretCost(Candidate c, java.util.Set<String> visited, Travel travel) {
         double work = Math.max(0, c.seconds() - Math.max(0, travel.fromHere(c.room())));
         return visited.contains(c.room()) ? work : work + 2 * nearest(c, visited, travel);
     }
@@ -1507,8 +1622,8 @@ public final class AutopilotPlanner {
      * of several credited rooms, the biggest net saving goes first.
      */
     public static Choice instaNextDoor(Choice c, List<Candidate> all, Travel t, Shape sh, String from) {
-        if (c == null || c.pick().kind() == Kind.KEY) {
-            return c;
+        if (c == null || c.pick().kind() == Kind.KEY || !c.stops().isEmpty() && c.stops().get(0).equals(c.pick().room())) {
+            return c;   // the plan has weighed every insta clear with the whole route (RunPlan.Insta)
         }
         Candidate best = instaBefore(c.pick().room(), all, t, sh, from);
         if (best == null) {
@@ -1725,7 +1840,7 @@ public final class AutopilotPlanner {
         for (Candidate k : all) {
             if (k.kind() == Kind.CLEAR && k.room().equals(c.pick().room()) && !k.teammateInside()) {
                 return new Choice(k, "clear first: mobs dead before its secrets (was: " + c.pick().describe() + ")",
-                        c.ranked(), fronted(c.tour(), k));
+                        c.ranked(), fronted(c.tour(), k), c.stops(), c.end());
             }
         }
         return c;

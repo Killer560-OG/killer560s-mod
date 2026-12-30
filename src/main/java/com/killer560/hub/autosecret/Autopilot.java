@@ -181,6 +181,9 @@ final class Autopilot {
         laterSites = Map.of();
         laterKeys = Map.of();
         underWay = List.of();
+        workUnderWay = null;
+        ahead = new Playout.Ahead();
+        played = null;
         fallingTo.clear();
         openedFor = null;
         aheadTried.clear();
@@ -382,11 +385,12 @@ final class Autopilot {
      * insta-clear that room before it and then go into quiz"): before Auto Secret's own trip to {@code target} (the Quiz,
      * Ice Fill), a room the planner credits an insta clear that the trip would show on the map (on the door path or next
      * to it) is cleared first when its saving beats the detour. {@code what} names the trip in the log.
+     * {@code planned}: the trip is the whole plan's, which weighed those rooms already; only a missed one is cleared first.
      * @return the CLEAR order to take first, or null (the trip goes ahead)
      */
     static Order instaOnTheWay(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                Set<String> secreted, Set<String> clearsDone, Set<String> puzzlesDone,
-                               RoomStatus.Room target, String what) {
+                               RoomStatus.Room target, String what, boolean planned) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         if (target == null || !cfg.isInstaClear() || layout.currentRoom() == target.room()) {
             return null;
@@ -402,8 +406,8 @@ final class Autopilot {
             onTheWay = true;
             return begin(layout, "[Autopilot] decide (" + what + ")", back, rooms);
         }
-        if (shape.instaSaving().isEmpty()) {
-            return null;
+        if (planned || shape.instaSaving().isEmpty()) {
+            return null;   // a planned trip has weighed them
         }
         AutopilotPlanner.Candidate trip = new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.PUZZLE, keyOf(target), 0,
                 0, false, -1);
@@ -428,11 +432,13 @@ final class Autopilot {
     /**
      * The plan over everything left with the steps of {@code board} in it ({@link AutopilotPlanner#inWait}): its pick is the room the
      * board's wait goes to, none: stay. {@code waits}: seconds until each of those steps, the first from now, the others from the one
-     * before. {@code can}: the rooms open to him now. A room only the chest rule counts as cleared is in it: its mobs go in a wait too.
+     * before. {@code can}: the rooms open to him now; {@code gap}: those a wait may go to at all, which the run played on
+     * ({@link #playOn}) also leaves an open answer for when that ends sooner. A room only the chest rule counts as cleared is in it: its mobs go in a wait too.
      */
     static AutopilotPlanner.Choice inWait(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                           Set<String> secreted, Set<String> clearsDone, Set<String> puzzlesDone,
-                                          RoomStatus.Room board, double[] waits, java.util.function.Predicate<RoomStatus.Room> can) {
+                                          RoomStatus.Room board, double[] waits, java.util.function.Predicate<RoomStatus.Room> can,
+                                          java.util.function.Predicate<RoomStatus.Room> gap) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         AutopilotScore.State s = state(layout, rooms);
         lastDist = dist;
@@ -449,21 +455,31 @@ final class Autopilot {
                         travelByKey.getOrDefault(keyOf(r), 0.0) + clearEstimate(r), false, -1));
             }
         }
-        workPlan(rooms, cands, s, !cfg.isSkipUnneededSecrets(), true);
-        laterWork = planned(laterWork);
         String at = keyOf(board);
-        List<AutopilotPlanner.Candidate> work = withLastRoom(planned(cands)).stream()
-                .filter(k -> k.kind() != AutopilotPlanner.Kind.KEY && !k.room().equals(at)).toList();
-        AutopilotPlanner.Travel travel = AutopilotPlanner.endingIn(tourTravel(), skipLast);
-        AutopilotPlanner.Choice c = AutopilotPlanner.chooseFastest(false, work, travel, plannedSecrets(s, work, laterWork), false,
-                1_000_000L, shape(layout, rooms, work, s, false, skipPlan), Map.copyOf(trapRoomPart), laterWork);
-        if (c == null) {
-            return null;
+        java.util.function.Supplier<AutopilotPlanner.Choice> plan = () -> {
+            List<AutopilotPlanner.Candidate> later = planned(laterWork);
+            List<AutopilotPlanner.Candidate> work = withLastRoom(planned(cands)).stream()
+                    .filter(k -> k.kind() != AutopilotPlanner.Kind.KEY && !k.room().equals(at)).toList();
+            AutopilotPlanner.Travel travel = AutopilotPlanner.endingIn(tourTravel(), skipLast);
+            AutopilotPlanner.Choice c = AutopilotPlanner.chooseFastest(false, work, travel, plannedSecrets(s, work, later), false,
+                    1_000_000L, shape(layout, rooms, work, s, false, skipPlan), Map.copyOf(trapRoomPart), later);
+            if (c == null) {
+                return null;
+            }
+            AutopilotPlanner.Choice w = AutopilotPlanner.inWait(c.tour().isEmpty() ? List.of(c.pick()) : c.tour(), travel, at, waits,
+                    AutopilotScore.puzzleValue(s), k -> open.containsKey(k) && can.test(open.get(k)),
+                    shape(layout, rooms, work, s, false, skipPlan));
+            return new AutopilotPlanner.Choice(w.pick(), w.why(), c.ranked(), w.tour(), w.stops(), w.end());
+        };
+        AutopilotPlanner.Choice w = workPlan(layout, rooms, cands, s, !cfg.isSkipUnneededSecrets(), true, plan,
+                new Wait(at, waits, k -> open.containsKey(k) && gap.test(open.get(k))));
+        w = w == null ? plan.get() : w;
+        laterWork = planned(laterWork);
+        if (w != null) {
+            lastTour = w.tour();
+            underWay = w.stops();
         }
-        AutopilotPlanner.Choice w = AutopilotPlanner.inWait(c.tour().isEmpty() ? List.of(c.pick()) : c.tour(), travel, at, waits,
-                AutopilotScore.puzzleValue(s), k -> open.containsKey(k) && can.test(open.get(k)));
-        lastTour = w.tour();
-        return new AutopilotPlanner.Choice(w.pick(), w.why(), c.ranked(), w.tour());
+        return w;
     }
 
     /** {@link #inWait}'s pick, begun like any decision's. */
@@ -495,11 +511,18 @@ final class Autopilot {
     }
 
     /** {@code cands} and {@link #laterWork} as Skip Unnecessary Secrets' plan leaves them ({@link #workPlan}). */
-    private static List<AutopilotPlanner.Candidate> planWork(List<RoomStatus.Room> rooms, List<AutopilotPlanner.Candidate> cands,
-                                                             AutopilotScore.State s, boolean party) {
+    private static List<AutopilotPlanner.Candidate> planWork(DungeonLayout layout, List<RoomStatus.Room> rooms,
+                                                             List<AutopilotPlanner.Candidate> cands, AutopilotScore.State s, boolean party) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        workPlan(rooms, cands, s, party || !cfg.isSkipUnneededSecrets(),
-                cfg.getMode() == AutoSecretConfig.Mode.SOLO_300 && !cfg.clearsFirst());
+        boolean free = cfg.getMode() == AutoSecretConfig.Mode.SOLO_300 && !cfg.clearsFirst();
+        List<AutopilotPlanner.Candidate> all = cands;
+        workPlan(layout, rooms, cands, s, party || !cfg.isSkipUnneededSecrets(), free, !free ? null : () -> {
+            List<AutopilotPlanner.Candidate> later = planned(laterWork);
+            List<AutopilotPlanner.Candidate> work = withLastRoom(planned(all));
+            return AutopilotPlanner.chooseFastest(false, work, AutopilotPlanner.endingIn(tourTravel(), skipLast),
+                    plannedSecrets(s, work, later), cfg.isClearBeforeSecret(), 3_000_000L, shape(layout, rooms, work, s, false, skipPlan),
+                    Map.copyOf(trapRoomPart), later);
+        }, null);
         cands = planned(cands);
         laterWork = planned(laterWork);
         return withLastRoom(cands);
@@ -515,13 +538,20 @@ final class Autopilot {
         boolean party = cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY;
         AutopilotScore.State s = state(layout, rooms);
         lastDist = dist;
-        List<AutopilotPlanner.Candidate> cands = planWork(rooms,
+        List<AutopilotPlanner.Candidate> cands = planWork(layout, rooms,
                 candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party), s, party);
         AutopilotPlanner.Choice c = AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
                 plannedSecrets(s, cands, laterWork), cfg.isClearBeforeSecret(), 3_000_000L);
         if (c != null) {
             publishPlan(layout, c);
         }
+    }
+
+    /** The room {@code here} when its secrets come first: cleared, in the plan, and not the room the run ends in part way through its secrets. */
+    private static String hereSecrets(List<AutopilotPlanner.Candidate> cands, List<AutopilotPlanner.Candidate> later, String here) {
+        String room = skipPlan == null ? null : played != null ? played.get(0).kind() == AutopilotPlanner.Kind.SECRET
+                && played.get(0).room().equals(here) ? here : null : AutopilotPlanner.secretsHere(cands, here, skipPlan);
+        return room != null && room.equals(skipLast) && AutopilotPlanner.workBefore(skipLast, cands, later, skipPlan) ? null : room;
     }
 
     static Order decide(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
@@ -624,14 +654,10 @@ final class Autopilot {
             return o;
         }
         AutoSecretConfig.Mode mode = cfg.getMode();
-        cands = planWork(rooms, cands, s, party);
+        cands = planWork(layout, rooms, cands, s, party);
         // The room he stands in, cleared, with secrets the plan takes: they come before any door or trip (coming back costs both ways).
-        String hereSecrets = skipPlan == null || mode != AutoSecretConfig.Mode.SOLO_300 || cfg.clearsFirst() ? null
-                : AutopilotPlanner.secretsHere(cands, hereKey(layout, rooms), skipPlan);
-        if (hereSecrets != null && hereSecrets.equals(skipLast)
-                && AutopilotPlanner.workBefore(skipLast, cands, laterWork, skipPlan)) {
-            hereSecrets = null;   // the run ends in this room: 300 comes part way through its secrets
-        }
+        String hereSecrets = mode != AutoSecretConfig.Mode.SOLO_300 || cfg.clearsFirst() ? null
+                : hereSecrets(cands, laterWork, hereKey(layout, rooms));
         // The Prince's trip: a stop of the tour, but at once from 300 on, and when he already stands in that room with no
         // route of it left to run (coming back costs both ways).
         AutopilotPlanner.Candidate prince = !cfg.isAutoCrypt() ? null
@@ -689,18 +715,25 @@ final class Autopilot {
                                 || k.kind() == AutopilotPlanner.Kind.KEY).toList() : trapLate ? trapsAsClears(cands) : cands,
                         tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape, cfg.puzzlesGoWithSecrets()),
                         trapLate ? cands : List.of())
+                : played != null ? played(cands, null)
                 : AutopilotPlanner.chooseFastest(party, cands, AutopilotPlanner.endingIn(tourTravel(), skipLast),
                         Math.max(secretNeed, cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
         if (c != null && AutopilotPlanner.compared != null) {
             LOGGER.info("[Autopilot] order: {}", AutopilotPlanner.compared);
         }
-        underWay = c == null ? List.of() : c.tour().stream().map(AutopilotPlanner.Candidate::room).distinct().toList();
+        underWay = c == null ? List.of() : !c.stops().isEmpty() ? c.stops()
+                : c.tour().stream().map(AutopilotPlanner.Candidate::room).distinct().toList();
         if (cryptOn && !ordered) {
             sayCrypt(c, s, pointsShort, cryptKnown, cryptWait);
         }
-        if (!ordered) {
-            c = AutopilotPlanner.roomFirst(c, cands, hereSecrets, "its secrets are in the plan and he stands in it");
+        if (!ordered && played == null) {
+            c = AutopilotPlanner.hereFirst(c, cands, hereSecrets, AutopilotPlanner.endingIn(tourTravel(), skipLast), shape,
+                    "its secrets are in the plan and he stands in it");
+            if (hereSecrets != null && c != null && !c.pick().room().equals(hereSecrets)) {
+                LOGGER.info("[Autopilot] {}'s secrets later: {} first ends the run sooner", hereSecrets, c.pick().room());
+                clearedFirst = null;
+            }
         }
         if (AutopilotScore.sweeping()) {
             c = AutopilotPlanner.roomFirst(c, cands, AutoCrypt.princeRoom(), "the Prince is still alive in it");
@@ -2235,8 +2268,10 @@ final class Autopilot {
     private static Map<String, RoomTour.Site> laterSites = Map.of();
     /** Solo: the uncleared room that drops the key to each of those rooms, by key; a room a key at hand opens has none. */
     private static Map<String, String> laterKeys = Map.of();
-    /** The rooms in the order the last decision planned, before any pick that went ahead of the plan. */
+    /** The rooms in the order the last decision planned (a board once a step), before any pick that went ahead of the plan. */
     private static List<String> underWay = List.of();
+    /** The last decision's {@link #workPlan}, or null. */
+    private static AutopilotPlanner.WorkPlan workUnderWay;
 
     /**
      * The trip from here to each candidate room as the Interactive Map's planner searched it ({@link RoomTour}), in
@@ -2298,8 +2333,8 @@ final class Autopilot {
                 new net.minecraft.world.phys.Vec3(land.getX() + 0.5, land.getY() + 1.05, land.getZ() + 0.5), 0, 0);
     }
 
-    /** {@link AutopilotPlanner.Travel} over this decision's trips (seconds); a candidate without a site: its own estimate. */
-    private static AutopilotPlanner.Travel tourTravel() {
+    /** {@link AutopilotPlanner.Travel} over this decision's trips (seconds), kept as they are now; a candidate without a site: its own estimate. */
+    private static AutopilotPlanner.ManaTravel tourTravel() {
         RoomTour.Matrix m = lastMatrix;
         Map<String, Integer> index = siteIndex;
         List<RoomTour.Site> sites = siteList;
@@ -2307,6 +2342,10 @@ final class Autopilot {
         Map<String, RoomTour.Site> pastSites = laterSites;
         Map<String, String> pastKeys = laterKeys;
         List<String> planned = underWay;
+        Map<String, Double> trips = new java.util.HashMap<>(travelByKey);
+        String here = lastHere;
+        double chest = chestWait;
+        DungeonLayout layout = lastLayout;
         AutopilotPlanner.Mana mana = mana();
         AutopilotPlanner.Charges charges = charges();
         Double resting = manaResting();
@@ -2338,11 +2377,11 @@ final class Autopilot {
 
             @Override
             public double fromHere(String key) {
-                return trip(key) + ("Water Board".equals(key) ? chestWait : 0.0);
+                return trip(key) + ("Water Board".equals(key) ? chest : 0.0);
             }
 
             private double trip(String key) {
-                Double t = travelByKey.get(key);
+                Double t = trips.get(key);
                 return t != null ? t : past.getOrDefault(key, 0.0);
             }
 
@@ -2353,19 +2392,19 @@ final class Autopilot {
                 if (m != null && i != null && j != null) {
                     return m.between()[i][j] / 20.0;
                 }
-                if (a.equals(lastHere)) {
+                if (a.equals(here)) {
                     return trip(b);
                 }
-                if (b.equals(lastHere)) {
-                    return travelByKey.getOrDefault(a, past.getOrDefault(a, 1.0));
+                if (b.equals(here)) {
+                    return trips.getOrDefault(a, past.getOrDefault(a, 1.0));
                 }
                 // A shut wither door is opened once in any order: priced on a trip, each way back through it paid it again.
                 RoomTour.Site from = i != null ? sites.get(i) : pastSites.get(a);
                 RoomTour.Site to = j != null ? sites.get(j) : pastSites.get(b);
-                if (from != null && to != null && lastLayout != null) {
-                    return RoomTour.estimate(from.leave(), to.arrive(), lastLayout) / 20.0;
+                if (from != null && to != null && layout != null) {
+                    return RoomTour.estimate(from.leave(), to.arrive(), layout) / 20.0;
                 }
-                return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0);
+                return Math.max(trips.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0);
             }
         };
     }
@@ -2535,9 +2574,11 @@ final class Autopilot {
 
     // ---- Allow Insta Clearing, Skip Unnecessary Secrets' floor plan ----
 
-    /** Odds that an etherwarp into a room the map has not shown insta clears it: his insta-clear.json on 2026-11-26, 21 of
-     *  24 decided etherwarps into an undiscovered room (into a discovered one 2 of 85). */
-    static final double INSTA_ODDS = 0.85;
+    /** Odds that an etherwarp into a room the map has not shown insta clears it: 26 of 41 credited rooms in 37 clears on
+     *  2026-12-29 and 30. */
+    static final double INSTA_ODDS = 0.65;
+    /** What an insta cleared room still takes of the clear's own time (3 ticks). */
+    private static final double INSTA_WORK_SECONDS = 0.15;
     /** Seconds from that landing to the room reading cleared (median of the 42 etherwarp insta clears there, 537 ms). */
     static final double INSTA_FLIP_SECONDS = 0.55;
     /** Decision calls held so far for the dungeon map to be read ({@link #waitForMap}). */
@@ -2616,7 +2657,7 @@ final class Autopilot {
 
     /**
      * Allow Insta Clearing: for each clear whose room the map has not shown yet, the seconds its first entry by etherwarp
-     * saves ((what killing it takes, {@link #handClear}, - the flip) x {@link #INSTA_ODDS}), so big slow rooms count most. Never a room
+     * saves ({@link #instaSave} of its clear's price), so big slow rooms count most. Never a room
      * on the blood rush path (killer560 2026-11-26: never insta clear a blood rush room) and never a key room (an insta
      * clear loses its key).
      */
@@ -2642,10 +2683,7 @@ final class Autopilot {
                 }
                 continue;
             }
-            double save = instaSave(handClear(r));
-            if (save > 0) {
-                out.put(c.room(), save);
-            }
+            out.put(c.room(), instaSave(clearTicks(r) / 20.0));
         }
         return out;
     }
@@ -2778,30 +2816,10 @@ final class Autopilot {
                 c.room(), cleared ? "insta cleared" : "insta clear missed, left to the Mode", took, c.seconds()));
     }
 
-    /** Seconds from the landing to the room reading cleared when its mobs are killed: median of the 558 etherwarp kill
-     *  clears in his insta-clear.json on 2026-12-01 (quartiles 1.2 and 3.3 s). A learned clear of about 1 s counts from
-     *  the first target and leaves out the mobs loading in and Hypixel's check, so it made a fast room's insta clear look
-     *  worth nothing (acplay-1201, his 12-01 run 1: Mossy credited 0 s, placed last, and shown by the Waterfall visit). */
-    static final double KILL_FLIP_SECONDS = 1.9;
-
-    /** The bundled table over his real kill clears: the median of 112 rooms in his insta-clear.json on 2026-12-02. */
-    private static final double TABLE_OVER_REAL = 1.22;
-
-    /** Seconds to kill the room: the bundled table (how many mobs, how far apart), which ranks his real kill clears best
-     *  (rank correlation 0.82; the learned estimate 0.73 and half the real time, since insta clears had taught it too:
-     *  Mines 2.3 s against 4.4 real, instapick-1202). Rooms it lacks, and the sim, keep the clear estimate. */
-    private static double handClear(RoomStatus.Room r) {
-        return handClear(com.killer560.hub.dungeon.SimHooks.isActive() ? Double.NaN
-                : com.killer560.hub.autoclear.RoomClearTable.seconds(r.name()), clearEstimate(r));
-    }
-
-    public static double handClear(double table, double estimate) {
-        return Double.isNaN(table) ? estimate : table / TABLE_OVER_REAL;
-    }
-
-    /** What an insta clear saves over killing the room ({@code clearSeconds}: its clear estimate), odds included. */
+    /** What an insta clear is expected to save of the {@code clearSeconds} the plan charges for the room's clear. Never nothing:
+     *  a credited room still goes before a neighbour that would show it. */
     public static double instaSave(double clearSeconds) {
-        return (Math.max(clearSeconds, KILL_FLIP_SECONDS) - INSTA_FLIP_SECONDS) * INSTA_ODDS;
+        return Math.max(0.05, clearSeconds - INSTA_WORK_SECONDS) * INSTA_ODDS;
     }
 
     /** Room tiles the sim's per-tile mob count is measured against (its floors average about two and a half). */
@@ -2858,17 +2876,27 @@ final class Autopilot {
     /**
      * Skip Unnecessary Secrets (Solo): this decision's plan of which rooms' secrets to take ({@link AutopilotPlanner#workPlan}), made over every
      * room known, here and behind shut wither doors, and what the rest of the floor should hold. {@code leaveTrap}: it may leave the trap undone.
+     * {@code order}: the whole run by the plan just taken, which decides between it and the one under way ({@link WorkChoice}); null: no choice.
+     * {@code wait}: the puzzle's board he stands at, where no other set of rooms is tried; null: none. The run played on may win over both
+     * ({@link #playOn}); its steps are then in {@link #played} and the plan's rooms are its.
+     * @return the order of the plan taken, null when it was not planned out
      */
-    private static void workPlan(List<RoomStatus.Room> rooms, List<AutopilotPlanner.Candidate> cands, AutopilotScore.State s,
-                                 boolean off, boolean leaveTrap) {
+    private static AutopilotPlanner.Choice workPlan(DungeonLayout layout, List<RoomStatus.Room> rooms, List<AutopilotPlanner.Candidate> cands,
+                                                    AutopilotScore.State s, boolean off, boolean leaveTrap,
+                                                    java.util.function.Supplier<AutopilotPlanner.Choice> order, Wait wait) {
+        played = null;
+        decided = true;
         Set<String> before = skipPlan;
         String trapBefore = skipTrap;
         skipPlan = null;
         skipTrap = null;
         skipLast = null;
         AutopilotScore.setUndone(0);
+        AutopilotPlanner.WorkPlan kept = workUnderWay;
+        workUnderWay = null;
         if (off || AutopilotScore.sweeping() || s.currentTotal() < 0 || rooms.isEmpty()) {
-            return;
+            ahead = new Playout.Ahead();
+            return null;
         }
         int tiles = 0;
         int known = 0;
@@ -2902,13 +2930,41 @@ final class Autopilot {
             hidden.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, "?" + i, unseen / parts * value,
                     unseen / parts * UNSEEN_SECONDS[i % UNSEEN_SECONDS.length], false, -1));
         }
-        AutopilotPlanner.WorkPlan plan = AutopilotPlanner.workPlan(all, hidden, tourTravel(), trap -> {
-            int need = AutopilotScore.secretsFor(t, trap == null ? 0 : AutopilotScore.pointsLost(s, size.getOrDefault(trap, 1)));
-            return need >= 0 && (trap == null || leaveTrap) ? need * value : trap == null ? 40.0 : Double.NaN;
-        }, Map.copyOf(trapRoomPart), AutopilotScore.CRYPT_CAP - Math.clamp(s.crypts(), 0, AutopilotScore.CRYPT_CAP), lastHere, value);
-        skipPlan = plan.take();
-        skipTrap = plan.undone();
-        skipLast = plan.last();
+        java.util.function.Function<String, Double> need = trap -> {
+            int n = AutopilotScore.secretsFor(t, trap == null ? 0 : AutopilotScore.pointsLost(s, size.getOrDefault(trap, 1)));
+            return n >= 0 && (trap == null || leaveTrap) ? n * value : trap == null ? 40.0 : Double.NaN;
+        };
+        List<AutopilotPlanner.WorkPlan> byTrap = new ArrayList<>();
+        AutopilotPlanner.WorkPlan plan = AutopilotPlanner.workPlan(all, hidden, tourTravel(), need, Map.copyOf(trapRoomPart),
+                AutopilotScore.CRYPT_CAP - Math.clamp(s.crypts(), 0, AutopilotScore.CRYPT_CAP), lastHere, value, byTrap);
+        Map<AutopilotPlanner.WorkPlan, AutopilotPlanner.Choice> orders = new java.util.IdentityHashMap<>();
+        Playout now = order == null || heldBack != null || AutoSecretConfig.getInstance().isClearBeforeSecret() ? null
+                : playout(layout, rooms, all, hidden, need, s, wait);
+        boolean ready = now == null || ahead.ready(now, System.nanoTime() + WEIGH_NANOS, System.nanoTime() + PLAY_NANOS);
+        List<AutopilotPlanner.WorkPlan> ways = order == null || !ready ? List.of()
+                : WorkChoice.ways(plan, kept, all, leaveTrap ? trapRoomPart.keySet() : Set.of());
+        AutopilotPlanner.WorkPlan other = order == null || !ready || wait != null ? null
+                : WorkChoice.swap(plan, all, need.apply(plan.undone()), trapRoomPart.keySet(), tourTravel());
+        if (other != null) {
+            WorkChoice.add(ways, other);
+        }
+        if (order != null && ready && wait == null) {
+            byTrap.forEach(p -> WorkChoice.add(ways, p));
+        }
+        if (ways.size() > 1) {
+            plan = WorkChoice.soonest(ways, plan, way -> {
+                take(way);
+                AutopilotPlanner.Choice c = order.get();
+                orders.put(way, c);
+                return WorkChoice.end(c, plannedSecrets(s, all), need.apply(way.undone()), hidden, tourTravel(),
+                        value, trapRoomPart.keySet());
+            });
+        }
+        take(plan);
+        workUnderWay = plan;
+        if (now != null) {
+            playOn(now, ready ? orders.containsKey(plan) ? orders.get(plan) : order.get() : null, layout, rooms, cands, s, wait, ready);
+        }
         if (skipTrap != null) {
             AutopilotScore.setUndone(AutopilotScore.pointsLost(s, size.getOrDefault(skipTrap, 1)));
         }
@@ -2918,6 +2974,120 @@ final class Autopilot {
                     skipTrap == null ? "" : ", " + skipTrap + " left undone",
                     skipLast == null ? "" : ", ending in " + skipLast, plan.why(), known, rooms.size(), Math.round(unseen));
         }
+        return played != null && wait != null ? played(planned(cands), wait) : orders.get(plan);
+    }
+
+    /** A puzzle's board he waits at: its room, the seconds until each step left and the rooms the wait may go to. */
+    private record Wait(String room, double[] waits, java.util.function.Predicate<String> gap) {
+    }
+
+    /** Nanoseconds a run's first decision may spend playing the run on, and up to which it still searches the plan's own order after it. */
+    private static final long PLAY_NANOS = 4_000_000;
+    private static final long WEIGH_NANOS = 2_000_000;
+    /** The run played on between the decisions ({@link Playout}). */
+    private static Playout.Ahead ahead = new Playout.Ahead();
+    /** The steps this decision goes by when the run played on beats the plan, or null. */
+    private static List<Playout.Step> played;
+    /** A plan was made since the last {@link #playAhead}. */
+    private static boolean decided;
+
+    /** Plays the run one decision on, in a tick that decided nothing itself. */
+    static void playAhead() {
+        if (!decided) {
+            ahead.play();
+        }
+        decided = false;
+    }
+
+    /** The run from here, everything of it as it is now. */
+    private static Playout playout(DungeonLayout layout, List<RoomStatus.Room> rooms, List<AutopilotPlanner.Candidate> all,
+                                   List<AutopilotPlanner.Candidate> hidden, java.util.function.Function<String, Double> need,
+                                   AutopilotScore.State s, Wait wait) {
+        Map<String, Double> insta = credited;   // what the order under way counts on stays what it was
+        AutopilotPlanner.Shape shape = shape(layout, rooms, all, s, false, Set.of());
+        credited = insta;
+        Map<String, Double> guess = new java.util.HashMap<>();
+        for (RoomStatus.Room r : rooms) {
+            if (shape.instaSaving().containsKey(keyOf(r))) {
+                double table = com.killer560.hub.dungeon.SimHooks.isActive() ? Double.NaN
+                        : com.killer560.hub.autoclear.RoomClearTable.seconds(r.name());
+                guess.put(keyOf(r), Playout.guess(table, clearEstimate(r)));
+            }
+        }
+        Map<String, Double> needs = new java.util.HashMap<>();
+        double gives = 0;   // short of the score with every secret, the run takes all there are, as the plan does
+        for (AutopilotPlanner.Candidate c : all) {
+            gives += c.kind() != AutopilotPlanner.Kind.SECRET ? 0 : c.gain() - (c.goBack() ? 0 : trapRoomPart.getOrDefault(c.room(), 0.0));
+        }
+        gives += hidden.stream().mapToDouble(AutopilotPlanner.Candidate::gain).sum();
+        needs.put(null, Math.min(need.apply(null), gives));
+        trapRoomPart.keySet().forEach(k -> needs.put(k, need.apply(k)));
+        return new Playout(new Playout.Start(List.copyOf(all), hidden, tourTravel(), k -> needs.getOrDefault(k, Double.NaN),
+                Map.copyOf(trapRoomPart), AutopilotScore.CRYPT_CAP - Math.clamp(s.crypts(), 0, AutopilotScore.CRYPT_CAP), planValue,
+                lastHere, wait == null ? null : wait.room(), wait == null ? null : wait.waits(), shape,
+                new AutopilotPlanner.Shape(shape.neighbours(), guess, Set.of()), AutoSecretConfig.getInstance().isQuizFirst(),
+                wait == null ? k -> !AutopilotPlanner.TTT.equals(k) && !AutopilotPlanner.QUIZ.equals(k) && !"Water Board".equals(k) : wait.gap()));
+    }
+
+    /** Sets {@link #played} and the plan's rooms when the run played on ends sooner than {@code mine} (null while there is nothing to compare). */
+    private static void playOn(Playout now, AutopilotPlanner.Choice mine, DungeonLayout layout, List<RoomStatus.Room> rooms,
+                               List<AutopilotPlanner.Candidate> cands, AutopilotScore.State s, Wait wait, boolean ready) {
+        if (mine != null && wait == null) {
+            List<AutopilotPlanner.Candidate> work = withLastRoom(planned(cands));
+            mine = AutopilotPlanner.hereFirst(mine, work, hereSecrets(work, planned(laterWork), lastHere),
+                    AutopilotPlanner.endingIn(tourTravel(), skipLast), shape(layout, rooms, work, s, false, skipPlan), "");
+        }
+        List<Playout.Step> own = now.steps(mine, skipPlan);
+        List<Playout.Step> best = ahead.choose(now, own);
+        boolean mineStays = best == null || best.equals(own) || wait != null && !best.get(0).room().equals(wait.room())
+                && !wait.gap().test(best.get(0).room()) || wait == null && cryptTrips(rooms, best, cands, s);
+        LOGGER.info("[Autopilot] {}: {} | {}", mineStays ? "the plan's own order stays" : "the run played on ends sooner", best == null ? "none"
+                : String.join(" > ", best.stream().map(Playout.Step::room).toList()), !ready ? "not played to its end yet" : best == null ? ""
+                : String.format(Locale.US, "all in %.1f s, the plan's order %.1f s", now.end(best), own == null ? Double.NaN : Math.min(999, now.end(own))));
+        if (mineStays) {
+            return;
+        }
+        played = best;
+        Set<String> take = new HashSet<>(ready ? Set.of() : skipPlan);
+        for (Playout.Step k : best) {
+            if (k.kind() == AutopilotPlanner.Kind.SECRET) {
+                take.add(k.room());
+            }
+        }
+        skipPlan = take;
+        skipTrap = ready ? now.undone(best) : best.get(0).room().equals(skipTrap) ? null : skipTrap;
+        skipLast = null;
+    }
+
+    /** Auto Crypt still has trips to add to {@code steps}, which only the plan counts in. */
+    private static boolean cryptTrips(List<RoomStatus.Room> rooms, List<Playout.Step> steps, List<AutopilotPlanner.Candidate> cands,
+                                      AutopilotScore.State s) {
+        if (!AutoSecretConfig.getInstance().isAutoCrypt() || AutopilotScore.pointsShort(s) <= 0 || unreachedRooms(rooms, lastDist) != null) {
+            return false;
+        }
+        int give = Math.max(0, s.crypts());
+        for (AutopilotPlanner.Candidate k : cands) {
+            give += k.kind() == AutopilotPlanner.Kind.SECRET && steps.stream().anyMatch(z -> z.room().equals(k.room())) ? k.crypts() : 0;
+        }
+        return give < AutopilotScore.CRYPT_CAP;
+    }
+
+    /** {@link #played} as the plan of this decision; at a board ({@code wait}) without a pick when its next step comes first. */
+    private static AutopilotPlanner.Choice played(List<AutopilotPlanner.Candidate> cands, Wait wait) {
+        List<AutopilotPlanner.Candidate> tour = new ArrayList<>();
+        for (Playout.Step k : played) {
+            java.util.stream.Stream.concat(cands.stream(), laterWork.stream()).filter(z -> z.kind() == k.kind() && z.room().equals(k.room())
+                    && !tour.contains(z)).findFirst().ifPresent(tour::add);
+        }
+        boolean stay = wait != null && played.get(0).room().equals(wait.room());
+        return tour.isEmpty() && !stay ? null : new AutopilotPlanner.Choice(stay ? null : tour.get(0), "Solo: the run played on ends soonest",
+                cands, tour, played.stream().map(Playout.Step::room).toList(), 0);
+    }
+
+    private static void take(AutopilotPlanner.WorkPlan plan) {
+        skipPlan = plan.take();
+        skipTrap = plan.undone();
+        skipLast = plan.last();
     }
 
     /** {@code cands} as the plan has them: without the trap room it leaves undone, each room it takes worth all its secrets. */
