@@ -160,7 +160,7 @@ public final class BlazeSolverFeature {
 
     /** Auto Blaze, at the start of its tick: what arrived since the last one is listed now, not at this tick's end. */
     public static void scanNow(Minecraft client) {
-        if (!settled) tickInner(client);
+        if (!settled || replaced(client)) tickInner(client);
     }
 
     private static volatile boolean resetPending;
@@ -221,11 +221,21 @@ public final class BlazeSolverFeature {
         }
         boolean reset = resetPending;
         resetPending = false;
+        boolean again = replaced(client);
+        if (again) rescan(client, isLower); // before the last-kill check, which would read the old stands as dead
         checkLastKill();
         // Every tick while the room's blazes may still be coming in, so the autos wait no longer than the list needs.
         boolean idle = settled || orderedBlazes.isEmpty() && (sawList || tickCounter > LOOK_TICKS);
-        if (!reset && idle && tickCounter % 5 != 0) return;
+        if (again || !reset && idle && tickCounter % 5 != 0) return;
         rescan(client, isLower);
+    }
+
+    /** A listed stand was sent again under its id (Hypixel does, after a teleport): read now, not at the next idle scan. */
+    private static boolean replaced(Minecraft client) {
+        for (Entity e : orderedBlazes) {
+            if (e.isRemoved() && client.level != null && client.level.getEntity(e.getId()) != null) return true;
+        }
+        return false;
     }
 
     /** Every blaze of a settled list is dead or its list emptied: the room is cleared; fires the Puzzle HUD once per room. */

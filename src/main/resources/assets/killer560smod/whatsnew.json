@@ -81,7 +81,9 @@
      "Dungeon sim: a floor whose Tic Tac Toe board lost its buttons while being built now puts them back, so the puzzle can be played",
      "Auto puzzles open their reward chest again while you left click in the air.",
      "Dungeon sim: walking into a key room and warping at once no longer loses its key",
-     "With a shader pack on, boxes, ESP, waypoints and route lines draw again. Beside a mod that lets you join other Minecraft versions, the server list no longer crashes the game, and remembered chunks are no longer see-through beside a common performance mod. Party data also reads a bat kill from a mod that counts bats."
+     "With a shader pack on, boxes, ESP, waypoints and route lines draw again. Beside a mod that lets you join other Minecraft versions, the server list no longer crashes the game, and remembered chunks are no longer see-through beside a common performance mod. Party data also reads a bat kill from a mod that counts bats.",
+     "Auto Blaze takes its first shot sooner when the server sends the room's name tags twice on entry",
+     "Auto Routes waits for a thrown pearl through server lag instead of walking back to throw again"
     ]
    }
   ]

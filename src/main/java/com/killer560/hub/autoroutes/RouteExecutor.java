@@ -879,7 +879,11 @@ public final class RouteExecutor {
      */
     public static boolean awaitingWalk() {
         return running && step == null && chainRefire.isEmpty() && route != null && route.path().isEmpty() && plannedNext != null
-                && !plannedInPlace && execTicks >= pearlUntil && !TrapRun.active() && walkHoldYaw == null && walkAlignNode == null;
+                && !plannedInPlace && pearlFlown() && !TrapRun.active() && walkHoldYaw == null && walkAlignNode == null;
+    }
+
+    private static boolean pearlFlown() {
+        return pearlUntil == 0 || execTicks >= pearlUntil + com.killer560.hub.util.ServerLag.ticksSince(pearlLag);
     }
 
     /**
@@ -929,6 +933,8 @@ public final class RouteExecutor {
 
     /** Route tick until which a pearl the route threw counts as in flight; its teleport (any position packet) ends it. */
     private static long pearlUntil;
+    /** ServerLag reading at the throw: a server that stands still has not flown the pearl yet. */
+    private static long pearlLag;
     /** The longest a thrown pearl is waited on for its teleport before the route counts as idle again. */
     private static final int PEARL_FLIGHT_MAX = 100;
     /** The pearl node the route last threw, until a node off its tile fires; and how often this run went back to one. */
@@ -6407,6 +6413,7 @@ public final class RouteExecutor {
                 // the right item in hand, is the confirmation; the interact delay follows.
                 if (node.item != null && node.item.toUpperCase(Locale.ROOT).contains("PEARL")) {
                     pearlUntil = execTicks + PEARL_FLIGHT_MAX;
+                    pearlLag = com.killer560.hub.util.ServerLag.mark();
                     pearlThrown = node;
                 }
                 finishAction();
