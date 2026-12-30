@@ -1044,7 +1044,7 @@ final class Autopilot {
     /** The tab's crypt count when the CRYPT trip under way began. */
     private static int cryptsAtBegin;
     /** Seconds one tomb takes in its room, travel excluded: the warp beside it, the Superboom's answer, the kill. */
-    static final double CRYPT_SECONDS = 3.0;
+    static final double CRYPT_SECONDS = 0.9;
 
     /**
      * Auto Crypt's candidates: one CRYPT per room it can reach in which {@link AutoCrypt} knows a standing crypt, worth a
