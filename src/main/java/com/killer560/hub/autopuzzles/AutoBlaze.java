@@ -426,7 +426,7 @@ final class AutoBlaze {
         if (higher && player.getY() <= 75 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
             if (reposition) {
                 engageCamera(player);
-                if (!planMove(client, player, planStep(client, player, blazes, cr, higher), blazes, cr)) {
+                if (!planMove(client, player, blazes, cr, higher)) {
                     cyclePosition(client, player, blazes, cr, higher, true);
                 }
             } else {
@@ -488,7 +488,7 @@ final class AutoBlaze {
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
         // A blaze already shot at once is left to the usual flow.
         if (cfg.isEtherwarpReposition() && shotsHere == 0
-                && planMove(client, player, planStep(client, player, blazes, cr, higher), blazes, cr)) {
+                && planMove(client, player, blazes, cr, higher)) {
             return;
         }
         float[] hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, true);
@@ -657,14 +657,23 @@ final class AutoBlaze {
         }
     }
 
-    /** The plan's spot to warp to for {@code left}, null to play on as usual. */
-    private static BlockPos planStep(Minecraft client, LocalPlayer player, List<Entity> left, int[] cr, boolean higher) {
-        return !BlazeSolverFeature.isListSettled() ? null : BlazePlan.next(client, player, left, cr, higher,
-                AutoPuzzleUtil.hasTerminator(player), com.killer560.hub.util.ActionGate.currentTick() - lastShotTick);
-    }
-
-    /** Starts the plan's warp. @return false when it is no move, or the warp would not start. */
-    private static boolean planMove(Minecraft client, LocalPlayer player, BlockPos to, List<Entity> left, int[] cr) {
+    /** Starts the plan's next move for {@code left}. @return false when there is none, or its warp would not start. */
+    private static boolean planMove(Minecraft client, LocalPlayer player, List<Entity> left, int[] cr, boolean higher) {
+        Entity first = left.get(0);
+        if (!BlazeSolverFeature.isListSettled() || walkTries > 0 && walkFor == first) {
+            return false; // after a walk the shot is judged from where it ended
+        }
+        boolean terminator = AutoPuzzleUtil.hasTerminator(player);
+        if (planTo != null && AutoPuzzleUtil.at(player, planTo)) {
+            // The plan's spot with its line blocked: a short step that clears it costs less than another warp.
+            List<BlazeHitbox> boxes = hitboxes(left, first);
+            if (canHit(client, player, player.getEyePosition(), boxes, terminator, false) == null
+                    && walkToShot(client, player, left, boxes, terminator)) {
+                return true;
+            }
+        }
+        BlockPos to = BlazePlan.next(client, player, left, cr, higher, terminator,
+                com.killer560.hub.util.ActionGate.currentTick() - lastShotTick);
         if (to == null) {
             return false;
         }
@@ -1129,7 +1138,7 @@ final class AutoBlaze {
             movedAhead = true; // the target is not listed any more: the usual flow decides
             return;
         }
-        if (planMove(client, player, planStep(client, player, rest, cr, higher), rest, cr)) {
+        if (planMove(client, player, rest, cr, higher)) {
             return;
         }
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);

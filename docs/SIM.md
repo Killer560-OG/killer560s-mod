@@ -27,6 +27,7 @@ Sim lessons that sit with a feature rather than the sim are in [LESSONS-AUTOCLEA
 
 ## Rules for the whole package
 
+- The sim takes a Wither Impact only from 2 server ticks after the last accepted one (alpha 12-29: 16 of 16 refused at 1, 51 of 51 taken from 2; a refused one costs nothing). Refused here: no blast, sound, line or shield. The dash still goes: every alpha refusal was cast straight down, so whether Hypixel moves you is unmeasured (it did send no "blocks in the way" line).
 - A new sim command or feature adds its line to the guide `/help` opens (`roomsim/SimHelp.pages()`, simhelp-1117): a `Line.cmd` row on the Commands page with every name the command answers to, or a `Line.text` on the page it belongs to. Testkit 1117-sim-help compares the live command dispatcher with the guide and fails on a sim command with no row, so a command added without its line breaks the gate.
 - The dungeon sim (`roomsim/`) is the ONE place this mod writes positions, and that is correct there: the
   no-direct-movement rule exists because Hypixel reconstructs your movement and lags you back, and in the sim the

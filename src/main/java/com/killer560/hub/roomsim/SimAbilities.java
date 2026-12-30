@@ -500,14 +500,32 @@ public final class SimAbilities {
     private static boolean witherImpact(ServerPlayer sp) {
         // The blast goes off whether or not the dash moved him (a Hyperion used straight down implodes where he stands,
         // as Kill Mimic relies on), and in the boss fight it never teleports. A dash that goes nowhere says so.
+        boolean accepted = takeImpact(sp);
         if (!com.killer560.hub.bosssim.BossFight.running() && (refuseWitherDashes > 0 && refuseWitherDashes-- > 0
-                || !dash(sp, WITHER_IMPACT_RANGE))) {
+                || !dash(sp, WITHER_IMPACT_RANGE)) && accepted) {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
+        }
+        // A refused cast has no line, blast, sound or shield. Whether Hypixel still dashes is unmeasured, so it does here.
+        if (!accepted) {
+            com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] Wither Impact refused: 1 server tick after an accepted one");
+            return true;
         }
         witherBlast(sp);
         // Wither Shield's healing (on Hypixel half the shield turns into health when it ends): a tenth of max health at once
         // here, so a Hide When Low wait heals in the sim as Wither Impacts heal him there (ac-hide-low-1129).
         sp.heal(sp.getMaxHealth() * 0.1f);
+        return true;
+    }
+
+    /** Hypixel refuses a Wither Impact 1 server tick after an accepted one (alpha, 16 of 16) and takes one from 2 up. */
+    private static final int IMPACT_GAP_TICKS = 2;
+    private static final java.util.Map<java.util.UUID, Integer> impactTick = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean takeImpact(ServerPlayer sp) {
+        int now = sp.level().getServer().getTickCount();
+        Integer last = impactTick.get(sp.getUUID());
+        if (last != null && now >= last && now - last < IMPACT_GAP_TICKS) return false;   // now < last: a new server
+        impactTick.put(sp.getUUID(), now);
         return true;
     }
 
@@ -697,6 +715,7 @@ public final class SimAbilities {
         insertionTicks = 0;
         storedClicks.clear();
         heardLook.clear();
+        impactTick.clear();
         SimLaunchItems.reset();
         SimLeap.reset();
         SimTeammates.reset();
