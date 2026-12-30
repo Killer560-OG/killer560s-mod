@@ -215,7 +215,7 @@ public final class RoomDatabase {
         if (entries == null || Arrays.stream(entries).noneMatch(r -> r != null && r.name != null && r.cores != null)) {
             throw new IOException("a room list without rooms");
         }
-        return Arrays.stream(entries).filter(Objects::nonNull).toArray(RoomEntry[]::new);
+        return Arrays.stream(entries).filter(Objects::nonNull).peek(BatSpots::fix).toArray(RoomEntry[]::new);
     }
 
     /** Room core hash: {@code hash = hash*31 + tokenHash} over y=140..12, matching the database's own hashes. */
