@@ -109,6 +109,8 @@ final class Autopilot {
     /** The action under way: what it was, when it began, its estimate. */
     private static AutopilotPlanner.Candidate current;
     private static double currentTravel;
+    /** The closing visit for the prince's tomb or a crypt: a CLEAR by name only, priced at a flat guess, so it teaches no clear time. */
+    private static AutopilotPlanner.Candidate lastStep;
     private static long currentStartMs;
 
     private static String hudAction = "-";
@@ -870,6 +872,7 @@ final class Autopilot {
             AutoClearFeature.princeNow(last.name());
             AutopilotPlanner.Candidate pc = new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(last), 1.0,
                     30, false, -1);
+            lastStep = pc;
             return begin(layout, head, new AutopilotPlanner.Choice(pc, "the last step: the prince's tomb or a crypt in "
                     + last.name(), List.of(pc)), rooms);
         }
@@ -1840,7 +1843,7 @@ final class Autopilot {
         }
         actionsDone++;
         // An insta clear's time says nothing about killing the room (instapick-1202: it had taught Wizard's clear 0.1 of its cost).
-        boolean flippedAlone = current.kind() == AutopilotPlanner.Kind.CLEAR
+        boolean flippedAlone = current == lastStep || current.kind() == AutopilotPlanner.Kind.CLEAR
                 && com.killer560.hub.autoclear.RoomClock.endedWithoutKill(current.room());
         if (current.kind() == AutopilotPlanner.Kind.CLEAR) {
             if (!flippedAlone) {

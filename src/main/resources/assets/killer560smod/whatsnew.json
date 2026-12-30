@@ -31,7 +31,8 @@
      "Dungeon map: a puzzle room turns green as soon as its puzzle is done and its secret is taken (Tic Tac Toe, Three Weirdos and Quiz included)",
      "The estimated time to full clear on the status HUD now comes from how long whole clears really take, learns from your own runs and no longer leaps at a decision",
      "Auto Clear and the map's warps: a plain teleport under leaves and an etherwarp onto a fence or wall now end where the mod expects, so no warp goes wrong after them",
-     "Auto Routes: when a moving wall is in the way of a saved path warp, it now goes round it if that is quicker than waiting for the wall. Legit mode still waits."
+     "Auto Routes: when a moving wall is in the way of a saved path warp, it now goes round it if that is quicker than waiting for the wall. Legit mode still waits.",
+     "Dungeons Autopilot no longer learns a far too short clear time for a room from its last visit for the Prince or a crypt"
     ]
    }
   ]
