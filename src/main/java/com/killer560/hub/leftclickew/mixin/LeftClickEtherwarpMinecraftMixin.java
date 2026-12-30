@@ -67,7 +67,8 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
             ci.cancel();
             return;
         }
-        com.killer560.hub.util.BeforeMove.holdHisUse((Minecraft) (Object) this); // his block click rides this tick's move packet
+        // His block click rides this tick's move packet, or waits for it to have gone.
+        if (com.killer560.hub.util.BeforeMove.holdHisUse((Minecraft) (Object) this)) ci.cancel();
     }
 
     @Inject(method = "startUseItem", at = @At("RETURN"))

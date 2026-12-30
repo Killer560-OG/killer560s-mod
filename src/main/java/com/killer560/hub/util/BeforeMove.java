@@ -106,18 +106,53 @@ public final class BeforeMove {
      * HEAD of the player's own right click on a block: a hop turns the body for its use and gives it back the next tick,
      * so the look the server last heard is the hop's; if the movement packet carrying the click's look is read over
      * GrimAC's 15 ms lend later, RotationPlace judges the click by the hop's look. Written without a flush, the click
-     * leaves in one write with the movement packet behind it. Nothing is delayed, queued or dropped; cheat builds only.
+     * leaves in one write with the movement packet behind it. Cheat builds only.
+     * <p>
+     * True: the click waits one tick instead (the caller cancels it). One write is still two reads to a stalled server,
+     * so while the look a warp turned him to misses his block, only the look goes this tick.
      */
-    public static void holdHisUse(Minecraft mc) {
+    public static boolean holdHisUse(Minecraft mc) {
         var p = mc.player;
         boolean held = holdFlush;
         HandDigAim.beforeUse(mc); // his camera is held off the body: the body onto his block first
         hisUseHeld = !held && holdFlush;
-        if (!BuildVariant.CHEAT_FEATURES_ENABLED || p == null || holdFlush || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult h)
-                || h.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || RightClick.heard(p, p.getYRot(), p.getXRot())) return;
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED || p == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult h)
+                || h.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return false;
+        if (warpLookMisses(mc, p, h) && ActionGate.waitHisUse(mc)) {
+            releaseHisUse();
+            useWaits++;
+            ModLog.get("killer560smod-turnfirst").info("[HandDigAim] his right click on {} waits a tick: the server still has a turned look",
+                    h.getBlockPos().toShortString());
+            return true;
+        }
+        if (holdFlush || RightClick.heard(p, p.getYRot(), p.getXRot())) return false;
         hisUseHeld = true;
         holdUntilMove(true);
+        return false;
     }
+
+    /**
+     * A feature turned him lately, the look the server last heard misses the block he clicks (GrimAC RotationPlace) and
+     * the one this tick's movement packet carries strikes it. Not Left Click Etherwarp's own use, whose sneak is this tick's.
+     */
+    private static boolean warpLookMisses(Minecraft mc, net.minecraft.client.player.LocalPlayer p, net.minecraft.world.phys.BlockHitResult h) {
+        float[] heard = RightClick.heardLook();
+        if (heard == null || !ViewFreeze.heldLately() || h == HandDigAim.bodyPick || com.killer560.hub.compat.McCompat.screen(mc) != null
+                || mc.gameMode == null || mc.gameMode.isDestroying() || ownUse) return false;
+        var feet = RightClick.heardFeet(p);
+        return !DigAim.strikes(feet, p.getEyeHeight(), heard[0], heard[1], h.getBlockPos())
+                && DigAim.strikes(feet, p.getEyeHeight(), p.getYRot(), p.getXRot(), h.getBlockPos());
+    }
+
+    private static boolean ownUse;
+
+    /** A feature's own right click is going through vanilla's {@code startUseItem} (Left Click Etherwarp): it never waits. */
+    public static void ownUse(boolean on) { ownUse = on; }
+
+    private static int useWaits;
+
+    /** His right clicks moved a tick for their look (only goes up) - read by the testkit. */
+    public static int useWaits() { return useWaits; }
 
     /** RETURN of his right click: the click's packets are written; this tick's movement packet flushes them. */
     public static void releaseHisUse() {

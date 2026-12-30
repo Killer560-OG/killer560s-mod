@@ -194,8 +194,10 @@ public final class LeftClickEtherwarp {
                 ItemIdentity.skyblockId(player.getMainHandItem())));
         com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(com.killer560.hub.zpew.ZpewSource.LEFT_CLICK);
         try {
+            com.killer560.hub.util.BeforeMove.ownUse(true);
             ((LeftClickUseInvoker) mc).killer560smod$startUseItem();
         } finally {
+            com.killer560.hub.util.BeforeMove.ownUse(false);
             com.killer560.hub.zpew.ZeroPingEtherwarp.done(zpew);
         }
     }

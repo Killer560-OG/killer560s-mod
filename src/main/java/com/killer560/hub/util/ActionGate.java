@@ -499,6 +499,22 @@ public final class ActionGate {
         }
     }
 
+    /** The tick {@link #waitHisUse} last moved his click off, and whether that click is still to be queued again. */
+    private static long waitedUseTick = -2L;
+    private static boolean useWaiting;
+
+    /**
+     * His right click, already taken off the queue at the head of {@code startUseItem}, goes next tick instead. False
+     * when the last tick's already did: it never waits twice.
+     */
+    static boolean waitHisUse(Minecraft client) {
+        if (tick - waitedUseTick <= 1) return false;
+        heldUse += 1 + setClicks(client.options.keyUse, 0);
+        waitedUseTick = heldUseTick = tick;
+        useWaiting = true;
+        return true;
+    }
+
     /** His own use must not go now ({@code LeftClickEtherwarpMinecraftMixin}). */
     public static boolean holdsHisUse() { return heldUseTick == tick; }
 
@@ -633,6 +649,11 @@ public final class ActionGate {
         if (heldAttack > 0) {
             setClicks(client.options.keyAttack, setClicks(client.options.keyAttack, 0) + heldAttack);
             heldAttack = 0;
+        }
+        if (useWaiting) {
+            // His attack pressed since goes after that right click, as he pressed them (a dig first would eat it).
+            useWaiting = false;
+            heldAttack = setClicks(client.options.keyAttack, 0);
         }
         System.arraycopy(WANTED_THIS_TICK, 0, WANTED_LAST_TICK, 0, COUNT);
         Arrays.fill(WANTED_THIS_TICK, false);

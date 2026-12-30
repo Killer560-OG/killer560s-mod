@@ -45,7 +45,8 @@
      "Dungeon Autopilot: the warp on through an opened wither door now goes in the first tick the door is open, one tick sooner.",
      "Map clicks: a trip no longer takes one warp more than needed on the rare floor where a shorter route was missed",
      "Dungeon Autopilot weighs whole plans on every map, the old way of deciding played to its end among them, and takes the quickest: insta clears, the trap room, the room you stand in and the last Quiz answer are all timed to 300 (1.6 to 2.2 s faster on average over 101 recorded floors in the planning model, and slower on none of them there). Dungeon Autopilot no longer comes straight back for the Quiz's last answer: it keeps clearing and gives it when the route passes by (about 0.3 s faster to 300 on average, up to about 2.7 s on some floors).",
-     "Auto Routes: after a node that waits on an item secret, the next warp goes right behind the pickup, about half a second a clear faster"
+     "Auto Routes: after a node that waits on an item secret, the next warp goes right behind the pickup, about half a second a clear faster",
+     "Your right click on a door or block just after an automatic warp now waits one tick while the server still has the warp's look, so it no longer draws an anticheat flag under server lag"
     ]
    }
   ]

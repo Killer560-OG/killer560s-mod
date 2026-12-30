@@ -81,6 +81,9 @@ public final class ViewFreeze {
         heldUntil = 0L;
     }
 
+    /** A feature held the camera (turned the body) this client tick or the one before. */
+    static boolean heldLately() { return ActionGate.currentTick() - heldTick <= 1; }
+
     /** The number of {@link #hold} calls so far (TurnFirst never takes away a hold somebody else renewed). */
     public static long holdCount() { return holds; }
 
