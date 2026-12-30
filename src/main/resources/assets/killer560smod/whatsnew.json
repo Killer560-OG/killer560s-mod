@@ -90,7 +90,8 @@
      "Secret Aura turns to a chest or lever while its click delay still runs, so each click goes a tick sooner",
      "Auto Clear no longer gives up a whole room when the Prince's tomb in it cannot be reached by warping: the tomb is left and the room goes on.",
      "Auto Routes: when a bat node gives up on its bat, the secret wait on the same tile no longer stalls on it",
-     "Auto Clear no longer stands waiting for the map when a mob loads in just after the room's last kill: it goes back for it at once"
+     "Auto Clear no longer stands waiting for the map when a mob loads in just after the room's last kill: it goes back for it at once",
+     "Auto Routes: an Etherwarp stacked behind a Boom or Breaker node starts sneaking while that node still waits, so it warps one to two ticks sooner"
     ]
    }
   ]

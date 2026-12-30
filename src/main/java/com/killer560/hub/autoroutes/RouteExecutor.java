@@ -7626,6 +7626,7 @@ public final class RouteExecutor {
             logActed(node, "");
             step = Step.CONFIRM;
             stepTicks = 0;
+            sneakAheadOfStackedWarp(player, List.of(boomTarget));
             runFromBoom(node, legit);
             return;
         }
@@ -8171,6 +8172,9 @@ public final class RouteExecutor {
             }
             step = Step.CONFIRM;
             stepTicks = 0;
+            if (breakerQueue.isEmpty() && breakerObsidian.isEmpty()) {
+                sneakAheadOfStackedWarp(player, breakerSent);
+            }
             return;
         }
         if (step == Step.CONFIRM) {
@@ -8289,6 +8293,26 @@ public final class RouteExecutor {
                 }
             }
         }
+    }
+
+    /**
+     * The node's clicks are out and it only waits: a warp stacked behind it gets its sneak now, so the server has it when
+     * the warp fires. Only while every clicked block is in reach crouched too, so a click sent again still reaches.
+     */
+    private static void sneakAheadOfStackedWarp(LocalPlayer player, java.util.Collection<BlockPos> clicked) {
+        RouteNode next = stackQueue.peek();
+        if (next == null || !warpsFirst(next) || next.type == RouteNode.Type.PATH && inTrapRoom() || unsneakAt == execTicks) {
+            return;
+        }
+        Vec3 eye = player.position().add(0.0, TeleportUtils.eyeHeight(true), 0.0);
+        for (BlockPos pos : clicked) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos) > BREAKER_RANGE_SQ) {
+                return;
+            }
+        }
+        forceSneak = true;
+        unsneakAt = -1;
+        wantSneak = true;
     }
 
     /** {@link #execTicks} of the last server-confirmed landing and of the boom node's last send; the boom node has sent
@@ -8883,6 +8907,9 @@ public final class RouteExecutor {
         }
         step = Step.CONFIRM;
         stepTicks = 0;
+        if (breakerQueue.isEmpty() && breakerObsidian.isEmpty()) {
+            sneakAheadOfStackedWarp(player, breakerSent);
+        }
     }
 
     /** The body turned to the look that strikes the most of {@code blocks} from where this tick's movement packet puts him
