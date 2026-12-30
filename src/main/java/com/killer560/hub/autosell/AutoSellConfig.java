@@ -116,11 +116,19 @@ public final class AutoSellConfig {
             try {
                 String s = el.getAsString();
                 if (s != null && !s.isBlank()) {
-                    into.add(s.trim().toUpperCase(Locale.ROOT));
+                    into.add(entry(s));
                 }
             } catch (Exception ignored) {
             }
         }
+    }
+
+    /** The Trades menu puts the stack count on rune and potion names; no Hypixel id has either shape. */
+    private static final Pattern COUNT_TAIL = Pattern.compile("(?<=POTION|RUNE_[IVX]{1,4})_X[0-9]+$");
+
+    /** An identity as the lists hold it: ZAP_RUNE_I_X1 is ZAP_RUNE_I. */
+    static String entry(String identity) {
+        return COUNT_TAIL.matcher(identity.trim().toUpperCase(Locale.ROOT)).replaceFirst("");
     }
 
     public void save() {
@@ -345,19 +353,19 @@ public final class AutoSellConfig {
     }
 
     public boolean addSellIdentity(String identity) {
-        return bump(identity != null && !identity.isBlank() && sellIdentities.add(identity.trim().toUpperCase(Locale.ROOT)));
+        return bump(identity != null && !identity.isBlank() && sellIdentities.add(entry(identity)));
     }
 
     public boolean removeSellIdentity(String identity) {
-        return bump(identity != null && sellIdentities.remove(identity.trim().toUpperCase(Locale.ROOT)));
+        return bump(identity != null && sellIdentities.remove(entry(identity)));
     }
 
     public boolean addNeverSellIdentity(String identity) {
-        return bump(identity != null && !identity.isBlank() && neverSellIdentities.add(identity.trim().toUpperCase(Locale.ROOT)));
+        return bump(identity != null && !identity.isBlank() && neverSellIdentities.add(entry(identity)));
     }
 
     public boolean removeNeverSellIdentity(String identity) {
-        return bump(identity != null && neverSellIdentities.remove(identity.trim().toUpperCase(Locale.ROOT)));
+        return bump(identity != null && neverSellIdentities.remove(entry(identity)));
     }
 
     private boolean bump(boolean changed) {

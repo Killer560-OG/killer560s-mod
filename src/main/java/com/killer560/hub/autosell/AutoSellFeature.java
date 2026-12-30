@@ -458,16 +458,15 @@ public final class AutoSellFeature {
     private static final Pattern BAZAAR_FLOW = Pattern.compile(
             "(?i)^bazaar|➜|^at what price|^confirm (sell|buy)|^how (many|much)|bazaar orders|^order options|^(sell|buy) (instantly|offer|order)");
 
-    private static final Pattern POTION_COUNT_TAIL = Pattern.compile("(?<=POTION)_X[0-9]+$");
-
     /** The identity Auto Sell keys an item on: {@link ItemIdentity#of}, except that a potion (every Hypixel potion shares
      *  the id POTION) goes by its name - "Healing VIII Splash Potion" is HEALING_VIII_SPLASH_POTION - so a default for
      *  the dungeon healing potion never sells every other potion too. */
 
     public static String identityOf(ItemStack stack) {
-        String id = ItemIdentity.of(stack);
+        String own = ItemIdentity.skyblockId(stack);
+        String id = own == null || own.isBlank() ? named(stack) : ItemIdentity.of(stack);
         if ("POTION".equals(id) || "SPLASH_POTION".equals(id)) {
-            String named = ItemIdentity.fromName(stack.getHoverName().getString());
+            String named = named(stack);
             id = named == null ? id : named;
         }
         if (com.killer560.hub.util.LegacyTrade.is(stack)) {
@@ -475,7 +474,7 @@ public final class AutoSellFeature {
         }
         if ("RUNE".equals(id) || "UNIQUE_RUNE".equals(id)) {
             // Every rune is RUNE: go by its name ("◆ Blood Rune I" is BLOOD_RUNE_I), so a listed junk rune never sells a rare one.
-            String named = ItemIdentity.fromName(stack.getHoverName().getString().replace("◆", ""));
+            String named = named(stack);
             return named == null ? id : named;
         }
         if ("ENCHANTED_BOOK".equals(id) || "NEW_YEAR_CAKE".equals(id)) {
@@ -492,8 +491,19 @@ public final class AutoSellFeature {
             id = type == null || tier == null ? "PET_UNKNOWN"
                     : "PET_" + type.getAsString().toUpperCase(java.util.Locale.ROOT) + "_" + tier.getAsString().toUpperCase(java.util.Locale.ROOT);
         }
-        // Hypixel's potion ids and names can carry a count tail ("HEALING_VIII_SPLASH_POTION_X1"): the list holds the bare name.
-        return id == null ? null : POTION_COUNT_TAIL.matcher(id).replaceFirst("");
+        return id == null ? null : AutoSellConfig.entry(id);
+    }
+
+    /** An NPC menu writes the stack count after the name ("Zap Rune I x1"), which is no part of which item it is. */
+    private static final Pattern NAME_COUNT = Pattern.compile("\\s+x[0-9][0-9,]*\\s*$");
+
+    /** The identity an item's name gives, or null for an empty stack. */
+    private static String named(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return null;
+        }
+        String name = stack.getHoverName().getString().replaceAll("§.", "").replace("◆", "");
+        return ItemIdentity.fromName(NAME_COUNT.matcher(name).replaceFirst(""));
     }
 
     /** An identity as the lists show it: ENCHANTMENT_ULTIMATE_WISE_5 reads "Ultimate Wise 5", anything else as it is. */

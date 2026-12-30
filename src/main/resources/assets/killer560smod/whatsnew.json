@@ -9,7 +9,8 @@
     "items": [
      "A left click in the air no longer sends the Hyperion warp of Auto Clear or an Auto Routes crypt node forward instead of down.",
      "Auto Trap: the first trap room of a session now takes its built-in walk from the first step",
-     "Secret Waypoints show secret bats where Hypixel really spawns them (29 spots corrected, up to nearly 7 blocks off), and missed secrets, route coverage and the Dungeon Sim use the same spots"
+     "Secret Waypoints show secret bats where Hypixel really spawns them (29 spots corrected, up to nearly 7 blocks off), and missed secrets, route coverage and the Dungeon Sim use the same spots",
+     "Auto Sell and Quick Drop now know a rune when the Trades menu writes the stack count after its name, so listing a rune once sells it at any count."
     ]
    }
   ]
