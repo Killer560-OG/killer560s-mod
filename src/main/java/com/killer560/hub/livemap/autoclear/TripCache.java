@@ -91,13 +91,14 @@ public final class TripCache {
         final double[] corridor;
         final boolean onFull;
         final boolean onGoal;
+        final int fullKnown;
         final long epoch;
         final long madeMs;
         final int phase;
         final double range;
 
         Entry(Vec3 from, Goal goal, List<EtherwarpPathfinder.Node> path, BlockPos lastLanding, double[] corridor,
-              boolean onFull, boolean onGoal, long epoch, int phase, double range) {
+              boolean onFull, boolean onGoal, int fullKnown, long epoch, int phase, double range) {
             this.from = from;
             this.goal = goal;
             this.path = path;
@@ -105,6 +106,7 @@ public final class TripCache {
             this.corridor = corridor;
             this.onFull = onFull;
             this.onGoal = onGoal;
+            this.fullKnown = fullKnown;
             this.epoch = epoch;
             this.madeMs = System.currentTimeMillis();
             this.phase = phase;
@@ -144,16 +146,22 @@ public final class TripCache {
             return corridor.clone();
         }
 
-        /** Planned before the latest block change, or on the quick graph while the full one is warm now. */
+        /** Planned before the latest block change, or {@link #outgrown}. */
         public boolean stale() {
             return epoch < TripCache.epoch.get() || outgrown();
         }
 
-        /** Planned on the quick graph, and the full floor graph is warm now. Never flown: it is planned again first (the full graph's search is a few ms). */
+        /**
+         * Planned without the warm full floor graph, and a press now plans on more: it is warm, or has {@link #GROWN} times
+         * the landings it had then (a press looks at it while it re-warms too). Never flown unasked: planned again first.
+         */
         public boolean outgrown() {
-            return !onFull && EtherwarpPathfinder.fullWarm();
+            return !onFull && (EtherwarpPathfinder.fullWarm() || EtherwarpPathfinder.fullKnown() > GROWN * fullKnown);
         }
     }
+
+    /** Growth of the full graph that is worth planning a trip again for. */
+    private static final double GROWN = 1.1;
 
     /** goal key -> from key -> trip. Written by the planner thread, read by the client thread. */
     private static final ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>> TRIPS = new ConcurrentHashMap<>();
@@ -457,7 +465,7 @@ public final class TripCache {
         k = k * 31 + epoch.get();
         k = k * 31 + removals.get();
         k = k * 31 + generation;
-        k = k * 31 + (EtherwarpPathfinder.fullWarm() ? 1 : 0);
+        k = k * 31 + (EtherwarpPathfinder.fullWarm() ? -1 : EtherwarpPathfinder.fullKnown() >> 9);
         return k;
     }
 
@@ -853,14 +861,18 @@ public final class TripCache {
         wantsVersion++;
     }
 
-    /** OUTGROWN: {@link Entry#outgrown} - planned again first, without waiting for block changes to go quiet. */
-    private enum Need { NONE, MISSING, OUTGROWN, STALE }
+    /** GROWN, after everything missing, and OUTGROWN: {@link Entry#outgrown} - planned again first, without waiting for block changes to go quiet. */
+    private enum Need { NONE, MISSING, OUTGROWN, GROWN, STALE }
 
     private static Need needs(Want w) {
         Map<String, Entry> byFrom = TRIPS.get(w.goalKey());
         Entry e = byFrom == null ? null : byFrom.get(w.fromKey());
         if (e != null && e.from.distanceToSqr(w.from()) < 0.09) {
             if (e.outgrown()) {
+                if (!EtherwarpPathfinder.fullWarm()) {
+                    // Still growing: only the trips from where he stands keep up with it, the rest wait until it is warm.
+                    return w.phase() == 1 ? Need.GROWN : Need.NONE;
+                }
                 // The full graph found nothing for it at this epoch: not planned again until something changes.
                 Long failedAt = FAILED.get(w.key());
                 return failedAt != null && failedAt == epoch.get() ? Need.NONE : Need.OUTGROWN;
@@ -882,6 +894,7 @@ public final class TripCache {
         }
         List<Want> missing = new ArrayList<>();
         List<Want> stale = new ArrayList<>();
+        List<Want> grown = new ArrayList<>();
         boolean quiet = System.currentTimeMillis() - lastChangeMs >= CHANGE_QUIET_MS;
         List<Want> list = wants;
         int first = -1;
@@ -899,12 +912,16 @@ public final class TripCache {
                 if (missing.size() >= BATCH) {
                     break;
                 }
+            } else if (need == Need.GROWN) {
+                if (grown.size() < BATCH) {
+                    grown.add(w);
+                }
             } else if (quiet && stale.size() < BATCH) {
                 stale.add(w);
             }
         }
         cursor = first < 0 ? list.size() : first;
-        return !missing.isEmpty() ? missing : stale;
+        return !missing.isEmpty() ? missing : !grown.isEmpty() ? grown : stale;
     }
 
     private static long scanKey = Long.MIN_VALUE;
@@ -1047,7 +1064,7 @@ public final class TripCache {
         if (last == null) {
             return;
         }
-        Entry e = new Entry(w.from(), w.goal(), path, last, corridor, plan.onFull(), plan.onGoal(), atEpoch, w.phase(),
+        Entry e = new Entry(w.from(), w.goal(), path, last, corridor, plan.onFull(), plan.onGoal(), plan.fullKnown(), atEpoch, w.phase(),
                 range);
         ConcurrentHashMap<String, Entry> byFrom = TRIPS.computeIfAbsent(w.goal().key(), k -> new ConcurrentHashMap<>());
         if (byFrom.put(w.fromKey(), e) == null) {

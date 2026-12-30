@@ -17,7 +17,8 @@
      "Leaving the top of Supertall is faster: the map takes a known way to each door at once, digging two blocks out with the Dungeon Breaker when you carry one",
      "Auto Routes: when a crypt's mob comes out too far away for the Hyperion, the crypt node now casts onto it, or goes on at once if the next node needs its spot, instead of standing there for the whole attack time",
      "Auto Clear and the Dungeon Sim now work out where a Hyperion teleport lands the way Hypixel does: right to the block in 99 of 100 ordinary casts, before in about half",
-     "Dungeons Autopilot: while Water Board waits for its next lever, the rooms next door are cleared, one after another as long as there is time to be back before the lever is due"
+     "Dungeons Autopilot: while Water Board waits for its next lever, the rooms next door are cleared, one after another as long as there is time to be back before the lever is due",
+     "Interactive Map and Auto Clear: trips worked out ahead early in a floor are no longer longer than a fresh plan"
     ]
    }
   ]

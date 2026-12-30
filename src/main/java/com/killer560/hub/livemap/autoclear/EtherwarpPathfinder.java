@@ -38,8 +38,8 @@ public final class EtherwarpPathfinder {
     }
 
     /** What {@link #planForCache} found: the hops, whether the full floor graph planned them (not the quick one), and
-     *  whether the last hop lands ON {@code to} (a block goal; a tile goal: in the tile). */
-    public record CachePlan(List<Node> path, boolean onFull, boolean onGoal, BlockPos lastLanding) {
+     *  whether the last hop lands ON {@code to} (a block goal; a tile goal: in the tile), and {@link #fullKnown} then. */
+    public record CachePlan(List<Node> path, boolean onFull, boolean onGoal, BlockPos lastLanding, int fullKnown) {
     }
 
     /** Planner thread. The plan a map press for this goal would get from the floor graph right now, for TripCache to keep, never the expensive fallbacks: when the graph has nothing (or only lands NEAR an exact goal) it answers null. No INFO lines. */
@@ -50,6 +50,8 @@ public final class EtherwarpPathfinder {
         lastPlanOnFull = false;
         lastPlanNear = false;
         clearGaveWay();
+        int known = fullKnown();
+        forCache = true;
         try {
             List<Node> path = planFloor(from, to, tileIdx, cfg, dist, layout, exact, MAP_EXACT_NANOS, false);
             if (path == null || path.isEmpty() || lastPlanNear && tileIdx < 0 && exact) {
@@ -60,8 +62,9 @@ public final class EtherwarpPathfinder {
                 return null;
             }
             return new CachePlan(List.copyOf(path), lastPlanOnFull, !lastPlanNear && (tileIdx >= 0 || last.equals(to)),
-                    last);
+                    last, known);
         } finally {
+            forCache = false;
             flag[0] = false;
         }
     }
@@ -136,6 +139,17 @@ public final class EtherwarpPathfinder {
         FloorGraphs g = graph;
         return g != null && graphLevel == Minecraft.getInstance().level && g.full.warmDone();
     }
+
+    /** {@link FloorGraphs#fullKnown} of this world's graphs, 0 without any. Any thread. */
+    public static int fullKnown() {
+        FloorGraphs g = graph;
+        return g != null && graphLevel == Minecraft.getInstance().level ? g.fullKnown() : 0;
+    }
+
+    /** Planner thread: this plan is {@link #planForCache}'s. */
+    private static boolean forCache;
+    /** Planner thread: the stored trip the search now running may only beat quickly ({@link FloorGraphs#tripInHand}), or null. */
+    static List<Node> tripInHand;
 
     /** Planner thread, for {@link #planForCache}: the last plan was the full graph's, and it only landed near its goal. */
     private static boolean lastPlanOnFull;
@@ -681,6 +695,8 @@ public final class EtherwarpPathfinder {
         }
         // FloorGraphs.plan: the full graph once warm (finishing a re-warm first); before that, the quick graph.
         graphs.noColdTry = precomputing();
+        graphs.forCache = forCache;
+        graphs.tripInHand = tripInHand != null;
         graphs.giveWay = precomputing() ? com.killer560.hub.pathfinding.MoveHooks.tripSearchWaiting : null;
         // A plain map trip has a second planner to ask while a re-warming graph has no distance fields.
         graphs.firstLook = !precomputing() && !onBlock && !airy && exactNanos == 0;
@@ -706,7 +722,12 @@ public final class EtherwarpPathfinder {
         } finally {
             graphs.firstLook = false;
             graphs.noColdTry = false;
+            graphs.forCache = false;
+            graphs.tripInHand = false;
             graphs.giveWay = null;
+        }
+        if (graphs.keptInHand) {
+            return tripInHand;
         }
         if (graphs.usedExact) {
             kind = "tile, then its block";

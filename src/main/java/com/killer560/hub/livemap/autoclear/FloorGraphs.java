@@ -43,6 +43,12 @@ public final class FloorGraphs {
     public boolean firstLook;
     /** The last {@link #plan} stopped at the first look: its null is no answer. */
     public boolean cutShort;
+    /** Set by the caller for a trip to keep: planned as a press would be, on a re-warming full graph too. */
+    public boolean forCache;
+    /** Set by the caller that has a stored trip to fly: only the quick look at a re-warming full graph for a shorter one. */
+    public boolean tripInHand;
+    /** The last {@link #plan} left it at that look: the stored trip goes. */
+    public boolean keptInHand;
     /** See {@link #plan}: a once-warm full graph with fewer nodes than this times the quick graph's is re-warming most of the floor, not finishing after a change. */
     public static final double KNOWN_RATIO = 1.3;
     /** Set by the caller for one {@link #plan}: no cold try on the full graph after the quick graph found nothing (the press plans it itself). */
@@ -143,6 +149,7 @@ public final class FloorGraphs {
         timedOut = false;
         floorKnown = false;
         cutShort = false;
+        keptInHand = false;
         nanosQuickFinish = 0;
         nanosFullFinish = 0;
         long c0 = System.nanoTime();
@@ -155,14 +162,18 @@ public final class FloorGraphs {
             quick.giveWay = stop;
         }
         full.applyChanges(grid, giveWay == null ? WarpGraph.ALWAYS : stop);
-        if (giveWay == null && !full.warmDone() && full.warmedOnce()) {
+        if ((giveWay == null || forCache && fullKnown() > 0) && !full.warmDone() && full.warmedOnce()) {
             // A door just opened or the graph is still re-warming after it: the trip goes now, on the edges as they are.
             List<EtherSearch.Hop> now = full.planNow(grid, start, goal, TRY_NANOS, maxWarps);
             if (now != null) {
                 nanosChanges = 0;
                 return now;
             }
-            full.applyChanges(grid);
+            if (tripInHand) {
+                keptInHand = true;
+                return null;
+            }
+            full.applyChanges(grid, stop);
         }
         nanosChanges = System.nanoTime() - c0;
         if (stop.getAsBoolean()) {
@@ -254,6 +265,13 @@ public final class FloorGraphs {
         usedName = "full, not warm";
         return onFull(grid, start, goal, exactFallback, Math.max(System.nanoTime() + COLD_BUDGET_NANOS / 4,
                 Math.min(t0 + timeout, System.nanoTime() + COLD_BUDGET_NANOS)), maxWarps);
+    }
+
+    /** The full graph's landings once it was warm and has more than the quick one (short of that a look at it mostly finds
+     *  nothing in its time), else 0. Any thread. */
+    int fullKnown() {
+        int n = full.warmedOnce() ? full.nodeCount() : 0;
+        return quick == null || n > quick.nodeCount() ? n : 0;
     }
 
     /** Whether the full graph has been warm on most of the floor. */

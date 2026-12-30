@@ -733,6 +733,7 @@ public final class ClearExecutor {
         if (gate == null && adoptPreplan(to, tileIdx, complete, player)) {
             return;
         }
+        inHand = null;
         if (gate == null && adoptCached(to, tileIdx, complete, player)) {
             return;
         }
@@ -779,6 +780,7 @@ public final class ClearExecutor {
         tripQueued.incrementAndGet();
         EtherwarpPathfinder.hurryHelpers(true);
         searchSneak = gate == null;
+        List<EtherwarpPathfinder.Node> hand = inHand;
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
         searchBack = back;
         java.util.concurrent.FutureTask<?> search = new java.util.concurrent.FutureTask<>(() -> {
@@ -794,6 +796,7 @@ public final class ClearExecutor {
             List<EtherwarpPathfinder.Node> path = null;
             EtherwarpPathfinder.lastRefusal = null;
             EtherwarpPathfinder.lastWayInOnly = false;
+            EtherwarpPathfinder.tripInHand = hand;
             try {
                 // Landings are planned at block top + 1.05, the figure for Hypixel - and the sim's server now
                 // lands an etherwarp there too (SimAbilities.ETHERWARP_LANDING_OFFSET), so there is one value.
@@ -811,6 +814,8 @@ public final class ClearExecutor {
                 // Throwable, not RuntimeException: anything else escaping here skipped the hand-back below, which
                 // left pathPending set for good and every later click silently refused.
                 LOGGER.warn("[InteractiveMap] Path search failed: {}", e.toString());
+            } finally {
+                EtherwarpPathfinder.tripInHand = null;
             }
             long took = System.currentTimeMillis() - start;
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
@@ -1923,10 +1928,13 @@ public final class ClearExecutor {
             return false;
         }
         if (e.outgrown()) {
-            // Planned on the quick graph and the full one is warm now: its fresh search (a few ms) can be warps shorter,
-            // and the cache plans this trip again within the second (fps-fix-1016, testkit 147).
-            LOGGER.info("[Path] precomputed trip ({} warp(s)) is the quick graph's and the full graph is warm - searching",
-                    e.warps());
+            // Planned before the full graph knew as much as now: its fresh search (a few ms) can be warps shorter, and the
+            // cache plans this trip again within the second (testkit 147). While the graph re-warms that search is one short
+            // look, and this trip goes if it finds nothing.
+            boolean warm = EtherwarpPathfinder.fullWarm();
+            inHand = warm ? null : fromHere(e, startFeet(player));
+            LOGGER.info("[Path] precomputed trip ({} warp(s)) is from before the full graph {} - searching", e.warps(),
+                    warm ? "was warm" : "knew as much");
             if (TripCache.counting()) {
                 TripCache.miss();
             }
@@ -1941,6 +1949,24 @@ public final class ClearExecutor {
         TripCache.hit(e);
         cachedRun = e;
         return true;
+    }
+
+    /** The stored trip {@link #adoptCached} left for one quick look at the re-warming full graph: flown if that finds nothing. */
+    private static List<EtherwarpPathfinder.Node> inHand;
+
+    /** A stored trip's warps with the first aimed from {@code at}; null when its landing cannot be seen from there. */
+    private static List<EtherwarpPathfinder.Node> fromHere(TripCache.Entry e, Vec3 at) {
+        if (at.distanceTo(e.from()) <= 0.3) {
+            return e.path();
+        }
+        EtherwarpPathfinder.Node n = e.path().get(0);
+        ClearNode.EtherNode first = aimedFrom(at, ClearNode.toEther(n));
+        if (first == null) {
+            return null;
+        }
+        List<EtherwarpPathfinder.Node> path = new ArrayList<>(e.path());
+        path.set(0, new EtherwarpPathfinder.Node(at.x, at.y, at.z, n.pos, first.yaw, first.pitch));
+        return path;
     }
 
     /** Test hook (docs/TESTING-HOOKS.md): the next queue run without a search waits for these blocks to be air. */
