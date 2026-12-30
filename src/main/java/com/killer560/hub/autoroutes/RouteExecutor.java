@@ -3538,9 +3538,11 @@ public final class RouteExecutor {
             // item in hand USES the item instead of opening the chest - with the etherwarp item the route just held,
             // that is a warp out of the room (found 2026-10-05, 96-ar-path). The sneak comes back with the action.
             // Except for an aura click the block takes crouched: standing him up for it costs the warp behind it a tick.
-            // Bounded, so a click that has not gone by then is made standing.
-            wantSneak = forceSneak && actionAge <= AWAIT_CROUCH_TICKS && warpsFirst(node) && awaitsSecretClick()
-                    && com.killer560.hub.cheatutils.SecretAuraFeature.keepsCrouch(client);
+            // Bounded, so a click that has not gone by then is made standing. With nothing to click in reach the wait is
+            // for a pickup, and the sneak stays too.
+            wantSneak = forceSneak && warpsFirst(node) && awaitsSecretClick()
+                    && (actionAge <= AWAIT_CROUCH_TICKS && com.killer560.hub.cheatutils.SecretAuraFeature.keepsCrouch(client)
+                    || actionAge <= AWAIT_PICKUP_CROUCH_TICKS && keepsCrouchForPickup(client, player, node));
             // The node's own action (etherwarp, use, boom, ...) doesn't start until this clears - see
             // tickAwait, which is this gate for any node now that AWAIT isn't its own type any more. Once it
             // clears, the action starts in this same tick.
@@ -4004,6 +4006,42 @@ public final class RouteExecutor {
 
     /** Ticks into an await that the sneak is kept for an aura click. */
     private static final int AWAIT_CROUCH_TICKS = 6;
+    private static final int AWAIT_PICKUP_CROUCH_TICKS = 60;
+    /** Further than any secret click reaches, from the eye. */
+    private static final int CLICKABLE_SCAN = 6;
+
+    /** Awaits this route kept crouched with nothing to click, ticks - read by the testkit. */
+    private static int pickupCrouchTicks;
+
+    public static int pickupCrouchTicks() {
+        return pickupCrouchTicks;
+    }
+
+    /**
+     * A secret wait with no unclicked secret block near is for a pickup or a bat: a sneaking use has nothing to spoil, and
+     * the warp behind it needs no two ticks of crouching again. An item only a standing body reaches lets the sneak up.
+     */
+    private static boolean keepsCrouchForPickup(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (node.awaitCondition == RouteNode.AwaitCondition.DELAY || !player.getLastSentInput().shift()
+                || !com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isSecretAuraEnabled()) {
+            return false;
+        }
+        net.minecraft.world.phys.AABB reaches = player.getBoundingBox().inflate(1, 0.5, 1);
+        if (!client.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                reaches.expandTowards(0, 0.3, 0), e -> !e.getBoundingBox().intersects(reaches)).isEmpty()) {
+            return false;
+        }
+        BlockPos eye = BlockPos.containing(player.getEyePosition());
+        for (BlockPos pos : BlockPos.betweenClosed(eye.offset(-CLICKABLE_SCAN, -CLICKABLE_SCAN, -CLICKABLE_SCAN),
+                eye.offset(CLICKABLE_SCAN, CLICKABLE_SCAN, CLICKABLE_SCAN))) {
+            if (com.killer560.hub.dungeonbreaker.BreakerGuard.isSecretBlock(client.level, pos)
+                    && !com.killer560.hub.cheatutils.SecretAuraFeature.isDone(pos)) {
+                return false;
+            }
+        }
+        pickupCrouchTicks++;
+        return true;
+    }
 
     private static void tickAwait(Minecraft client, LocalPlayer player, RouteNode node) {
         boolean delay = node.awaitCondition == RouteNode.AwaitCondition.DELAY;
