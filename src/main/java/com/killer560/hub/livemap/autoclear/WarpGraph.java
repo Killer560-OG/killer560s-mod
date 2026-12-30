@@ -1937,16 +1937,51 @@ public final class WarpGraph {
         List<EtherSearch.Hop> middle = planCut(grid, start, goal, deadlineNanos, maxWarps);
         if (middle != null && (middle.size() <= any.size() || (fragile && !fragileLeft))) {
             leftOut = middle.size() > any.size() ? any.size() : 0;
-            return middle;
+        } else {
+            middle = any;
+            lastLandX = x;
+            lastLandY = y;
+            lastLandZ = z;
+            lastDepth = depth(x, z, goal);
+            shortcutSaved = saved;
+            fragileLeft = fragile;
+            timedOut = false;
+        }
+        return middle.size() < 2 ? middle : blockTied(grid, start, goal, deadlineNanos, maxWarps, middle);
+    }
+
+    /**
+     * {@code best}, or a shorter plan of the same goal without the preferred point: which of the equally short paths the
+     * shortcut gets decides what it cuts, and the clicked block's tie-break finds cuts the preferred searches miss.
+     */
+    private List<EtherSearch.Hop> blockTied(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
+                                            int maxWarps, List<EtherSearch.Hop> best) {
+        int x = lastLandX;
+        int y = lastLandY;
+        int z = lastLandZ;
+        int depth = lastDepth;
+        int saved = shortcutSaved;
+        boolean fragile = fragileLeft;
+        double preferX = goal.preferX;
+        goal.preferX = Double.NaN;
+        List<EtherSearch.Hop> block;
+        try {
+            block = planCut(grid, start, goal, deadlineNanos, maxWarps);
+        } finally {
+            goal.preferX = preferX;
+        }
+        if (block != null && block.size() < best.size() && (fragile || !fragileLeft)) {
+            lastDepth = depth(lastLandX, lastLandZ, goal);
+            return block;
         }
         lastLandX = x;
         lastLandY = y;
         lastLandZ = z;
-        lastDepth = depth(x, z, goal);
+        lastDepth = depth;
         shortcutSaved = saved;
         fragileLeft = fragile;
         timedOut = false;
-        return any;
+        return best;
     }
 
     /** Warps of the shorter plan the last {@link #plan} with a preferred point left out because a hop of it holds only at its exact aim, or 0. */

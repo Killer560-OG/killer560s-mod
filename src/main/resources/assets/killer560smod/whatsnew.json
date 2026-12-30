@@ -42,7 +42,8 @@
      "A view given back right after your own right click in the air is no longer undone, which could leave you looking at a feature's target",
      "Auto Secret and Auto Clear no longer stand up to open a wither or blood door: a held sneak stays down through the click.",
      "Ribbon Trail's Colors button, and a few other settings that share a name between tabs (Flipper, Auto Terminals, Auction House), now show their own description on hover.",
-     "Dungeon Autopilot: the warp on through an opened wither door now goes in the first tick the door is open, one tick sooner."
+     "Dungeon Autopilot: the warp on through an opened wither door now goes in the first tick the door is open, one tick sooner.",
+     "Map clicks: a trip no longer takes one warp more than needed on the rare floor where a shorter route was missed"
     ]
    }
   ]
