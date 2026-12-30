@@ -85,7 +85,8 @@
      "Auto Blaze takes its first shot sooner when the server sends the room's name tags twice on entry",
      "Auto Routes waits for a thrown pearl through server lag instead of walking back to throw again",
      "Map and Auto Clear warps no longer overshoot by a block when a short teleport goes past a wither door that is opening",
-     "Run History and Share To Website no longer time a new run from an earlier run's start when Split Timers was turned off in between."
+     "Run History and Share To Website no longer time a new run from an earlier run's start when Split Timers was turned off in between.",
+     "Map and Auto Clear warps no longer aim through a block edge and land a block off"
     ]
    }
   ]

@@ -1157,6 +1157,12 @@ public final class EtherSearch {
                     break;
                 }
             }
+            // A diagonal between block centers runs through block edges, where the server breaks the tie its own way.
+            Hop t = path.get(next);
+            if (!holds(ex, ey, ez, yaw, pitch, t.bx, t.by, t.bz, range) && aimFirm(ex, ey, ez, t.bx, t.by, t.bz, range)) {
+                yaw = aimYaw;
+                pitch = aimPitch;
+            }
             out.add(new Hop(cur.x, cur.y, cur.z, cur.bx, cur.by, cur.bz, yaw, pitch));
             i = next;
         }
