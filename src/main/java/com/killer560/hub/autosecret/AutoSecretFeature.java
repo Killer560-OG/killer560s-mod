@@ -990,6 +990,11 @@ public final class AutoSecretFeature {
             }
         }
         sneakForNextTrip();
+        if (phase == Phase.DOOR && doorCell >= 0 && !DungeonLayout.doorShut(doorCell, doorBlood) && !stopChecks(client)
+                && !playerTookOver(client) && !holdForPuzzle() && !holdForMimic()) {
+            // The door's blocks went before this tick: asked at END the next warp stood a tick in an open doorway.
+            doorDone(client, false);
+        }
         if (phase == Phase.DECIDE && decideEnd != endTicks && !stopChecks(client) && !holdForPuzzle() && !holdForMimic()) {
             // DECIDE set after the last END (Auto Clear's hand-back runs after this handler's END): decided now, so the
             // trip's sneak goes in this tick's input instead of a tick after the next END (tl1127-sneak-after-impact).
@@ -5761,6 +5766,37 @@ public final class AutoSecretFeature {
     /** Ticks after our click spent the key that the door is taken to be on its way out, not "no key". */
     private static final int DOOR_OPENING_TICKS = 40;
 
+    /** Testkit only (docs/TESTING-HOOKS.md): one warp {@link #doorDone} makes in place of a decision, on a server with no map. */
+    public static BlockPos doorNextForTest;
+
+    /** The door it is at is gone (the blood door: going): carried on, decided in this tick. */
+    private static void doorDone(Minecraft client, boolean opening) {
+        LOGGER.info("[AutoSecret] the {} door at cell {} is {} ({} click(s) of ours, {} tick(s) at it) - carrying on{}",
+                doorBlood ? "blood" : "wither", doorCell, opening ? "opening" : "open", doorClicks, phaseTicks,
+                doorOpeningTick < 0 ? "" : " (barriers from tick " + doorOpeningTick + ")");
+        note(ModChat.good(doorBlood ? "Blood door open" : "Wither door open"), ModChat.dim(" - carrying on"));
+        if (doorBlood) {
+            Autopilot.onBloodDoorOpened();
+        }
+        boolean opened = opening || doorOpeningTick >= 0;
+        resetDoor();
+        lastDoorSaid = null;
+        setPhase(Phase.DECIDE);
+        if (opened) {
+            // acrev-door-1122: the next trip is planned on the tick the barriers go, not a tick later, and its first
+            // warp (AOTV in hand, sneak heard while the door opened) goes on the same.
+            if (!clickComing(client)) {
+                ClearExecutor.primeNextWarp();
+            }
+            if (doorNextForTest != null) {
+                ClearExecutor.setExternalOwner(true);
+                ClearExecutor.etherDirectFast(doorNextForTest, null);
+                return;
+            }
+            decide(client);
+        }
+    }
+
     /** At the door: open it if the team has a key; otherwise wait, saying so; carry on the moment it reads open. */
     private static void tickDoor() {
         Minecraft client = Minecraft.getInstance();
@@ -5769,25 +5805,7 @@ public final class AutoSecretFeature {
         // No step of the Autopilot lies behind the blood door, so that one is done with once the server takes it away.
         boolean opening = doorCell >= 0 && DungeonLayout.doorOpening(doorCell);
         if (doorCell < 0 || !DungeonLayout.doorShut(doorCell, doorBlood) || doorBlood && opening) {
-            LOGGER.info("[AutoSecret] the {} door at cell {} is {} ({} click(s) of ours, {} tick(s) at it) - carrying on{}",
-                    doorBlood ? "blood" : "wither", doorCell, opening ? "opening" : "open", doorClicks, phaseTicks,
-                    doorOpeningTick < 0 ? "" : " (barriers from tick " + doorOpeningTick + ")");
-            note(ModChat.good(doorBlood ? "Blood door open" : "Wither door open"), ModChat.dim(" - carrying on"));
-            if (doorBlood) {
-                Autopilot.onBloodDoorOpened();
-            }
-            boolean opened = opening || doorOpeningTick >= 0;
-            resetDoor();
-            lastDoorSaid = null;
-            setPhase(Phase.DECIDE);
-            if (opened) {
-                // acrev-door-1122: the next trip is planned on the tick the barriers go, not a tick later, and its first
-                // warp (AOTV in hand, sneak heard while the door opened) goes on the next.
-                if (!clickComing(client)) {
-                    ClearExecutor.primeNextWarp();
-                }
-                decide(client);
-            }
+            doorDone(client, opening);
             return;
         }
         if (WitherDoorOpener.isBusy()) {
