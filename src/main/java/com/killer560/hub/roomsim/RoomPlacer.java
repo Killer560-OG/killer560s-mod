@@ -349,7 +349,7 @@ public final class RoomPlacer {
         }
     }
 
-    private static Rotation toVanillaRotation(int degrees) {
+    static Rotation toVanillaRotation(int degrees) {
         return switch (degrees) {
             case 0 -> Rotation.NONE;
             case 90 -> Rotation.CLOCKWISE_90;

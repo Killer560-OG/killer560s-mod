@@ -1060,6 +1060,7 @@ public final class AutoPuzzleUtil {
                     logTick());
         }
         rotateCamera(player, dir[0], dir[1]);
+        com.killer560.hub.util.HandDigAim.modAims();
         return true;
     }
 
@@ -1095,6 +1096,7 @@ public final class AutoPuzzleUtil {
                     fmt2(player.getYRot()), fmt2(player.getXRot()), logTick());
         }
         rotateCamera(player, dir[0], dir[1]);
+        com.killer560.hub.util.HandDigAim.modAims();
         return true;
     }
 

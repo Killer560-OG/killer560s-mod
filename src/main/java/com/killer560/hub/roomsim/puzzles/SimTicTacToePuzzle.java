@@ -172,9 +172,11 @@ public final class SimTicTacToePuzzle {
                 rels.add(new int[]{8, 72 - row, 17 - col});
             }
         }
-        com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor =
-                com.killer560.hub.roomsim.SimRoomPuzzles.bestAnchor(level, p, rels,
-                        com.killer560.hub.roomsim.SimRoomPuzzles.is(Blocks.STONE_BUTTON), new int[]{0}, 6);
+        com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor = findBoard(level, p, rels);
+        // A floor's board was once button-less after the paste (cause not found): unarmed, Auto Tic Tac Toe waits on it.
+        if (anchor == null && com.killer560.hub.roomsim.SimRoomPuzzles.restoreCaptured(level, p, Blocks.STONE_BUTTON) > 0) {
+            anchor = findBoard(level, p, rels);
+        }
         if (anchor == null) return false;
         // forget(), not reset(): reset() queues an AIR write at the previous board's nine positions, which on a rebuild of the same room would blank the board just built.
         forget();
@@ -236,6 +238,12 @@ public final class SimTicTacToePuzzle {
             }
         }
         return true;
+    }
+
+    private static com.killer560.hub.roomsim.SimRoomPuzzles.Anchor findBoard(net.minecraft.server.level.ServerLevel level,
+            com.killer560.hub.roomsim.SimRoomPuzzles.Placement p, java.util.List<int[]> rels) {
+        return com.killer560.hub.roomsim.SimRoomPuzzles.bestAnchor(level, p, rels,
+                com.killer560.hub.roomsim.SimRoomPuzzles.is(Blocks.STONE_BUTTON), new int[]{0}, 6);
     }
 
     /** Whether the last game finished without the computer winning (a draw or an O win); false again after a loss resets the board. */

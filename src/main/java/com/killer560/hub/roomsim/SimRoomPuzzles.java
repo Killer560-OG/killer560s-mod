@@ -319,6 +319,39 @@ public final class SimRoomPuzzles {
     }
 
     /**
+     * Writes the capture's own {@code block}s back where the paste put them, for a puzzle whose furniture is gone by the time
+     * it is armed. Server thread.
+     *
+     * @return how many were not standing
+     */
+    public static int restoreCaptured(ServerLevel level, Placement p, Block block) {
+        RoomLibrary.Room room = p.room();
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString();
+        BlockPos origin = com.killer560.hub.livemap.DungeonLayout.cellCenter(
+                p.gridZ() * com.killer560.hub.livemap.DungeonLayout.GRID + p.gridX());
+        int worldX0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
+        int worldZ0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
+        int restored = 0;
+        for (int y = room.minY; y <= room.maxY; y++) {
+            for (int x = 0; x < room.sizeX; x++) {
+                for (int z = 0; z < room.sizeZ; z++) {
+                    int index = room.at(x, y, z);
+                    if (index < 0 || !room.palette.get(index).startsWith(id)) continue;
+                    BlockState state = RoomPlacer.resolve(room.palette.get(index));
+                    int[] local = RoomPlacer.rotateLocal(x, z, room.sizeX, room.sizeZ, p.pasteRotation());
+                    BlockPos at = new BlockPos(worldX0 + local[0], SimAltitude.toWorld(y), worldZ0 + local[1]);
+                    if (state == null || level.getBlockState(at).is(block)) continue;
+                    LOGGER.warn("Sim puzzle {}: {} stood where the capture has {} at {} - put back", room.name,
+                            level.getBlockState(at).getBlock(), id, at.toShortString());
+                    level.setBlockAndUpdate(at, state.rotate(RoomPlacer.toVanillaRotation(p.pasteRotation())));
+                    restored++;
+                }
+            }
+        }
+        return restored;
+    }
+
+    /**
      * Where ONE capture-local coordinate ended up in the world, same paste transform as {@link #capturedBlocks}; for
      * writing at a spot found by decoding the capture. Capture-local, NOT database-relative.
      */

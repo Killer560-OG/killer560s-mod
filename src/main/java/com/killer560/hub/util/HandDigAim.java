@@ -41,6 +41,8 @@ public final class HandDigAim {
     /** His swing held back, in ticks since the click (0: none), and whether it went out this tick. */
     private static int swingOwed;
     private static boolean swung;
+    /** The tick the mod last turned the body for a click of its own ({@link #modAims}). */
+    private static long modAimTick = -10;
     /** The pick {@code HeldUsePickMixin} put along the body's look for a use the mod holds itself (null: his own crosshair's). */
     public static HitResult bodyPick;
     private static final java.util.Set<String> TELEPORTS = java.util.Set.of("HYPERION", "ASTRAEA", "SCYLLA", "VALKYRIE",
@@ -128,9 +130,12 @@ public final class HandDigAim {
         McCompat.swingAttack(p);
     }
 
+    /** A mod click is turning the body: his clicks in the air must not take it back, or spaced two ticks apart they never let it click. */
+    public static void modAims() { modAimTick = ActionGate.currentTick(); }
+
     /** The body onto his view for a swing in the air; false when it already looks there or something else needs this tick's look. */
     private static boolean turnForSwing(LocalPlayer p) {
-        if (!offBody(p) || TurnFirst.yawConstraint() != null || TurnFirst.anyTurnOut() || BeforeMove.queued()
+        if (!offBody(p) || ActionGate.currentTick() - modAimTick <= 2 || TurnFirst.yawConstraint() != null || TurnFirst.anyTurnOut() || BeforeMove.queued()
                 || RightClick.itemUsesSent() != usesAtStart || TurnFirst.bodyOwnedAgainstHand()) return false;
         digTick = true;
         turnBody(p, null);
