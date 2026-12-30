@@ -1,6 +1,8 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.livemap.DungeonLayout;
+import com.killer560.hub.livemap.autoclear.AirOverride;
+import com.killer560.hub.livemap.autoclear.EtherSearch;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
@@ -440,6 +442,8 @@ public final class RoutePathPlanner {
             if (n.type != RouteNode.Type.PATH || !valid(route, n)) {
                 continue;
             }
+            RouteNode to = route.pathDestination(n);
+            roundAhead(route, frame, n, n.pathHops, blockUnder(frame, to));
             Repair known = REPAIRS.get(n);
             if (known != null && known.saved().equals(n.pathHops)) {
                 continue;
@@ -499,9 +503,76 @@ public final class RoutePathPlanner {
                 || deadHop(frame, src.pathHops, breakerAir(route, frame, src)) < 0 ? null : r.flown();
     }
 
+    /** Ways round a crusher's sweep by {from, onto}; empty while planned or when there is none. Memory only. */
+    private static final java.util.Map<List<Object>, List<RouteNode.PathHop>> ROUNDS = new java.util.HashMap<>();
+
+    /**
+     * The warps from {@code from} onto {@code goal} that keep out of every crusher's sweep, or null while there are none.
+     * The first ask starts the search on the planner thread. Client thread.
+     */
+    static List<RouteNode.PathHop> roundWall(Route route, RouteCoords.Frame frame, RouteNode src, Vec3 from,
+                                             BlockPos goal, int left) {
+        List<Object> key = List.of(from, goal);
+        List<RouteNode.PathHop> got = ROUNDS.get(key);
+        if (got != null) {
+            return got.isEmpty() ? null : got;
+        }
+        if (ROUNDS.size() > 256) {
+            ROUNDS.clear();
+        }
+        ROUNDS.put(key, List.of());
+        Minecraft client = Minecraft.getInstance();
+        DungeonLayout layout = DungeonLayout.capture();
+        double range = ClearExecutor.hopRange();
+        java.util.Set<Long> air = breakerAir(route, frame, src);
+        long asked = System.currentTimeMillis();
+        ClearExecutor.onPlannerSlice(() -> {
+            long began = System.currentTimeMillis();
+            List<EtherwarpPathfinder.Node> path = null;
+            try {
+                path = EtherwarpPathfinder.searchIn(from, goal, left + REPAIR_EXTRA, layout, range, g -> {
+                    EtherSearch.Grid open = AirOverride.wrap(g, air);
+                    // A sweep is a wall here, so no line passes it and nothing lands in it.
+                    return (x, y, z) -> com.killer560.hub.crushers.CrusherField.swept(x, y, z) ? EtherSearch.BLACKLIST
+                            : open.flags(x, y, z);
+                }, EtherwarpPathfinder.PATH_EXACT_NANOS);
+            } catch (Throwable e) {
+                LOGGER.warn("[AutoRoutes] Path search round a crusher failed: {}", e.toString());
+            }
+            List<EtherwarpPathfinder.Node> result = path;
+            client.execute(() -> {
+                List<RouteNode.PathHop> hops = new ArrayList<>();
+                if (result != null && !result.isEmpty() && ROUNDS.containsKey(key)
+                        && buildHops(frame, result, range, goal, !air.isEmpty(), hops) == null) {
+                    ROUNDS.put(key, hops);
+                }
+                LOGGER.info("[RoutePlan] a way round the crusher from {} to {}: {} warp(s), {} ms queued, {} ms searched",
+                        fmt(from), goal.toShortString(), ROUNDS.getOrDefault(key, List.of()).size(), began - asked,
+                        System.currentTimeMillis() - began);
+            });
+        });
+        return null;
+    }
+
+    /** Asks early for the way round every one of {@code hops} whose line a sweep crosses. */
+    static void roundAhead(Route route, RouteCoords.Frame frame, RouteNode src, List<RouteNode.PathHop> hops, BlockPos end) {
+        if (end == null || !com.killer560.hub.crushers.CrusherField.any()) {
+            return;
+        }
+        for (int i = 0; i < hops.size(); i++) {
+            RouteNode.PathHop h = hops.get(i);
+            Vec3 from = RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
+            if (com.killer560.hub.crushers.CrusherField.crosses(from.add(0, TeleportUtils.eyeHeight(true), 0),
+                    RouteCoords.toReal(frame, h.lx(), h.ly(), h.lz()))) {
+                roundWall(route, frame, src, from, goalFor(end), hops.size() - i);
+            }
+        }
+    }
+
     /** Drops the repairs (the routes were reloaded, or the world changed). */
     static void forgetRepairs() {
         REPAIRS.clear();
+        ROUNDS.clear();
     }
 
     /** {@link #deadHop}: a warp's line crosses a chunk that is not loaded. */

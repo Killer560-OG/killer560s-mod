@@ -129,8 +129,12 @@ public final class CrusherField {
 
     /** Whether a planner reads {@code pos} as air whatever it holds ({@link #planFlags}). */
     public static boolean swept(BlockPos pos) {
+        return swept(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static boolean swept(int x, int y, int z) {
         for (Live l : live) {
-            if (l.volume.contains(pos.getX(), pos.getY(), pos.getZ())) return true;
+            if (l.volume.contains(x, y, z)) return true;
         }
         return false;
     }
@@ -199,8 +203,12 @@ public final class CrusherField {
 
     /** A solid slice is, or is a tick from being, between the eye and the target (a mover not learned yet: is). */
     public static boolean sightBlocked(Vec3 eye, Vec3 target) {
+        return sightBlocked(eye, target, 0);
+    }
+
+    private static boolean sightBlocked(Vec3 eye, Vec3 target, int ahead) {
         if (live.isEmpty()) return false;
-        long now = PerTickServerClock.now();
+        long now = PerTickServerClock.now() + ahead;
         for (Live l : live) {
             if (l.volume.clip(eye, target).isEmpty() && !l.volume.contains(eye)) continue;
             for (int i = 0; i < l.slices.length; i++) {
@@ -220,6 +228,26 @@ public final class CrusherField {
      * reads it, or one at the landing while he stands there.
      */
     public static boolean warpBlocked(Vec3 eye, Vec3 feet) {
-        return !clear(feet.x, feet.y, feet.z, 1, 3) || sightBlocked(eye, feet.add(0, -0.05, 0));
+        return warpBlocked(eye, feet, 0);
+    }
+
+    private static boolean warpBlocked(Vec3 eye, Vec3 feet, int ahead) {
+        return !clear(feet.x, feet.y, feet.z, 1 + ahead, 3 + ahead) || sightBlocked(eye, feet.add(0, -0.05, 0), ahead);
+    }
+
+    /**
+     * The first tick, {@code from} or more ahead, on which a warp sent is not {@link #warpBlocked}; -1 when that cannot be
+     * told (a mover in its way is not learned yet).
+     */
+    public static int opensIn(Vec3 eye, Vec3 feet, int from) {
+        AABB body = body(feet.x, feet.y, feet.z);
+        for (Live l : live) {
+            if (!l.known && (l.volume.intersects(body) || l.volume.contains(eye)
+                    || l.volume.clip(eye, feet.add(0, -0.05, 0)).isPresent())) return -1;
+        }
+        for (int d = from; d < from + 400; d++) {
+            if (!warpBlocked(eye, feet, d)) return d;
+        }
+        return -1;
     }
 }

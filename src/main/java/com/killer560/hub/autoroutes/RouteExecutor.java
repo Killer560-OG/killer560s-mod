@@ -5074,6 +5074,62 @@ public final class RouteExecutor {
         return true;
     }
 
+    /** Ways round a crusher taken instead of waiting - read by the testkit. */
+    private static int wallRounds;
+
+    public static int wallRounds() {
+        return wallRounds;
+    }
+
+    /** What a way round must save over waiting to be taken: its first look is a turn the saved warp may not need. */
+    private static final int ROUND_MARGIN = 2;
+
+    /**
+     * A warp held by a crusher is flown round by warps that keep out of every sweep, when those land sooner than the wall
+     * lets the saved ones through. On a tie, or with no such way ready, it waits. Nothing is saved.
+     */
+    private static boolean goRound(LocalPlayer player, RouteNode node) {
+        BlockPos end = route == null || frame == null || AutoRoutesConfig.getInstance().isLegitMode() ? null : warpsEnd(node);
+        if (end == null || !TeleportUtils.etherwarpable(end)) {
+            return false;
+        }
+        int at = Math.max(hopIndex, 0);
+        int left = hopIndex < 0 ? 1 : hops(node).size() - hopIndex;
+        Vec3 from = hopIndex < 0 ? feet(player) : warpSpot;
+        List<RouteNode.PathHop> round = RoutePathPlanner.roundWall(route, frame, node, from, RoutePathPlanner.goalFor(end), left);
+        if (round == null || round.size() > left && com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaLow()) {
+            return false;
+        }
+        int landing = WarpPace.landingsMeasured() > 0 ? WarpPace.slowestRecentLanding() : 4;
+        boolean chains = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().isChain() && route.path().isEmpty();
+        double per = Math.max(20.0 / AutoRoutesConfig.getInstance().getEtherwarpsPerSecond(), chains ? 1 : landing + 1);
+        double waiting = 0;
+        for (int i = 0; i < left; i++) {
+            RouteNode.PathHop h = i == 0 ? null : hops(node).get(at + i);
+            Vec3 feet = h == null ? feet(player) : RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz());
+            int open = com.killer560.hub.crushers.CrusherField.opensIn(feet.add(0, TeleportUtils.eyeHeight(true), 0),
+                    h == null ? warpLanding : RouteCoords.toReal(frame, h.lx(), h.ly(), h.lz()), (int) Math.ceil(waiting));
+            if (open < 0) {
+                return false;
+            }
+            waiting = open + per;
+        }
+        if (round.size() * per + ROUND_MARGIN >= waiting) {
+            return false;
+        }
+        LOGGER.info("[AutoRoutes] Etherwarp ({}): a crusher holds it - going round in {} warp(s), about {} tick(s) against {} "
+                + "waiting (not saved)", warpName(node), round.size(), Math.round(round.size() * per), Math.round(waiting));
+        List<RouteNode.PathHop> next = new ArrayList<>(hops(node).subList(0, at));
+        next.addAll(round);
+        liveHops = next;
+        replanPending = 0;
+        replanStamp++;
+        wallRounds++;
+        loadHop(node, at);
+        return true;
+    }
+
     /** The block {@code node}'s warps end on: a pair's arrival, an etherwarp node's own landing. */
     private static BlockPos warpsEnd(RouteNode node) {
         if (node.type == RouteNode.Type.PATH) {
@@ -5193,6 +5249,9 @@ public final class RouteExecutor {
         warpSavedYaw = warpYaw;
         warpSavedPitch = warpPitch;
         warpCentreTicks = 0;
+        if (i == 0 && node.type == RouteNode.Type.PATH) {
+            RoutePathPlanner.roundAhead(route, frame, node, hops(node), warpsEnd(node));
+        }
         if (player != null) {
             reaimIfMoved(player, "path hop " + (i + 1));
         }
@@ -5680,7 +5739,12 @@ public final class RouteExecutor {
                 }
             }
             // Before the line and landing checks: a slice in the way moves on, and they would plan round it.
-            if (warpLanding != null && com.killer560.hub.crushers.CrusherField.warpBlocked(player.getEyePosition(), warpLanding)) {
+            // Judged from the eye the server will have: a chained warp goes before he has moved.
+            if (warpLanding != null && com.killer560.hub.crushers.CrusherField.warpBlocked(
+                    feet(player).add(0, TeleportUtils.eyeHeight(true), 0), warpLanding)) {
+                if (goRound(player, node)) {
+                    return tickWarp(client, player, node);
+                }
                 if (holdDue("crusher:", traceIndex(node))) {
                     logHold("crusher:", traceIndex(node), "Etherwarp ({}): held - a crusher is in the line or at the landing", what);
                 }

@@ -1068,6 +1068,23 @@ public final class EtherwarpPathfinder {
                 made);
     }
 
+    /**
+     * Planner thread: the fewest warps, {@code most} at most, onto exactly {@code to} in the world as {@code view} reads it,
+     * or null. The shared floor graph is never handed that world.
+     */
+    public static List<Node> searchIn(Vec3 from, BlockPos to, int most, DungeonLayout layout, double dist,
+                                      java.util.function.UnaryOperator<EtherSearch.Grid> view, long nanos) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return null;
+        }
+        graphFor(level, dist);
+        java.util.function.Supplier<EtherSearch.Grid> grids = () -> view.apply(new LevelEtherGrid(level));
+        List<EtherSearch.Hop> route = exactSearch(grids.get(), grids, deadEnds(layout))
+                .plan(startHop(from), exactGoal(to, -1), most, System.nanoTime() + nanos);
+        return route == null ? null : toNodes(route);
+    }
+
     /** The map's 6x6 tile of a layout cell, -1 for none. */
     private static int tile6(int tileIdx) {
         return tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
