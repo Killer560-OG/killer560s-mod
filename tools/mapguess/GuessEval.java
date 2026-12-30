@@ -414,12 +414,11 @@ public final class GuessEval {
         }
     }
 
-    private static LayoutGuesser.Plan score(Floor f, boolean[] open, Score s, int draws, int tries, long seed,
-                                            LayoutGuesser.Plan last) {
+    /** What the map shows with these rooms opened, as the mod's view of it. */
+    static View view(Floor f, boolean[] open) {
         View v = new View(f.num, f.cols, f.rows);
         boolean[] stub = new boolean[T];
-        boolean bloodDoorSeen = false;
-        StringBuilder tab = new StringBuilder();
+                StringBuilder tab = new StringBuilder();
         for (int i = 0; i < T; i++) {
             int id = f.roomAt[i % W * W + i / W];
             if (id >= 0 && f.type[id] == LayoutGuesser.PUZZLE) {
@@ -445,7 +444,6 @@ public final class GuessEval {
                     v.edge[e] = f.roomAt[o] == id ? LayoutGuesser.E_JOIN : f.door[e] ? f.kind[e] : LayoutGuesser.E_WALL;
                     if (f.door[e] && !open[f.roomAt[o]]) {
                         stub[o] = true;
-                        bloodDoorSeen |= f.kind[e] == LayoutGuesser.E_BLOOD;
                     }
                 }
             }
@@ -468,6 +466,12 @@ public final class GuessEval {
                 v.room[t] = LayoutGuesser.STUB;
             }
         }
+        return v;
+    }
+
+    private static LayoutGuesser.Plan score(Floor f, boolean[] open, Score s, int draws, int tries, long seed,
+                                            LayoutGuesser.Plan last) {
+        View v = view(f, open);
         long t0 = System.nanoTime();
         Result res = LayoutGuesser.guess(v, seed, draws, tries);
         s.nanos += System.nanoTime() - t0;
@@ -555,7 +559,7 @@ public final class GuessEval {
             s.typeHit += hit ? 1 : 0;
             s.baseHit += truth == LayoutGuesser.NORMAL ? 1 : 0;
             s.shapeHit += res.roomMask[t] == (id < 0 ? 0 : f.mask[id]) ? 1 : 0;
-            if (stub[t]) {
+            if (v.room[t] == LayoutGuesser.STUB) {
                 s.stub++;
                 s.stubHit += hit ? 1 : 0;
             }
@@ -574,7 +578,7 @@ public final class GuessEval {
             boolean hit = res.bloodTile() == Long.numberOfTrailingZeros(f.mask[f.blood]);
             s.blood++;
             s.bloodHit += hit ? 1 : 0;
-            if (!bloodDoorSeen) {
+            if (java.util.Arrays.stream(v.edge).noneMatch(e -> e == LayoutGuesser.E_BLOOD)) {
                 s.bloodFar++;
                 s.bloodFarHit += hit ? 1 : 0;
             }

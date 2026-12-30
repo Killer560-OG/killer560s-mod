@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
  * join to it. An opened room's extent is known, so the tile cannot be part of it; an unopened or unknown neighbor
  * could be the rest of this room, and then nothing is guessed.
  *
+ * <p><b>One door:</b> a tile the map already shows two doors on is none of them.
+ *
  * <p><b>What it can still be:</b> Puzzle while fewer puzzle rooms are opened than the tab list's "Puzzles: (N)" (or that
  * count is unknown), Trap while no trap room is opened, Miniboss (yellow) while no miniboss room is opened: the three
  * special rooms that are always one tile.
@@ -60,6 +62,18 @@ public final class SpecialRoomGuess {
         }
         if (!oneTile(tile)) {
             return noted(tile, out, "not known to be one tile (a neighbor is unopened or joined)");
+        }
+        int doors = 0;
+        for (int[] d : HeldMap.DIRS) {
+            int nx = tile % DungeonLayout.GRID + d[0];
+            int nz = tile / DungeonLayout.GRID + d[1];
+            if (nx >= 0 && nz >= 0 && nx < DungeonLayout.GRID && nz < DungeonLayout.GRID
+                    && HeldMap.doorType(nz * DungeonLayout.GRID + nx) != DungeonLayout.DOOR_NONE) {
+                doors++;
+            }
+        }
+        if (doors > 1) {
+            return noted(tile, out, "it has " + doors + " doors, and a puzzle, trap or miniboss room has one");
         }
         int puzzles = 0;
         boolean trap = false;

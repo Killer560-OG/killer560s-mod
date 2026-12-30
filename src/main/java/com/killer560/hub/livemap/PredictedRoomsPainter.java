@@ -70,11 +70,18 @@ public final class PredictedRoomsPainter {
                     continue;
                 }
                 List<String> types = SpecialRoomGuess.candidates(tile);
-                if (types.size() == 1 || types.size() > 1 && !PredictedLayout.drawsAt(tile)) {
+                if (paints(tile, types)) {
                     drawGuess(graphics, font, cfg, tile, types, ox, oy, ppu);
                 }
             }
         }
+    }
+
+    /** Whether the Special Room Guess paints this tile: a lone answer over the layout guess only where the two agree, or
+     *  the map would show one special twice; the Blood Room behind its door is a fact. */
+    private static boolean paints(int tile, List<String> types) {
+        return !types.isEmpty() && ("BLOOD".equals(types.get(0)) || !PredictedLayout.drawsAt(tile)
+                || types.size() == 1 && PredictedLayout.paints(tile, types.get(0)));
     }
 
     private static int namedTick = Integer.MIN_VALUE;
@@ -111,7 +118,7 @@ public final class PredictedRoomsPainter {
             if (pc.isSpecialGuess() && MapPainter.hideUnrevealed()) {
                 for (int tile = 0; tile < DungeonLayout.GRID * DungeonLayout.GRID; tile += 2) {
                     if ((tile / DungeonLayout.GRID) % 2 == 0 && !covered.contains(tile)
-                            && SpecialRoomGuess.candidates(tile).size() == 1) {
+                            && SpecialRoomGuess.candidates(tile) instanceof List<String> one && one.size() == 1 && paints(tile, one)) {
                         NAMED_TILES.add(tile);
                     }
                 }
