@@ -3702,7 +3702,7 @@ public final class AutoSecretFeature {
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
         return tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
-                "the computer's reply", TTT_REPLY_TICKS - waited, false, client.player.position());
+                "the computer's reply", TTT_REPLY_TICKS - waited, false, client.player.position(), client.player.position());
     }
 
     /** A puzzle wait he may leave now (Tic Tac Toe's reply or Water Board's next lever). */
@@ -3724,7 +3724,7 @@ public final class AutoSecretFeature {
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
         RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Water Board",
-                "the next lever", left, true, client.player.position());
+                "the next lever", left, true, client.player.position(), client.player.position());
         return pick != null && startGap("Water Board", pick, left, true, client.player.position());
     }
 
@@ -3785,18 +3785,20 @@ public final class AutoSecretFeature {
     }
 
     /**
-     * The room a puzzle's wait is best spent on from {@code back} (the board) with {@code left} ticks to its next step, or null:
+     * The room a puzzle's wait is best spent on from {@code from}, ending at {@code back} (the board), with {@code left} ticks to its next step, or null:
      * its clear and the route the tour has for it. A wait nothing times (not {@code strict}) also takes what cannot be cut
      * short, a trap or another puzzle.
      */
     private static RoomStatus.Room tttGapPick(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                               int ttt, String puzzle, String until, long left, boolean strict,
-                                              net.minecraft.world.phys.Vec3 back) {
+                                              net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 back) {
         RoomStatus.Room best = null;
         double bestGain = TTT_GAP_MIN_TICKS;
         double bestWork = 0;
         double bestBack = 0;
         String bestWhat = "";
+        String close = "";
+        double closest = Double.MAX_VALUE;
         int[] skipped = new int[4]; // nothing to do, unreachable, key room first or teammate, no estimate
         double nearest = Double.MAX_VALUE;
         boolean clearsFirst = AutoSecretConfig.getInstance().getMode() == AutoSecretConfig.Mode.CLEAR_THEN_SECRET;
@@ -3819,40 +3821,46 @@ public final class AutoSecretFeature {
                 skipped[2]++;
                 continue;
             }
-            double[] est = clear ? AutoClearFeature.estimateClearOrGuess(back, r.name(), layout) : null;
+            double[] est = clear ? (strict ? AutoClearFeature.estimateClear(from, r.name())
+                    : AutoClearFeature.estimateClearOrGuess(from, r.name(), layout)) : null;
+            RoomTour.Site tile = clear && strict ? Autopilot.tileSite(r) : null;
             RoomTour.Site site = other ? Autopilot.tileSite(r) : route ? secretSite(layout, r, r.unfound(), Autopilot.keyOf(r))
                     : null;
-            if (clear && est == null || (route || other) && site == null) {
+            if (clear && (strict ? tile == null : est == null) || (route || other) && site == null) {
                 skipped[3]++;
                 continue;
             }
             double work = 0;
-            net.minecraft.world.phys.Vec3 end = back;
-            if (clear) {
+            double trips = 0;
+            net.minecraft.world.phys.Vec3 end = from;
+            if (clear && est != null) {
                 work = est[0];
                 end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
                 if (!strict && !route && AutoCrypt.princeWithClear(Autopilot.keyOf(r))) {
                     work += AutoCrypt.PRINCE_SECONDS * 20;   // the visit kills him too: that is no longer paid later either
                 }
             }
-            if (clear && strict) {
-                // A timed wait never trusts a one-spot plan or a guess for the whole room: the trip in plus the room's
-                // own clear cost as the Autopilot prices it (its tiles or spawn shape, this run's learned clear time, the
-                // room's learned median), whichever is longer (1129-sim-leavewaits-water priced Hallway ~25, it took 120+).
-                net.minecraft.world.phys.Vec3 in = net.minecraft.world.phys.Vec3.atBottomCenterOf(
-                        DungeonLayout.cellCenter(r.mainTile()));
-                work = Math.max(work, AutoClearFeature.etherTicks(back, in) + Autopilot.clearEstimate(r) * 20.0);
+            if (tile != null) {
+                // A timed wait never trusts a plan for the mobs in sight alone: at least the trip in and the room's own
+                // clear cost as the Autopilot prices it.
+                trips = RoomTour.estimate(from, tile.arrive(), layout);
+                work = Math.max(work, trips + Autopilot.clearTicks(r));
+                end = est == null ? tile.leave() : end;
             }
+            double clearing = work - trips;
             if (site != null) {
                 work += AutoClearFeature.etherTicks(end, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.arrive()))
                         + (other ? Autopilot.puzzleSeconds(r.name()) * 20 : site.work());
                 end = site.leave();
             }
-            // The trip back pays the runner's fixed cost twice over (search and settle), as the Quiz gaps found trips run long.
-            double backTicks = AutoClearFeature.etherTicks(end, back) + AutoClearFeature.ETHER_FIXED_TICKS;
-            // Strict: the whole visit and the trip back fit with a margin, so the puzzle is never late.
+            double backTicks = PuzzleWaits.backTicks(end, back, layout);
+            // Strict: the whole visit and the trip back fit with a margin and his mana covers them, so the puzzle is never late.
             double gain = !strict ? Math.min(work, left - backTicks)
-                    : work * PuzzleWaits.WORK_PAD + backTicks + PuzzleWaits.MARGIN_TICKS <= left ? work : 0;
+                    : PuzzleWaits.fits(work, backTicks, left) && Autopilot.manaFor(trips + backTicks, clearing) ? work : 0;
+            if (work + backTicks < closest) {
+                closest = work + backTicks;
+                close = String.format(Locale.US, ", least %s ~%.0f + back ~%.0f", r.name(), work, backTicks);
+            }
             nearest = Math.min(nearest, backTicks);
             if (plans ? r == planned : gain > bestGain) {
                 best = r;
@@ -3865,8 +3873,8 @@ public final class AutoSecretFeature {
         LOGGER.info(best == null
                 ? String.format(Locale.US, "[AutoSecret] %s gap: %d tick(s) to %s - no room near"
                         + " enough to spare %d (%d with nothing to do, %d off the map path, %d behind a key room or"
-                        + " taken, %d unknown; nearest trip back ~%.0f)", puzzle, left, until, TTT_GAP_MIN_TICKS, skipped[0],
-                        skipped[1], skipped[2], skipped[3], nearest == Double.MAX_VALUE ? -1 : nearest)
+                        + " taken, %d unknown; nearest trip back ~%.0f%s)", puzzle, left, until, TTT_GAP_MIN_TICKS, skipped[0],
+                        skipped[1], skipped[2], skipped[3], nearest == Double.MAX_VALUE ? -1 : nearest, close)
                 : String.format(Locale.US, "[AutoSecret] %s gap: %d tick(s) to %s - %s meanwhile"
                         + " (visit ~%.0f, back ~%.0f, spares ~%.0f tick(s); %s)", puzzle, left, until, best.name(), bestWork,
                         bestBack, bestGain, bestWhat));
@@ -4003,6 +4011,20 @@ public final class AutoSecretFeature {
             RoomStatus.Room next = tttPlanned(layout, RoomStatus.rooms(), dist, ttt.room(), TTT_REPLY_TICKS
                     - (com.killer560.hub.util.SessionRecorderSink.tick() - tttGapWeighed));
             if (next != null) {
+                LOGGER.info("[AutoSecret] {} gap: {} done - {} before the board", gapPuzzle, tttGapRoom, next.name());
+                com.killer560.hub.autoclear.ChestClearRule.returnNow(next.name(), "it is cleared while " + gapPuzzle + " waits");
+                tttGapRoom = next.name();
+                tttGapStage = 0;
+                if (tttVisit(layout, next, dist)) {
+                    return true;
+                }
+            }
+        } else if ("Water Board".equals(gapPuzzle)) {
+            // What is left of the wait goes on one more room as long as that fits too (a visit cut short leaves none).
+            net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
+            RoomStatus.Room next = me == null || gapBoard == null || PuzzleWaits.left() <= 0 ? null : tttGapPick(layout, RoomStatus.rooms(), dist, ttt.room(),
+                    gapPuzzle, "the next lever", PuzzleWaits.left(), true, me.position(), gapBoard);
+            if (next != null && !next.name().equals(tttGapRoom)) {
                 LOGGER.info("[AutoSecret] {} gap: {} done - {} before the board", gapPuzzle, tttGapRoom, next.name());
                 com.killer560.hub.autoclear.ChestClearRule.returnNow(next.name(), "it is cleared while " + gapPuzzle + " waits");
                 tttGapRoom = next.name();

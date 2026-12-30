@@ -2802,6 +2802,18 @@ final class Autopilot {
         return com.killer560.hub.autoclear.RoomCosts.seconds(r.name(), shaped);
     }
 
+    /** {@link #clearEstimate} in ticks, corrected by what his own clears of the room took. */
+    static double clearTicks(RoomStatus.Room r) {
+        return clearEstimate(r) * AutopilotEstimates.factor(AutopilotPlanner.Kind.CLEAR + ":" + keyOf(r)) * 20.0;
+    }
+
+    /** Mana for the warps of {@code ticks} of trips and the casts of {@code clear} ticks of clearing is there (or he shows none). */
+    static boolean manaFor(double ticks, double clear) {
+        AutopilotPlanner.Mana m = mana();
+        return m.max() <= 0 || m.now() >= RunPlan.tripMana(ticks / 20.0, m.warp())
+                + RunPlan.warpsPerSecond(AutopilotPlanner.Kind.CLEAR) * clear / 20.0 * m.warp();
+    }
+
     /** The map has not shown this room yet (sim: an insta room nobody has stood next to), so an etherwarp in insta clears it. */
     static boolean unshown(DungeonLayout layout, RoomStatus.Room r) {
         if (com.killer560.hub.dungeon.SimHooks.isActive()) {
