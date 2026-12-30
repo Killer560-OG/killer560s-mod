@@ -3476,14 +3476,18 @@ public final class ClearExecutor {
         }
     }
 
+    /** Ticks a trip waits on the search already planning its path before it searches for itself. */
+    private static final int AWAIT_AHEAD_TICKS = 4;
+
     /** A search that never hands back would hold every later click off for good: give up on it after 10 s. */
     private static void tickPathSearch() {
         if (!pathPending) {
             pathPendingTicks = 0;
             return;
         }
-        if (awaiting != null && ++pathPendingTicks > 60) {
-            releaseAwaiting("the search planning ahead took over 3 s");
+        if (awaiting != null && ++pathPendingTicks > AWAIT_AHEAD_TICKS) {
+            inflight = null;   // or plan() waits on it again; queued behind this trip's search it gives way
+            releaseAwaiting("the search planning ahead is slow");
             return;
         }
         if (awaiting == null && ++pathPendingTicks > PATH_SEARCH_LIMIT_TICKS) {
