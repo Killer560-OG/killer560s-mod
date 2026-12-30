@@ -3289,6 +3289,9 @@ public final class ClearExecutor {
     /** Uses sent from a trip's last landing before the server answered it ({@link #useAhead}), ever - for the testkit. */
     private static int usesAhead = 0;
 
+    /** The landing the last use ahead was sent from: its answer can come in that landing's own tick. */
+    private static Vec3 sentAheadFrom;
+
     public static int usesAhead() {
         return usesAhead;
     }
@@ -3337,6 +3340,7 @@ public final class ClearExecutor {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
         }
         usesAhead++;
+        sentAheadFrom = land;
         return true;
     }
 
@@ -3473,6 +3477,28 @@ public final class ClearExecutor {
             for (int i = confirmed; i < issued.size(); i++) {
                 if (landedOn(at, issued.get(i), LAND_XZ, LAND_Y)) {
                     match = i;
+                }
+            }
+            // Our use sent ahead from a landing was answered in the same tick: the landing is judged by the answer before it.
+            Vec3 between = match < 0 && arrived > 1 ? com.killer560.hub.util.RightClick.previousTeleportAnswer() : null;
+            if (between != null && sentAheadFrom != null && landedOn(between, sentAheadFrom, LAND_XZ, LAND_Y)) {
+                for (int i = confirmed; i < issued.size(); i++) {
+                    if (issued.get(i) == sentAheadFrom) {
+                        noteHopLanded(i);
+                        confirmed = i + 1;
+                        lastGood = sentAheadFrom;
+                        ticksSinceProgress = 0;
+                        strayWarps = 0;
+                        sentAheadFrom = null;
+                        if (confirmed >= issued.size() && (nodes == null || nodes.isEmpty()) && syncDelay == 1) {
+                            completeArrival(client, true);
+                            return false;
+                        }
+                        if (planGoalAgain()) {
+                            return false;
+                        }
+                        break;
+                    }
                 }
             }
             if (match >= 0) {

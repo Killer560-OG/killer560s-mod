@@ -159,7 +159,19 @@ public final class RightClick {
         sentPitch = player.getXRot();
         sentKnown = true;
         lookAnswered = true;
-        teleportAnswered(player.position());
+        previousAnswer = ActionGate.currentTick() == answerTick ? lastAnswer : null;
+        answerTick = ActionGate.currentTick();
+        lastAnswer = player.position();
+        teleportAnswered(lastAnswer);
+    }
+
+    private static Vec3 lastAnswer;
+    private static Vec3 previousAnswer;
+    private static long answerTick;
+
+    /** Where the teleport answer before the newest one put him, when both came in this tick; else null. */
+    public static Vec3 previousTeleportAnswer() {
+        return ActionGate.currentTick() - answerTick > 1 ? null : previousAnswer;
     }
 
     private static boolean lookAnswered;
