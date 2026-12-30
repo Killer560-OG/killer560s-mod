@@ -86,7 +86,8 @@
      "Auto Routes waits for a thrown pearl through server lag instead of walking back to throw again",
      "Map and Auto Clear warps no longer overshoot by a block when a short teleport goes past a wither door that is opening",
      "Run History and Share To Website no longer time a new run from an earlier run's start when Split Timers was turned off in between.",
-     "Map and Auto Clear warps no longer aim through a block edge and land a block off"
+     "Map and Auto Clear warps no longer aim through a block edge and land a block off",
+     "Secret Aura turns to a chest or lever while its click delay still runs, so each click goes a tick sooner"
     ]
    }
   ]

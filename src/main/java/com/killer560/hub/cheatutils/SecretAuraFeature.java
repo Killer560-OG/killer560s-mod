@@ -239,8 +239,7 @@ public final class SecretAuraFeature {
      * keys held (those looks go by {@code PacketLook}). Client thread.
      */
     public static void turnAhead(Minecraft client) {
-        if (com.killer560.hub.util.TurnFirst.anyTurnOut() || com.killer560.hub.util.PacketLook.keysHeld(client.player)
-                || Activities.isRunning("ap3")) {
+        if (!mayTurnAhead(client)) {
             return;
         }
         lookOnly = true;
@@ -250,6 +249,14 @@ public final class SecretAuraFeature {
             lookOnly = false;
         }
     }
+
+    private static boolean mayTurnAhead(Minecraft client) {
+        return !com.killer560.hub.util.TurnFirst.anyTurnOut() && !com.killer560.hub.util.PacketLook.keysHeld(client.player)
+                && !Activities.isRunning("ap3");
+    }
+
+    /** A click due this soon (a tick and its jitter) has its body turn sent now, so it goes the first tick it may. */
+    private static final long SOON_MS = 75;
 
     /**
      * {@link #turnAhead} with the landing warp's sneak still the last input sent: this tick's input lets it up (nothing of
@@ -384,6 +391,10 @@ public final class SecretAuraFeature {
         BlockPos bestPos = null;
         String bestKind = null;
         double bestDist = Double.MAX_VALUE;
+        // The nearest one still in its in-range wait that is due by the next tick.
+        BlockPos soonPos = null;
+        String soonKind = null;
+        double soonDist = Double.MAX_VALUE;
         Set<Long> seenNow = SEEN_NOW;
         seenNow.clear();
         // A route node standing on its await for this very click, or Auto Secret holding the next trip for it: no in-range
@@ -435,11 +446,15 @@ public final class SecretAuraFeature {
             }
             seenNow.add(key);
             long first = firstSeenMs.computeIfAbsent(key, k -> now);
+            boolean waiting = false;
             if (!routeWaits && !(ap3Running && "bossLever".equals(kind)) && now - first < cfg.getAuraCooldownMs()
                     && !com.killer560.hub.autopuzzles.PuzzleHooks.awaitsChest.test(pos)) {
                 logCand(key, "inRangeWaitingClickDelay", kind, pos, distSq, "inRangeMs=" + (now - first)
                         + " needMs=" + cfg.getAuraCooldownMs());
-                continue;
+                if (lookOnly || now - first + SOON_MS < cfg.getAuraCooldownMs()) {
+                    continue;
+                }
+                waiting = true;
             }
             Attempt a = attempts.get(key);
             if (a != null && now - a.lastMs() < RETRY_AFTER_MS) {
@@ -455,6 +470,14 @@ public final class SecretAuraFeature {
                 logCand(key, "behindCrusher", kind, pos, distSq, "a crusher is between the eye and it");
                 continue;
             }
+            if (waiting) {
+                if (distSq < soonDist) {
+                    soonDist = distSq;
+                    soonPos = pos.immutable();
+                    soonKind = kind;
+                }
+                continue;
+            }
             logCand(key, a == null ? "eligible" : "eligibleRetry" + a.count(), kind, pos, distSq,
                     a == null ? "attempts=0" : "attempts=" + a.count());
             if (distSq < bestDist) {
@@ -465,6 +488,14 @@ public final class SecretAuraFeature {
         }
         firstSeenMs.keySet().retainAll(seenNow);
 
+        // Turn only, this tick: the click itself still waits out his delay.
+        boolean ahead = false;
+        if (bestPos == null && soonPos != null && !cfg.auraSkipsTurn() && mayTurnAhead(client)) {
+            bestPos = soonPos;
+            bestKind = soonKind;
+            bestDist = soonDist;
+            ahead = true;
+        }
         if (bestPos == null) {
             if (lastChosenLogged != Long.MIN_VALUE) {
                 lastChosenLogged = Long.MIN_VALUE;
@@ -481,7 +512,11 @@ public final class SecretAuraFeature {
         if (now - lastClickMs < cfg.getAuraCooldownMs() && !(ap3Running && "bossLever".equals(bestKind))) {
             logHeld("cooldown", "global click cooldown: sinceLastClickMs=" + (now - lastClickMs) + " cooldownMs="
                     + cfg.getAuraCooldownMs() + " target=" + bestKind + "@" + xyz(bestPos));
-            return;
+            if (lookOnly || now - lastClickMs + SOON_MS < cfg.getAuraCooldownMs() || cfg.auraSkipsTurn()
+                    || !mayTurnAhead(client)) {
+                return;
+            }
+            ahead = true;
         }
         // Stands down while the interactive map is traveling (isBusy() covers the whole trip): this aura grabs whatever
         // secret comes into range, so etherwarping across a room would leave a route half done. Placed here so the
@@ -554,9 +589,13 @@ public final class SecretAuraFeature {
             // The route's own camera hold is over while it waits for this click: given back now, not waited out as a stranger's.
             com.killer560.hub.autoroutes.RouteExecutor.handBackForAwait(client);
         }
-        if (lookOnly) {
+        if (lookOnly || ahead) {
             if (hit != null && !cfg.auraSkipsTurn()) {
                 TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0, eye);
+            }
+            if (ahead && !TURN.isTurned()) {
+                // Nothing moved: the tick is another actor's.
+                com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
             }
             return;
         }
