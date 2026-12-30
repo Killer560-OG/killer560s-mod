@@ -1031,7 +1031,7 @@ final class Autopilot {
                     || AutoSecretFeature.noPathFromHere(t.roomKey())) {
                 continue;
             }
-            int tombs = Math.min(t.crypts(), cryptsLeft);
+            int tombs = BoomPlan.tombs(t.roomKey(), Math.min(t.crypts(), cryptsLeft));
             if (tombs <= 0) {
                 continue;
             }
@@ -1968,6 +1968,7 @@ final class Autopilot {
             AutoSecretFeature.sayAutopilot("Auto Clear is off - no room clears this run (Solo cannot reach 300 without them)");
         }
         List<Integer> rush = AutoClearFeature.bloodRushRooms(layout);
+        BoomPlan.make(layout, rooms, secreted, s, party);
         realTravel = realTravel(layout, rooms, dist);
         // Who in the party owns which task this decide (nobody, alone).
         PartyLoop.plan(layout, rooms);
@@ -2054,17 +2055,20 @@ final class Autopilot {
                     && !r.isType("PUZZLE") && !r.isType("BLOOD") && !r.isType("ENTRANCE")) {
                 Route route = RouteStore.getInstance().forRoom(r.name());
                 if (route != null && route.startNode() != null) {
-                    double secs = travel + AutopilotEstimates.routeWork(route, offStart(layout, r));
-                    int crypts = 0;
-                    for (com.killer560.hub.autoroutes.RouteNode n : route.nodes()) {
-                        crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
-                    }
+                    com.killer560.hub.autoroutes.RouteBooms.Part part = BoomPlan.of(r.name());
+                    List<com.killer560.hub.autoroutes.RouteNode> nodes = part == null ? route.nodes() : part.kept(route.nodes());
+                    double secs = travel + AutopilotEstimates.routeWork(route, nodes, offStart(layout, r));
+                    int crypts = BoomPlan.crypts(nodes);
                     // Its rotation is not known yet (a tile not loaded: Pipes with 3 of 4, ap-unknown-rotation-1202): no start
                     // node to warp to, so go there once to load it - this pick is then a plain trip, the secret comes next.
                     AutopilotPlanner.Kind kind = secretKind(layout.clayRotation(r.room()) == null, explored.contains(r.mainTile()));
+                    int worth = com.killer560.hub.autoroutes.SecretCoverage.worth(r.name(), route, r.secrets(), r.unfound());
+                    if (part != null) {
+                        worth = part.worth(worth, route.nodes());
+                        kind = worth + crypts > 0 ? kind : null;   // nothing in it without a Superboom
+                    }
                     if (kind != null) {
-                        digsIn.put(key, RouteTimes.digs(route, route.nodes()));
-                        int worth = com.killer560.hub.autoroutes.SecretCoverage.worth(r.name(), route, r.secrets(), r.unfound());
+                        digsIn.put(key, RouteTimes.digs(route, nodes));
                         secretsIn.put(key, worth);
                         into.add(new AutopilotPlanner.Candidate(kind, key,
                                 AutopilotScore.secretGain(s, worth, party) + AutopilotScore.cryptGain(s, crypts),

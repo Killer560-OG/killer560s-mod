@@ -61,6 +61,8 @@ public final class AutoGfsFeature {
 
     /** Sends of one item that brought nothing back before it is left alone for the rest of the world. */
     static final int MAX_TRIES = 3;
+    /** No refill for fewer than this. */
+    private static final int MIN_REFILL = 4;
 
     private static final Set<RefillItem> emptySacks = EnumSet.noneOf(RefillItem.class);
     private static final Deque<RefillItem> pending = new ArrayDeque<>();
@@ -71,6 +73,9 @@ public final class AutoGfsFeature {
     /** The item whose /gfs is out and unanswered, and how many of it were held when it was sent. */
     private static RefillItem sent = null;
     private static int countAtSend = 0;
+    private static int asked = 0;
+    /** The sack gave fewer Superbooms than asked: it is empty now, though the game never said so. */
+    private static boolean boomSackShort;
     /** Logging only: the gate last logged (null = running). */
     private static String lastGateLogged = "init";
 
@@ -103,6 +108,7 @@ public final class AutoGfsFeature {
             }
             lastLevel = client.level;
             emptySacks.clear();
+            boomSackShort = false;
             pending.clear();
             java.util.Arrays.fill(misses, 0);
             sent = null;
@@ -116,6 +122,9 @@ public final class AutoGfsFeature {
                 LOGGER.info("[AutoGfs] refill arrived: {} {} -> {} after {} ms", sent.sackName, countAtSend,
                         count(client, sent), System.currentTimeMillis() - lastCommandMs);
                 misses[sent.ordinal()] = 0;
+                if (sent == RefillItem.BOOM) {   // a few may have been used while it came
+                    boomSackShort = count(client, sent) - countAtSend < asked - MIN_REFILL;
+                }
                 sent = null;
                 SackCommands.answered();
             } else if (!SackCommands.awaiting()) {
@@ -196,6 +205,7 @@ public final class AutoGfsFeature {
         lastCommandMs = now;
         sent = item;
         countAtSend = before;
+        asked = amount;
     }
 
     /** @return how many to pull, or 0 if no refill is due. */
@@ -209,7 +219,20 @@ public final class AutoGfsFeature {
         }
         // Only what tops the stack off, never a full stack - the same amount Legit GFS asks for.
         int missing = com.killer560.hub.gfs.LegitGfs.topOffAmount(item.maxStack, current);
-        return missing >= 4 ? missing : 0;
+        return missing >= MIN_REFILL ? missing : 0;
+    }
+
+    /** Whether Superbooms can still come from the sacks in this world; with {@code held} none the next check is made at once. */
+    public static boolean superboomsToCome(int held) {
+        CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
+        if (!cfg.isAutoGfsEnabled() || !cfg.isGfsSuperbooms() || boomSackShort || emptySacks.contains(RefillItem.BOOM)
+                || held == 0 && cfg.isGfsSkipIfNone() || !SackCommands.available(Minecraft.getInstance())) {
+            return false;
+        }
+        if (held == 0) {
+            lastCheckMs = 0;
+        }
+        return true;
     }
 
     private static int count(Minecraft client, RefillItem item) {

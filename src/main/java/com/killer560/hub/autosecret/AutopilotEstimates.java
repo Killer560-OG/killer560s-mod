@@ -59,7 +59,12 @@ final class AutopilotEstimates {
      * the room (-1 outside it: the trip from another room already ends on it).
      */
     static double routeWork(Route route, double offStart) {
-        return RouteTimes.seconds(route) + (offStart > 1.5 ? START_WARP_SECONDS : 0.0);
+        return routeWork(route, route.nodes(), offStart);
+    }
+
+    /** {@code nodes}: those of its nodes that run. */
+    static double routeWork(Route route, List<RouteNode> nodes, double offStart) {
+        return RouteTimes.seconds(route, nodes) + (offStart > 1.5 ? START_WARP_SECONDS : 0.0);
     }
 
     /** A go-back's work in {@code roomName}: the warp onto its first missed node and those nodes. */

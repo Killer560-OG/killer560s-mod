@@ -100,6 +100,7 @@ public final class RouteRunMemory {
         routedRooms.clear();
         progress.clear();
         boomedNodes.clear();
+        RouteBooms.forget();
         givenUpNodes.clear();
         givenUpRooms.clear();
         deadBats.clear();
@@ -283,6 +284,12 @@ public final class RouteRunMemory {
         if (firedNodes.size() < 2048) {
             firedNodes.add(nodeKey);
         }
+    }
+
+    /** A node that began was left out (no Superboom for it): it is still to run. */
+    static void notFired(String nodeKey) {
+        check();
+        firedNodes.remove(nodeKey);
     }
 
     /**

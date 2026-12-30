@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /** A short etherwarp hop as the Aspect of the Void's plain teleport: the same landing for a quarter of the mana. */
-final class PlainHop {
+public final class PlainHop {
 
     private static final double STANDING_EYE = 1.62;
 
@@ -20,7 +20,7 @@ final class PlainHop {
      * the server casts it from the standing or the crouched eye (the sneak it has just heard go), from a landing 0.05 up or
      * settled, and lands on that block as an etherwarp too, for a server that still has him sneaking.
      */
-    static float[] look(Level level, Vec3 feet, BlockPos block) {
+    public static float[] look(Level level, Vec3 feet, BlockPos block) {
         double range = TeleportUtils.etherRange() - 49.0; // both ranges carry the item's tuners: 8 and 57 without any
         double reach = range + 1.7; // his feet to the landing, against the eye to a point in or over it
         if (range <= 0.0 || feet.distanceToSqr(Vec3.atBottomCenterOf(block.above())) > reach * reach

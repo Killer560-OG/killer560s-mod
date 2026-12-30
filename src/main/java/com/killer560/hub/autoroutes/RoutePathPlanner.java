@@ -504,11 +504,11 @@ public final class RoutePathPlanner {
         REPAIRS.clear();
     }
 
-    /**
-     * The first of {@code hops} no look from its own spot lands although its block is there; -1 for none, or when a
-     * warp's line crosses a chunk that is not loaded.
-     */
-    private static int deadHop(RouteCoords.Frame frame, List<RouteNode.PathHop> hops, java.util.Set<Long> air) {
+    /** {@link #deadHop}: a warp's line crosses a chunk that is not loaded. */
+    static final int NOT_LOADED = -2;
+
+    /** The first of {@code hops} no look from its own spot lands although its block is there; -1 for none, or {@link #NOT_LOADED}. */
+    static int deadHop(RouteCoords.Frame frame, List<RouteNode.PathHop> hops, java.util.Set<Long> air) {
         net.minecraft.world.level.Level level = Minecraft.getInstance().level;
         double range = ClearExecutor.hopRange() + 1.0;
         for (int i = 0; i < hops.size(); i++) {
@@ -519,7 +519,7 @@ public final class RoutePathPlanner {
             int z = net.minecraft.util.Mth.floor(eye.z);
             if (level == null || !com.killer560.hub.util.ClientChunks.allLoaded(level, Math.min(x, t.getX()),
                     Math.min(z, t.getZ()), Math.max(x, t.getX()), Math.max(z, t.getZ()))) {
-                return -1;
+                return NOT_LOADED;
             }
             if (!EtherwarpPathfinder.canLand(level, air, eye, RouteCoords.toRealYaw(frame, h.yaw()), h.pitch(), t,
                     range)) {

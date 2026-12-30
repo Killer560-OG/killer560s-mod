@@ -379,6 +379,7 @@ public final class AutoSecretFeature {
         puzzleHoldsSaid.clear();
         noRouteSaid.clear();
         noBoomSaid.clear();
+        BoomPlan.clear();
         instaTried.clear();
         instaKeySaid.clear();
         keysSeenAtDoor.clear();
@@ -782,6 +783,21 @@ public final class AutoSecretFeature {
                 && !AutoCrypt.routeAheadOfPrince(layout, target);
     }
 
+    public static boolean pilotDrives() {
+        return pilot && isRunning();
+    }
+
+    /** {@link BoomPlan#of}: what {@code room}'s route runs without, null for nothing. */
+    public static com.killer560.hub.autoroutes.RouteBooms.Part withoutBooms(String room) {
+        return BoomPlan.of(room);
+    }
+
+    /** {@link BoomPlan#leaves}. */
+    public static com.killer560.hub.autoroutes.RouteBooms.Part leavesBoom(Route route,
+            com.killer560.hub.autoroutes.RouteCoords.Frame frame, RouteNode boom, boolean held) {
+        return BoomPlan.leaves(route, frame, boom, held);
+    }
+
     /**
      * Solo: a secret route stops the tick the S+ needs no more of its secrets (ap-score-overshoot-1129, killer560 11-30:
      * "why does it keep finishing so far above 300 score?"). The calculator reads under 300 then (blood, a puzzle or a clear
@@ -1091,7 +1107,7 @@ public final class AutoSecretFeature {
         int[] counted = roomCount(room);
         String taking = takingHere(client, room, counted, 0);
         if (taking == null) {
-            if (counted != null) {
+            if (counted != null && BoomPlan.of(room) == null) {
                 com.killer560.hub.autoroutes.SecretCoverage.learn(room, RouteStore.getInstance().forRoom(room), counted[1], counted[0]);
             }
             if (counted == null || counted[0] >= counted[1]) {
@@ -4848,13 +4864,30 @@ public final class AutoSecretFeature {
      * #worthGoingBack} refuses, one with every secret counted, or one where no node can be named for what is missing.
      */
     static GoBack goBackNodes(RoomStatus.Room r) {
+        GoBack gb = goBackAll(r);
+        com.killer560.hub.autoroutes.RouteBooms.Part part = gb == null || gb.nodes().isEmpty() ? null : BoomPlan.of(r.name());
+        if (part == null) {
+            return gb;
+        }
+        List<RouteNode> nodes = part.kept(gb.nodes());
+        int missing = part.worth(gb.missing(), gb.nodes());
+        return missing + BoomPlan.crypts(nodes) > 0 ? new GoBack(missing, nodes) : fetchBack(r);
+    }
+
+    /** {@link #goBackNodes} with a Superboom for every node of it. */
+    static GoBack goBackAll(RoomStatus.Room r) {
         GoBack routed = routedGoBack(r);
         if (routed != null || !pilot || !SecretFetch.on() || !secreted.contains(r.name()) || revisited.contains(r.name())
                 || r.name().equals(leaveWaitRoom) || r.isType("TRAP")) {
             return routed;
         }
-        int missed = SecretFetch.count(r);
-        return missed > 0 ? new GoBack(missed, List.of()) : null;   // only secrets its route never takes
+        return fetchBack(r);
+    }
+
+    /** Only the secrets its route never takes, null without one. */
+    private static GoBack fetchBack(RoomStatus.Room r) {
+        int missed = pilot && SecretFetch.on() && !revisited.contains(r.name()) ? SecretFetch.count(r) : 0;
+        return missed > 0 ? new GoBack(missed, List.of()) : null;
     }
 
     private static GoBack routedGoBack(RoomStatus.Room r) {

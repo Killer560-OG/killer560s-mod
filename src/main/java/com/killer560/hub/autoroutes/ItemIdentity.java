@@ -229,4 +229,18 @@ public final class ItemIdentity {
         return findHotbarSlotById(player, SUPERBOOM_IDS);
     }
 
+    /** The Superbooms in the hotbar, {@link Integer#MAX_VALUE} with an infinite one. */
+    public static int superbooms(net.minecraft.client.player.LocalPlayer player) {
+        int n = 0;
+        for (int slot = 0; slot <= 8; slot++) {
+            net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(slot);
+            String id = ItemNbt.baseId(stack);
+            if (SUPERBOOM_IDS[0].equalsIgnoreCase(id)) {
+                return Integer.MAX_VALUE;
+            }
+            n += SUPERBOOM_IDS[1].equalsIgnoreCase(id) ? stack.getCount() : 0;
+        }
+        return n;
+    }
+
 }

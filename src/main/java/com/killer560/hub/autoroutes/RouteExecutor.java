@@ -236,6 +236,120 @@ public final class RouteExecutor {
     private static long warpAge(InFlight f) {
         return com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() - f.sentAt();
     }
+    // ---- The warp that opens a chain as a plain teleport (livemap/autoclear/PlainHop): the same landing for a quarter of the mana ----
+    private static final int PLAIN_PAUSE_TICKS = 200;
+    /** The warp under way went without sneak; the sneak was let go for it at a low bar; no warp goes so until this tick. */
+    private static boolean warpPlain;
+    private static boolean plainAsked;
+    private static long plainPausedUntil = Long.MIN_VALUE;
+    private static int plainHops;
+    /** {@link #plainLook}'s last answer and what it was asked for. */
+    private static RouteNode plainNode;
+    private static int plainHop;
+    private static Vec3 plainFrom;
+    private static BlockPos plainBlock;
+    private static long plainAt;
+    private static float[] plainAim;
+
+    /** Warps sent as a plain teleport - read by the testkit. */
+    public static int plainHops() {
+        return plainHops;
+    }
+
+    private record Shot(Vec3 from, BlockPos block, float yaw, float pitch) {
+        static Shot of(RouteNode.PathHop h) {
+            return new Shot(RouteCoords.toReal(frame, h.ox(), h.oy(), h.oz()), RouteCoords.toRealBlock(frame, h.target()),
+                    RouteCoords.toRealYaw(frame, h.yaw()), h.pitch());
+        }
+
+        /** Whether it goes though the sneak is fresh: a look onto its block from the standing and the crouched eye. */
+        boolean goesFresh(LocalPlayer player, Vec3 at) {
+            double range = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0;
+            TeleportUtils.Rotation rot = TeleportUtils.reaim(new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z), block,
+                    range, yaw, Mth.clamp(pitch, -90f, 90f));
+            return rot != null && com.killer560.hub.util.RightClick.aimForBothEyes(Minecraft.getInstance(), player, at, at,
+                    block, range, rot.yaw(), rot.pitch()) != null;
+        }
+    }
+
+    /**
+     * The look that takes warp {@code hop} of {@code node} (-1: its own) from {@code feet} onto {@code block} without sneak,
+     * or null when it stays an etherwarp: no such look, a burst takes it in one tick with the rest, the use may pair with a
+     * block click, or one of the two warps chained behind it would wait on the sneak pressed again.
+     */
+    private static float[] plainLook(LocalPlayer player, RouteNode node, int hop, Vec3 feet, BlockPos block) {
+        if (block == null || AutoRoutesConfig.getInstance().isLegitMode() || execTicks < plainPausedUntil
+                || player.level() == null || burstAhead()) {
+            return null;
+        }
+        if (node != plainNode || hop != plainHop || !block.equals(plainBlock) || execTicks - plainAt > 5
+                || feet.distanceTo(plainFrom) > 1.0e-3) {
+            plainNode = node;
+            plainHop = hop;
+            plainBlock = block;
+            plainFrom = feet;
+            plainAt = execTicks;
+            plainAim = com.killer560.hub.livemap.autoclear.PlainHop.look(player.level(), feet, block);
+            if (plainAim != null && !behindGoes(player, node, hop, Vec3.atBottomCenterOf(block.above()))) {
+                plainAim = null;
+            }
+        }
+        return plainAim == null || com.killer560.hub.util.RightClick.mayPairFrom(player, feet, plainAim[0], plainAim[1])
+                ? null : plainAim;
+    }
+
+    /** The two warps chained behind go on their own ticks, the first from {@code land}. */
+    private static boolean behindGoes(LocalPlayer player, RouteNode node, int hop, Vec3 land) {
+        List<Shot> behind = new ArrayList<>();
+        for (int i = hop + 1; hop >= 0 && i < hops(node).size() && behind.size() < 2; i++) {
+            behind.add(Shot.of(hops(node).get(i)));
+        }
+        RouteNode next = behind.size() < 2 ? chainNext(node) : null;
+        if (next != null && next.type == RouteNode.Type.PATH) {
+            for (int i = 0; i < next.pathHops.size() && behind.size() < 2; i++) {
+                behind.add(Shot.of(next.pathHops.get(i)));
+            }
+        } else if (next != null) {
+            int then = unfiredAfter(ordered.indexOf(next));
+            if (!next.hasLanding || behind.isEmpty() && then < ordered.size() && bareWarp(ordered.get(then))) {
+                return false;
+            }
+            behind.add(new Shot(RouteCoords.toReal(frame, next.relativePos()), landingBlock(RouteCoords.toReal(frame,
+                    next.landingX, next.landingY, next.landingZ)), RouteCoords.toRealYaw(frame, next.yaw), next.pitch));
+        }
+        return (behind.isEmpty() || behind.get(0).goesFresh(player, land))
+                && (behind.size() < 2 || behind.get(1).goesFresh(player, behind.get(1).from()));
+    }
+
+    /** Multi Warps can send the warps ahead in one tick, for which the sneak stays down. */
+    private static boolean burstAhead() {
+        return AutoRoutesConfig.getInstance().isChargedChain() && com.killer560.hub.blink.BlinkCharge.banked() > 0
+                && com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax() >= 2;
+    }
+
+    /** The route tick whose input has the sneak up for a plain teleport, over {@link #forceSneak}. */
+    private static long sneakUpAt = -1;
+
+    /** The first warp of a node with none just gone or in the air (between chained warps the sneak is never let go), his own
+     *  sneak key up. */
+    private static boolean opensChain() {
+        return hopIndex <= 0 && inFlight.isEmpty() && !Minecraft.getInstance().options.keyShift.isDown() && (newestWarp == null || warpAge(newestWarp) > 2)
+                && com.killer560.hub.livemap.autoclear.ClearExecutor.ticksSinceLastWarp() > 2;
+    }
+
+    /** Where the warp under way puts him on {@code block}: 0.05 up after an etherwarp, on the block after a plain teleport. */
+    private static Vec3 landingOn(BlockPos block) {
+        return new Vec3(block.getX() + 0.5, com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(
+                Minecraft.getInstance().level, block) + (warpPlain ? 0.0 : 0.05), block.getZ() + 0.5);
+    }
+
+    /** A warp sent without sneak was refused or landed elsewhere: none goes so for a while. */
+    private static void plainMissed() {
+        if (warpPlain || inFlight.stream().anyMatch(f -> f.landing() != null && f.landing().y == Math.floor(f.landing().y))) {
+            plainPausedUntil = execTicks + PLAIN_PAUSE_TICKS;
+        }
+    }
+
     /** Every warp in flight, oldest first; the server answers them in this order. */
     private static final java.util.ArrayDeque<InFlight> inFlight = new java.util.ArrayDeque<>();
     /** Where the server will have him once every warp in flight lands - the newest's landing - or null with none. */
@@ -1185,6 +1299,10 @@ public final class RouteExecutor {
         chainAfterLanding = false;
         landingConfirmed = false;
         execTicks = 0;
+        plainPausedUntil = Long.MIN_VALUE;
+        plainNode = null;
+        warpPlain = false;
+        sneakUpAt = -1;
         serverMovedAt = Long.MIN_VALUE / 2;
         aimTurnPos = null; // execTicks starts again: a count from the last run must not carry over
         // A route most often starts on the map's warp landing (the start node arms on that tick, no hold): a boom there
@@ -1849,7 +1967,7 @@ public final class RouteExecutor {
         // Nor under a screen: a vanilla client's keys are all up while one is open, and a container closed while the
         // input packet says sneaking is GrimAC MultiActionsD (2026-10-05, 62-argrim: an await met by the chest click
         // itself started the etherwarp's sneak a tick before the chest's window arrived).
-        return running && forceSneak && !(activeNode != null && awaitHeld)
+        return running && forceSneak && sneakUpAt != execTicks && !(activeNode != null && awaitHeld)
                 && !AutoRoutesFeature.screenBlocks(Minecraft.getInstance()) && !closeHeld();
     }
 
@@ -3452,6 +3570,16 @@ public final class RouteExecutor {
                         AutoRoutesConfig.getInstance().getHeight(), feetBox(player))
                 && landedIn(node, player.getBoundingBox())) {
             stepTicks = 0;
+            return;
+        }
+        RouteBooms.Part without = step == Step.PREP && pilotBooms() ? com.killer560.hub.autosecret.AutoSecretFeature.withoutBooms(route.roomName()) : null;
+        if (without != null && node.type != RouteNode.Type.BOOM && without.lost().contains(node)) {
+            leaveOut(node);
+            if (node == without.cut()) {
+                stop(NO_BOOM_REST);
+            } else {
+                finishAction();
+            }
             return;
         }
         switch (node.type) {
@@ -5311,6 +5439,7 @@ public final class RouteExecutor {
             warpRetries = 0;
             ackRetries = 0;
             warpForced = false;
+            plainAsked = false;
             int slot = ItemIdentity.findEtherwarpSlot(player);
             if (slot < 0) {
                 LOGGER.info("[AutoRoutes] Etherwarp: no hotbar item with ethermerge / ETHERWARP_CONDUIT");
@@ -5420,7 +5549,9 @@ public final class RouteExecutor {
             // hop. lastSentInput is what the last ServerboundPlayerInputPacket said, and that packet was sent before
             // anything this tick sends, so the server applies the sneak first (handlePlayerInput -> setShiftKeyDown).
             // No round trip to wait for.
-            if (!player.getLastSentInput().shift()) {
+            float[] plain = player.getLastSentInput().shift() || warpForced ? null
+                    : plainLook(player, node, hopIndex, feet(player), warpTarget);
+            if (plain == null && !player.getLastSentInput().shift()) {
                 if (stepTicks > SNEAK_TIMEOUT) {
                     LOGGER.info("[AutoRoutes] Etherwarp: sneak never reached the server (client shift={}, input mixin={})",
                             player.isShiftKeyDown(), mixinApplied);
@@ -5573,7 +5704,20 @@ public final class RouteExecutor {
             // window still cast standing in 1 of 4 runs): Hypixel may cast this warp from his standing eye (1.62, not 1.27) and land
             // a block or two further. The look goes where both eyes land on the block, no tick spent; with no such look the warp
             // waits one tick for the sneak to age (standeye-ar-1123; the same helper Auto Clear's hops use).
-            if (!warpForced && warpTarget != null && !AutoRoutesConfig.getInstance().isLegitMode()
+            if (plain == null && !plainAsked && !warpForced && opensChain() && com.killer560.hub.modules.Modules.installed("playerstats")
+                    && com.killer560.hub.playerstats.PlayerStatsFeature.manaLow()
+                    && plainLook(player, node, hopIndex, feet(player), warpTarget) != null) {
+                // The bar runs dry soon: a tick to let the sneak go buys this warp for a quarter of the mana.
+                plainAsked = true;
+                wantSneak = false;
+                sneakUpAt = execTicks;
+                return false;
+            }
+            if (plain != null) {
+                warpYaw = plain[0];
+                warpPitch = plain[1];
+                warpAimFrom = feet(player);
+            } else if (!warpForced && warpTarget != null && !AutoRoutesConfig.getInstance().isLegitMode()
                     && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
                 Vec3 at = feet(player);
                 float[] both = com.killer560.hub.util.RightClick.aimForBothEyes(client, player, zpFeet, at, warpTarget,
@@ -5607,7 +5751,9 @@ public final class RouteExecutor {
             }
             if (com.killer560.hub.modules.Modules.installed("playerstats")
                     && com.killer560.hub.playerstats.ManaWaits.note("route warp",
-                    com.killer560.hub.playerstats.ManaHand.waits(client, player, true))) {
+                    com.killer560.hub.playerstats.ManaHand.waits(client, player, plain == null))) {
+                wantSneak = plain == null;
+                sneakUpAt = plain == null ? -1 : execTicks;
                 if (holdDue("mana:", traceIndex(node))) {
                     logHold("mana:", traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                             + "action bar says so); the use goes once mana is back", what);
@@ -5640,12 +5786,19 @@ public final class RouteExecutor {
             warpEaten = com.killer560.hub.util.RightClick.barePairedUses() > eatenBefore;
             int seqAfter = com.killer560.hub.util.RightClick.lastUseSequence();
             warpUseSeq = seqAfter != seqBefore ? seqAfter : -1;
+            warpPlain = plain != null;
+            if (warpPlain) {
+                plainHops++;
+                warpLanding = landingOn(warpTarget);
+            }
             noteWarpSent(node);
+            wantSneak = true;
             LOGGER.info("[AutoRoutes] Etherwarp use sent ({}{}) at tick {}: from {} look {} / {} | seq {} | taken as a click's "
-                            + "second half {} | retry {} of {} | refusal called past {} tick(s) | server lag {}",
+                            + "second half {} | retry {} of {} | refusal called past {} tick(s) | server lag {}{}",
                     nodeTag(node), hopIndex >= 0 ? " hop " + (hopIndex + 1) : "", execTicks, fmt(actionOrigin),
                     String.format(Locale.ROOT, "%.2f", warpYaw), String.format(Locale.ROOT, "%.2f", warpPitch), warpUseSeq,
-                    warpEaten, warpRetries + ackRetries, 2 * MAX_REFUSED_RETRIES, WarpPace.refusedRetryTicks(), serverLagTicks());
+                    warpEaten, warpRetries + ackRetries, 2 * MAX_REFUSED_RETRIES, WarpPace.refusedRetryTicks(), serverLagTicks(),
+                    warpPlain ? " | plain teleport, no sneak" : "");
             RouteTrace.sent(traceIndex(node), traceWhat(node), actionOrigin, warpTarget, blockName(warpTarget), warpYaw,
                     warpPitch);
             logActed(node, (hopIndex >= 0 ? " (path warp " + (hopIndex + 1) + "/" + hops(node).size() + ")" : "")
@@ -5749,6 +5902,8 @@ public final class RouteExecutor {
                 } else {
                     ackRetries++;
                 }
+                plainMissed();
+                wantSneak = true;
                 warpResend = true;
                 step = Step.AIM;
                 stepTicks = 0;
@@ -7533,6 +7688,22 @@ public final class RouteExecutor {
         return missing;
     }
 
+    private static final String NO_BOOM_REST = "the rest needs a Superboom";
+
+    /** Dungeon Autopilot drives this route, so its Superboom plan says which booms are made. */
+    private static boolean pilotBooms() {
+        return com.killer560.hub.modules.Modules.installed("autoclear") && com.killer560.hub.autosecret.AutoSecretFeature.pilotDrives();
+    }
+
+    /** {@code node} does nothing on this run for want of a Superboom: it stays to be run, and the run teaches nothing. */
+    private static void leaveOut(RouteNode node) {
+        LOGGER.info("[AutoRoutes] Node #{} {}: left out, no Superboom for it", route.indexOf(node) + 1, node.type);
+        RouteRunMemory.notFired(RouteRunMemory.nodeKey(route, node));
+        RouteTimes.unlearn();
+        wholeRun = false;
+        secretLeftThisRun = true;
+    }
+
     private static void tickBoom(Minecraft client, LocalPlayer player, RouteNode node) {
         if (step == Step.PREP && RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(route, node))) {
             // It blew its wall earlier this run, and a blown crypt or wall stays open: sending it again only waited a
@@ -7548,6 +7719,21 @@ public final class RouteExecutor {
         }
         if (step == Step.PREP) {
             int slot = ItemIdentity.superboomSlot(player);
+            RouteBooms.Part without = pilotBooms() ? com.killer560.hub.autosecret.AutoSecretFeature.leavesBoom(route, frame, node, slot >= 0) : null;
+            if (without != null) {
+                leaveOut(node);
+                if (slot < 0) {
+                    KitInBag.note(player, "SUPERBOOM_TNT");
+                }
+                List<RouteNode> rest = new ArrayList<>(ordered.subList(ordered.indexOf(node) + 1, ordered.size()));
+                rest.addAll(stackQueue);
+                if (without.cut() != null && without.lost().containsAll(rest)) {
+                    stop(NO_BOOM_REST);
+                } else {
+                    finishAction();
+                }
+                return;
+            }
             if (slot < 0) {
                 LOGGER.info("[AutoRoutes] Node #{} BOOM: no INFINITE_SUPERBOOM_TNT / SUPERBOOM_TNT in the hotbar - stopping",
                         route.indexOf(node) + 1);
@@ -9469,9 +9655,7 @@ public final class RouteExecutor {
             }
             return false;
         }
-        double standY = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(Minecraft.getInstance().level,
-                warpTarget);
-        Vec3 predicted = new Vec3(warpTarget.getX() + 0.5, standY + 0.05, warpTarget.getZ() + 0.5);
+        Vec3 predicted = landingOn(warpTarget);
         if (hop) {
             inFlight.addLast(new InFlight(node, predicted, warpTarget,
                     com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq));
@@ -9579,6 +9763,7 @@ public final class RouteExecutor {
         }
         InFlight head = inFlight.peekFirst();
         zpBroken++;
+        plainMissed();
         reportCorrection(String.format(Locale.US, "during an etherwarp chain: %s was predicted to land at %s, the server put "
                         + "you %.1f blocks from it - carrying on from here", nodeTag(head.node()), fmt(head.landing()),
                 pos.distanceTo(head.landing())));
@@ -9870,6 +10055,7 @@ public final class RouteExecutor {
                 && com.killer560.hub.playerstats.PlayerStatsFeature.warpUnpaid(player.getMainHandItem())) {
             LOGGER.info("[AutoRoutes] etherwarp chain: {} was not paid for (mana) - carrying on from here", nodeTag(head.node()));
         } else {
+            plainMissed();
             if (answered != null && head.sentAt() == answered.sentAt()) {
                 int uses = answeredRun;
                 for (InFlight f : inFlight) {

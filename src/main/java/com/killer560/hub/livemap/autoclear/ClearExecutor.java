@@ -3978,6 +3978,12 @@ public final class ClearExecutor {
     private static long plainPausedUntil = Long.MIN_VALUE;
     private static final int PLAIN_PAUSE_TICKS = 200;
     private static int plainHops;
+    /** Hops held a tick for the sneak to go up, the mana being low - read by the testkit. */
+    private static int plainForMana;
+
+    public static int plainForMana() {
+        return plainForMana;
+    }
 
     /** Hops sent as a plain teleport - read by the testkit. */
     public static int plainHops() {
@@ -4171,6 +4177,15 @@ public final class ClearExecutor {
         }
         sneakHeldSince = 0;
         sneakHeldWarned = false;
+        if (plain == null && pendingHeldTicks == 0 && player.getLastSentInput().shift()
+                && com.killer560.hub.modules.Modules.installed("playerstats")
+                && com.killer560.hub.playerstats.PlayerStatsFeature.manaLow() && nextGoesPlain()) {
+            // The bar runs dry soon: a tick to let the sneak go buys this hop for a quarter of the mana.
+            waitReason = "the sneak going up for a plain teleport (mana is low)";
+            pendingHeldTicks++;
+            plainForMana++;
+            return;
+        }
         // With no landing of ours in flight (a queue's first hop, or a later burst's) the server casts from the spot the last
         // movement packet reported: he may have fallen, or settled the 0.05 under the landing the hop was planned from, and a
         // flat ray then clips a block early. Aimed again from there, no tick spent; with no look that lands, planned again.

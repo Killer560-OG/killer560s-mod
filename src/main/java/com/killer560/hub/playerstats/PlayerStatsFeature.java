@@ -365,6 +365,15 @@ public final class PlayerStatsFeature {
     }
 
     /** The mana the action bar last showed, HUD on or off (while NOT ENOUGH MANA only what surely came back since), -1 before any figure. */
+    /** Under this much mana before 300 score a clear nearly always stands still for mana later (8 of 9 recorded). */
+    private static final long LOW_MANA = 1_000L;
+
+    /** The bar is low enough that a tick spent on a cheaper warp comes back as waiting saved. */
+    public static boolean manaLow() {
+        long now = manaNow();
+        return now >= 0 && now < LOW_MANA;
+    }
+
     public static long manaNow() { return manaSeen < 0 ? -1 : manaSeen + backSinceShort(); }
 
     /** True while the action bar reads NOT ENOUGH MANA and nothing can have come back since. */

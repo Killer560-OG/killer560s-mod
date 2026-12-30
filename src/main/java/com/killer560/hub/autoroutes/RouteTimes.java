@@ -174,6 +174,12 @@ public final class RouteTimes {
         }
     }
 
+    /** The node under way does nothing for want of a Superboom: neither it nor what ran before it teaches a time. */
+    static void unlearn() {
+        running = null;
+        begun.clear();
+    }
+
     /** {@link RouteExecutor}: {@code route} ran to its end at run tick {@code ticks}; every node begun in this run learns. */
     static void completed(Route route, long ticks) {
         if (route == running) {
