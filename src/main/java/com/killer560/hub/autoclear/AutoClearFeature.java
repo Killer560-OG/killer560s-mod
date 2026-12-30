@@ -2152,7 +2152,8 @@ public final class AutoClearFeature {
                 decideOnceMore(client, player);
                 return;
             }
-            if (layout.currentRoom() == room) {
+            // A tomb's boom stand may be over the wall, in the next room.
+            if (layout.currentRoom() == room || princeBusy()) {
                 releaseUse(client);
                 if (midasAltar(client, player, layout, room) || princeStep(client, player, layout, room)) {
                     // King Midas: its mob is not there until the altar is open, so the mob-less wait starts after it.
@@ -5735,10 +5736,16 @@ public final class AutoClearFeature {
         return out;
     }
 
+    /** This room's tomb is read and still being worked on, from wherever he stands for it. */
+    private static boolean princeBusy() {
+        return !princeDone && roomName != null && roomName.equals(princeFor);
+    }
+
     /** Reads this room visit's prince once, when he stands in the room. True while the step has work it can do (the room is
      *  not left): a tomb behind a locked door is none. */
     private static boolean princeHolds(Minecraft client, DungeonLayout layout, int room) {
-        if (roomName == null || client.level == null || client.player == null || layout.currentRoom() != room) {
+        if (roomName == null || client.level == null || client.player == null
+                || layout.currentRoom() != room && !princeBusy()) {
             return false;
         }
         if (!roomName.equals(princeFor)) {
