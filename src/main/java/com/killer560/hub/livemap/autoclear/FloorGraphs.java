@@ -173,7 +173,10 @@ public final class FloorGraphs {
                 keptInHand = true;
                 return null;
             }
-            full.applyChanges(grid, stop);
+            // Short of knowing the floor, the full graph is searched only if the re-checks change nothing: at the first
+            // change the trip goes on the quick one, and the rest are the warm-up's.
+            full.applyChanges(grid, quick == null || knowsFloor() ? stop
+                    : () -> stop.getAsBoolean() || full.cannotBeWarm());
         }
         nanosChanges = System.nanoTime() - c0;
         if (stop.getAsBoolean()) {

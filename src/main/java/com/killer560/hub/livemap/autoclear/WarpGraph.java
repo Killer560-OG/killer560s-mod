@@ -3337,6 +3337,11 @@ public final class WarpGraph {
 
     private int warmedNodes;
 
+    /** A node or an edge already changed since the last finished warm: no re-check left to do can make {@link #warmDone} true. */
+    boolean cannotBeWarm() {
+        return !warmComplete || edgesChangedSinceWarm;
+    }
+
     /** True when every node reachable from where warming started has its edges and nothing changed since. */
     public boolean warmDone() {
         return warmComplete && !stale;
