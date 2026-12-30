@@ -36,7 +36,8 @@
      "Auto Clear: a Wither Impact sent ahead of a landing and answered together with it is no longer reported as a server correction",
      "Interactive Map, Auto Clear and Autopilot: a warp path asked for right after the floor changes starts up to 1.9 s sooner",
      "Auto Blaze: a path you are waiting for no longer queues behind its search for where to stand",
-     "Auto Fairy Souls plans its route from where you stand when you start it, instead of the order the guide made where you joined the island, and no longer gets stuck stepping back and forth at a pool"
+     "Auto Fairy Souls plans its route from where you stand when you start it, instead of the order the guide made where you joined the island, and no longer gets stuck stepping back and forth at a pool",
+     "Auto Routes: a warp that lands on a Superboom spot now taps on the landing tick instead of one tick later, and a second Superboom fired before the first one's explosion is heard keeps its cooldown"
     ]
    }
   ]

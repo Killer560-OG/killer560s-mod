@@ -23,6 +23,9 @@ public final class BoomTap {
     private static Vec3 front;
     private static int wentAt;
     private static int sequence = -1;
+    /** The tap before it, its explosion not heard yet: losing that sound would lose the cooldown. */
+    private static Vec3 earlierFront;
+    private static int earlierWentAt;
     /** Whether the last tap exploded, and the tick the last one that did had gone. */
     private static boolean exploded;
     private static int explodedAt = Integer.MIN_VALUE / 2;
@@ -64,7 +67,12 @@ public final class BoomTap {
 
     /** A tap goes now: {@link #onSound} listens for its explosion. A vanilla left click calls it itself. */
     public static void note(BlockPos target, Direction face) {
-        front = Vec3.atCenterOf(target.relative(face));
+        Vec3 next = Vec3.atCenterOf(target.relative(face));
+        if (front != null && !exploded && !front.equals(next)) {
+            earlierFront = front;
+            earlierWentAt = wentAt;
+        }
+        front = next;
         wentAt = ClickGap.tickEndsSent();
         sequence = -1;
         exploded = false;
@@ -72,10 +80,15 @@ public final class BoomTap {
 
     /** From the sound packets: a boom the server took explodes in the middle of the block in front of the face it hit. */
     public static void onSound(ClientboundSoundPacket packet) {
-        if (front != null && !exploded && front.distanceToSqr(packet.getX(), packet.getY(), packet.getZ()) < 0.01
-                && packet.getSound().value().location().equals(SoundEvents.GENERIC_EXPLODE.value().location())) {
+        if (!packet.getSound().value().location().equals(SoundEvents.GENERIC_EXPLODE.value().location())) {
+            return;
+        }
+        if (front != null && !exploded && front.distanceToSqr(packet.getX(), packet.getY(), packet.getZ()) < 0.01) {
             exploded = true;
             explodedAt = wentAt;
+        } else if (earlierFront != null && earlierFront.distanceToSqr(packet.getX(), packet.getY(), packet.getZ()) < 0.01) {
+            explodedAt = Math.max(explodedAt, earlierWentAt);
+            earlierFront = null;
         }
     }
 

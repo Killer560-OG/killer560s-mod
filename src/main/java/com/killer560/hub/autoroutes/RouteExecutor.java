@@ -5280,7 +5280,7 @@ public final class RouteExecutor {
      * look as its PREP and {@link #reaimIfMoved} will work it out from this landing.
      */
     public static void beforeTeleportAnswer(LocalPlayer player, Vec3 target) {
-        breakerLookInAnswer(player, target);
+        digLookInAnswer(player, target);
         RouteNode node = activeNode;
         if (!running || node == null || step != Step.CONFIRM || player == null || target == null || warpLanding == null
                 || AutoRoutesConfig.getInstance().isLegitMode() || !com.killer560.hub.util.RightClick.unpaired()
@@ -9285,42 +9285,82 @@ public final class RouteExecutor {
         return breakerAnswerTurns;
     }
 
-    /** {@link #beforeTeleportAnswer} for a landing in the ring of a Burst breaker node that fires on it: the answer carries
-     *  the look that strikes the most of its blocks, so the first digs go on the landing tick (breakerburst-1202). */
-    private static void breakerLookInAnswer(LocalPlayer player, Vec3 target) {
-        AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
-        if (player == null || target == null || cfg.isLegitMode() || !cfg.breakBurst() || cfg.breakAnyLook()) {
-            return;
-        }
-        RouteNode first;
-        RouteCoords.Frame in;
+    /** Superboom nodes whose look went out inside the landing's own teleport answer - read by the testkit. */
+    private static int boomAnswerTurns;
+
+    public static int boomAnswerTurns() {
+        return boomAnswerTurns;
+    }
+
+    /** The nodes a landing at {@code target} fires at once, in order, and their room's frame; null for none, or a warp still
+     *  to fly. */
+    private static Map.Entry<List<RouteNode>, RouteCoords.Frame> firedByLanding(LocalPlayer player, Vec3 target) {
+        double height = AutoRoutesConfig.getInstance().getHeight();
         net.minecraft.world.phys.AABB box = player.getBoundingBox().move(target.subtract(player.position()));
         if (!running) {
             AutoRoutesFeature.RoomRoute to = AutoRoutesFeature.warpingToStart();
-            if (to == null || !to.start().containsIn(to.frame(), cfg.getHeight(), box)) {
-                return;
-            }
-            in = to.frame();
-            first = to.route().stackOf(to.start()).get(0);
-        } else {
-            RouteNode node = activeNode;
-            if (route == null || ordered.isEmpty() || !inFlight.isEmpty() || zpFeet != null || !stackQueue.isEmpty()
-                    || node != null && (step != Step.CONFIRM || node.type == RouteNode.Type.DUNGEON_BREAKER
-                    || hopIndex >= 0 && hopIndex + 1 < hops(node).size())) {
-                return;
-            }
-            int n = node == null ? nextNode : (stackTrigger == null ? ordered.indexOf(node) : ordered.indexOf(stackTrigger)) + 1;
-            while (n < ordered.size() && firedInRun.contains(ordered.get(n))) {
-                n++;
-            }
-            if (n >= ordered.size() || !ordered.get(n).contains(frame, RouteCoords.toReal(frame, ordered.get(n).relativePos()),
-                    cfg.getHeight(), box)) {
-                return;
-            }
-            in = frame;
-            first = stackFor(ordered.get(n)).get(0);
+            return to == null || !to.start().containsIn(to.frame(), height, box) ? null
+                    : Map.entry(to.route().stackOf(to.start()), to.frame());
         }
-        if (first.type != RouteNode.Type.DUNGEON_BREAKER || first.awaitEnabled) {
+        RouteNode node = activeNode;
+        if (route == null || ordered.isEmpty() || !inFlight.isEmpty() || zpFeet != null || !stackQueue.isEmpty()
+                || node != null && (step != Step.CONFIRM || node.type == RouteNode.Type.DUNGEON_BREAKER
+                || hopIndex >= 0 && hopIndex + 1 < hops(node).size())) {
+            return null;
+        }
+        int n = node == null ? nextNode : (stackTrigger == null ? ordered.indexOf(node) : ordered.indexOf(stackTrigger)) + 1;
+        while (n < ordered.size() && firedInRun.contains(ordered.get(n))) {
+            n++;
+        }
+        return n >= ordered.size() || !ordered.get(n).contains(frame,
+                RouteCoords.toReal(frame, ordered.get(n).relativePos()), height, box) ? null
+                : Map.entry(stackFor(ordered.get(n)), frame);
+    }
+
+    /** Only where the node would have had to turn: the look the answer carries anyway misses its block from the landed
+     *  eye, and the saved look strikes it from there. Anywhere else the node's own aim is no slower, so it keeps it. */
+    private static boolean boomLookGains(LocalPlayer player, Vec3 target, RouteNode node, RouteCoords.Frame in, float yaw) {
+        Minecraft client = Minecraft.getInstance();
+        Vec3 at = RouteCoords.toReal(in, node.relativePos());
+        BlockHitResult planned = clipAlong(client, player, at.add(0, TeleportUtils.eyeHeight(false), 0), yaw, node.pitch);
+        if (planned == null) {
+            return false;
+        }
+        Vec3 eye = target.add(0, player.getEyeHeight(), 0);
+        BlockHitResult now = clipAlong(client, player, eye, player.getYRot(), player.getXRot());
+        BlockHitResult saved = clipAlong(client, player, eye, yaw, node.pitch);
+        return (now == null || !now.getBlockPos().equals(planned.getBlockPos()))
+                && saved != null && saved.getBlockPos().equals(planned.getBlockPos());
+    }
+
+    /** {@link #beforeTeleportAnswer} for a landing that fires a Superboom or a Burst breaker node: the answer carries the
+     *  Superboom's saved look, or the one that strikes the most of the breaker's blocks, so the dig goes on the landing
+     *  tick. A saved look that misses its block is turned again by the node itself, as before. */
+    private static void digLookInAnswer(LocalPlayer player, Vec3 target) {
+        AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
+        if (player == null || target == null || cfg.isLegitMode()) {
+            return;
+        }
+        Map.Entry<List<RouteNode>, RouteCoords.Frame> fired = firedByLanding(player, target);
+        if (fired == null || fired.getKey().get(0).awaitEnabled) {
+            return;
+        }
+        RouteNode first = fired.getKey().get(0);
+        RouteCoords.Frame in = fired.getValue();
+        if (first.type == RouteNode.Type.BOOM) {
+            float yaw = RouteCoords.toRealYaw(in, first.yaw);
+            if (ItemIdentity.superboomSlot(player) >= 0 && BoomTap.cooldownLeft() <= 1
+                    && !(running && RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(route, first)))
+                    && fired.getKey().stream().filter(n -> n.type == RouteNode.Type.BOOM).count() == 1 // a second would go too soon
+                    && boomLookGains(player, target, first, in, yaw)) {
+                turnBody(player, player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()), first.pitch);
+                boomAnswerTurns++;
+                LOGGER.info("[AutoRoutes] Superboom look ({} / {}) inside the teleport answer",
+                        String.format(Locale.US, "%.2f", Mth.wrapDegrees(yaw)), String.format(Locale.US, "%.2f", first.pitch));
+            }
+            return;
+        }
+        if (first.type != RouteNode.Type.DUNGEON_BREAKER || !cfg.breakBurst() || cfg.breakAnyLook()) {
             return;
         }
         List<BlockPos> blocks = new ArrayList<>();
