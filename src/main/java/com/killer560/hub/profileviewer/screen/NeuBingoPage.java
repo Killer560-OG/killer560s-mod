@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.compat.McItems;
 import com.killer560.hub.profileviewer.api.ProfileViewerApi;
 import com.killer560.hub.profileviewer.data.SbProfile;
+import com.killer560.hub.util.Backoff;
 import com.killer560.hub.util.ModNet;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -28,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
  * Built off the render thread; the draw only reads the built cells.
  */
 final class NeuBingoPage {
-    private static final String GOALS_URL = ModNet.url("hypixel", "https://api.hypixel.net/v2/resources/skyblock/bingo");
+    private static final String GOALS_URL = "https://api.hypixel.net/v2/resources/skyblock/bingo";
     private static final long GOALS_TTL = 120_000;
     private static final ItemStack PAPER = new ItemStack(Items.PAPER), DYE = new ItemStack(McItems.LIME_DYE),
             IRON = new ItemStack(Items.IRON_BLOCK), EMERALD = new ItemStack(Items.EMERALD_BLOCK);
@@ -43,7 +44,8 @@ final class NeuBingoPage {
     }
 
     private static volatile JsonObject goalsJson;
-    private static volatile long goalsAt;
+    private static volatile long goalsDue;
+    private static int goalsFailures;
     private static CompletableFuture<JsonObject> goalsLoad;
 
     private final ProfileViewerScreen s;
@@ -58,10 +60,15 @@ final class NeuBingoPage {
     /** The goals list, fetched again once it is 2 minutes old (null until the first answer). */
     private static synchronized JsonObject goals() {
         long now = System.currentTimeMillis();
-        if ((goalsJson == null || now - goalsAt > GOALS_TTL) && (goalsLoad == null || goalsLoad.isDone())) {
-            goalsAt = now;
-            goalsLoad = ProfileViewerApi.getKeylessJson(GOALS_URL).thenApply(j -> {
-                if (j != null && j.has("goals") && j.get("goals").isJsonArray()) goalsJson = j;
+        if (now >= goalsDue && (goalsLoad == null || goalsLoad.isDone())) {
+            goalsDue = now + GOALS_TTL;
+            goalsLoad = ProfileViewerApi.getKeylessJson(ModNet.url("hypixel", GOALS_URL)).thenApply(j -> {
+                if (j != null && j.has("goals") && j.get("goals").isJsonArray()) {
+                    goalsJson = j;
+                    goalsFailures = 0;
+                } else {
+                    goalsDue = System.currentTimeMillis() + Backoff.drawRetryMs(++goalsFailures);
+                }
                 return j;
             });
         }

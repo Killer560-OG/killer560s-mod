@@ -2447,7 +2447,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.pose().pushMatrix();
             g.pose().translate(gx + 20, gy + 82 + bob);
             g.pose().scale(1.5f, 1.5f);
-            g.item(nb.pet, 0, 0);
+            g.item(nb.pet.icon(), 0, 0);
             g.pose().popMatrix();
         }
         drawStatus(g, gx + PvStyleChrome.NEU_BASIC_MODEL[0], gy + PvStyleChrome.NEU_BASIC_MODEL[1]
@@ -2568,7 +2568,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         final SbProfile profile;
         final long worth;
         final String name, plainName, rankName, worthLine, sbLevel, sbProgress;
-        final ItemStack pet;
+        final SbProfile.Pet pet;
         final String[] weights = new String[2];
         @SuppressWarnings("unchecked")
         final List<Component>[] weightTips = (List<Component>[]) new List<?>[2];
@@ -2593,9 +2593,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             this.plainName = name;
             this.rankName = rankName;
             this.name = rankName != null ? rankName : name == null ? "" : "§7" + name;
-            ItemStack active = null;
+            SbProfile.Pet active = null;
             for (SbProfile.Pet pet : p.pets) {
-                if (pet.active) active = pet.icon();
+                if (pet.active) active = pet;
             }
             this.pet = active;
             SkyblockWeight.Both both = SkyblockWeight.compute(p);

@@ -176,9 +176,18 @@ public final class ProfileViewerApi {
 
     /** GET a keyless public JSON resource; completes with null on any failure. */
     public static CompletableFuture<JsonObject> getKeylessJson(String url) {
+        return getKeyless(url, null);
+    }
+
+    /** As {@link #getKeylessJson}, but a 404 is an empty object: the file is not there, as against a failed download. */
+    public static CompletableFuture<JsonObject> getRepoJson(String url) {
+        return getKeyless(url, new JsonObject());
+    }
+
+    private static CompletableFuture<JsonObject> getKeyless(String url, JsonObject notFound) {
         try {
             return ModNet.sendAsync(HTTP, request(url).GET().build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                    .thenApply(res -> res.statusCode() == 200 ? parseObject(res.body()) : null)
+                    .thenApply(res -> res.statusCode() == 200 ? parseObject(res.body()) : res.statusCode() == 404 ? notFound : null)
                     .exceptionally(t -> null);
         } catch (Exception e) {
             // e.g. URI.create rejecting a malformed url - callers can be on the render thread.

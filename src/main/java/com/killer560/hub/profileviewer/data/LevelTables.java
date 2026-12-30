@@ -1,6 +1,7 @@
 package com.killer560.hub.profileviewer.data;
 
 import com.killer560.hub.itemrarity.ItemRarity;
+import com.killer560.hub.util.Backoff;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -19,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * XP -> level tables taken from the data skyblock-pv loads: skills (a bundled snapshot of Hypixel's skills resource, replaced by a live
@@ -48,7 +48,9 @@ public final class LevelTables {
     private static int[] petRarityOffsets = {0, 6, 11, 16, 20, 20};
     private static int[] petXpCurve = new int[0];
     private static Map<String, PetOverwrite> petOverwrites = Map.of();
-    private static final AtomicBoolean LIVE_SKILLS_REQUESTED = new AtomicBoolean(false);
+    /** When the live skills are next asked for; never again once in flight or in. */
+    private static volatile long liveSkillsDue;
+    private static int liveSkillsFailures;
     private static boolean loaded = false;
 
     private record PetOverwrite(int[] xpCurve, int[] rarityOffsets, int levelCap) {
@@ -109,17 +111,23 @@ public final class LevelTables {
         } catch (Exception e) {
             LOGGER.warn("[ProfileViewer] bundled pet table unreadable", e);
         }
-        try {
-            requestLiveSkills();
-        } catch (Throwable t) {
-            LOGGER.debug("[ProfileViewer] live skills refresh not started");
-        }
+        requestLiveSkills();
     }
 
-    /** One background refresh per session from Hypixel's keyless skills resource. */
+    /** One background refresh per session from Hypixel's keyless skills resource; a failed one is tried again while skills are read. */
     private static void requestLiveSkills() {
-        if (!LIVE_SKILLS_REQUESTED.compareAndSet(false, true)) return;
-        ProfileViewerApi.getKeylessJson(ModNet.url("hypixel", "https://api.hypixel.net/v2/resources/skyblock/skills")).thenAccept(LevelTables::applyLiveSkills);
+        if (System.currentTimeMillis() < liveSkillsDue) return;
+        synchronized (LevelTables.class) {
+            if (System.currentTimeMillis() < liveSkillsDue) return;
+            liveSkillsDue = Long.MAX_VALUE;
+        }
+        ProfileViewerApi.getKeylessJson(ModNet.url("hypixel", "https://api.hypixel.net/v2/resources/skyblock/skills")).thenAccept(json -> {
+            if (json == null || !json.has("skills")) {
+                liveSkillsDue = System.currentTimeMillis() + Backoff.drawRetryMs(++liveSkillsFailures);
+            } else {
+                applyLiveSkills(json);
+            }
+        });
     }
 
     private static void applyLiveSkills(JsonObject json) {
@@ -211,6 +219,7 @@ public final class LevelTables {
 
     public static Skill skill(String id) {
         ensureLoaded();
+        requestLiveSkills();
         return skills.get(id);
     }
 

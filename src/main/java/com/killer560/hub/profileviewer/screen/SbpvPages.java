@@ -263,7 +263,7 @@ final class SbpvPages {
         Loadout[] ordered = new Loadout[0];
         final Map<Integer, List<ItemStack>> armorSets = new HashMap<>(), equipSets = new HashMap<>();
         int equippedArmor, equippedEquip;
-        final Map<String, ItemStack> pets = new HashMap<>();
+        final Map<String, SbProfile.Pet> pets = new HashMap<>();
         final Map<String, String> petLevels = new HashMap<>();
         ProfileExtras.Farming farming;
         /** The Farming page, built once the garden arrives. */
@@ -1027,7 +1027,7 @@ final class SbpvPages {
         for (SbProfile.Pet pet : p.pets) {
             JsonElement u = pet.info.get("uuid");
             if (u != null && u.isJsonPrimitive()) {
-                m.pets.put(u.getAsString(), pet.icon());
+                m.pets.put(u.getAsString(), pet);
                 m.petLevels.put(u.getAsString(), String.valueOf(pet.level.level()));
             }
         }
@@ -1396,7 +1396,7 @@ final class SbpvPages {
         final ItemStack[] contestIcons = new ItemStack[CROPS.length], chipIcons = new ItemStack[CHIPS.length];
         final List<Component>[] contestTips = new List[CROPS.length], chipTips = new List[CHIPS.length];
         final String[] chipText = new String[CHIPS.length];
-        final ItemStack[] pets = new ItemStack[4];
+        final SbProfile.Pet[] pets = new SbProfile.Pet[4];
         final String[] petLevels = new String[4];
         ItemStack[] queue;
         List<Component>[] queueTips;
@@ -1714,7 +1714,7 @@ final class SbpvPages {
         for (SbProfile.Pet pet : pets) {
             if (n == 4) break;
             if (!seen.add(pet.type)) continue;
-            f.pets[n] = pet.icon();
+            f.pets[n] = pet;
             f.petLevels[n++] = String.valueOf(pet.level.level());
         }
         buildCrops(f, t, garden);
@@ -2207,7 +2207,7 @@ final class SbpvPages {
             int sy = c[1] + 2 + i * 20;
             gearSlot(g, ge == null ? ItemStack.EMPTY : ge.armor().get(i), ARMOR_SLOTS[i], c[0] + 2, sy, mx, my);
             gearSlot(g, ge == null ? ItemStack.EMPTY : ge.equip().get(i), EQUIP_SLOTS[i], c[0] + 22, sy, mx, my);
-            if (f.pets[i] != null) slotItem(g, f.pets[i], f.petLevels[i], c[0] + 49 + 2, sy, null, mx, my);
+            if (f.pets[i] != null) slotItem(g, f.pets[i].icon(), f.petLevels[i], c[0] + 49 + 2, sy, null, mx, my);
             else gearSlot(g, ItemStack.EMPTY, SLOT_BONE, c[0] + 49 + 2, sy, mx, my);
         }
         int vx = c[0] + 49 + 24 + 5, vy = c[1] + (84 - 53) / 2;
@@ -2705,9 +2705,9 @@ final class SbpvPages {
             gearSlot(g, equip != null && i < equip.size() ? equip.get(i) : ItemStack.EMPTY, EQUIP_SLOTS[i], c[0] + 22, c[1] + 2 + i * 20, mx, my);
         }
         int py = c[1] + 4 * 20 + 4 + 5, px = c[0] + (contentW - 20) / 2;
-        ItemStack pet = sel == null || sel.pet == null ? null : m.pets.get(sel.pet);
+        SbProfile.Pet pet = sel == null || sel.pet == null ? null : m.pets.get(sel.pet);
         if (pet != null) {
-            slotItem(g, pet, m.petLevels.get(sel.pet), px, py, null, mx, my);
+            slotItem(g, pet.icon(), m.petLevels.get(sel.pet), px, py, null, mx, my);
         } else {
             PvStyleChrome.slot(g, s.pvStyle(), px, py, 20);
             g.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_BONE, px + 2, py + 2, 16, 16);
@@ -2742,7 +2742,7 @@ final class SbpvPages {
         }
         if (l.hotm != null) return HOTM;
         if (l.hotf != null) return HOTF;
-        if (l.pet != null && m.pets.containsKey(l.pet)) return m.pets.get(l.pet);
+        if (l.pet != null && m.pets.containsKey(l.pet)) return m.pets.get(l.pet).icon();
         return l.empty ? GRAY_DYE : GREEN_DYE;
     }
 

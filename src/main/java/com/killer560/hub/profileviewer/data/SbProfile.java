@@ -136,7 +136,7 @@ public final class SbProfile {
         public ItemStack icon() {
             if (icon != null) return icon;
             ItemStack now = PetIcons.icon(type, tier, skin);
-            if (!now.is(net.minecraft.world.item.Items.BONE)) {
+            if (!now.is(net.minecraft.world.item.Items.BONE) && PetIcons.skinSettled(skin)) {
                 icon = now;
             }
             return now;
