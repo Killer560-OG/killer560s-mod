@@ -3821,7 +3821,7 @@ public final class ClearExecutor {
             return null;
         }
         Vec3 eye = new Vec3(feet.x, feet.y + TeleportUtils.eyeHeight(true), feet.z);
-        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, blockOf(hop), hopRange() + 1.0);
+        TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, blockOf(hop), hopRange() + 1.0, hop.yaw, hop.pitch);
         float[] both = rot == null ? null : com.killer560.hub.util.RightClick.aimForBothEyes(client, client.player, feet, feet,
                 blockOf(hop), hopRange(), rot.yaw(), rot.pitch());
         return both == null ? null : new ClearNode.EtherNode(feet, both[0], both[1], hop.colour, List.of(eye, hop.points.get(1)));
@@ -3962,10 +3962,7 @@ public final class ClearExecutor {
             double off = heard.distanceTo(pendingFrom);
             if (off > 0.01 && plain == null) {
                 Vec3 eye = new Vec3(heard.x, heard.y + TeleportUtils.eyeHeight(true), heard.z);
-                TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
-                if (rot == null) {
-                    rot = TeleportUtils.exactEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
-                }
+                TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, pendingBlock, hopRange() + 1.0, interact[0], interact[1]);
                 if (rot != null) {
                     LOGGER.info("[Path] Warp: aimed again from where the server has him {} ({} off the planned spot) at {}",
                             fmt(heard), String.format(java.util.Locale.ROOT, "%.2f", off), pendingBlock.toShortString());
@@ -4009,7 +4006,7 @@ public final class ClearExecutor {
             double off = at.distanceTo(pendingFrom);
             if (off > 0.01 && off < 1.0) {
                 Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
-                TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, pendingBlock, hopRange() + 1.0);
+                TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, pendingBlock, hopRange() + 1.0, interact[0], interact[1]);
                 if (rot != null) {
                     LOGGER.info("[Path] Warp: held {} tick(s), aimed again from {} ({} off the planned spot) at {}",
                             pendingHeldTicks, fmt(at), String.format(java.util.Locale.ROOT, "%.2f", off),

@@ -221,6 +221,34 @@ public final class TeleportUtils {
     }
 
     /**
+     * The look to warp onto {@code to} once he is off the spot {@code yaw}/{@code pitch} were chosen for, or null. When the
+     * sample points give only a coin-toss aim (or none), the looks within a degree of the old one are tried: the clear
+     * window there can be narrower than the sixteenths {@link #exactEtherwarpDirection} samples.
+     */
+    public static Rotation reaim(Vec3 from, BlockPos to, double dist, float yaw, float pitch) {
+        Rotation rot = getEtherwarpDirection(from, to, dist);
+        if (rot == null) {
+            rot = exactEtherwarpDirection(from, to, dist);
+        }
+        if (rot != null && holdsOn(from, rot.yaw(), rot.pitch(), dist, to)) {
+            return rot;
+        }
+        for (int ring = 1; ring <= 20; ring++) {
+            for (int i = -ring; i <= ring; i++) {
+                // The ring's edge only: every row of its two end columns, the two end rows of the others.
+                for (int j = -ring; j <= ring; j += Math.abs(i) == ring ? 1 : 2 * ring) {
+                    float y = yaw + i * 0.05f;
+                    float p = Mth.clamp(pitch + j * 0.05f, -90f, 90f);
+                    if (holdsOn(from, y, p, dist, to)) {
+                        return new Rotation(Mth.wrapDegrees(y), p, Vec3.atCenterOf(to).distanceTo(from));
+                    }
+                }
+            }
+        }
+        return rot;
+    }
+
+    /**
      * Whether one etherwarp from {@code from} lands on {@code to} at one of its face-center {@link #AIM_POINTS}: the yes or
      * no for many blocks, most of them out of sight, without working out which aim holds.
      */

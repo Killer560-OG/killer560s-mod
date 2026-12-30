@@ -5113,10 +5113,7 @@ public final class RouteExecutor {
         // reaimIfMoved's own choice, from the spot the landing puts him on.
         if (!(target.distanceTo(origin) <= REAIM_EPSILON
                 && TeleportUtils.holdsOn(eye, yaw, Mth.clamp(pitch, -90f, 90f), range, hopTarget))) {
-            TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, hopTarget, range);
-            if (rot == null) {
-                rot = TeleportUtils.exactEtherwarpDirection(eye, hopTarget, range);
-            }
+            TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, hopTarget, range, yaw, Mth.clamp(pitch, -90f, 90f));
             if (rot != null) {
                 yaw = rot.yaw();
                 pitch = rot.pitch();
@@ -5167,12 +5164,7 @@ public final class RouteExecutor {
                 return AIM_OK;
             }
         }
-        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, warpTarget, range);
-        if (rot == null) {
-            // None of the sample points: every point of every face the planner would try (path-wrongblock-1015). A hop
-            // planned from the settled eye and fired 0.05 above it can lose all of them to a lip it grazed.
-            rot = TeleportUtils.exactEtherwarpDirection(eye, warpTarget, range);
-        }
+        TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, warpTarget, range, warpYaw, Mth.clamp(warpPitch, -90f, 90f));
         if (rot == null) {
             if (holdDue("noray:", what.hashCode())) {
                 logHold("noray:", what.hashCode(), "Etherwarp ({}): no ray from {} ({} off the look's spot {}) lands on {} - the look "
@@ -5937,10 +5929,7 @@ public final class RouteExecutor {
             warpAimHoldTicks = 0;
             return true;
         }
-        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, warpTarget, range);
-        if (rot == null) {
-            rot = TeleportUtils.exactEtherwarpDirection(eye, warpTarget, range);
-        }
+        TeleportUtils.Rotation rot = TeleportUtils.reaim(eye, warpTarget, range, warpYaw, Mth.clamp(warpPitch, -90f, 90f));
         if (rot != null) {
             TeleportUtils.RaycastResult check = TeleportUtils.getEtherPos(eye, rot.yaw(), rot.pitch(), range);
             if (landsOnPlanned(check)) {

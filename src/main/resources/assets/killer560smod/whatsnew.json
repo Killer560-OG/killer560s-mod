@@ -96,7 +96,8 @@
      "Dungeon sim: secret bats appear where Hypixel spawns them",
      "Mana comes back faster during warp chains: your best Intelligence sword is held for almost every second's mana, where about one in three was missed",
      "Dungeon sim: leaving within a second of taking a wither essence no longer freezes the next world you open",
-     "Auto Routes no longer gives up on a warp chain when the server just lags for a moment"
+     "Auto Routes no longer gives up on a warp chain when the server just lags for a moment",
+     "Auto Routes and Interactive Map: a warp aimed again after you settle no longer goes through a block edge and lands a block off"
     ]
    }
   ]
