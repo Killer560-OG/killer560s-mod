@@ -120,6 +120,11 @@ public final class AutopilotPlanner {
             return null;
         }
 
+        /** The mana that comes back a second by the sword the server has him hold while he waits, or null: by the item in hand. */
+        default Double manaResting() {
+            return null;
+        }
+
         /** The rooms in the order of the plan under way (null: none): kept unless another order is really better. */
         default List<String> underWay() {
             return null;
@@ -133,6 +138,10 @@ public final class AutopilotPlanner {
 
     private static Mana mana(Travel travel) {
         return travel instanceof ManaTravel t ? t.mana() : null;
+    }
+
+    private static RunPlan plan(List<RunPlan.Stop> stops, double[] fromHere, double[][] between, Travel travel) {
+        return new RunPlan(stops, fromHere, between, mana(travel), charges(travel)).resting(travel instanceof ManaTravel t ? t.manaResting() : null);
     }
 
     private static Charges charges(Travel travel) {
@@ -812,6 +821,11 @@ public final class AutopilotPlanner {
             }
 
             @Override
+            public Double manaResting() {
+                return travel instanceof ManaTravel t ? t.manaResting() : null;
+            }
+
+            @Override
             public List<String> underWay() {
                 return travel instanceof ManaTravel t ? t.underWay() : null;
             }
@@ -1124,11 +1138,11 @@ public final class AutopilotPlanner {
         }
         boards.keySet().removeIf(b -> rooms.getOrDefault(b, List.of()).stream().noneMatch(c -> c.kind() == Kind.PUZZLE));
         List<RunPlan.Stop> stops = stops(keys, rooms, fromHere, travel, boards, null, true);
-        RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
+        RunPlan plan = plan(stops, fromHere, between, travel);
         int[] order = plan.best(underWay(plan, stops, keys, travel.underWay()));
         boards.remove(QUIZ);
         List<RunPlan.Stop> plain = stops(keys, rooms, fromHere, travel, boards, null, false);
-        int[] near = underWay(plan, stops, keys, java.util.Arrays.stream(new RunPlan(plain, fromHere, between, mana(travel), charges(travel))
+        int[] near = underWay(plan, stops, keys, java.util.Arrays.stream(plan(plain, fromHere, between, travel)
                 .plain()).mapToObj(i -> keys.get(plain.get(i).site())).distinct().toList());
         double wide = plan.cost(order);
         double narrow = near == null ? Double.MAX_VALUE : plan.cost(near);
@@ -1281,7 +1295,7 @@ public final class AutopilotPlanner {
         int first = stops.size() - waits.length;   // a room not open to him now fills no part of this wait
         stops.replaceAll(s -> s.site() == keys.size() - 1 || can.test(keys.get(s.site())) ? s
                 : new RunPlan.Stop(s.site(), s.seconds(), s.mana(), s.digs(), s.points(), first, 0, s.tail()));
-        RunPlan plan = new RunPlan(stops, fromHere, between, mana(travel), charges(travel));
+        RunPlan plan = plan(stops, fromHere, between, travel);
         int[] order = plan.best(null);
         String stay = "";
         if (stops.get(order[0]).site() == keys.size() - 1) {
@@ -1293,6 +1307,12 @@ public final class AutopilotPlanner {
                 if (s.site() < rounds.length) {
                     rounds[s.site()] += s.seconds();
                 }
+            }
+            for (int i = 0; i < rounds.length; i++) {   // what the visit waits for mana (a pulse a second) and charges is time too
+                int site = i;
+                RunPlan.Run trip = rounds[i] > waits[0] ? null : plan.run(java.util.stream.IntStream.range(0, stops.size())
+                        .filter(s -> stops.get(s).site() == site || s == first).toArray());
+                rounds[i] += trip == null ? 0 : Math.ceil(trip.waited()) + trip.charging();
             }
             int near = -1;
             for (int i = 0; i < rounds.length; i++) {
@@ -1329,13 +1349,13 @@ public final class AutopilotPlanner {
 
     /**
      * {@code order} with one room of a round trip within {@code limit} seconds moved to its head, the one that ends the run soonest: by
-     * {@link #SURE} at least, with no more waiting for mana. Judged by the end alone: mana's standing price kept him at the board.
+     * {@link #SURE} at least. Judged by the end alone, which counts what it makes him wait for mana later: mana's standing price kept
+     * him at the board.
      * Null when there is none.
      */
     private static int[] fill(RunPlan plan, int[] order, List<RunPlan.Stop> stops, double[] rounds, double limit) {
-        RunPlan.Run stay = plan.run(order);
         int[] best = null;
-        double soonest = stay.end() - SURE;
+        double soonest = plan.run(order).end() - SURE;
         for (int room = 0; room < rounds.length; room++) {
             int site = room;
             if (rounds[site] > limit) {
@@ -1344,7 +1364,7 @@ public final class AutopilotPlanner {
             int[] next = java.util.stream.IntStream.concat(java.util.Arrays.stream(order).filter(i -> stops.get(i).site() == site),
                     java.util.Arrays.stream(order).filter(i -> stops.get(i).site() != site)).toArray();
             RunPlan.Run run = plan.run(next);
-            if (run != null && run.end() < soonest && run.waited() <= stay.waited() + 0.05) {
+            if (run != null && run.end() < soonest) {
                 best = next;
                 soonest = run.end();
             }

@@ -21,7 +21,8 @@
      "Interactive Map and Auto Clear: trips worked out ahead early in a floor are no longer longer than a fresh plan",
      "Dungeons Autopilot: with too few Superboom TNT left and no refill to come, it spends them where they buy the most score, leaves out rooms it could only enter with one, and runs the rest of every other route without them",
      "Auto Clear and Auto Routes save mana when it is running out: with under 1,000 mana left, a short warp that opens a trip or a route goes as the Aspect of the Void's plain teleport for a quarter of the mana",
-     "Dungeons Autopilot: when the last secret or room is shut in, the run ends at once and goes to the green room instead of trying again from spot after spot; a go-back whose node is shut in starts at the dig before it; what was left out is taken when its way opens"
+     "Dungeons Autopilot: when the last secret or room is shut in, the run ends at once and goes to the green room instead of trying again from spot after spot; a go-back whose node is shut in starts at the dig before it; what was left out is taken when its way opens",
+     "Dungeons Autopilot: a wait at the Quiz, Tic Tac Toe or Water Board goes to a room next door when mana is low too, once the mana for the way there is back"
     ]
    }
   ]

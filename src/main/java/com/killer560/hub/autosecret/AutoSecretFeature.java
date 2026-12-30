@@ -3874,9 +3874,9 @@ public final class AutoSecretFeature {
                 end = site.leave();
             }
             double backTicks = PuzzleWaits.backTicks(end, back, layout);
-            // Strict: the whole visit and the trip back fit with a margin and his mana covers them, so the puzzle is never late.
+            // Strict: the whole visit, what it waits for mana and the trip back fit with a margin, so the puzzle is never late.
             double gain = !strict ? Math.min(work, left - backTicks)
-                    : PuzzleWaits.fits(work, backTicks, left) && Autopilot.manaFor(trips + backTicks, clearing) ? work : 0;
+                    : PuzzleWaits.fits(work + Autopilot.manaWait(trips + backTicks, clearing), backTicks, left) ? work : 0;
             if (work + backTicks < closest) {
                 closest = work + backTicks;
                 close = String.format(Locale.US, ", least %s ~%.0f + back ~%.0f", r.name(), work, backTicks);

@@ -1523,6 +1523,7 @@ Chest rule at the end (chestrule-blood-1129, his 11-29 22:30 log): Red Green's c
 - Pricing a likely miss into the room choice gains nothing: the new order went from 0.83 s sooner to 0.76, and to 0.82 when told the true rates.
 - Compare planners with the door price each one really uses, and against the planner origin has NOW, not the one the work began from.
 - Quiz wait (quiz-idle-1227): mana's standing price (`SPARE`) kept him at the board through 7 s waits, though the run ended later for it. `fill` moves one room whose round trip is within 0.8 of the wait to the head when the run ends 0.3 s sooner. With no fit limit more simulated runs end later than sooner.
+- A wait with little mana left (quizwait-1230, his alpha clear at 482 mana stood 7.3 s at the Quiz): Mana Hand holds the sword while he waits, so mana comes back at the sword's maximum (330/s), not the held item's (238/s). Priced at the held item's rate every visit looked slower than standing. `RunPlan.resting` gives waits the sword's rate and work 60% of the way to it; `fill` judges by the run's end alone.
 
 - Tic Tac Toe planned last (ttt-start-early-1228): its four squares and 3.1 s waits were stops of the plan already, but the computer's reply to the
   LAST square (3 s until "PUZZLE SOLVED") was not, so an order ending at the board looked 3 s cheaper than it is. That stop has a `tail` now: its

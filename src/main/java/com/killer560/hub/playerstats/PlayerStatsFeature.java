@@ -385,6 +385,9 @@ public final class PlayerStatsFeature {
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }
 
+    /** The maximum a second of waiting gives mana back by: the sword's, held meanwhile ({@link ManaHand}), once the bar has shown it. */
+    public static long manaMaxWaiting() { return Math.max(manaSeenMax, swordMax); }
+
     /** Our uses the bar's last figure does not hold, as {when sent, mana}, oldest first; each counts for {@link #SPENT_MS} at most. */
     private static final java.util.ArrayDeque<long[]> SPENT = new java.util.ArrayDeque<>();
     private static final long SPENT_MS = 2000;

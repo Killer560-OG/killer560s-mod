@@ -51,7 +51,9 @@ final class RunPlan {
     private static final class Stock {
         final double now;
         final double max;
-        final double rate;
+        double rate;
+        /** What comes back a second while nothing is used: his mana refills by the sword held meanwhile. */
+        double resting;
         double left;
         double waited;
 
@@ -59,6 +61,7 @@ final class RunPlan {
             this.max = max;
             this.now = Math.clamp(now, 0, max);
             this.rate = rate;
+            this.resting = rate;
         }
 
         void start() {
@@ -71,10 +74,15 @@ final class RunPlan {
             if (max <= 0) {
                 return 0;
             }
-            double dry = Math.max(0, (need - left) / rate - seconds);
+            double dry = Math.max(0, (need - left - seconds * rate) / resting);
             waited += dry;
-            left = Math.min(max, left + (seconds + dry) * rate - need);
+            left = Math.min(max, left + seconds * rate + dry * resting - need);
             return dry;
+        }
+
+        /** {@code seconds} go by that use none of it. */
+        void rest(double seconds) {
+            left = Math.min(max, left + seconds * resting);
         }
     }
 
@@ -85,6 +93,8 @@ final class RunPlan {
     private final double[][] betweenMana;
     private final Stock mana;
     private Stock charges;
+    /** Seconds a point of mana costs while there is enough ({@link #SPARE}). */
+    private final double spare;
     private final double points;
     private final double[] done;
     private int tries;
@@ -95,12 +105,25 @@ final class RunPlan {
         this.from = from;
         this.between = between;
         this.mana = mana == null ? new Stock(0, 0, 0) : new Stock(mana.now(), mana.max(), mana.max() * REGEN);
+        this.spare = this.mana.max > 0 ? SPARE / this.mana.rate : 0;
         this.charges = charges == null ? new Stock(0, 0, 0) : new Stock(charges.now(), charges.max(), charges.perSecond());
         this.points = Math.max(1e-9, stops.stream().mapToDouble(Stop::points).sum());
         this.done = new double[stops.size()];
         double warp = mana == null ? 0 : mana.warp();
         this.fromMana = Arrays.stream(from).map(s -> tripMana(s, warp)).toArray();
         this.betweenMana = Arrays.stream(between).map(r -> Arrays.stream(r).map(s -> tripMana(s, warp)).toArray()).toArray(double[][]::new);
+    }
+
+    /** Share of the refills that come by the sword while he works (57 to 77% in 14 recorded clears), all of them while he waits. */
+    private static final double SWORD_SHARE = 0.6;
+
+    /** {@code perSecond}: the mana that comes back a second by the sword, null when not known. */
+    RunPlan resting(Double perSecond) {
+        if (perSecond != null && perSecond > mana.rate) {
+            mana.resting = perSecond;
+            mana.rate += SWORD_SHARE * (perSecond - mana.rate);
+        }
+        return this;
     }
 
     /** Mana the warps of a trip of {@code seconds} use ({@link com.killer560.hub.livemap.autoclear.TripPrice#away} the other way round). */
@@ -141,8 +164,8 @@ final class RunPlan {
                 double seconds = part == 1 ? s.seconds() : at < 0 ? from[s.site()] : between[at][s.site()];
                 double need = part == 1 ? s.mana() : at < 0 ? fromMana[s.site()] : betweenMana[at][s.site()];
                 double wait = part == 1 ? Math.max(0, open - t) : 0;
-                mana.use(wait, 0);
-                charges.use(wait, 0);
+                mana.rest(wait);
+                charges.rest(wait);
                 double past = 0;
                 double held = 0;
                 for (Dig d : part == 1 ? s.digs() : List.<Dig>of()) {
@@ -167,7 +190,7 @@ final class RunPlan {
     /** What an order costs, in seconds. */
     double cost(int[] order) {
         Run r = run(order);
-        return r == null ? Double.MAX_VALUE : r.end() + EARLY * r.mean() + (mana.max > 0 ? SPARE * r.used() / mana.rate : 0);
+        return r == null ? Double.MAX_VALUE : r.end() + EARLY * r.mean() + r.used() * spare;
     }
 
     /** What {@code order} costs at the least, no wait counted: turns down most changes in a fraction of {@link #cost}'s time. */
@@ -183,7 +206,7 @@ final class RunPlan {
             sum += (t + s.tail()) * s.points();
             at = s.site();
         }
-        return t + EARLY * sum / points + (mana.max > 0 ? SPARE * used / mana.rate : 0);
+        return t + EARLY * sum / points + used * spare;
     }
 
     /**

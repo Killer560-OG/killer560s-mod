@@ -2304,7 +2304,13 @@ final class Autopilot {
         List<String> planned = underWay;
         AutopilotPlanner.Mana mana = mana();
         AutopilotPlanner.Charges charges = charges();
+        Double resting = manaResting();
         return new AutopilotPlanner.ManaTravel() {
+            @Override
+            public Double manaResting() {
+                return resting;
+            }
+
             @Override
             public AutopilotPlanner.Charges charges() {
                 return charges;
@@ -2811,11 +2817,19 @@ final class Autopilot {
         return clearEstimate(r) * AutopilotEstimates.factor(AutopilotPlanner.Kind.CLEAR + ":" + keyOf(r)) * 20.0;
     }
 
-    /** Mana for the warps of {@code ticks} of trips and the casts of {@code clear} ticks of clearing is there (or he shows none). */
-    static boolean manaFor(double ticks, double clear) {
+    /** The mana that comes back a second while he waits, null with none shown. */
+    private static Double manaResting() {
+        return com.killer560.hub.modules.Modules.installed("playerstats") && com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() > 0
+                ? com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxWaiting() * RunPlan.REGEN : null;
+    }
+
+    /** Ticks to wait until his mana covers the warps of {@code ticks} of trips and the casts of {@code clear} ticks of clearing; 0 when he shows none. */
+    static double manaWait(double ticks, double clear) {
         AutopilotPlanner.Mana m = mana();
-        return m.max() <= 0 || m.now() >= RunPlan.tripMana(ticks / 20.0, m.warp())
-                + RunPlan.warpsPerSecond(AutopilotPlanner.Kind.CLEAR) * clear / 20.0 * m.warp();
+        Double resting = manaResting();
+        double missing = RunPlan.tripMana(ticks / 20.0, m.warp())
+                + RunPlan.warpsPerSecond(AutopilotPlanner.Kind.CLEAR) * clear / 20.0 * m.warp() - m.now();
+        return m.max() <= 0 || resting == null || missing <= 0 ? 0 : Math.ceil(missing / resting) * 20;   // a pulse a second
     }
 
     /** The map has not shown this room yet (sim: an insta room nobody has stood next to), so an etherwarp in insta clears it. */
