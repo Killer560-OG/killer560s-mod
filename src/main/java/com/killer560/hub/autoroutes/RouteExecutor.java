@@ -1527,6 +1527,12 @@ public final class RouteExecutor {
         // the node acts, and a packet then was judged against warpLanding - unset for this node, so another warp's - and
         // let a start node go that had sent nothing (killer560, 2026-10-07: "the interactive map was off when it tried
         // to take me to the start node", testkit 96-ar-405-startwarp).
+        if (cryptHopOut && node != null && node.type == RouteNode.Type.CRYPT) {
+            cryptHopOut = false;
+            LOGGER.info("[AutoRoutes] position packet during {}'s cast onto its mob: its own landing, not a correction (moved {})",
+                    nodeTag(node), String.format(Locale.US, "%.2f", ServerCorrections.lastMoveDistance()));
+            return;
+        }
         boolean warping = node != null && awaitPhaseDone && step == Step.CONFIRM
                 && (node.type == RouteNode.Type.ETHERWARP || node.type == RouteNode.Type.PATH);
         if (warping) {
@@ -6625,6 +6631,10 @@ public final class RouteExecutor {
             weapon = bothPick;
         }
         boolean quick = quickCrypt(weapon) && quickClickWaits < QUICK_CLICK_WAIT;
+        // Not in the first ticks: this tomb's own mob may only be on its way (quickUseWaits).
+        var past = !bat && quick && cryptHopAt == 0 && (step == Step.CONFIRM ? stepTicks >= BAT_USE_GAP && kills(false) < goal
+                : stepTicks > 1) ? cryptPastBlast(client, player) : null;
+        var hop = past == null ? null : cryptHop(client, player, node, past);
         if (step == Step.PREP && RouteRunMemory.givenUp(RouteRunMemory.nodeKey(route, node))) {
             LOGGER.info("[AutoRoutes] Node #{} {}: given up on earlier this run - not attacking", route.indexOf(node) + 1, KIND);
             leaveBat(bat, node);
@@ -6695,7 +6705,7 @@ public final class RouteExecutor {
                 return;
             }
         }
-        if (step == Step.PREP && quick && quickUseWaits(client, player, node, bat)) {
+        if (step == Step.PREP && quick && quickUseWaits(client, player, node, bat, hop)) {
             return;
         }
         if (step == Step.PREP) {
@@ -6714,7 +6724,7 @@ public final class RouteExecutor {
                             : AutoRoutesConfig.getInstance().getCryptAttackTicks());
             CRYPT_HAND.mark(player);
             select(client, player, slot);
-            forceSneak = quick && unsneakAt != execTicks && warpsAtOnce(stackQueue.peek());
+            forceSneak = quick && hop == null && unsneakAt != execTicks && warpsAtOnce(stackQueue.peek());
             wantSneak = forceSneak;
             // STRAIGHT DOWN, always (killer560, 2026-10-05: "looking straight down so that way it doesn't teleport
             // and just explodes"; 2026-10-11: "those nodes shouldn't matter my facing angle they should always be
@@ -6729,6 +6739,8 @@ public final class RouteExecutor {
             cryptBatsSeen.clear();
             cryptHandled = false;
             cryptManaTicks = 0;
+            cryptHopAt = 0;
+            cryptHopOut = false;
             batUseBase = AwaitEvents.weaponUses();
             step = Step.AIM;
             stepTicks = 0;
@@ -6736,7 +6748,11 @@ public final class RouteExecutor {
         if (step == Step.AIM && quick) {
             // A bare use carries its own look, so it needs no look the server has already heard, and sneaking changes
             // nothing about Wither Impact: it goes in the tick the node starts. The held key takes over at its own pace.
-            useHeldItem(client, player, player.getYRot(), MimicKiller.STRAIGHT_DOWN, false);
+            if (hop == null) {
+                useHeldItem(client, player, player.getYRot(), MimicKiller.STRAIGHT_DOWN, false);
+            } else {
+                hopToCrypt(client, player, node, hop);
+            }
             cryptActed(node, weapon, goal, bat);
             return;
         }
@@ -6894,6 +6910,22 @@ public final class RouteExecutor {
                 endCrypt(client, player);
                 return;
             }
+            if (hop != null && !noMana) {
+                if (!quickUseWaits(client, player, node, false, hop)) {
+                    releaseUse(client);
+                    hopToCrypt(client, player, node, hop);
+                }
+                return;
+            }
+            if (past != null && hop == null) {
+                LOGGER.info("[AutoRoutes] Node #{} CRYPT: its mob stands {} blocks away, out of the blast, and the next node goes "
+                        + "from here - moving on after {} tick(s)", route.indexOf(node) + 1,
+                        String.format(Locale.ROOT, "%.1f", past.distanceTo(player)), stepTicks);
+                RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
+                AutoRoutesFeature.chatBad("Crypt node: its mob is out of the Hyperion's reach - moving on.");
+                endCrypt(client, player);
+                return;
+            }
             // killer560, 2026-10-15: "If I have the spirit scepter set to bat mode have the first 2 bats go straight down
             // after that have it look right at the bat to use the rest of them till it times out. If using hype have it
             // keep looking down." The Hyperion (and a sceptre with no bat in sight) keeps the held right click down.
@@ -6912,7 +6944,7 @@ public final class RouteExecutor {
                                 + "seek {}", route.indexOf(node) + 1, KIND, stepTicks, attackTicks, kills(bat), goal,
                         AwaitEvents.weaponUses() - batUseBase, seek);
             }
-            if (!quick || stepTicks >= BAT_USE_GAP) {
+            if (!quick || stepTicks - cryptHopAt >= BAT_USE_GAP) {
                 holdUse(client, player, node, weapon.itemId());
             }
         }
@@ -6945,7 +6977,8 @@ public final class RouteExecutor {
      * and view), for the mob, whose spawn can come a tick after the crypt's blocks (never past the tick a held key would
      * have used in), or for the server to hear the look while a block click is unpaired (util/RightClick).
      */
-    private static boolean quickUseWaits(Minecraft client, LocalPlayer player, RouteNode node, boolean bat) {
+    private static boolean quickUseWaits(Minecraft client, LocalPlayer player, RouteNode node, boolean bat,
+                                         com.killer560.hub.autoclear.WeaponReach.Aim hop) {
         if (containerMenuOpen(player)) {
             wantSneak = false;
             return true;
@@ -6968,7 +7001,50 @@ public final class RouteExecutor {
                 return true;
             }
         }
-        return turnFirst(player, player.getYRot(), MimicKiller.STRAIGHT_DOWN, "[AutoRoutes] " + node.type + " node");
+        return turnFirst(player, hop == null ? player.getYRot() : hop.yaw(), hop == null ? MimicKiller.STRAIGHT_DOWN : hop.pitch(),
+                "[AutoRoutes] " + node.type + " node");
+    }
+
+    /** The tick of this crypt node its one hop went on, 0 before it. */
+    private static int cryptHopAt;
+    /** That hop's landing has not come yet. */
+    private static boolean cryptHopOut;
+
+    /** The nearest crypt mob new since this node began, when no crypt mob alive is in reach of a cast from here; else null. */
+    private static net.minecraft.world.entity.LivingEntity cryptPastBlast(Minecraft client, LocalPlayer player) {
+        net.minecraft.world.entity.LivingEntity past = null;
+        for (var mob : CryptMobs.near(client, player, CRYPT_SEEK_RANGE)) {
+            if (!com.killer560.hub.autoclear.WeaponReach.hyperionMisses(player.position(), mob.getBoundingBox())) {
+                return null;
+            }
+            if (mob.tickCount <= CRYPT_NEW_TICKS + stepTicks && (past == null || mob.distanceToSqr(player) < past.distanceToSqr(player))) {
+                past = mob;
+            }
+        }
+        return past;
+    }
+
+    /**
+     * The Wither Impact whose dash ends with {@code mob} in its blast, or null: none does, or what comes after this node goes
+     * from its spot. A path does not (its way is planned again from where he stands), nor does the end of the route.
+     */
+    private static com.killer560.hub.autoclear.WeaponReach.Aim cryptHop(Minecraft client, LocalPlayer player, RouteNode node,
+                                                                        net.minecraft.world.entity.LivingEntity mob) {
+        RouteNode next = stackQueue.peek();
+        if (next == null ? unfiredAfter(ordered.indexOf(stackTrigger == null ? node : stackTrigger)) < ordered.size()
+                : next.type != RouteNode.Type.PATH || !route.isPathSource(next) || !warpsAtOnce(next)) {
+            return null;
+        }
+        var hop = com.killer560.hub.autoclear.WeaponReach.hyperionHop(client.level, player, player.position(), mob.getBoundingBox());
+        return hop != null && com.killer560.hub.autoclear.WeaponReach.hyperionHits(hop.expectFeet(), mob.getBoundingBox()) ? hop : null;
+    }
+
+    private static void hopToCrypt(Minecraft client, LocalPlayer player, RouteNode node, com.killer560.hub.autoclear.WeaponReach.Aim hop) {
+        LOGGER.info("[AutoRoutes] Node #{} CRYPT: its mob is out of the blast from here - Wither Impact onto {} instead",
+                route.indexOf(node) + 1, fmt(hop.expectFeet()));
+        useHeldItem(client, player, player.getYRot() + Mth.wrapDegrees(hop.yaw() - player.getYRot()), hop.pitch(), false);
+        cryptHopAt = Math.max(1, stepTicks);
+        cryptHopOut = true;
     }
 
     /** A crypt mob still stands where his Wither Impact reaches: one crypt can let out two, and one may outlive the hit. */

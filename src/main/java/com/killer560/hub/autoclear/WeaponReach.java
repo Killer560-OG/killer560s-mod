@@ -52,6 +52,11 @@ public final class WeaponReach {
         return mob.distanceToSqr(feet.add(0, BLAST_ABOVE_FEET, 0)) <= r * r;
     }
 
+    /** Whether a Wither Impact there cannot reach the mob's box at all ({@link #MARGIN} left out: between the two it may). */
+    public static boolean hyperionMisses(Vec3 feet, AABB mob) {
+        return mob.distanceToSqr(feet.add(0, BLAST_ABOVE_FEET, 0)) > HYPERION_RADIUS * HYPERION_RADIUS;
+    }
+
     /** How far past the planned radius the mob still is from {@code feet} (<= 0 means it hits). */
     static double hyperionShortfall(Vec3 feet, AABB mob) {
         return Math.sqrt(mob.distanceToSqr(feet.add(0, BLAST_ABOVE_FEET, 0))) - (HYPERION_RADIUS - MARGIN);
