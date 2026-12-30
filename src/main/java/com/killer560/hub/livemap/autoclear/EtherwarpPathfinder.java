@@ -590,6 +590,12 @@ public final class EtherwarpPathfinder {
     /** The last search ran out of time on a floor graph still being built: its "nothing" proves nothing. */
     static volatile boolean lastColdMiss;
 
+    /**
+     * After a search that found nothing on the warm floor graph: every landing warps reach from where it started, when they lead
+     * out of that room (then the goal is shut in, not he); null when they do not, or nothing was proved.
+     */
+    static volatile java.util.Set<Long> lastReach;
+
     private static final String DOORS_LOCKED = "every door on the way reads as locked";
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
@@ -616,6 +622,7 @@ public final class EtherwarpPathfinder {
         lastExact = null;
         unreachable = false;
         lastRefusal = null;
+        lastReach = null;
         lastColdMiss = false;
         lastProver = null;
         Level level = Minecraft.getInstance().level;
@@ -774,6 +781,13 @@ public final class EtherwarpPathfinder {
             if (outside) {
                 lastRefusal = OUTSIDE;
                 return null;
+            }
+            int room = layout.roomAtWorld(from.x, from.z);
+            if (room >= 0 && !airy && graph == graphs.full && graph.warmDone() && !graphs.timedOut) {
+                lastReach = graph.landingsOf(graph.lastStartReach(), (x, y, z) -> {
+                    int r = layout.roomAtWorld(x + 0.5, z + 0.5);
+                    return r < 0 || r == room;
+                });
             }
         }
         long end = System.nanoTime();

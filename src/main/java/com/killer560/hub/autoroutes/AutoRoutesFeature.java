@@ -854,6 +854,7 @@ public final class AutoRoutesFeature {
         RouteExecutor.clearStoppedByUser();
         RouteExecutor.clearJustFinished();
         goBackRedo = null;
+        goBackEntry = null;
         LOGGER.info("[AutoRoutes] walk gap in {}: warping onto #{} ({}) at {}", gap.route().roomName(),
                 gap.route().indexOf(gap.node()) + 1, gap.node().type, goal.toShortString());
         mapArrivalGuard = true;
@@ -891,14 +892,47 @@ public final class AutoRoutesFeature {
         }
         goBackRedo = new ArrayList<>(redo);
         goBackSteps = 0;
-        RouteExecutor.carryAllBut(rr.route(), redo);
-        LOGGER.info("[AutoRoutes] go-back in {}: warping onto #{} ({}) at {} - {} node(s) to run again", rr.frame().roomName(),
-                rr.route().indexOf(best) + 1, best.type, goal.toShortString(), redo.size());
+        goBackWarp(new RouteExecutor.WalkGap(rr.route(), rr.frame(), best), goal);
+        return true;
+    }
+
+    private static void goBackWarp(RouteExecutor.WalkGap gap, BlockPos goal) {
+        goBackEntry = gap;
+        RouteExecutor.carryAllBut(gap.route(), goBackRedo);
+        LOGGER.info("[AutoRoutes] go-back in {}: warping onto #{} ({}) at {} - {} node(s) to run again", gap.frame().roomName(),
+                gap.route().indexOf(gap.node()) + 1, gap.node().type, goal.toShortString(), goBackRedo.size());
         mapArrivalGuard = true;
         externalTeleport = true;
         ClearExecutor.setExternalOwner(true);
-        walkGapWarp(new RouteExecutor.WalkGap(rr.route(), rr.frame(), best), goal, 0);
-        return true;
+        walkGapWarp(gap, goal, 0);
+    }
+
+    /**
+     * No warp leads to the node a go-back went for ({@link ClearExecutor#shutGoal}): it starts at another of its nodes that the search did
+     * reach, else at the nearest stack before it that it reached (a dig closes again behind him). False when there is none.
+     */
+    public static boolean goBackByAnotherWay() {
+        RouteExecutor.WalkGap gap = goBackEntry;
+        if (gap == null || goBackRedo == null) {
+            return false;
+        }
+        for (RouteNode n : goBackRedo) {
+            BlockPos g = n.sameTile(gap.node()) ? null : nodeGoal(gap.frame(), n);
+            if (g != null && ClearExecutor.failReached(g)) {
+                goBackWarp(new RouteExecutor.WalkGap(gap.route(), gap.frame(), n), g);
+                return true;
+            }
+        }
+        for (RouteNode lead = leadIn(gap); lead != null; lead = leadIn(gap)) {
+            gap = new RouteExecutor.WalkGap(gap.route(), gap.frame(), lead);
+            BlockPos g = nodeGoal(gap.frame(), lead);
+            if (g != null && ClearExecutor.failReached(g)) {
+                markIfOpensItself(gap.route(), lead, g);
+                goBackWarp(gap, g);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -908,6 +942,8 @@ public final class AutoRoutesFeature {
     private static final int WALK_GAP_RETRY_BLOCKS = 2;
     /** The nodes a go-back still runs, widened by {@link #leadIn}; null on a walk-gap warp. */
     private static List<RouteNode> goBackRedo;
+    /** The node it warps onto first. */
+    private static RouteExecutor.WalkGap goBackEntry;
     private static int goBackSteps;
     private static final int LEAD_IN_STEPS = 3;
 

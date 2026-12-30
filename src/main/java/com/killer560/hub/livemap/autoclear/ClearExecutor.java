@@ -328,6 +328,28 @@ public final class ClearExecutor {
 
     /** Why this request's plan found nothing (the planner's words); null when it failed otherwise, or has not. */
     private static volatile String lastFailReason;
+    /** {@link EtherwarpPathfinder#lastReach} of the plan that found nothing, and its goal. */
+    private static volatile java.util.Set<Long> failReach;
+    private static volatile BlockPos failGoal;
+
+    /** The goal of the trip that just found no path, when warps lead from where he stands into other rooms but not to it; else null. */
+    public static BlockPos shutGoal() {
+        return lastPathFailed && failReach != null ? failGoal : null;
+    }
+
+    /** Whether the search behind {@link #shutGoal} reached {@code goal} or a landing beside it (the graph keeps one in four). */
+    public static boolean failReached(BlockPos goal) {
+        java.util.Set<Long> reach = failReach;
+        for (int dx = -1; reach != null && dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (reach.contains(EtherSearch.pack(goal.getX() + dx, goal.getY(), goal.getZ() + dz))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** He was told that no warp leads back into the rooms ({@link EtherwarpPathfinder#OUTSIDE}). */
     private static boolean outsideSaid;
 
@@ -795,6 +817,7 @@ public final class ClearExecutor {
             }
             List<EtherwarpPathfinder.Node> path = null;
             EtherwarpPathfinder.lastRefusal = null;
+            EtherwarpPathfinder.lastReach = null;
             EtherwarpPathfinder.lastWayInOnly = false;
             EtherwarpPathfinder.tripInHand = hand;
             try {
@@ -821,6 +844,7 @@ public final class ClearExecutor {
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
             String refused = EtherwarpPathfinder.lastRefusal;
             boolean wayIn = EtherwarpPathfinder.lastWayInOnly;
+            java.util.Set<Long> reach = EtherwarpPathfinder.lastReach;
             boolean miss = testColdMiss && !EtherwarpPathfinder.graphWarm();
             testColdMiss &= !miss;
             List<EtherwarpPathfinder.Node> result = miss ? null : path;
@@ -912,6 +936,8 @@ public final class ClearExecutor {
                     lastPathFailed = true;
                     failSeq++;
                     lastFailReason = refused;
+                    failReach = reach;
+                    failGoal = to.immutable();
                     goalTo = null;
                     goalComplete = null;
                     net.minecraft.network.chat.Component[] line = {ModChat.bad("Failed"), ModChat.dim(" after "),

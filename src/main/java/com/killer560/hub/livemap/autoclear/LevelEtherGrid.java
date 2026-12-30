@@ -416,6 +416,25 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return watchHits;
     }
 
+    /** Goals no warp led to ({@link ClearExecutor#shutGoal}, client thread): one goes as a block within 32 blocks of it changes, all as a gate opens. */
+    private static final java.util.Set<BlockPos> SHUT = new java.util.HashSet<>();
+    private static final int SHUT_MAX = 64;
+
+    public static void watchShut(BlockPos goal) {
+        if (SHUT.size() < SHUT_MAX) {
+            SHUT.add(goal);
+        }
+    }
+
+    /** Whether nothing that could open {@code goal} changed since {@link #watchShut}. */
+    public static boolean stillShut(BlockPos goal) {
+        return SHUT.contains(goal);
+    }
+
+    public static void forgetShut() {
+        SHUT.clear();
+    }
+
     /** Gate blocks in their barrier phase (client thread): a lever's gate turns to BARRIER when the lever registers and to air 25 ticks later (a door's 14). Block position -> the client tick it turned; bounded. */
     private static final java.util.Map<Long, Long> GATE = new java.util.HashMap<>();
     private static final int GATE_TICKS = 40;
@@ -454,8 +473,11 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 GATE.clear();
             }
             GATE.put(pos.asLong(), com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong());
-        } else if (!GATE.isEmpty()) {
-            GATE.remove(pos.asLong());
+        } else if (!GATE.isEmpty() && GATE.remove(pos.asLong()) != null) {
+            SHUT.clear();
+        }
+        if (!SHUT.isEmpty()) {
+            SHUT.removeIf(g -> g.distSqr(pos) <= WATCH_RANGE_SQ);
         }
         if (watch != null && watch.distSqr(pos) <= WATCH_RANGE_SQ) {
             watchHits++;
@@ -492,6 +514,9 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         changes++;
         if (watch != null && Math.abs((chunkX << 4) + 8 - watch.getX()) <= 40 && Math.abs((chunkZ << 4) + 8 - watch.getZ()) <= 40) {
             watchHits++;
+        }
+        if (!SHUT.isEmpty()) {
+            SHUT.removeIf(g -> Math.abs((chunkX << 4) + 8 - g.getX()) <= 40 && Math.abs((chunkZ << 4) + 8 - g.getZ()) <= 40);
         }
         if (mirrorOn && FRESH_COLUMNS.add(columnKey(chunkX, chunkZ))) {
             columnSwitched(chunkX, chunkZ);

@@ -2972,6 +2972,17 @@ public final class WarpGraph {
         return seen;
     }
 
+    /** The blocks (packed) of {@code reach}'s nodes, or null when all of them pass {@code inside}. */
+    java.util.Set<Long> landingsOf(java.util.BitSet reach, EtherSearch.CellTest inside) {
+        java.util.Set<Long> out = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(reach.cardinality());
+        boolean leadsOut = false;
+        for (int u = reach.nextSetBit(0); u >= 0; u = reach.nextSetBit(u + 1)) {
+            out.add(EtherSearch.pack(nx[u], ny[u], nz[u]));
+            leadsOut = leadsOut || !inside.test(nx[u], ny[u], nz[u]);
+        }
+        return leadsOut ? out : null;
+    }
+
     /** The node on block x, y, z whose edges are worked out, or -1. */
     public int edgedNode(int x, int y, int z) {
         int u = find(EtherSearch.pack(x, y, z));

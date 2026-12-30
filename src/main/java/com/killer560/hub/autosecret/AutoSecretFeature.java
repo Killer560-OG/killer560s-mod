@@ -21,6 +21,7 @@ import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
+import com.killer560.hub.livemap.autoclear.LevelEtherGrid;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
@@ -391,6 +392,9 @@ public final class AutoSecretFeature {
         clearsGivenUp.clear();
         clearsToReopen.clear();
         tripFailures.clear();
+        shutTargets.clear();
+        shutTimes.clear();
+        LevelEtherGrid.forgetShut();
         doorSealed.clear();
         PocketBreakOut.reset();
         shutInOver();
@@ -4123,6 +4127,7 @@ public final class AutoSecretFeature {
             }
             // Insta clears are the planner's since autopilot-menu-1126 (Allow Insta Clearing, Autopilot.instaSavings):
             // the old known-entry warp here (decideInstaClear) stays for Auto Secret alone.
+            reopenShut();
             o = Autopilot.decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
         }
         if (o == Autopilot.WAIT_KEY) {
@@ -4891,7 +4896,7 @@ public final class AutoSecretFeature {
     }
 
     private static GoBack routedGoBack(RoomStatus.Room r) {
-        if (pilot && countComing(r)) {
+        if (routeShut(r.name()) || pilot && countComing(r)) {
             return null;
         }
         // A route that ran with none of the room's secrets taken (a clear's entry fired its start node) is gone back to
@@ -6104,7 +6109,10 @@ public final class AutoSecretFeature {
             if (boomStartWall(client)) {
                 return;
             }
-            if (landed) {
+            BlockPos goal = AutoRoutesFeature.startNodeFeet(DungeonLayout.capture(), targetRoomId);
+            if (pilot && goal != null && shutTimes.merge(target, 1, Integer::sum) > 1) {
+                leaveOutShut(goal, revisited.contains(target));   // a second landing beside it: the next is no nearer
+            } else if (landed) {
                 startNodeSkipped("landed off its start node (at " + client.player.blockPosition().toShortString() + ")");
             } else {
                 tripFailed("the warp ended short of the start node");
@@ -6239,6 +6247,9 @@ public final class AutoSecretFeature {
         // Outside the rooms with no warp back in, every trip fails the same way: no target is to blame.
         boolean outside = noWay && outsideRooms();
         boolean counted = !(outside || noWay && (leaveWaitRoom != null || gate) && trip != Trip.WALK_NODE);
+        if (noWay && counted && targetShut()) {
+            return;
+        }
         tripFailed0(why, counted);
         if (noWay && phase == Phase.SETTLE) {
             BlockPos at = mc.player.blockPosition();
@@ -6287,6 +6298,96 @@ public final class AutoSecretFeature {
         } else {
             breakOut(mc);
         }
+    }
+
+    /** Room work left out because no warp led to it from the open floor, by target: undone when its way may have opened. */
+    private record Shut(BlockPos goal, Trip trip, boolean goBack, int times) { }
+    private static final Map<String, Shut> shutTargets = new HashMap<>();
+    /** Beside {@link #STEP_TRIPS}, the trips it is for. */
+    private static final Set<Trip> SHUT_TRIPS = java.util.EnumSet.of(Trip.PUZZLE, Trip.QUIZ, Trip.ICE_FILL, Trip.FINAL, Trip.FETCH);
+    /** Times each target was left out so; past {@link #MAX_TRIP_FAILURES} it stays out. */
+    private static final Map<String, Integer> shutTimes = new HashMap<>();
+
+    /** The way into {@code room}'s route was found shut: only what {@link SecretFetch} gets on its own is left there. */
+    private static boolean routeShut(String room) {
+        Shut s = shutTargets.get(room);
+        return s != null && (s.trip() == Trip.START_NODE || s.trip() == Trip.WALK_NODE);
+    }
+
+    /**
+     * The trip that found no path started where warps lead on into other rooms: its goal is shut in, and no other spot those warps
+     * reach changes that, so it is not tried from one. A go-back enters by another node if it can; else the target is left out until a
+     * block near its goal changes ({@link #reopenShut}). False when where he stands may be the trouble.
+     */
+    private static boolean targetShut() {
+        BlockPos goal = ClearExecutor.shutGoal();
+        if (!pilot || goal == null || target == null || !STEP_TRIPS.contains(trip) && !SHUT_TRIPS.contains(trip)) {
+            return false;   // a key or a door is what opens the floor: tried as before
+        }
+        boolean goBack = (trip == Trip.WALK_NODE || trip == Trip.START_NODE) && revisited.contains(target);
+        if (trip == Trip.WALK_NODE && !goBack) {
+            return false;   // the walk gap of a route under way: left where it stands
+        }
+        if (trip == Trip.WALK_NODE && AutoRoutesFeature.goBackByAnotherWay()) {
+            LOGGER.info("[AutoSecret] {}: no warp leads to {} - going back in by another node", target, goal.toShortString());
+            beginTravel(Trip.WALK_NODE);
+            return true;
+        }
+        shutTimes.merge(target, 1, Integer::sum);
+        leaveOutShut(goal, goBack);
+        return true;
+    }
+
+    private static void leaveOutShut(BlockPos goal, boolean goBack) {
+        Autopilot.noteFailed();
+        int times = shutTimes.get(target);
+        LOGGER.info("[AutoSecret] trip to {} failed: no warp leads to {} from the open floor - left out{}", target, goal.toShortString(),
+                times > MAX_TRIP_FAILURES ? "" : " until a block near it changes");
+        if (trip == Trip.INSTA_FROM || trip == Trip.INSTA_INTO) {
+            instaTried.add(target);
+        } else if (trip == Trip.QUIZ) {
+            QuizPlan.tripFailed(true);
+        } else if (trip == Trip.ICE_FILL) {
+            iceFillTried = true;
+        } else if (trip != Trip.CLEAR && trip != Trip.FINAL && trip != Trip.PUZZLE) {
+            secreted.add(target);
+            if (trip == Trip.FETCH) {
+                revisited.add(target);
+            } else {
+                revisited.remove(target);   // what lies beside its route may still be fetched
+            }
+        }
+        LevelEtherGrid.watchShut(goal);
+        if (trip != Trip.FETCH || !shutTargets.containsKey(target)) {
+            shutTargets.put(target, new Shut(goal, trip, goBack, times));
+        }
+        stepOver();
+    }
+
+    /** Offers again what {@link #targetShut} left out and whose surroundings changed since. */
+    private static void reopenShut() {
+        shutTargets.entrySet().removeIf(e -> {
+            Shut s = e.getValue();
+            if (s.times() > MAX_TRIP_FAILURES || LevelEtherGrid.stillShut(s.goal())) {
+                return false;
+            }
+            LOGGER.info("[AutoSecret] a block near {} changed - {} is offered again", s.goal().toShortString(), e.getKey());
+            switch (s.trip()) {
+                case CLEAR, FINAL -> clearsDone.remove(e.getKey());
+                case QUIZ -> { }   // given up as its own first stop: a puzzle like the others from here
+                case ICE_FILL -> iceFillTried = false;
+                case PUZZLE -> puzzlesDone.remove(e.getKey());
+                case INSTA_FROM, INSTA_INTO -> instaTried.remove(e.getKey());
+                default -> {
+                    revisited.remove(e.getKey());
+                    sweptAgain.remove(e.getKey());
+                    if (!s.goBack()) {
+                        secreted.remove(e.getKey());
+                    }
+                }
+            }
+            return true;
+        });
     }
 
     /** The recovery warp onto the block under {@code feet} (the stands are feet blocks); {@code exact}: no near landing. */
