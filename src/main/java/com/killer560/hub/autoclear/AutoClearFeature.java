@@ -835,7 +835,7 @@ public final class AutoClearFeature {
         resetRoomTargets(List.of());
     }
 
-    /** A hop in flight, or a cast or click made standing that this tick turns for or sends. */
+    /** A hop in flight, or a cast made standing that this tick turns for or sends. */
     static boolean mayCast() {
         return isBusy() && (phase == Phase.HOP && !crouchCast || standTick == ClearExecutor.clientTick());
     }
@@ -3526,7 +3526,6 @@ public final class AutoClearFeature {
 
     /** At the door with its click held: body and camera onto it now, once; the click's own turn comes when it may go. */
     private static void faceWhileWaiting(LocalPlayer player, Vec3 eye, BlockPos target, int door) {
-        standTick = ClearExecutor.clientTick();
         if (doorFacedWaiting == door || !AutoSecretConfig.getInstance().isFaceDoorOnArrival()) {
             return;
         }
@@ -3962,7 +3961,6 @@ public final class AutoClearFeature {
             }
         }
         Vec3 aimAt = Vec3.atCenterOf(target);
-        standTick = ClearExecutor.clientTick();
         // The key's slot and the body's turn on the same tick (WitherDoorOpener's AIM step), the click on the next.
         int keySlot = blood ? -1 : ItemIdentity.findHotbarSlotById(player, "WITHER_KEY");
         boolean swapped = false;

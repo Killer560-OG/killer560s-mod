@@ -225,9 +225,9 @@ public final class AutoSecretFeature {
         AutoStatusHud.register();
     }
 
-    /** A door click is being made, or a sale's command waits for him to stand: neither goes crouched. */
+    /** A sale's command waits for him to stand. A door click does not: Hypixel opens a door for a crouched click. */
     public static boolean standDue() {
-        return WitherDoorOpener.isBusy() || SellWhenFull.holding();
+        return SellWhenFull.holding();
     }
 
     public static boolean isRunning() {

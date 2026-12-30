@@ -39,7 +39,8 @@
      "Auto Fairy Souls plans its route from where you stand when you start it, instead of the order the guide made where you joined the island, and no longer gets stuck stepping back and forth at a pool",
      "Auto Routes: a warp that lands on a Superboom spot now taps on the landing tick instead of one tick later, and a second Superboom fired before the first one's explosion is heard keeps its cooldown",
      "Auto Clear: it no longer drops a Prince or crypt tomb and counts the room done when the spot it blows the tomb from is in the next room",
-     "A view given back right after your own right click in the air is no longer undone, which could leave you looking at a feature's target"
+     "A view given back right after your own right click in the air is no longer undone, which could leave you looking at a feature's target",
+     "Auto Secret and Auto Clear no longer stand up to open a wither or blood door: a held sneak stays down through the click."
     ]
    }
   ]
