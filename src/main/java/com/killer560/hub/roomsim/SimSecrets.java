@@ -177,7 +177,7 @@ public final class SimSecrets {
         outsideBox = 0;
         placed += chests(level, entry.secretCoords.chest, clayX, clayZ, dbRotation, SimMimic.roomEligible(entry.name),
                 !"PUZZLE".equalsIgnoreCase(entry.type));
-        placed += bats(level, entry.secretCoords.bat, clayX, clayZ, dbRotation);
+        placed += bats(level, entry.name, entry.secretCoords.bat, clayX, clayZ, dbRotation);
         placed += items(level, entry.secretCoords.item, clayX, clayZ, dbRotation);
         placed += markers(level, entry.secretCoords.wither, clayX, clayZ, dbRotation, WITHER_MARKER,
                 PLACED_WITHER);
@@ -349,11 +349,43 @@ public final class SimSecrets {
         return n;
     }
 
-    private static int bats(ServerLevel level, List<RoomEntry.Pos> list, int clayX, int clayZ, int rotation) {
+    /**
+     * Where Hypixel spawns a secret bat when the room database's spot is not it (room coords, database spot to real
+     * one, read off the bat spawns in real runs). From the database spot a route's Hyperion does not reach the bat.
+     */
+    private static final java.util.Map<String, int[]> BAT_SPOTS = batSpots(
+            "Atlas 5,72,57 6,72,57", "Balcony 4,60,25 3,60,25", "Cathedral 37,74,15 42,78,13", "Cathedral 59,86,3 59,86,2",
+            "Chambers 33,84,57 33,83,57", "Deathmite 83,98,26 84,96,25", "Dome 25,75,22 25,73,25", "Doors 46,65,15 48,64,16",
+            "Flags 52,77,38 51,74,38", "Gravel 37,91,14 34,92,13", "Lava Ravine 12,64,33 13,64,35", "Mage 57,83,7 56,84,8",
+            "Market 12,62,47 8,63,47", "Mossy 72,87,11 77,87,9", "Pipes 122,57,19 122,57,18", "Pirate 15,63,45 17,62,46",
+            "Pit 9,78,27 8,78,28", "Quartz Knight 29,61,17 27,60,16", "Rails 56,51,11 55,53,11", "Ritual 15,86,25 18,88,26",
+            "Sarcophagus 21,70,26 19,71,25", "Slime 14,52,14 15,52,14", "Spikes 2,54,7 2,55,6", "Steps 14,75,7 15,76,6",
+            "Supertall 2,72,2 2,73,3", "Temple 2,65,25 3,63,25", "Water 17,67,4 12,67,5", "Wizard 25,53,12 22,54,8");
+
+    private static java.util.Map<String, int[]> batSpots(String... lines) {
+        java.util.Map<String, int[]> out = new java.util.HashMap<>();
+        for (String line : lines) {
+            int real = line.lastIndexOf(' ');
+            out.put(line.substring(0, real), java.util.Arrays.stream(line.substring(real + 1).split(",")).mapToInt(Integer::parseInt).toArray());
+        }
+        return out;
+    }
+
+    private static RoomEntry.Pos batSpot(String room, RoomEntry.Pos p) {
+        int[] real = BAT_SPOTS.get(room + " " + p.x + "," + p.y + "," + p.z);
+        if (real == null) return p;
+        RoomEntry.Pos out = new RoomEntry.Pos();
+        out.x = real[0];
+        out.y = real[1];
+        out.z = real[2];
+        return out;
+    }
+
+    private static int bats(ServerLevel level, String room, List<RoomEntry.Pos> list, int clayX, int clayZ, int rotation) {
         if (list == null) return 0;
         int n = 0;
         for (RoomEntry.Pos p : list) {
-            BlockPos at = world(RoomDatabase.toRealCoord(p, clayX, clayZ, rotation));
+            BlockPos at = world(RoomDatabase.toRealCoord(batSpot(room, p), clayX, clayZ, rotation));
             if (!checkInside(at)) continue;
             // REGISTERED, not spawned: the bat appears when he comes near it, as Hypixel's does - see
             // SimSecretItems.registerBat and SimMobs.spawnSecretBat.
