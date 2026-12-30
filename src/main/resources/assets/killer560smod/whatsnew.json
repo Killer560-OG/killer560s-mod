@@ -83,7 +83,9 @@
      "Dungeon sim: walking into a key room and warping at once no longer loses its key",
      "With a shader pack on, boxes, ESP, waypoints and route lines draw again. Beside a mod that lets you join other Minecraft versions, the server list no longer crashes the game, and remembered chunks are no longer see-through beside a common performance mod. Party data also reads a bat kill from a mod that counts bats.",
      "Auto Blaze takes its first shot sooner when the server sends the room's name tags twice on entry",
-     "Auto Routes waits for a thrown pearl through server lag instead of walking back to throw again"
+     "Auto Routes waits for a thrown pearl through server lag instead of walking back to throw again",
+     "Map and Auto Clear warps no longer overshoot by a block when a short teleport goes past a wither door that is opening",
+     "Run History and Share To Website no longer time a new run from an earlier run's start when Split Timers was turned off in between."
     ]
    }
   ]

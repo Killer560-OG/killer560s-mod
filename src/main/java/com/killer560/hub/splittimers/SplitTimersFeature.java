@@ -280,9 +280,12 @@ public final class SplitTimersFeature {
 
     private static void onChatMessage(Component message) {
         if (!SplitTimersConfig.getInstance().isEnabled()) {
+            String raw = ChatObserver.strip(message);
+            // A new run drops the last one's clock even while off: Run Summary and the website upload time from it.
+            if ("Starting in 1 second.".equals(raw)) run = new RunState();
             // Split Timers off: only Core Entry's own three lines, when it is kept on its own.
             if (SplitTimersConfig.getInstance().isCoreEntryAlone()) {
-                onCoreLine(ChatObserver.strip(message));
+                onCoreLine(raw);
             }
             return;
         }

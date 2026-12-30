@@ -4,6 +4,7 @@ import com.killer560.hub.dungeon.DashModel;
 import com.killer560.hub.util.RightClick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /** A short etherwarp hop as the Aspect of the Void's plain teleport: the same landing for a quarter of the mana. */
@@ -45,12 +46,23 @@ final class PlainHop {
         double crouched = TeleportUtils.eyeHeight(true);
         for (double y : heights) {
             Vec3 at = new Vec3(feet.x, y, feet.z);
-            if (!TeleportUtils.landsOn(at.add(0.0, crouched, 0.0), yaw, pitch, range + 49.0, block)
+            if (barrierOn(level, at.add(0.0, STANDING_EYE, 0.0), look, range)
+                    || !TeleportUtils.landsOn(at.add(0.0, crouched, 0.0), yaw, pitch, range + 49.0, block)
                     || !land.equals(DashModel.plainLanding(level, at, STANDING_EYE, look, range))
                     || !land.equals(DashModel.plainLanding(level, at, crouched, look, range))) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** An opening wither door stands as barrier here after the server has dropped it, and the teleport then goes further. */
+    private static boolean barrierOn(Level level, Vec3 eye, Vec3 look, double range) {
+        for (int n = 1; n <= range; n++) {
+            if (level.getBlockState(BlockPos.containing(eye.add(look.scale(n)))).is(Blocks.BARRIER)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
