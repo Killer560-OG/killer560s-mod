@@ -1482,6 +1482,9 @@ public final class AutoClearFeature {
                 if (!tripEnded(player, failed && !AutoClearUtils.etherwarpRefusedHere())) {
                     return;
                 }
+                if (phase == Phase.WALK && stepWalk(client, player)) {
+                    return;   // the walk out it started is walked before anything new is planned
+                }
             }
         }
         if (phase == Phase.RELEASE) {
@@ -7418,8 +7421,7 @@ public final class AutoClearFeature {
      */
     private static boolean stepWalk(Minecraft client, LocalPlayer player) {
         if (!Activities.isRunning("shortwalk")) {
-            phase = Phase.IDLE;
-            planKey = Long.MIN_VALUE;
+            abandonWalk("stopped from outside");
             return false;
         }
         if (walkForMob) {
@@ -7517,7 +7519,7 @@ public final class AutoClearFeature {
             return false;
         }
         tripEnded(player, failed);
-        return false;
+        return phase == Phase.WALK && stepWalk(client, player);   // that trip's end may have started a walk out
     }
 
     /**
@@ -7557,7 +7559,8 @@ public final class AutoClearFeature {
         walkDoneAt = null;
     }
 
-    /** Something else needs him (a screen, a route, a puzzle, a correction): the walk ends, the plan starts over. */
+    /** Something else needs him (a screen, a route, a puzzle, a correction): the walk ends, the plan starts over. A walk
+     *  out of a post or to a key that was cut off was not tried. */
     private static void abandonWalk(String why) {
         if (phase != Phase.WALK) {
             return;
@@ -7566,7 +7569,13 @@ public final class AutoClearFeature {
         phase = Phase.IDLE;
         planKey = Long.MIN_VALUE;
         walkForKeyRoom = -1;
-        walkingOpen = false;
+        if (walkingOpen) {
+            walkingOpen = false;
+            walkedOutOf = Long.MIN_VALUE;
+        }
+        if (walkForMob && targetId == keyId) {
+            keyWalkTried = false;
+        }
         roamTrip = false;   // its spot was counted when it was taken
         travelStarted = false;
     }
