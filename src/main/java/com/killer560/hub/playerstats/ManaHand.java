@@ -103,8 +103,8 @@ public final class ManaHand {
 
     /**
      * From {@code MultiPlayerGameMode.tick}, in place of its slot send. The server sizes each second's mana by the item in hand at
-     * one moment ({@link PlayerStatsFeature#msToManaPulse}), so while something warps or plays a puzzle for him ({@link #spending}),
-     * whatever he holds, only the server is told the sword's slot ahead of that moment. The held item's slot goes ahead of
+     * one moment known only to about a tick, so while something warps or plays a puzzle for him ({@link #spending}), whatever he
+     * holds, only the server is told the sword's slot in every tick the hand is free. The held item's slot goes ahead of
      * whatever the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss,
      * where every hand is planned to the tick.
      * While an auto is armed for the run's start the sword is held all along, at a full bar too: the start raises every maximum, and
@@ -120,7 +120,7 @@ public final class ManaHand {
         boolean spending = armed || spending();
         long ms = PlayerStatsFeature.msToManaPulse();
         boolean held = HotbarSelect.serverOnly(player);
-        String miss = held || !spending ? null : hold(client, mode, player, ms, armed);
+        String miss = held || !spending ? null : hold(client, mode, player, armed);
         held |= spending && miss == null;
         tally(player, spending, ms, held, miss);
         if (!held || !spending || !HotbarSelect.serverOnly(player)) {
@@ -130,20 +130,15 @@ public final class ManaHand {
         return true;
     }
 
-    /** Ms before and after the read moment in which a hold begins: the bar's clock is good to about this. */
-    private static final long EARLY_MS = 170, LATE_MS = 30;
-
     private static int lastShown = -1;
 
     /** Tells the server the sword if it may now. @return null when it (or his own hand) has the sword, else why not. */
-    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, long ms, boolean armed) {
+    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, boolean armed) {
         Inventory inv = player.getInventory();
         int shown = inv.getSelectedSlot();
         boolean changed = shown != lastShown;
         lastShown = shown;
         if (changed) return "slot just changed"; // vanilla tells the server his change first
-        if (!armed && ms < 0) return "no pulse seen yet";
-        if (!armed && ms > EARLY_MS && ms < 1000 - LATE_MS) return "between pulses";
         int best = best(inv);
         if (best == inv.getSelectedSlot()) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
         // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.

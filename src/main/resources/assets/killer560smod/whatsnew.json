@@ -93,7 +93,8 @@
      "Auto Clear no longer stands waiting for the map when a mob loads in just after the room's last kill: it goes back for it at once",
      "Auto Routes: an Etherwarp stacked behind a Boom or Breaker node starts sneaking while that node still waits, so it warps one to two ticks sooner",
      "Map and Auto Clear warps no longer stand waiting on a route being worked out ahead when that is slow: they work it out from where you are",
-     "Dungeon sim: secret bats appear where Hypixel spawns them"
+     "Dungeon sim: secret bats appear where Hypixel spawns them",
+     "Mana comes back faster during warp chains: your best Intelligence sword is held for almost every second's mana, where about one in three was missed"
     ]
    }
   ]
