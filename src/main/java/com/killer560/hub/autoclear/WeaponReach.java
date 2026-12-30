@@ -1,5 +1,6 @@
 package com.killer560.hub.autoclear;
 
+import com.killer560.hub.dungeon.DashModel;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -69,8 +70,16 @@ public final class WeaponReach {
 
     /** Where a Wither Impact with this look puts his feet (the sim's dash model); null when it moves him under a block, or out of the rooms through a gap in an outer wall. */
     static Vec3 dash(Level level, Player player, Vec3 feet, float yaw, float pitch) {
-        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet, TeleportUtils.getLook(yaw, pitch),
-                HYPERION_TELEPORT);
+        return dash(dashes(level, feet), feet, yaw, pitch);
+    }
+
+    /** Every Wither Impact from {@code feet}, for a search over many looks: casts go standing, whatever the pose is now. */
+    static DashModel.Landings dashes(Level level, Vec3 feet) {
+        return new DashModel.Landings(level, feet, STANDING_EYE, HYPERION_TELEPORT);
+    }
+
+    static Vec3 dash(DashModel.Landings from, Vec3 feet, float yaw, float pitch) {
+        Vec3 land = from.along(TeleportUtils.getLook(yaw, pitch));
         return land == null || land.distanceToSqr(feet) < 1.0 || TeleportUtils.outside(land) ? null : land;
     }
 
@@ -86,6 +95,7 @@ public final class WeaponReach {
         Vec3 centre = mob.getCenter();
         TeleportUtils.Rotation direct = TeleportUtils.getDirection(eye, centre);
         double now = hyperionShortfall(feet, mob);
+        DashModel.Landings from = dashes(level, feet);
         Aim best = null;
         double bestShort = now - 2.0;
         // Pass 1: the deepest landing 2+ blocks closer (it also reaches the plan's other mobs more often than a shallow "just
@@ -97,7 +107,7 @@ public final class WeaponReach {
                 float p = pi == 0 ? direct.pitch() : FLAT_PITCHES[pi - 1];
                 float yaw = direct.yaw() + dy;
                 float pitch = Mth.clamp(p, -89f, 89f);
-                Vec3 land = dash(level, player, feet, yaw, pitch);
+                Vec3 land = dash(from, feet, yaw, pitch);
                 if (land == null) {
                     continue;
                 }
@@ -122,7 +132,7 @@ public final class WeaponReach {
         for (float dy : HOP_YAWS) {
             for (float p : STEEP_PITCHES) {
                 float yaw = direct.yaw() + dy;
-                Vec3 land = dash(level, player, feet, yaw, p);
+                Vec3 land = dash(from, feet, yaw, p);
                 if (land != null && hyperionShortfall(land, mob) <= 0) {
                     return new Aim(yaw, p, land, "Wither Impact hop onto the mob");
                 }
@@ -210,10 +220,11 @@ public final class WeaponReach {
     public static Cast hyperionBest(Level level, Player player, Vec3 feet, List<AABB> mobs, int must, List<Vec3> spots) {
         Cast best = null;
         float base = player.getYRot();
+        DashModel.Landings from = dashes(level, feet);
         for (int y = 0; y < FAN_YAWS; y++) {
             float yaw = base + y * (360f / FAN_YAWS);
             for (float pitch : FAN_PITCHES) {
-                Vec3 land = dash(level, player, feet, yaw, pitch);
+                Vec3 land = dash(from, feet, yaw, pitch);
                 if (land == null) {
                     continue;
                 }

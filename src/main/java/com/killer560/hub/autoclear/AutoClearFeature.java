@@ -879,8 +879,8 @@ public final class AutoClearFeature {
     }
 
     private static Vec3 dashFrom(Minecraft client, LocalPlayer player, Vec3 look, double eye) {
-        return com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, player.position(), look,
-                WeaponReach.HYPERION_TELEPORT, eye);
+        return com.killer560.hub.dungeon.DashModel.plainLanding(client.level, player.position(), eye, look,
+                WeaponReach.HYPERION_TELEPORT);
     }
 
     /** The client tick such a cast or click was last turned for or sent. */
@@ -5989,7 +5989,7 @@ public final class AutoClearFeature {
                 for (int v = 0; v < PLAN_CAST_NUDGES.length; v++) {
                     float y = ks.yaw() + PLAN_CAST_NUDGES[v][0];
                     float p = Mth.clamp(ks.pitch() + PLAN_CAST_NUDGES[v][1], -89f, 89f);
-                    Vec3 l = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet,
+                    Vec3 l = com.killer560.hub.dungeon.DashModel.plainLanding(client.level, feet, WeaponReach.STANDING_EYE,
                             TeleportUtils.getLook(y, p), WeaponReach.HYPERION_TELEPORT);
                     if (v == 0) {
                         land = l;
@@ -8831,7 +8831,7 @@ public final class AutoClearFeature {
             return false;
         }
         Vec3 closest = start.add(look.scale(Math.max(0.0, along)));
-        // Horizontal distance only: a dash settles at the floor or ceiling height it fits at.
+        // Horizontal distance only: the feet land up to two blocks under the eye's line.
         double dx = at.x - closest.x;
         double dz = at.z - closest.z;
         return dx * dx + dz * dz <= 1.6 * 1.6;

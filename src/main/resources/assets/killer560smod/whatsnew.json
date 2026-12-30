@@ -15,7 +15,8 @@
      "Auto Blaze takes a short step when a planned spot's line of fire is blocked, instead of warping from spot to spot",
      "Auto Clear and Auto Routes now tell you once a run when Superboom TNT or Ender Pearls are only in your backpack, so a skipped boom or throw is no longer a mystery.",
      "Leaving the top of Supertall is faster: the map takes a known way to each door at once, digging two blocks out with the Dungeon Breaker when you carry one",
-     "Auto Routes: when a crypt's mob comes out too far away for the Hyperion, the crypt node now casts onto it, or goes on at once if the next node needs its spot, instead of standing there for the whole attack time"
+     "Auto Routes: when a crypt's mob comes out too far away for the Hyperion, the crypt node now casts onto it, or goes on at once if the next node needs its spot, instead of standing there for the whole attack time",
+     "Auto Clear and the Dungeon Sim now work out where a Hyperion teleport lands the way Hypixel does: right to the block in 99 of 100 ordinary casts, before in about half"
     ]
    }
   ]

@@ -1,5 +1,6 @@
 package com.killer560.hub.autoclear;
 
+import com.killer560.hub.dungeon.DashModel;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.core.BlockPos;
@@ -648,6 +649,7 @@ final class KillPlanner {
         Vec3 eye = pos.add(0, WeaponReach.STANDING_EYE, 0);   // casts go standing (WeaponReach.hyperionHop)
         double reach = WeaponReach.HYPERION_TELEPORT + WeaponReach.HYPERION_RADIUS + 1;
         long left = alive & s.goal;
+        DashModel.Landings dashes = WeaponReach.dashes(j.level, pos);
         for (int n = 0; n < AIM_TARGETS && left != 0; n++) {
             int t = -1;
             double td = reach * reach;
@@ -662,12 +664,12 @@ final class KillPlanner {
                 break;
             }
             left &= ~(1L << t);
-            out.addAll(java.util.Arrays.asList(aimedAt(s, pos, eye, t)));
+            out.addAll(java.util.Arrays.asList(aimedAt(s, dashes, pos, eye, t)));
         }
         return out;
     }
 
-    private static Land[] aimedAt(Search s, Vec3 pos, Vec3 eye, int t) {
+    private static Land[] aimedAt(Search s, DashModel.Landings dashes, Vec3 pos, Vec3 eye, int t) {
         long key = (posKey(pos) * 31 + BlockPos.containing(s.job.boxes[t].getCenter()).asLong()) * 64 + t;
         Land[] had = AIMS.get(key);
         if (had != null) {
@@ -680,7 +682,7 @@ final class KillPlanner {
             for (float p : AIM_PITCHES) {
                 float yaw = direct.yaw() + dy;
                 float pitch = net.minecraft.util.Mth.clamp(Float.isNaN(p) ? direct.pitch() : p, -89f, 89f);
-                Vec3 land = WeaponReach.dash(j.level, j.player, pos, yaw, pitch);
+                Vec3 land = WeaponReach.dash(dashes, pos, yaw, pitch);
                 if (land != null) {
                     out.add(new Land(yaw, pitch, land));
                 }
@@ -701,12 +703,12 @@ final class KillPlanner {
             return null;
         }
         s.fans++;
-        Job j = s.job;
+        DashModel.Landings dashes = WeaponReach.dashes(s.job.level, feet);
         List<Land> out = new ArrayList<>(WeaponReach.FAN_YAWS * WeaponReach.FAN_PITCHES.length);
         for (int y = 0; y < WeaponReach.FAN_YAWS; y++) {
             float yaw = y * (360f / WeaponReach.FAN_YAWS);
             for (float pitch : WeaponReach.FAN_PITCHES) {
-                Vec3 land = WeaponReach.dash(j.level, j.player, feet, yaw, pitch);
+                Vec3 land = WeaponReach.dash(dashes, feet, yaw, pitch);
                 if (land != null) {
                     out.add(new Land(yaw, pitch, land));
                 }
