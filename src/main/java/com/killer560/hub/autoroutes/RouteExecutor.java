@@ -7918,6 +7918,8 @@ public final class RouteExecutor {
             int needed = 0;
             BlockPos onlyStanding = null;
             Vec3 standEye = player.position().add(0, STANDING_EYE, 0);
+            Vec3 crouchEye = player.position().add(0, TeleportUtils.eyeHeight(true), 0);
+            boolean onlyCrouched = false;
             for (BlockPos pos : breakerQueue) {
                 if (client.level.isLoaded(pos) && !client.level.getBlockState(pos).isAir()
                         && !com.killer560.hub.dungeonbreaker.BreakerGuard.protects(client.level, pos)) {
@@ -7926,6 +7928,8 @@ public final class RouteExecutor {
                     } else if (onlyStanding == null
                             && com.killer560.hub.util.BlockHits.boxDistanceSq(standEye, pos) <= BREAKER_RANGE_SQ) {
                         onlyStanding = pos;
+                    } else if (com.killer560.hub.util.BlockHits.boxDistanceSq(crouchEye, pos) <= BREAKER_RANGE_SQ) {
+                        onlyCrouched = true;
                     }
                 }
             }
@@ -7946,8 +7950,18 @@ public final class RouteExecutor {
                 }
                 return;
             }
+            // The other way round: the route holds the sneak (he landed on the node from a warp) but its await let go of it,
+            // and a block at the reach's edge is in reach only crouched. Left standing, the path behind waited on it.
+            if (onlyCrouched && onlyStanding == null && forceSneak && breakerStandTicks < SNEAK_TIMEOUT) {
+                if (breakerStandTicks++ == 0) {
+                    LOGGER.info("[AutoRoutes] Breaker: a block is in reach only from the crouched eye - sneaking first");
+                }
+                wantSneak = true;
+                return;
+            }
             if (breakerStandTicks > 0) {
-                LOGGER.info("[AutoRoutes] Breaker: standing after {} tick(s) - breaking", breakerStandTicks);
+                LOGGER.info("[AutoRoutes] Breaker: {} after {} tick(s) - breaking", wantSneak ? "crouched" : "standing",
+                        breakerStandTicks);
                 breakerStandTicks = 0;
             }
             int required = Math.min(needed, charges[1]);
