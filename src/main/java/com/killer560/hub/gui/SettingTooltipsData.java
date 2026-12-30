@@ -192,6 +192,7 @@ final class SettingTooltipsData {
         d.put("exact", "Type the exact value for the slider beside it, the slider follows when you press Enter or click away.");
         d.put("price refresh interval (minutes)", "How often the Bazaar and Auction House prices are re-fetched, in minutes (1 or more). Lower is fresher but heavier: the AH scan reads every auction page.");
         d.put("refresh now", "Fetches fresh Bazaar and AH lowest-BIN prices right away.");
+        d.put("auction house/refresh now", "Scans the Auction House again right away for fresh listings and prices.");
         d.put("terminal solver", "Highlights the correct slots to click in F7/M7 terminals.");
         d.put("highlight scale", "Size of the terminal solver visuals, 50-500%.");
         d.put("custom gui", "Replaces the terminal window with a bigger centered panel showing only the slots you need.");
@@ -276,6 +277,7 @@ final class SettingTooltipsData {
         d.put("stop at", "When to leave Chronomatron and Ultrasequencer: Max Clicks or Max XP (cheat build).");
         d.put("auto experimentation table/click delay", "Least time between two of the bot's clicks, 150-1000 ms in 50 ms steps, 400 by default (cheat build only).");
         d.put("first click delay", "Wait before the first click of each Chronomatron or Ultrasequencer round, 150-3000 ms, 600 by default (cheat build).");
+        d.put("auto terminals/first click delay", "How long Auto Terminals waits after a terminal opens before its first click, 0-300 ms (cheat build only).");
         d.put("random delay (max)", "Cheat build: max random extra delay added to every bot click, 0-1000 ms in 50 ms steps, 50 by default. It only adds time.");
         d.put("auto-renew charges", "Cheat build: how many Renew Experiments charges (0-3) the bot buys per day.");
         d.put("max titanic price", "Cheat build: the most the bot pays for a Titanic Experience Bottle, 1,000,000 by default, 0 disables. Drag in 50k steps or type an exact amount.");
@@ -482,7 +484,9 @@ final class SettingTooltipsData {
         d.put("stop recording", "Stops recording and saves it as this room's route (/ar stop record).");
         d.put("open routes folder", "Opens the folder holding your routes file - the one JSON with every room's route, to edit or share.");
         d.put("reload routes", "Re-reads the routes file from disk (same as /ar reload).");
-        d.put("colors", "Cheat build: node marker colors in the world.");
+        d.put("auto routes/colors", "Cheat build: node marker colors in the world.");
+        d.put("player cosmetics/colors", "How many colors the ribbon blends from your end to its tail: 2, or 3 with a Middle Color. Left or right click to switch.");
+        d.put("ribbon trail/colors", "How many colors the ribbon blends from your end to its tail: 2, or 3 with a Middle Color. Left or right click to switch.");
         d.put("uniform color", "ON: all node markers use one color. OFF: each node type gets its own.");
         d.put("active node color", "Color of the node the route is heading for.");
         d.put("etherwarp color", "Marker color for etherwarp nodes.");
@@ -656,6 +660,7 @@ final class SettingTooltipsData {
         d.put("reset totals", "Clears the session and all-time profit totals.");
         d.put("auto croesus", "Claims the profitable chests of every unclaimed run from the Croesus menu (cheat build only).");
         d.put("min profit", "Auto Croesus skips runs whose best chest profits less than this many coins.");
+        d.put("flipper/min profit", "AH flips that would make fewer coins than this are neither shown nor bought.");
         d.put("stop auto croesus", "Stops Auto Croesus right away.");
         d.put("open key", "Key that opens this feature's screen.");
         d.put("open search", "Opens the Storage Search screen right now.");
@@ -1196,6 +1201,7 @@ final class SettingTooltipsData {
         // header now), and "Path Threads" is gone too - see EtherwarpPathfinder.threadsFor's own doc.
         d.put("interactive map/map mode", "Whether the map stays open until you press the key again (Toggle) or only while you hold it (Hold).");
         d.put("start key", "Cheat build: while the map is open, goes to the room under your cursor or runs its secrets.");
+        d.put("flipper/start key", "Starts or stops this flipper while no menu is open. Click, then press a key; Escape clears it.");
         d.put("locked door key", "Cheat build: while the map is open, paths you to the nearest locked (wither) door.");
         d.put("face door on arrival", "Cheat build: turns you to look at a wither or blood door once pathing gets you there."
                 + " An ordinary doorway leaves your camera as it was.");
