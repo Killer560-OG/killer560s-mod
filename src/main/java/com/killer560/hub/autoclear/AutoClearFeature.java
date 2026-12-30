@@ -1583,7 +1583,7 @@ public final class AutoClearFeature {
         select(client, player, slot);
         bodyWanted = true;
         if (!BODY.isHeld() || Math.abs(player.getXRot() - 90f) > 0.5f) {
-            BODY.turn(player, player.getYRot(), 90f);
+            turnForCast(player, player.getYRot(), 90f);
             LOGGER.info("[AutoClear] Hyperion ready for the landing");
         }
         castAhead(client, player);
@@ -8178,6 +8178,12 @@ public final class AutoClearFeature {
         noLandForTest = on;
     }
 
+    /** The body turned for a cast: his swing in the air must not take it back before the use has gone along it. */
+    private static void turnForCast(LocalPlayer player, float yaw, float pitch) {
+        com.killer560.hub.util.HandDigAim.modAims();
+        BODY.turn(player, yaw, pitch);
+    }
+
     /** Gives the body back first (a tick), then starts an Interactive Map trip. */
     private static void startTrip(Minecraft client, LocalPlayer player, java.util.function.BooleanSupplier trip) {
         if (BODY.isHeld()) {
@@ -8277,7 +8283,7 @@ public final class AutoClearFeature {
                 tickKind = "turning";
                 return false;
             }
-            BODY.turn(player, yaw, pitch);
+            turnForCast(player, yaw, pitch);
             phase = Phase.IDLE;
             tickKind = swapped ? "swap" : "turning";
             return false;
@@ -8297,7 +8303,7 @@ public final class AutoClearFeature {
         float[] nudge = com.killer560.hub.util.RightClick.nudgeIfUnpairable(client, player, "[AutoClear] " + label);
         if (nudge != null) {
             releaseUse(client);
-            BODY.turn(player, nudge[0], nudge[1]);
+            turnForCast(player, nudge[0], nudge[1]);
             phase = Phase.IDLE;
             tickKind = "turning";
             return false;
@@ -8367,7 +8373,7 @@ public final class AutoClearFeature {
         if (standsFor(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), next.yaw(), next.pitch())) {
             standTick = ClearExecutor.clientTick();
         }
-        BODY.turn(player, player.getYRot() + Mth.wrapDegrees(next.yaw() - player.getYRot()), Mth.clamp(next.pitch(), -90f, 90f));
+        turnForCast(player, player.getYRot() + Mth.wrapDegrees(next.yaw() - player.getYRot()), Mth.clamp(next.pitch(), -90f, 90f));
         action = "Wither Impact in place (room plan), turned for the cast after it";
         phase = Phase.IDLE;
         tickKind = "firing";
@@ -8446,7 +8452,7 @@ public final class AutoClearFeature {
         releaseUse(client);
         float yaw = player.getYRot() + Mth.wrapDegrees(hop.yaw() - player.getYRot());
         float pitch = Mth.clamp(hop.pitch(), -90f, 90f);
-        BODY.turn(player, yaw, pitch);
+        turnForCast(player, yaw, pitch);
         preHopTick = ClearExecutor.clientTick();
         if (standsFor(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), yaw, pitch)) {
             standTick = preHopTick;

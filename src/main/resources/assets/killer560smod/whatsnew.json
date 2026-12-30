@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-30",
+  "summary": "",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "A left click in the air no longer sends the Hyperion warp of Auto Clear or an Auto Routes crypt node forward instead of down."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-29",
   "summary": "Game data is up to SkyBlock 0.28",
   "sections": [

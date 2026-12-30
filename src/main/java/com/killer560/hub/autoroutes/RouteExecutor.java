@@ -7294,6 +7294,9 @@ public final class RouteExecutor {
         }
         if (!AutoRoutesConfig.getInstance().isLegitMode()) {
             // The body straight down at HIS yaw (the running value, untouched): pitch 90.0 in every packet.
+            if (player.getXRot() != MimicKiller.STRAIGHT_DOWN) {
+                com.killer560.hub.util.HandDigAim.modAims(); // as turnForCast in Auto Clear
+            }
             turnBody(player, player.getYRot(), MimicKiller.STRAIGHT_DOWN);
         } else if (player.getXRot() != MimicKiller.STRAIGHT_DOWN) {
             // Legit: the key is only down while the camera reads exactly 90.0 - vanilla's held use fires at the
