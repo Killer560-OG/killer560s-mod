@@ -433,6 +433,7 @@ public final class AutoSecretFeature {
         witherKeyGone = null;
         keyGoneSaid = false;
         keyStandsFailed.clear();
+        keyWalked.clear();
         blockedSecrets = null;
         level = client.level;
         seenPositionPackets = ClearExecutor.positionPackets();
@@ -936,7 +937,7 @@ public final class AutoSecretFeature {
         HideWhenLow.tickStart();
         SellWhenFull.tickStart(client);
         if ((WalkOut.active() || PocketBreakOut.active())
-                && (phase != Phase.TRAVEL || trip != Trip.RECOVER && (trip != Trip.FETCH || fetchGo == null))) {
+                && (phase != Phase.TRAVEL || trip != Trip.RECOVER && trip != Trip.KEY && (trip != Trip.FETCH || fetchGo == null))) {
             WalkOut.end(client.player, "Auto Secret moved on");
             PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
@@ -952,6 +953,9 @@ public final class AutoSecretFeature {
                     restoreShutIn();
                 }
                 leavingShut = false;
+                if (trip == Trip.KEY) {
+                    keyTarget = null;   // the decision looks at what lies now
+                }
                 // Out of the post: decided below in this tick, so the next trip's sneak goes in this tick's input.
                 setPhase(w == WalkOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
             }
@@ -4535,14 +4539,66 @@ public final class AutoSecretFeature {
         // The planner calls him "already there" for a stand it cannot land on within five blocks each way of him. Still
         // out of reach of the key after a try, so none of those is asked for again.
         net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && player.position().distanceTo(new net.minecraft.world.phys.Vec3(keyTarget.x(), keyTarget.y(),
-                keyTarget.z())) > AutoSecretConfig.getInstance().keyPickupRange()) {
+        boolean shortOf = player != null
+                && player.position().distanceTo(keyVec()) > AutoSecretConfig.getInstance().keyPickupRange();
+        if (shortOf) {
             BlockPos under = player.blockPosition().below();
             BlockPos.betweenClosed(under.offset(-5, -5, -5), under.offset(5, 5, 5))
                     .forEach(near -> keyStandsFailed.add(near.immutable()));
         }
-        Autopilot.keyNotTaken(keyTarget.id());
+        // Short of the key with a stand still untried: not a try against it, the next trip goes there.
+        if (!shortOf || com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyVec(), keyReach(),
+                player.position(), keyStandsFailed) == null) {
+            Autopilot.keyNotTaken(keyTarget.id());
+        }
         keyTarget = null;
+    }
+
+    private static net.minecraft.world.phys.Vec3 keyVec() {
+        return new net.minecraft.world.phys.Vec3(keyTarget.x(), keyTarget.y(), keyTarget.z());
+    }
+
+    private static double keyReach() {
+        return Math.max(1.0, AutoSecretConfig.getInstance().keyPickupRange() - KEY_RANGE_MARGIN);
+    }
+
+    /** Keys the walk was already tried for (once each). */
+    private static final Set<Integer> keyWalked = new HashSet<>();
+    /** Farthest beyond the reach a key is walked to after the warps came up short. */
+    private static final double KEY_WALK_SLACK = 8.0;
+
+    /** The warps left him just short of the key: the last blocks on foot. */
+    private static boolean walkToKey() {
+        Minecraft client = Minecraft.getInstance();
+        if (keyTarget == null || client.player == null || client.level == null || keyWalked.contains(keyTarget.id())) {
+            return false;
+        }
+        net.minecraft.world.phys.Vec3 key = keyVec();
+        double reach = keyReach();
+        double d = client.player.position().distanceTo(key);
+        if (d <= AutoSecretConfig.getInstance().keyPickupRange() || d > reach + KEY_WALK_SLACK) {
+            return false;
+        }
+        com.killer560.hub.pathfinding.ShortWalk.Plan plan = null;
+        for (int down = 0; plan == null && down <= 2; down++) {
+            plan = com.killer560.hub.pathfinding.ShortWalk.plan(client.level, client.player,
+                    BlockPos.containing(key).below(down), at -> at.distanceTo(key) <= reach);
+        }
+        if (plan == null) {
+            return false;
+        }
+        if (Activities.isRunning("mapwarps")) {
+            Activities.stop("mapwarps", "");
+        }
+        if (!WalkOut.to(client, plan, p -> p.position().distanceTo(key) <= reach)) {
+            return false;
+        }
+        keyWalked.add(keyTarget.id());
+        ClearExecutor.setExternalOwner(false);
+        LOGGER.info(String.format(java.util.Locale.US, "[AutoSecret] key: the warps ended %.1f blocks short of it -"
+                + " walking the rest", d));
+        beginTravel(Trip.KEY);
+        return true;
     }
 
     private static void beginKeyWait() {
@@ -4550,7 +4606,7 @@ public final class AutoSecretFeature {
     }
 
     private static void tickKeyWait() {
-        if (phaseTicks > KEY_WAIT_TICKS) {
+        if (phaseTicks > KEY_WAIT_TICKS && !walkToKey()) {
             LOGGER.info(String.format(java.util.Locale.US, "[AutoSecret] key: still lying there after %d ticks %.2f blocks"
                     + " away - not picked up from here", KEY_WAIT_TICKS, keyLastDist));
             say(ModChat.bad("The key was not picked up"), ModChat.dim(String.format(java.util.Locale.US,
@@ -4590,6 +4646,7 @@ public final class AutoSecretFeature {
                 AutoSecretConfig.getInstance().keyPickupRange(), com.killer560.hub.doorkeys.DungeonKeys.witherKeys(),
                 com.killer560.hub.doorkeys.DungeonKeys.bloodKey(), line));
         note(ModChat.good(keyTarget.blood() ? "Blood Key" : "Wither Key"), ModChat.dim(" picked up"));
+        WalkOut.end(client.player, "the key is picked up");
         if (phase == Phase.TRAVEL && Activities.isRunning("mapwarps")) {
             Activities.stop("mapwarps", "");
         }
@@ -6299,6 +6356,9 @@ public final class AutoSecretFeature {
             if (!fetchNext(Minecraft.getInstance(), target)) {
                 stepOver();
             }
+            return;
+        }
+        if (trip == Trip.KEY && walkToKey()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
