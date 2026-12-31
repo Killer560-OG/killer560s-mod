@@ -191,12 +191,15 @@ public final class AutoPuzzlesFeature {
         // is anchored to Oruo's "[STATUE] ..." server format, so this mod's own client messages can't match.
         ChatObserver.subscribe(AutoPuzzlesFeature::onMessage);
         // Auto Blaze judges a volley by the round trip, not the tab-list latency of the first second.
-        com.killer560.hub.util.PingTracker.addDemand(() -> AutoPuzzlesConfig.getInstance().isAutoBlazeEnabled());
+        com.killer560.hub.util.PingTracker.addDemand(() -> AutoPuzzlesConfig.getInstance().isAutoBlazeEnabled()
+                || AutoTeleportMaze.wantsPing());
         ChatObserver.subscribe(AutoPuzzleActivity::onChat);
+        com.killer560.hub.util.AutoHooks.bodyTurned = com.killer560.hub.util.AutoHooks.bodyTurned.andThen(AutoTeleportMaze::rekey);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoPuzzlesFeature.onTick", AutoPuzzlesFeature::onTick));
         // The free camera's hand sway (see ViewFreeze.followHandSway), at the end of the tick so it lands after
         // aiStep's own update. AP3 does its own while it is the one holding the view.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoPuzzlesFeature.handSway", client -> {
+            AutoTeleportMaze.endRekey();
             if (!com.killer560.hub.pathfinding.MoveHooks.ap3.frozen()
                     && Float.isNaN(com.killer560.hub.pathfinding.MoveHooks.ap3.walkYaw())) {
                 com.killer560.hub.util.ViewFreeze.followHandSway(client.player);

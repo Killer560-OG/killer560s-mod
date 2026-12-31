@@ -10263,7 +10263,9 @@ public final class AutoClearFeature {
         String pressed = null;
         boolean screen = com.killer560.hub.util.ModScreens.takesKeys(client);
         for (int i = 0; i < keys.length; i++) {
-            boolean down = keys[i].isDown();
+            // Auto Teleport Maze going on under this run (a late teleport) holds the keys itself: only his real press counts.
+            boolean down = keys[i].isDown() && (!com.killer560.hub.autopuzzles.AutoTeleportMaze.drives()
+                    || com.killer560.hub.autopuzzles.AutoPuzzleUtil.held(client, keys[i]));
             if (down && !wasDown[i] && !screen && pressed == null) {
                 pressed = KEY_NAMES[i];
             }

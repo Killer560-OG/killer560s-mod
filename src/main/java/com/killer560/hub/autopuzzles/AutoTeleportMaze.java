@@ -10,6 +10,7 @@ import com.killer560.hub.util.FirstMove;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ServerCorrections;
 import com.killer560.hub.util.ViewFreeze;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -35,7 +36,7 @@ import com.killer560.hub.compat.McCompat;
  * spot ({@link AutoClearUtils#roomOverride}) so an etherwarp works again. No etherwarp or pathing: the maze's start
  * and end pads share a platform. See {@link #tickFinish}.
  */
-final class AutoTeleportMaze {
+public final class AutoTeleportMaze {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autopuzzles");
     private static final String ROOM = "Teleport Maze";
@@ -186,6 +187,47 @@ final class AutoTeleportMaze {
     static void forward(Minecraft client, boolean on) {
         client.options.keyUp.setDown(on);
         HeldKeys.press(client.options.keySprint, on);
+        heading = on && client.player != null ? client.player.getYRot() : Float.NaN;
+    }
+
+    /** The yaw this tick's keys push him along, NaN with none held. */
+    private static float heading = Float.NaN;
+    /** The keys as they were before {@link #rekey} (up, down, left, right), or null. */
+    private static boolean[] keysBefore;
+
+    /** His own click turned the body after this tick's keys were picked: the keys that push him nearest the same way from there. */
+    static void rekey(LocalPlayer player) {
+        KeyMapping[] keys = moveKeys();
+        if (Float.isNaN(heading) || !keys[0].isDown() && !keys[1].isDown() && !keys[2].isDown() && !keys[3].isDown()) {
+            return;
+        }
+        int turn = Math.round(net.minecraft.util.Mth.wrapDegrees(heading - player.getYRot()) / 45f); // right of the look: positive
+        if (keysBefore == null) {
+            keysBefore = new boolean[]{keys[0].isDown(), keys[1].isDown(), keys[2].isDown(), keys[3].isDown()};
+        }
+        int side = turn % 4;
+        keys[0].setDown(Math.abs(turn) < 2);
+        keys[1].setDown(Math.abs(turn) > 2);
+        keys[2].setDown(side < 0);
+        keys[3].setDown(side > 0);
+    }
+
+    /** The end of the tick, whose move is out: the keys as the walk holds them. */
+    static void endRekey() {
+        heading = Float.NaN;
+        if (keysBefore == null) {
+            return;
+        }
+        KeyMapping[] keys = moveKeys();
+        for (int i = 0; i < keys.length; i++) {
+            keys[i].setDown(keysBefore[i]);
+        }
+        keysBefore = null;
+    }
+
+    private static KeyMapping[] moveKeys() {
+        var o = Minecraft.getInstance().options;
+        return new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight};
     }
 
     /** This floor's maze is finished (walked out after the last cell): no start-pad or entrance walk again. */
@@ -202,6 +244,44 @@ final class AutoTeleportMaze {
             }
         }
         return false;
+    }
+
+    /** No walk leads out from where he was put back: not planned again this visit. */
+    private static boolean noWayOut;
+
+    /** Whether this auto holds the movement keys now, so a key that is down need not be his. */
+    public static boolean drives() {
+        return walking || startWalking || finishStage == FinishStage.CHEST || finishStage == FinishStage.STEP_ON_END_PAD
+                || finishStage == FinishStage.WALK_OUT;
+    }
+
+    /** Whether his ping is wanted: the pads' answers are timed by it. */
+    static boolean wantsPing() {
+        return wasInRoom || startWalking;
+    }
+
+    /**
+     * Put back inside after the maze was done (the server's correction came once he was already out of the door): no ability
+     * works in here, so a run that goes on walks out again instead of trying warps from here.
+     */
+    private static void leaveAgain(Minecraft client, LocalPlayer player) {
+        if (!player.onGround() || !(Activities.isRunning("autosecret") || Activities.isRunning("autoclear"))
+                || AutoPuzzleUtil.userMoving(client)) {
+            return;
+        }
+        BlockPos door = outside(DungeonModel.currentRoomClayAndRotation());
+        if (door == null) {
+            return;
+        }
+        if (!WALK.plan(client.level, player.position(), door.above())) {
+            noWayOut = true;
+            return;
+        }
+        LOGGER.info("[AutoPuzzles] TeleportMaze: back inside after it was done - walking out again from {} tick={}",
+                AutoPuzzleUtil.fmt(player.blockPosition()), nowTick());
+        com.killer560.hub.livemap.autoclear.ClearExecutor.cancel();
+        engage(client);
+        walkOut(client);
     }
 
     /** His own movement key ends every walk of this auto at once; the walk is not retried this visit. */
@@ -259,8 +339,7 @@ final class AutoTeleportMaze {
         if (visited != null) {
             GUARD.observe(visited.isEmpty());
         }
-        if ((walking || startWalking || finishStage == FinishStage.CHEST || finishStage == FinishStage.STEP_ON_END_PAD
-                || finishStage == FinishStage.WALK_OUT) && client.player != null && AutoPuzzleUtil.userMoving(client)) {
+        if (drives() && client.player != null && AutoPuzzleUtil.userMoving(client)) {
             takeOver(client);
             return;
         }
@@ -315,6 +394,9 @@ final class AutoTeleportMaze {
             startSeq = -1;
         }
         wasInRoom = true;
+        if (mazeFinished && finishStage == FinishStage.NONE && !noWayOut) {
+            leaveAgain(client, client.player);
+        }
 
         CAMERA.keep(client.player);
 
@@ -436,7 +518,9 @@ final class AutoTeleportMaze {
     }
 
     private static void tickWalk(Minecraft client, LocalPlayer player) {
-        if (com.killer560.hub.util.ServerLag.serverMsSince(walkStartMs, walkLag) > walkTimeoutMs) {
+        // The pad's teleport is a round trip behind the step onto it: at 1400 ms he was given up on standing on the pad.
+        if (com.killer560.hub.util.ServerLag.serverMsSince(walkStartMs, walkLag)
+                > walkTimeoutMs + Math.max(0, com.killer560.hub.util.PingTracker.automationMs())) {
             LOGGER.info("[AutoPuzzles] TeleportMaze: no teleport after {}ms of walking - stopped: target={} at {}"
                             + " straight={} startWalk={} hops={} elapsedTicks={}", walkTimeoutMs,
                     AutoPuzzleUtil.fmt(walkTarget), String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f",
@@ -981,6 +1065,8 @@ final class AutoTeleportMaze {
         client.options.keyDown.setDown(ahead < 0);
         client.options.keyLeft.setDown(left > 0);
         client.options.keyRight.setDown(left < 0);
+        heading = ahead == 0 && left == 0 || client.player == null ? Float.NaN
+                : client.player.getYRot() + (float) Math.toDegrees(Math.atan2(-left, ahead));
     }
 
     /** Sent out of the last cell: on to the door. */
@@ -1174,6 +1260,7 @@ final class AutoTeleportMaze {
         stop(client);
         entranceTried = false;
         entranceWait = null;
+        noWayOut = false;
         idleTicks = 0;
         disengage();
         lastYaw = Float.NaN;

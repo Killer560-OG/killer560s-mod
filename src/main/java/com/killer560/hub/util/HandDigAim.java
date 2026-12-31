@@ -178,6 +178,7 @@ public final class HandDigAim {
             return false;
         }
         turnBody(p, found);
+        if (found == null) AutoHooks.bodyTurned.accept(p);
         if (++turns <= 20 || turns % 100 == 0) {
             LOGGER.info("[HandDigAim] his dig on {}: body turned to yaw {} pitch {} ({}) - #{}", pos.toShortString(),
                     String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch),

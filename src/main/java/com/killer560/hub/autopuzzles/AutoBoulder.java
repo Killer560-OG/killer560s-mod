@@ -704,8 +704,7 @@ public final class AutoBoulder {
             stopShort(client, player, dist, reach);
         } else {
             brake(client, false);
-            client.options.keyUp.setDown(true);
-            HeldKeys.press(client.options.keySprint, true);
+            AutoTeleportMaze.forward(client, true);
         }
         double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
         LOGGER.debug("[AutoPuzzles] Boulder: bars run tick - chest {} away (reach {}), speed {}, stalled {}", dist, reach,
@@ -1252,8 +1251,7 @@ public final class AutoBoulder {
             return;
         }
         brake(client, false);
-        client.options.keyUp.setDown(true);
-        HeldKeys.press(client.options.keySprint, true);
+        AutoTeleportMaze.forward(client, true);
         if (d < runBest - 0.25) {
             runBest = d;
             runBestMs = now;
@@ -1420,8 +1418,7 @@ public final class AutoBoulder {
                         + " (tick {})", walkLabel, fmt(err), tick());
             }
             sprintStarted = true;
-            client.options.keyUp.setDown(true);
-            HeldKeys.press(client.options.keySprint, true);
+            AutoTeleportMaze.forward(client, true);
             return;
         }
         // Forward only while he is slower than his heading error allows: square on, any speed; mid-turn, a walk's pace;
@@ -1453,9 +1450,8 @@ public final class AutoBoulder {
             fullStep = player.maxUpStep() >= 1f;
         }
         creep(client, creeping || fast && (fullStep || sneakByUs && (!player.onGround() || slidesOff(player))));
-        client.options.keyUp.setDown(forward);
         // Sprinting whenever he walks, so the stair walk and every short leg in button mode are not at walking pace.
-        HeldKeys.press(client.options.keySprint, forward);
+        AutoTeleportMaze.forward(client, forward);
     }
 
     private static void replanOrFail(Minecraft client, LocalPlayer player) {

@@ -17,7 +17,8 @@
      "Auto Clear, Autopilot and Interactive Map trips no longer lose time on a slow connection: warps, Hyperion hops and Wither Impacts wait for the server's answer instead of being sent again from the wrong spot, and long trips keep sending warps while the answers are on their way. Auto Clear also goes straight back to a key room whose last mob a bat missed, instead of leaving its key behind and clearing other rooms first.",
      "Auto Ice Fill with Adaptive Ice Fill off: Ice Fill Delay is now a plain tick pace (1 = one hop every tick, 2 = every other tick), with no waiting for landings, tiles or new sections. Lag can break a section, which it then redoes.",
      "Auto Clear, Auto Secret and Autopilot get out of a spot no warp leaves (the upper chamber in Gravel): they dig the fewest blocks out with the Dungeon Breaker, use Superboom on a cracked wall or walk out, then go on to the same target. A prince's tomb is no longer given up for good because the floor was still being mapped when its first trip was planned",
-     "While something is running for you, your best mana sword is now held for mana through pauses with a full bar too, so casts right after a pause cost less of your bar."
+     "While something is running for you, your best mana sword is now held for mana through pauses with a full bar too, so casts right after a pause cost less of your bar.",
+     "Auto Teleport Maze no longer gives up on a slow connection while it stands on a pad, Auto Clear no longer stops because of the key the maze holds, and when the server puts you back inside a finished maze it walks out again instead of trying warps that room refuses. Your own clicks no longer push you the wrong way while an auto puzzle is walking you."
     ]
    }
   ]
