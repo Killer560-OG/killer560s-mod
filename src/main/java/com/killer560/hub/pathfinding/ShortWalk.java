@@ -62,6 +62,10 @@ public final class ShortWalk {
     /** The point last tick's keys went for. */
     private static int carrotAt;
     private static int lastCombo;
+    /** Whether this walk may strafe ({@link #keepStraight}). */
+    private static boolean strafes;
+    /** The way's own yaw while the body strafes off it; NaN when it does not. */
+    private static float strafedWay = Float.NaN;
     private static double best;
     private static int sinceProgress;
     private static double climbY;
@@ -224,6 +228,8 @@ public final class ShortWalk {
         next = 0;
         carrotAt = 0;
         lastCombo = 0;
+        strafedWay = Float.NaN;
+        strafes = true;
         best = Double.MAX_VALUE;
         sinceProgress = 0;
         climbY = Double.NEGATIVE_INFINITY;
@@ -239,6 +245,9 @@ public final class ShortWalk {
 
     /** The walk just started is a run at a high Speed: each tick tries the next ones first ({@link RunAhead}). */
     public static void jumpEarly() { runs = turned = true; }
+
+    /** The walk just started faces its way: its body is also his camera, or nothing priced it strafing. */
+    public static void keepStraight() { strafes = false; }
 
     /** The run goes on to {@code (x, z)} without a stop when the straight line there is free. @return whether it does */
     public static boolean goOnTo(Level level, LocalPlayer player, double x, double z) {
@@ -400,17 +409,36 @@ public final class ShortWalk {
         for (int i = ci; i < pts.size() - 1; i++) {
             toGo += Math.hypot(pts.get(i + 1).x - pts.get(i).x, pts.get(i + 1).z - pts.get(i).z);
         }
-        if (horizontal > 0.3) {
-            float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
-            wantYaw = turn.apply(wantYaw + Mth.wrapDegrees(yaw - wantYaw));
-        }
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(toGo, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
         double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
         wantX = ux * allowed;
         wantZ = uz * allowed;
         sprintOk = sprintAllowed && !player.isInWater() && toGo > 1.5;
+        boolean climbs = climbing || player.isInWater() && carrot.y > pos.y + 0.3;
+        float way = wantYaw;
+        float body = wantYaw;
+        if (horizontal > 0.3) {
+            way = wantYaw + Mth.wrapDegrees((float) -Math.toDegrees(Math.atan2(dx, dz)) - wantYaw);
+            body = way;
+            if (strafes && !callerKeys && toGo > 1.5 && player.onGround() && !player.isInWater() && !climbs
+                    && !jumpAhead(level, player, pos, way, jumpH)) {
+                double run = openRun(level, pos, pts, ci, jumpH);
+                if (run > 0) {
+                    body = wantYaw + Mth.wrapDegrees(
+                            Strafe45.walk(model, wantYaw, way, wantX, wantZ, run, sprintOk) - wantYaw);
+                }
+            }
+            wantYaw = turn.apply(body);
+        } else if (!Float.isNaN(strafedWay)) {
+            wantYaw = turn.apply(wantYaw + Mth.wrapDegrees(strafedWay - wantYaw)); // at rest on the way's own yaw, as ever
+        }
         chooseKeys(model, wantYaw, wantX, wantZ, sprintOk);
+        boolean strafing = body != way && Math.abs(Mth.wrapDegrees(wantYaw - body)) < 1;
+        strafedWay = strafing ? way : Float.NaN;
+        if (strafing) {
+            lastCombo = 1; // the key the straight walk would hold: the next straight tick starts from it
+        }
         // At a high Speed one key press from a stand overshoots a short stretch, so no key scores best and he never moves: crouch it.
         wantSneak = false;
         if (!(wantForward || wantBack || wantLeft || wantRight) && player.onGround() && model.speed() < 0.05
@@ -423,16 +451,29 @@ public final class ShortWalk {
         if (atEnd && model.speed() < 0.005 && !(wantForward || wantBack || wantLeft || wantRight)) {
             return Status.STUCK;
         }
-        double heading = Math.toRadians(wantYaw);
-        double hx = -Math.sin(heading);
-        double hz = Math.cos(heading);
-        double riseAhead = WalkTerrain.riseAhead(level, pos, hx, hz);
-        boolean jumpable = WalkTerrain.jumpable(level, player, pos, hx, hz, riseAhead, jumpH);
-        if (player.onGround() && wantForward && (jumpable || climbing || player.isInWater() && carrot.y > pos.y + 0.3)) {
+        // Strafing, nothing to jump is ahead (checked along the way; his body faces 45 degrees off it).
+        if (player.onGround() && wantForward && (climbs || !strafing && jumpAhead(level, player, pos, wantYaw, jumpH))) {
             wantJump = true;
             jumpsPressed++;
         }
         return Status.WALKING;
+    }
+
+    /**
+     * The blocks left to the end when it is an open level run from here, the only way {@link Strafe45} can price a
+     * tick; -1 with a corner, a step or a drop still to come.
+     */
+    private static double openRun(Level level, Vec3 pos, List<Vec3> pts, int ci, double jumpH) {
+        Vec3 end = pts.get(pts.size() - 1);
+        boolean open = Math.abs(end.y - pos.y) < 0.4 && (ci == pts.size() - 1 || WalkTerrain.walkable(level, pos, end, jumpH));
+        return open ? Math.hypot(end.x - pos.x, end.z - pos.z) : -1;
+    }
+
+    private static boolean jumpAhead(Level level, LocalPlayer player, Vec3 pos, float yaw, double jumpH) {
+        double heading = Math.toRadians(yaw);
+        double hx = -Math.sin(heading);
+        double hz = Math.cos(heading);
+        return WalkTerrain.jumpable(level, player, pos, hx, hz, WalkTerrain.riseAhead(level, pos, hx, hz), jumpH);
     }
 
     /** A tick of a run ({@link #jumpEarly}): the ticks to come are tried first, so he jumps a step in his stride and comes to rest in one go. */

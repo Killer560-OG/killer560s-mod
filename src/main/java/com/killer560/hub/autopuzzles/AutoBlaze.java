@@ -1574,6 +1574,7 @@ final class AutoBlaze {
         engageCamera(player);
         AutoReposition.releaseSneak(client);
         ShortWalk.start(plan, "Auto Blaze");
+        ShortWalk.keepStraight();
         say("walking to " + AutoPuzzleUtil.fmt(best) + " (" + String.format(java.util.Locale.ROOT, "%.2f", bestD)
                 + " blocks, ~" + ticks + " ticks), which has a shot at '" + nameOf(blazes.get(0)) + "', instead of warping");
         return true;

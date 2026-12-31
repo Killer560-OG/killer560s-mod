@@ -223,6 +223,7 @@ public final class AutoM5Feature {
             return false;
         }
         ShortWalk.start(plan, "Auto Livid", true, true);
+        ShortWalk.keepStraight();
         walks++;
         phase = Phase.WALK;
         return true;

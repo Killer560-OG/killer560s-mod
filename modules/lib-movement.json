@@ -25,6 +25,7 @@
       "pathfinding/MoveHooks",
       "pathfinding/RunAhead",
       "pathfinding/ShortWalk",
+      "pathfinding/Strafe45",
       "pathfinding/StopShort",
       "pathfinding/WalkPhysics",
       "pathfinding/WalkTerrain",

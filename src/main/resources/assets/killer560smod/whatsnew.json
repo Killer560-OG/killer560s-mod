@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-31",
+  "summary": "",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear and Auto Secret walks strafe at 45 degrees on open straight runs, about 2% faster there, and keep walking straight wherever that would not arrive sooner"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-30",
   "summary": "Secret Waypoints show secret bats where Hypixel really spawns them",
   "sections": [
