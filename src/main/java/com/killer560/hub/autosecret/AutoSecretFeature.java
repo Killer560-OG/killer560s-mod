@@ -402,6 +402,9 @@ public final class AutoSecretFeature {
         LevelEtherGrid.forgetShut();
         doorSealed.clear();
         PocketBreakOut.reset();
+        shutWalked.clear();
+        leavingShut = false;
+        stuckSaid = false;
         shutInOver();
         doorRevives = 0;
         noWayOver();
@@ -945,6 +948,10 @@ public final class AutoSecretFeature {
             if (w != WalkOut.DONE_NOT && trip == Trip.FETCH) {
                 fetchStepped(client, w == WalkOut.DONE_DECIDE);
             } else if (w != WalkOut.DONE_NOT) {
+                if (w == WalkOut.DONE_DECIDE && leavingShut) {
+                    restoreShutIn();
+                }
+                leavingShut = false;
                 // Out of the post: decided below in this tick, so the next trip's sneak goes in this tick's input.
                 setPhase(w == WalkOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
             }
@@ -957,12 +964,7 @@ public final class AutoSecretFeature {
                 recoverTo(PocketBreakOut.moveTo(), true);
             } else if (w != PocketBreakOut.DONE_NOT) {
                 if (w == PocketBreakOut.DONE_DECIDE) {
-                    forgetNoWay();
-                    // What was counted or left out while he was shut in gets its tries again.
-                    shutIn.forEach(tripFailures::remove);
-                    secreted.removeAll(shutInLeft);
-                    instaTried.removeAll(shutInLeft);
-                    shutInOver();
+                    restoreShutIn();
                 }
                 // What still finds no way from here goes straight to the next block to open, not back to the warp first.
                 deadBlocks.add(client.player.blockPosition());
@@ -6209,6 +6211,9 @@ public final class AutoSecretFeature {
         // each recover to the other retry the same unreachable room forever (argrim-origin-fails-1125).
         noWayOver();
         if (t != Trip.RECOVER) {
+            if (stuckSaid) {
+                restoreShutIn();
+            }
             shutInOver();
             tripFailures.remove(target);
             if (mc.player != null) {
@@ -6309,7 +6314,8 @@ public final class AutoSecretFeature {
         if (noWay && counted && targetShut()) {
             return;
         }
-        tripFailed0(why, counted);
+        boolean leaves = noWay && counted && pickShutWay(mc);
+        tripFailed0(why, counted, leaves);
         if (noWay && phase == Phase.SETTLE) {
             BlockPos at = mc.player.blockPosition();
             if (!at.equals(noWayAt)) {
@@ -6328,6 +6334,9 @@ public final class AutoSecretFeature {
             return;
         }
         if (!NO_PATH.equals(why) || goalSealed(why) || mc.player == null) {
+            return;
+        }
+        if (leaves && leaveShut(mc)) {
             return;
         }
         // The walk and the warp back did not lead out: a sealed pocket is opened with the breaker or a Superboom. So it is
@@ -6477,6 +6486,68 @@ public final class AutoSecretFeature {
                 ? OUTSIDE_SETTLE_TICKS : SETTLE_TICKS;
     }
 
+    /** The way {@link #pickShutWay} chose: one of the two. */
+    private static com.killer560.hub.livemap.autoclear.DigOut.Way shutBoom;
+    private static com.killer560.hub.pathfinding.ShortWalk.Plan shutWalk;
+    /** Cells already walked to this run without the warps going on from there. */
+    private static final Set<BlockPos> shutWalked = new HashSet<>();
+    private static final int MAX_SHUT_WALKS = 12;
+    /** Ticks a Superboom takes, from the swap to the hole: a walk up to that long goes first. */
+    private static final int SHUT_BOOM_TICKS = 12;
+    private static boolean leavingShut;
+    /** The one line for a spot nothing leads out of is said; cleared once he got somewhere. */
+    private static boolean stuckSaid;
+
+    /** The quicker way out of a part of a room no warp leaves and nothing can be dug in; false with none. */
+    private static boolean pickShutWay(Minecraft mc) {
+        shutBoom = null;
+        shutWalk = null;
+        var shut = ClearExecutor.shutIn();
+        if (shut == null) {
+            return false;
+        }
+        for (BlockPos c : shut.walks()) {
+            var plan = shutWalked.size() >= MAX_SHUT_WALKS || shutWalked.contains(c) ? null
+                    : com.killer560.hub.pathfinding.ShortWalk.plan(mc.level, mc.player, c, null);
+            if (plan != null && (shutWalk == null || plan.ticks() < shutWalk.ticks())) {
+                shutWalk = plan;
+            }
+        }
+        if ((shutWalk == null || shutWalk.ticks() > SHUT_BOOM_TICKS) && !shut.booms().isEmpty() && PocketBreakOut.canTry(mc.player)) {
+            shutBoom = shut.booms().stream().filter(PocketBreakOut::open).findFirst().orElse(null);
+        }
+        return shutBoom != null || shutWalk != null;
+    }
+
+    private static boolean leaveShut(Minecraft mc) {
+        if (shutBoom != null && PocketBreakOut.beginShut(mc.player, shutBoom)) {
+            if (PocketBreakOut.moveTo() != null) {
+                recoverTo(PocketBreakOut.moveTo(), true);
+            } else {
+                beginTravel(Trip.RECOVER);
+            }
+            return true;
+        }
+        BlockPos goal = shutWalk == null ? null : shutWalk.goal();
+        if (goal == null || !WalkOut.to(mc, shutWalk, q -> q.onGround() && q.blockPosition().equals(goal))) {
+            return false;
+        }
+        shutWalked.add(goal);
+        leavingShut = true;
+        beginTravel(Trip.RECOVER);
+        return true;
+    }
+
+    /** He is out of a spot nothing led out of: what was counted or left out there gets its tries again. */
+    private static void restoreShutIn() {
+        forgetNoWay();
+        shutIn.forEach(tripFailures::remove);
+        secreted.removeAll(shutInLeft);
+        instaTried.removeAll(shutInLeft);
+        shutInOver();
+        stuckSaid = false;
+    }
+
     /** Opens the closed pocket he stands in: the search, the warp onto the stand it opens from, the dig. */
     private static boolean breakOut(Minecraft mc) {
         if (!PocketBreakOut.begin(mc)) {
@@ -6587,7 +6658,7 @@ public final class AutoSecretFeature {
     }
 
     /** A trip that did not get there. Two more tries from wherever he is, then that room is left out this run. */
-    private static void tripFailed0(String why, boolean counted) {
+    private static void tripFailed0(String why, boolean counted, boolean leaves) {
         if (trip == Trip.DOOR && doorAhead) {
             LOGGER.info("[AutoSecret] no way to the wither door at cell {} ahead of its turn ({})", doorCell, why);
             resetDoor();   // not a failure of the door: it is tried again when its turn comes
@@ -6624,7 +6695,7 @@ public final class AutoSecretFeature {
         // The same target failing from a second block counts: otherwise two dead blocks never add up to a failure.
         boolean elsewhere = repeat && deadBlocks.stream().anyMatch(b -> !b.equals(mc.player.blockPosition()));
         boolean pocket = !elsewhere && counted && NO_PATH.equals(why) && !goalSealed(why) && mc.player != null && mc.player.onGround()
-                && !standEscapable(mc) && PocketBreakOut.canTry(mc.player);
+                && (leaves || !standEscapable(mc) && PocketBreakOut.canTry(mc.player));
         boolean noChain = counted && target != null && NO_PATH.equals(why) && !goalSealed(why);
         if (noChain) {
             shutIn.add(target);
@@ -6647,7 +6718,14 @@ public final class AutoSecretFeature {
         LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
                 ? " - trying again" : " - not counted: a secret here is still being taken or a gate is opening, and may open the"
                 + " way, or he is outside the rooms");
-        if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
+        boolean stuck = noChain && !pocket && ClearExecutor.shutIn() != null;
+        // Said once the same target failed twice from here: the give-up itself is put off for as long as he stands here.
+        if (stuck && (giveUp || repeat) && !stuckSaid) {
+            stuckSaid = true;
+            say(ModChat.bad("Stuck at "), ModChat.value(mc.player.blockPosition().toShortString()),
+                    ModChat.dim(" - no warp, block to break or walk leads out of here"));
+        }
+        if (giveUp && !stuck) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
             String because = NO_PATH.equals(why) && ClearExecutor.lastFailReason() != null
                     ? why + ": " + ClearExecutor.lastFailReason() : why;
             say(ModChat.bad("Couldn't get to "), ModChat.value(String.valueOf(target)),

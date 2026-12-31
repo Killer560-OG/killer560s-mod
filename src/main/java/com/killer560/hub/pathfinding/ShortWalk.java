@@ -69,6 +69,8 @@ public final class ShortWalk {
     private static double best;
     private static int sinceProgress;
     private static double climbY;
+    /** The lowest a ladder or vine has let him down on this walk. */
+    private static double sunkY;
     private static long lagMark;
     private static boolean mixinApplied;
 
@@ -233,6 +235,7 @@ public final class ShortWalk {
         best = Double.MAX_VALUE;
         sinceProgress = 0;
         climbY = Double.NEGATIVE_INFINITY;
+        sunkY = Double.POSITIVE_INFINITY;
         lagMark = ServerLag.mark();
         clearKeys();
         pressed = false;
@@ -355,7 +358,10 @@ public final class ShortWalk {
                 next = i;
             }
         }
-        while (next < pts.size() - 1 && Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z) < PASSED) {
+        // Down a ladder or vine the points are under one another: pressing on for one past the bottom climbs him back up.
+        boolean sinking = player.onClimbable() || !player.onGround() && WalkTerrain.climbable(level, player.blockPosition().below());
+        while (next < pts.size() - 1 && Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z) < PASSED
+                && !(sinking && pts.get(next).y < pos.y - 0.6)) {
             next++;
         }
         Vec3 last = pts.get(pts.size() - 1);
@@ -374,6 +380,10 @@ public final class ShortWalk {
                 && (player.onClimbable() || WalkTerrain.climbable(level, player.blockPosition().above()));
         if ((climbing || player.onGround()) && pos.y > climbY + 0.05) {
             climbY = pos.y;
+            sinceProgress = 0;
+        }
+        if (sinking && pos.y < sunkY - 0.05) {
+            sunkY = pos.y;
             sinceProgress = 0;
         }
         if (remaining < best - PROGRESS) {

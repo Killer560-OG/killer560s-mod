@@ -283,6 +283,8 @@ public final class EtherwarpPathfinder {
         public final BlockPos pos;
         public final float yaw;
         public final float pitch;
+        /** {@link EtherSearch.Hop#dug} as blocks. */
+        List<BlockPos> dug = List.of();
 
         Node(double x, double y, double z, BlockPos pos, float yaw, float pitch) {
             this.x = x;
@@ -596,6 +598,13 @@ public final class EtherwarpPathfinder {
      */
     static volatile java.util.Set<Long> lastReach;
 
+    /** Ticks one dug block costs the trip being searched, -1 while it may dig none ({@link DigOut}). Planner thread. */
+    static int digTicks = -1;
+    /** Which blocks the breaker may take out; set once by the executor. */
+    static java.util.function.BiPredicate<net.minecraft.world.level.Level, BlockPos> mayDig = (level, b) -> false;
+    /** After a trip that found nothing from a part of a room no warp leaves: the ways out that are left, else null. */
+    static volatile DigOut.Shut lastShut;
+
     private static final String DOORS_LOCKED = "every door on the way reads as locked";
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
@@ -623,6 +632,7 @@ public final class EtherwarpPathfinder {
         unreachable = false;
         lastRefusal = null;
         lastReach = null;
+        lastShut = null;
         lastColdMiss = false;
         lastProver = null;
         Level level = Minecraft.getInstance().level;
@@ -1155,8 +1165,11 @@ public final class EtherwarpPathfinder {
         WarpGraph graph = graphs.used;
         WarpGraph.LandingRule base = graphRule;
         int room = layout == null ? -1 : layout.roomAtWorld(from.x, from.z);
-        if (base == null || !outside && (room < 0 || graph != graphs.full || !graph.warmDone())) {
+        if (base == null || !outside && (room < 0 || graph != graphs.full)) {
             return null;
+        }
+        if (!outside && !graph.warmDone()) {
+            return shutInCold(level, grid, layout, start, goal, exactFallback, graphs, base, timeout);
         }
         long e0 = System.nanoTime();
         java.util.BitSet reach = outside ? new java.util.BitSet() : graph.lastStartReach();
@@ -1191,7 +1204,8 @@ public final class EtherwarpPathfinder {
                 LOGGER.info("[Path] no way out of the {} node(s) the floor graph reaches from here: the room search found"
                         + " nothing past {} landing(s) that lead nowhere ({} ms, {} landing(s) worked out{})", reach.cardinality(),
                         nowhere, ms(System.nanoTime() - e0), fine.nodeCount(), fine.timedOut ? ", out of time" : "");
-                return null;
+                return outside || fine.timedOut || 2 * reach.cardinality() > Math.max(SMALL_PART, graph.edgedIn(inRoom)) ? null
+                        : digPlan(level, grid, layout, start, goal, exactFallback, graphs, fine, reach, base, timeout);
             }
             long e1 = System.nanoTime();
             int lx = fine.lastLandX;
@@ -1233,6 +1247,157 @@ public final class EtherwarpPathfinder {
             reach.set(u);
             reach.or(graph.lastStartReach());
         }
+    }
+
+    /**
+     * Planner thread, {@link #escapePlan} while the floor graph still warms up: its misses prove nothing yet, so every landing
+     * of every room is searched from where he stands. Only a search that ran to its end inside a small part proves him shut in.
+     */
+    private static List<EtherSearch.Hop> shutInCold(Level level, EtherSearch.Grid grid, DungeonLayout layout, EtherSearch.Hop start,
+                                                    WarpGraph.Goal goal, WarpGraph.Goal exactFallback, FloorGraphs graphs,
+                                                    WarpGraph.LandingRule base, long timeout) {
+        java.util.BitSet reach = graphs.used.lastStartReach();
+        if (graphs.timedOut || reach.cardinality() > SMALL_PART) {
+            return null;
+        }
+        long t0 = System.nanoTime();
+        WarpGraph every = new WarpGraph(graphRange, STAND_OFFSET, 1, base, graphMinY, graphMaxY);
+        every.partialFrom = 0.0;
+        every.startPartialFrom = 0.0;
+        every.setExtraAimPoints(true);
+        every.setTiles(graphTiles);
+        WarpGraph.Goal none = new WarpGraph.Goal();
+        none.x = goal.x;
+        none.y = goal.y;
+        none.z = goal.z;
+        none.deadEnd = goal.deadEnd;
+        none.region = (x, y, z) -> false;
+        List<EtherSearch.Hop> any = every.plan(grid, start, none, t0 + FINE_NANOS, MAX_WARPS);
+        if (any != null || every.timedOut || every.nodeCount() > 4 * SMALL_PART) {
+            return null;
+        }
+        LOGGER.info("[Path] shut in while the floor graph warms up: every warp from here stays on {} landing(s) ({} ms)",
+                every.nodeCount(), ms(System.nanoTime() - t0));
+        return digPlan(level, grid, layout, start, goal, exactFallback, graphs, every, reach, base, timeout);
+    }
+
+    /** Plans on from this many of the landings a dig opens are compared, and at most this many are tried. */
+    private static final int DUG_PLANS = 6;
+    /** A graph that has not worked his room out yet cannot say how much of it he reaches: so few nodes are never most of one. */
+    private static final int SMALL_PART = 64;
+    private static final int DUG_TRIES = 24;
+
+    /**
+     * Planner thread, after {@link #escapePlan} proved that no warp leaves the part of the room he is in ({@code reach}, {@code
+     * fine}'s landings): the quickest trip whose one warp goes through blocks the Dungeon Breaker takes out, or null with
+     * {@link #lastShut} set.
+     */
+    private static List<EtherSearch.Hop> digPlan(Level level, EtherSearch.Grid grid, DungeonLayout layout, EtherSearch.Hop start,
+                                                 WarpGraph.Goal goal, WarpGraph.Goal exactFallback, FloorGraphs graphs,
+                                                 WarpGraph fine, java.util.BitSet reach, WarpGraph.LandingRule base,
+                                                 long timeout) {
+        long t0 = System.nanoTime();
+        WarpGraph graph = graphs.used;
+        EtherSearch.CellTest nowhere = (x, y, z) -> false;
+        java.util.Set<Long> inside = fine.landingsOf(fine.lastStartReach(), nowhere);
+        java.util.Set<Long> known = graph.landingsOf(reach, nowhere);
+        inside = inside == null ? new java.util.HashSet<>() : inside;
+        if (known != null) {
+            inside.addAll(known);
+        }
+        EtherSearch.CellTest landOk = (x, y, z) -> layout.roomAtWorld(x + 0.5, z + 0.5) >= 0 && base.ok(grid, x, y, z)
+                && (goal.deadEnd == null || !goal.deadEnd.test(x, y, z));
+        java.util.function.Function<BlockPos, java.util.Set<Long>> shutFrom = b -> {
+            goal.refusedFirst = null;
+            if (exactFallback != null) {
+                exactFallback.refusedFirst = null;
+            }
+            if (graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, standOn(b), goal, exactFallback,
+                    System.nanoTime(), timeout, MAX_WARPS) != null) {
+                return null;
+            }
+            java.util.Set<Long> shut = graphs.used == graph ? graph.landingsOf(graph.lastStartReach(), nowhere) : null;
+            return shut == null ? java.util.Set.of() : shut;
+        };
+        if (digTicks < 0) {
+            List<DigOut.Way> booms = new ArrayList<>();
+            for (DigOut.Way w : DigOut.ways(grid, start, inside, b -> DigOut.cracked(level, b), landOk, graphRange, t0 + FINE_NANOS)) {
+                if (booms.size() < DUG_PLANS && System.nanoTime() - t0 < 2 * FINE_NANOS && shutFrom.apply(w.land()) == null) {
+                    booms.add(w);
+                }
+            }
+            lastShut = new DigOut.Shut(booms, DigOut.walks(level, grid, start, inside, landOk, graphRange, shutFrom,
+                    System.nanoTime() + 2 * FINE_NANOS));
+            LOGGER.info("[Path] shut in: {} landing(s) no warp leaves and no block can be dug - {} way(s) by Superboom, {} on"
+                    + " foot ({} ms)", inside.size(), lastShut.booms().size(), lastShut.walks().size(), ms(System.nanoTime() - t0));
+            return null;
+        }
+        List<DigOut.Way> ways = DigOut.ways(grid, start, inside, b -> mayDig.test(level, b), landOk, graphRange, t0 + FINE_NANOS);
+        goal.refusedFirst = null;
+        if (exactFallback != null) {
+            exactFallback.refusedFirst = null;
+        }
+        List<EtherSearch.Hop> best = null;
+        int bestTicks = Integer.MAX_VALUE;
+        int bestWalls = 0;
+        int plans = 0;
+        int tries = 0;
+        for (DigOut.Way w : ways) {
+            BlockPos land = w.land();
+            int u = graph.edgedNode(land.getX(), land.getY(), land.getZ());
+            if (u >= 0 && reach.get(u)) {
+                continue;
+            }
+            if (++tries > DUG_TRIES || plans >= DUG_PLANS || System.nanoTime() - t0 > 2 * FINE_NANOS) {
+                break;
+            }
+            List<EtherSearch.Hop> rest = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, standOn(land),
+                    goal, exactFallback, System.nanoTime(), timeout, MAX_WARPS);
+            if (rest == null) {
+                if (u >= 0 && graphs.used == graph && !graphs.timedOut) {
+                    reach.set(u);
+                    reach.or(graph.lastStartReach());
+                }
+                continue;
+            }
+            List<EtherSearch.Hop> trip = new ArrayList<>();
+            if (!w.stand().equals(new BlockPos(start.bx, start.by, start.bz))) {
+                WarpGraph.Goal stand = new WarpGraph.Goal();
+                stand.x = w.stand().getX();
+                stand.y = w.stand().getY();
+                stand.z = w.stand().getZ();
+                List<EtherSearch.Hop> to = fine.plan(grid, start, stand, System.nanoTime() + FINE_NANOS, FINE_MAX_WARPS);
+                if (to == null || to.isEmpty() || fine.endedNear) {
+                    continue;
+                }
+                trip.addAll(to);
+            }
+            plans++;
+            EtherSearch.Hop dug = new EtherSearch.Hop(w.from().x, w.from().y, w.from().z, w.stand().getX(), w.stand().getY(),
+                    w.stand().getZ(), w.yaw(), w.pitch());
+            dug.dug = java.util.stream.Stream.concat(w.walls().stream(), java.util.stream.Stream.of(land))
+                    .mapToLong(b -> EtherSearch.pack(b.getX(), b.getY(), b.getZ())).toArray();
+            trip.add(dug);
+            trip.addAll(rest);
+            int ticks = trip.size() + w.walls().size() * digTicks;
+            if (ticks < bestTicks) {
+                bestTicks = ticks;
+                bestWalls = w.walls().size();
+                best = trip;
+            }
+        }
+        LOGGER.info("[Path] shut in: {} landing(s) no warp leaves; {} way(s) out through blocks, {}", inside.size(), ways.size(),
+                best == null ? "none leads on to the goal (" + ms(System.nanoTime() - t0) + " ms)" : "taking " + best.size()
+                        + " warp(s) with " + bestWalls + " block(s) dug (" + ms(System.nanoTime() - t0) + " ms)");
+        if (best == null) {
+            lastShut = new DigOut.Shut(List.of(), DigOut.walks(level, grid, start, inside, landOk, graphRange, shutFrom,
+                    System.nanoTime() + 2 * FINE_NANOS));
+        }
+        return best;
+    }
+
+    private static EtherSearch.Hop standOn(BlockPos b) {
+        return new EtherSearch.Hop(b.getX() + 0.5, b.getY() + STAND_OFFSET, b.getZ() + 0.5, b.getX(), b.getY(), b.getZ(), 0f, 0f);
     }
 
     /** Whether a tile of room {@code a} and a tile of room {@code b} meet across a door cell that is not locked. */
@@ -1900,7 +2065,12 @@ public final class EtherwarpPathfinder {
     static List<Node> toNodes(List<EtherSearch.Hop> hops) {
         List<Node> out = new ArrayList<>(hops.size());
         for (EtherSearch.Hop h : hops) {
-            out.add(new Node(h.x, h.y, h.z, new BlockPos(h.bx, h.by, h.bz), h.yaw, h.pitch));
+            Node n = new Node(h.x, h.y, h.z, new BlockPos(h.bx, h.by, h.bz), h.yaw, h.pitch);
+            if (h.dug != null) {
+                n.dug = java.util.Arrays.stream(h.dug).mapToObj(p -> new BlockPos(WarpGraph.unpackX(p), WarpGraph.unpackY(p),
+                        WarpGraph.unpackZ(p))).toList();
+            }
+            out.add(n);
         }
         return out;
     }

@@ -207,6 +207,38 @@ final class PocketBreakOut {
         return true;
     }
 
+    /**
+     * The Superboom on {@code way}'s cracked bricks, for a part of a room no warp leaves that is no closed pocket. When its
+     * stand is not his own he warps onto it first ({@link #moveTo}). False with no Superboom or no exit left to try.
+     */
+    static boolean beginShut(LocalPlayer p, com.killer560.hub.livemap.autoclear.DigOut.Way way) {
+        if (active || runs >= MAX_RUNS || !p.onGround() || ItemIdentity.superboomSlot(p) < 0) {
+            return false;
+        }
+        runs++;
+        started++;
+        search = null;
+        behind.clear();
+        behind.addAll(way.walls());
+        wall = behind.poll();
+        breaker = false;
+        noBoom = false;
+        sends = 0;
+        ticks = 0;
+        waiting = -1;
+        BlockPos feet = way.stand().above();
+        moveTo = feet.equals(p.blockPosition()) ? null : feet;
+        active = moveTo == null;
+        LOGGER.info("[AutoSecret] no warp leaves {}: Superboom on {} from {}", p.blockPosition().toShortString(),
+                wall.toShortString(), active ? "here" : feet.toShortString());
+        return true;
+    }
+
+    /** Whether nothing {@code way} needs has been given up on this run. */
+    static boolean open(com.killer560.hub.livemap.autoclear.DigOut.Way way) {
+        return !refused.contains(way.stand().above()) && way.walls().stream().noneMatch(refused::contains);
+    }
+
     /** Opens {@code walls}, in order, with the Dungeon Breaker from where he stands. False with none, or one under way. */
     static boolean digWalls(Minecraft mc, List<BlockPos> walls) {
         LocalPlayer p = mc.player;

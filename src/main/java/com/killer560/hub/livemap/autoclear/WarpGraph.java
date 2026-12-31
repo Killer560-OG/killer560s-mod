@@ -3024,6 +3024,15 @@ public final class WarpGraph {
         return u >= 0 && eTo[u] != null ? u : -1;
     }
 
+    /** How many nodes with their edges stand on a block {@code where} accepts. */
+    int edgedIn(EtherSearch.CellTest where) {
+        int n = 0;
+        for (int u = 0; u < count; u++) {
+            n += eTo[u] != null && where.test(nx[u], ny[u], nz[u]) ? 1 : 0;
+        }
+        return n;
+    }
+
     /** Whether a node with its edges, outside {@code reach}, stands on a block {@code where} accepts. */
     public boolean anyEdgedOutside(java.util.BitSet reach, EtherSearch.CellTest where) {
         for (int u = 0; u < count; u++) {

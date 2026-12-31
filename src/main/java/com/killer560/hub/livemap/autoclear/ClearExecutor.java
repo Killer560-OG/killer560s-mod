@@ -339,6 +339,17 @@ public final class ClearExecutor {
     /** {@link EtherwarpPathfinder#lastReach} of the plan that found nothing, and its goal. */
     private static volatile java.util.Set<Long> failReach;
     private static volatile BlockPos failGoal;
+    private static volatile DigOut.Shut failShut;
+
+    /** The last trip failed because no warp leaves the part of the room he is in: the ways out by Superboom or on foot; else null. */
+    public static DigOut.Shut shutIn() {
+        return lastPathFailed ? failShut : null;
+    }
+
+    /** Whether he can dig his way out of a spot no warp leaves (the planner then plans through the block). */
+    public static boolean canDigOut(LocalPlayer player) {
+        return digSlot(player) >= 0;
+    }
 
     /** The goal of the trip that just found no path, when warps lead from where he stands into other rooms but not to it; else null. */
     public static BlockPos shutGoal() {
@@ -687,6 +698,8 @@ public final class ClearExecutor {
 
     private static void etherPath(BlockPos to, int tileIdx, Runnable complete) {
         java.util.function.Predicate<BlockPos> veto = nextNearVeto;
+        int warmWait = nextWarmWait;
+        nextWarmWait = 0;
         nextNearVeto = null;   // dropped with a request that does not start, never left for the next goal
         if (pathPending || replanPending) {
             return;
@@ -695,6 +708,7 @@ public final class ClearExecutor {
         heldReplans = 0;
         resetGoal();
         goalNearVeto = veto;
+        goalWarmWait = warmWait;
         plan(to, tileIdx, complete);
     }
 
@@ -703,7 +717,18 @@ public final class ClearExecutor {
         goalFinishSelf = false;
         goalNearVeto = null;
         nextNearVeto = null;
+        goalWarmWait = 0;
     }
+
+    /** {@link #etherPathExact} for a feature with no other goal to turn to: a search the warming floor graph cut short is made
+     *  once more when the graph is warm, and the trip fails after {@code ticks} without that. */
+    public static void etherPathExactWarm(BlockPos to, int ticks) {
+        nextWarmWait = ticks;
+        etherPathExact(to, null);
+    }
+
+    private static int goalWarmWait;
+    private static int nextWarmWait;
 
     /** The caller's veto on a plan that ends NEAR its block instead of on it (set for one goal, its replans included). */
     private static java.util.function.Predicate<BlockPos> goalNearVeto;
@@ -811,6 +836,7 @@ public final class ClearExecutor {
         EtherwarpPathfinder.hurryHelpers(true);
         searchSneak = gate == null;
         List<EtherwarpPathfinder.Node> hand = inHand;
+        int digTicks = gate == null && canDigOut(player) ? Math.max(2, WarpPace.slowestRecentLanding()) : -1;
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
         searchBack = back;
         java.util.concurrent.FutureTask<?> search = new java.util.concurrent.FutureTask<>(() -> {
@@ -828,6 +854,9 @@ public final class ClearExecutor {
             EtherwarpPathfinder.lastReach = null;
             EtherwarpPathfinder.lastWayInOnly = false;
             EtherwarpPathfinder.tripInHand = hand;
+            EtherwarpPathfinder.lastShut = null;
+            EtherwarpPathfinder.digTicks = digTicks;
+            EtherwarpPathfinder.mayDig = TallExit::breakable;
             try {
                 // Landings are planned at block top + 1.05, the figure for Hypixel - and the sim's server now
                 // lands an etherwarp there too (SimAbilities.ETHERWARP_LANDING_OFFSET), so there is one value.
@@ -847,7 +876,9 @@ public final class ClearExecutor {
                 LOGGER.warn("[InteractiveMap] Path search failed: {}", e.toString());
             } finally {
                 EtherwarpPathfinder.tripInHand = null;
+                EtherwarpPathfinder.digTicks = -1;
             }
+            DigOut.Shut shut = EtherwarpPathfinder.lastShut;
             long took = System.currentTimeMillis() - start;
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
             String refused = EtherwarpPathfinder.lastRefusal;
@@ -928,8 +959,8 @@ public final class ClearExecutor {
                     ModChat.log(CHAT, ModChat.text("Waiting for the run to start"));
                     return;
                 }
-                if (result == null && cold && !externalOwner && replans < MAX_REPLANS) {
-                    // His press only: Auto Clear and Autopilot plan again themselves, maybe to another goal.
+                if (result == null && cold && (externalOwner ? goalWarmWait > 0 && replans == 0 : replans < MAX_REPLANS)) {
+                    // Auto Clear and Autopilot plan again themselves, maybe to another goal, unless the trip asked for this.
                     replans++;
                     LOGGER.info("[Path] no plan to {} in {} ms while the floor is still being mapped - planning again"
                             + " once it is", to.toShortString(), took);
@@ -945,6 +976,7 @@ public final class ClearExecutor {
                     failSeq++;
                     lastFailReason = refused;
                     failReach = reach;
+                    failShut = shut;
                     failGoal = to.immutable();
                     goalTo = null;
                     goalComplete = null;
@@ -1013,7 +1045,7 @@ public final class ClearExecutor {
                             + " for the run to start", list.size(), gate.size());
                     ModChat.log(CHAT, ModChat.text("Route planned - waiting for the door"));
                     fewestThroughGate(result, to, tileIdx, layout, packed(gate));
-                } else if (!wayIn) {
+                } else if (!wayIn && result.stream().allMatch(n -> n.dug.isEmpty())) {
                     improveInBackground(result, to, tileIdx, layout);
                 }
             });
@@ -1040,6 +1072,9 @@ public final class ClearExecutor {
     private static long digSentAt = -1;
     private static long noDigUntil;
     private static final int MAX_DIG_TICKS = 12;
+    /** Ticks a dig has waited for the breaker's next charge, and the most it does (two come back in a second at the slowest). */
+    private static int chargeTicks;
+    private static final int MAX_CHARGE_TICKS = 60;
     private static final int DIG_PAUSE_TICKS = 200;
     /** Charges a dug way leaves in the breaker for the route after it. */
     private static final int SPARE_CHARGES = 10;
@@ -1079,15 +1114,20 @@ public final class ClearExecutor {
 
     /** Ticks a dug hop costs over a chained one, or -1: no breaker with charges to spare, or Multi Warps sends the undug way at once. */
     private static int digCost(LocalPlayer player) {
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || clientTicks < noDigUntil
-                || !com.killer560.hub.modules.Modules.installed("autoroutes")
-                || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().multiWarpsFor(hopSource())
+        int slot = digSlot(player);
+        if (slot < 0 || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().multiWarpsFor(hopSource())
                 && com.killer560.hub.blink.BlinkCharge.banked() > SPARE_CHARGES / 2 && com.killer560.hub.blink.BlinkCharge.shotCovered()) {
             return -1;
         }
-        int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player, BREAKER[0]);
-        return slot < 0 || com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot))
+        return com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot))
                 < SPARE_CHARGES + 2 ? -1 : Math.max(2, WarpPace.slowestRecentLanding());
+    }
+
+    /** The Dungeon Breaker's hotbar slot, -1 for none, for a jar that never digs, and for a while after a block would not go. */
+    private static int digSlot(LocalPlayer player) {
+        return !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || clientTicks < noDigUntil
+                || !com.killer560.hub.modules.Modules.installed("autoroutes") ? -1
+                : com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player, BREAKER[0]);
     }
 
     /** The trip from the way's last two stands on, the shorter of the two: it takes the last hop's place in the queue. */
@@ -1171,16 +1211,25 @@ public final class ClearExecutor {
             digTicks = 0;
             return;
         }
-        if (client.level.getBlockState(n.dig).isAir()) {
-            n.dig = null;   // the hop goes this tick
+        while (client.level.getBlockState(n.dig).isAir()) {
             digSentAt = -1;
-            return;
+            digTicks = 0;
+            chargeTicks = 0;
+            ticksSinceProgress = 0;
+            if (n.digNext.isEmpty()) {
+                n.dig = null;   // the hop goes this tick
+                return;
+            }
+            n.dig = n.digNext.get(0);
+            n.digNext = n.digNext.subList(1, n.digNext.size());
         }
         active = true;
         boolean held = heldIsAny(BREAKER);
         int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player, BREAKER[0]);
-        if (landed && ++digTicks > MAX_DIG_TICKS || !TallExit.breakable(client.level, n.dig) || slot < 0
-                || com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot)) < 1) {
+        boolean empty = slot >= 0 && com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(slot)) < 1;
+        boolean charging = empty && landed && digSentAt < 0 && n.onlyWay && chargeTicks++ < MAX_CHARGE_TICKS;
+        if (landed && !charging && ++digTicks > MAX_DIG_TICKS || !TallExit.breakable(client.level, n.dig) || slot < 0
+                || empty && !charging && !(n.onlyWay && !landed) && digSentAt < 0) {
             LOGGER.info("[Path] the block at {} cannot be dug ({} tick(s), breaker slot {}, waited for {}) - planning again",
                     n.dig.toShortString(), digTicks, slot, waitReason);
             noDigUntil = clientTicks + DIG_PAUSE_TICKS;
@@ -1203,7 +1252,10 @@ public final class ClearExecutor {
             swapById(BREAKER);
             return;
         }
-        if (!landed || hasSwappedThisTick) {
+        if (charging) {
+            waitReason = "the breaker's next charge";
+            ticksSinceProgress = 0;
+        } else if (!landed || hasSwappedThisTick) {
             waitReason = landed ? "the swap to the breaker" : "the landing";
         } else if (digSentAt >= 0 && clientTicks - digSentAt <= WarpPace.slowestRecentLanding() + 2) {
             waitReason = "the server's answer to the dig";
@@ -1219,6 +1271,9 @@ public final class ClearExecutor {
 
     /** The block {@code hop} lands on, cast in the world as it is now, or null (a hop's own position is where it starts). */
     private static BlockPos landing(ClearNode hop) {
+        if (hop instanceof ClearNode.EtherNode d && d.dig != null) {
+            return d.behindDig();
+        }
         TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(
                 new Vec3(hop.pos.x, hop.pos.y + TeleportUtils.eyeHeight(true), hop.pos.z), hop.yaw, hop.pitch, 61.0);
         return hit.succeeded() ? hit.pos() : null;
@@ -1572,6 +1627,9 @@ public final class ClearExecutor {
         }
         for (int i = 0; i < path.size(); i++) {
             ClearNode n = path.get(i);
+            if (n instanceof ClearNode.EtherNode d && d.dig != null) {
+                continue;   // cast by the planner with the block gone
+            }
             Vec3 eye = new Vec3(n.pos.x, n.pos.y + TeleportUtils.eyeHeight(true), n.pos.z);
             TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, n.yaw, n.pitch, 61.0);
             hit = asPlanned(eye, n.yaw, n.pitch, hit);
@@ -3756,7 +3814,19 @@ public final class ClearExecutor {
             return;
         }
         if (replanWarm) {
-            if (!EtherwarpPathfinder.graphWarm() && ++replanWaitTicks < REPLAN_WAIT_TICKS) {
+            boolean warm = goalWarmWait > 0 ? EtherwarpPathfinder.fullWarm() : EtherwarpPathfinder.graphWarm();
+            if (!warm && ++replanWaitTicks < (goalWarmWait > 0 ? goalWarmWait : REPLAN_WAIT_TICKS)) {
+                return;
+            }
+            if (!warm && goalWarmWait > 0) {
+                LOGGER.info("[Path] the floor is still being mapped after {} ticks - the trip ends without a plan", replanWaitTicks);
+                replanPending = false;
+                goalTo = null;
+                goalComplete = null;
+                failShut = null;
+                lastFailReason = EtherwarpPathfinder.NO_CHAIN;
+                lastPathFailed = true;
+                failSeq++;
                 return;
             }
             replanWarm = false;

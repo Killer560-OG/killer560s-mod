@@ -1908,7 +1908,9 @@ public final class AutoClearFeature {
         }
         // Shut in by a gate that is about to open (barrier): no way now is no proof either (AutoSecretFeature.gateHold).
         boolean gate = travelStarted && failed && player != null && LevelEtherGrid.gateDropping(player.blockPosition());
-        boolean cold = !gate && travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm();
+        // A trip to a tomb has waited for the graph itself (tombBoom).
+        boolean tomb = action.startsWith("etherwarp to ") && action.endsWith("tomb");
+        boolean cold = !gate && !tomb && travelStarted && failed && coldFails < MAX_COLD_FAILS && !EtherwarpPathfinder.fullWarm();
         if (roamTrip && (cold || gate)) {
             restartRoam();   // looked from nowhere: no spot is spent
         }
@@ -1953,7 +1955,7 @@ public final class AutoClearFeature {
             travelStarted = false;
             return true;
         }
-        if (travelStarted && failed && action.startsWith("etherwarp to ") && action.endsWith("tomb")) {
+        if (travelStarted && failed && tomb) {
             // A tomb is a bonus: a trip to it that fails is never one of the room's tries (the tomb step caps its own).
             if (EtherwarpPathfinder.NO_CHAIN.equals(ClearExecutor.lastFailReason())) {
                 tombNoWay();
@@ -5290,7 +5292,7 @@ public final class AutoClearFeature {
     private static boolean tombWallAsked;
     /** The blocks those trips went to: one that failed, or gave no face to tap, is not gone to again. */
     private static final Set<BlockPos> tombTrips = new HashSet<>();
-    private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600;
+    private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600, TOMB_WARM_WAIT = 30;
     /** Ticks since the last Superboom on the altar while its answer is awaited, else -1. */
     private static int midasWait = -1;
     private static long midasLag = 0L;
@@ -5419,6 +5421,7 @@ public final class AutoClearFeature {
         }
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
+        boolean digs = ClearExecutor.canDigOut(player);
         for (int x = minX - 5; x <= maxX + 5; x++) {
             for (int z = minZ - 5; z <= maxZ + 5; z++) {
                 if (x >= minX - 1 && x <= maxX + 1 && z >= minZ - 1 && z <= maxZ + 1) {
@@ -5427,7 +5430,7 @@ public final class AutoClearFeature {
                 for (int dy = -4; dy <= 1; dy++) {
                     BlockPos pos = new BlockPos(x, y + dy, z);
                     if (!TeleportUtils.landable(pos) || pos.equals(TeleportUtils.standBlock(player.position()))
-                            || tombTrips.contains(pos) || com.killer560.hub.crushers.CrusherField.inSweepOn(pos)) {
+                            || tombTrips.contains(pos) || !digs && noExitStands.contains(pos) || com.killer560.hub.crushers.CrusherField.inSweepOn(pos)) {
                         continue;   // never the block he stands on: his real eye found no face from here
                     }
                     Vec3 eye = new Vec3(x + 0.5, pos.getY() + 1.0 + com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING,
@@ -5439,7 +5442,8 @@ public final class AutoClearFeature {
                                     - com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING, 0), reach) == null) {
                         continue;
                     }
-                    double d = player.distanceToSqr(x + 0.5, pos.getY() + 1.0, z + 0.5);
+                    double d = player.distanceToSqr(x + 0.5, pos.getY() + 1.0, z + 0.5)
+                            + (noExitStands.contains(pos) ? SHUT_STAND_COST : 0);
                     if (d < bestD) {
                         bestD = d;
                         best = pos;
@@ -5448,6 +5452,20 @@ public final class AutoClearFeature {
             }
         }
         return best;
+    }
+
+    /** Puts a stand he would have to dig his way out of behind every other one. */
+    private static final double SHUT_STAND_COST = 1.0e6;
+    private static final int TOMB_EXIT_PICKS = 4;
+
+    /** {@link #altarStandSpot} with its way out known: one without is taken only when nothing else will do and he can dig. */
+    private static BlockPos tombStandSpot(Minecraft client, LocalPlayer player, double reach) {
+        BlockPos spot = altarStandSpot(client, player, reach);
+        for (int i = 0; i < TOMB_EXIT_PICKS && spot != null && !noExitStands.contains(spot)
+                && (noExit(client, player, spot) || exitPending(spot) && noExitStands.contains(spot)); i++) {
+            spot = altarStandSpot(client, player, reach);
+        }
+        return spot;
     }
 
     /** The block beside {@link #tombWall} a Superboom reaches it from. */
@@ -5542,7 +5560,11 @@ public final class AutoClearFeature {
                 return true;
             }
             BlockPos spot = tombWall != null ? wallStandSpot(client, player, reach - 0.5)
-                    : altarStandSpot(client, player, reach - 0.5);
+                    : tombStandSpot(client, player, reach - 0.5);
+            if (spot != null && exitPending(spot) && !noExitStands.contains(spot)) {
+                action = WAITING_EXIT;
+                return true;
+            }
             if (spot == null) {
                 fail.accept("no block to Superboom " + what + " from");
                 return true;
@@ -5556,7 +5578,8 @@ public final class AutoClearFeature {
             action = "etherwarp to " + what;
             startTrip(client, player, () -> {
                 // Exact: a "near" landing leaves him on a wall top, "already there" from then on (Flags' brazier tombs).
-                ClearExecutor.etherPathExact(spot, null);
+                // The next stand is no better on a graph still warming, so a tomb trip waits for it: as long as two more took.
+                ClearExecutor.etherPathExactWarm(spot, on.equals("the altar") ? 0 : TOMB_WARM_WAIT);
                 return true;
             });
             if (phase == Phase.TRAVEL) {
@@ -5653,11 +5676,14 @@ public final class AutoClearFeature {
         princeLater.clear();
         princeTried.clear();
         princeShutNoted.clear();
+        princeShutAt.clear();
         princeGoing = null;
     }
 
     /** Rooms left with their tomb behind a locked door, noted for the last phase once: a second visit must not loop. */
     private static final Set<String> princeShutNoted = new HashSet<>();
+    /** Blocks no warp leaves that a tomb trip failed from: that says nothing about the tomb, once a block. */
+    private static final Set<BlockPos> princeShutAt = new HashSet<>();
 
     /** Autopilot Solo sets it while it still has any other score to take, and clears it for the last step. */
     public static void princeLast(boolean on) {
@@ -5698,6 +5724,13 @@ public final class AutoClearFeature {
      * and the room goes on. The last phase may look once more from where it comes in; a second time it is given up.
      */
     private static void tombNoWay() {
+        BlockPos at = Minecraft.getInstance().player.blockPosition();
+        if (ClearExecutor.shutIn() != null && princeShutAt.size() < EXIT_CHECK_MAX && princeShutAt.add(at)) {
+            LOGGER.info("[AutoClear] Prince: no warp leaves {} - the tomb is looked at again from elsewhere", at.toShortString());
+            princeDone = true;
+            princeLater.put(roomName, tombsHere);
+            return;
+        }
         LOGGER.info("[AutoClear] Prince: no chain of warps reaches its tomb from here - leaving it, on with {}", roomName);
         princeDone = true;
         if (!princeShutNoted.add(roomName)) {

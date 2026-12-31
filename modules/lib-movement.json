@@ -22,6 +22,8 @@
       "livemap/autoclear/WarpPace",
       "livemap/autoclear/TripPrice",
       "livemap/autoclear/AirOverride",
+      "livemap/autoclear/CrackedWall",
+      "livemap/autoclear/DigOut",
       "pathfinding/MoveHooks",
       "pathfinding/RunAhead",
       "pathfinding/ShortWalk",

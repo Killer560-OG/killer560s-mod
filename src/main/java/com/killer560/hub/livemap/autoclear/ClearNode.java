@@ -97,9 +97,18 @@ public abstract class ClearNode {
     public static class EtherNode extends ClearNode {
         /** The block the breaker takes out of this hop's line first ({@code ClearExecutor.tickExit}), null for none. */
         BlockPos dig;
+        /** What is dug out of the line behind {@link #dig}, in order. */
+        List<BlockPos> digNext = List.of();
+        /** No other way leads out: an empty breaker's next charge is waited for. */
+        boolean onlyWay;
 
         public EtherNode(Vec3 pos, float yaw, float pitch, int colour, List<Vec3> points) {
             super(pos, yaw, pitch, colour, points);
+        }
+
+        /** The block it lands on once {@link #dig} is gone; null when nothing is in its line. */
+        BlockPos behindDig() {
+            return dig == null ? null : BlockPos.containing(points.get(1));
         }
 
         /** The items this warp may use (Skyblock ids). */
@@ -136,6 +145,14 @@ public abstract class ClearNode {
     /** The reference {@code TeleportPathNode.toEther}. */
     public static EtherNode toEther(EtherwarpPathfinder.Node node) {
         Vec3 from = new Vec3(node.x, node.y + TeleportUtils.eyeHeight(true), node.z);
+        if (!node.dug.isEmpty()) {
+            int last = node.dug.size() - 1;
+            EtherNode n = new EtherNode(node.vec(), node.yaw, node.pitch, 0xFFA500, List.of(from, Vec3.atLowerCornerOf(node.dug.get(last))));
+            n.dig = node.dug.get(0);
+            n.digNext = node.dug.subList(1, last);
+            n.onlyWay = true;
+            return n;
+        }
         Vec3 look = TeleportUtils.getLook(node.yaw, node.pitch).scale(60.0);
         TeleportUtils.RaycastResult hit = TeleportUtils.traverseVoxels(from.x, from.y, from.z, from.x + look.x, from.y + look.y,
                 from.z + look.z, true);

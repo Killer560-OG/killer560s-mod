@@ -50,6 +50,8 @@ public final class EtherSearch {
         public final int bz;
         public float yaw;
         public float pitch;
+        /** Blocks (packed) to dig out of this warp's line first, in order, then the block it lands on; null for none. */
+        public long[] dug;
 
         public Hop(double x, double y, double z, int bx, int by, int bz, float yaw, float pitch) {
             this.x = x;

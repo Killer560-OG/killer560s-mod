@@ -157,7 +157,7 @@ final class LocalPlanner {
                 out.add(new Move(up, inWater ? 1.4 : 1.2));
             }
         }
-        if ((inWater || onLadder) && inBounds(at.below(), origin)) {
+        if ((inWater || onLadder || aloft) && inBounds(at.below(), origin)) {
             BlockPos down = at.below();
             if (passable(level, down) && (inLava || !lava(level, down)) && cell(level, down)) {
                 out.add(new Move(down, 1.2));
