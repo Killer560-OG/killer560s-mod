@@ -1448,7 +1448,7 @@ public final class AutopilotPlanner {
             open &= !at.equals(board);   // a board step comes first: nothing after it is for this wait
             if (!at.equals(board)) {
                 List<Candidate> work = rooms.get(at);
-                work.sort(Comparator.comparingInt(c -> c.kind() == Kind.SECRET ? 1 : 0));
+                work.sort(Comparator.comparingInt(AutopilotPlanner::turn));
                 planned.addAll(work);
                 pick = pick == null && open ? work.get(0) : pick;
             }

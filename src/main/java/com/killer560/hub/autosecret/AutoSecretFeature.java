@@ -3845,6 +3845,10 @@ public final class AutoSecretFeature {
         boolean clearsFirst = AutoSecretConfig.getInstance().getMode() == AutoSecretConfig.Mode.CLEAR_THEN_SECRET;
         boolean plans = !strict && Autopilot.plansWaits();
         RoomStatus.Room planned = plans ? tttPlanned(layout, rooms, dist, ttt, left) : null;
+        if (planned != null && gapPrince != null) {
+            LOGGER.info("[AutoSecret] {} gap: {} tick(s) to {} - the Prince in {} meanwhile", puzzle, left, until, planned.name());
+            return planned;
+        }
         for (RoomStatus.Room r : rooms) {
             boolean clear = gapClear(layout, r);
             boolean trap = r.isType("TRAP");
@@ -3922,6 +3926,9 @@ public final class AutoSecretFeature {
         return best;
     }
 
+    /** The plan of {@link #tttPlanned} when what it goes for in its room is the Prince, else null. */
+    private static AutopilotPlanner.Choice gapPrince;
+
     /** The room Tic Tac Toe's reply wait goes to by the plan over everything left ({@link Autopilot#inWait}), or null to stay. */
     private static RoomStatus.Room tttPlanned(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                               int ttt, long left) {
@@ -3935,6 +3942,7 @@ public final class AutoSecretFeature {
         if (c != null) {
             LOGGER.info("[AutoSecret] Tic Tac Toe gap, the plan: {}", c.why());
         }
+        gapPrince = c != null && c.pick() != null && c.pick().kind() == AutopilotPlanner.Kind.PRINCE ? c : null;
         return c == null || c.pick() == null ? null : byKey(rooms, c.pick().room());
     }
 
@@ -4013,6 +4021,13 @@ public final class AutoSecretFeature {
     private static boolean tttVisit(DungeonLayout layout, RoomStatus.Room x, Map<Integer, Integer> dist) {
         if (x == null || !dist.containsKey(x.room())) {
             return false;
+        }
+        if (tttGapStage == 0 && gapPrince != null && gapPrince.pick().room().equals(Autopilot.keyOf(x))) {
+            tttGapStage = 2;
+            carryOut(layout, RoomStatus.rooms(), dist, layout.currentRoom(),
+                    Autopilot.beginInWait(layout, RoomStatus.rooms(), gapPrince, gapPuzzle + "'s wait"));
+            gapPrince = null;
+            return true;
         }
         if (tttGapStage == 0) {
             tttGapStage = x.isType("PUZZLE") ? 3 : 1;

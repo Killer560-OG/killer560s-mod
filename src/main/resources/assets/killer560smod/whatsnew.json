@@ -25,7 +25,8 @@
      "Slow connections: Ghost Mobs, Auto Debuff, Quick Drop, Auto Creeper Beams, the Aspect sceptre's bats and Auto Secret's chest, essence and item waits now wait as long as your connection needs; on a fast one nothing is slower",
      "Auto Routes: a secret bat that drops out of view for a moment is no longer read as dead, so the bat node attacks it",
      "README no longer lists the removed Reskin Real Bazaar and Reskin Real Auction House switches (they are part of Bazaar Browser and Auction House Browser)",
-     "Dungeon sim, Only My Class's Terminals: a teammate now Superbooms the section gates (Mage S1, Tank S2, Archer S3) unless that is your class; the S4 leap to Mage now faces into the core instead of at the gold door"
+     "Dungeon sim, Only My Class's Terminals: a teammate now Superbooms the section gates (Mage S1, Tank S2, Archer S3) unless that is your class; the S4 leap to Mage now faces into the core instead of at the gold door",
+     "Dungeons Autopilot: once the Prince has died during a Tic Tac Toe or Quiz wait, it goes back to the board on time instead of starting another room first"
     ]
    }
   ]

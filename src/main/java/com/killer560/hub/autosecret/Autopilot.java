@@ -440,6 +440,7 @@ final class Autopilot {
                                           RoomStatus.Room board, double[] waits, java.util.function.Predicate<RoomStatus.Room> can,
                                           java.util.function.Predicate<RoomStatus.Room> gap) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        AutoCrypt.look(layout, rooms, dist);   // he may have died in this very wait
         AutopilotScore.State s = state(layout, rooms);
         lastDist = dist;
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, false);
@@ -473,6 +474,12 @@ final class Autopilot {
         };
         AutopilotPlanner.Choice w = workPlan(layout, rooms, cands, s, !cfg.isSkipUnneededSecrets(), true, plan,
                 new Wait(at, waits, k -> open.containsKey(k) && gap.test(open.get(k))));
+        AutopilotPlanner.Candidate prince = !cfg.isAutoCrypt() ? null
+                : AutoCrypt.trip(layout, rooms, dist, cands, laterWork, skipPlan, clearsDone, tourTravel(), travelByKey);
+        if (prince != null) {
+            cands.add(prince);
+            w = played == null ? null : played(planned(cands), at);
+        }
         w = w == null ? plan.get() : w;
         laterWork = planned(laterWork);
         if (w != null) {
@@ -2974,7 +2981,7 @@ final class Autopilot {
                     skipTrap == null ? "" : ", " + skipTrap + " left undone",
                     skipLast == null ? "" : ", ending in " + skipLast, plan.why(), known, rooms.size(), Math.round(unseen));
         }
-        return played != null && wait != null ? played(planned(cands), wait) : orders.get(plan);
+        return played != null && wait != null ? played(planned(cands), wait.room()) : orders.get(plan);
     }
 
     /** A puzzle's board he waits at: its room, the seconds until each step left and the rooms the wait may go to. */
@@ -3072,14 +3079,18 @@ final class Autopilot {
         return give < AutopilotScore.CRYPT_CAP;
     }
 
-    /** {@link #played} as the plan of this decision; at a board ({@code wait}) without a pick when its next step comes first. */
-    private static AutopilotPlanner.Choice played(List<AutopilotPlanner.Candidate> cands, Wait wait) {
+    /**
+     * {@link #played} as the plan of this decision; at a {@code board} (null: none) without a pick when its step is the first of those
+     * that can be done: one with no candidate must never hide it behind itself.
+     */
+    private static AutopilotPlanner.Choice played(List<AutopilotPlanner.Candidate> cands, String board) {
         List<AutopilotPlanner.Candidate> tour = new ArrayList<>();
+        boolean stay = false;
         for (Playout.Step k : played) {
+            stay |= tour.isEmpty() && k.room().equals(board);
             java.util.stream.Stream.concat(cands.stream(), laterWork.stream()).filter(z -> z.kind() == k.kind() && z.room().equals(k.room())
                     && !tour.contains(z)).findFirst().ifPresent(tour::add);
         }
-        boolean stay = wait != null && played.get(0).room().equals(wait.room());
         return tour.isEmpty() && !stay ? null : new AutopilotPlanner.Choice(stay ? null : tour.get(0), "Solo: the run played on ends soonest",
                 cands, tour, played.stream().map(Playout.Step::room).toList(), 0);
     }
