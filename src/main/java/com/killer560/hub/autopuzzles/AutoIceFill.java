@@ -15,8 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Auto Ice Fill: with an AOTV/AOTE in hand and standing on a path point, once the last hop has landed and "Ice Fill
- * Delay" ticks passed, right-clicks aimed from that point at the next one. Only with the solver's Optimized Path off.
+ * Auto Ice Fill: with an AOTV/AOTE in hand and standing on a path point, right-clicks aimed from that point at the next
+ * one. Adaptive off, a hop goes every "Ice Fill Delay" client ticks, waiting for nothing ({@link #pace}); Adaptive on,
+ * each waits for the server to take the tile. Only with the solver's Optimized Path off.
  * Done when relative (15,71,26) becomes packed ice. With "Etherwarp Reposition" on and the player outside y 69.5..72.5
  * it warps onto the first unfilled ice tile.
  *
@@ -40,6 +41,13 @@ final class AutoIceFill {
     private static List<Vec3> path = List.of();
     private static int lastIndex = -1;
     private static int ticks = 0;
+    // Adaptive off only: lastIndex is where the newest hop goes, landedIndex the newest point he was seen to land on.
+    private static int landedIndex = -1;
+    /** Ticks since his position last changed while hops are out. */
+    private static int quiet = 0;
+    private static Vec3 seenPos = Vec3.ZERO;
+    /** His landings stopped following the path: nothing is sent until he is still, then it goes on from where he stands. */
+    private static boolean stray = false;
     private static boolean done = false;
     private static boolean wasInRoom = false;
 
@@ -80,6 +88,8 @@ final class AutoIceFill {
     private static long hopLag = 0L;
     /** A hop with no landing in this long (plus any server stall since) was dropped: it goes again. */
     private static final int LANDING_RESEND_TICKS = 20;
+    /** Still this long (plus any server stall) after straying: every hop that was out has landed. */
+    private static final int STRAY_STILL_TICKS = 10;
     /** An etherwarp lands him 0.05 over the block and gravity sets him down a tick later: both count as on the point. */
     private static final double HOVER = 0.06;
     /** The eye heights Hypixel's etherwarp was seen casting from (1.27 modern sneak, 1.54 1.8 sneak, 1.62 standing). */
@@ -181,6 +191,7 @@ final class AutoIceFill {
             lastIndex = -1;
             lastStood = -1;
             ticks = 0;
+            stray = false;
             lastNote = "";
             note("path", "path built: {} solver point(s) -> {} hop point(s), {} to {}; {} section(s), starts at {}",
                     raw.size(), path.size(), path.get(0), path.get(path.size() - 1), sectionTiles.size(),
@@ -191,7 +202,13 @@ final class AutoIceFill {
             note("noroom", "waiting: the live map has no clay corner/rotation for this room yet");
             return;
         }
-        if (client.level.getBlockState(PuzzleCoords.real(15, 71, 26, cr)).is(Blocks.PACKED_ICE)) {
+        boolean paced = !cfg.isIceFillAdaptive();
+        if (paced) {
+            follow(client.player);
+        }
+        // Paced, the finish waits for the landing: a hop still out has not put him on the tile.
+        if (client.level.getBlockState(PuzzleCoords.real(15, 71, 26, cr)).is(Blocks.PACKED_ICE)
+                && !(paced && landedIndex < lastIndex)) {
             note("done", "done: the finish tile {} is packed ice - {} hop(s) sent, {} tick(s) since the first hop,"
                     + " {} break recovery(ies)", PuzzleCoords.real(15, 71, 26, cr), hopsSent, sinceFirstHop(), recoveries);
             done = true;
@@ -259,13 +276,11 @@ final class AutoIceFill {
             note("aotv", "waiting: no Aspect of the Void/End in the main hand");
             return;
         }
-        int index = -1;
-        for (int i = 0; i < path.size(); i++) {
-            if (onPoint(player, path.get(i))) {
-                index = i;
-                break;
-            }
+        if (paced) {
+            pace(client, player, cfg);
+            return;
         }
+        int index = pointAt(player);
         if (index == -1 || index >= path.size() - 1) {
             if (index == -1) {
                 // The case that reads as "it froze": the last hop did not land on the next path point. Say where
@@ -336,16 +351,7 @@ final class AutoIceFill {
         // Each section's first tile is waited for, adaptive or not: it turns packed ice when the server has him on it, and the
         // hop goes that tick; Hypixel never turns the first tile of the upper sheets, so a few ticks after landing it goes anyway.
         // Asked to stop between sections, it stops only on a finished section's last registered tile.
-        if (holdAfterSection && endsSection(lastIndex)) {
-            int done = sectionOf[lastIndex];
-            if (freshTiles(client, done) == 0 && heldAfter == 0) {
-                heldAfter = done + 1;
-                note("held" + lastIndex, "section {} of {} done - holding here, asked to stop between sections", done + 1,
-                        sectionStart.length);
-                // Let go as the finish tile does, so the camera's lease no longer holds Auto Secret for the Quiz trip.
-                CAMERA.release(client.player);
-                AutoPuzzleActivity.paused("stopped after section " + (done + 1) + " as asked, the rest comes later");
-            }
+        if (holdsAtSectionEnd(client, true)) {
             return;
         }
         int section = sectionStartOf(lastIndex);
@@ -360,55 +366,166 @@ final class AutoIceFill {
         }
         // ticks is only advanced on a tick we did NOT warp on: >= (not ==) so that a tick the gate holds back simply
         // leaves the warp due, and the very next allowed tick takes it. The unblocked cadence is unchanged.
-        if (cfg.isIceFillAdaptive()) {
-            // Adaptive: no fixed delay, the next hop goes once the server has taken the tile he stands on (plain ice turns packed),
-            // so lag cannot make it fail. Start and stair points are not ice and go at once. Hopping ahead of a landing
-            // (chainsHops), the tile he stands on is the one the server must have taken.
-            int judged = index < lastIndex ? index : lastIndex;
-            Vec3 here = path.get(judged);
-            if (!settled && client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
-                note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", judged);
-                return;
-            }
-            if (index == lastIndex) {
-                ticks = Integer.MAX_VALUE - 1;
-            }
+        // Adaptive: no fixed delay, the next hop goes once the server has taken the tile he stands on (plain ice turns packed),
+        // so lag cannot make it fail. Start and stair points are not ice and go at once. Hopping ahead of a landing
+        // (chainsHops), the tile he stands on is the one the server must have taken.
+        int judged = index < lastIndex ? index : lastIndex;
+        Vec3 here = path.get(judged);
+        if (!settled && client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
+            note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", judged);
+            return;
+        }
+        if (index == lastIndex) {
+            ticks = Integer.MAX_VALUE - 1;
         }
         if (ticks + 1 >= cfg.getIceFillDelayTicks()) {
-            Vec3 current = path.get(lastIndex);
-            Vec3 next = path.get(lastIndex + 1);
-            // The first hop follows the trip that brought him here, and is aimed this tick from the point he stands on:
-            // the gate's 6-tick teleport settle after that landing held hop 0 from tick 6429 to 6435 of his 11-27 run
-            // (reledger-1127pm). Later hops keep the settle after any teleport that is not their own landing.
-            if (lastIndex == 0) {
-                com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 1);
-            }
-            float[] dir = sendHop(client, player, current, next);
-            if (dir == null) {
-                note("gate" + lastIndex, "hop {} held back by the action gate this tick", lastIndex);
-                return; // gate held this tick back - nothing warped, so lastIndex / ticks must not move
-            }
-            // "standing on" is the path point he is really on this tick. It differs from the hop's own start
-            // only when the last hop has not landed yet, and then this hop is aimed from a point he is not at.
-            if (firstHopTick < 0) {
-                firstHopTick = com.killer560.hub.util.SessionRecorderSink.tick();
-            }
-            hopsSent++;
-            aheadMax = Math.max(aheadMax, lastIndex - index);
-            note("hop" + lastIndex, "hop {} -> {}: from {} to {} (yaw {}, pitch {}), standing on point {}, item {},"
-                            + " section {}, delay {} tick(s){}, hop #{} at {} tick(s) since the first",
-                    lastIndex, lastIndex + 1, current, next, String.format(java.util.Locale.ROOT, "%.1f", dir[0]),
-                    String.format(java.util.Locale.ROOT, "%.1f", dir[1]), index,
-                    player.getMainHandItem().getHoverName().getString(),
-                    lastIndex < sectionOf.length ? sectionOf[lastIndex] + 1 : -1, cfg.getIceFillDelayTicks(),
-                    cfg.isIceFillAdaptive() ? " (adaptive)" : "", hopsSent, sinceFirstHop());
-            lastIndex++;
-            ticks = 0;
-            landWait = 0;
-            hopLag = com.killer560.hub.util.ServerLag.mark();
+            hop(client, player, cfg, index);
         } else {
             LOGGER.debug("[AutoIceFill] point {}: delay tick {} of {}", lastIndex, ticks + 1, cfg.getIceFillDelayTicks());
             ticks++;
+        }
+    }
+
+    /** The hop from path point {@link #lastIndex} to the next one; {@code standing} is the point he is on. */
+    private static void hop(Minecraft client, LocalPlayer player, AutoPuzzlesConfig cfg, int standing) {
+        Vec3 current = path.get(lastIndex);
+        Vec3 next = path.get(lastIndex + 1);
+        // The first hop follows the trip that brought him here, and is aimed this tick from the point he stands on:
+        // the gate's 6-tick teleport settle after that landing held hop 0 from tick 6429 to 6435 of his 11-27 run
+        // (reledger-1127pm). Later hops keep the settle after any teleport that is not their own landing.
+        if (lastIndex == 0) {
+            com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 1);
+        }
+        float[] dir = sendHop(client, player, current, next);
+        if (dir == null) {
+            note("gate" + lastIndex, "hop {} held back by the action gate this tick", lastIndex);
+            return; // gate held this tick back - nothing warped, so lastIndex / ticks must not move
+        }
+        // "standing on" is the path point he is really on this tick. It differs from the hop's own start
+        // only when the last hop has not landed yet, and then this hop is aimed from a point he is not at.
+        if (firstHopTick < 0) {
+            firstHopTick = com.killer560.hub.util.SessionRecorderSink.tick();
+        }
+        hopsSent++;
+        aheadMax = Math.max(aheadMax, lastIndex - standing);
+        note("hop" + lastIndex, "hop {} -> {}: from {} to {} (yaw {}, pitch {}), standing on point {}, item {},"
+                        + " section {}, delay {} tick(s){}, hop #{} at {} tick(s) since the first",
+                lastIndex, lastIndex + 1, current, next, String.format(java.util.Locale.ROOT, "%.1f", dir[0]),
+                String.format(java.util.Locale.ROOT, "%.1f", dir[1]), standing,
+                player.getMainHandItem().getHoverName().getString(),
+                lastIndex < sectionOf.length ? sectionOf[lastIndex] + 1 : -1, cfg.getIceFillDelayTicks(),
+                cfg.isIceFillAdaptive() ? " (adaptive)" : "", hopsSent, sinceFirstHop());
+        lastIndex++;
+        ticks = 0;
+        landWait = 0;
+        hopLag = com.killer560.hub.util.ServerLag.mark();
+    }
+
+    /** Stopping between sections was asked and the newest hop goes to a finished section's last tile. */
+    private static boolean holdsAtSectionEnd(Minecraft client, boolean landed) {
+        if (!holdAfterSection || !endsSection(lastIndex)) {
+            return false;
+        }
+        int section = sectionOf[lastIndex];
+        if (landed && heldAfter == 0 && freshTiles(client, section) == 0) {
+            heldAfter = section + 1;
+            note("held" + lastIndex, "section {} of {} done - holding here, asked to stop between sections", section + 1,
+                    sectionStart.length);
+            // Let go as the finish tile does, so the camera's lease no longer holds Auto Secret for the Quiz trip.
+            CAMERA.release(client.player);
+            AutoPuzzleActivity.paused("stopped after section " + (section + 1) + " as asked, the rest comes later");
+        }
+        return true;
+    }
+
+    /** The path point he is standing on, or -1. */
+    private static int pointAt(LocalPlayer player) {
+        for (int i = 0; i < path.size(); i++) {
+            if (onPoint(player, path.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Adaptive off: follows the landings of the hops that are out. A landing on no later point up to {@link #lastIndex}, or
+     * none at all for too long, means a use was dropped or he was moved: once he is still, lastIndex goes back to him.
+     */
+    private static void follow(LocalPlayer player) {
+        if (lastIndex < 0 || landedIndex >= lastIndex && !stray) {
+            return;
+        }
+        quiet = player.position().equals(seenPos) ? quiet + 1 : 0;
+        seenPos = player.position();
+        int at = pointAt(player);
+        if (!stray) {
+            if (at > landedIndex && at <= lastIndex) {
+                landedIndex = at;
+                quiet = 0;
+                return;
+            }
+            if (at == landedIndex && quiet < LANDING_RESEND_TICKS + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
+                return;
+            }
+            stray = true;
+            note("stray" + lastIndex, "the landings left the path (point {} landed, {} sent, now on point {}, {} still"
+                    + " tick(s)) - holding until he is still", landedIndex, lastIndex, at, quiet);
+        }
+        if (quiet >= STRAY_STILL_TICKS + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
+            note("resync" + at, "going on from point {}, where he stands", at);
+            stray = false;
+            lastIndex = landedIndex = at;
+            ticks = 0;
+        }
+    }
+
+    /**
+     * Adaptive off: a hop every "Ice Fill Delay" client ticks, each aimed from its own path point, waiting for no landing,
+     * tile or section start. A tick the gate holds leaves the hop due.
+     */
+    private static void pace(Minecraft client, LocalPlayer player, AutoPuzzlesConfig cfg) {
+        ticks++;
+        if (stray) {
+            return;
+        }
+        // Nothing out and he has left the point the next hop is aimed from: start again from where he stands.
+        if (lastIndex >= 0 && landedIndex == lastIndex && !onPoint(player, path.get(lastIndex))) {
+            lastIndex = -1;
+        }
+        if (lastIndex < 0) {
+            int at = pointAt(player);
+            if (at < 0 || at >= path.size() - 1) {
+                note("paceoff" + at, "waiting: standing on {} ({})", at < 0 ? "no path point" : "the last path point",
+                        player.position());
+                if (at < 0) {
+                    AutoPuzzleActivity.waitsForHim(CAMERA);
+                }
+                return;
+            }
+            lastIndex = landedIndex = at;
+        }
+        lastStood = landedIndex;
+        if (landedIndex < lastIndex) {
+            // Our own landings: neither the teleport settle nor the position packet's quiet tick may eat a tick of the pace.
+            com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 2);
+        }
+        if (lastIndex >= path.size() - 1) {
+            CHEST.aimAhead(player, CAMERA, path.get(path.size() - 1));
+            return;
+        }
+        if (player.isShiftKeyDown() || client.options.keyShift.isDown()) {
+            note("sneak" + lastIndex, "waiting: sneak is held - a hop now would be an etherwarp");
+            return;
+        }
+        if (!holdsAtSectionEnd(client, landedIndex == lastIndex) && ticks >= cfg.getIceFillDelayTicks()) {
+            boolean noneOut = landedIndex == lastIndex;
+            int before = lastIndex;
+            hop(client, player, cfg, landedIndex);
+            if (noneOut && lastIndex > before) {
+                quiet = 0;
+                seenPos = player.position();
+            }
         }
     }
 
@@ -628,6 +745,7 @@ final class AutoIceFill {
         lastIndex = -1;
         lastStood = -1;
         ticks = 0;
+        stray = false;
         recoveries++;
         if (recoveries > MAX_RECOVERIES) {
             giveUp(client, "section " + (s + 1) + " broke " + recoveries + " times in this room");
@@ -815,6 +933,25 @@ final class AutoIceFill {
         return CHEST.clicks();
     }
 
+    /**
+     * For the testkit's GrimAC case: one client tick of the paced hops along {@code lane} (a new list starts over). The hops
+     * sent since the lane started.
+     */
+    static int paceForTest(Minecraft client, List<Vec3> lane) {
+        if (path != lane) {
+            path = lane;
+            sectionOf = new int[lane.size()];
+            sectionStart = new int[]{0};
+            lastIndex = -1;
+            ticks = 0;
+            stray = false;
+            hopsSent = 0;
+        }
+        follow(client.player);
+        pace(client, client.player, AutoPuzzlesConfig.getInstance());
+        return hopsSent;
+    }
+
     static int aheadForTest() {
         return aheadMax;
     }
@@ -822,6 +959,9 @@ final class AutoIceFill {
     /** Testkit 1118-grim-icefill: the run is over, the camera goes back. */
     static void endHopsForTest(Minecraft client) {
         CAMERA.release(client.player);
+        path = List.of();
+        sourcePath = List.of();
+        hopsSent = 0;
     }
 
     private static void giveUp(Minecraft client, String why) {
@@ -920,6 +1060,8 @@ final class AutoIceFill {
         hopLag = 0L;
         aheadMax = 0;
         warpTarget = null;
+        landedIndex = -1;
+        stray = false;
         sectionOf = new int[0];
         sectionTiles = List.of();
         sectionStart = new int[0];

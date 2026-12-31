@@ -1393,6 +1393,8 @@ final class SettingTooltipsData {
         d.put("ability cooldowns/display", "How the cooldown list is drawn and how many lines it may use.");
         d.put("ability cooldowns/detection", "How the mod notices you used an ability: its sound, the action bar message, or both.");
         d.put("ability cooldowns/abilities", "Tick the abilities you want timed; the number is each one's cooldown in seconds.");
+        d.put("adaptive ice fill", "Cheat build: each hop waits for the server to take the tile you are on, so lag cannot break a section. Off: hops go at the pace of Ice Fill Delay.");
+        d.put("ice fill delay", "Cheat build: one hop every this many ticks, 1 = every tick. Waits for no landing or tile, so lag can break a section; it then starts that section again.");
         d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you, with each puzzle's solver on or off.");
         d.put("puzzle times", "Adds the time each puzzle took (or has taken so far) to its row.");
         d.put("solver names", "Adds the name of the player who solved or failed each puzzle to its row.");

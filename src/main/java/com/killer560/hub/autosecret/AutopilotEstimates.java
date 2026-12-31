@@ -106,10 +106,16 @@ final class AutopilotEstimates {
         return "New Trap".equals(room) && !RouteTimes.timed(route) ? Math.max(NEW_TRAP_SECONDS, work) : work;
     }
 
+    /** Adaptive off, the fill is its pace: about 55 hops of "Ice Fill Delay" ticks, plus the start and the chests. */
+    private static double iceFillSeconds() {
+        var cfg = com.killer560.hub.autopuzzles.AutoPuzzlesConfig.getInstance();
+        return cfg.isIceFillAdaptive() ? 12 : 2 + cfg.getIceFillDelayTicks() * 55 / 20.0;
+    }
+
     /** Seconds each Auto Puzzles auto takes standing in the room: his measured times (11-29), Ice Fill and Quiz unmeasured. */
     static double puzzleSeconds(String name) {
         return switch (name.toLowerCase(Locale.ROOT)) {
-            case "ice fill" -> 12;
+            case "ice fill" -> iceFillSeconds();
             case "ice path" -> 14;
             case "higher blaze", "lower blaze" -> 6.5;
             case "creeper beams" -> 4;
