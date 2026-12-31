@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Pure typo logic for typed command names and the one argument with a fixed value list (/warp destinations);
@@ -15,7 +17,7 @@ import java.util.TreeSet;
  * ("zb" -> "bz"), a doubled letter ("bzz" -> "bz") or a dropped first letter ("ax" -> "sax"), because one general edit of a 2-3 letter word is too close to too
  * many real commands; length 4-7 fixes one edit (swap, extra, missing or wrong letter, doubled letter); length 8 or more
  * fixes up to two. The closest valid name must be unique. Also fixed: all-caps, leading slashes ("//bz"), and a missing
- * space after "warp" ("warpbase").
+ * space after "warp" ("warpbase"), and a floor shortcut no floor has ("f9" -> "f7", "m77" -> "m7").
  */
 public final class CommandFixer {
 
@@ -43,6 +45,8 @@ public final class CommandFixer {
             "bayou", "backwater", "moonglade", "galatea", "marsh", "murkwater", "murk", "murkwater_loch", "loch",
             "torrhus", "canyon", "torrhus_canyon", "springs", "torrhus_springs", "safari", "safari_zone", "lotus",
             "atoll");
+
+    private static final Pattern FLOOR = Pattern.compile("([fm])([0-9]+)");
 
     private CommandFixer() {
     }
@@ -150,6 +154,22 @@ public final class CommandFixer {
         return d[a.length()][b.length()];
     }
 
+    /** The floor shortcut in {@code known} that a number no floor has stands for: past the last floor, a digit written
+     *  twice, or a slipped digit beside exactly one floor. Null when there is none ("f67", "m0"). */
+    private static String floor(Matcher m, Set<String> known) {
+        String digits = m.group(2);
+        int n = -1;
+        if (digits.chars().distinct().count() == 1) {
+            n = Math.min(digits.charAt(0) - '0', 7);
+        } else if (digits.length() == 2 && digits.indexOf('0') < 0) {
+            int a = digits.charAt(0) - '0';
+            int b = digits.charAt(1) - '0';
+            n = a <= 7 == b <= 7 ? -1 : Math.min(a, b);
+        }
+        String target = m.group(1) + n;
+        return n >= 0 && known.contains(target) ? target : null;
+    }
+
     /** The value {@code arg} stands for among {@code values}: itself when valid, the unique fix, or null. */
     private static String resolve(String arg, Set<String> values) {
         String lower = arg.toLowerCase(Locale.US);
@@ -236,11 +256,14 @@ public final class CommandFixer {
         }
         String lower = name.toLowerCase(Locale.US);
         String target = null;
+        Matcher floor = FLOOR.matcher(lower);
         if (known.contains(lower)) {
             target = name.equals(name.toUpperCase(Locale.US)) || known.contains(name) ? lower : name;
         } else if (rest.isEmpty() && lower.startsWith("warp") && lower.length() > 5
                 && resolve(lower.substring(4), WARP_DESTINATIONS) != null) {
             return "warp " + resolve(lower.substring(4), WARP_DESTINATIONS);
+        } else if (floor.matches()) {
+            target = floor(floor, known);
         } else {
             String r = classify(lower, known);
             target = r.startsWith("FIXED:") ? r.substring(6) : null;
