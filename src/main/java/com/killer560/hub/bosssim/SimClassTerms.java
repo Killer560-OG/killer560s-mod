@@ -20,12 +20,19 @@ import static com.killer560.hub.dungeonclass.DungeonClass.TANK;
 
 /**
  * Sim Settings "Only My Class's Terminals": every P3 entry no real player's class does was done by a teammate before P3
- * began, so each section waits only for the players' own and nothing turns done in front of them.
+ * began, so each section waits only for the players' own and nothing turns done in front of them. A teammate also
+ * Superbooms gates 1-3, each by the class that does it in a real run, unless a player has that class.
  */
 final class SimClassTerms {
 
     /** The entries teammates had done when this P3 began. */
     private static final Set<BossStations.Station> mates = new HashSet<>();
+
+    /** Who booms gates 1-3, and how long into the section: the median of the owner's real runs (3, 6 and 8 s). */
+    private static final DungeonClass[] BOOMER = {MAGE, TANK, ARCHER};
+    private static final int[] BOOM_AT = {60, 120, 160};
+    /** The players' classes as this P3 began; null with the setting off. */
+    private static Set<DungeonClass> players;
 
     private SimClassTerms() {
     }
@@ -48,11 +55,12 @@ final class SimClassTerms {
     /** Server thread, as P3 begins: the entries already done, for the players' classes now (none with the setting off). */
     static Set<BossStations.Station> pick(ServerLevel level) {
         mates.clear();
+        players = null;
         SimMenuPrefs prefs = SimMenuPrefs.cached();
         if (!prefs.myClassTerms) {
             return mates;
         }
-        Set<DungeonClass> players = level.getServer().getPlayerList().getPlayers().stream().map(SimClasses::classOf)
+        players = level.getServer().getPlayerList().getPlayers().stream().map(SimClasses::classOf)
                 .collect(Collectors.toSet());
         for (BossStations.Station s : BossStations.all()) {
             boolean early = s.kind() == BossStations.Kind.DEVICE
@@ -64,8 +72,14 @@ final class SimClassTerms {
         return mates;
     }
 
-    /** A section with nothing left as it opens gets one line: the mod's section trackers go by the counts in chat. */
+    /**
+     * As a section opens: the teammate's Superboom of its gate is timed, and a section with nothing left gets one line (the
+     * mod's section trackers go by the counts in chat).
+     */
     static void sectionOpened(ServerLevel level, int sec) {
+        if (players != null && sec <= BOOMER.length && !players.contains(BOOMER[sec - 1])) {
+            BossFight.later(BOOM_AT[sec - 1], "teammate boom " + sec, () -> BossFight.teammateBoom(sec));
+        }
         List<BossStations.Station> in = BossStations.all().stream().filter(s -> s.section() == sec).toList();
         if (mates.containsAll(in)) {
             BossStations.Station first = in.get(0);

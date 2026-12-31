@@ -136,7 +136,9 @@ is kept. **Estimated:** the lore line, and the wrong-leap line (the sim's own, H
 T2 and Berserk T3). Under it, **EE3: Heal** swaps the owners of S2's high lever and terminal 1, and **i3 / i4 Already
 Done** take the S3 / S4 device from everyone. Every entry no real player's class owns is done as P3 begins, in all four
 sections, with no chat line; a section with nothing left when it opens gets one "(7/7)" teammate line, which the mod's
-section trackers need, and its gate opens. Devices go through `BossDevices.teammateDone`. A stand is named before it is
+section trackers need, and its gate opens. While no player has its class, gates 1-3 are blown by a teammate (Mage, Tank,
+Archer) 60, 120 and 160 ticks into the section, the medians of 1300+ real sections in the owner's logs; the usual 5 s
+after a finished section stays. Devices go through `BossDevices.teammateDone`. A stand is named before it is
 spawned: the server sends a stand's later changes only inside simulation distance, so one renamed afterwards reads its old
 text from afar.
 

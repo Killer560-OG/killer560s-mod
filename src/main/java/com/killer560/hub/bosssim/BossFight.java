@@ -1781,6 +1781,13 @@ public final class BossFight {
         return true;
     }
 
+    /** A teammate's Superboom on gate {@code sec} ({@link SimClassTerms}); nothing if it is already gone. */
+    static void teammateBoom(int sec) {
+        if (phase == Phase.P3 && !gateDown[sec]) {
+            blowGate(sec);
+        }
+    }
+
     /** "The gate has been destroyed!": the arch goes a tick later, and the door too once its section is done. */
     private static void blowGate(int sec) {
         gateDown[sec] = true;

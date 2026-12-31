@@ -53,7 +53,7 @@ final class SettingTooltipsData {
         d.put("chat when over", "Says in chat when the dungeon creation cooldown is over.");
         d.put("block instance creation", "Holds back /joininstance (and the /f7-style shortcuts) while the creation cooldown runs.");
         d.put("hud popup", "Shows a movable warning on screen for 6 seconds. Move it in the HUD editor.");
-        d.put("only my class's terminals", "Dungeon Sim F7 phase 3: everything your Sim Class does not do is already done by teammates when the phase starts, so you only have your own terminals, levers and device. Read as phase 3 starts.");
+        d.put("only my class's terminals", "Dungeon Sim F7 phase 3: everything your Sim Class does not do is already done by teammates when the phase starts, so you only have your own terminals, levers and device. A teammate also Superbooms the gates (Mage section 1, Tank 2, Archer 3); if that is your class, you boom it. Read as phase 3 starts.");
         d.put("sim settings/ee3", "Which class does EE3 in section 2. Tank: the Tank does the top lever and the Healer does terminal 1. Heal: the other way round. Read as phase 3 starts.");
         d.put("i3 already done", "The section 3 arrow device was already done by a teammate, so neither Healer nor Berserk has to do it. Read as phase 3 starts.");
         d.put("i4 already done", "The section 4 target device was already done by a teammate, so Berserk does not have to do it. Read as phase 3 starts.");
