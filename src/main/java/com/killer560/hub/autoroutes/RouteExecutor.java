@@ -4196,6 +4196,10 @@ public final class RouteExecutor {
     private static boolean awaitItemFull;
     /** The room's item secrets near this await's stand not taken this run, read once per await (null: not read yet). */
     private static List<BlockPos> awaitItemSpots;
+    /** Those of {@link #awaitItemSpots} an item has lain at during this await: gone from there, it is not coming back. */
+    private static final java.util.Set<BlockPos> awaitItemSeen = new java.util.HashSet<>();
+    /** Items (entity ids) an await outwaited in the Magnetic Talisman's box: a go-back does not wait for them again. */
+    private static final it.unimi.dsi.fastutil.ints.IntOpenHashSet itemsLeft = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
     public static void autoSecretDrivesForTest(boolean on) { autoSecretDrivesForTest = on; }
     public static void itemSecretsForTest(List<BlockPos> spots) { itemSecretsForTest = spots; }
 
@@ -4279,6 +4283,7 @@ public final class RouteExecutor {
     private static String itemLetGo(Minecraft client, LocalPlayer player, long ticks) {
         if (awaitItemSpots == null) {
             awaitItemSpots = new ArrayList<>();
+            awaitItemSeen.clear();
             for (BlockPos at : itemSecretsForTest != null ? itemSecretsForTest
                     : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets()) {
                 if (com.killer560.hub.autosecret.SecretSpots.bodyDistanceSq(player.getBoundingBox(), at)
@@ -4302,6 +4307,10 @@ public final class RouteExecutor {
             List<net.minecraft.world.entity.item.ItemEntity> lying = client.level.getEntitiesOfClass(
                     net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(2.0));
             if (lying.isEmpty()) {
+                if (awaitItemSeen.contains(at)) {
+                    why = "the item at " + at.toShortString() + " is gone";
+                    continue;
+                }
                 if (com.killer560.hub.autosecret.SecretSpots.bodyDistanceSq(player.getBoundingBox(), at)
                         > com.killer560.hub.autosecret.SecretSpots.ITEM_DUE_RANGE
                         * com.killer560.hub.autosecret.SecretSpots.ITEM_DUE_RANGE) {
@@ -4314,15 +4323,25 @@ public final class RouteExecutor {
                 why = "the item secret at " + at.toShortString() + " never appeared in " + ticks + " tick(s) by it";
                 continue;
             }
+            awaitItemSeen.add(at);
             for (net.minecraft.world.entity.item.ItemEntity e : lying) {
                 if (com.killer560.hub.util.PickupRoom.cannotTake(player, e, ticks)) {
                     awaitItemFull = true;
                     why = "the item at " + at.toShortString() + " cannot be picked up: the inventory is full";
                     continue;
                 }
-                if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
+                boolean magnet = !itemsLeft.contains(e.getId())
+                        && com.killer560.hub.util.PickupRoom.inMagnet(player.getBoundingBox(), e.getBoundingBox());
+                if (e.getBoundingBox().intersects(reach) || itemMoving(e)
+                        || magnet && com.killer560.hub.util.PickupRoom.magnetMayTake(ticks)) {
                     awaitItemPending = true; // being taken, or still on its way
                     return null;
+                }
+                if (magnet) {
+                    if (itemsLeft.size() >= 64) {
+                        itemsLeft.clear();
+                    }
+                    itemsLeft.add(e.getId());
                 }
                 why = String.format(Locale.US, "the item at %.1f, %.1f, %.1f lies out of your pickup reach from this stand "
                         + "(%.1f below your feet, %.1f across)", e.getX(), e.getY(), e.getZ(), player.getY() - e.getY(),

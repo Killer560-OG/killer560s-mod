@@ -10,7 +10,7 @@ public final class PickupRoom {
 
     /** The SkyBlock Menu's slot (the map's in a run): nothing picked up goes there. */
     private static final int MENU_SLOT = 8;
-    /** Ticks an item lies in pickup reach before a full inventory is taken as the reason: a sack item goes in at once. */
+    /** Ticks a wait gives an item that lies where he takes it: nearly all his on Hypixel came within 8. */
     private static final int TAKE_TICKS = 10;
 
     private PickupRoom() {
@@ -30,6 +30,17 @@ public final class PickupRoom {
     /** Vanilla's pickup box round his body (the server takes an item it touches), a quarter block wider to be safe. */
     public static AABB reach(Player player) {
         return player.getBoundingBox().inflate(1.25, 0.75, 1.25);
+    }
+
+    /** Whether {@code item} lies where the Magnetic Talisman takes items from: 3 times vanilla's box round his {@code body}. */
+    public static boolean inMagnet(AABB body, AABB item) {
+        return item.intersects(body.inflate(3.0, 1.5, 3.0));
+    }
+
+    /** Whether the Magnetic Talisman may still take an item in its box {@code waited} ticks into a wait. Without the
+     *  talisman, or with no room left, an item past {@link #reach} lies there for good. */
+    public static boolean magnetMayTake(long waited) {
+        return waited < TAKE_TICKS;
     }
 
     /** {@code e} has lain in his reach for {@code waited} ticks and has nowhere to go on him: it will not be picked up. */

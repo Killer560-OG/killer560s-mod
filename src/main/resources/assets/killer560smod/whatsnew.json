@@ -20,7 +20,8 @@
      "While something is running for you, your best mana sword is now held for mana through pauses with a full bar too, so casts right after a pause cost less of your bar.",
      "Auto Teleport Maze no longer gives up on a slow connection while it stands on a pad, Auto Clear no longer stops because of the key the maze holds, and when the server puts you back inside a finished maze it walks out again instead of trying warps that room refuses. Your own clicks no longer push you the wrong way while an auto puzzle is walking you.",
      "Auto Clear checks the way out of its next stand while the Wither Impact is still in flight, so it no longer now and then waits for the landing before going on",
-     "Dungeon Autopilot no longer stops a run over a key the warps end just short of: it walks the last blocks, and keeps trying other spots before giving a key up"
+     "Dungeon Autopilot no longer stops a run over a key the warps end just short of: it walks the last blocks, and keeps trying other spots before giving a key up",
+     "Auto Routes: with Auto Secret running a route, a wait no longer gives up on a secret item 2 or 3 blocks away that the Magnetic Talisman is about to pick up; an item that a teammate took, or that cannot be picked up, is still left quickly"
     ]
    }
   ]
