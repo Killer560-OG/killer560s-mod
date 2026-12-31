@@ -2,6 +2,7 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.dungeon.PuzzleDone;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -13,6 +14,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
@@ -136,34 +138,11 @@ public final class TicTacToeSolverFeature {
         }
         boardCr = cr;
         ClientLevel level = client.level;
-        AABB searchBox = AABB.ofSize(Vec3.atCenterOf(PuzzleCoords.real(8, 71, 16, cr)), 12.0, 12.0, 12.0);
-        List<ItemFrame> frames = level.getEntitiesOfClass(ItemFrame.class, searchBox,
-                f -> f.getItem().getItem() instanceof MapItem && f.getItem().has(DataComponents.MAP_ID));
-
         char[] board = new char[9];
-        int validFrames = 0;
-        for (ItemFrame frame : frames) {
-            BlockPos rel = PuzzleCoords.relative(frame.blockPosition(), cr);
-            int row = 72 - rel.getY();
-            int col = 17 - rel.getZ();
-            if (row < 0 || row > 2 || col < 0 || col > 2) continue;
-            ItemStack stack = frame.getItem();
-            MapId mapId = stack.get(DataComponents.MAP_ID);
-            if (mapId == null) continue;
-            MapItemSavedData data = level.getMapData(mapId);
-            if (data == null || data.colors == null || data.colors.length <= 8256) continue;
-            int colour = data.colors[8256] & 0xFF;
-            if (colour == 114 || colour == 33) {
-                board[row * 3 + col] = colour == 114 ? 'X' : 'O';
-                validFrames++;
-            }
-        }
-
-        boolean fromFrames = validFrames > 0; // logging only: which medium the board was read from
-        if (validFrames == 0) {
-            // The sim has no item-frame maps: its board writes the marks as concrete on the same nine cells (SimTicTacToePuzzle).
-            validFrames = readSimBoard(level, cr, board);
-        }
+        int[] read = readBoard(level, cr, board);
+        int validFrames = read[0];
+        int framesNear = read[1];
+        boolean fromFrames = read[2] == 1; // logging only: which medium the board was read from
         // With one square left the game is decided, so Auto Tic Tac Toe can leave the room without waiting for the last press.
         if (getScore(board) != 0 || validFrames >= 8) {
             if (!gameOver) {
@@ -207,7 +186,7 @@ public final class TicTacToeSolverFeature {
                 board[best] = EMPTY;
             }
             LOGGER.info("[TicTacToeSolver] board changed: {} ({} marks, {} item frame(s) near, read from {}) - player's turn,"
-                            + " best move {}", boardString(board), validFrames, frames.size(),
+                            + " best move {}", boardString(board), validFrames, framesNear,
                     fromFrames ? "map frames" : "sim concrete",
                     best == null ? "none (no empty square)" : "square " + best + " at " + bestMove.toShortString());
         } else if (TicTacToeSolverConfig.getInstance().isShowPrediction()) {
@@ -215,7 +194,7 @@ public final class TicTacToeSolverFeature {
             Integer safe = safePrediction(board);
             predictedMove = safe == null ? null : indexToPos(safe, cr);
             LOGGER.info("[TicTacToeSolver] board changed: {} ({} marks, {} item frame(s) near, read from {}) - computer's"
-                            + " turn, prediction {}", boardString(board), validFrames, frames.size(),
+                            + " turn, prediction {}", boardString(board), validFrames, framesNear,
                     fromFrames ? "map frames" : "sim concrete",
                     safe == null ? "none (no square is safe after every best reply)"
                             : "square " + safe + " at " + predictedMove.toShortString());
@@ -223,9 +202,72 @@ public final class TicTacToeSolverFeature {
             bestMove = null;
             predictedMove = null;
             LOGGER.info("[TicTacToeSolver] board changed: {} ({} marks, {} item frame(s) near, read from {}) - computer's"
-                            + " turn, nothing shown (prediction off)", boardString(board), validFrames, frames.size(),
+                            + " turn, nothing shown (prediction off)", boardString(board), validFrames, framesNear,
                     fromFrames ? "map frames" : "sim concrete");
         }
+    }
+
+    /** Reads the board's marks into {@code board}; returns {marks, item frames near, 1 if read from their maps}. */
+    private static int[] readBoard(ClientLevel level, int[] cr, char[] board) {
+        AABB searchBox = AABB.ofSize(Vec3.atCenterOf(PuzzleCoords.real(8, 71, 16, cr)), 12.0, 12.0, 12.0);
+        List<ItemFrame> frames = level.getEntitiesOfClass(ItemFrame.class, searchBox,
+                f -> f.getItem().getItem() instanceof MapItem && f.getItem().has(DataComponents.MAP_ID));
+        int validFrames = 0;
+        for (ItemFrame frame : frames) {
+            BlockPos rel = PuzzleCoords.relative(frame.blockPosition(), cr);
+            int row = 72 - rel.getY();
+            int col = 17 - rel.getZ();
+            if (row < 0 || row > 2 || col < 0 || col > 2) continue;
+            ItemStack stack = frame.getItem();
+            MapId mapId = stack.get(DataComponents.MAP_ID);
+            if (mapId == null) continue;
+            MapItemSavedData data = level.getMapData(mapId);
+            if (data == null || data.colors == null || data.colors.length <= 8256) continue;
+            int colour = data.colors[8256] & 0xFF;
+            if (colour == 114 || colour == 33) {
+                board[row * 3 + col] = colour == 114 ? 'X' : 'O';
+                validFrames++;
+            }
+        }
+        if (validFrames > 0) return new int[]{validFrames, frames.size(), 1};
+        // The sim has no item-frame maps: its board writes the marks as concrete on the same nine cells (SimTicTacToePuzzle).
+        return new int[]{readSimBoard(level, cr, board), frames.size(), 0};
+    }
+
+    /** His use on a block, about to be sent: a square that decides the game in his favour makes the room done now. */
+    public static void onUseBlock(BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel level = client.level;
+        if (level == null || !(level.getBlockState(pos).getBlock() instanceof ButtonBlock) || !DungeonState.isInDungeon()
+                || DungeonModel.isInBoss()) {
+            return;
+        }
+        RoomEntry current = DungeonModel.currentRoomEntry();
+        int[] cr = current == null || !ROOM.equals(current.name) ? null : DungeonModel.currentRoomClayAndRotation();
+        if (cr == null) return;
+        char[] board = new char[9];
+        int count = readBoard(level, cr, board)[0];
+        if (count % 2 == 0) return; // the computer's turn: the server takes no click
+        for (int i = 0; i < 9; i++) {
+            if (board[i] != EMPTY || !pos.equals(indexToPos(i, cr))) continue;
+            board[i] = 'O';
+            // Three in a row, or one square left that wins the computer nothing.
+            if (getScore(board) > 0 || count == 7 && !computerCanWin(board)) {
+                PuzzleDone.ticTacToeClicked(pos);
+            }
+            return;
+        }
+    }
+
+    private static boolean computerCanWin(char[] board) {
+        for (int i = 0; i < 9; i++) {
+            if (board[i] != EMPTY) continue;
+            board[i] = 'X';
+            boolean wins = getScore(board) < 0;
+            board[i] = EMPTY;
+            if (wins) return true;
+        }
+        return false;
     }
 
     /**

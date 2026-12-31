@@ -96,6 +96,7 @@ public final class PuzzleHudFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("PuzzleHudFeature", PuzzleHudFeature::tick));
         com.killer560.hub.dungeon.PuzzleDone.listen((room, done) -> {
             if (done) finish(room, System.currentTimeMillis(), null);
+            else reopen(room);
         });
         com.killer560.hub.livemap.LiveMapFeature.addScanConsumer("PuzzleHud", () -> PuzzleHudConfig.getInstance().isEnabled());
     }
@@ -232,6 +233,18 @@ public final class PuzzleHudFeature {
         p.early = true;
         p.who = who;
         rebuild(now);
+    }
+
+    /** A room seen done early was not done after all. */
+    private static synchronized void reopen(String roomName) {
+        Puzzle p = PUZZLES.get(key(roomName));
+        if (p != null && p.early && p.state == DONE) {
+            p.state = OPEN;
+            p.early = false;
+            p.end = 0L;
+            p.who = null;
+            rebuild(System.currentTimeMillis());
+        }
     }
 
     /** One chat line (stripped); public so the testkit can feed real chat lines. */

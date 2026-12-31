@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Tic Tac Toe "Prevent Misclicks". Same hook as {@code SimonSaysMisclickMixin}: failing {@code MultiPlayerGameMode#useItemOn} at HEAD sends nothing.
- * {@link TicTacToeSolverFeature#shouldBlockClick} decides.
+ * {@link TicTacToeSolverFeature#shouldBlockClick} decides; a click let through goes to {@link TicTacToeSolverFeature#onUseBlock}.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class TicTacToeMisclickMixin {
@@ -23,6 +23,8 @@ public abstract class TicTacToeMisclickMixin {
                                                 CallbackInfoReturnable<InteractionResult> cir) {
         if (TicTacToeSolverFeature.shouldBlockClick(hitResult.getBlockPos(), player.isShiftKeyDown())) {
             cir.setReturnValue(InteractionResult.FAIL);
+        } else {
+            TicTacToeSolverFeature.onUseBlock(hitResult.getBlockPos());
         }
     }
 }

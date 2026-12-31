@@ -10,6 +10,7 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ServerLag;
 import com.killer560.hub.util.TabText;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -30,9 +32,10 @@ import java.util.function.ToIntFunction;
 
 /**
  * Puzzle rooms whose end is known before Hypixel's map says so, which is up to 15 seconds later: Higher / Lower Blaze and
- * Creeper Beams from the world (no solver needed), Tic Tac Toe, Three Weirdos and Quiz from Hypixel's chat line. A done room
- * reads cleared on the map, green once it has no secret left to get; a failed puzzle never does. Only Blaze and Beams are
- * told to listeners and counted by {@link #doneRooms}. The sim marks its own rooms.
+ * Creeper Beams from the world (no solver needed), Tic Tac Toe from his deciding click, else it, Three Weirdos and Quiz from
+ * Hypixel's chat line. A done room reads cleared on the map, green once it has no secret left to get; a failed puzzle never
+ * does. Only rooms seen done before a chat line are told to listeners and counted by {@link #doneRooms}. The sim marks its
+ * own rooms, but Tic Tac Toe's click is known there too.
  */
 public final class PuzzleDone {
 
@@ -89,6 +92,14 @@ public final class PuzzleDone {
     private static int generation;
     private static int ticks;
     private static List<int[]> pairs;
+    /** Ticks Tic Tac Toe's deciding click has to take its button away (1 to 4 on Hypixel), plus any server stall. */
+    private static final int CLICK_WINDOW_TICKS = 30;
+    /** The square of his deciding click while its button still stands, else null. */
+    private static BlockPos sentClick;
+    private static int sentAt;
+    private static long sentLag;
+    /** Tic Tac Toe is done by his click, ahead of Hypixel's line. */
+    private static boolean tttByClick;
 
     /** The most secrets a teammate has reported for this room, 0 when none (set where party data is read). */
     public static volatile ToIntFunction<String> partyFound = room -> 0;
@@ -132,11 +143,53 @@ public final class PuzzleDone {
 
     /** The room names found done this run. */
     public static List<String> doneRooms() {
-        if (!BLAZE.done && !BEAM.done) return List.of();
-        List<String> out = new ArrayList<>(2);
+        boolean ttt = TTT.done && tttByClick;
+        if (!BLAZE.done && !BEAM.done && !ttt) return List.of();
+        List<String> out = new ArrayList<>(3);
         if (BLAZE.done) out.add(BLAZE.room);
         if (BEAM.done) out.add(BEAM.room);
+        if (ttt) out.add(TTT.room);
         return out;
+    }
+
+    /** His click on {@code square} leaves the computer no way to win: Tic Tac Toe is done now. */
+    public static void ticTacToeClicked(BlockPos square) {
+        Minecraft client = Minecraft.getInstance();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        if (TTT.done || TTT.failed || cr == null) return;
+        TTT.room = TTT.tabName;
+        TTT.tile = DungeonModel.currentRoomIndex();
+        TTT.clayAndRotation = cr;
+        tttByClick = true; // before done(): its listeners ask doneRooms
+        done(client, TTT);
+        if (TTT.done) {
+            sentClick = square;
+            sentAt = ticks;
+            sentLag = ServerLag.mark();
+        }
+    }
+
+    /** His deciding click is sent and the server has not taken its button yet. */
+    public static boolean ticTacToeClickPending() {
+        return sentClick != null;
+    }
+
+    /** The server has taken his deciding click. */
+    public static boolean ticTacToeClickTaken() {
+        return TTT.done && tttByClick && sentClick == null;
+    }
+
+    private static void watchClick(Minecraft client) {
+        if (!(client.level.getBlockState(sentClick).getBlock() instanceof ButtonBlock)) {
+            sentClick = null;
+        } else if (ticks - sentAt > CLICK_WINDOW_TICKS + ServerLag.ticksSince(sentLag)) {
+            sentClick = null;
+            tttByClick = false;
+            TTT.done = false;
+            TTT.green = false;
+            ModLog.get("killer560smod-puzzles").info("[PuzzleDone] Tic Tac Toe: the click never took - not done");
+            tell(TTT.room, false);
+        }
     }
 
     /** Creeper Beams' candidate lantern pairs, room-relative {@code {x1, y1, z1, x2, y2, z2}}, each pair once. */
@@ -171,22 +224,23 @@ public final class PuzzleDone {
             generation = DungeonModel.resetGeneration();
             reset();
         }
-        if (client.level == null || client.player == null || !DungeonState.isInDungeon() || DungeonState.simActive()
-                || DungeonModel.isInBoss()) {
+        if (client.level == null || client.player == null || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             return;
         }
+        if (sentClick != null) watchClick(client);
+        boolean sim = DungeonState.simActive();
         if (ticks % 10 == 0) {
             findRooms();
             if (ticks % 20 == 0) {
-                for (Puzzle p : new Puzzle[]{BLAZE, BEAM}) {
+                for (Puzzle p : new Puzzle[]{BLAZE, BEAM, TTT}) {
                     if (p.done && tabFailed(client, p)) fail(p);
                 }
             }
         }
-        if (BLAZE.tile >= 0 && !BLAZE.done && !BLAZE.failed) {
+        if (!sim && BLAZE.tile >= 0 && !BLAZE.done && !BLAZE.failed) {
             watchBlazes(client);
         }
-        if (BEAM.tile >= 0 && !BEAM.failed) {
+        if (!sim && BEAM.tile >= 0 && !BEAM.failed) {
             watchBeams(client);
         }
         for (Puzzle p : ALL) {
@@ -202,6 +256,8 @@ public final class PuzzleDone {
         for (Puzzle p : ALL) p.clear();
         resetBlazes();
         joinedBefore = -1;
+        sentClick = null;
+        tttByClick = false;
     }
 
     private static void resetBlazes() {
@@ -297,6 +353,7 @@ public final class PuzzleDone {
 
     /** A puzzle Hypixel's own line ended: the map only, the score and Puzzle HUD read the line themselves. */
     private static void solvedByLine(Puzzle p) {
+        if (p == TTT) sentClick = null;
         if (DungeonState.simActive() || !DungeonState.isInDungeon() || p.done) return;
         findRooms();
         p.done = true;
@@ -309,6 +366,10 @@ public final class PuzzleDone {
     private static void fail(Puzzle p) {
         p.failed = true;
         p.green = false;
+        if (p == TTT) {
+            sentClick = null;
+            tttByClick = false;
+        }
         if (p.done) {
             p.done = false;
             tell(p.room, false);
@@ -342,11 +403,15 @@ public final class PuzzleDone {
         } else if (plain.startsWith("PUZZLE FAIL! ")) {
             if (plain.contains("Blaze") || plain.contains(BLAZE.tabName)) fail(BLAZE);
             else if (plain.contains("Beams")) fail(BEAM);
+            else if (plain.contains(TTT.tabName)) fail(TTT);
         } else if (plain.startsWith("You used the Architect's First Draft to reset ")) {
             if (plain.contains(BLAZE.tabName)) {
                 fail(BLAZE);
                 BLAZE.failed = false;
                 resetBlazes();
+            } else if (plain.contains(TTT.tabName)) {
+                fail(TTT);
+                TTT.failed = false;
             } else if (plain.contains(BEAMS)) {
                 fail(BEAM);
                 BEAM.failed = false;

@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.dungeon.PuzzleDone;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
@@ -120,7 +121,9 @@ public final class AutoTicTacToe {
 
     private static boolean gameOver() {
         char tab = com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(ROOM);
-        return TicTacToeSolverFeature.isGameOver() || tab == '✔' || tab == '✖';
+        // A ✔ from his click alone waits for the server to take the button: a lost click still has a square to press.
+        return TicTacToeSolverFeature.isGameOver() || PuzzleDone.ticTacToeClickTaken() || tab == '✖'
+                || tab == '✔' && !PuzzleDone.ticTacToeClickPending();
     }
 
     static void levelChanged() {
