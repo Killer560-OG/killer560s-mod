@@ -2,6 +2,7 @@ package com.killer560.hub.bosssim;
 
 import com.killer560.hub.roomsim.SimState;
 import com.killer560.hub.util.ModLog;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -47,8 +48,11 @@ final class BossTermClicks {
     }
 
     static void register() {
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> client(player, level, hand, entity));
-        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> client(player, level, hand, entity));
+        // Ahead of every default listener: one that answers anything but PASS ends the event there.
+        UseEntityCallback.EVENT.addPhaseOrdering(BossSim.FIRST, Event.DEFAULT_PHASE);
+        AttackEntityCallback.EVENT.addPhaseOrdering(BossSim.FIRST, Event.DEFAULT_PHASE);
+        UseEntityCallback.EVENT.register(BossSim.FIRST, (player, level, hand, entity, hit) -> client(player, level, hand, entity));
+        AttackEntityCallback.EVENT.register(BossSim.FIRST, (player, level, hand, entity, hit) -> client(player, level, hand, entity));
         ServerTickEvents.END_SERVER_TICK.register(BossTermClicks::tick);
     }
 

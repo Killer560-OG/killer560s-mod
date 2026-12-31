@@ -42,7 +42,7 @@ import java.util.Locale;
 public final class BossSim {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bosssim");
-    private static final Identifier FIRST = Identifier.fromNamespaceAndPath("killer560smod", "bosssim_first");
+    static final Identifier FIRST = Identifier.fromNamespaceAndPath("killer560smod", "bosssim_first");
 
     private static BossFight.Start pendingStart;
     private static boolean pendingMaster;

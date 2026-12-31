@@ -205,6 +205,7 @@ public final class EventRing {
             case 9 -> "teleport accept";
             case 10 -> "command";
             case 11 -> "attack/interact NOT SENT (held or canceled inside the client)";
+            case 12 -> "click on an entity made NO attack/interact";
             default -> "packet " + sub;
         };
     }
@@ -217,7 +218,7 @@ public final class EventRing {
             case 5, 9 -> " id " + b;
             case 6 -> " to slot " + b;
             case 7 -> (e == 1 ? " attack" : " interact") + " on entity " + b + " " + textOf(c);
-            case 11 -> " on entity " + b;
+            case 11, 12 -> " on entity " + b + " " + textOf(c);
             default -> "";
         };
     }

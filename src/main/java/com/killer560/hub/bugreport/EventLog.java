@@ -62,6 +62,12 @@ public final class EventLog {
     /** The attack or interact last handed to {@code send}, until the connection takes it; its entity id. */
     private static Packet<?> unsent;
     private static int unsentId;
+    private static String unsentWhat;
+    /** The last class that read {@link #unsent} on its way out. */
+    private static String reader;
+    /** A click on a terminal's stand no packet has been made for yet: what it held, or null. */
+    private static String clicked;
+    private static int clickedId;
     private static final Map<String, Map<String, Integer>> CONFIG_BASE = new HashMap<>();
 
     private static long lastNanos;
@@ -172,10 +178,13 @@ public final class EventLog {
         } else if (packet instanceof ServerboundSetCarriedItemPacket s) {
             b = s.getSlot();
         } else if (sub == 7) {
+            clicked = null;
             notSent();
             b = packet instanceof ServerboundAttackPacket a ? a.entityId() : ((ServerboundInteractPacket) packet).entityId();
             var level = Minecraft.getInstance().level;
-            c = EventRing.text(describe(level == null ? null : level.getEntity(b)));
+            unsentWhat = describe(level == null ? null : level.getEntity(b));
+            c = EventRing.text(unsentWhat);
+            reader = null;
             e = packet instanceof ServerboundAttackPacket ? 1 : 0;
             unsent = packet;
             unsentId = b;
@@ -187,6 +196,25 @@ public final class EventLog {
             ownNext = (ownNext + 1) & 15;
         }
         EventRing.rec(EventRing.K_OUT, sub | who << 8, b, c, d, e);
+    }
+
+    /** The use or attack key just acted, before anything could cancel it. */
+    public static void onClick(Minecraft mc) {
+        if (!EventRing.on || !(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)) return;
+        String what = describe(hit.getEntity());
+        if (isTerminal(what)) {
+            clicked = what;
+            clickedId = hit.getEntity().getId();
+        }
+    }
+
+    /** {@code packet} was asked for its entity; nothing asks between the connection's own handling and the wire. */
+    public static void onRead(Object packet) {
+        if (packet == unsent && packet != null && Minecraft.getInstance().isSameThread()) reader = ClickBlame.caller();
+    }
+
+    private static boolean isTerminal(String what) {
+        return what.endsWith("\"");
     }
 
     /** What an attack or interact was aimed at: the type, and only for a terminal's own stands their fixed text. */
@@ -203,8 +231,10 @@ public final class EventLog {
     }
 
     private static void notSent() {
-        if (unsent != null) EventRing.rec(EventRing.K_OUT, 11, unsentId, 0, 0, 0);
+        if (unsent != null) ClickBlame.lost(true, unsentId, unsentWhat, reader, isTerminal(unsentWhat));
+        else if (clicked != null) ClickBlame.lost(false, clickedId, clicked, null, true);
         unsent = null;
+        clicked = null;
     }
 
     /** A block update from the server (client thread): recorded only when it answers a block we clicked or dug a moment ago. */
