@@ -1698,7 +1698,7 @@ public final class AutoClearFeature {
         LOGGER.info("[AutoClear] Wither Impact in place sent ahead of the landing {} ({} in its blast from there)",
                 fmt(land), targetName);
         primeWarpAfterCast(land);   // as the cast on the landing tick did: the sneak for the trip that follows it
-        searchAhead(client, land);
+        searchAhead(client, player, land);
     }
 
     /**
@@ -1823,12 +1823,19 @@ public final class AutoClearFeature {
         return first;
     }
 
-    /** On the tick of a cast ahead: the search for the trip after it, when no one warp goes there, so the next tick can fly it. */
-    private static void searchAhead(Minecraft client, Vec3 land) {
+    /**
+     * On the tick of a cast ahead, for the trip after it: its way-out check, since {@link #goOnAhead} has mostly one tick to
+     * go in and a check asked there can miss it, and its path search when no one warp goes there.
+     */
+    private static void searchAhead(Minecraft client, LocalPlayer player, Vec3 land) {
         DungeonLayout layout = DungeonLayout.capture();
         int room = AutoClearTargets.roomByName(layout, roomName);
-        if (room < 0 || activePlan != null || !castAheadFlat || !ImpactAnswer.killsAll(land)) {
+        if (room < 0 || !castAheadFlat || !ImpactAnswer.killsAll(land)) {
             return;
+        }
+        if (activePlan != null) {
+            activePlan.steps().stream().skip(planAt).filter(s -> s.kind() == KillPlanner.ETHER).findFirst()
+                    .ifPresent(s -> noExit(client, player, s.stand()));
         }
         List<Entity> mobs = new java.util.ArrayList<>(starredIn(client, layout, room));
         mobs.removeIf(e -> WeaponReach.hyperionHits(land, e.getBoundingBox()));
@@ -1837,7 +1844,11 @@ public final class AutoClearFeature {
         }
         planRepositions(client, land, mobs, weaponNow, layout, room);
         BlockPos stand = coverAhead(client, land, mobs);
-        if (stand != null && !oneWarpTo(land, stand)) {
+        if (stand == null) {
+            return;
+        }
+        noExit(client, player, stand);
+        if (activePlan == null && !oneWarpTo(land, stand)) {
             ClearExecutor.searchAhead(land, stand);
         }
     }
