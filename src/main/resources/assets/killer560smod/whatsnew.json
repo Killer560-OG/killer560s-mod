@@ -12,7 +12,8 @@
      "The dungeon map no longer stops updating for a whole run when most of the floor shows up on it at once, so Auto Clear no longer goes back to rooms that are already cleared.",
      "Dungeon sim terminals now open even when another mod answers the click first, and a bug report names what in the game stopped a click",
      "While mana is coming back, your best mana sword is now held for it in the same tick an auto switches items without using one, not a tick later, so a few more mana refills count it.",
-     "Dungeon Autopilot, Auto Secret and Auto Clear no longer stand still for up to 15 seconds behind a wall they just blew open or a door that just opened: the path planner sees every block change at once"
+     "Dungeon Autopilot, Auto Secret and Auto Clear no longer stand still for up to 15 seconds behind a wall they just blew open or a door that just opened: the path planner sees every block change at once",
+     "Dungeon Sim: solving Tic Tac Toe no longer takes the board down on the next floor you load"
     ]
    }
   ]

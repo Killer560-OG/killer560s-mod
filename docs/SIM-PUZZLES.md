@@ -266,6 +266,10 @@ Part of the sim docs: [SIM.md](SIM.md).
 - An ability item in hand ate the button press (`SimAbilities`' `UseBlockCallback` consumed every block right-click with
   an AOTV/AOTE or wither blade): a button, lever or chest now wins unless you sneak, as on Hypixel. The click logs
   `TicTacToe: clicked ... holding ...`.
+- **A solve on the last floor took this floor's board down.** `SimBlessingChests` finds the room through `SimRoomIndex`, which
+  holds the NEW floor from the start of its build, while the last floor's puzzles stayed solved until `armFloor` at its end:
+  56 client ticks into the build the wall fell, buttons and all. Every build start and world load now runs
+  `SimRoomPuzzles.forgetFloor`. (`SimState.leave()` before the disconnect skips `resetPerMapState`: the full clear cases do that.)
 
 ## Quiz
 

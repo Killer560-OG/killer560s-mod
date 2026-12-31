@@ -202,10 +202,12 @@ public final class SimRoomPuzzles {
         };
     }
 
-    /** Arms every puzzle room on the just-built floor; server thread only. Returns how many were armed. */
-    public static int armFloor(ServerLevel level) {
-        if (level == null) return 0;
-        // Drop the last floor's state first, through forget() not reset(): reset() would put its blocks back over this floor and reads the client.
+    /**
+     * Drops the last floor's puzzles, before a build as well as before arming: SimBlessingChests lets a solved Tic Tac Toe's
+     * wall fall wherever the room index has that room, and that is the new floor from the moment its build starts.
+     */
+    static void forgetFloor() {
+        // forget(), not reset(): reset() would put the old blocks back over this floor and reads the client.
         for (String name : com.killer560.hub.roomsim.puzzles.SimPuzzles.names()) {
             com.killer560.hub.roomsim.puzzles.SimPuzzles.forget(name);
         }
@@ -217,6 +219,12 @@ public final class SimRoomPuzzles {
         TOLD.clear();
         // And the last floor's measured nudges (a stale entry would move a solver in a room that needs none).
         ROOM_DY.clear();
+    }
+
+    /** Arms every puzzle room on the just-built floor; server thread only. Returns how many were armed. */
+    public static int armFloor(ServerLevel level) {
+        if (level == null) return 0;
+        forgetFloor();
         int armed = 0;
         int seen = 0;
         // One of each puzzle CLASS: each is a singleton holding one arena's static state, and a second bind would silently replace the first.
