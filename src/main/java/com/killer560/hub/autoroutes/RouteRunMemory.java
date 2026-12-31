@@ -124,6 +124,21 @@ public final class RouteRunMemory {
         return true;
     }
 
+    /** A bat seen alive is not dead: the client can lose one for a few ticks ({@link AwaitEvents}' vanish watch). */
+    static void batAlive(int id) {
+        check();
+        Vec3 died = deadBats.remove(id);
+        if (died == null) {
+            return;
+        }
+        Got spawned = got.get("bat " + id);
+        Vec3 home = spawned == null || spawned.pos() == null ? died : spawned.pos();
+        if (mapCounted.remove("bat " + id)) {
+            LiveMapFeature.noteSecretUndoneAt(home.x, home.z);
+        }
+        LOGGER.info("[RouteMemory] secret bat {} is alive after all - not dead ({} dead this run)", id, deadBats.size());
+    }
+
     /** Secret bats counted (appeared or died) within {@code range} blocks of {@code pos} this run. */
     static int batsGotNear(Vec3 pos, double range) {
         check();

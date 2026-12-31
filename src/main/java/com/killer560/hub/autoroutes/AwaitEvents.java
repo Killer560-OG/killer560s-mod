@@ -322,9 +322,11 @@ public final class AwaitEvents {
         for (Entity e : client.level.entitiesForRendering()) {
             if (e instanceof Bat dying && dying.isDeadOrDying() && isSecretBat(dying)) {
                 onBatKill(dying.getId(), dying.position(), player);
-            } else if (e instanceof Bat live && !live.isRemoved() && isSecretBat(live)
-                    && live.distanceTo(player) <= BAT_KILL_RANGE) {
-                nearNow.put(live.getId(), live.position());
+            } else if (e instanceof Bat live && !live.isRemoved() && isSecretBat(live)) {
+                RouteRunMemory.batAlive(live.getId());
+                if (live.distanceTo(player) <= BAT_KILL_RANGE) {
+                    nearNow.put(live.getId(), live.position());
+                }
             }
             if (!(e instanceof Bat bat) || bat.isDeadOrDying() || seenBats.contains(bat.getId())) {
                 continue;

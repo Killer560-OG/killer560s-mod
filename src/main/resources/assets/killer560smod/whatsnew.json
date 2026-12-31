@@ -22,7 +22,9 @@
      "Auto Clear checks the way out of its next stand while the Wither Impact is still in flight, so it no longer now and then waits for the landing before going on",
      "Dungeon Autopilot no longer stops a run over a key the warps end just short of: it walks the last blocks, and keeps trying other spots before giving a key up",
      "Auto Routes: with Auto Secret running a route, a wait no longer gives up on a secret item 2 or 3 blocks away that the Magnetic Talisman is about to pick up; an item that a teammate took, or that cannot be picked up, is still left quickly",
-     "Slow connections: Ghost Mobs, Auto Debuff, Quick Drop, Auto Creeper Beams, the Aspect sceptre's bats and Auto Secret's chest, essence and item waits now wait as long as your connection needs; on a fast one nothing is slower"
+     "Slow connections: Ghost Mobs, Auto Debuff, Quick Drop, Auto Creeper Beams, the Aspect sceptre's bats and Auto Secret's chest, essence and item waits now wait as long as your connection needs; on a fast one nothing is slower",
+     "Auto Routes: a secret bat that drops out of view for a moment is no longer read as dead, so the bat node attacks it",
+     "README no longer lists the removed Reskin Real Bazaar and Reskin Real Auction House switches (they are part of Bazaar Browser and Auction House Browser)"
     ]
    }
   ]
