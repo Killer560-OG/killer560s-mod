@@ -51,7 +51,7 @@ public final class CheatUtilsConfig {
      */
     public static final double MAX_AURA_SKULL_RANGE = MEASURED_MAX_REACH;
     public static final int MIN_AURA_COOLDOWN_MS = 50;
-    public static final int MAX_AURA_COOLDOWN_MS = 2000;
+    public static final int MAX_AURA_COOLDOWN_MS = 1000;
 
     private boolean secretAuraEnabled = false;
     private boolean auraChests = true;

@@ -10,8 +10,8 @@ import java.nio.file.Path;
 /** Persisted "Secret Triggerbot" settings, see {@link SecretTriggerbotFeature}. Cheat build only. */
 public final class SecretTriggerbotConfig {
 
-    public static final int MAX_DELAY_MS = 500;
-    public static final int MAX_COOLDOWN_MS = 2000;
+    public static final int MAX_DELAY_MS = 1000;
+    public static final int MAX_COOLDOWN_MS = 1000;
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-secrettriggerbot.json");

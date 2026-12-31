@@ -872,7 +872,7 @@ final class SettingTooltipsData {
         d.put("swing hand", "Swings your arm each time Secret Aura clicks something.");
         d.put("pause while sneaking", "Stops Secret Aura while you hold sneak.");
         d.put("skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block (default 4.5).");
-        d.put("click cooldown", "Minimum time between Secret Aura clicks, 50-2000 ms.");
+        d.put("click cooldown", "Minimum time between Secret Aura clicks, 50-1000 ms.");
         d.put("spirit leaps", "Lets Auto GFS refill Spirit Leaps (up to 16).");
         d.put("superboom tnt", "Lets Auto GFS refill Superboom TNT (up to 64).");
         d.put("inflatable jerry", "Lets Auto GFS refill Inflatable Jerries (up to 64).");
@@ -1536,8 +1536,8 @@ final class SettingTooltipsData {
         d.put("m7 storm (p2) lead", "How many milliseconds before Storm's fight starts, about 5 seconds after his first line, to prompt. 3000 by default.");
         d.put("f5/m5 livid lead", "How early to prompt, in milliseconds, before Livid's opening invulnerability ends.");
         d.put("refreshing...", "A price refresh is already running and can take a while.");
-        d.put("secret aura/delay", "Cheat build: how long (0-500 ms) you must aim at a secret before it is clicked.");
-        d.put("secret aura/cooldown", "Cheat build: minimum time (0-2000 ms) between Secret Triggerbot clicks.");
+        d.put("secret aura/delay", "Cheat build: how long (0-1000 ms) you must aim at a secret before it is clicked.");
+        d.put("secret aura/cooldown", "Cheat build: minimum time (0-1000 ms) between Secret Triggerbot clicks.");
         d.put("secret aura/swap to slot", "Cheat build: switches to the hotbar slot below before clicking a secret.");
         d.put("secret aura/swap slot", "Cheat build: hotbar slot (1-9) to switch to before clicking a secret.");
         d.put("secret aura/trigger chests", "Cheat build: lets Secret Triggerbot click chests and trapped chests.");
@@ -1757,7 +1757,7 @@ final class SettingTooltipsData {
         d.put("secret aura/only in boss", "No Rotate applies only in the boss. In rooms the auras turn to the block first.");
         d.put("secret aura/range", "How close a chest or lever must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block.");
         d.put("secret aura/skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block. Default 4.5.");
-        d.put("secret aura/click cooldown", "Minimum time between Secret Aura clicks, in ms (50-2000).");
+        d.put("secret aura/click cooldown", "Minimum time between Secret Aura clicks, in ms (50-1000).");
         d.put("secret aura/boss lever cooldown", "Cheat build only. The wait in ms between boss lever flicks, 50-1000 (50 is one a game tick). An unflicked lever in range goes as soon as the wait since the last flick is over; nothing is sent while none is waiting. Each wait varies a little.");
         // Stat Bars moved into Health and Mana Bars on 2026-10-04; keys re-scoped with it (docs/LESSONS.md).
         // Redone 2026-10-07 (killer560: "way too complicated looking"): Armor Bar became Armor Bar, Hypixel Stat Text

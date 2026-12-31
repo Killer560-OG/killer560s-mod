@@ -66,7 +66,7 @@ public class SecretAuraTab extends BaseTab {
             y[0] += 24;
             slider(w, contentX, y[0], BTN_W, () -> "Click Cooldown: " + cfg.getAuraCooldownMs() + " ms",
                     norm(cfg.getAuraCooldownMs(), CheatUtilsConfig.MIN_AURA_COOLDOWN_MS, CheatUtilsConfig.MAX_AURA_COOLDOWN_MS),
-                    v -> cfg.setAuraCooldownMs(denorm(v, CheatUtilsConfig.MIN_AURA_COOLDOWN_MS, CheatUtilsConfig.MAX_AURA_COOLDOWN_MS)));
+                    v -> cfg.setAuraCooldownMs(denorm50(v, CheatUtilsConfig.MIN_AURA_COOLDOWN_MS, CheatUtilsConfig.MAX_AURA_COOLDOWN_MS)));
             y[0] += 24;
         }
 
@@ -109,7 +109,7 @@ public class SecretAuraTab extends BaseTab {
         y[0] += 24;
         slider(w, contentX, y[0], BTN_W, () -> "Boss Lever Cooldown: " + lever.getCooldownMs() + " ms",
                 norm(lever.getCooldownMs(), LeverAuraConfig.MIN_COOLDOWN_MS, LeverAuraConfig.MAX_COOLDOWN_MS),
-                v -> lever.setCooldownMs(denorm(v, LeverAuraConfig.MIN_COOLDOWN_MS, LeverAuraConfig.MAX_COOLDOWN_MS)), saveLever);
+                v -> lever.setCooldownMs(denorm50(v, LeverAuraConfig.MIN_COOLDOWN_MS, LeverAuraConfig.MAX_COOLDOWN_MS)), saveLever);
         y[0] += 24;
         toggle(w, contentX, y, "Boss Lever Swing Hand", lever::isSwingHand, lever::setSwingHand, null, saveLever);
         toggle(w, contentX, y, "Boss Lever Chat Feedback", lever::isChatFeedback, lever::setChatFeedback, null, saveLever);
@@ -127,10 +127,10 @@ public class SecretAuraTab extends BaseTab {
         typeRows(w, x, y, "Trigger ", t.types, t::save);
         slider(w, x, y[0], half, () -> "Delay: " + t.getDelayMs() + " ms",
                 norm(t.getDelayMs(), 0, SecretTriggerbotConfig.MAX_DELAY_MS),
-                v -> t.setDelayMs(denorm50(v, SecretTriggerbotConfig.MAX_DELAY_MS)), t::save);
+                v -> t.setDelayMs(denorm50(v, 0, SecretTriggerbotConfig.MAX_DELAY_MS)), t::save);
         slider(w, x + half + 8, y[0], half, () -> "Cooldown: " + t.getCooldownMs() + " ms",
                 norm(t.getCooldownMs(), 0, SecretTriggerbotConfig.MAX_COOLDOWN_MS),
-                v -> t.setCooldownMs(denorm50(v, SecretTriggerbotConfig.MAX_COOLDOWN_MS)), t::save);
+                v -> t.setCooldownMs(denorm50(v, 0, SecretTriggerbotConfig.MAX_COOLDOWN_MS)), t::save);
         y[0] += 24;
         toggle(w, x, y, "Swap To Slot", t::isSwapEnabled, t::setSwapEnabled, rebuild, t::save);
         if (t.isSwapEnabled() || isSearchScan()) {
@@ -156,13 +156,9 @@ public class SecretAuraTab extends BaseTab {
         return (value - min) / (double) (max - min);
     }
 
-    /** 0..max in whole 50 ms ticks: the triggerbot acts on client ticks, so a finer step does nothing. */
-    private static int denorm50(double v, int max) {
-        return (int) Math.round(v * max / 50.0) * 50;
-    }
-
-    private static int denorm(double v, int min, int max) {
-        return (int) Math.round(min + v * (max - min));
+    /** min..max in whole 50 ms ticks: clicks go out on client ticks, so a finer step does nothing. */
+    private static int denorm50(double v, int min, int max) {
+        return min + (int) Math.round(v * (max - min) / 50.0) * 50;
     }
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String text) {
