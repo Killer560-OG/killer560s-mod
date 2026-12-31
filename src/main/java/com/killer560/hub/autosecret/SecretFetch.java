@@ -40,7 +40,8 @@ final class SecretFetch {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-missedsecrets");
 
-    enum How { WAIT, WALK, WARP, DIG }
+    /** LOOK: nothing yet, looked at again once he is on the ground. */
+    enum How { WAIT, WALK, WARP, DIG, LOOK }
 
     /** One step toward a secret. {@code at}: where it lies now; {@code reach}: how close his feet must come. */
     record Go(How how, MissedSecrets.Secret secret, BlockPos spot, Vec3 at, double reach, boolean seen, BlockPos stand,
@@ -50,6 +51,8 @@ final class SecretFetch {
     /** As {@code AutoSecretFeature}'s own fetches: feet to an item for a pickup, to a chest's or skull's center for a click. */
     private static final double ITEM_REACH = 1.0;
     private static final double CLICK_REACH = 2.8;
+    /** A landing sits about 0.05 above its block: the planned stand, exactly a reach away, still counts as there. */
+    static final double LANDING_SLACK = 0.1;
     /** An item this far from its spot is still that secret (as {@link MissedSecrets} matches it). */
     private static final double ITEM_MATCH = 7.0;
     private static final double UNTRIED_SECONDS = 1.5;
@@ -68,6 +71,7 @@ final class SecretFetch {
     private static final Set<String> NO_WALK = new HashSet<>();
     private static final Set<String> DUG = new HashSet<>();
     private static final Set<String> SAID = new HashSet<>();
+    private static final Set<String> RELOOKED = new HashSet<>();
 
     /** The far Bridges chest: its route ends at 5 of 6 on purpose (the moving walls), so it is left until nothing else is. */
     private static final String LAST_ROOM = "Bridges";
@@ -107,6 +111,7 @@ final class SecretFetch {
         NO_WALK.clear();
         DUG.clear();
         SAID.clear();
+        RELOOKED.clear();
         lastNow = false;
     }
 
@@ -142,6 +147,27 @@ final class SecretFetch {
 
     static void noWalk(MissedSecrets.Secret s) {
         NO_WALK.add(s.key());
+    }
+
+    static boolean arrived(Vec3 feet, Vec3 at, double reach) {
+        return feet.distanceTo(at) <= reach + LANDING_SLACK;
+    }
+
+    /**
+     * An item lying under its spot's floor (his Archway item, 1.7 below) is picked up from beside the spot by Hypixel:
+     * it is gone to by its spot where nothing gets him to where it lies.
+     */
+    static boolean sunk(Vec3 lying, BlockPos spot) {
+        double dx = lying.x - spot.getX() - 0.5;
+        double dz = lying.z - spot.getZ() - 0.5;
+        double drop = spot.getY() - lying.y;
+        return drop > 0.5 && drop <= 2.5 && dx * dx + dz * dz < 1.0;
+    }
+
+    /** Of the secrets of {@code room} still to get (given up or not), how many {@code route} never takes. */
+    static long leftBy(Route route, String room) {
+        List<MissedSecrets.Secret> never = MissedSecrets.leaves(route);
+        return MissedSecrets.left(room).stream().filter(never::contains).count();
     }
 
     /** The item of the secret at {@code at} (its spot in the world) lying now, or null. */
@@ -189,6 +215,12 @@ final class SecretFetch {
                 continue;
             }
             Go go = step(mc, layout, r, s, spot, at, item ? ITEM_REACH : CLICK_REACH, lying != null);
+            if (go == null && lying != null && sunk(lying.position(), spot)) {
+                go = step(mc, layout, r, s, spot, Vec3.atBottomCenterOf(spot), ITEM_REACH, true);
+            }
+            if (go == null && !p.onGround() && RELOOKED.add(s.key())) {
+                return new Go(How.LOOK, s, spot, at, ITEM_REACH, lying != null, null, null, null);
+            }
             if (go != null) {
                 STEPS.merge(s.key(), 1, Integer::sum);
                 return go;
@@ -204,7 +236,7 @@ final class SecretFetch {
     private static Go step(Minecraft mc, DungeonLayout layout, RoomStatus.Room r, MissedSecrets.Secret s, BlockPos spot,
                            Vec3 at, double reach, boolean seen) {
         Vec3 feet = mc.player.position();
-        if (feet.distanceTo(at) <= reach) {
+        if (arrived(feet, at, reach)) {
             return new Go(How.WAIT, s, spot, at, reach, seen, null, null, null);
         }
         BlockPos stand = TeleportUtils.standWithin(at, reach, feet);
@@ -217,7 +249,7 @@ final class SecretFetch {
         if (walk != null) {
             return new Go(How.WALK, s, spot, at, reach, seen, stand, walk, null);
         }
-        if (stand != null && !NO_WARP.contains(s.key() + stand)) {
+        if (stand != null && !noWarpForTest && !NO_WARP.contains(s.key() + stand)) {
             return new Go(How.WARP, s, spot, at, reach, seen, stand, null, null);
         }
         return s.kind() == MissedSecrets.Kind.ITEM ? dig(mc, layout, r, s, spot, at, seen) : null;
@@ -227,7 +259,7 @@ final class SecretFetch {
         if (NO_WALK.contains(s.key()) || !ShortWalk.mixinApplied() || !mc.player.onGround()) {
             return null;
         }
-        return ShortWalk.plan(mc.level, mc.player, goal, v -> v.distanceTo(at) <= reach);
+        return ShortWalk.plan(mc.level, mc.player, goal, v -> arrived(v, at, reach));
     }
 
     /**

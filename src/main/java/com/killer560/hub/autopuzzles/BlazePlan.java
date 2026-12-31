@@ -30,7 +30,9 @@ import java.util.Set;
  * The ten blazes always stand at the same spots, so what can be shot from where is worked out ahead of time
  * ({@code puzzles/blaze-plan.txt}: standing blocks, which sees which, and what each can shoot). In the room only the
  * order is new: the whole rest of the room is planned over that table, shots and the warps between them, and followed
- * only when it beats {@link AutoBlaze}'s few listed spots.
+ * only when it beats {@link AutoBlaze}'s few listed spots. When Lower Blaze's secret chest is fetched after the room, the
+ * last blaze is shot from where the chest click comes soonest: the chest only appears with the kill, and the trip there
+ * starts with the shot.
  */
 final class BlazePlan {
 
@@ -49,8 +51,9 @@ final class BlazePlan {
     }
 
     /** {@code lines[table][spot]}, a table per room rotation without and with side arrows, then the same with Terror's
-     *  extra and faster arrows; {@code listed}: the spots Auto Blaze uses without a plan. */
-    private record Room(BlockPos[] spots, boolean[] listed, long[] sees, Line[][][] lines) {
+     *  extra and faster arrows; {@code listed}: the spots Auto Blaze uses without a plan; {@code walk}: warps from a spot
+     *  to the secret chest's stand. */
+    private record Room(BlockPos[] spots, boolean[] listed, long[] sees, int[] walk, Line[][][] lines) {
     }
 
     private static volatile Room[] rooms;
@@ -113,7 +116,7 @@ final class BlazePlan {
      * stands or from its listed spots.
      */
     static BlockPos next(Minecraft client, LocalPlayer player, List<Entity> left, int[] cr, boolean higher,
-                         boolean terminator, long sinceShot) {
+                         boolean terminator, long sinceShot, boolean chest) {
         if (left.size() < (following ? 1 : 2)) {
             return null;
         }
@@ -129,17 +132,18 @@ final class BlazePlan {
             }
             return null;
         }
-        List<Object> key = List.of(left.get(0).getId(), left.size(), player.blockPosition());
+        List<Object> key = List.of(left.get(0).getId(), left.size(), player.blockPosition(), chest);
         if (!key.equals(plannedFor)) {
             plannedFor = key;
             planned = plan(client, player, left, cr, table[higher ? 1 : 0], higher, terminator, AutoBlaze.terror(player),
-                    AttackCooldown.shotTicks(client, bow), sinceShot);
+                    AttackCooldown.shotTicks(client, bow), sinceShot, chest);
         }
         return planned;
     }
 
     private static BlockPos plan(Minecraft client, LocalPlayer player, List<Entity> left, int[] cr, Room room,
-                                 boolean higher, boolean terminator, boolean terror, int cooldown, long sinceShot) {
+                                 boolean higher, boolean terminator, boolean terror, int cooldown, long sinceShot,
+                                 boolean chest) {
         int[] order = cr == null ? null : order(left, cr, higher);
         if (order == null) {
             return null;
@@ -152,7 +156,9 @@ final class BlazePlan {
         boolean shotHere = AutoBlaze.canHit(client, player, player.getEyePosition(), AutoBlaze.hitboxes(left, left.get(0)),
                 terminator, true) != null;
         for (int i = 0; i < 8; i++) {
-            int spot = choose(player, cr, room, lines, order, cooldown, warp, trip, wait, shotHere);
+            // Only the last blaze is priced to the chest, and only in Lower: in Higher the trip is not the table's warps.
+            int spot = choose(player, cr, room, lines, order, cooldown, warp, trip, wait, shotHere,
+                    chest && !higher && order.length == 1);
             if (spot < 0) {
                 return null;
             }
@@ -170,7 +176,7 @@ final class BlazePlan {
 
     /** The spot of the table the plan goes to next (the one he stands on to stay), -1 for the listed spots. */
     private static int choose(LocalPlayer player, int[] cr, Room room, Line[][] lines, int[] order, int cooldown, int warp,
-                              int trip, int wait, boolean shotHere) {
+                              int trip, int wait, boolean shotHere, boolean chest) {
         int n = room.spots().length;
         BlockPos[] spots = new BlockPos[n];
         int here = -1;
@@ -184,8 +190,8 @@ final class BlazePlan {
         if (here >= 0) {
             known[here] = true;
         }
-        double[][] plan = rest(room, lines, order, cooldown, warp, trip, null);
-        double[][] today = rest(room, lines, order, cooldown, warp, trip, known);
+        double[][] plan = rest(room, lines, order, cooldown, warp, trip, chest, null);
+        double[][] today = rest(room, lines, order, cooldown, warp, trip, chest, known);
         double best = NEVER, listed = NEVER;
         int spot = -1;
         for (int s = 0; s < n; s++) {
@@ -262,10 +268,10 @@ final class BlazePlan {
         return true;
     }
 
-    /** Ticks from the first shot to the last kill, by blazes already dead and the spot the next is shot from; {@code only}
-     *  these spots, null all. */
+    /** Ticks from the first shot to the last kill (with {@code chest}, to the chest click), by blazes already dead and
+     *  the spot the next is shot from; {@code only} these spots, null all. */
     private static double[][] rest(Room room, Line[][] lines, int[] order, int cooldown, int warp, int trip,
-                                   boolean[] only) {
+                                   boolean chest, boolean[] only) {
         int n = room.spots().length;
         double[][] rest = new double[order.length][n];
         for (int dead = order.length - 1; dead >= 0; dead--) {
@@ -276,7 +282,7 @@ final class BlazePlan {
                 }
                 for (Line line : lines[s]) {
                     if (usable(s, line, order, dead)) {
-                        rest[dead][s] = Math.min(rest[dead][s], after(room, rest, line, dead, s, cooldown, warp, trip));
+                        rest[dead][s] = Math.min(rest[dead][s], after(room, rest, line, dead, s, cooldown, warp, trip, chest));
                     }
                 }
             }
@@ -286,13 +292,15 @@ final class BlazePlan {
 
     /** His eye sneaking on a spot, as an etherwarp leaves him. */
     private static Vec3 eye(Room room, int spot, int[] cr) {
-        return Vec3.atBottomCenterOf(PuzzleCoords.real(room.spots()[spot], cr)).add(0, 1 + AutoPuzzleUtil.EYE_SNEAKING, 0);
+        return Vec3.atBottomCenterOf(PuzzleCoords.real(room.spots()[spot], cr)).add(0, 1.05 + AutoPuzzleUtil.EYE_SNEAKING, 0);
     }
 
-    private static double after(Room room, double[][] rest, Line line, int dead, int spot, int cooldown, int warp, int trip) {
+    private static double after(Room room, double[][] rest, Line line, int dead, int spot, int cooldown, int warp, int trip,
+                                boolean chest) {
         int next = dead + 1;
         if (next == rest.length) {
-            return line.flight();
+            // The trip leaves the tick after the shot, one warp a tick; the chest is there once the arrow has landed.
+            return chest ? Math.max(line.flight(), 1 + room.walk()[spot]) : line.flight();
         }
         int ready = Math.max(cooldown, line.flight() + trip + 1);
         double best = ready + rest[next][spot];
@@ -311,21 +319,24 @@ final class BlazePlan {
              BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             List<BlockPos> spots = new ArrayList<>();
             List<Long> sees = new ArrayList<>();
+            List<Integer> walk = new ArrayList<>();
             List<List<List<Line>>> tables = new ArrayList<>();
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
                 String[] p = line.split(" ");
                 switch (p[0]) {
                     case "room" -> {
                         if (!spots.isEmpty()) {
-                            out.add(room(spots, sees, tables, AutoBlaze.LOWER_SPOTS));
+                            out.add(room(spots, sees, walk, tables, AutoBlaze.LOWER_SPOTS));
                         }
                         spots.clear();
                         sees.clear();
+                        walk.clear();
                         tables.clear();
                     }
                     case "s" -> {
                         spots.add(new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])));
                         sees.add(Long.parseUnsignedLong(p[4], 16));
+                        walk.add(Integer.parseInt(p[5]));
                     }
                     case "t" -> {
                         List<List<Line>> table = new ArrayList<>();
@@ -338,21 +349,22 @@ final class BlazePlan {
                             Integer.parseInt(p[1]), Integer.parseInt(p[2], 16), Integer.parseInt(p[3])));
                 }
             }
-            out.add(room(spots, sees, tables, AutoBlaze.HIGHER_SPOTS));
+            out.add(room(spots, sees, walk, tables, AutoBlaze.HIGHER_SPOTS));
             rooms = out.toArray(new Room[0]);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[AutoPuzzles] Blaze: the table of spots did not load - the listed ones only", e);
         }
     }
 
-    private static Room room(List<BlockPos> spots, List<Long> sees, List<List<List<Line>>> tables, BlockPos[] listed) {
+    private static Room room(List<BlockPos> spots, List<Long> sees, List<Integer> walk, List<List<List<Line>>> tables,
+                             BlockPos[] listed) {
         List<BlockPos> known = List.of(listed);
         boolean[] on = new boolean[spots.size()];
         for (int i = 0; i < on.length; i++) {
             on[i] = known.contains(spots.get(i));
         }
         return new Room(spots.toArray(new BlockPos[0]), on, sees.stream().mapToLong(Long::longValue).toArray(),
-                tables.stream().map(t -> t.stream().map(l -> l.toArray(new Line[0])).toArray(Line[][]::new))
+                walk.stream().mapToInt(Integer::intValue).toArray(), tables.stream().map(t -> t.stream().map(l -> l.toArray(new Line[0])).toArray(Line[][]::new))
                         .toArray(Line[][][]::new));
     }
 }

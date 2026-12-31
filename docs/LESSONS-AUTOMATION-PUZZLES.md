@@ -173,6 +173,11 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   the tick it appears; the way there is searched while the bow cools down for the last volley (`ClearExecutor.planAhead`), and the trip is
   over on its confirmed landing (`etherPathArrive`, `finishArrivalEarly`) instead of after the ~9-tick settle. The sim's Blaze chest stands
   from the start: a test of this has to take it away until the last kill (1223-exit-higherblaze, -lowerblaze).
+  Because it only appears with the kill, a visit between shots cannot work. `BlazePlan` prices the LAST shot to the chest click
+  (`max(flight, 1 + walk)`, `walk` = the table's planner warps to the chest stand, testkit 1230-sim-blazewalk). Priced over the whole
+  room instead, earlier ties picked warps that cost ticks in the real client (blaze-lastspot-1230), so only the last blaze is, and
+  only in Lower (8 ticks shot to chest against 9-10; Higher stayed 10-12 whatever the spot). A spot is checked from the arrival eye
+  (feet at block + 1.05): 0.05 lower passed lines that failed on arrival and cost a second warp.
 
 ## Per puzzle
 

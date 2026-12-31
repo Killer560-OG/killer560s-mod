@@ -4948,6 +4948,9 @@ public final class AutoSecretFeature {
             }
             return null;
         }
+        if (fetchOnly(r, route, missed)) {
+            return fetchBack(r);
+        }
         // A missed node is something the route has, whatever the room's coverage says.
         return new GoBack(gettable > 0 ? gettable : counted[1] - counted[0], missed);
     }
@@ -4992,7 +4995,13 @@ public final class AutoSecretFeature {
         if (routed && nodes.isEmpty() && !(pilot && SecretFetch.on() && SecretFetch.count(r) >= r.unfound())) {
             nodes = com.killer560.hub.autoroutes.RouteRunMemory.sweepNodes(route);
         }
-        return new GoBack(gettable, nodes);
+        return new GoBack(gettable, fetchOnly(r, route, nodes) ? List.of() : nodes);
+    }
+
+    /** Every secret still short is one the route never takes, and no crypt is wanted of it: fetched on their own. */
+    private static boolean fetchOnly(RoomStatus.Room r, Route route, List<RouteNode> nodes) {
+        return pilot && SecretFetch.on() && !nodes.isEmpty() && SecretFetch.leftBy(route, r.name()) >= r.unfound()
+                && (pilotNeedsNoCrypt() || BoomPlan.crypts(nodes) == 0);
     }
 
     /** Whether the sweep from 300 already went back to {@code room} once (see {@link #sweepBack}). */
@@ -5139,6 +5148,7 @@ public final class AutoSecretFeature {
         SecretFetch.Go go = SecretFetch.next(client, layout, r, priced, perSecret);
         if (go == null) {
             com.killer560.hub.autoroutes.MissedSecrets.fetching(null);
+            fetchSecret = null;   // or one taken later is timed and named as the next room's
             return false;
         }
         if (!go.secret().equals(fetchSecret)) {
@@ -5156,13 +5166,13 @@ public final class AutoSecretFeature {
                 ClearExecutor.clientTick());
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         switch (go.how()) {
-            case WAIT -> {
+            case WAIT, LOOK -> {
                 fetchLag = com.killer560.hub.util.ServerLag.mark();
                 setPhase(Phase.FETCH_WAIT);
             }
             case WALK -> {
                 beginTravel(Trip.FETCH);
-                if (!WalkOut.to(client, go.walk(), p -> p.position().distanceTo(go.at()) <= go.reach())) {
+                if (!WalkOut.to(client, go.walk(), p -> SecretFetch.arrived(p.position(), go.at(), go.reach()))) {
                     fetchStepped(client, false);
                 }
             }
@@ -5174,7 +5184,7 @@ public final class AutoSecretFeature {
             }
             case WARP -> {
                 ClearExecutor.setExternalOwner(true);
-                ClearExecutor.etherPathWithin(go.stand(), go.at(), go.reach(), false, null);
+                ClearExecutor.etherPathWithin(go.stand(), go.at(), go.reach() + SecretFetch.LANDING_SLACK, false, null);
                 beginTravel(Trip.FETCH);
             }
         }
@@ -5194,6 +5204,12 @@ public final class AutoSecretFeature {
     /** At the spot for a missed secret: until it is taken, its item moves off, or the wait runs out. */
     private static void tickFetchMissed(Minecraft mc) {
         SecretFetch.Go go = fetchGo;
+        if (go.how() == SecretFetch.How.LOOK) {
+            if ((mc.player.onGround() && phaseTicks >= 1 || phaseTicks > 10) && !fetchNext(mc, target)) {
+                stepOver();
+            }
+            return;
+        }
         boolean item = go.secret().kind() == com.killer560.hub.autoroutes.MissedSecrets.Kind.ITEM;
         boolean taken = com.killer560.hub.autoroutes.MissedSecrets.gotThisRun(go.secret())
                 || !item && com.killer560.hub.cheatutils.SecretAuraFeature.isDone(go.spot());
@@ -5209,7 +5225,8 @@ public final class AutoSecretFeature {
             }
             // Seen only now, or fallen or pushed out of pickup range: on to where it lies.
             boolean moved = lying != null && phaseTicks >= 3
-                    && (!go.seen() || mc.player.position().distanceTo(lying.position()) > 1.3);
+                    && (!go.seen() || mc.player.position().distanceTo(lying.position()) > 1.3)
+                    && !waitedAbove(mc, go, lying.position());
             if (!moved && phaseTicks <= SecretFetch.waitTicks(go, fetchLag)) {
                 return;
             }
@@ -5221,6 +5238,13 @@ public final class AutoSecretFeature {
         if (!fetchNext(mc, target)) {
             stepOver();
         }
+    }
+
+    /** He waits by the spot for an item sunk under it that no stand gets him nearer to. */
+    private static boolean waitedAbove(Minecraft mc, SecretFetch.Go go, net.minecraft.world.phys.Vec3 lying) {
+        return SecretFetch.sunk(lying, go.spot())
+                && SecretFetch.arrived(mc.player.position(), net.minecraft.world.phys.Vec3.atBottomCenterOf(go.spot()), go.reach())
+                && com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(lying, go.reach(), mc.player.position()) == null;
     }
 
     /**
@@ -5239,7 +5263,7 @@ public final class AutoSecretFeature {
         }
         double seconds = (ClearExecutor.clientTick() - fetchStarted) / 20.0;
         com.killer560.hub.autoroutes.MissedSecrets.fetched(fetchSecret, seconds);
-        LOGGER.info("[MissedSecrets] {}: {} taken, {} s after setting off", target, fetchSecret.name(), seconds);
+        LOGGER.info("[MissedSecrets] {}: {} taken, {} s after setting off", fetchSecret.room(), fetchSecret.name(), seconds);
         com.killer560.hub.autoroutes.MissedSecrets.fetching(null);
         fetchSecret = null;
     }
@@ -5291,7 +5315,11 @@ public final class AutoSecretFeature {
         status = "Fetching a secret left in " + room;
         // After a short landing the close stands may be sealed off: any stand the aura still reaches from will do.
         double reach = items.contains(best) ? FETCH_ITEM_REACH : fetchShort.isEmpty() ? FETCH_CLICK_REACH : FETCH_WIDE_REACH;
-        if (feet.distanceTo(bestAt) <= reach) {
+        if (items.contains(best) && SecretFetch.sunk(bestAt, best)
+                && com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(bestAt, reach, feet, fetchShort) == null) {
+            bestAt = net.minecraft.world.phys.Vec3.atBottomCenterOf(best);
+        }
+        if (SecretFetch.arrived(feet, bestAt, reach)) {
             LOGGER.info("[AutoSecret] sweep: {} still has the secret at {} in reach ({} unfound) - waiting for it", room,
                     best.toShortString(), r.unfound());
             setPhase(Phase.FETCH_WAIT);
@@ -5308,7 +5336,7 @@ public final class AutoSecretFeature {
                 best.toShortString(), r.unfound(), stand.toShortString());
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         ClearExecutor.setExternalOwner(true);
-        ClearExecutor.etherPathWithin(stand, bestAt, reach, false, null);
+        ClearExecutor.etherPathWithin(stand, bestAt, reach + SecretFetch.LANDING_SLACK, false, null);
         beginTravel(Trip.FETCH);
         return true;
     }

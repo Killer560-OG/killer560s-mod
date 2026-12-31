@@ -673,7 +673,8 @@ final class AutoBlaze {
             }
         }
         BlockPos to = BlazePlan.next(client, player, left, cr, higher, terminator,
-                com.killer560.hub.util.ActionGate.currentTick() - lastShotTick);
+                com.killer560.hub.util.ActionGate.currentTick() - lastShotTick,
+                AutoPuzzlesConfig.getInstance().isAutoBlazeSecretEnabled() && secretStage == SecretStage.NONE);
         if (to == null) {
             return false;
         }

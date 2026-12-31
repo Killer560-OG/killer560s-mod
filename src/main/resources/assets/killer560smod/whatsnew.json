@@ -58,7 +58,9 @@
      "Auto Routes and Auto Clear: a secret click or Wither Impact right after a warp now goes on the landing tick instead of one tick later",
      "Dungeons Autopilot no longer thinks it is short of Superboom TNT when it has enough: only the tombs the crypt bonus still pays for count, so routes are no longer cut in the middle and gone back to. When booms really are short it keeps the ones that save the most time.",
      "The mana hand line in the log now names what had the hand at each mana pulse the best sword missed.",
-     "Auto Secret's insta clear records are written once when the disk is busy, instead of once per room behind each other"
+     "Auto Secret's insta clear records are written once when the disk is busy, instead of once per room behind each other",
+     "Dungeon Autopilot's Pick Up Missed Secrets now gets Archway's item secret instead of warping beside it and saying no way",
+     "Auto Blaze shoots the last Lower Blaze from the spot that gets to the secret chest soonest, and no longer warps a second time when a planned spot turns out to have no shot"
     ]
    }
   ]
