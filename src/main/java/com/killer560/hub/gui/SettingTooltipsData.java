@@ -53,6 +53,10 @@ final class SettingTooltipsData {
         d.put("chat when over", "Says in chat when the dungeon creation cooldown is over.");
         d.put("block instance creation", "Holds back /joininstance (and the /f7-style shortcuts) while the creation cooldown runs.");
         d.put("hud popup", "Shows a movable warning on screen for 6 seconds. Move it in the HUD editor.");
+        d.put("only my class's terminals", "Dungeon Sim F7 phase 3: everything your Sim Class does not do is already done by teammates when the phase starts, so you only have your own terminals, levers and device. Read as phase 3 starts.");
+        d.put("sim settings/ee3", "Which class does EE3 in section 2. Tank: the Tank does the top lever and the Healer does terminal 1. Heal: the other way round. Read as phase 3 starts.");
+        d.put("i3 already done", "The section 3 arrow device was already done by a teammate, so neither Healer nor Berserk has to do it. Read as phase 3 starts.");
+        d.put("i4 already done", "The section 4 target device was already done by a teammate, so Berserk does not have to do it. Read as phase 3 starts.");
         d.put("terror loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Terror set (default 1). Choosing a spot the Thermodynamic set sits in swaps the two. Left click forward, right click back. Saved.");
         d.put("thermodynamic loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Thermodynamic set (default 2). Choosing a spot the Terror set sits in swaps the two. Left click forward, right click back. Saved.");
         d.put("death (i4)", "Dungeon Sim F7 Boss: puts you on the i4 plate with your items. Storm dies 5 seconds later and Goldor comes about 3 seconds after that, as in the whole fight, so you can practice the Goldor stun. Same as /start i4.");

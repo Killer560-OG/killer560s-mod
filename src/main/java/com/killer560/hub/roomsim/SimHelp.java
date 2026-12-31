@@ -124,6 +124,8 @@ public final class SimHelp {
                 Line.text("Real Mob Looks (with it): mobs dressed as recorded on Hypixel"),
                 Line.text("Watcher Blood Camp: the Watcher runs the blood camp"),
                 Line.text("Watcher Blood Camp off: five seconds in Blood opens the portal"),
+                Line.text("Only My Class's Terminals: F7 P3 starts with the rest done"),
+                Line.text("Under it: EE3 (Tank or Heal), i3 / i4 Already Done"),
                 Line.text("Sim Armor: wear Terror or Thermodynamic"),
                 Line.text("Autostep / Gravity Talisman: step up full blocks, fall faster"),
                 Line.text("Also there: Dungeon Breaker charges, invites, Next / Previous Room keys"),

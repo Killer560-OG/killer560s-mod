@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * P3's twenty-nine stations - seventeen terminals, eight levers and four devices, 7/8/7/7 per section - as
@@ -119,12 +120,15 @@ public final class BossStations {
         }
     }
 
-    /** Spawns every station's stands (P3 begins). Stations of sections before {@code fromSection} start done. */
+    /**
+     * Spawns every station's stands (P3 begins). Stations of sections before {@code fromSection} start done, and so do the
+     * ones {@link SimClassTerms} says teammates did.
+     */
     static void spawn(ServerLevel level, int fromSection) {
-        SimClassTerms.reset();
+        Set<Station> mates = SimClassTerms.pick(level);
         for (int i = 0; i < ALL.size(); i++) {
             Station s = ALL.get(i);
-            done[i] = s.section() < fromSection;
+            done[i] = s.section() < fromSection || mates.contains(s);
             switch (s.kind()) {
                 case TERMINAL -> {
                     tops[i] = stand(level, s.at().x, s.at().y + TOP_DY, s.at().z, INACTIVE, false);
@@ -140,6 +144,12 @@ public final class BossStations {
                 BossBlocks.set(level, s.lever(), BossBlocks.of("minecraft:lever[face=floor,facing=north,powered=true]"));
             }
             refresh(i);
+            // Added already named: a stand's later changes only reach a client inside simulation distance, so a far one
+            // would keep its old text until the player came close.
+            level.addFreshEntity(tops[i]);
+            if (bottoms[i] != null) {
+                level.addFreshEntity(bottoms[i]);
+            }
         }
     }
 
@@ -156,7 +166,6 @@ public final class BossStations {
         }
         s.setCustomName(BossChat.legacy(name));
         s.setCustomNameVisible(true);
-        level.addFreshEntity(s);
         return s;
     }
 
@@ -226,15 +235,6 @@ public final class BossStations {
      * that section (its line carries that section's count), as on Hypixel. Returns false when it was already done.
      */
     static boolean complete(ServerLevel level, Station s, ServerPlayer by) {
-        return complete(level, s, name(by));
-    }
-
-    private static String name(ServerPlayer by) {
-        return by == null ? "Someone" : by.getGameProfile().name();
-    }
-
-    /** As above, for a teammate who is only a name ({@link SimClassTerms}). */
-    static boolean complete(ServerLevel level, Station s, String by) {
         int i = ALL.indexOf(s);
         if (done[i]) {
             return false;
@@ -251,10 +251,11 @@ public final class BossStations {
 
     /** Hypixel's completion line and subtitle for {@code s} as its section's {@code n}th. */
     static void announce(ServerLevel level, Station s, ServerPlayer by, int n) {
-        announce(level, s, name(by), n);
+        announce(level, s, by == null ? "Someone" : by.getGameProfile().name(), n);
     }
 
-    private static void announce(ServerLevel level, Station s, String name, int n) {
+    /** As above, for a teammate who is only a name ({@link SimClassTerms}). */
+    static void announce(ServerLevel level, Station s, String name, int n) {
         String verb = switch (s.kind()) {
             case TERMINAL -> "activated a terminal!";
             case LEVER -> "activated a lever!";

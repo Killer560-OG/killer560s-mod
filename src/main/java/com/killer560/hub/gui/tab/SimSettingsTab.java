@@ -150,8 +150,29 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
             prefs.myClassTerms = on;
             prefs.save();
-        }, () -> { }, null, contentX, y, contentWidth, 18));
+        }, () -> { }, requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
+        if (com.killer560.hub.roomsim.SimMenuPrefs.cached().myClassTerms || isSearchScan()) {
+            w.add(SettingsButtonWidget.cycling(ee3Text(), (btn, dir) -> {
+                com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
+                prefs.ee3Heal = !prefs.ee3Heal;
+                prefs.save();
+                btn.setMessage(ee3Text());
+            }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
+            w.add(onOffButton("i3 Already Done", () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().i3Done, on -> {
+                com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
+                prefs.i3Done = on;
+                prefs.save();
+            }, () -> { }, null, contentX, y, contentWidth, 18));
+            y += 22;
+            w.add(onOffButton("i4 Already Done", () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().i4Done, on -> {
+                com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
+                prefs.i4Done = on;
+                prefs.save();
+            }, () -> { }, null, contentX, y, contentWidth, 18));
+            y += 22;
+        }
         // Co-op Leaps: a co-op boss leap goes to the class's spot (Default) or to the player (Player).
         w.add(SettingsButtonWidget.cycling(coopLeapsText(), (btn, dir) -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
@@ -214,6 +235,10 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
 
     private static Component classLevelText() {
         return Component.literal("Sim Class Level: " + com.killer560.hub.roomsim.SimMenuPrefs.cached().classLevel);
+    }
+
+    private static Component ee3Text() {
+        return Component.literal("EE3: " + (com.killer560.hub.roomsim.SimMenuPrefs.cached().ee3Heal ? "Heal" : "Tank"));
     }
 
     private static Component coopLeapsText() {

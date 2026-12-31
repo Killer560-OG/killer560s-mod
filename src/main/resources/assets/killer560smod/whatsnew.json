@@ -51,7 +51,8 @@
      "AP3 Path routes no longer run past the last node when a speed change lands while the PC is busy",
      "Auto Routes: killing a mimic with Hyperion no longer shows a false server correction or sends the next warp twice",
      "Auto Clear no longer clicks a wither door that is already falling. Dungeon sim: a fallen door stays open (a late click on it put it back and spent a key).",
-     "Tic Tac Toe now shows done the moment you (or Auto Tic Tac Toe) click the last square that matters, instead of about 3 seconds later when Hypixel says so: dungeon map, score, Puzzle HUD and Autopilot. White until the room's chest is taken, then green. A click the server never takes is taken back."
+     "Tic Tac Toe now shows done the moment you (or Auto Tic Tac Toe) click the last square that matters, instead of about 3 seconds later when Hypixel says so: dungeon map, score, Puzzle HUD and Autopilot. White until the room's chest is taken, then green. A click the server never takes is taken back.",
+     "Dungeon sim, Only My Class's Terminals: Healer now has S3 terminal 2 and Berserk terminal 3; everything that is not yours is already done when phase 3 starts and reads done from any distance; new EE3 Tank/Heal selector and i3 / i4 Already Done switches"
     ]
    }
   ]

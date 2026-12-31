@@ -56,6 +56,11 @@ public final class SimMenuPrefs {
     public int classLevel = SimClasses.MAX_LEVEL;
     /** In the sim's P3 only his class's terminals, levers and device are his; teammates do the rest. */
     public boolean myClassTerms = false;
+    /** Under it: S2's high lever is the Healer's and its terminal 1 the Tank's (off: the other way round). */
+    public boolean ee3Heal = false;
+    /** Under it: the S3 (i3) and S4 (i4) devices were done by a teammate, whatever class would do them. */
+    public boolean i3Done = false;
+    public boolean i4Done = false;
     /** False = a boss leap goes to the class's spot, true = to where the other player stands (single-player always uses spots). */
     public boolean playerLeaps = false;
     /** The one-time "/help" chat hint has been shown. */
@@ -83,6 +88,9 @@ public final class SimMenuPrefs {
                 p.simClass = ConfigJson.getEnum(o, "simClass", com.killer560.hub.dungeonclass.DungeonClass.class, p.simClass);
                 p.classLevel = Math.max(1, Math.min(SimClasses.MAX_LEVEL, ConfigJson.getInt(o, "classLevel", p.classLevel)));
                 p.myClassTerms = ConfigJson.getBool(o, "myClassTerms", p.myClassTerms);
+                p.ee3Heal = ConfigJson.getBool(o, "ee3Heal", p.ee3Heal);
+                p.i3Done = ConfigJson.getBool(o, "i3Done", p.i3Done);
+                p.i4Done = ConfigJson.getBool(o, "i4Done", p.i4Done);
                 p.playerLeaps = ConfigJson.getBool(o, "playerLeaps", p.playerLeaps);
                 p.helpHintShown = ConfigJson.getBool(o, "helpHintShown", p.helpHintShown);
             }
@@ -117,6 +125,9 @@ public final class SimMenuPrefs {
         o.addProperty("simClass", simClass.name());
         o.addProperty("classLevel", classLevel);
         o.addProperty("myClassTerms", myClassTerms);
+        o.addProperty("ee3Heal", ee3Heal);
+        o.addProperty("i3Done", i3Done);
+        o.addProperty("i4Done", i4Done);
         o.addProperty("playerLeaps", playerLeaps);
         o.addProperty("helpHintShown", helpHintShown);
         cached = this;

@@ -207,14 +207,8 @@ public final class BossDevices {
                 ssAllOff(level);
             }
             case 2 -> lightsDone = true;
-            case 3 -> {
-                arrowsDone = true;
-                for (int i = 0; solution != null && i < 25; i++) {
-                    if (solution[i] >= 0 && frames[i] != null) {
-                        frames[i].setRotation(solution[i]);
-                    }
-                }
-            }
+            // Hung again solved: a turn of a frame outside simulation distance would not reach the client until he came near.
+            case 3 -> arrows(level, true);
             default -> {
                 targetDone = true;
                 if (lit != null) {

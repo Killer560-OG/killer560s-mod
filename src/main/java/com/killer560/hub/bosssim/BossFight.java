@@ -1556,8 +1556,17 @@ public final class BossFight {
             gateDown[done] = true;
             BossGates.gone(level, done);
         }
+        for (int sec = section; sec <= 4; sec++) {
+            if (BossStations.isDone(BossStations.device(sec))) {
+                BossDevices.teammateDone(level, sec);
+            }
+        }
         if (section >= 5) {
             openCore(false);
+        } else {
+            // A section with nothing left from the start opens its gate by itself.
+            SimClassTerms.sectionOpened(level, section);
+            onStationDone(level, BossStations.device(section));
         }
         showBar("§c§lGoldor", 1f);
     }
@@ -1600,7 +1609,6 @@ public final class BossFight {
             blowGate(section);
         }
         BossDevices.tick(level);
-        SimClassTerms.tick(level, section, t);
         if (goldor != null && goldorDeadAt < 0) {
             moveGoldor();
         }
@@ -1797,6 +1805,7 @@ public final class BossFight {
             goldorSprintFrom = t + 48 + RNG.nextInt(12);
             goldorSprintSec = sec;
         }
+        SimClassTerms.sectionOpened(level, section);
         // A device done before its section began counts the moment that section opens, as on Hypixel.
         onStationDone(level, BossStations.device(section));
     }
