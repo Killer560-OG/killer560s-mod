@@ -140,7 +140,8 @@ public final class ManaHand {
         lastShown = shown;
         int best = best(inv);
         if (best == shown) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
-        if (changed) return "slot just changed"; // vanilla tells the server his change first
+        // Vanilla tells the server his own change first. A feature's is told ahead of its next action, so the sword goes now.
+        if (changed && !HotbarSelect.selectedLately(shown)) return "slot just changed";
         // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.
         if (!armed && PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
         if (!HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || HotbarSelect.dugInWireTick()) return "hand used that tick";
