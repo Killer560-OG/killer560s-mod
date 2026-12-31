@@ -3269,6 +3269,17 @@ public final class ClearExecutor {
         return true;
     }
 
+    /** The hops' body back to his view now, ahead of a turn another owner makes inside the last landing's answer. */
+    public static void handBack(LocalPlayer player) {
+        BODY.giveBack(player);
+    }
+
+    /** Whether he stands on a fast trip's last landing, its server packet applied and not answered yet. */
+    public static boolean onLastLanding(LocalPlayer player) {
+        return goalFastArrival && pendingInteract == null && (nodes == null || nodes.isEmpty()) && confirmed < issued.size()
+                && issued.get(issued.size() - 1).distanceToSqr(player.position()) < 0.01;
+    }
+
     /** Trips ended on a landing still in flight ({@link #finishArrivalAhead}), ever - for the testkit. */
     private static int arrivalsAhead = 0;
 

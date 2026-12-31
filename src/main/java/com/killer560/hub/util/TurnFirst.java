@@ -337,11 +337,12 @@ public final class TurnFirst {
         return settle(player, ray.test(eye, end), aimPoint, ray, cubeRay(cube, range), cube, reach, pos.toShortString());
     }
 
-    /** The turn of {@link #readyBlock} alone, a tick before its click goes from {@code eye}: nothing is claimed ready by it. */
-    public void turnAhead(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach, Vec3 eye) {
+    /** The turn of {@link #readyBlock} alone, a tick before its click goes from {@code eye}: nothing is claimed ready by it.
+     *  @return true when the body's look strikes the block from there already, so nothing was turned */
+    public boolean turnAhead(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach, Vec3 eye) {
         aheadEye = eye;
         try {
-            readyBlock(player, level, pos, aimPoint, reach);
+            return readyBlock(player, level, pos, aimPoint, reach);
         } finally {
             aheadEye = null;
         }

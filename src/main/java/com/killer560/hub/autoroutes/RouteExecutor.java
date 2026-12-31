@@ -4052,7 +4052,8 @@ public final class RouteExecutor {
         for (BlockPos pos : BlockPos.betweenClosed(eye.offset(-CLICKABLE_SCAN, -CLICKABLE_SCAN, -CLICKABLE_SCAN),
                 eye.offset(CLICKABLE_SCAN, CLICKABLE_SCAN, CLICKABLE_SCAN))) {
             if (com.killer560.hub.dungeonbreaker.BreakerGuard.isSecretBlock(client.level, pos)
-                    && !com.killer560.hub.cheatutils.SecretAuraFeature.isDone(pos)) {
+                    && !com.killer560.hub.cheatutils.SecretAuraFeature.isDone(pos)
+                    && !com.killer560.hub.cheatutils.SecretAuraFeature.clickPending(pos)) {
                 return false;
             }
         }
@@ -4161,7 +4162,7 @@ public final class RouteExecutor {
             }
         } else if (waitBegins && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()
                 && !Activities.isRunning("blinkcharge")) {
-            com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);
+            com.killer560.hub.cheatutils.SecretAuraFeature.clickOnLanding(client);
         }
     }
 
@@ -6763,7 +6764,7 @@ public final class RouteExecutor {
      * Read at the START of the tick, before the route's own tick: the state the route left last tick.
      */
     public static boolean secretAuraMayClick() {
-        if (!running) {
+        if (landingNode != null || !running) {
             return true;
         }
         RouteNode node = activeNode;
@@ -6782,7 +6783,7 @@ public final class RouteExecutor {
      * while Auto Secret holds the next trip for the room's last secrets.
      */
     public static boolean awaitsSecretClick() {
-        return !AutoRoutesConfig.getInstance().isLegitMode() && (running ? secretAuraMayClick()
+        return !AutoRoutesConfig.getInstance().isLegitMode() && (running || landingNode != null ? secretAuraMayClick()
                 : com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart());
     }
 
@@ -6792,8 +6793,8 @@ public final class RouteExecutor {
      * no route running it is the held first warp of Auto Secret's next trip.
      */
     public static net.minecraft.world.item.ItemStack useBehindClick(LocalPlayer player) {
-        RouteNode node = null;
-        if (running) {
+        RouteNode node = landingNode;
+        if (node == null && running) {
             node = activeNode;
             if (node == null || awaitPhaseDone
                     || AwaitEvents.secrets() + awaitRemembered.size() + 1 < Math.max(1, node.awaitAmount)) {
@@ -9372,6 +9373,58 @@ public final class RouteExecutor {
                 : Map.entry(stackFor(ordered.get(n)), frame);
     }
 
+    /** Await nodes whose click's look went out inside the landing's own teleport answer - read by the testkit. */
+    private static int secretAnswerTurns;
+
+    public static int secretAnswerTurns() {
+        return secretAnswerTurns;
+    }
+
+    /** The await node the landing being answered fires at once, while {@link #secretLookInAnswer} asks Secret Aura; else null. */
+    private static RouteNode landingNode;
+
+    public static boolean onLandingAnswer() {
+        return landingNode != null;
+    }
+
+    /**
+     * He is on a landing the server has not been answered for yet, and it fires a node that awaits a secret: Secret Aura
+     * turns the body now, so the answer carries the look and its click goes on this landing's own tick ({@link #tickAwait})
+     * instead of a turn tick later.
+     */
+    public static void secretLookInAnswer(Minecraft client) {
+        LocalPlayer player = client.player;
+        if (AutoRoutesConfig.getInstance().isLegitMode() || Activities.isRunning("blinkcharge")
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || com.killer560.hub.util.HotbarSelect.usesInWireTick() > 0) {
+            return;
+        }
+        Map.Entry<List<RouteNode>, RouteCoords.Frame> fired = firedByLanding(player, player.position());
+        RouteNode first = null;
+        for (RouteNode n : fired == null ? List.<RouteNode>of() : fired.getKey()) {
+            first = n;
+            if (n.awaitEnabled || n.type != RouteNode.Type.START
+                    && !(n.type == RouteNode.Type.PATH && (n.pathHops == null || n.pathHops.isEmpty()))) {
+                break;   // a start or a path's end sends nothing: the node after it acts on the same tick
+            }
+        }
+        if (first == null || !waitsForSecret(first) || running && (!RouteRunMemory.allClaimed(AwaitEvents.windowSecrets())
+                || RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, first)))) {
+            return;
+        }
+        landingNode = first;
+        try {
+            com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);
+        } finally {
+            landingNode = null;
+        }
+        RouteRotation.rebase();
+        if (com.killer560.hub.cheatutils.SecretAuraFeature.turnOut()) {
+            secretAnswerTurns++;
+            LOGGER.info("[AutoRoutes] Secret click's look ({} / {}) inside the teleport answer", String.format(Locale.US, "%.2f",
+                    Mth.wrapDegrees(player.getYRot())), String.format(Locale.US, "%.2f", player.getXRot()));
+        }
+    }
+
     /** Only where the node would have had to turn: the look the answer carries anyway misses its block from the landed
      *  eye, and the saved look strikes it from there. Anywhere else the node's own aim is no slower, so it keeps it. */
     private static boolean boomLookGains(LocalPlayer player, Vec3 target, RouteNode node, RouteCoords.Frame in, float yaw) {
@@ -9705,6 +9758,11 @@ public final class RouteExecutor {
     /** Secret Aura is about to turn for the click this node waits on: gives the body back now, as {@link #tickView} does later
      *  in the same tick. Never in a tick that carried a use or click (its look must be the one the next move reports). */
     public static void handBackForAwait(Minecraft client) {
+        if (landingNode != null) {
+            BODY.giveBack(client.player);
+            com.killer560.hub.livemap.autoclear.ClearExecutor.handBack(client.player);
+            return;
+        }
         if ((awaitHeld || !running) && !TrapRun.active() && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             tickView(client);
         }

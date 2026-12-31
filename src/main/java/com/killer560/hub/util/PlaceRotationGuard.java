@@ -192,6 +192,15 @@ public final class PlaceRotationGuard {
     }
 
     /**
+     * A feature turned the body from {@code from} for the teleport answer about to be built, which passes neither
+     * {@link #beforeSend} nor {@link #beforeUse}: a repeating turn is moved here. It stays moved, so the click on this
+     * tick is made from exactly the look the server heard.
+     */
+    public static void beforeAnswer(LocalPlayer self, float from) {
+        if (self.getYRot() != from) nudge(self, from);
+    }
+
+    /**
      * The yaw to aim at instead of {@code yaw} when the turn to it would repeat a click turn, else {@code yaw}. For a
      * feature that sends its own {@code use_item} with an aim (a map hop, a route warp, an Aimed Warp): nothing can move it afterwards
      * (BadPacketsJ), and equal aim turns of two hops flag when Grim drops the clicks between them.

@@ -1592,6 +1592,53 @@ public final class AutoClearFeature {
         castAhead(client, player);
     }
 
+    /**
+     * On a trip's last landing, its packet applied and not answered yet, with a starred mob of the room inside a Wither
+     * Impact from there: the body looks straight down in the answer itself, so the cast goes on this landing's tick. Where
+     * {@link #aimForLanding} already turned it (a landing seen coming), nothing is left to do.
+     */
+    public static void castLookInAnswer(Minecraft client) {
+        LocalPlayer player = client.player;
+        if (!running || phase != Phase.TRAVEL || keyTrip || quizTrip || doorTarget >= 0 || player.getXRot() > 89.5f
+                || weaponNow != AutoClearConfig.Weapon.HYPERION || hisUseClicksQueued(client) > 0
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || com.killer560.hub.util.HotbarSelect.usesInWireTick() > 0
+                || Activities.isRunning("blinkcharge") || com.killer560.hub.util.TurnFirst.anyTurnOut()
+                || !ClearExecutor.onLastLanding(player)) {
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        int room = layout.roomAtWorld(player.getX(), player.getZ());
+        if (room < 0 || starredIn(client, layout, room).stream()
+                .noneMatch(e -> WeaponReach.hyperionHits(player.position(), e.getBoundingBox()))) {
+            return;
+        }
+        ClearExecutor.handBack(player);
+        turnForCast(player, player.getYRot(), 90f);
+        bodyWanted = true;
+        answerLooks++;
+        LOGGER.info("[AutoClear] looking straight down inside the teleport answer: the cast can go on this landing's tick");
+    }
+
+    /** Landings answered with the cast's look, and casts whose item swap went in the use's own tick, ever - for the testkit. */
+    private static int answerLooks = 0;
+    private static int swapCasts = 0;
+
+    public static int answerLooks() {
+        return answerLooks;
+    }
+
+    public static int swapCasts() {
+        return swapCasts;
+    }
+
+    /** The server already has this look and this spot, so a cast along it needs no tick to be heard. */
+    private static boolean castHeard(LocalPlayer player, float yaw, float pitch) {
+        float[] heard = com.killer560.hub.util.RightClick.heardLook();
+        return heard != null && Math.abs(heard[1] - pitch) < 0.5f
+                && (pitch > 89.5f || Math.abs(Mth.wrapDegrees(heard[0] - yaw)) < 0.5f)
+                && com.killer560.hub.util.RightClick.heardFeet(player).distanceToSqr(player.position()) < 1.0E-6;
+    }
+
     /** Wither Impacts sent on a trip's last landing before the server answered it, ever - for the testkit. */
     private static int castsAhead = 0;
     /** The landing the last such cast went on: one a landing, however long its answer takes. */
@@ -8315,7 +8362,10 @@ public final class AutoClearFeature {
             return false;
         }
         if (swapped) {
-            return false;   // already aimed: the use goes next tick, a tick after the swap the server has heard
+            if (!castHeard(player, yaw, pitch) || hisUseClicksQueued(client) > 0) {
+                return false;   // the use goes next tick
+            }
+            swapCasts++;   // slot, then use, in one tick, on a look the server has: nothing is left to wait for
         }
         if (stands && ClearExecutor.sneakIsOurs() && player.getLastSentInput().shift()) {
             releaseUse(client);   // the kept sneak goes up in this tick's input, the use the tick after

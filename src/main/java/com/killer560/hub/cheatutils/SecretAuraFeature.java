@@ -239,7 +239,8 @@ public final class SecretAuraFeature {
      * keys held (those looks go by {@code PacketLook}). Client thread.
      */
     public static void turnAhead(Minecraft client) {
-        if (!mayTurnAhead(client)) {
+        aheadHits = false;
+        if (!TURN.isTurned() && !mayTurnAhead(client)) {
             return;
         }
         lookOnly = true;
@@ -248,6 +249,61 @@ public final class SecretAuraFeature {
         } finally {
             lookOnly = false;
         }
+    }
+
+    /** Whether this aura's turn is out (turned, not given back). */
+    public static boolean turnOut() {
+        return TURN.isTurned();
+    }
+
+    /** The last {@link #turnAhead} found its target on the look the body has already. */
+    private static boolean aheadHits;
+    /** {@link #clickOnLanding} is clicking: the sneak the landing warp left at the server counts as ours. */
+    private static boolean onLanding;
+    /** Clicks sent on the landing's own tick, ever - for the testkit. */
+    private static int landingClicks;
+
+    public static int landingClicks() {
+        return landingClicks;
+    }
+
+    /**
+     * Auto Routes' node began its wait this tick. Where the server has already heard a look that strikes the secret (the
+     * landing's answer carried it, {@code RouteExecutor.secretLookInAnswer}) the click goes now; anywhere else the body
+     * turns now and the click goes the next tick.
+     */
+    public static void clickOnLanding(Minecraft client) {
+        float[] heard = com.killer560.hub.util.RightClick.heardLook();
+        if (heard != null && !com.killer560.hub.util.PacketLook.keysHeld(client.player)
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(heard[0] - client.player.getYRot())) < 0.01f
+                && Math.abs(heard[1] - client.player.getXRot()) < 0.01f
+                && com.killer560.hub.util.RightClick.heardFeet(client.player).distanceToSqr(client.player.position()) < 1.0E-6) {
+            int before = lastClickSeq;
+            onLanding = true;
+            try {
+                turnAhead(client);
+                if (aheadHits) {
+                    // The quiet tick after a position packet is for looks the server has not heard; the answer carried this one.
+                    com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA, 0);
+                    tick(client);
+                }
+            } finally {
+                onLanding = false;
+            }
+            if (lastClickSeq != before) {
+                landingClicks++;
+                LOGGER.info("[SecretAura] clicked on the landing's own tick: its answer carried the look tick={}", tickNow());
+                return;
+            }
+        }
+        turnAhead(client);
+    }
+
+    /** The warp's crouch is still at the server under a click for the node he lands on, and that click can go through it. */
+    private static boolean landingCrouch(Minecraft client) {
+        return (onLanding || com.killer560.hub.modules.Modules.installed("autoroutes")
+                && com.killer560.hub.autoroutes.RouteExecutor.onLandingAnswer())
+                && client.player.getLastSentInput().shift() && client.player.isShiftKeyDown() && !client.options.keyShift.isDown();
     }
 
     private static boolean mayTurnAhead(Minecraft client) {
@@ -264,14 +320,14 @@ public final class SecretAuraFeature {
      * with his own sneak key down, or when a route's await keeps the sneak for this click.
      */
     private static boolean sneakEnds(Minecraft client) {
-        return lookOnly && client.player.isShiftKeyDown() && !client.options.keyShift.isDown()
+        return lookOnly && client.player.isShiftKeyDown() && !client.options.keyShift.isDown() && !(landingCrouch(client) && crouchClicks(client))
                 && !(com.killer560.hub.modules.Modules.installed("autoroutes")
                 && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs());
     }
 
     static void tick(Minecraft client) {
         // First, always: a body turned for a click is held for it and given back the tick after, whatever gates below.
-        if (!lookOnly) {
+        if (!lookOnly && !onLanding) {
             TURN.tick(client.player);
         }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
@@ -522,8 +578,8 @@ public final class SecretAuraFeature {
         // secret comes into range, so etherwarping across a room would leave a route half done. Placed here so the
         // bookkeeping above still runs. A trip held at its start (Auto Secret's last-node wait) has not moved him, so
         // it does not stand down.
-        if (Activities.isRunning("mapwarps")
-                && !com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart()) {
+        if (Activities.isRunning("mapwarps") && !com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart()
+                && !(lookOnly && routeWaits && com.killer560.hub.autoroutes.RouteExecutor.onLandingAnswer())) {
             logHeld("mapTravel", "interactive map trip running target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
@@ -591,7 +647,8 @@ public final class SecretAuraFeature {
         }
         if (lookOnly || ahead) {
             if (hit != null && !cfg.auraSkipsTurn()) {
-                TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0, eye);
+                aheadHits = TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0,
+                        eye) && eye.equals(client.player.getEyePosition());
             }
             if (ahead && !TURN.isTurned()) {
                 // Nothing moved: the tick is another actor's.
@@ -949,7 +1006,7 @@ public final class SecretAuraFeature {
 
     /** The sneak he has now is our own automation's and the item in hand lets the click through it. */
     private static boolean crouchClicks(Minecraft client) {
-        return (crouchItem(client) || swapsForClick(client)) && ourSneak();
+        return (crouchItem(client) || swapsForClick(client)) && ourSneak(client);
     }
 
     /**
@@ -966,11 +1023,11 @@ public final class SecretAuraFeature {
         ItemStack next = com.killer560.hub.autoroutes.RouteExecutor.useBehindClick(client.player);
         return next != null && (com.killer560.hub.util.ClickGap.itemKey(next)
                 .equals(com.killer560.hub.util.ClickGap.itemKey(client.player.getMainHandItem()))
-                || !crouchItem(client) && ourSneak());
+                || !crouchItem(client) && ourSneak(client));
     }
 
-    private static boolean ourSneak() {
-        return com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
+    private static boolean ourSneak(Minecraft client) {
+        return landingCrouch(client) || com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()
                 || com.killer560.hub.modules.Modules.installed("autoroutes")
                 && com.killer560.hub.autoroutes.RouteExecutor.sneakIsOurs();
     }
@@ -1148,6 +1205,12 @@ public final class SecretAuraFeature {
     /** Shared with {@code secrettrigger.SecretTriggerbotFeature}: whether this secret is already looted/flipped. */
     public static boolean isDone(BlockPos pos) {
         return done.contains(pos.asLong());
+    }
+
+    /** Clicked, and the server's answer (the flip, the open lid) is still due; false again once a re-try is near. */
+    public static boolean clickPending(BlockPos pos) {
+        Attempt a = attempts.get(pos.asLong());
+        return a != null && com.killer560.hub.blink.BlinkCharge.nowMs() - a.lastMs() < RETRY_AFTER_MS - RETRY_SOON_MS;
     }
 
     /** The prediction sequence of this aura's last click when it went to the chest at {@code pos}, else -1. */

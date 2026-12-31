@@ -94,7 +94,7 @@ public final class SecretDrops {
             return "its entity is already gone, so it cannot be told from a Journal or a head";
         }
         if (!(item instanceof ItemEntity ie)) {
-            return null;
+            return "it is no item (an experience orb or an arrow)";
         }
         String name = net.minecraft.ChatFormatting.stripFormatting(ie.getItem().getHoverName().getString());
         if (!isDungeonItemDrop(name)) {

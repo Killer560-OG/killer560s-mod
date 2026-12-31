@@ -54,7 +54,8 @@
      "Tic Tac Toe now shows done the moment you (or Auto Tic Tac Toe) click the last square that matters, instead of about 3 seconds later when Hypixel says so: dungeon map, score, Puzzle HUD and Autopilot. White until the room's chest is taken, then green. A click the server never takes is taken back.",
      "Dungeon sim, Only My Class's Terminals: Healer now has S3 terminal 2 and Berserk terminal 3; everything that is not yours is already done when phase 3 starts and reads done from any distance; new EE3 Tank/Heal selector and i3 / i4 Already Done switches",
      "Command Auto Correct now turns a floor command that does not exist into the one you meant: /f8 and /f9 go out as /f7, /m8 and /m9 as /m7, and /m77 as /m7",
-     "Dungeon sim: starting a boss fight with no sim world open no longer drops the fight as soon as the world appears, so its terminals answer clicks. Bug reports now record what each click was aimed at, and whether it left the game."
+     "Dungeon sim: starting a boss fight with no sim world open no longer drops the fight as soon as the world appears, so its terminals answer clicks. Bug reports now record what each click was aimed at, and whether it left the game.",
+     "Auto Routes and Auto Clear: a secret click or Wither Impact right after a warp now goes on the landing tick instead of one tick later"
     ]
    }
   ]

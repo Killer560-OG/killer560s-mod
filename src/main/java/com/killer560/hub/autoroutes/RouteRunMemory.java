@@ -418,6 +418,11 @@ public final class RouteRunMemory {
         return boomedNodes.contains(key);
     }
 
+    /** Whether met awaits have used all of these: none is left for the next node's await. */
+    static boolean allClaimed(java.util.Collection<String> keys) {
+        return claimed.containsAll(keys);
+    }
+
     /** A node's await was met by {@code keys} (its window's secrets plus any remembered ones). */
     static void met(String nodeKey, java.util.Collection<String> keys) {
         check();

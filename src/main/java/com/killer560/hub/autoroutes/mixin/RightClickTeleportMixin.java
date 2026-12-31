@@ -24,6 +24,9 @@ public abstract class RightClickTeleportMixin {
     private static final String ENSURE_SAME_THREAD =
             "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V";
 
+    @Unique
+    private static final String ANSWER = "net/minecraft/network/protocol/game/ServerboundAcceptTeleportationPacket";
+
     /**
      * Before vanilla applies the packet and answers it: a path hop landing may turn the body to the next hop's look
      * here, so the answer carries it ({@code RouteExecutor.beforeTeleportAnswer}). Nothing is canceled.
@@ -41,6 +44,32 @@ public abstract class RightClickTeleportMixin {
                     .calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(mc.player), packet.change(),
                             packet.relatives());
             com.killer560.hub.autoroutes.RouteExecutor.beforeTeleportAnswer(mc.player, target.position());
+        } catch (Throwable t) {
+            killer560smod$rightClickTeleport$threw(t);
+        }
+    }
+
+    /**
+     * The packet applied (he stands on the landing), its answer not built yet: a body turned here goes out in the answer,
+     * so a click or cast that needs a look the server has heard can go on the landing's own tick. Not where the server
+     * sets the look itself: its answer must carry that one.
+     */
+    @Inject(method = "handleMovePlayer", at = @At(value = "NEW", target = ANSWER), require = 0)
+    private void killer560smod$landedBeforeAnswer(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || mc.player == null || mc.player.isPassenger()
+                    || !mc.isSameThread() || !packet.relatives().containsAll(net.minecraft.world.entity.Relative.ROTATION)) {
+                return;
+            }
+            float yaw = mc.player.getYRot();
+            if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
+                com.killer560.hub.autoroutes.RouteExecutor.secretLookInAnswer(mc);
+            }
+            if (com.killer560.hub.modules.Modules.installed("autoclear")) {
+                com.killer560.hub.autoclear.AutoClearFeature.castLookInAnswer(mc);
+            }
+            com.killer560.hub.util.PlaceRotationGuard.beforeAnswer(mc.player, yaw);
         } catch (Throwable t) {
             killer560smod$rightClickTeleport$threw(t);
         }
