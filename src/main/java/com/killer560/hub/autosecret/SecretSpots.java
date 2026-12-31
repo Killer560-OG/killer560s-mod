@@ -12,6 +12,11 @@ public final class SecretSpots {
     /** Ticks an essence in reach is waited for before its skull is there (Hypixel places it 0 to 4 ticks after he comes in reach). */
     private static final int ESSENCE_APPEAR_TICKS = 8;
 
+    /** {@link #ITEM_APPEAR_TICKS}, longer where the server hearing of him and its answer take longer. */
+    public static int itemAppearTicks() {
+        return com.killer560.hub.util.PingTracker.answerTicks(ITEM_APPEAR_TICKS);
+    }
+
     /** For the testkit: the room database's chest spots (a sim arena has none); null reads the real ones. */
     static java.util.List<net.minecraft.core.BlockPos> chestSpotsForTest;
     /** {@link #chestSpotsForTest} for its essences. */
@@ -27,7 +32,7 @@ public final class SecretSpots {
      */
     public static String chestNotThereYet(Minecraft client, long waited) {
         com.killer560.hub.cheatutils.CheatUtilsConfig cfg = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance();
-        if (waited >= ITEM_APPEAR_TICKS || !cfg.isSecretAuraEnabled() || !cfg.isAuraChests() || client.level == null) {
+        if (waited >= itemAppearTicks() || !cfg.isSecretAuraEnabled() || !cfg.isAuraChests() || client.level == null) {
             return null;
         }
         double reachSq = cfg.getAuraRange() * cfg.getAuraRange();
@@ -47,7 +52,7 @@ public final class SecretSpots {
 
     /** {@link #chestNotThereYet} for an essence Secret Aura takes from here: its skull, too, is placed only once he is near. */
     public static String essenceNotThereYet(Minecraft client, long waited) {
-        if (waited >= ESSENCE_APPEAR_TICKS || client.level == null) {
+        if (waited >= com.killer560.hub.util.PingTracker.answerTicks(ESSENCE_APPEAR_TICKS) || client.level == null) {
             return null;
         }
         net.minecraft.core.BlockPos at = essenceFrom(client, client.player.position(), pos -> client.level.getBlockState(pos).isAir());

@@ -1333,7 +1333,7 @@ public final class AutoSecretFeature {
             if (lying && there.stream().allMatch(e -> com.killer560.hub.util.PickupRoom.cannotTake(client.player, e, waited))) {
                 continue;
             }
-            if (lying || waited < ITEM_APPEAR_TICKS) {
+            if (lying || waited < SecretSpots.itemAppearTicks()) {
                 return "the item at " + at.toShortString() + (lying ? "" : " (not there yet)");
             }
         }

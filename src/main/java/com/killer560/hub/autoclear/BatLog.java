@@ -334,8 +334,8 @@ public final class BatLog {
         if (s.batId < 0) {
             Bat bat = findBat(client, s, since);
             if (bat == null) {
-                if (since >= APPEAR_TICKS) {
-                    end(s, now, s.eye, "no bat seen within " + APPEAR_TICKS + " ticks of the use");
+                if (since >= com.killer560.hub.util.PingTracker.answerTicks(APPEAR_TICKS)) {
+                    end(s, now, s.eye, "no bat seen within " + since + " ticks of the use");
                 }
                 return false;
             }
@@ -367,9 +367,11 @@ public final class BatLog {
         double radius = APPEAR_RADIUS + Math.max(0, since) * WeaponReach.BAT_BLOCKS_PER_TICK * 1.5;
         Bat best = null;
         double bestD = Double.MAX_VALUE;
+        // A use this close to the bat showing cannot have made it: its own answer is a round trip away.
+        long trip = com.killer560.hub.util.PingTracker.roundTripTicks();
         for (Bat bat : client.level.getEntitiesOfClass(Bat.class, new AABB(s.eye, s.eye).inflate(radius),
                 b -> b.isAlive() && !CLAIMED.contains(b.getId()))) {
-            if (bat.tickCount > since + 2 || newerShotBefore(s, s.useTick + since - bat.tickCount)) {
+            if (bat.tickCount > since + 2 || newerShotBefore(s, s.useTick + since - bat.tickCount - trip)) {
                 continue;   // was there before this use (a secret bat, another shot's), or came after a newer use
             }
             Vec3 at = com.killer560.hub.util.EntityPos.server(bat);
@@ -383,13 +385,13 @@ public final class BatLog {
     }
 
     /**
-     * Whether a newer shot still without a bat was used before {@code spawned}: the bat is that shot's, not this older
+     * Whether a newer shot still without a bat was used before {@code latest}: the bat is that shot's, not this older
      * one's. Without it one dropped cast left a shot whose growing search radius took every later cast's bat, so each new
      * cast read "no bat seen" and Auto Clear warped between two blocks shooting again for minutes.
      */
-    private static boolean newerShotBefore(Shot s, long spawned) {
+    private static boolean newerShotBefore(Shot s, long latest) {
         for (Shot t : LIVE) {
-            if (t != s && t.batId < 0 && t.endTick < 0 && t.useTick > s.useTick && t.useTick < spawned) {
+            if (t != s && t.batId < 0 && t.endTick < 0 && t.useTick > s.useTick && t.useTick < latest) {
                 return true;
             }
         }

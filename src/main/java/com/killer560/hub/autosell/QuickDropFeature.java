@@ -4,6 +4,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.PingTracker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -42,7 +43,7 @@ import java.util.Set;
  */
 public final class QuickDropFeature {
 
-    /** Ticks no other stack starts after a first tap on a double-tap account: Hypixel's refusal is back within 4. */
+    /** Ticks (or the round trip) no other stack starts after a first tap on a double-tap account: the refusal is due by then. */
     private static final int ANSWER_TICKS = 5;
     /** A press on the same slot this soon after its refused one is the pair's second tap: Hypixel took one 0.68 s after the
      *  first and refused one 1.3 s after. */
@@ -79,6 +80,8 @@ public final class QuickDropFeature {
     }
 
     public static void register() {
+        PingTracker.register();
+        PingTracker.addDemand(() -> AutoSellConfig.getInstance().isQuickDropEnabled());
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("QuickDropFeature.tick", QuickDropFeature::tick));
         // Only his own input resets the wait: our throws go through handleContainerInput, not these screen events.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
@@ -196,7 +199,7 @@ public final class QuickDropFeature {
             // The same stack back in its slot on a double-tap account: Hypixel refused that press, the next one drops it.
             boolean tap = doubleTap && !stack.isEmpty() && t.key().equals(key(stack));
             if (!tap && age < 20) {
-                free &= !t.first() || age >= ANSWER_TICKS;
+                free &= !t.first() || age >= PingTracker.answerTicks(ANSWER_TICKS);
                 continue;
             }
             it.remove();

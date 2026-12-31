@@ -4316,7 +4316,7 @@ public final class RouteExecutor {
                         * com.killer560.hub.autosecret.SecretSpots.ITEM_DUE_RANGE) {
                     continue; // too far for it to appear for him here
                 }
-                if (ticks < com.killer560.hub.autosecret.SecretSpots.ITEM_APPEAR_TICKS) {
+                if (ticks < com.killer560.hub.autosecret.SecretSpots.itemAppearTicks()) {
                     awaitItemPending = true; // it may still appear
                     return null;
                 }

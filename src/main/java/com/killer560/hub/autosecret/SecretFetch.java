@@ -332,7 +332,7 @@ final class SecretFetch {
 
     /** Ticks a secret is waited for at its spot: a seen one as a fetch does, an unseen item its spawn and the lag. */
     static int waitTicks(Go go, long lagMark) {
-        return (go.seen() || go.secret().kind() != MissedSecrets.Kind.ITEM ? 40 : SecretSpots.ITEM_APPEAR_TICKS)
+        return (go.seen() || go.secret().kind() != MissedSecrets.Kind.ITEM ? 40 : SecretSpots.itemAppearTicks())
                 + ServerLag.ticksSince(lagMark);
     }
 

@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.util.PingTracker;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.puzzlesolvers.BeamsSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -394,11 +395,14 @@ public final class AutoBeams {
     private static final int MELEE_CONFIRM_TICKS = 12;
     /** The same for a shot: the arrow's flight comes on top of the round trip. */
     private static final int SHOT_CONFIRM_TICKS = 20;
+    private static int confirmTicks(boolean shot) {
+        return PingTracker.answerTicks(MELEE_CONFIRM_TICKS) + (shot ? SHOT_CONFIRM_TICKS - MELEE_CONFIRM_TICKS : 0);
+    }
     /** Ticks an Aspect of the Void teleport may take to land before it counts as dropped: twice the measured landing time
      *  plus four (at least 8; 20 before 2026-11-18, waited out by every silent refusal), and any server stall since. */
     private static long dashTimeout() {
         int travel = REPOSITION.lastTravelTicks();
-        return Math.max(8, 2 * (travel < 0 ? 4 : travel) + 4) + com.killer560.hub.util.ServerLag.ticksSince(dashLag);
+        return PingTracker.answerTicks(Math.max(8, 2 * (travel < 0 ? 4 : travel) + 4)) + com.killer560.hub.util.ServerLag.ticksSince(dashLag);
     }
     /** Unanswered hits on one lantern before its pair is set aside for another. */
     private static final int MELEE_MAX_TRIES = 4;
@@ -838,7 +842,7 @@ public final class AutoBeams {
                 } else {
                     join(h.lantern(), partner);
                 }
-            } else if (now - h.tick() >= (h.shot() ? SHOT_CONFIRM_TICKS : MELEE_CONFIRM_TICKS)
+            } else if (now - h.tick() >= confirmTicks(h.shot())
                     + com.killer560.hub.util.ServerLag.ticksSince(h.lag())) {
                 refused(PENDING.remove(i), now);
             }
@@ -1117,7 +1121,7 @@ public final class AutoBeams {
         AutoReposition.releaseSneak(client);
         CAMERA.release(player);
         finalLantern = lantern;
-        AutoPuzzleActivity.endedPending(AutoBeams::finalAnswered, MELEE_CONFIRM_TICKS);
+        AutoPuzzleActivity.endedPending(AutoBeams::finalAnswered, confirmTicks(false));
     }
 
     private static BlockPos finalLantern;

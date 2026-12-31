@@ -6941,7 +6941,7 @@ public final class AutoClearFeature {
             var shot = com.killer560.hub.autoclear.BatLog.shot(u.shot());
             if (shot == null || Math.abs(shot.useTick - u.sent()) > 2 || shot.seenTick >= 0 || !doomed.containsKey(en.getKey())) {
                 it.remove();
-            } else if (now - u.sent() >= SEEN_BAT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(u.lag())) {
+            } else if (now - u.sent() >= com.killer560.hub.util.PingTracker.answerTicks(SEEN_BAT_TICKS) + com.killer560.hub.util.ServerLag.ticksSince(u.lag())) {
                 it.remove();
                 Flight f = doomed.remove(en.getKey());
                 batLogs.remove(en.getKey());

@@ -6,6 +6,7 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.PingTracker;
 import com.killer560.hub.util.PlayerKind;
 import com.killer560.hub.util.RightClick;
 import com.killer560.hub.util.ServerLag;
@@ -64,7 +65,7 @@ public final class GhostMobs {
     private static final double BLAST_ABOVE_FEET = 0.9;
     /** Blasts in a row that reached a mob and hit nobody before it is dead. */
     public static final int NO_HIT_CASTS = 2;
-    /** A cast is answered within this many ticks, plus the server's own stall. */
+    /** A cast is answered within this many ticks (or the round trip), plus the server's own stall. */
     private static final int ANSWER_TICKS = 12;
     /** A burst this near the last spot of his bat is that bat's. */
     private static final double BAT_BURST = 4.5;
@@ -136,6 +137,8 @@ public final class GhostMobs {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("GhostMobs", GhostMobs::tick));
         ChatObserver.subscribe(GhostMobs::onChat);
+        PingTracker.register();
+        PingTracker.addDemand(DungeonState::isInDungeon);
     }
 
     /** True when {@code e} is a dead mob's body or tag, whatever the setting: no feature targets or counts it. */
@@ -235,7 +238,7 @@ public final class GhostMobs {
                 BURSTS.poll();
             }
         } else if (sameSpot(client.player.position(), at, 0.2)
-                && now - usedAt <= ANSWER_TICKS + ServerLag.ticksSince(usedLag)) {
+                && now - usedAt <= PingTracker.answerTicks(ANSWER_TICKS) + ServerLag.ticksSince(usedLag)) {
             boolean hit = now - implosionHitAt <= 1;   // its line comes just before the sound
             implosionHitAt = NEVER;
             blast(client, client.player.position().add(0, BLAST_ABOVE_FEET, 0), now, hit);   // the sound's spot is cut down

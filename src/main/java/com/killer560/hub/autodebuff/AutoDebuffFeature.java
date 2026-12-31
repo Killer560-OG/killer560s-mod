@@ -87,7 +87,7 @@ public final class AutoDebuffFeature {
     private static final int SPRAY_TICKS = 100;
     /** Hypixel's answer to a use in a cooldown, in seconds rounded up. */
     private static final Pattern ON_COOLDOWN = Pattern.compile("^This ability is on cooldown for (\\d{1,3})s\\.$");
-    /** A refusal this soon after a use is the answer to it. */
+    /** A refusal this soon after a use (or within the round trip) is the answer to it. */
     private static final int ANSWER_TICKS = 10;
 
     /** A shot drawn this long climbs about 14 blocks: it is in the spawning dragon's body from 6 to 38 ticks after it left. */
@@ -208,6 +208,7 @@ public final class AutoDebuffFeature {
         }
         MacroStop.register(NAME, MacroStop.Kind.EMERGENCY, () -> drawing || BODY.isHeld(), why -> stopNow());
         DebuffWalk.register();
+        PingTracker.register();
         PingTracker.addDemand(() -> P5State.inP5() && AutoDebuffConfig.getInstance().isEnabled());
         ChatObserver.subscribe(AutoDebuffFeature::onChat);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoDebuffFeature.tick", AutoDebuffFeature::tick));
@@ -410,7 +411,7 @@ public final class AutoDebuffFeature {
         }
         if (Modules.installed("playerstats") && refusals != PlayerStatsFeature.manaRefusals()) {
             refusals = PlayerStatsFeature.manaRefusals();
-            if (ticks - ragAt <= ANSWER_TICKS && ragAt > sprayedAt) {
+            if (ticks - ragAt <= PingTracker.answerTicks(ANSWER_TICKS) && ragAt > sprayedAt) {
                 ragAt = LONG_AGO;
             } else {
                 sprayRefused(MANA_RETRY);
@@ -419,7 +420,7 @@ public final class AutoDebuffFeature {
     }
 
     private static void onChat(Component message) {
-        if (ticks - Math.max(sprayedAt, ragAt) > ANSWER_TICKS) {
+        if (ticks - Math.max(sprayedAt, ragAt) > PingTracker.answerTicks(ANSWER_TICKS)) {
             return;
         }
         Matcher m = ON_COOLDOWN.matcher(ChatFormatting.stripFormatting(message.getString()));
@@ -436,7 +437,7 @@ public final class AutoDebuffFeature {
 
     /** A refused spray is none: the wand goes again after {@code wait} ticks. */
     private static void sprayRefused(int wait) {
-        if (ticks - sprayedAt <= ANSWER_TICKS) {
+        if (ticks - sprayedAt <= PingTracker.answerTicks(ANSWER_TICKS)) {
             sprayedAt = LONG_AGO;
             sprayedId = -1;
             nextSpray = ticks + wait;
