@@ -138,9 +138,9 @@ public final class ManaHand {
         int shown = inv.getSelectedSlot();
         boolean changed = shown != lastShown;
         lastShown = shown;
-        if (changed) return "slot just changed"; // vanilla tells the server his change first
         int best = best(inv);
-        if (best == inv.getSelectedSlot()) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
+        if (best == shown) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
+        if (changed) return "slot just changed"; // vanilla tells the server his change first
         // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.
         if (!armed && PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
         if (!HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || HotbarSelect.dugInWireTick()) return "hand used that tick";
@@ -197,7 +197,10 @@ public final class ManaHand {
                 swordPulses++;
                 extraMana += PlayerStatsFeature.swordPulseExtra();
             } else {
-                MISSED.merge(heldThisWindow ? "a click took the sword back" : String.valueOf(lastMiss), 1, Integer::sum);
+                // What had the hand at the read, and what kept it from being told again.
+                String why = !heldThisWindow ? String.valueOf(lastMiss)
+                        : HotbarSelect.taken() + (lastMiss == null ? "" : ", " + lastMiss);
+                MISSED.merge(why, 1, Integer::sum);
             }
             heldThisWindow = false;
         }

@@ -56,7 +56,8 @@
      "Command Auto Correct now turns a floor command that does not exist into the one you meant: /f8 and /f9 go out as /f7, /m8 and /m9 as /m7, and /m77 as /m7",
      "Dungeon sim: starting a boss fight with no sim world open no longer drops the fight as soon as the world appears, so its terminals answer clicks. Bug reports now record what each click was aimed at, and whether it left the game.",
      "Auto Routes and Auto Clear: a secret click or Wither Impact right after a warp now goes on the landing tick instead of one tick later",
-     "Dungeons Autopilot no longer thinks it is short of Superboom TNT when it has enough: only the tombs the crypt bonus still pays for count, so routes are no longer cut in the middle and gone back to. When booms really are short it keeps the ones that save the most time."
+     "Dungeons Autopilot no longer thinks it is short of Superboom TNT when it has enough: only the tombs the crypt bonus still pays for count, so routes are no longer cut in the middle and gone back to. When booms really are short it keeps the ones that save the most time.",
+     "The mana hand line in the log now names what had the hand at each mana pulse the best sword missed."
     ]
    }
   ]

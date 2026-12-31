@@ -115,9 +115,13 @@ public final class HotbarSelect {
     public static void onPacketSent(net.minecraft.network.protocol.Packet<?> p) {
         if (shownSlot >= 0 && !telling && needsHand(p)) {
             shownSlot = -1;
+            took(p);
             if (Minecraft.getInstance().gameMode instanceof MultiPlayerGameModeInvoker mode) {
                 mode.killer560smod$invokeEnsureHasSentCarriedItem();
             }
+        } else if (!telling && needsHand(p) && !(p instanceof ServerboundSetCarriedItemPacket)
+                && !(p instanceof ServerboundPunchPacket)) {
+            took(p);   // the latest action, also behind vanilla's own slot packet
         }
         if (p instanceof ServerboundPlayerActionPacket || p instanceof ServerboundPunchPacket) {
             dugInWireTick = true;
@@ -183,6 +187,25 @@ public final class HotbarSelect {
             telling = false;
         }
         shownSlot = shown;
+    }
+
+    private static net.minecraft.network.protocol.Packet<?> tookBy;
+    private static net.minecraft.world.item.ItemStack tookWith;
+    private static int tookAt;
+
+    private static void took(net.minecraft.network.protocol.Packet<?> p) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        tookBy = p;
+        tookWith = player == null ? null : player.getMainHandItem();
+        tookAt = ticks;
+    }
+
+    /** E.g. "use_item HYPERION 1t before": the last action or slot taken back, and the client ticks since (3+ for more). */
+    public static String taken() {
+        if (tookBy == null) return "nothing";
+        int ago = ticks - tookAt;
+        return tookBy.type().id().getPath() + (tookWith == null ? "" : " " + ItemNbt.skyblockId(tookWith))
+                + (ago >= 3 ? " 3+t before" : " " + ago + "t before");
     }
 
     /** Whether the server still holds the slot only it was told and nobody changed the one in hand here since. */
