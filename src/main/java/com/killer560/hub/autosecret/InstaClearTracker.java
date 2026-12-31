@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -58,6 +59,8 @@ public final class InstaClearTracker {
     private static int verifySeconds = 60;
 
     private static final InstaClearStore STORE = new InstaClearStore();
+    /** The newest save not written yet: the file is megabytes, so a busy writer writes it once, not once per room. */
+    private static final AtomicReference<Runnable> NEXT_SAVE = new AtomicReference<>();
     private static Path file;
     private static volatile boolean loaded;
     private static boolean registered;
@@ -674,13 +677,16 @@ public final class InstaClearTracker {
     private static void save() {
         Path target = path();
         InstaClearStore copy = STORE.copy();
-        com.killer560.hub.shared.SharedWriter.submit(() -> {
+        Runnable write = () -> {
             try {
                 copy.save(target);
             } catch (Exception e) {
                 LOGGER.warn("[InstaClear] could not save {}", target, e);
             }
-        });
+        };
+        if (NEXT_SAVE.getAndSet(write) == null) {
+            com.killer560.hub.shared.SharedWriter.submit(() -> NEXT_SAVE.getAndSet(null).run());
+        }
     }
 
     private static List<String> summaryLines() {
