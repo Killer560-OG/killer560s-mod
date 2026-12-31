@@ -320,6 +320,8 @@ public final class SimDoors {
                 if (ready.isEmpty()) return;
                 ServerLevel level = server.overworld();
                 for (Door door : ready) {
+                    // An opened door is no door: a late click on it opened it again (barriers back, a key spent).
+                    door.blocks().forEach(BLOCK_INDEX::remove);
                     PENDING.remove(door);
                     for (BlockPos p : door.blocks()) {
                         level.removeBlock(p, false);

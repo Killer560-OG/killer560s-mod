@@ -3908,6 +3908,12 @@ public final class AutoClearFeature {
                         DOOR_MAX_CLICKS);
             }
         }
+        if (DungeonLayout.doorOpening(door)) {
+            // Barriers: the server is taking it away (the Fairy door by itself), and a click now lands on nothing.
+            primeTrip();
+            action = "opening the wither door";
+            return;
+        }
         if (!key) {
             // A key left earlier is the only way on: gone for again from here, then ever less often, but never given up.
             for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.known(client)) {
