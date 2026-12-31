@@ -107,8 +107,8 @@ public final class ManaHand {
      * holds, only the server is told the sword's slot in every tick the hand is free. The held item's slot goes ahead of
      * whatever the hand does next in the same tick ({@link HotbarSelect#tellServerOnly}): no tick is spent. Not in the boss,
      * where every hand is planned to the tick.
-     * While an auto is armed for the run's start the sword is held all along, at a full bar too: the start raises every maximum, and
-     * the mana above the warp item's old one is still there at the first use.
+     * At a full bar too: the sword's pulses go above the warp item's maximum, and casts made with the sword before that item is
+     * back spend that extra first. While an auto is armed for the run's start the same mana is there at its first use.
      *
      * @return true while the server keeps the sword
      */
@@ -120,7 +120,7 @@ public final class ManaHand {
         boolean spending = armed || spending();
         long ms = PlayerStatsFeature.msToManaPulse();
         boolean held = HotbarSelect.serverOnly(player);
-        String miss = held || !spending ? null : hold(client, mode, player, armed);
+        String miss = held || !spending ? null : hold(client, mode, player);
         held |= spending && miss == null;
         tally(player, spending, ms, held, miss);
         if (!held || !spending || !HotbarSelect.serverOnly(player)) {
@@ -133,7 +133,7 @@ public final class ManaHand {
     private static int lastShown = -1;
 
     /** Tells the server the sword if it may now. @return null when it (or his own hand) has the sword, else why not. */
-    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player, boolean armed) {
+    private static String hold(Minecraft client, MultiPlayerGameMode mode, LocalPlayer player) {
         Inventory inv = player.getInventory();
         int shown = inv.getSelectedSlot();
         boolean changed = shown != lastShown;
@@ -142,8 +142,6 @@ public final class ManaHand {
         if (best == shown) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
         // Vanilla tells the server his own change first. A feature's is told ahead of its next action, so the sword goes now.
         if (changed && !HotbarSelect.selectedLately(shown)) return "slot just changed";
-        // The held item's next pulse alone fills the bar, and the sword's extra is cut off again with the swap back.
-        if (!armed && PlayerStatsFeature.manaNow() * 1000 >= PlayerStatsFeature.manaMaxNow() * 978) return "mana full";
         if (!HotbarSelect.inTick() || HotbarSelect.swapWouldFlag() || HotbarSelect.dugInWireTick()) return "hand used that tick";
         if (hisClick(client) || client.options.keyUse.isDown() || client.options.keyAttack.isDown() || mode.isDestroying()
                 || player.isUsingItem()) return "a click, dig or draw held";
