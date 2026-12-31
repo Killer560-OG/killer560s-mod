@@ -183,6 +183,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 return m != null ? m : AIR_SECTION;
             }
         }
+        int seen = DROPS.get();
         LevelChunk chunk = level.getChunk(sx, sz);
         LevelChunkSection section = null;
         if (chunk != null) {
@@ -218,6 +219,10 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             }
         }
         CACHE.put(key, new Entry(section, out, now));
+        if (DROPS.get() != seen) {
+            // A block changed while this was read: its hook found no entry to drop, and the old blocks would stay for 15 s.
+            markDirty(key);
+        }
         return out;
     }
 
@@ -232,6 +237,9 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     static {
         com.killer560.hub.crushers.CrusherField.dropped = LevelEtherGrid::recheck;
     }
+
+    /** Goes up before a changed section is dropped, so a read that overlapped the change knows its copy may be the old one. */
+    private static final java.util.concurrent.atomic.AtomicInteger DROPS = new java.util.concurrent.atomic.AtomicInteger();
 
     private static void markDirty(long key) {
         Entry old = CACHE.remove(key);
@@ -253,12 +261,8 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         }
         WarpGraph g = listener;
         LevelEtherGrid grid = new LevelEtherGrid(level);
-        java.util.Set<Long> done = new java.util.HashSet<>();
         Long key;
         while ((key = DIRTY.poll()) != null) {
-            if (!done.add(key)) {
-                continue;
-            }
             byte[] before = PREVIOUS.remove(key);
             if (before == null) {
                 continue;
@@ -482,6 +486,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         if (watch != null && watch.distSqr(pos) <= WATCH_RANGE_SQ) {
             watchHits++;
         }
+        DROPS.incrementAndGet();
         // A crusher's slices move every few ticks: counted as changes they never let a search be ready.
         if (!com.killer560.hub.crushers.CrusherField.swept(pos)) {
             markDirty(sectionKey(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
@@ -495,6 +500,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
 
     /** Reads the sections a box touches again: changes in it were left out. */
     private static void recheck(net.minecraft.world.phys.AABB box) {
+        DROPS.incrementAndGet();
         for (int x = (int) box.minX >> 4; x <= (int) box.maxX - 1 >> 4; x++) {
             for (int y = (int) box.minY >> 4; y <= (int) box.maxY - 1 >> 4; y++) {
                 for (int z = (int) box.minZ >> 4; z <= (int) box.maxZ - 1 >> 4; z++) {
@@ -537,6 +543,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     }
 
     private static void markColumnDirty(int chunkX, int chunkZ) {
+        DROPS.incrementAndGet();
         long sx = chunkX & 0x3FFFFF;
         long sz = chunkZ & 0x3FFFFF;
         for (Long k : CACHE.keySet()) {
