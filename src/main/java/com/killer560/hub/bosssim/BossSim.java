@@ -58,7 +58,13 @@ public final class BossSim {
     }
 
     /** A click (right or left) on a terminal's stand: Hypixel answers one tick later with the window or a refusal. */
-    private static void clickTerminal(ServerPlayer sp, BossStations.Station term, InteractionHand hand) {
+    static void clickTerminal(ServerPlayer sp, BossStations.Station term, InteractionHand hand) {
+        if (hand == InteractionHand.MAIN_HAND) {
+            BossTermClicks.arrived(term, sp.level().getServer());
+        }
+        if (BossTerminals.userOf(sp.level().getServer(), term) == sp) {
+            return; // his window for it is already up: the same click arriving twice never deals a second one
+        }
         boolean done = BossStations.isDone(term);
         boolean live = term.section() == BossFight.section();
         LOGGER.info("[BossSim] S{} {} clicked ({}, {})", term.section(), term.label(), hand,
@@ -182,6 +188,7 @@ public final class BossSim {
         });
         BossPortal.register();
         BossPractice.register();
+        BossTermClicks.register();
     }
 
     private static final List<String> PHASES = List.of("p1", "p2", "i4", "s1", "s2", "s3", "s4", "core", "p4", "p5", "practice", "stop");

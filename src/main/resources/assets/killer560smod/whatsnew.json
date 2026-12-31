@@ -60,7 +60,8 @@
      "The mana hand line in the log now names what had the hand at each mana pulse the best sword missed.",
      "Auto Secret's insta clear records are written once when the disk is busy, instead of once per room behind each other",
      "Dungeon Autopilot's Pick Up Missed Secrets now gets Archway's item secret instead of warping beside it and saying no way",
-     "Auto Blaze shoots the last Lower Blaze from the spot that gets to the secret chest soonest, and no longer warps a second time when a planned spot turns out to have no shot"
+     "Auto Blaze shoots the last Lower Blaze from the spot that gets to the secret chest soonest, and no longer warps a second time when a planned spot turns out to have no shot",
+     "Dungeon sim: a terminal now opens even if the click never gets sent, or a teammate or boss stands between you and it."
     ]
    }
   ]
