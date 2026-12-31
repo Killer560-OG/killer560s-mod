@@ -27,7 +27,9 @@
      "README no longer lists the removed Reskin Real Bazaar and Reskin Real Auction House switches (they are part of Bazaar Browser and Auction House Browser)",
      "Dungeon sim, Only My Class's Terminals: a teammate now Superbooms the section gates (Mage S1, Tank S2, Archer S3) unless that is your class; the S4 leap to Mage now faces into the core instead of at the gold door",
      "Dungeons Autopilot: once the Prince has died during a Tic Tac Toe or Quiz wait, it goes back to the board on time instead of starting another room first",
-     "Dungeon sim: leaping to the Mage in Goldor's Section 3 and Section 4 now faces the other way."
+     "Dungeon sim: leaping to the Mage in Goldor's Section 3 and Section 4 now faces the other way.",
+     "Auto Copy Screenshots: a more reliable copy step on macOS",
+     "Dungeon sim: a secret bat or item no longer drops out of view for a moment right after it appears"
     ]
    }
   ]

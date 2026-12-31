@@ -225,8 +225,8 @@ public final class SimSecretItems {
                     return;
                 }
                 if (player != null) {
-                    tickPending(level, player.getX(), player.getY(), player.getZ());
-                    tickPendingBats(level, player.getX(), player.getY(), player.getZ());
+                    tickPending(level, player, player.getX(), player.getY(), player.getZ());
+                    tickPendingBats(level, player, player.getX(), player.getY(), player.getZ());
                     tickPendingChests(level, player.getX(), player.getY(), player.getZ());
                 }
                 tickCollected(level);
@@ -245,7 +245,8 @@ public final class SimSecretItems {
     }
 
     /** Counts the ticks he spends near each pending secret and spawns the ready ones; the counter resets when he steps out of range. */
-    private static void tickPending(ServerLevel level, double px, double py, double pz) {
+    private static void tickPending(ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            double px, double py, double pz) {
         List<BlockPos> ready = null; // allocated only when one is due (per-tick path)
         for (Map.Entry<BlockPos, Integer> entry : PENDING.entrySet()) {
             BlockPos at = entry.getKey();
@@ -269,6 +270,7 @@ public final class SimSecretItems {
         }
         if (ready == null) return;
         for (BlockPos at : ready) {
+            if (!chunkSent(level, player, at)) continue;
             PENDING.remove(at);
             spawn(level, at);
         }
@@ -294,7 +296,8 @@ public final class SimSecretItems {
     }
 
     /** Spawns each secret bat he has stayed within {@link #BAT_TRIGGER_RANGE} of for {@link #BAT_TRIGGER_TICKS} ticks. */
-    private static void tickPendingBats(ServerLevel level, double px, double py, double pz) {
+    private static void tickPendingBats(ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            double px, double py, double pz) {
         if (PENDING_BATS.isEmpty()) return;
         List<BlockPos> ready = new ArrayList<>();
         for (BlockPos at : PENDING_BATS) {
@@ -310,11 +313,18 @@ public final class SimSecretItems {
             }
         }
         for (BlockPos at : ready) {
+            if (!chunkSent(level, player, at)) continue;
             PENDING_BATS.remove(at);
             BAT_IN_RANGE.remove(at);
             SimMobs.spawnSecretBat(level, at);
             SimBuildQueue.touched(at.getX(), at.getZ());
         }
+    }
+
+    /** Whether the player has this chunk for good: an entity spawned before that is taken off his client again until the chunk is sent. */
+    private static boolean chunkSent(ServerLevel level, net.minecraft.server.level.ServerPlayer player, BlockPos at) {
+        long chunk = net.minecraft.world.level.ChunkPos.pack(at.getX() >> 4, at.getZ() >> 4);
+        return level.getChunkSource().chunkMap.getChunkToSend(chunk) != null && !player.connection.chunkSender.isPending(chunk);
     }
 
     /** Notices a drop that has gone (only his pickup can remove one) and counts it; if that stops holding this over-counts, the safe way round. */

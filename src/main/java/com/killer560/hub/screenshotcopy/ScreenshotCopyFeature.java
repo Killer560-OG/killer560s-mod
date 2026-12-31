@@ -31,7 +31,7 @@ import java.util.stream.Stream;
  *  (which wraps the completion callback {@code Screenshot.grab} hands back once the PNG is written).
  *  <p>
  *  Does not use {@code java.awt.Toolkit}/{@code Clipboard}: Minecraft's {@code Main} sets {@code java.awt.headless}, so AWT clipboard access always throws {@code HeadlessException}.
- *  Windows-only: shells out to PowerShell's {@code System.Windows.Forms.Clipboard}. */
+ *  Each OS gets its own helper program instead ({@link #copyCommand}). */
 public final class ScreenshotCopyFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-screenshotcopy");
@@ -80,8 +80,9 @@ public final class ScreenshotCopyFeature {
         Path log = null;
         try {
             log = Files.createTempFile("killer560smod-screenshot-", ".log");
-            int exit = HiddenProcess.run(copyCommand(),
-                    Map.of("KILLER560SMOD_SCREENSHOT_PATH", png.toAbsolutePath().toString()), log, 10_000L);
+            String path = png.toAbsolutePath().toString();
+            int exit = HiddenProcess.run(copyCommand(System.getProperty("os.name", ""), path),
+                    Map.of("KILLER560SMOD_SCREENSHOT_PATH", path), log, 10_000L);
             if (exit == -2) {
                 LOGGER.warn("Screenshot copy: the copy program timed out");
                 return false;
@@ -108,13 +109,24 @@ public final class ScreenshotCopyFeature {
         return false;
     }
 
-    /** The OS's own way to put a PNG on the clipboard (the path reaches Windows through the environment, never the command line). */
-    private static List<String> copyCommand() {
-        if (Platform.isMac()) {
-            return List.of("osascript", "-e",
-                    "set the clipboard to (read (POSIX file (system attribute \"KILLER560SMOD_SCREENSHOT_PATH\")) as \u00abclass PNGf\u00bb)");
+    /** JavaScript for Automation: the file is argv[0], never part of the script. ASCII only, so no locale can garble it. */
+    private static final String MAC_COPY = """
+            ObjC.import('AppKit');
+            function run(argv) {
+                var data = $.NSData.dataWithContentsOfFile(argv[0]);
+                if (data.isNil()) throw new Error('cannot read ' + argv[0]);
+                var board = $.NSPasteboard.generalPasteboard;
+                board.clearContents;
+                if (!board.setDataForType(data, 'public.png')) throw new Error('the clipboard refused the picture');
+            }
+            """;
+
+    /** The OS's own way to put a PNG on the clipboard. The path is data: an argument on macOS, the environment elsewhere. */
+    private static List<String> copyCommand(String osName, String png) {
+        if (Platform.mac(osName)) {
+            return List.of("/usr/bin/osascript", "-l", "JavaScript", "-e", MAC_COPY, png);
         }
-        if (!Platform.isWindows()) {
+        if (!Platform.windows(osName)) {
             boolean wayland = System.getenv("WAYLAND_DISPLAY") != null;
             return wayland ? List.of("sh", "-c", Platform.tool("wl-copy") + " --type image/png < \"$KILLER560SMOD_SCREENSHOT_PATH\"")
                     : List.of("sh", "-c", Platform.tool("xclip") + " -selection clipboard -t image/png -i \"$KILLER560SMOD_SCREENSHOT_PATH\"");
