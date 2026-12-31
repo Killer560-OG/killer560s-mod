@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Auto Clear and Auto Secret walks strafe at 45 degrees on open straight runs, about 2% faster there, and keep walking straight wherever that would not arrive sooner",
-     "Secret Aura: every delay and cooldown slider on its tab now moves in 50 ms steps and ends at 1000 ms"
+     "Secret Aura: every delay and cooldown slider on its tab now moves in 50 ms steps and ends at 1000 ms",
+     "The dungeon map no longer stops updating for a whole run when most of the floor shows up on it at once, so Auto Clear no longer goes back to rooms that are already cleared."
     ]
    }
   ]

@@ -58,6 +58,10 @@ final class DungeonMapScanner {
     private static boolean mapItemPresent = false;
     /** The map's pixels as of the last change ({@link #update}), for Hypixel's own checkmarks ({@link HypixelMarks}). */
     private static byte[] pixels = null;
+    /** First pixel and side of the entrance room's square on the calibrated map, or -1. */
+    private static int entranceStart = -1;
+    private static int entranceSize;
+    private static boolean refusing;
     /** Bumped whenever {@link #pixels} changes, so a cache built from them knows to rebuild. */
     private static int pixelsVersion = 0;
     /** Bumped whenever any answer this class gives can have changed (a reset, a read that changed pixels or cells,
@@ -96,6 +100,8 @@ final class DungeonMapScanner {
         calibrated = false;
         mapItemPresent = false;
         pixels = null;
+        entranceStart = -1;
+        refusing = false;
         pixelsVersion++;
         mapRoomSize = 16;
         startCornerX = 5;
@@ -220,7 +226,10 @@ final class DungeonMapScanner {
         return out;
     }
 
-    /** A dungeon map update changes a few rooms; a read that rewrites over a fifth of the pixels is another picture. */
+    /**
+     * A read that rewrites over a fifth of the pixels is another picture, unless the entrance room is still where it was:
+     * a map given nearly empty shows most of the floor in its next update, and refusing that one refused every later one.
+     */
     private static boolean foreignImage(byte[] colors) {
         if (pixels == null) {
             return false;
@@ -231,7 +240,21 @@ final class DungeonMapScanner {
                 diff++;
             }
         }
-        return diff > MAP_SIZE * MAP_SIZE / 5;
+        return diff > MAP_SIZE * MAP_SIZE / 5 && !entranceShown(colors);
+    }
+
+    /** The entrance square's top and bottom rows are still all entrance color (a checkmark only covers its middle). */
+    private static boolean entranceShown(byte[] colors) {
+        int bottom = entranceStart + (entranceSize - 1) * MAP_SIZE;
+        if (entranceStart < 0 || bottom + entranceSize > MAP_SIZE * MAP_SIZE) {
+            return false;
+        }
+        for (int i = 0; i < entranceSize; i++) {
+            if (colors[entranceStart + i] != COLOR_ENTRANCE || colors[bottom + i] != COLOR_ENTRANCE) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** @return true when any sampled map pixel changed since the last call (cells were re-classified). */
@@ -247,7 +270,15 @@ final class DungeonMapScanner {
             return false;
         }
         // The end card and foreign pictures (a score or title image in slot 9) are not dungeon maps: keep the last good read.
-        if (calibrated && mapItemPresent && (com.killer560.hub.secrets.DungeonRun.ended() || foreignImage(data.colors))) {
+        boolean ended = com.killer560.hub.secrets.DungeonRun.ended();
+        boolean refuse = calibrated && mapItemPresent && (ended || foreignImage(data.colors));
+        if (refuse != refusing) {
+            refusing = refuse;
+            LOGGER.info("[MapScan] {}", !refuse ? "slot 9 shows the dungeon map again"
+                    : ended ? "the run ended - map cells keep their last reading"
+                    : "slot 9 shows another picture - map cells keep their last reading");
+        }
+        if (refuse) {
             return false;
         }
         if (!mapItemPresent) {
@@ -475,6 +506,8 @@ final class DungeonMapScanner {
             return false;
         }
         lastCalibrationFailure = null;
+        entranceStart = foundStart;
+        entranceSize = foundLength;
         mapRoomSize = foundLength;
         int measuredX = (foundStart & 127) % (mapRoomSize + 4);
         int measuredZ = (foundStart >> 7) % (mapRoomSize + 4);
