@@ -5,7 +5,8 @@
 	"package": "com.killer560.hub.bugreport.mixin",
 	"client": [
 		"EventLogReceiveMixin",
-		"EventLogSendMixin"
+		"EventLogSendMixin",
+		"EventLogWireMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

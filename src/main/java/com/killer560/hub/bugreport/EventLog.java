@@ -6,6 +6,10 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.EventRing;
 import com.killer560.hub.util.ModLog;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -55,6 +59,9 @@ public final class EventLog {
     private static final long[] OWN_POS = new long[16];
     private static final long[] OWN_MS = new long[16];
     private static int ownNext;
+    /** The attack or interact last handed to {@code send}, until the connection takes it; its entity id. */
+    private static Packet<?> unsent;
+    private static int unsentId;
     private static final Map<String, Map<String, Integer>> CONFIG_BASE = new HashMap<>();
 
     private static long lastNanos;
@@ -86,6 +93,7 @@ public final class EventLog {
         if (!want) return;
         int t = EventRing.tick + 1;
         EventRing.tick = t;
+        notSent();
         long now = System.nanoTime();
         long gap = (now - lastNanos) / 1_000_000L;
         if (lastNanos != 0 && gap > 250) EventRing.rec(EventRing.K_STALL, (int) gap, 0, 0, 0, 0);
@@ -163,6 +171,14 @@ public final class EventLog {
             b = k.containerId(); c = k.slotNum(); d = k.buttonNum(); e = ((Enum<?>) k.containerInput()).ordinal();
         } else if (packet instanceof ServerboundSetCarriedItemPacket s) {
             b = s.getSlot();
+        } else if (sub == 7) {
+            notSent();
+            b = packet instanceof ServerboundAttackPacket a ? a.entityId() : ((ServerboundInteractPacket) packet).entityId();
+            var level = Minecraft.getInstance().level;
+            c = EventRing.text(describe(level == null ? null : level.getEntity(b)));
+            e = packet instanceof ServerboundAttackPacket ? 1 : 0;
+            unsent = packet;
+            unsentId = b;
         }
         if (pos != null) {
             b = pos.getX(); c = pos.getY(); d = pos.getZ();
@@ -171,6 +187,24 @@ public final class EventLog {
             ownNext = (ownNext + 1) & 15;
         }
         EventRing.rec(EventRing.K_OUT, sub | who << 8, b, c, d, e);
+    }
+
+    /** What an attack or interact was aimed at: the type, and only for a terminal's own stands their fixed text. */
+    private static String describe(Entity target) {
+        if (target == null) return "no such entity";
+        String type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getPath();
+        String name = target.getCustomName() == null ? "" : ChatFormatting.stripFormatting(target.getCustomName().getString());
+        return "Inactive Terminal".equals(name) || "CLICK HERE".equals(name) ? type + " \"" + name + "\"" : type;
+    }
+
+    /** From {@code bugreport/mixin/EventLogWireMixin}: the connection took this packet. */
+    public static void onWire(Packet<?> packet) {
+        if (packet == unsent) unsent = null;
+    }
+
+    private static void notSent() {
+        if (unsent != null) EventRing.rec(EventRing.K_OUT, 11, unsentId, 0, 0, 0);
+        unsent = null;
     }
 
     /** A block update from the server (client thread): recorded only when it answers a block we clicked or dug a moment ago. */

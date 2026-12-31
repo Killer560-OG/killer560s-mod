@@ -330,6 +330,10 @@ public final class BossFight {
         phase = Phase.IDLE;
     }
 
+    static boolean runsOn(MinecraftServer s) {
+        return s != null && s == server;
+    }
+
     /** Server stopping (before its save): the arena's chunks would be saved forced and load at every later open. */
     static void serverStopping(MinecraftServer s) {
         if (s == server) forceChunks(false);

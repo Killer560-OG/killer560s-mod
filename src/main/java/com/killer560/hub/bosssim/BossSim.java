@@ -342,12 +342,14 @@ public final class BossSim {
     private static void clientTick(Minecraft client) {
         if (client.level != lastLevel) {
             lastLevel = client.level;
-            if (BossFight.running()) {
+            // A fight can begin before the client's first tick of its own new world: only one of another server is gone.
+            boolean live = BossFight.running() && client.level != null && BossFight.runsOn(client.getSingleplayerServer());
+            if (BossFight.running() && !live) {
                 // The old world's server is gone or going: drop the fight's state here (its entities went with it).
                 BossFight.forget("world changed");
             }
             // A co-op guest's fight is the host's, and the host's hello can land before the new world's first tick here.
-            if (!SimState.isGuest(client)) {
+            if (!live && !SimState.isGuest(client)) {
                 com.killer560.hub.secrets.DungeonState.simBossEnds();
             }
         }
