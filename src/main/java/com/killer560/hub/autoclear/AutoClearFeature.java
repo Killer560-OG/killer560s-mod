@@ -1240,6 +1240,7 @@ public final class AutoClearFeature {
         // Every tick, running or not (Auto Secret reads it too): the rooms he has stood in, for the key-room rule.
         KeyRooms.observe(client);
         takeBackFromCasts(client);
+        takeBackKeyRoom();
         exitProbeTick();
         // Held while the last decision aimed (a turn waiting for its use, a held use, a hop in flight).
         BODY.tick(player, running && bodyWanted);
@@ -1518,7 +1519,8 @@ public final class AutoClearFeature {
                         + "the way){}", targetName, hopTicks, targetDead ? ", its target is dead" : " - etherwarping to it instead");
                 phase = Phase.IDLE;
                 planKey = Long.MIN_VALUE;
-            } else if (hopTicks > HOP_TIMEOUT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
+            } else if (hopTicks > com.killer560.hub.util.PingTracker.answerTicks(HOP_TIMEOUT_TICKS)
+                    + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
                 releaseUse(client);
                 hopsOffFor = targetId;
                 phase = Phase.IDLE;
@@ -1536,6 +1538,10 @@ public final class AutoClearFeature {
                 }
                 if (hopUseDue) {
                     hopUse(client);
+                } else if (hopTicks <= com.killer560.hub.util.PingTracker.roundTripTicks()
+                        && com.killer560.hub.util.PingTracker.roundTripTicks() > USE_REPEAT_TICKS) {
+                    // its landing cannot be here yet: a held use would send further dashes from past the landing
+                    com.killer560.hub.util.HeldKeys.press(client.options.keyUse, false);
                 } else {
                     holdUse(client);
                 }
@@ -3287,6 +3293,9 @@ public final class AutoClearFeature {
             keyAnyRange = true;
             pickUpKey(client, client.player, layout);
             return -1;
+        }
+        if (quizKeyRoom != null && standsUnderShot(quizKeyRoom)) {
+            quizKeyTicks = 0;   // its key drops at that mob's death
         }
         if (quizKeyRoom != null && !skippedRooms.contains(quizKeyRoom) && quizKeyTicks++ < KEY_SHOW_TICKS) {
             action = "waiting for the key of " + quizKeyRoom;
@@ -6795,7 +6804,46 @@ public final class AutoClearFeature {
         }
     }
 
-    /** A room left on a cast that did not kill: no wait for a clear that cannot come. The key it still holds ends a trip too. */
+    /** The last tick a mob left to {@code f} may still stand; past it the bat missed or did not kill. */
+    private static long batDue(Flight f) {
+        return f.sent() + f.flight() + BAT_HIT_GRACE_TICKS + com.killer560.hub.util.PingTracker.answerTicks(DOOM_CONFIRM_TICKS)
+                + com.killer560.hub.util.ServerLag.ticksSince(f.lag());
+    }
+
+    /** Whether a mob of {@code room}, just left at its last death, still stands with its bat or cast on the way. */
+    private static boolean standsUnderShot(String room) {
+        if (!pendingClears.containsKey(room)) {
+            return false;
+        }
+        for (int id : doomed.keySet()) {
+            Seen s = seenMobs.get(id);
+            if (s != null && !s.lost() && room.equals(s.room()) && alive(s.mob())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A key room left to a bat that missed: its key cannot drop, so it is not left waiting for the map's clear. */
+    private static void takeBackKeyRoom() {
+        if (!running || doomed.isEmpty() || pendingClears.isEmpty()) {
+            return;
+        }
+        long now = ClearExecutor.clientTick();
+        for (var e : doomed.entrySet()) {
+            Seen s = seenMobs.get(e.getKey());
+            if (e.getValue().bats() > 0 && s != null && !s.lost() && pendingClears.containsKey(s.room()) && alive(s.mob())
+                    && now > batDue(e.getValue())) {
+                DungeonLayout layout = DungeonLayout.current();
+                if (KeyRooms.guardOf(layout, AutoClearTargets.roomByName(layout, s.room())) != null) {
+                    takeBackRoom(s.room());
+                    return;
+                }
+            }
+        }
+    }
+
+    /** A room left on a shot that did not kill: no wait for a clear that cannot come. The key it still holds ends a trip too. */
     private static void takeBackRoom(String room) {
         if (room == null) {
             return;
@@ -6806,6 +6854,9 @@ public final class AutoClearFeature {
         }
         if (pendingClears.remove(room) == null) {
             return;
+        }
+        if (room.equals(quizKeyRoom)) {
+            quizKeyRoom = null;   // picked for its key again, not given up on
         }
         DungeonLayout layout = DungeonLayout.current();
         boolean turn = running && phase == Phase.TRAVEL && !keyTrip && Activities.isRunning("mapwarps")
@@ -6877,9 +6928,7 @@ public final class AutoClearFeature {
             if (f.bats() == 0) {
                 continue;   // a cast's: takeBackFromCasts
             }
-            long due = f.sent() + f.flight() + BAT_HIT_GRACE_TICKS + DOOM_CONFIRM_TICKS
-                    + com.killer560.hub.util.ServerLag.ticksSince(f.lag());
-            if (now > due) {
+            if (now > batDue(f)) {
                 it.remove();
                 Seen sNow = seenMobs.get(entry.getKey());
                 double hpNow = sNow == null ? -1 : sNow.health();
@@ -6959,7 +7008,7 @@ public final class AutoClearFeature {
         // One bat did it: the only one sent, or a death before the second could have landed (the held use repeats every
         // 4 ticks, so a second bat is usually in the air when the first hits).
         if (b != null && (b.count() == 1 || now < b.secondLands()) && b.health() > 0 && now >= b.first()
-                && now <= b.first() + b.flight() + BAT_HIT_GRACE_TICKS + DOOM_CONFIRM_TICKS
+                && now <= b.first() + b.flight() + BAT_HIT_GRACE_TICKS + com.killer560.hub.util.PingTracker.answerTicks(DOOM_CONFIRM_TICKS)
                 + com.killer560.hub.util.ServerLag.ticksSince(b.lag())) {
             if (oneBatKills.size() >= ONE_BAT_KILLS_KEPT) {
                 oneBatKills.remove(0);
@@ -7165,7 +7214,7 @@ public final class AutoClearFeature {
         if (aimKey != planKey || aimShots < 2 || aimHealth <= 0) {
             return false;
         }
-        long due = aimFirst + aimFlight + BAT_HIT_GRACE_TICKS + DOOM_CONFIRM_TICKS
+        long due = aimFirst + aimFlight + BAT_HIT_GRACE_TICKS + com.killer560.hub.util.PingTracker.answerTicks(DOOM_CONFIRM_TICKS)
                 + com.killer560.hub.util.ServerLag.ticksSince(aimLag);
         if (ClearExecutor.clientTick() <= due) {
             return false;
@@ -8890,7 +8939,8 @@ public final class AutoClearFeature {
     /** A position packet {@code ticksSince} ticks after a cast from {@code from} along {@code look} that put him at
      *  {@code at} is that Wither Impact's own teleport. */
     static boolean castOwnTeleport(Vec3 from, Vec3 look, Vec3 at, long ticksSince) {
-        return from != null && look != null && ticksSince >= 0 && ticksSince <= CAST_TELEPORT_TICKS && onRay(from, look, at);
+        return from != null && look != null && ticksSince >= 0
+                && ticksSince <= com.killer560.hub.util.PingTracker.answerTicks(CAST_TELEPORT_TICKS) && onRay(from, look, at);
     }
 
     /** Within 1.6 blocks of the dash line from {@code start} (two dashes long, for a second held use before landing). */

@@ -2,6 +2,7 @@ package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.blink.BlinkCharge;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.util.PingTracker;
 import com.killer560.hub.util.ServerLag;
 import com.killer560.hub.zpew.ZeroPingEtherwarpConfig;
 import com.killer560.hub.zpew.ZpewSource;
@@ -56,11 +57,18 @@ public final class WarpPace {
 
     /**
      * A path warp of a trip the server never acks: the slowest of the last few landings plus 3 ticks (150 ms of jitter). Before
-     * any landing, {@link #refusedRetryTicks}; not the eaten-use wait, which guesses 300 ms with no ping measured.
+     * any landing, {@link #refusedRetryTicks}; not the eaten-use wait, which guesses 300 ms with no ping measured. Never
+     * shorter than the round trip now: the ring knows nothing of a connection that just turned slow, and a warp called lost
+     * while its landing is on the way is planned again from the wrong spot.
      * Callers add server lag on top.
      */
     public static int lostWarpTicks() {
-        return recentLandingCount > 0 ? slowestRecentLanding() + 3 : refusedRetryTicks();
+        return PingTracker.answerTicks(recentLandingCount > 0 ? slowestRecentLanding() + 3 : refusedRetryTicks());
+    }
+
+    /** Ticks after its use a warp still on its way has landed by: the slowest recent landing, or the round trip now. */
+    public static int landingDueTicks() {
+        return Math.max(slowestRecentLanding(), PingTracker.roundTripTicks());
     }
 
     public static int slowestRecentLanding() {

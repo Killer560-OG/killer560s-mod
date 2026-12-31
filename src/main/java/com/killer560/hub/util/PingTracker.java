@@ -45,6 +45,10 @@ public final class PingTracker {
     private static volatile int medianLagFreeMs = -1;
     private static volatile long lastSampleMs = -1L;
     private static volatile long lastSentTime = Long.MIN_VALUE;
+    /** When the oldest request with no pong yet went out, -1 with none out: a rising round trip shows here before any pong does. */
+    private static volatile long waitingSince = -1L;
+    /** {@link #lastSampleMs} less the server stall in it. */
+    private static volatile long lastCleanMs = -1L;
     private static volatile int pongsReceived = 0;
     private static volatile int pingsSent = 0;
     private static volatile Packet<?> own;
@@ -81,6 +85,9 @@ public final class PingTracker {
         long now = Util.getMillis();
         lastSentLagMark = PerTickServerClock.mark();
         lastSentTime = now;
+        if (waitingSince < 0) {
+            waitingSince = now;
+        }
         pingsSent++;
         ServerboundPingRequestPacket ping = new ServerboundPingRequestPacket(now);
         own = ping;
@@ -112,6 +119,11 @@ public final class PingTracker {
             medianLagFreeMs = median(cleanSamples);
         }
         lastSampleMs = rtt;
+        lastCleanMs = Math.max(0L, rtt - stall);
+        long waiting = waitingSince;
+        if (waiting >= 0 && sentTime >= waiting) {   // answered in order: only a later request can still be out
+            waitingSince = sentTime < lastSentTime ? lastSentTime : -1L;
+        }
         pongsReceived++;
     }
 
@@ -124,6 +136,8 @@ public final class PingTracker {
             medianLagFreeMs = -1;
         }
         lastSampleMs = -1L;
+        lastCleanMs = -1L;
+        waitingSince = -1L;
         tickCounter = INTERVAL_TICKS - 1; // first request on the next tick after joining
     }
 
@@ -160,6 +174,30 @@ public final class PingTracker {
     public static int automationMsLagFree() {
         int m = medianLagFreeMs;
         return m >= 0 ? m : Math.max(0, tabListMs());
+    }
+
+    /** The longest round trip a wait is stretched to. */
+    private static final int MAX_ROUND_TRIP_TICKS = 100;
+
+    /**
+     * Ticks a server answer takes at the most right now: the slowest of the median, the last pong and a request still out,
+     * server stalls left out (waits add {@link ServerLag} themselves). 0 before the first pong.
+     */
+    public static int roundTripTicks() {
+        if (!hasMeasurement()) {
+            return 0;
+        }
+        long since = waitingSince;
+        long out = since < 0 ? 0
+                : Util.getMillis() - since - PerTickServerClock.stallTicksSince(lastSentLagMark) * 50L;
+        long ms = Math.max(out, Math.max(lastCleanMs, automationMsLagFree()));
+        return (int) Math.min(MAX_ROUND_TRIP_TICKS, (ms + 49) / 50);
+    }
+
+    /** A wait of {@code ticks} for a server answer, stretched where the round trip and its jitter alone take longer. */
+    public static int answerTicks(int ticks) {
+        int trip = roundTripTicks();
+        return Math.max(ticks, trip + trip / 4 + 3);
     }
 
     /** Whether {@link #automationMs} is a measurement rather than the tab-list fallback. */

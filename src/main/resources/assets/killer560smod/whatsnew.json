@@ -13,7 +13,8 @@
      "Dungeon sim terminals now open even when another mod answers the click first, and a bug report names what in the game stopped a click",
      "While mana is coming back, your best mana sword is now held for it in the same tick an auto switches items without using one, not a tick later, so a few more mana refills count it.",
      "Dungeon Autopilot, Auto Secret and Auto Clear no longer stand still for up to 15 seconds behind a wall they just blew open or a door that just opened: the path planner sees every block change at once",
-     "Dungeon Sim: solving Tic Tac Toe no longer takes the board down on the next floor you load"
+     "Dungeon Sim: solving Tic Tac Toe no longer takes the board down on the next floor you load",
+     "Auto Clear, Autopilot and Interactive Map trips no longer lose time on a slow connection: warps, Hyperion hops and Wither Impacts wait for the server's answer instead of being sent again from the wrong spot, and long trips keep sending warps while the answers are on their way. Auto Clear also goes straight back to a key room whose last mob a bat missed, instead of leaving its key behind and clearing other rooms first."
     ]
    }
   ]

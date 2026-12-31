@@ -2,6 +2,7 @@ package com.killer560.hub.autoclear;
 
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.util.ChestWindows;
+import com.killer560.hub.util.PingTracker;
 import com.killer560.hub.util.RightClick;
 import com.killer560.hub.util.ServerLag;
 import net.minecraft.world.entity.Entity;
@@ -32,7 +33,7 @@ final class ImpactAnswer {
     /** The damage is all the mobs' together, what went past their health included. */
     private static final Pattern HIT =
             Pattern.compile("^Your Implosion hit ([1-9]\\d{0,2}) enem(?:y|ies) for (\\d[\\d,]{0,20}(?:\\.\\d{1,3})?) damage\\.$");
-    /** A cast not answered after this many ticks (and the server's own stall) is taken as lost. */
+    /** A cast not answered after this many ticks (or the round trip, and the server's own stall) is taken as lost. */
     private static final int ANSWER_TICKS = 10;
     /** The deaths of a cast that hit show by this many ticks after its ack. */
     private static final int DEATH_TICKS = 3;
@@ -150,7 +151,7 @@ final class ImpactAnswer {
                 c.acked = now;
             }
             if (c.acked != Long.MIN_VALUE ? c.hit && now - c.acked < DEATH_TICKS
-                    : now - c.tick <= ANSWER_TICKS + ServerLag.ticksSince(c.lag)) {
+                    : now - c.tick <= PingTracker.answerTicks(ANSWER_TICKS) + ServerLag.ticksSince(c.lag)) {
                 return false;
             }
             out.addAll(c.reached.keySet());

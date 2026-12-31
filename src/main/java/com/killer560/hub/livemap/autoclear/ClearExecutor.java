@@ -8,6 +8,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapConfig;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ServerCorrections;
+import com.killer560.hub.util.PingTracker;
 import com.killer560.hub.util.ServerLag;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -246,6 +247,10 @@ public final class ClearExecutor {
 
     /** Hops in flight the server has not answered yet before the queue waits for it. */
     private static final int MAX_LEAD = 6;
+    /** ... at one warp a tick a slow answer holds more of them on the way: a wait at {@link #MAX_LEAD} cost a round trip each time. */
+    private static int maxLead() {
+        return Math.max(MAX_LEAD, Math.min(BURST_LEAD, PingTracker.roundTripTicks()));
+    }
     /** ... while a chain goes out in one burst (Charged Chain): Blink's 21 at most. */
     private static final int BURST_LEAD = 21;
     /** Ticks without progress before a path is given up on (and planned again). */
@@ -290,6 +295,9 @@ public final class ClearExecutor {
         // the end of the tick; the name is left alone so every reference to it keeps working.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ClearExecutor.onTickEnd", ClearExecutor::onTickEnd));
         TripCache.register();
+        PingTracker.register();
+        PingTracker.addDemand(() -> com.killer560.hub.livemap.LiveMapConfig.getInstance().isInteractiveMapEnabled()
+                && com.killer560.hub.secrets.DungeonState.isInDungeon());
     }
 
     public static boolean isActive() {
@@ -2518,7 +2526,7 @@ public final class ClearExecutor {
         replanStanding = standing;
         replanWarm = false;
         replanPackets = positionPackets + (strayDue() ? strayWarps : 0);
-        replanBy = lastHopTick() + WarpPace.slowestRecentLanding() + 1;
+        replanBy = lastHopTick() + WarpPace.landingDueTicks() + 1;
         replanLag = hopLags.isEmpty() ? ServerLag.mark() : hopLags.get(hopLags.size() - 1);
         searchSneak = true;
     }
@@ -2671,7 +2679,7 @@ public final class ClearExecutor {
         int unanswered = sentHops() - confirmed;
         if (unanswered > 0) {
             strayWarps = (strayDue() ? strayWarps : 0) + unanswered;
-            strayUntilMs = System.currentTimeMillis() + 2000L;
+            strayUntilMs = System.currentTimeMillis() + Math.max(2000L, PingTracker.roundTripTicks() * 100L);
             strayLag = ServerLag.mark();
         }
     }
@@ -3005,7 +3013,7 @@ public final class ClearExecutor {
         if (!canNext()) {
             return;
         }
-        if (issued.size() - confirmed >= MAX_LEAD) {
+        if (issued.size() - confirmed >= maxLead()) {
             waitReason = "the server did not answer " + (issued.size() - confirmed) + " warp(s)";
             return;
         }
@@ -3023,7 +3031,7 @@ public final class ClearExecutor {
                 return;
             }
             // A burst hop that found him on no spot of the path dropped the position: it is read again next tick.
-            if (position == null || !canNext() || issued.size() - confirmed >= MAX_LEAD) {
+            if (position == null || !canNext() || issued.size() - confirmed >= maxLead()) {
                 return;
             }
         }
@@ -3340,7 +3348,7 @@ public final class ClearExecutor {
     public static Vec3 landingAhead() {
         if (!goalFastArrival || syncDelay != 1 || pendingInteract != null || eatenHop != null
                 || (nodes != null && !nodes.isEmpty()) || issued.isEmpty() || confirmed >= issued.size()
-                || issued.size() - confirmed >= MAX_LEAD || lastIssueTick >= clientTicks
+                || issued.size() - confirmed >= maxLead() || lastIssueTick >= clientTicks
                 || com.killer560.hub.util.RightClick.itemUsesSent() != itemUsesAtTickStart) {
             return null;
         }
@@ -3742,7 +3750,9 @@ public final class ClearExecutor {
             replanPending = false;
             return;
         }
-        if (positionPackets < replanPackets && clientTicks < replanBy + ServerLag.ticksSince(replanLag)) {
+        // (once the server has run every use sent, no landing of the dropped queue is still to come)
+        if (positionPackets < replanPackets && clientTicks < replanBy + ServerLag.ticksSince(replanLag)
+                && !com.killer560.hub.util.ChestWindows.ran(com.killer560.hub.util.RightClick.lastUseSequence())) {
             return;
         }
         if (replanWarm) {
