@@ -90,7 +90,7 @@ public final class SackCommands {
     /** Hypixel's replies to a /gfs it looked up; group 1 of the first is how many were moved. */
     public static final Pattern MOVED = Pattern.compile("^Moved ([\\d,]+) .+ from your Sacks to your inventory\\.$");
     public static final Pattern NONE = Pattern.compile("^You have no .+ in your Sacks!$");
-    public static final Pattern FULL = Pattern.compile("^Your inventory is full!$");
+    public static final Pattern FULL = Pattern.compile("^(?:Your inventory is full!|You have no space in your inventory!)$");
 
     /** The gap between two /gfs (1 s); a cooldown refusal is asked again by the sender. */
     public static final long MIN_GAP_MS = 1000;

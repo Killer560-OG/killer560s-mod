@@ -126,7 +126,7 @@ public final class SellWhenFull {
     }
 
     /** The next step is held while it sells (Auto Secret's tick and START return at once). */
-    static boolean holding() {
+    public static boolean holding() {
         return state != State.IDLE && state != State.LATE;
     }
 
@@ -146,6 +146,19 @@ public final class SellWhenFull {
         LocalPlayer p = client.player;
         return state == State.IDLE && left >= WAIT_TICKS + PingTracker.automationMs() / 50 && p != null && due(p, WAIT_SLOTS)
                 && !AutoSecretFeature.fullClearDone() && still(client, p) && begin(client, p, false, true) && holding();
+    }
+
+    /** A puzzle restart's draft needs a slot: sells now, while that puzzle's auto holds. @return true when a sale began. */
+    public static boolean sellForDraft(Minecraft client) {
+        LocalPlayer p = client.player;
+        if (p == null || state != State.IDLE || !AutoSecretConfig.getInstance().isSellWhenFull() || !Modules.installed("autosell")) {
+            return holding();
+        }
+        newWorld(p);
+        need = 0;
+        free = SellSpace.free(p);
+        listed = SellSpace.listed(p);
+        return !off && listed > refused && begin(client, p, false, true) && holding();
     }
 
     /** Item secrets still to get in {@code room}, its Redstone Key too: what picking them up takes in slots. */

@@ -2,9 +2,12 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.architect.ArchitectDraftConfig;
 import com.killer560.hub.architect.ArchitectDraftFeature;
+import com.killer560.hub.autosecret.SellWhenFull;
+import com.killer560.hub.modules.Modules;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.MoveHold;
+import com.killer560.hub.util.PickupRoom;
 import com.killer560.hub.util.SackCommands;
 import com.killer560.hub.util.ServerLag;
 import net.minecraft.client.Minecraft;
@@ -55,6 +58,7 @@ public final class PuzzleRestart {
     private static int draftsAtUse;
     private static int swapTick;
     private static boolean asked;
+    private static boolean sellTried;
     private static int restarts;
     private static boolean keepView;
     /** The hotbar item a draft pull pushed into inventory slot {@code from}; null once it is back. */
@@ -117,6 +121,7 @@ public final class PuzzleRestart {
         room = roomName;
         uses = 0;
         asked = false;
+        sellTried = false;
         to(Stage.FETCH);
         MoveHold.hold();
         AutoPuzzlesFeature.rearm();
@@ -289,6 +294,10 @@ public final class PuzzleRestart {
         int waited = AutoPuzzleActivity.clock() - since - ServerLag.ticksSince(lag);
         switch (stage) {
             case FETCH -> {
+                if (Modules.installed("autoclear") && SellWhenFull.holding()) {
+                    to(Stage.FETCH); // the draft's wait counts from the end of the sale
+                    return;
+                }
                 int held = inventoryDraft(inv);
                 if (hotbarDraft(inv) >= 0) {
                     to(Stage.USE);
@@ -297,12 +306,28 @@ public final class PuzzleRestart {
                     if (waited > FETCH_TICKS) {
                         giveUp("the Architect's First Draft could not be moved to your hotbar");
                     }
-                } else if (!asked) {
-                    asked = true;
+                } else if (PickupRoom.free(player) <= 0 && !com.killer560.hub.dungeon.SimHooks.canAct(client)) {
+                    // Hypixel puts nothing from a sack into a full inventory: a sale makes the slot, or there is no restart.
+                    if (!com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+                        if (!sellTried && Modules.installed("autoclear") && SellWhenFull.sellForDraft(client)) {
+                            sellTried = true;
+                            asked = false;
+                        } else {
+                            giveUp("your inventory is full");
+                        }
+                    } else if (waited > FETCH_TICKS) {
+                        giveUp("your inventory is full");
+                    }
+                } else if (!asked && waited <= FETCH_TICKS) {
                     // Auto Get From Sack has just asked for one on this fail (its 1 s cooldown can skip a quick second fail); the sim hands it over (SimArchitect).
-                    boolean sent = !ArchitectDraftFeature.autoGetJustAsked()
+                    // After a sale its request was the refused one: ask again.
+                    boolean sent = (sellTried || !ArchitectDraftFeature.autoGetJustAsked())
                             && !com.killer560.hub.dungeon.SimHooks.canAct(client)
                             && SackCommands.sendOnce(client, ArchitectDraftFeature.SACK_ARGS);
+                    asked = sent || !sellTried;
+                    if (!asked) {
+                        return;
+                    }
                     ModChat.log("Architect", ModChat.text("Restart: no draft in the hotbar - "
                             + (sent ? "asked the sack for one" : "waiting for the one already asked for")));
                 } else if (waited > FETCH_TICKS) {
