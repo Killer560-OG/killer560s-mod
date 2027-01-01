@@ -396,6 +396,8 @@ public final class AutoSecretFeature {
         reopenedForKey.clear();
         clearsGivenUp.clear();
         clearsToReopen.clear();
+        clearsStuck.clear();
+        stuckWaitEnd = -1;
         tripFailures.clear();
         shutTargets.clear();
         shutTimes.clear();
@@ -1738,6 +1740,7 @@ public final class AutoSecretFeature {
             return;
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
+        reopenUnstuck(layout, rooms);
         Map<Integer, Integer> dist = roomDistances(layout, rooms, here);
 
         if (pilot) {
@@ -4492,6 +4495,9 @@ public final class AutoSecretFeature {
             goToDoor(layout, blood, true, o.why() + ": the blood door at the end");
             return;
         }
+        if (s.currentTotal() < 300 && waitForStuck()) {
+            return;
+        }
         String why = o.why() + (Autopilot.bloodOpened() ? " - blood door open, over to you for the blood camp"
                 : " - over to you");
         logLeft(rooms);
@@ -4791,6 +4797,11 @@ public final class AutoSecretFeature {
     /** Rooms Auto Clear gave up on this run (one more try each), and those still waiting for it: room to where he stood. */
     private static final Set<String> clearsGivenUp = new HashSet<>();
     private static final Map<String, String> clearsToReopen = new HashMap<>();
+    /** Rooms given up for a mob nothing can hit: offered again once it moved, and waited for at the end of a run. */
+    private static final Map<String, AutoClearFeature.Stuck> clearsStuck = new HashMap<>();
+    /** With nothing else left, the one wait a run spends on them; with the give up before it, under one old search. */
+    private static final int STUCK_WAIT_TICKS = 100;
+    private static long stuckWaitEnd = -1;
 
     /** The room Auto Clear was handed from afar, the trip there its own (null none): no way there is a failed trip. */
     private static String clearFromAfar;
@@ -5011,7 +5022,48 @@ public final class AutoSecretFeature {
         if (goBackForMissed(layout, rooms, dist)) {
             return;
         }
-        stop("nothing left to do - over to you", false);
+        if (!waitForStuck()) {
+            stop("nothing left to do - over to you", false);
+        }
+    }
+
+    /** Offers a room given up for a stuck mob again once it can be hit; never from the blood room, where he is camping. */
+    private static void reopenUnstuck(DungeonLayout layout, List<RoomStatus.Room> rooms) {
+        if (clearsStuck.isEmpty()
+                || rooms.stream().anyMatch(r -> r.isType("BLOOD") && r.room() == layout.currentRoom())) {
+            return;
+        }
+        clearsStuck.entrySet().removeIf(e -> {
+            if (AutoClearFeature.stillStuck(layout, e.getKey(), e.getValue())) {
+                return false;
+            }
+            clearsDone.remove(e.getKey());
+            Autopilot.clearOwed();
+            LOGGER.info("[AutoSecret] {}: open again - its mob can be hit now", e.getKey());
+            return true;
+        });
+    }
+
+    /** With nothing else left but such a room, the run looks again for a short while before ending. */
+    private static boolean waitForStuck() {
+        if (clearsStuck.isEmpty()) {
+            return false;
+        }
+        if (stuckWaitEnd < 0) {
+            stuckWaitEnd = endTicks + STUCK_WAIT_TICKS;
+        }
+        if (endTicks >= stuckWaitEnd) {
+            return false;
+        }
+        String what = String.join(", ", clearsStuck.keySet());
+        if (!what.equals(lastWaiting)) {
+            lastWaiting = what;
+            LOGGER.info("[AutoSecret] waiting: {} has a mob nothing can hit until it moves", what);
+            say(ModChat.text("Waiting for a mob to move in "), ModChat.value(what));
+        }
+        status = "Waiting for a mob to move: " + what;
+        setPhase(Phase.WAITING);
+        return true;
     }
 
     /** Rooms sent back to once each, for a secret their route ended without (see {@link #goBackForMissed}). */
@@ -7428,7 +7480,10 @@ public final class AutoSecretFeature {
                 if (pilot) {
                     Autopilot.noteNotDone();   // his own stop of Auto Clear lands here too
                 }
-                if (clearsGivenUp.add(room)) {
+                AutoClearFeature.Stuck stuck = AutoClearFeature.stuckFor(room);
+                if (stuck != null) {
+                    clearsStuck.put(room, stuck);   // not one of its tries: it waits on the mob, not on where he stands
+                } else if (clearsGivenUp.add(room)) {
                     clearsToReopen.put(room, String.valueOf(lastRoomName));
                 }
                 setPhase(Phase.SETTLE);

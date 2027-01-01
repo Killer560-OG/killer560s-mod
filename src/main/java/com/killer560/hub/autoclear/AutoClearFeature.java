@@ -206,6 +206,11 @@ public final class AutoClearFeature {
     private static final Set<Integer> skippedMobs = new HashSet<>();
     /** Skipped mobs that stood in a room refusing abilities, and where: tried again once they moved from there. */
     private static final java.util.Map<Integer, Vec3> skippedIn = new java.util.HashMap<>();
+    /** Rooms given up for a mob nothing can hit where it stands ({@link #outOfReach}): taken again once it moved. */
+    private static final java.util.Map<String, Stuck> stuckRooms = new java.util.HashMap<>();
+
+    public record Stuck(int mob, Vec3 pos) {
+    }
     /** Stand blocks of this room no trip lands on (near and exact both ended off them): walked to or given up at once,
      *  never etherwarped to again. Cleared with the room (resetRoam). */
     private static final Set<BlockPos> noLandStands = new HashSet<>();
@@ -1105,6 +1110,7 @@ public final class AutoClearFeature {
         skippedRooms.clear();
         skippedMobs.clear();
         skippedIn.clear();
+        stuckRooms.clear();
         publishedTick = Long.MIN_VALUE / 2;
         lastTripGoal = null;   // a goal from an earlier clear made this clear's first trip there "never land" (achype6)
         sameGoalTrips = 0;
@@ -2299,6 +2305,10 @@ public final class AutoClearFeature {
                         : roamedAny ? ROAM_LOOK_TICKS : ROAM_AFTER_TICKS;
                 // Nowhere is worth a trip before the room's mobs exist: from here they are seen the tick they are made.
                 boolean mayRoam = !roamDone && !doneWithoutMap && (mobKnown || roomMade(layout, room));
+                // Seen all of it and one of its mobs is where nothing can hit it: the room cannot clear, so no looking.
+                if (!unseenTile && noMobTicks > ROAM_TAGLESS_AFTER_TICKS + lag && giveUpStuck(client, player, layout, room)) {
+                    return;
+                }
                 if (mayRoam && noMobTicks + 2 > roamAfter + lag) {
                     // The roam's trip goes within two ticks: its sneak goes down now, heard by its first warp.
                     primedWaitTicks += primeTrip() ? 1 : 0;
@@ -2811,6 +2821,7 @@ public final class AutoClearFeature {
             doorTarget = -1;
             return gap;
         }
+        retakeMovedOn(layout);
         Set<String> pending = pendingStill(layout);
         Set<String> skip = skippedRooms;
         if (!pending.isEmpty()) {
@@ -4941,6 +4952,60 @@ public final class AutoClearFeature {
         return false;
     }
 
+    /**
+     * Whether a mob at {@code at}, in a neighbor of {@code room} that refuses every ability (a trap room, the Teleport
+     * Maze), has no block outside it from which a Wither Impact reaches it. Walking in does not help: nothing casts there.
+     */
+    private static boolean outOfReach(Minecraft client, LocalPlayer player, DungeonLayout layout, int room, Vec3 at) {
+        int under = layout.roomAtWorld(at.x, at.z);
+        return weaponNow == AutoClearConfig.Weapon.HYPERION && under != room && AutoClearUtils.refusesAbilities(layout, under)
+                && WeaponReach.standSpot(client.level, player,
+                        new AABB(at.x - 0.3, at.y, at.z - 0.3, at.x + 0.3, at.y + 1.95, at.z + 0.3), weaponNow) == null;
+    }
+
+    /** Gives the room up at once when one of its living mobs is {@link #outOfReach}. */
+    private static boolean giveUpStuck(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
+        for (var entry : seenMobs.entrySet()) {
+            Seen s = entry.getValue();
+            Entity e = client.level.getEntity(entry.getKey());
+            if (!roomName.equals(s.room()) || doomed.containsKey(entry.getKey()) || !s.lost() && !alive(e)) {
+                continue;
+            }
+            Vec3 at = alive(e) ? e.position() : s.pos();
+            if (outOfReach(client, player, layout, room, at)) {
+                stuckRooms.put(roomName, new Stuck(entry.getKey(), at));
+                giveUpRoom(s.name() + " stands in " + layout.name(layout.roomAtWorld(at.x, at.z))
+                        + ", where nothing can hit it from outside");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What {@code room} was given up on for, when that was a mob nothing could hit; else null. */
+    public static Stuck stuckFor(String room) {
+        return stuckRooms.get(room);
+    }
+
+    /** Whether that mob is still where nothing can hit it; one not loaded counts as not having moved. */
+    public static boolean stillStuck(DungeonLayout layout, String room, Stuck stuck) {
+        Minecraft client = Minecraft.getInstance();
+        Entity e = client.level.getEntity(stuck.mob());
+        return e == null || alive(e)
+                && outOfReach(client, client.player, layout, AutoClearTargets.roomByName(layout, room), e.position());
+    }
+
+    /** A room given up for a stuck mob is a target again once that mob stands somewhere else it can be hit. */
+    private static void retakeMovedOn(DungeonLayout layout) {
+        stuckRooms.entrySet().removeIf(entry -> {
+            if (stillStuck(layout, entry.getKey(), entry.getValue())) {
+                return false;
+            }
+            skippedRooms.remove(entry.getKey());
+            return true;
+        });
+    }
+
     /** {@link Known#lostId} of a spawn spot (not a mob). */
     private static final int SPAWN_SPOT = -2;
 
@@ -5146,6 +5211,9 @@ public final class AutoClearFeature {
             AABB box = new AABB(p.x - 0.3, p.y, p.z - 0.3, p.x + 0.3, p.y + 1.95, p.z + 0.3);
             Entity unmoved = k.lostId() == NO_REACTION ? client.level.getEntity(k.taglessId()) : null;
             BlockPos stand = unmoved != null ? otherSide(unmoved) : WeaponReach.standSpot(client.level, player, box, weapon);
+            if (stand == null && unmoved == null && outOfReach(client, player, layout, room, p)) {
+                continue;   // kept, not forgotten: once the whole room has been in sight the room is given up on it
+            }
             if (stand == null && unmoved == null) {
                 stand = TeleportUtils.nearestEtherwarpable(BlockPos.containing(p));
             }
