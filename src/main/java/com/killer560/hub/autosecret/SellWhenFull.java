@@ -15,6 +15,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.modules.Modules;
+import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -45,7 +46,7 @@ import org.slf4j.Logger;
  * free slots. Not once the full clear is finished; and not while the Blood Rush owes the Blood door, in the air or under a
  * screen of his. A mob near that sees him puts it off only while he still has room: the next decision asks again. {@code /trades} opens in a dungeon
  * but sells only with the Cookie Buff. No menu is tried once more at a later step; after that, or a menu that sold nothing,
- * one chat line and no more this run.
+ * one chat line and no more this run. Between two steps it sells no more than the secrets left can fill ({@link #slotsForTheRest}).
  * <p>
  * Sell at Run Start (its own switch, off by default): once per dungeon, while Dungeons Autopilot waits for the start, the
  * same sale with any free slots; {@link GreenRoomStart} holds its walk or warp until it is through. A sale before the start
@@ -78,6 +79,10 @@ public final class SellWhenFull {
     /** A wait this long holds a whole sale, so one costs nothing there: it sells already at {@link #WAIT_SLOTS} free. */
     private static final int WAIT_TICKS = 140;
     private static final int WAIT_SLOTS = 10;
+    /** Slots a sale in the middle of the run opens past the secrets and rooms left: other drops and the boss's reward chest. */
+    private static final int DROP_SLOTS = 12;
+    /** Fewer stacks than this left unsold save less than a second sale would cost. */
+    private static final int WORTH_LEAVING = 4;
 
     private static State state = State.IDLE;
     private static int ticks;
@@ -101,6 +106,8 @@ public final class SellWhenFull {
     private static long retryAt;
     private static int free;
     private static int listed;
+    /** Free slots this sale stops at: each stack past them only holds the run up. */
+    private static int enough;
     /** Free slots the next room's item secrets need. */
     private static int need;
     private static String nextRoomForTest;
@@ -266,6 +273,7 @@ public final class SellWhenFull {
         }
         LOGGER.info("[SellWhenFull] {} free slot(s), {} stack(s) on the sell list: selling before the {}", free, listed,
                 beforeRun ? "run" : inWait ? "wait is over" : "next step");
+        enough = beforeRun || inWait ? Integer.MAX_VALUE : slotsForTheRest();
         armed = beforeRun;
         cut = false;
         begunAt = ClearExecutor.clientTick();
@@ -274,6 +282,24 @@ public final class SellWhenFull {
             BeforeMove.queue(SellWhenFull::ask);   // decided at a tick's START: the command goes in that tick
         }
         return true;
+    }
+
+    /**
+     * Free slots the rest of the run can fill: one for each secret and each uncleared room of the whole floor (the tab's totals,
+     * so unexplored rooms count, at any score), and {@link #DROP_SLOTS}. Everything is sold while those are unknown, and unless
+     * this run began with a run start sale: without one the stacks left over only cost a menu visit in the next run.
+     */
+    private static int slotsForTheRest() {
+        var in = ScoreCalculatorFeature.currentInputs();
+        var score = ScoreCalculatorFeature.currentResult();
+        if (!startDone || !AutoSecretConfig.getInstance().isSellAtRunStart() || in == null || score == null
+                || in.secretsFound() <= 0 || in.secretsPercent() <= 0 || score.totalRooms() <= 0) {
+            return Integer.MAX_VALUE;
+        }
+        int slots = Math.max(0, score.totalSecrets() - in.secretsFound())
+                + Math.max(0, score.totalRooms() - in.completedRooms()) + DROP_SLOTS
+                + Math.max(AutoSecretConfig.getInstance().getSellFreeSlots(), need);
+        return free + listed - slots < WORTH_LEAVING ? Integer.MAX_VALUE : slots;
     }
 
     private static void to(State next) {
@@ -366,7 +392,7 @@ public final class SellWhenFull {
         cut = state == State.LATE;
         if (!cut) {
             misses = 0;
-            AutoSellFeature.order(c);
+            AutoSellFeature.order(c, enough);
         }
         to(cut ? State.CLOSE : State.SELL);
     }
@@ -416,7 +442,7 @@ public final class SellWhenFull {
      */
     private static boolean answerDue(LocalPlayer p) {
         return ticks <= sellingTick + ANSWER_TICKS + PingTracker.automationMs() / 50 + ServerLag.ticksSince(lag)
-                && SellSpace.listed(p) > 0;
+                && SellSpace.free(p) < enough && SellSpace.listed(p) > 0;
     }
 
     /** The menu is gone: closed here ({@code ours}), by him or by the server. */
@@ -428,7 +454,7 @@ public final class SellWhenFull {
         if (!cut) {
             sales++;
             sold += gone;
-            refused = left;
+            refused = SellSpace.free(p) >= enough ? 0 : left;
             if (ours && gone <= 0) {
                 giveUp("the Trades menu took none of it (it needs a Booster Cookie)");
             }

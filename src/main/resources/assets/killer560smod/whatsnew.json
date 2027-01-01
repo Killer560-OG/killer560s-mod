@@ -23,7 +23,8 @@
      "Auto Blaze and Auto Beams stop when your quiver is empty, and Autopilot skips their rooms until you have arrows again",
      "Autopilot: while Tic Tac Toe or Water Board makes you wait and the next room is behind a wither door you hold the key for, it opens that door during the wait whenever that ends the run sooner; and the trip after a secret route is planned while the route still runs, for the room it really goes to next",
      "Auto Routes: an etherwarp whose landing has a block standing on it now flies straight on to where the next warp ends instead of standing there until the run gives up, and the message names the block in the way",
-     "Auto Clear now stops the moment the map shows a room cleared, even with a warp still out, so an insta cleared room is no longer fought anyway"
+     "Auto Clear now stops the moment the map shows a room cleared, even with a warp still out, so an insta cleared room is no longer fought anyway",
+     "Dungeons Autopilot, Sell When Nearly Full: with Sell at Run Start on, a sale late in a run now sells only as many stacks as the rest of the run needs room for, so it is over sooner; what is left is sold at the next start"
     ]
    }
   ]

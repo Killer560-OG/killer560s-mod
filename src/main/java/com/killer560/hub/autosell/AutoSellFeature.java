@@ -66,6 +66,8 @@ public final class AutoSellFeature {
     private static AbstractContainerScreen<?> doneScreen;
     /** A menu another feature opened to sell in ({@link #order}). */
     private static AbstractContainerScreen<?> ordered;
+    /** Free slots the ordered visit stops at. */
+    private static int orderedFree;
     private static int doneListVersion;
     private static long stateSinceMs;
     /** Client ticks left before the next sell click may go out (see {@link #randomTicks}). */
@@ -111,8 +113,13 @@ public final class AutoSellFeature {
 
     /**
      * Another feature opened {@code screen} to sell in: the list is sold in it with the switch off too, and only logged (that
-     * feature does the talking). Null before it closes the menu: a visit still going ends there.
+     * feature does the talking), until {@code free} slots are open. Null before it closes the menu: a visit still going ends there.
      */
+    public static void order(AbstractContainerScreen<?> screen, int free) {
+        orderedFree = free;
+        order(screen);
+    }
+
     public static void order(AbstractContainerScreen<?> screen) {
         if (screen == null && running && sessionScreen == ordered) {
             end();
@@ -243,6 +250,12 @@ public final class AutoSellFeature {
         }
     }
 
+    /** The next stack to click, or null: none left, or the visit was ordered for fewer. */
+    private static AutoSellVisit.Stack nextStack(Minecraft client) {
+        return sessionScreen == ordered && SellSpace.free(client.player) >= orderedFree ? null
+                : visit.next(lastStacks, lists(AutoSellConfig.getInstance()));
+    }
+
     private static void tickUnsafe(Minecraft client) {
         if (!running) {
             autoStart(client);
@@ -268,7 +281,7 @@ public final class AutoSellFeature {
         lastStacks = stacksOf(slots);
         visit.track(lastStacks, tickNo);
         if (settling) {
-            if (visit.next(lastStacks, lists(AutoSellConfig.getInstance())) != null) {
+            if (nextStack(client) != null) {
                 settling = false; // an item was added while waiting for the answers: back to clicking
             } else {
                 if (visit.settled(tickNo)) {
@@ -287,7 +300,7 @@ public final class AutoSellFeature {
         }
         AutoSellConfig cfg = AutoSellConfig.getInstance();
         // The lists are read afresh on every pass, so an item added while this screen is open is picked up here.
-        AutoSellVisit.Stack next = visit.next(lastStacks, lists(cfg));
+        AutoSellVisit.Stack next = nextStack(client);
         if (next == null) {
             settling = true;
             if (visit.settled(tickNo)) {
