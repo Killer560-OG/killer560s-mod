@@ -1610,7 +1610,7 @@ public final class AutoClearFeature {
             }
             return;
         }
-        if (goOnAhead(client, player) || targetId < 0) {
+        if (roomShownCleared(client, player) || goOnAhead(client, player) || targetId < 0) {
             return;
         }
         int slot = ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId());
@@ -1624,6 +1624,14 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] Hyperion ready for the landing");
         }
         castAhead(client, player);
+    }
+
+    /** The map shows the room under clear cleared with a trip still out (an insta clear): nothing more is cast or chained, the
+     *  trip's end finishes the room ({@link #decide}). */
+    private static boolean roomShownCleared(Minecraft client, LocalPlayer player) {
+        DungeonLayout layout = DungeonLayout.capture();
+        int room = AutoClearTargets.roomByName(layout, roomName);
+        return room >= 0 && AutoClearTargets.isClearedOnMap(layout, room) && !princeHolds(client, layout, room);
     }
 
     /**
@@ -1642,7 +1650,7 @@ public final class AutoClearFeature {
         }
         DungeonLayout layout = DungeonLayout.capture();
         int room = layout.roomAtWorld(player.getX(), player.getZ());
-        if (room < 0 || starredIn(client, layout, room).stream()
+        if (room < 0 || roomShownCleared(client, player) || starredIn(client, layout, room).stream()
                 .noneMatch(e -> WeaponReach.hyperionHits(player.position(), e.getBoundingBox()))) {
             return;
         }
