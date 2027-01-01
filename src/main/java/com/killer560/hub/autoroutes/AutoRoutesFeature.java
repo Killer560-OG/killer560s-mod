@@ -1607,6 +1607,9 @@ public final class AutoRoutesFeature {
             latchedNode = inside;
             return;
         }
+        if (TrapEntry.holdsArm(inside)) {
+            return; // its walk hands over a few steps on
+        }
         RouteNode previousLatch = latchedNode;
         latchedNode = inside;
         boolean guardBefore = mapArrivalGuard;
@@ -1804,6 +1807,7 @@ public final class AutoRoutesFeature {
         RouteExecutor.clearStoppedByUser();
         RouteExecutor.clearJustFinished();
         latchedNode = null;
+        TrapEntry.reset();
         lastRoom = null;
         gotoNode = null;
         gotoRoute = null;
@@ -1826,6 +1830,7 @@ public final class AutoRoutesFeature {
         arrivedByTeleport = false;
         teleportSettleTicks = 0;
         latchedNode = null;
+        TrapEntry.reset();
         lastRoom = null;
         mapArrivalGuard = false;
         externalTeleport = false;

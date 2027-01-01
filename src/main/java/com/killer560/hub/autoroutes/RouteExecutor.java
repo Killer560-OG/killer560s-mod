@@ -1266,7 +1266,7 @@ public final class RouteExecutor {
         if (!start(r, f, startNode, false)) {
             return false;
         }
-        if (walkGapInTrapRoom()) {
+        if (walkGapInTrapRoom() || plannedInPlace) { // on the node already: the next tick's walk step fires it
             return true;
         }
         stop("could not walk onto the start node");
@@ -4847,6 +4847,22 @@ public final class RouteExecutor {
 
     /** Where a walk out of a trap room ends (feet, real coordinates), crossed at speed. */
     private record Door(Vec3 at, double halfX, double halfZ) {
+    }
+
+    /** {@link #trapDoor}'s spot. */
+    static Vec3 trapDoorAt(RouteCoords.Frame f) {
+        return trapDoor(f).at();
+    }
+
+    /** Only walking is left of the running route: what it came for is done. */
+    public static boolean onlyWalksLeft() {
+        for (int i = nextNode; running && i < ordered.size(); i++) {
+            RouteNode.Type t = ordered.get(i).type;
+            if (t != RouteNode.Type.PATH && t != RouteNode.Type.WALK) {
+                return false;
+            }
+        }
+        return running;
     }
 
     /** The first spot outside trap room {@code f} where the server takes abilities again: just past its own edge of the room, in the doorway. */

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.autoroutes.Route;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
+import com.killer560.hub.autoroutes.TrapEntry;
 import com.killer560.hub.autoroutes.RouteExecutor;
 import com.killer560.hub.autoroutes.RouteNode;
 import com.killer560.hub.autoroutes.RouteStore;
@@ -31,7 +32,7 @@ import java.util.Map;
 
 /**
  * Auto Trap (cheat build only, off by default): each trap room ({@link #TRAPS}) has one built-in path ({@value #BUNDLED}) and its own switch; it hands the path to Auto Routes ({@link RouteStore#setOverlay}), over any route of his own there. It only completes the trap, it collects no secrets.
- * The START node is the entry (one Interactive Map etherwarp from outside); a route with an ETHERWARP node is refused (no ability works in a trap room), a PATH pair is walked with AP3's planner ({@code ap3/Ap3TrapWalk}); the moment he leaves the room all trap programming ends ({@link #tick}).
+ * The START node is the entry (one Interactive Map etherwarp from outside); anywhere else in the room {@link TrapEntry} gets him to it; a route with an ETHERWARP node is refused (no ability works in a trap room), a PATH pair is walked with AP3's planner ({@code ap3/Ap3TrapWalk}); the moment he leaves the room all trap programming ends ({@link #tick}).
  */
 public final class AutoTrap {
 
@@ -59,6 +60,8 @@ public final class AutoTrap {
     private static boolean loaded;
     /** The trap room he stood in last tick, or null. */
     private static String inTrap;
+    /** The trap room whose doorway he stood in last tick, or null. */
+    private static String atDoor;
 
     private AutoTrap() {
     }
@@ -70,6 +73,8 @@ public final class AutoTrap {
         load();
         RouteStore.setOverlay(AutoTrap::routeFor);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoTrap.tick", AutoTrap::tick));
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoTrap.entry",
+                client -> TrapEntry.tick(client, inTrap != null ? inTrap : atDoor)));
     }
 
     public static boolean isEnabled() {
@@ -199,6 +204,7 @@ public final class AutoTrap {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {
             inTrap = null;
+            atDoor = null;
             return;
         }
         if (inTrap == null && (!com.killer560.hub.secrets.DungeonState.isInDungeon() || !isEnabled())) {
@@ -210,6 +216,7 @@ public final class AutoTrap {
         DungeonLayout layout = DungeonLayout.current();
         int room = DungeonLayout.inServerRoom(x, z) ? layout.roomAtWorld(x, z) : -1;
         String now = AutoClearUtils.isTrap(layout, room) ? layout.name(room) : null;
+        atDoor = now == null ? doorway(layout, x, z) : null;
         if (java.util.Objects.equals(inTrap, now)) {
             return;
         }
@@ -224,6 +231,9 @@ public final class AutoTrap {
         // walking through a trap by hand with nothing playing changes nothing in Auto Routes.
         boolean ours = plays(left) && left.equals(RouteExecutor.runningRoom());
         if (ours) {
+            if (RouteExecutor.onlyWalksLeft()) {
+                TrapEntry.finished(left);
+            }
             RouteExecutor.noteRouteEnd();
             Activities.stop("autoroutes", LEFT);
             RouteExecutor.clearJustFinished();
@@ -233,6 +243,25 @@ public final class AutoTrap {
         if (ours) {
             ModChat.send("Auto Trap", ModChat.dim("Left " + left + " - trap done"));
         }
+    }
+
+    /** The trap room in whose doorway ({@code x}, {@code z}) is: within 3 blocks outside the middle of its north wall. */
+    private static String doorway(DungeonLayout layout, double x, double z) {
+        for (int side = 0; side < 4; side++) {
+            double sx = x + (side == 0 ? 3 : side == 1 ? -3 : 0);
+            double sz = z + (side == 2 ? 3 : side == 3 ? -3 : 0);
+            int room = layout.roomAtWorld(sx, sz);
+            if (AutoClearUtils.isTrap(layout, room)) {
+                int[] clay = layout.clayRotation(room);
+                if (clay == null) {
+                    return null;
+                }
+                Vec3 at = com.killer560.hub.autoroutes.RouteCoords.toRelative(new com.killer560.hub.autoroutes.RouteCoords.Frame(
+                        layout.name(room), clay[0], clay[1], clay[2]), new Vec3(x, 69, z));
+                return Math.abs(at.x - 15.5) <= 1.5 && at.z >= -3 && at.z < 1 ? layout.name(room) : null;
+            }
+        }
+        return null;
     }
 
     private static void tick(Minecraft client) {

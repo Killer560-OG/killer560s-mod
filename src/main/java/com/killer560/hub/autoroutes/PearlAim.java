@@ -68,29 +68,42 @@ final class PearlAim {
             return null;
         }
         boolean legacy = legacyForTest != null ? legacyForTest : PerTickServerClock.onHypixel();
-        Vec3 known = known(player, legacy);
-        float toward = (float) Math.toDegrees(Math.atan2(feet.x - land.x, land.z - feet.z));
         gate = through;
         try {
-            float yaw = 0;
-            float pitch = 0;
-            int most = 0;
-            for (int side = -30; side <= 30; side += 3) {
-                int run = 0;
-                for (float p = -84; p <= -66; p += 1.2f) {
-                    run = lands(player, feet, toward + side, p, 1, legacy, known, land) ? run + 1 : 0;
-                    if (run > most) {
-                        most = run;
-                        yaw = toward + side;
-                        pitch = p - (run - 1) * 0.6f;
-                    }
-                }
-            }
-            float[] look = most == 0 ? null : pick(player, yaw, pitch, land);
+            float[] look = fan(player, land, -84, -66, legacy);
             return look == null || look[2] < (legacy ? RUN_CLEAR_HYPIXEL : RUN_CLEAR) ? null : look;
         } finally {
             gate = null;
         }
+    }
+
+    /** A look that lands him on {@code land} from where he stands ({@link #pick}'s array), or null: any pitch that gets there. */
+    static float[] toward(Player player, Vec3 land) {
+        boolean legacy = legacyForTest != null ? legacyForTest : PerTickServerClock.onHypixel();
+        float[] look = fan(player, land, -84, 12, legacy);
+        return look == null || look[2] < 1 ? null : look;
+    }
+
+    /** A coarse fan toward the landing finds where {@link #pick} looks closer: the middle of the longest run that lands. */
+    private static float[] fan(Player player, Vec3 land, float from, float to, boolean legacy) {
+        Vec3 feet = player.position();
+        Vec3 known = known(player, legacy);
+        float toward = (float) Math.toDegrees(Math.atan2(feet.x - land.x, land.z - feet.z));
+        float yaw = 0;
+        float pitch = 0;
+        int most = 0;
+        for (int side = -30; side <= 30; side += 3) {
+            int run = 0;
+            for (float p = from; p <= to; p += 1.2f) {
+                run = lands(player, feet, toward + side, p, 1, legacy, known, land) ? run + 1 : 0;
+                if (run > most) {
+                    most = run;
+                    yaw = toward + side;
+                    pitch = p - (run - 1) * 0.6f;
+                }
+            }
+        }
+        return most == 0 ? null : pick(player, yaw, pitch, land);
     }
 
     /** What the throw carries of his own movement: nothing on Hypixel, the last step the server saw on a current server. */
