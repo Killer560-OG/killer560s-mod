@@ -108,7 +108,8 @@ public final class BlazeSolverFeature {
      * marks a live blaze dead.
      */
     public static boolean isDead(Entity stand) {
-        if (stand.isRemoved()) return true;
+        // Sent again under its id: alive, and it stays listed (the render drops the dead) until the list is read again.
+        if (stand.isRemoved()) return stand.level().getEntity(stand.getId()) == null;
         Mob mob = MOBS.get(stand.getId());
         // A stand kept across a reset whose blaze was respawned: the old mob's removal is not this blaze's death.
         if (mob != null && mob.blaze().isRemoved()) {
