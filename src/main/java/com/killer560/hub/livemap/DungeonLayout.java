@@ -222,12 +222,21 @@ public final class DungeonLayout {
     /** Whether a wither or blood door's lock block is there; out of render distance the map decides. */
     private static boolean lockedAt(Minecraft client, int idx, int type) {
         BlockPos pos = doorBlock(idx);
+        if (simFallenUnseen(client, idx, pos)) {
+            return false;
+        }
         if (client.level != null && ChunkCacheManager.isLoadedOrCached(client.level, pos)) {
             return !client.level.getBlockState(pos).isAir();
         }
         // The sim sends no map item: its own record of fallen doors answers instead.
         return type == DOOR_BLOOD || (com.killer560.hub.dungeon.SimHooks.isActive() && !DungeonMapScanner.isCalibrated()
                 ? HeldMap.simDoorStands(idx) : DungeonMapScanner.doorTileAt(idx) == LiveMapFeature.Tile.DOOR_WITHER);
+    }
+
+    /** Out of view the sim's record of fallen doors answers: it sends no map item, and a cached chunk predates the fall. */
+    private static boolean simFallenUnseen(Minecraft client, int idx, BlockPos pos) {
+        return com.killer560.hub.dungeon.SimHooks.isActive() && !DungeonMapScanner.isCalibrated()
+                && (client.level == null || !client.level.isLoaded(pos)) && !HeldMap.simDoorStands(idx);
     }
 
     /**
@@ -237,6 +246,9 @@ public final class DungeonLayout {
     public static boolean doorShut(int idx, boolean blood) {
         Minecraft client = Minecraft.getInstance();
         BlockPos c = doorBlock(idx);
+        if (simFallenUnseen(client, idx, c)) {
+            return false;
+        }
         if (client.level == null || !ChunkCacheManager.isLoadedOrCached(client.level, c)) {
             return lockedAt(client, idx, blood ? DOOR_BLOOD : DOOR_WITHER);
         }
