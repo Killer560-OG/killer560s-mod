@@ -3241,14 +3241,20 @@ final class Autopilot {
         return (int) Math.min(120, Math.max(30, puzzleSeconds(name) * 3));
     }
 
+    /** An empty quiver and an auto that only shoots: Blaze, and Creeper Beams unless it hits. Ice Path hits its fish. */
+    static boolean noArrowsFor(String name) {
+        return com.killer560.hub.util.Quiver.empty() && (name.regionMatches(true, name.length() - 5, "blaze", 0, 5)
+                || "Creeper Beams".equalsIgnoreCase(name) && !AutoPuzzlesConfig.getInstance().isAutoBeamsMelee());
+    }
+
     /** Whether Auto Puzzles has this puzzle's auto switched on (the master toggle included). */
     static boolean autoFor(String name) {
         AutoPuzzlesConfig a = AutoPuzzlesConfig.getInstance();
         return switch (name.toLowerCase(Locale.ROOT)) {
             case "ice fill" -> a.isAutoIceFillEnabled();
             case "ice path" -> a.isAutoIcePathEnabled();
-            case "higher blaze", "lower blaze" -> a.isAutoBlazeEnabled();
-            case "creeper beams" -> a.isAutoBeamsEnabled();
+            case "higher blaze", "lower blaze" -> a.isAutoBlazeEnabled() && !noArrowsFor(name);
+            case "creeper beams" -> a.isAutoBeamsEnabled() && !noArrowsFor(name);
             case "boulder" -> a.isAutoBoulderEnabled();
             case "water board" -> a.isAutoWaterEnabled()
                     && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.gaveUpTwice("Water Board");

@@ -23,6 +23,8 @@ public final class TeleportUtils {
 
     public static final int PASSABLE = 1;
     public static final int BLOCKS_FEET = 2;
+    /** Hypixel's etherwarp ray stops on it, but the body may still stand in it: PASSABLE stays set for the clearance above a landing. */
+    public static final int RAY_STOP = 64;
 
     private static volatile int[] blockFlags;
 
@@ -107,7 +109,8 @@ public final class TeleportUtils {
                     || block instanceof FlowerPotBlock || block instanceof LadderBlock;
             int id = Block.getId(state);
             if (id >= 0 && id < out.length) {
-                out[id] = (passable ? PASSABLE : 0) | (blocksFeet ? BLOCKS_FEET : 0);
+                out[id] = (passable ? PASSABLE : 0) | (blocksFeet ? BLOCKS_FEET : 0)
+                        | (block instanceof TripWireHookBlock ? RAY_STOP : 0);
             }
         }
         return out;
@@ -117,6 +120,11 @@ public final class TeleportUtils {
         int[] f = flags();
         int id = Block.getId(state);
         return id >= 0 && id < f.length ? f[id] : 0;
+    }
+
+    /** Whether the etherwarp ray stops on this block. */
+    public static boolean stopsRay(BlockState state) {
+        return (flagsOf(state) & (PASSABLE | RAY_STOP)) != PASSABLE;
     }
 
     private static final Set<Block> PASSABLE_BLOCKS = Set.of(
@@ -142,7 +150,7 @@ public final class TeleportUtils {
             return false;
         }
         BlockState state = level.getBlockState(pos);
-        if ((flagsOf(state) & PASSABLE) != 0) {
+        if (!stopsRay(state)) {
             return false;
         }
         double collisionTop = state.getCollisionShape(level, pos).max(Direction.Axis.Y);
@@ -410,7 +418,7 @@ public final class TeleportUtils {
             BlockState state = chunk.getBlockState(mut);
             int id = Block.getId(state);
             boolean passable = (flagsOf(state) & PASSABLE) != 0;
-            if ((etherwarp && !passable) || (!etherwarp && id != 0)) {
+            if ((etherwarp && stopsRay(state)) || (!etherwarp && id != 0)) {
                 BlockPos hitPos = mut.immutable();
                 if (!etherwarp && passable) {
                     return new RaycastResult(false, hitPos, state);

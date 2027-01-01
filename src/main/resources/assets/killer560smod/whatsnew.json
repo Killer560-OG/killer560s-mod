@@ -17,7 +17,10 @@
      "Dungeons Autopilot no longer picks the same secret route over and over when it stops at once near 300; it moves on to what still gives score",
      "Dungeons Autopilot no longer stands in Higher Blaze and gives up Tic Tac Toe when it visits a puzzle while the board waits",
      "Dungeon sim: a cleared room with no secrets, such as Hall or King Midas, now gets its green check at once instead of staying white",
-     "Auto Clear and Dungeons Autopilot: standing in a closed-off part of a room no warp leaves, the Dungeonbreaker now digs the way that leads on to the next room, and rooms are no longer given up on because of where you stand"
+     "Auto Clear and Dungeons Autopilot: standing in a closed-off part of a room no warp leaves, the Dungeonbreaker now digs the way that leads on to the next room, and rooms are no longer given up on because of where you stand",
+     "Slow connections: long map and Auto Clear trips no longer stop after 21 warps to wait a second round trip, and over 2 seconds of ping a trip is no longer read as a server correction while its last warps are on their way",
+     "Etherwarp predictions now stop on a tripwire hook like Hypixel does, so Auto Routes, Auto Clear and the overlay no longer plan a warp through one",
+     "Auto Blaze and Auto Beams stop when your quiver is empty, and Autopilot skips their rooms until you have arrows again"
     ]
    }
   ]

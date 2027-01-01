@@ -551,10 +551,7 @@ public final class EtherwarpOverlayFeature {
             BlockPos blockPos = new BlockPos((int) x, (int) y, (int) z);
             BlockState state = level.getBlockState(blockPos);
 
-            boolean isPassable = isPassable(state);
-            boolean isSolid = !isPassable;
-
-            if (isSolid) {
+            if (TeleportUtils.stopsRay(state)) {
                 var collisionShape = state.getCollisionShape(level, blockPos);
                 int collisionTop = (int) Math.ceil(collisionShape.isEmpty() ? 0.0 : collisionShape.max(Direction.Axis.Y));
                 int clearanceBaseY = blockPos.getY() + Math.max(1, collisionTop);

@@ -190,6 +190,7 @@ public final class AutoPuzzlesFeature {
         // listeners never see - on Fabric CHAT/GAME the solver would reset but this would never re-arm. The trigger
         // is anchored to Oruo's "[STATUE] ..." server format, so this mod's own client messages can't match.
         ChatObserver.subscribe(AutoPuzzlesFeature::onMessage);
+        ChatObserver.subscribe(m -> com.killer560.hub.util.Quiver.onChat(ChatObserver.strip(m).trim()));
         // Auto Blaze and Beams judge a shot or hit by the round trip, not the tab-list latency of the first second.
         com.killer560.hub.util.PingTracker.addDemand(() -> AutoPuzzlesConfig.getInstance().isAutoBlazeEnabled()
                 || AutoPuzzlesConfig.getInstance().isAutoBeamsEnabled() || AutoTeleportMaze.wantsPing());
@@ -267,6 +268,9 @@ public final class AutoPuzzlesFeature {
             emergencyReset = false;
             restartReset = false;
             dispatchLogged = null;
+            if (client.level != lastLevel) {
+                com.killer560.hub.util.Quiver.clear("new world");
+            }
             lastLevel = client.level;
             resetQuiz();
             QUIZ_CAMERA.drop();

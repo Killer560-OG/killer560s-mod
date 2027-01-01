@@ -255,6 +255,13 @@ final class AutoBlaze {
         }
         BlazeSolverFeature.scanNow(client); // after the guard's look: it must see the list empty first
         blazes = liveBlazes();
+        if (!blazes.isEmpty() && com.killer560.hub.util.Quiver.stops("Auto Blaze")) {
+            if (wasInRoom) {
+                reset(client);
+                wasInRoom = false;
+            }
+            return;
+        }
         LocalPlayer player = client.player;
         if (!wasInRoom && player != null) {
             entryPos = player.position();

@@ -219,7 +219,7 @@ final class AutoIcePath {
         if (shovesAtCell > 0 && answerDue()) {
             return; // the last hit's slide may still show
         }
-        if (!bow && shovesAtCell >= MISSES_TO_BOW && AutoPuzzleUtil.holdShortbow(client, player) != AutoPuzzleUtil.BowState.NONE) {
+        if (!bow && shovesAtCell >= MISSES_TO_BOW && !com.killer560.hub.util.Quiver.empty() && AutoPuzzleUtil.holdShortbow(client, player) != AutoPuzzleUtil.BowState.NONE) {
             bow = true;
             LOGGER.info("[AutoIcePath] {} hits from {} moved nothing - the shortbow from now on (tick {})", shovesAtCell,
                     AutoPuzzleUtil.fmt(stop), SessionRecorderSink.tick());

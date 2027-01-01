@@ -7151,6 +7151,14 @@ public final class AutoSecretFeature {
 
     private static void tickPuzzleWait() {
         status = "At the puzzle " + target;
+        if (Autopilot.noArrowsFor(target)) {
+            LOGGER.info("[AutoSecret] puzzle {}: no arrows - leaving it until there are", target);
+            puzzlesDone.remove(target);
+            backTo = null;
+            permitLeaveHere();
+            setPhase(Phase.DECIDE);
+            return;
+        }
         if (leftForLackOfReposition(target)) {
             return;
         }

@@ -147,6 +147,13 @@ public final class AutoBeams {
         if (pairs == null) {
             pairs = BeamsSolverFeature.getActivePairs();
         }
+        if (!pairs.isEmpty() && !cfg.isAutoBeamsMelee() && com.killer560.hub.util.Quiver.stops("Auto Beams")) {
+            if (wasInRoom) {
+                reset(client);
+                wasInRoom = false;
+            }
+            return;
+        }
         if (!wasInRoom) {
             visitStartTick = com.killer560.hub.util.SessionRecorderSink.tick();
             LOGGER.info("[AutoPuzzles] Beams: entered with the auto on - mode {}, {} lit pair(s) listed, reposition {},"

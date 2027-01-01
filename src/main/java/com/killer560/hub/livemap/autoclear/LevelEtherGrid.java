@@ -359,11 +359,11 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         if (known >= 0) {
             return known;
         }
-        int f = TeleportUtils.flagsOf(state) & (EtherSearch.PASSABLE | EtherSearch.BLOCKS_FEET);
+        int f = TeleportUtils.flagsOf(state) & (EtherSearch.PASSABLE | EtherSearch.BLOCKS_FEET | EtherSearch.RAY_STOP);
         if (state.isAir()) {
             f |= EtherSearch.AIR;
         }
-        if (blackListed(state)) {
+        if (blackListed(state) || (f & EtherSearch.RAY_STOP) != 0) {
             f |= EtherSearch.BLACKLIST;
         }
         if ((f & EtherSearch.PASSABLE) == 0) {

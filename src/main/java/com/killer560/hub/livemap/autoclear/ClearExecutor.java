@@ -247,11 +247,12 @@ public final class ClearExecutor {
 
     /** Hops in flight the server has not answered yet before the queue waits for it. */
     private static final int MAX_LEAD = 6;
-    /** ... at one warp a tick a slow answer holds more of them on the way: a wait at {@link #MAX_LEAD} cost a round trip each time. */
+    /** ... at one warp a tick a slow answer holds more of them on the way: a wait at any fixed count under the round trip
+     *  costs a long trip most of a second round trip. */
     private static int maxLead() {
-        return Math.max(MAX_LEAD, Math.min(BURST_LEAD, PingTracker.roundTripTicks()));
+        return Math.max(MAX_LEAD, PingTracker.roundTripTicks());
     }
-    /** ... while a chain goes out in one burst (Charged Chain): Blink's 21 at most. */
+    /** Hops in flight a chain's one burst goes up to (Charged Chain): Blink's 21. */
     private static final int BURST_LEAD = 21;
     /** Ticks without progress before a path is given up on (and planned again). */
     private static final int STALL_TICKS = 20;
@@ -3240,7 +3241,7 @@ public final class ClearExecutor {
         if (syncDelay == 1 && syncWaitTicks == 0) {
             syncLag = ServerLag.mark();
         }
-        if (syncDelay == 1 && (answered || ++syncWaitTicks > 40 + ServerLag.ticksSince(syncLag))) {
+        if (syncDelay == 1 && (answered || ++syncWaitTicks > PingTracker.answerTicks(40) + ServerLag.ticksSince(syncLag))) {
             syncDelay = 2;
             syncWaitTicks = 0;
         }

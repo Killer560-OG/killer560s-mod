@@ -21,6 +21,7 @@ public final class EtherSearch {
     public static final int PASSABLE = 1;
     /** Cannot be stood in even though a ray passes it (skulls, pots, ladders). */
     public static final int BLOCKS_FEET = 2;
+    public static final int RAY_STOP = TeleportUtils.RAY_STOP;
     /** Never a landing unless it is the goal itself (bottom slabs, carpets, walls, fences...). */
     public static final int BLACKLIST = 4;
     /** {@code BlockState.isAir()}, for the sim's "under cover" test. */
@@ -212,7 +213,7 @@ public final class EtherSearch {
             int iy = (int) y;
             int iz = (int) z;
             int f = grid.flags(ix, iy, iz);
-            if ((f & PASSABLE) == 0) {
+            if ((f & (PASSABLE | RAY_STOP)) != PASSABLE) {
                 hitX = ix;
                 hitY = iy;
                 hitZ = iz;
@@ -245,7 +246,7 @@ public final class EtherSearch {
     /** {@link TeleportUtils#etherwarpable}: solid, with two blocks of standing room on top. */
     public boolean etherwarpable(int x, int y, int z) {
         int f = grid.flags(x, y, z);
-        if ((f & PASSABLE) != 0) {
+        if ((f & (PASSABLE | RAY_STOP)) == PASSABLE) {
             return false;
         }
         int base = y + Math.max(1, (f >> TOP_SHIFT) & 3);

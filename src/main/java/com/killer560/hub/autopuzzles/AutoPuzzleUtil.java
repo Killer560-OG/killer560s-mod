@@ -553,7 +553,7 @@ public final class AutoPuzzleUtil {
         for (int i = 0; i < 1000; i++) {
             mut.set(x, y, z);
             BlockState state = level.getBlockState(mut);
-            if (!isPassable(state)) {
+            if (com.killer560.hub.livemap.autoclear.TeleportUtils.stopsRay(state)) {
                 return mut.immutable();
             }
             if (x == endX && y == endY && z == endZ) {

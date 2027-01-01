@@ -173,6 +173,7 @@ public final class AttackCooldown {
      * added, since the arrow that kills a close blaze is removed again in the same tick and a look at the world misses it.
      */
     public static void arrowAdded(AbstractArrow arrow) {
+        Quiver.arrowSeen(arrow);
         Shot s = PENDING.peekFirst();
         if (s == null || !arrow.position().closerThan(s.eye, 20)) return;
         Vec3 dir = arrow.getDeltaMovement();
@@ -239,6 +240,7 @@ public final class AttackCooldown {
     private static final int RECOVER_STREAK = 4;
 
     private static void judge(boolean arrow) {
+        Quiver.shot(arrow);
         streak = arrow ? streak + 1 : 0;
         if (!arrow) {
             backoff = Math.min(MAX_BACKOFF, backoff + 1);
