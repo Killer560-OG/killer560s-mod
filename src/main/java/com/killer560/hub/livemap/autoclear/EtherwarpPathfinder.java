@@ -604,6 +604,10 @@ public final class EtherwarpPathfinder {
     static java.util.function.BiPredicate<net.minecraft.world.level.Level, BlockPos> mayDig = (level, b) -> false;
     /** After a trip that found nothing from a part of a room no warp leaves: the ways out that are left, else null. */
     static volatile DigOut.Shut lastShut;
+    /** The trip being searched wants to know at once when its goal is shut in ({@link #SEALED}). Planner thread. */
+    static boolean askSealed;
+    /** After {@link #SEALED}: the cells of the pocket the goal lies in, else null. */
+    static volatile it.unimi.dsi.fastutil.longs.LongOpenHashSet lastSealed;
 
     private static final String DOORS_LOCKED = "every door on the way reads as locked";
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
@@ -611,6 +615,8 @@ public final class EtherwarpPathfinder {
     /** {@link #lastRefusal} for a plan that could only end near the goal, on a block nothing warps out of. */
     /** {@link #lastRefusal} when the search itself says nothing leads there from where he stands. */
     public static final String NO_CHAIN = "no chain of warps from where you stand reaches it";
+    /** {@link #lastRefusal} for a goal in a closed pocket of its room: proved by its blocks, on a cold floor graph too. */
+    public static final String SEALED = "it lies in a closed part of the room";
     public static final String NEAR_SEALED = "the nearest landing has no way out";
     /** {@link #lastRefusal} while he stands between two rooms or on a roof ({@link TeleportUtils#outside}): where he is is the trouble, no goal is. */
     public static final String OUTSIDE = "you are outside the rooms and no warp from here leads back in";
@@ -633,6 +639,7 @@ public final class EtherwarpPathfinder {
         lastRefusal = null;
         lastReach = null;
         lastShut = null;
+        lastSealed = null;
         lastColdMiss = false;
         lastProver = null;
         Level level = Minecraft.getInstance().level;
@@ -655,6 +662,15 @@ public final class EtherwarpPathfinder {
             LOGGER.info("[Path] {} has no way out - no etherwarp from it lands anywhere else. Not going.", to);
             lastRefusal = NO_WAY_OUT;
             return null;
+        }
+        if (askSealed && tileIdx < 0) {
+            lastSealed = SealedPocket.around(view, to, from, digTicks >= 0, layout);
+            if (lastSealed != null) {
+                LOGGER.info("[Path] {} lies in a closed part of its room ({} cells, {} ms) - nothing searched", to.toShortString(),
+                        lastSealed.size(), ms(System.nanoTime() - t0));
+                lastRefusal = SEALED;
+                return null;
+            }
         }
         if (exactNanos < 0 && tileIdx < 0) {
             // A held hop planned again in the room he stands in: the room's own exact search answers in about a

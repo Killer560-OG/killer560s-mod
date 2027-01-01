@@ -9,6 +9,7 @@ import com.killer560.hub.autoroutes.RouteStore;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.RoomStatus;
+import com.killer560.hub.livemap.autoclear.SealedPocket;
 import com.killer560.hub.scorecalc.ScoreCalculator;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import com.killer560.hub.secretwaypoints.CryptScanner;
@@ -267,7 +268,7 @@ public final class AutoCrypt {
     static Map<String, RoomTombs> rooms() {
         Map<String, RoomTombs> out = new LinkedHashMap<>();
         for (Site s : KNOWN.values()) {
-            if (triesLeft(s) && !NOTHING_OPENED.contains(s.roomKey())) {
+            if (triesLeft(s) && !NOTHING_OPENED.contains(s.roomKey()) && !SealedPocket.holds(s.found().anchor().asLong())) {
                 out.merge(s.roomKey(), new RoomTombs(s.roomKey(), s.prince() ? 0 : 1, s.prince()),
                         (a, b) -> new RoomTombs(a.roomKey(), a.crypts() + b.crypts(), a.prince() || b.prince()));
             }
@@ -434,6 +435,8 @@ public final class AutoCrypt {
                 byRoute = true;
                 by = "a crypt node of the route in " + s.roomKey() + " takes him";
                 princeRoom = s.roomKey();
+            } else if (SealedPocket.holds(s.found().anchor().asLong())) {
+                continue;   // no trip gets to him until a wall opens
             } else if (clears.contains(s.roomKey())) {
                 if (by == null) {
                     by = "the clear of " + s.roomKey() + " takes him";

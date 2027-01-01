@@ -1968,7 +1968,9 @@ public final class AutoClearFeature {
         }
         if (travelStarted && failed && tomb) {
             // A tomb is a bonus: a trip to it that fails is never one of the room's tries (the tomb step caps its own).
-            if (EtherwarpPathfinder.NO_CHAIN.equals(ClearExecutor.lastFailReason())) {
+            if (EtherwarpPathfinder.SEALED.equals(ClearExecutor.lastFailReason())) {
+                tombSealed();
+            } else if (EtherwarpPathfinder.NO_CHAIN.equals(ClearExecutor.lastFailReason())) {
                 tombNoWay();
             }
         } else if (travelStarted && failed) {
@@ -5704,7 +5706,8 @@ public final class AutoClearFeature {
     /** Whether a tomb left for last in {@code room} still adds score and is untried (a room next door may have taken it), and he has a Superboom for it. */
     public static boolean princeLaterHas(String room) {
         boolean wanted = princeLater.getOrDefault(room, java.util.Map.of()).entrySet().stream()
-                .anyMatch(t -> tombWanted(t.getValue()) && !princeTried.contains(t.getKey()));
+                .anyMatch(t -> tombWanted(t.getValue()) && !princeTried.contains(t.getKey())
+                        && !com.killer560.hub.livemap.autoclear.SealedPocket.holds(t.getKey()));
         if (!wanted || com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(Minecraft.getInstance().player) >= 0) {
             return wanted;
         }
@@ -5747,6 +5750,14 @@ public final class AutoClearFeature {
         if (!princeShutNoted.add(roomName)) {
             princeTried.add(princeAnchor.asLong());
         }
+        princeLater.put(roomName, tombsHere);
+    }
+
+    /** Its stand lies in a closed part of the room: left until a block beside that part changes, never searched for again before. */
+    private static void tombSealed() {
+        com.killer560.hub.livemap.autoclear.SealedPocket.keep(princeAnchor, ClearExecutor.failSealed());
+        LOGGER.info("[AutoClear] Prince: its tomb is shut in and no warp leads there until a wall opens - leaving it, on with {}", roomName);
+        princeDone = true;
         princeLater.put(roomName, tombsHere);
     }
 
@@ -5896,6 +5907,10 @@ public final class AutoClearFeature {
                         + (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? 0 : 1.0e9);
                 if (tombWanted(f.type()) && !tombTried(f.anchor())
                         && princeStanding(client, f.type(), f.blocks()) == f.blocks().size()) {
+                    if (com.killer560.hub.livemap.autoclear.SealedPocket.holds(f.anchor().asLong())) {
+                        tombsHere.put(f.anchor().asLong(), f.type());
+                        continue;
+                    }
                     String left = tombWaits(f);
                     if (tombsHere.put(f.anchor().asLong(), f.type()) == null && left != null) {
                         String line = tombWord(f.type()) + " at " + f.anchor().toShortString() + " in or beside " + roomName + " - " + left;

@@ -472,6 +472,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     /** A block changed: forget its section. Called on the client thread after vanilla has applied it. */
     public static void invalidate(BlockPos pos, BlockState state) {
         changes++;
+        SealedPocket.changed(pos);
         if (state.is(net.minecraft.world.level.block.Blocks.BARRIER)) {
             if (GATE.size() >= GATE_MAX) {
                 GATE.clear();

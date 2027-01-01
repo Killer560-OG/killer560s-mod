@@ -346,6 +346,13 @@ public final class ClearExecutor {
         return lastPathFailed ? failShut : null;
     }
 
+    /** The pocket the last trip's goal is shut in, after {@link EtherwarpPathfinder#SEALED}. */
+    public static it.unimi.dsi.fastutil.longs.LongOpenHashSet failSealed() {
+        return failSealed;
+    }
+
+    private static it.unimi.dsi.fastutil.longs.LongOpenHashSet failSealed;
+
     /** Whether he can dig his way out of a spot no warp leaves (the planner then plans through the block). */
     public static boolean canDigOut(LocalPlayer player) {
         return digSlot(player) >= 0;
@@ -827,6 +834,7 @@ public final class ClearExecutor {
         double hopRange = hopRange();
         int gen = generation;
         boolean exact = goalExact;
+        boolean asksSealed = goalWarmWait > 0;
         pathPending = true;
         pendingGen = gen;
         pathPendingTicks = 0;
@@ -855,6 +863,8 @@ public final class ClearExecutor {
             EtherwarpPathfinder.lastWayInOnly = false;
             EtherwarpPathfinder.tripInHand = hand;
             EtherwarpPathfinder.lastShut = null;
+            EtherwarpPathfinder.lastSealed = null;
+            EtherwarpPathfinder.askSealed = asksSealed;
             EtherwarpPathfinder.digTicks = digTicks;
             EtherwarpPathfinder.mayDig = TallExit::breakable;
             try {
@@ -877,8 +887,10 @@ public final class ClearExecutor {
             } finally {
                 EtherwarpPathfinder.tripInHand = null;
                 EtherwarpPathfinder.digTicks = -1;
+                EtherwarpPathfinder.askSealed = false;
             }
             DigOut.Shut shut = EtherwarpPathfinder.lastShut;
+            var sealed = EtherwarpPathfinder.lastSealed;
             long took = System.currentTimeMillis() - start;
             tripQueued.decrementAndGet();   // searched: work that gave way to it may go on while the client thread takes the plan
             String refused = EtherwarpPathfinder.lastRefusal;
@@ -977,6 +989,7 @@ public final class ClearExecutor {
                     lastFailReason = refused;
                     failReach = reach;
                     failShut = shut;
+                    failSealed = sealed;
                     failGoal = to.immutable();
                     goalTo = null;
                     goalComplete = null;

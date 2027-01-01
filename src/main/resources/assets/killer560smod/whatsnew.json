@@ -1,5 +1,18 @@
 [
  {
+  "date": "2027-01-01",
+  "summary": "",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear and Dungeons Autopilot no longer stand for seconds at a Prince's tomb or crypt in a closed part of a room (Supertall): it is left at once and gone for again once a wall opens"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-31",
   "summary": "Dungeon sim terminals now open even when another mod answers the click first",
   "sections": [
