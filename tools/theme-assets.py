@@ -37,7 +37,7 @@ PREVIEW_QUALITY = 75
 # downloads one (so it never asks for a release that does not exist). Flip it after the upload and run this again.
 EXTRA = {"pv-panorama": {"release": "pv-panorama-1", "published": True},
          # aimbank-player-1127: the 7 ms human turn bank (util/aimbank/TurnBank), one gzip file
-         "aim-bank": {"release": "aim-bank-1", "published": False, "suffix": ".gz"}}
+         "aim-bank": {"release": "aim-bank-1", "published": True, "suffix": ".gz"}}
 
 
 def preview_bytes(path):

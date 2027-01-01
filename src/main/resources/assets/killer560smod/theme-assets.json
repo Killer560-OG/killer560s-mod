@@ -778,7 +778,7 @@
     {
       "folder": "aim-bank",
       "release": "aim-bank-1",
-      "published": false,
+      "published": true,
       "assets": [
         {
           "name": "turns-7ms.kmab.gz",

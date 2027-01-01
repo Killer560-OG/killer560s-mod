@@ -30,7 +30,8 @@
      "Dungeon sim: leaping to the Mage in Goldor's Section 3 and Section 4 now faces the other way.",
      "Auto Copy Screenshots: a more reliable copy step on macOS",
      "Dungeon sim: a secret bat or item no longer drops out of view for a moment right after it appears",
-     "Auto Routes: a Spirit Sceptre crypt node whose crypt mobs died is not attacked again when the route runs a second time"
+     "Auto Routes: a Spirit Sceptre crypt node whose crypt mobs died is not attacked again when the route runs a second time",
+     "Human Turn Paths: the recorded-style turns now download"
     ]
    }
   ]
