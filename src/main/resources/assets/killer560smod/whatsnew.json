@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Auto Clear and Dungeons Autopilot no longer stand for seconds at a Prince's tomb or crypt in a closed part of a room (Supertall): it is left at once and gone for again once a wall opens",
-     "Auto Routes: a wait for a secret no longer gives up while the server stands still, and an item left behind because your inventory is full is now reported as that"
+     "Auto Routes: a wait for a secret no longer gives up while the server stands still, and an item left behind because your inventory is full is now reported as that",
+     "Dungeons Autopilot: when a Party run finishes where a trap can still reach you (a crusher in Bridges), it now warps to the nearest safe spot before handing over"
     ]
    }
   ]

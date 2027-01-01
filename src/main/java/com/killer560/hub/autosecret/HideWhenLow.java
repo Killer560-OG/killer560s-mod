@@ -3,12 +3,14 @@ package com.killer560.hub.autosecret;
 import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.ItemIdentity;
+import com.killer560.hub.crushers.CrusherField;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
+import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.ActionGate;
@@ -72,6 +74,10 @@ public final class HideWhenLow {
     /** The walk out of the run's last room with no mana, and the trips it takes before giving up. */
     private static final int WALK_TICKS = 200;
     private static final int HOME_TRIES = 4;
+    /** How far a safe spot is looked for, and how many are tried for a direct warp. */
+    private static final int SAFE_REACH = 12;
+    private static final int SAFE_RISE = 6;
+    private static final int SAFE_TRIES = 40;
     /** Wait Until is held at least this far above Hide Below, so a wait never ends under the line it began at. */
     private static final int MIN_GAP = 5;
 
@@ -103,6 +109,8 @@ public final class HideWhenLow {
     private static int homeFrom = -1;
     private static int homeTries;
     private static boolean detour;
+    /** A Party run's end in a trap's reach ({@link #goSafe}): the {@link #home} trip, only as far as it takes to be clear. */
+    private static boolean safe;
     private static boolean walked;
     private static boolean useWas;
     private static boolean attackWas;
@@ -219,16 +227,79 @@ public final class HideWhenLow {
      * @return false when there is nowhere to go (already there, or Dungeons Autopilot is off): the run stops where it is
      */
     static boolean goHome(Minecraft client, String why) {
+        return endTrip(client, why, false);
+    }
+
+    /**
+     * A Party run ended: he takes over where he stands, unless a trap there can reach him. Then to the quickest spot
+     * clear of it, as {@link #goHome} goes.
+     *
+     * @return false when the spot is safe: nothing is done
+     */
+    static boolean goSafe(Minecraft client, String why) {
+        return client.player != null && inDanger(client.player) && endTrip(client, why, true);
+    }
+
+    /** In a crusher's sweep, in lava, or in a trap room. */
+    private static boolean inDanger(LocalPlayer p) {
+        return p.isInLava() || CrusherField.inSweep(p.getX(), p.getY(), p.getZ())
+                || isRoom(DungeonLayout.capture().currentRoom(), "TRAP");
+    }
+
+    private static boolean isRoom(int room, String type) {
+        return room >= 0 && RoomStatus.rooms().stream().anyMatch(r -> r.room() == room && r.isType(type));
+    }
+
+    /** Floor blocks near him to stand on out of a trap's reach, nearest first. */
+    private static List<BlockPos> safeBlocks(LocalPlayer p, DungeonLayout layout) {
+        List<BlockPos> out = new java.util.ArrayList<>();
+        BlockPos at = p.blockPosition();
+        for (BlockPos b : BlockPos.betweenClosed(at.offset(-SAFE_REACH, -SAFE_RISE, -SAFE_REACH),
+                at.offset(SAFE_REACH, SAFE_RISE, SAFE_REACH))) {
+            if (!TeleportUtils.standable(b) || CrusherField.inSweepOn(b) || !p.level().getFluidState(b.above()).isEmpty()) {
+                continue;
+            }
+            int room = layout.roomAtWorld(b.getX() + 0.5, b.getZ() + 0.5);
+            if (!isRoom(room, "TRAP") && !isRoom(room, "BLOOD")) {
+                out.add(b.immutable());
+            }
+        }
+        out.sort(java.util.Comparator.comparingDouble(b -> b.distSqr(at)));
+        return out;
+    }
+
+    /** One sneaking warp onto the nearest safe block a look reaches: no trip to another room is quicker. */
+    private static boolean hopClear(LocalPlayer p, DungeonLayout layout) {
+        int tries = 0;
+        ClearExecutor.setExternalOwner(true);
+        for (BlockPos b : safeBlocks(p, layout)) {
+            if (ClearExecutor.etherDirectFast(b, null)) {
+                lastRoom = b.toShortString();
+                LOGGER.info("{} warping to {}, out of the trap's reach", WHO, lastRoom);
+                state = State.TRAVEL;
+                ticks = 0;
+                return true;
+            }
+            if (++tries >= SAFE_TRIES) {
+                break;
+            }
+        }
+        ClearExecutor.setExternalOwner(false);
+        return false;
+    }
+
+    private static boolean endTrip(Minecraft client, String why, boolean onlyClear) {
         LocalPlayer p = client.player;
         if (p == null || state != State.IDLE || !DungeonsAutopilot.isOn()) {
             return false;
         }
         DungeonLayout layout = DungeonLayout.capture();
         int here = layout.currentRoom();
-        if (here >= 0 && RoomStatus.rooms().stream().anyMatch(r -> r.room() == here && r.isType("ENTRANCE"))) {
+        if (!onlyClear && isRoom(here, "ENTRANCE")) {
             return false;
         }
         home = true;
+        safe = onlyClear;
         homeWhy = why;
         homeFrom = here;
         homeTries = 0;
@@ -240,7 +311,8 @@ public final class HideWhenLow {
         ticks = 0;
         HAND.mark(p);
         state = State.GO;
-        LOGGER.info("{} the run is over ({}) - going to the green room from {}", WHO, why,
+        LOGGER.info("{} the run is over ({}) - going {} from {}", WHO, why,
+                safe ? "out of the trap's reach" : "to the green room",
                 here >= 0 ? layout.name(here) : "?");
         go(p);
         return true;
@@ -282,13 +354,17 @@ public final class HideWhenLow {
 
     /** No mana to warp out of the room the run ended in: on foot to its nearest open door, which is out of its traps. */
     private static boolean startWalk(Minecraft client, LocalPlayer p, DungeonLayout layout) {
+        String because = manaShort(p) ? "mana is short" : "no warp reaches a safe spot";
         walked = true;
         testNoMana = false;
         if (!ShortWalk.mixinApplied() || Activities.isRunning("shortwalk")) {
             return false;
         }
         List<BlockPos> doors = new java.util.ArrayList<>();
-        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+        if (safe) {
+            safeBlocks(p, layout).stream().limit(SAFE_TRIES).forEach(b -> doors.add(b.above()));
+        }
+        for (int idx = 0; !safe && idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
             int step = (idx % DungeonLayout.GRID) % 2 != 0 ? 1 : DungeonLayout.GRID;
             if (layout.isDoor(idx) && !layout.isLocked(idx) && idx - step >= 0 && idx + step < DungeonLayout.GRID
                     * DungeonLayout.GRID && (layout.roomOfCell(idx - step) == homeFrom
@@ -298,16 +374,18 @@ public final class HideWhenLow {
         }
         doors.sort(java.util.Comparator.comparingDouble(d -> d.distSqr(p.blockPosition())));
         for (BlockPos door : doors) {
-            ShortWalk.Plan plan = ShortWalk.plan(client.level, p, door, null, true);
+            ShortWalk.Plan plan = ShortWalk.plan(client.level, p, door,
+                    safe ? at -> !CrusherField.inSweep(at.x, at.y, at.z) : null, true);
             if (plan != null) {
-                LOGGER.info("{} mana is short - walking to the door at {} first", WHO, door.toShortString());
+                LOGGER.info("{} {} - walking to {} at {} first", WHO, because, safe ? "a safe spot" : "the door",
+                        door.toShortString());
                 ShortWalk.start(plan, WHO);
                 state = State.WALK;
                 ticks = 0;
                 return true;
             }
         }
-        LOGGER.info("{} mana is short and no walk leads to a door - warping when it is back", WHO);
+        LOGGER.info("{} {} and no walk leads out - warping", WHO, because);
         return false;
     }
 
@@ -331,11 +409,11 @@ public final class HideWhenLow {
         }
         DungeonLayout layout = DungeonLayout.capture();
         int here = layout.currentRoom();
-        boolean there = RoomStatus.rooms().stream().anyMatch(r -> r.room() == here && r.isType("ENTRANCE"));
-        if (there) {
-            finishHome(p, "in the green room");
+        if (safe ? !inDanger(p) : isRoom(here, "ENTRANCE")) {
+            finishHome(p, safe ? "out of the trap's reach" : "in the green room");
         } else if (++homeTries > HOME_TRIES) {
-            ModChat.send("Autopilot", ModChat.bad("Could not reach the green room"), ModChat.dim(" - stopping here"));
+            ModChat.send("Autopilot", ModChat.bad(safe ? "Could not get clear of the trap" : "Could not reach the green room"),
+                    ModChat.dim(" - stopping here"));
             finishHome(p, "could not reach it");
         } else {
             detour = !detour;
@@ -361,6 +439,7 @@ public final class HideWhenLow {
     private static void begin(LocalPlayer p, Part running, Boolean forceHealer) {
         hides++;
         home = false;
+        safe = false;
         part = running;
         ticks = 0;
         lastCast = -CAST_TICKS;
@@ -395,7 +474,15 @@ public final class HideWhenLow {
         }
         DungeonLayout layout = DungeonLayout.capture();
         int here = layout.currentRoom();
+        if (home && safe && !inDanger(p)) {
+            arrived(p);
+            return;
+        }
         if (home && !walked && here == homeFrom && manaShort(p) && startWalk(Minecraft.getInstance(), p, layout)) {
+            return;
+        }
+        // No warp reaches a spot from here (a piston or wall in every line): the same spots on foot, before any room trip.
+        if (home && safe && (hopClear(p, layout) || !walked && startWalk(Minecraft.getInstance(), p, layout))) {
             return;
         }
         RoomStatus.Room best = null;
@@ -405,7 +492,8 @@ public final class HideWhenLow {
                 if (!(r.isType("ENTRANCE") || r.cleared()) || r.isType("PUZZLE") || r.isType("TRAP") || r.isType("BLOOD")) {
                     continue;
                 }
-                if (home && (detour ? r.room() == here || r.room() == homeFrom : !r.isType("ENTRANCE"))) {
+                if (home && (safe ? r.room() == homeFrom : detour ? r.room() == here || r.room() == homeFrom
+                        : !r.isType("ENTRANCE"))) {
                     continue;
                 }
                 List<DungeonMapPathfinder.RoomStep> path = r.room() == here ? null

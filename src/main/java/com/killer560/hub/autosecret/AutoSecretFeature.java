@@ -4394,14 +4394,18 @@ public final class AutoSecretFeature {
         endRun(why);
     }
 
-    /** Dungeons Autopilot ran out of things to reach: a Solo run goes to the green room and ends there. */
+    /**
+     * Dungeons Autopilot ran out of things to reach: a Solo run goes to the green room and ends there; a Party run stops
+     * where it is, after getting clear of any trap that reaches him there.
+     */
     private static void endRun(String why) {
         ClearEta.finished(DungeonState.getFloor());
-        if (AutoSecretConfig.getInstance().getRunMode() != AutoSecretConfig.RunMode.PARTY
-                && HideWhenLow.goHome(Minecraft.getInstance(), why)) {
-            say(ModChat.bad("Stopped"), ModChat.dim(" - " + why + " - going to the green room"));
-            status = "Going to the green room";
-            Autopilot.setHud("Finishing", "to the green room");
+        boolean party = AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY;
+        if (party ? HideWhenLow.goSafe(Minecraft.getInstance(), why) : HideWhenLow.goHome(Minecraft.getInstance(), why)) {
+            String where = party ? "out of the trap's reach" : "to the green room";
+            say(ModChat.bad("Stopped"), ModChat.dim(" - " + why + " - going " + where));
+            status = "Going " + where;
+            Autopilot.setHud("Finishing", where);
             return;
         }
         stop(why, false);
