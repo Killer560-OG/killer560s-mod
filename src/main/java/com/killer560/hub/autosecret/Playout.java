@@ -77,6 +77,17 @@ final class Playout {
     private List<String> kept;
     private final List<Step> played = new ArrayList<>();
     private Step next;
+    /**
+     * For {@link #doorSaves}: the rooms behind a shut door, when it is open, and the step before which he clicks it (-1: it is clicked); the
+     * shares of their estimates his rooms take in time and in mana.
+     */
+    private Set<String> shut = Set.of();
+    private double opens;
+    private int click = -1;
+    private double answer;
+    private double fall;
+    private double pace = 1;
+    private double thirst = 1;
 
     Playout(Start s) {
         start = s;
@@ -145,12 +156,22 @@ final class Playout {
             past = d.at();
         }
         charges.use(seconds - past, 0);
-        double dry = mana.use(seconds + held, need);
+        double dry = mana.use(seconds + held, need * thirst);
         charges.use(dry, 0);
         t += seconds + held + dry;
     }
 
+    private void rest(double seconds) {
+        mana.rest(seconds);
+        charges.rest(seconds);
+        t += seconds;
+    }
+
     private void go(String room) {
+        if (shut.contains(room)) {
+            shut = Set.of();
+            rest(Math.max(0, opens - t));
+        }
         double s = trip(room);
         spend(s, RunPlan.tripMana(s, most.warp()), List.of());
         at = room;
@@ -181,7 +202,7 @@ final class Playout {
                 .stream().noneMatch(been::contains) ? start.shape().instaSaving().getOrDefault(c.room(), 0.0) : 0;
         double part = c.kind() == Kind.SECRET ? part(c, undone) : 1;
         go(c.room());
-        seconds = (seconds - save) * part;
+        seconds = (seconds - save) * part * pace;
         List<Dig> digs = new ArrayList<>();
         if (breaker != null && c.kind() == Kind.SECRET && !c.goBack()) {
             for (Dig d : breaker.digs().getOrDefault(c.room(), List.of())) {
@@ -210,10 +231,7 @@ final class Playout {
 
     private void step(String room, Board b) {
         go(room);
-        double wait = Math.max(0, b.open - t);
-        mana.rest(wait);
-        charges.rest(wait);
-        t += wait;
+        rest(Math.max(0, b.open - t));
         spend(AutopilotPlanner.BOARD_SECONDS, 0, List.of());
         if (++b.next < b.waits.length) {
             b.open = t + b.waits[b.next];
@@ -419,6 +437,59 @@ final class Playout {
         return new Playout(this).follow(steps);
     }
 
+    /** Share by which a plan's rooms may take more mana than their estimates. */
+    static final double DOUBT = 0.25;
+    /** Seconds a door's trip may take longer than its price. */
+    private static final double SLACK = 0.5;
+
+    /**
+     * Seconds sooner the run by {@code steps} ends when the shut door before {@code behind} is opened in this wait, {@code trip} seconds there
+     * and as many back, than when it is opened on the way in: it takes {@code answer} and {@code fall} seconds then, which a room on this side
+     * may fill. The answers he is late for, and the mana the trip and the shorter stand take from the rooms after it, are played to the end.
+     * The less of it as planned and with rooms that take {@code doubt} more mana. Rooms done sooner than planned leave him standing for the
+     * answer after a late one: below 0 when the run ends later with rooms of half their time or none and the trip {@link #SLACK} longer.
+     * Null when the steps lead to no end.
+     */
+    Double doorSaves(List<Step> steps, Set<String> behind, double trip, double answer, double fall, double doubt) {
+        if (steps == null || end(steps) == Double.MAX_VALUE) {
+            return null;
+        }
+        int in = 0;
+        while (in < steps.size() && !behind.contains(steps.get(in).room())) {
+            in++;
+        }
+        List<List<Step>> ways = new ArrayList<>(List.of(steps));
+        for (String room : steps.stream().skip(in).map(Step::room).filter(k -> !behind.contains(k)).distinct().toList()) {
+            List<Step> with = new ArrayList<>(steps.subList(0, in));
+            steps.stream().skip(in).filter(k -> k.room().equals(room)).forEach(with::add);
+            steps.stream().skip(in).filter(k -> !k.room().equals(room)).forEach(with::add);
+            ways.add(with);
+        }
+        double saves = Double.MAX_VALUE;
+        for (double[] d : new double[][]{{1, 1}, {1 + doubt, 1}, {1, 0.5}, {1, 0}}) {
+            double stays = Double.MAX_VALUE;
+            double goes = Double.MAX_VALUE;
+            for (List<Step> way : ways) {
+                Playout stay = new Playout(this);
+                Playout go = new Playout(this);
+                stay.thirst = go.thirst = d[0];
+                stay.pace = go.pace = d[1];
+                stay.shut = go.shut = behind;
+                stay.click = in;
+                stay.answer = answer;
+                stay.fall = fall;
+                go.spend(trip, RunPlan.tripMana(trip, most.warp()), List.of());
+                go.rest(d[1] < 1 ? answer + SLACK : answer);
+                go.opens = go.t + fall;
+                go.spend(trip, RunPlan.tripMana(trip, most.warp()), List.of());
+                stays = Math.min(stays, stay.follow(way));
+                goes = Math.min(goes, go.follow(way));
+            }
+            saves = d[1] < 1 && goes <= stays + SAVES ? saves : Math.min(saves, stays - goes);
+        }
+        return saves;
+    }
+
     /** The trap room {@code steps} leave undone, or null. */
     String undone(List<Step> steps) {
         for (Candidate c : left) {
@@ -436,6 +507,10 @@ final class Playout {
             return Double.MAX_VALUE;
         }
         for (Step s : steps) {
+            if (click-- == 0) {
+                rest(answer);
+                opens = t + fall;
+            }
             if (s.kind() == Kind.SECRET && need(undone) <= 1e-6) {
                 Candidate c = find(s);
                 if (c == null || route(c)) {

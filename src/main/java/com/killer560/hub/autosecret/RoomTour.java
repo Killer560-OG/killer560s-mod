@@ -269,6 +269,12 @@ final class RoomTour {
      * With {@code planAhead}: then picks the next room by {@link TourPlanner} and searches that trip in full ({@link ClearExecutor#offerPreplan}). Client thread.
      */
     static void request(Vec3 from, List<Site> sites, boolean planAhead, boolean travelOnly, String why) {
+        request(from, sites, planAhead, travelOnly, why, null);
+    }
+
+    /** {@link #request} with the trip planned ahead to {@code first} (a site's key) whatever the order of the rest: what the plan
+     *  really takes next. Empty: that one is planned elsewhere, so only the prices are wanted. Null: the order's own first. */
+    static void request(Vec3 from, List<Site> sites, boolean planAhead, boolean travelOnly, String why, String first) {
         Minecraft client = Minecraft.getInstance();
         if (from == null || client.level == null || busy && !planAhead) {
             return;
@@ -279,7 +285,7 @@ final class RoomTour {
             ClearExecutor.dropPreplan();
         }
         busy = true;
-        new Job(from, List.copyOf(sites), planAhead, travelOnly, why, DungeonLayout.capture(), ClearExecutor.pathConfig(),
+        new Job(from, List.copyOf(sites), planAhead, travelOnly, why, first, DungeonLayout.capture(), ClearExecutor.pathConfig(),
                 ClearExecutor.hopRange(), generation).submit();
     }
 
@@ -308,6 +314,7 @@ final class RoomTour {
         final boolean planAhead;
         final boolean travelOnly;
         final String why;
+        final String first;
         final DungeonLayout layout;
         final EtherwarpPathfinder.PathConfig cfg;
         final double range;
@@ -324,13 +331,14 @@ final class RoomTour {
         int skipped;
         int slices;
 
-        Job(Vec3 from, List<Site> sites, boolean planAhead, boolean travelOnly, String why, DungeonLayout layout,
-            EtherwarpPathfinder.PathConfig cfg, double range, int gen) {
+        Job(Vec3 from, List<Site> sites, boolean planAhead, boolean travelOnly, String why, String first,
+            DungeonLayout layout, EtherwarpPathfinder.PathConfig cfg, double range, int gen) {
             this.from = from;
             this.sites = sites;
             this.planAhead = planAhead;
             this.travelOnly = travelOnly;
             this.why = why;
+            this.first = first;
             this.layout = layout;
             this.cfg = new EtherwarpPathfinder.PathConfig(cfg.yawStep(), cfg.pitchStep(), cfg.hWeight(),
                     Math.min(cfg.timeout(), TOUR_SEARCH_MS));
@@ -461,7 +469,7 @@ final class RoomTour {
             if (gen == generation) {
                 pricedPass = pass;
             }
-            if (!planAhead || sites.isEmpty() || gen != generation) {
+            if (!planAhead || sites.isEmpty() || gen != generation || "".equals(first)) {
                 return;
             }
             Matrix m = matrix(from, sites, travelOnly, layout);
@@ -469,7 +477,7 @@ final class RoomTour {
             Choice choice = travelOnly ? secretOrder(m, sites) : null;
             int[] order = choice != null ? choice.order()
                     : TourPlanner.plan(m.fromHere(), m.between(), m.weight(), m.work(), 30_000_000L).order();
-            Site next = sites.get(order[0]);
+            Site next = first == null ? sites.get(order[0]) : byKey(sites).getOrDefault(first, sites.get(order[0]));
             ClearExecutor.preplanStarted(from, next.arrive(), next.tile(), next.exact());
             // The trip precomputed (TripCache) when there is one - read on this thread, it is a concurrent map.
             List<EtherwarpPathfinder.Node> pre = com.killer560.hub.livemap.autoclear.TripCache.pathFor(from, next.arrive(),

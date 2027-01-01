@@ -417,6 +417,8 @@ public final class AutoSecretFeature {
         keyRoomSent = null;
         keyRoomTries.clear();
         tttGapRoom = null;
+        tttGapDoor = -1;
+        clearAhead = null;
         tttGapWeighed = -1L;
         PuzzleWaits.reset();
         quizIdleTicks = 0;
@@ -711,6 +713,9 @@ public final class AutoSecretFeature {
         }
         gapRecall();
         stopAtSecretNeed();
+        if (phase == Phase.ROUTE || phase == Phase.AWAIT_ROUTE || startNodeTripActive()) {
+            planClearAhead();
+        }
         Phase entry = phase;
         switch (phase) {
             case DECIDE -> decide(client);
@@ -2160,7 +2165,7 @@ public final class AutoSecretFeature {
         boolean clear = c.pick().kind() == AutopilotPlanner.Kind.CLEAR;
         LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; {} {} meanwhile ({})", left, next, clear ? "clearing"
                 : "doing", to.name(), c.why());
-        if (quizTripSparesInsta(left - c.pick().seconds() * 20 - quizTripBackTicks())
+        if (dist.containsKey(to.room()) && quizTripSparesInsta(left - c.pick().seconds() * 20 - quizTripBackTicks())
                 && instaOnTheWay(layout, rooms, dist, to, "the Quiz gap trip to " + to.name(), true)) {
             return true;
         }
@@ -3557,9 +3562,11 @@ public final class AutoSecretFeature {
      * out goes the tick the route is over.
      */
     private static void planAhead(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist) {
+        clearAhead = null;
         if (QuizPlan.running()) {
             return;   // between two Quiz answers the trip after this room is the one back to the Quiz
         }
+        clearAhead = null;
         AutoRoutesFeature.RoomRoute rr = AutoRoutesFeature.roomRoute(layout, r.room());
         net.minecraft.world.phys.Vec3 end = rr == null ? null : rr.predictedEnd();
         if (end == null) {
@@ -3570,9 +3577,42 @@ public final class AutoSecretFeature {
         if (sites.isEmpty()) {
             return;
         }
+        String first = null;
+        AutopilotPlanner.Candidate next = pilot ? Autopilot.nextAfter(Autopilot.keyOf(r)) : null;
+        if (next != null && tttGapRoom != null && gapBoard != null && Autopilot.boardAfter(Autopilot.keyOf(r), gapPuzzle)) {
+            BlockPos board = BlockPos.containing(gapBoard).below();
+            sites.removeIf(s -> s.key().equals(gapPuzzle));
+            sites.add(new RoomTour.Site(gapPuzzle, board, -1, true, gapBoard, 0, 0));
+            first = gapPuzzle;
+        } else if (next != null) {
+            first = next.room();
+            clearAhead = next.kind() == AutopilotPlanner.Kind.CLEAR ? first : null;
+            clearAheadFrom = end;
+            clearAheadDue = 0;
+        }
         LOGGER.info(String.format(Locale.US, "[AutoSecret] planning ahead from the end of %s's route (%.1f %.1f %.1f):"
-                + " %d room(s) to choose from", r.name(), end.x, end.y, end.z, sites.size()));
-        RoomTour.request(end, sites, true, !pilot, "while " + r.name() + "'s route runs");
+                + " %d room(s) to choose from, the plan's next %s", r.name(), end.x, end.y, end.z, sites.size(), first));
+        RoomTour.request(end, sites, true, !pilot, "while " + r.name() + "'s route runs", first);
+    }
+
+    /** The room the plan clears after the route under way, and where that route ends; null: another kind of stop is next. */
+    private static String clearAhead;
+    private static net.minecraft.world.phys.Vec3 clearAheadFrom;
+    /** Ticks between two looks at {@link #clearAhead}'s mobs: they come in sight as the route goes on. */
+    private static final int CLEAR_AHEAD_TICKS = 20;
+    private static long clearAheadDue;
+
+    /** On the way to the route and while it runs: the next clear's kills and the path to the first of them are planned from where it ends. */
+    private static void planClearAhead() {
+        if (clearAhead == null || RoomTour.isBusy()) {
+            return;
+        }
+        long tick = ClearExecutor.clientTick();
+        if (tick >= clearAheadDue) {
+            clearAheadDue = tick + CLEAR_AHEAD_TICKS;
+            AutoClearFeature.planAhead(clearAhead, clearAheadFrom);   // nothing to plan for: the tile's path stays
+        }
+        AutoClearFeature.tripAhead(clearAheadFrom);
     }
 
     /** Rooms Auto Secret could secret next: eligible, reachable, other than {@code except}. */
@@ -3711,7 +3751,7 @@ public final class AutoSecretFeature {
             tttGapWeighed = click;
             tttGapPlan = weighTttGap(waited);
         }
-        if (tttGapPlan == null) {
+        if (tttGapPlan == null && tttGapDoor < 0) {
             return false;
         }
         if (stands) {
@@ -3724,7 +3764,7 @@ public final class AutoSecretFeature {
         }
         RoomStatus.Room pick = tttGapPlan;
         tttGapPlan = null;
-        if (!startGap("Tic Tac Toe", pick, TTT_REPLY_TICKS - waited, false, Minecraft.getInstance().player.position())) {
+        if (pick == null ? !startDoorGap("Tic Tac Toe", tttGapDoor, TTT_REPLY_TICKS - waited, false) : !startGap("Tic Tac Toe", pick, TTT_REPLY_TICKS - waited, false, Minecraft.getInstance().player.position())) {
             return false;
         }
         ClearExecutor.primeNextWarp();   // the trip is planned a tick from now
@@ -3733,11 +3773,14 @@ public final class AutoSecretFeature {
 
     /** The gap room picked for the square weighed last, waiting for its button to go. */
     private static RoomStatus.Room tttGapPlan;
+    /** The wither door that wait opens when no room is picked, or -1; while away at it, the door it went for. */
+    private static int tttGapDoor = -1;
     /** Ticks a click's button is given to go before the sneak held for the leave is let up (1 to 4 on Hypixel). */
     private static final int TTT_TAKEN_BY_TICKS = 8;
 
     /** The room the computer's reply to this square is best spent on, or null to stay. */
     private static RoomStatus.Room weighTttGap(long waited) {
+        tttGapDoor = -1;
         tttSquares = Math.max(1, com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature.squaresLeft());
         Minecraft client = Minecraft.getInstance();
         DungeonLayout layout = DungeonLayout.capture();
@@ -3746,8 +3789,43 @@ public final class AutoSecretFeature {
             return null;
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
-        return tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
+        RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Tic Tac Toe",
                 "the computer's reply", TTT_REPLY_TICKS - waited, false, client.player.position(), client.player.position());
+        tttGapDoor = pick != null ? -1 : gapDoor(layout, rooms, "Tic Tac Toe", TTT_REPLY_TICKS - waited, false);
+        return pick;
+    }
+
+    /** Ticks from his click on a wither door to the server's barriers in it. */
+    private static final int DOOR_ANSWER_TICKS = 4;
+
+    /**
+     * The wither door the plan goes through right after {@code puzzle}, when opening it in this wait of {@code left} ticks ends the run
+     * sooner than standing here: its fall then runs beside the wait, against what the trip there and back is late by and the mana it
+     * takes ({@link Autopilot#doorSaves}). Back before the step is due when {@code strict}. Else -1.
+     */
+    private static int gapDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, String puzzle, long left, boolean strict) {
+        int door = pilot ? Autopilot.gapDoor(layout, rooms, puzzle, secreted) : -1;
+        BlockPos stand = door < 0 || doorSealed.contains(door) ? null : DungeonMapPathfinder.getDoorPos(layout, layout.currentRoom(), door);
+        if (stand == null) {
+            return -1;
+        }
+        net.minecraft.world.phys.Vec3 here = Minecraft.getInstance().player.position();
+        double back = PuzzleWaits.backTicks(net.minecraft.world.phys.Vec3.atBottomCenterOf(stand.above()), here, layout);
+        double work = back + DOOR_ANSWER_TICKS;
+        double mana = Autopilot.manaWait(2 * back, 0);
+        double spares = Autopilot.doorSaves(layout, rooms, door, back, DOOR_ANSWER_TICKS, left);
+        boolean go = spares >= TTT_GAP_MIN_TICKS && (!strict || PuzzleWaits.fits(work + mana, back, left));
+        LOGGER.info(String.format(Locale.US, "[AutoSecret] %s gap: %d tick(s) left, the plan's next stop is behind the wither door at cell"
+                + " %d - %s (there and back ~%.0f, spares ~%.0f tick(s))", puzzle, left, door, go ? "opening it meanwhile" : "left for later",
+                work + back, spares));
+        return go ? door : -1;
+    }
+
+    /** {@link #startGap} for the wither door {@code door}. */
+    private static boolean startDoorGap(String puzzle, int door, long left, boolean strict) {
+        tttGapDoor = door;
+        tttGapRoom = doorName(door);
+        return leaveForGap(puzzle, left, strict, Minecraft.getInstance().player.position());
     }
 
     /** A puzzle wait he may leave now (Tic Tac Toe's reply or Water Board's next lever). */
@@ -3770,17 +3848,24 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
         RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here, "Water Board",
                 "the next lever", left, true, client.player.position(), client.player.position());
-        return pick != null && startGap("Water Board", pick, left, true, client.player.position());
+        int door = pick != null ? -1 : gapDoor(layout, rooms, "Water Board", left, true);
+        return door >= 0 ? startDoorGap("Water Board", door, left, true)
+                : pick != null && startGap("Water Board", pick, left, true, client.player.position());
     }
 
     /** Leaves {@code puzzle} for {@code pick} with {@code left} ticks to its next step (strict: back before it is due). */
     private static boolean startGap(String puzzle, RoomStatus.Room pick, long left, boolean strict,
                                     net.minecraft.world.phys.Vec3 board) {
         tttGapRoom = pick.name();
+        tttGapDoor = -1;
+        com.killer560.hub.autoclear.ChestClearRule.returnNow(tttGapRoom, "it is cleared while " + puzzle + " waits");
+        return leaveForGap(puzzle, left, strict, board);
+    }
+
+    private static boolean leaveForGap(String puzzle, long left, boolean strict, net.minecraft.world.phys.Vec3 board) {
         tttGapStage = 0;
         gapPuzzle = puzzle;
         gapBoard = board;
-        com.killer560.hub.autoclear.ChestClearRule.returnNow(tttGapRoom, "it is cleared while " + puzzle + " waits");
         PuzzleWaits.back();
         if (strict) {
             PuzzleWaits.left(puzzle, left);
@@ -4065,12 +4150,28 @@ public final class AutoSecretFeature {
             PuzzleWaits.back();
             return false;
         }
+        if (tttGapDoor >= 0) {
+            int door = tttGapDoor;
+            tttGapDoor = -1;
+            tttGapStage = 3;
+            Autopilot.triedAhead(door);
+            aheadNext = true;
+            goToDoor(layout, door, false, "the plan's next stop is behind it and " + gapPuzzle + " waits");
+            aheadNext = false;
+            return true;
+        }
         if (tttVisit(layout, x, dist)) {
             return true;
         }
         if ("Tic Tac Toe".equals(gapPuzzle) && AutoSecretConfig.getInstance().leavesTicTacToe() && Autopilot.plansWaits()) {
             RoomStatus.Room next = tttPlanned(layout, RoomStatus.rooms(), dist, ttt.room(), TTT_REPLY_TICKS
                     - (com.killer560.hub.util.SessionRecorderSink.tick() - tttGapWeighed));
+            Integer falling = next == null || dist.containsKey(next.room()) ? null : Autopilot.fallingDoorTo(Autopilot.keyOf(next));
+            if (falling != null) {
+                tttGapStage = 3;
+                goToDoor(layout, falling, false, next.name() + " is next, behind it, and it is falling");
+                return true;   // picked again the tick it is gone
+            }
             if (next != null) {
                 LOGGER.info("[AutoSecret] {} gap: {} done - {} before the board", gapPuzzle, tttGapRoom, next.name());
                 com.killer560.hub.autoclear.ChestClearRule.returnNow(next.name(), "it is cleared while " + gapPuzzle + " waits");

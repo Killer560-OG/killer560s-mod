@@ -184,6 +184,7 @@ final class Autopilot {
         workUnderWay = null;
         ahead = new Playout.Ahead();
         played = null;
+        weighed = null;
         fallingTo.clear();
         openedFor = null;
         aheadTried.clear();
@@ -246,6 +247,22 @@ final class Autopilot {
             }
         }
         return null;
+    }
+
+    /** The first thing of the last plan that is not in {@code room}, or null. */
+    static AutopilotPlanner.Candidate nextAfter(String room) {
+        for (AutopilotPlanner.Candidate k : lastTour) {
+            if (!k.room().equals(room)) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    /** The last plan goes from {@code room} straight to {@code board}'s next step. */
+    static boolean boardAfter(String room, String board) {
+        int i = underWay.indexOf(room);
+        return i >= 0 && i + 1 < underWay.size() && underWay.get(i + 1).equals(board);
     }
 
     /** What a secret is worth in seconds: the dearest secret room of the plan, the one a fetch could spare; else 5. */
@@ -446,12 +463,13 @@ final class Autopilot {
         lastDist = dist;
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, false);
         Map<String, RoomStatus.Room> open = new java.util.HashMap<>();
+        Map<Integer, Integer> once = distOnceOpen(layout, rooms, dist);   // a door falling in this wait opens its rooms to it
         for (RoomStatus.Room r : rooms) {
-            if (!dist.containsKey(r.room())) {
+            if (!once.containsKey(r.room())) {
                 continue;
             }
             open.put(keyOf(r), r);
-            if (!r.cleared() && AutoClearFeature.isAvailable() && AutoClearFeature.isMobRoom(layout, r.room())
+            if (dist.containsKey(r.room()) && !r.cleared() && AutoClearFeature.isAvailable() && AutoClearFeature.isMobRoom(layout, r.room())
                     && com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {
                 cands.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(r), AutopilotScore.roomValue(s),
                         travelByKey.getOrDefault(keyOf(r), 0.0) + clearEstimate(r), false, -1));
@@ -486,6 +504,10 @@ final class Autopilot {
         if (w != null) {
             lastTour = w.tour();
             underWay = w.stops();
+        } else {
+            // Nothing is open to him: what is left of the last plan is behind the shut doors, in the order it had ({@link #gapDoor}).
+            lastTour = lastTour.stream().flatMap(k -> laterWork.stream().filter(l -> l.room().equals(k.room()) && l.kind() == k.kind()))
+                    .toList();
         }
         return w;
     }
@@ -981,10 +1003,7 @@ final class Autopilot {
                 continue;
             }
             int door = witherDoorToward(layout, roomOf.getOrDefault(k.room(), -1));
-            if (door < 0 || aheadTried.contains(door) || DungeonLayout.doorOpening(door)
-                    || secreted.contains(AutoSecretFeature.doorName(door)) || AutoSecretFeature.doorRefused(door, false)
-                    || !WitherDoorOpener.haveKey(Minecraft.getInstance().player)
-                    || com.killer560.hub.autoclear.KeyRooms.unmadeBehind(door)) {
+            if (!opensAhead(door, secreted)) {
                 return null;
             }
             int there = hops(DungeonMapPathfinder.getDistToDoor(layout, here, door, false));
@@ -998,6 +1017,38 @@ final class Autopilot {
                     + " behind it", null);
         }
         return null;
+    }
+
+    /** A shut wither door he can open now, ahead of its turn: a key in hand, the room behind made, and not tried before. */
+    private static boolean opensAhead(int door, Set<String> secreted) {
+        return door >= 0 && !aheadTried.contains(door) && !DungeonLayout.doorOpening(door)
+                && !secreted.contains(AutoSecretFeature.doorName(door)) && !AutoSecretFeature.doorRefused(door, false)
+                && WitherDoorOpener.haveKey(Minecraft.getInstance().player)
+                && !com.killer560.hub.autoclear.KeyRooms.unmadeBehind(door);
+    }
+
+    /** The wither door a puzzle's wait can open: the one the plan's next stop after {@code board} is behind; else -1. */
+    static int gapDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, String board, Set<String> secreted) {
+        AutopilotPlanner.Candidate next = nextAfter(board);
+        if (next == null || rushOwed() || !plansWaits() || !AutopilotPlanner.isLater(next, laterWork)) {
+            return -1;
+        }
+        for (RoomStatus.Room r : rooms) {
+            if (keyOf(r).equals(next.room())) {
+                int door = witherDoorToward(layout, r.room());
+                return opensAhead(door, secreted) ? door : -1;
+            }
+        }
+        return -1;
+    }
+
+    static void triedAhead(int door) {
+        aheadTried.add(door);
+    }
+
+    /** The falling wither door {@code room} (a candidate's key) is behind, or null. */
+    static Integer fallingDoorTo(String room) {
+        return fallingTo.get(room);
     }
 
     /**
@@ -1539,7 +1590,7 @@ final class Autopilot {
     private static final Map<String, Integer> fallingTo = new java.util.HashMap<>();
 
     /** Ticks a wither door's blocks stand as barriers before they go. */
-    private static final int DOOR_FALL_TICKS = 14;
+    static final int DOOR_FALL_TICKS = 14;
 
     /** Ticks until a door the server is taking away is gone (at least 1), or 0 while it is shut or open. */
     static int doorFallLeft(int door) {
@@ -2889,6 +2940,32 @@ final class Autopilot {
         return m.max() <= 0 || resting == null || missing <= 0 ? 0 : Math.ceil(missing / resting) * 20;   // a pulse a second
     }
 
+    /**
+     * {@link Playout#doorSaves} in ticks for the wither door {@code door}, {@code trip} ticks away, by the plan just made in a wait of {@code left}
+     * ticks. With no plan played out: 0 for a trip that comes back late, else its fall, less all the trip's mana unless half the bar is there.
+     */
+    static double doorSaves(DungeonLayout layout, List<RoomStatus.Room> rooms, int door, double trip, double answer, double left) {
+        Set<String> behind = new HashSet<>();
+        for (RoomStatus.Room r : rooms) {
+            if (laterWork.stream().anyMatch(k -> k.room().equals(keyOf(r))) && witherDoorToward(layout, r.room()) == door) {
+                behind.add(keyOf(r));
+            }
+        }
+        Double saves = weighed == null ? null : weighed.doorSaves(weighedSteps, behind, trip / 20, answer / 20, DOOR_FALL_TICKS / 20.0,
+                Playout.DOUBT);
+        if (saves != null) {
+            return 20 * saves;
+        }
+        if (2 * trip + answer > left) {
+            return 0;
+        }
+        AutopilotPlanner.Mana m = mana();
+        Double resting = manaResting();
+        double back = m.max() <= 0 || resting == null || m.now() >= m.max() / 2.0 ? 0
+                : 20 * 2 * RunPlan.tripMana(trip / 20, m.warp()) / resting + 2 * trip;
+        return DOOR_FALL_TICKS + answer - back;
+    }
+
     /** The map has not shown this room yet (sim: an insta room nobody has stood next to), so an etherwarp in insta clears it. */
     static boolean unshown(DungeonLayout layout, RoomStatus.Room r) {
         if (com.killer560.hub.dungeon.SimHooks.isActive()) {
@@ -2919,6 +2996,7 @@ final class Autopilot {
                                                     AutopilotScore.State s, boolean off, boolean leaveTrap,
                                                     java.util.function.Supplier<AutopilotPlanner.Choice> order, Wait wait) {
         played = null;
+        weighed = null;
         decided = true;
         Set<String> before = skipPlan;
         String trapBefore = skipTrap;
@@ -3022,6 +3100,9 @@ final class Autopilot {
     private static Playout.Ahead ahead = new Playout.Ahead();
     /** The steps this decision goes by when the run played on beats the plan, or null. */
     private static List<Playout.Step> played;
+    /** The run from this decision on and the steps it goes by, for {@link #doorSaves}; null before the first. */
+    private static Playout weighed;
+    private static List<Playout.Step> weighedSteps;
     /** A plan was made since the last {@link #playAhead}. */
     private static boolean decided;
 
@@ -3073,6 +3154,8 @@ final class Autopilot {
         }
         List<Playout.Step> own = now.steps(mine, skipPlan);
         List<Playout.Step> best = ahead.choose(now, own);
+        weighed = now;
+        weighedSteps = best == null ? own : best;
         boolean mineStays = best == null || best.equals(own) || wait != null && !best.get(0).room().equals(wait.room())
                 && !wait.gap().test(best.get(0).room()) || wait == null && cryptTrips(rooms, best, cands, s);
         LOGGER.info("[Autopilot] {}: {} | {}", mineStays ? "the plan's own order stays" : "the run played on ends sooner", best == null ? "none"

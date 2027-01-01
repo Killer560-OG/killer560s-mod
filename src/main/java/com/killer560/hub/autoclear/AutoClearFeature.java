@@ -806,9 +806,13 @@ public final class AutoClearFeature {
         if (weaponNow != AutoClearConfig.Weapon.HYPERION) {
             return false;
         }
+        List<Entity> mobs = starredIn(client, layout, r);
+        if (mobs.isEmpty() && room.equals(aheadRoom) && spawnJob >= 0 && spot.equals(askFeet)) {
+            return true;   // planned from there already, and nothing new is in sight
+        }
         hopsOffFor = -1;
         forgetRoomTargets();
-        roomMobs = starredIn(client, layout, r);
+        roomMobs = mobs;
         noteSpawnSpots(client, layout, r, roomMobs);
         boolean seen = !roomMobs.isEmpty();
         long alive = seen ? aliveTargets(player) : unseenSpots();
@@ -826,6 +830,30 @@ public final class AutoClearFeature {
                 seen ? "mob(s)" : "spawn spot(s), no mob in sight");
         return true;
     }
+
+    /** Every tick after {@link #planAhead} from {@code spot}: the path to that plan's first stand, searched once the plan is in. */
+    public static void tripAhead(Vec3 spot) {
+        KillPlanner.Plan p = running || aheadRoom == null ? null : KillPlanner.latest();
+        if (p == null || p.room() != targetsRoom || !p.start().equals(spot)) {
+            return;
+        }
+        if (p.steps().isEmpty()) {
+            // The old choice is kept: its first stand, worked out once per plan.
+            if (aheadStandJob != p.job()) {
+                aheadStandJob = p.job();
+                double[][] path = estimatePath(spot, aheadRoom);
+                aheadStand = path == null || path.length == 0 ? null : BlockPos.containing(path[0][0], path[0][1] - 1, path[0][2]);
+            }
+            if (aheadStand != null) {
+                ClearExecutor.searchAhead(spot, aheadStand);
+            }
+        } else if (p.steps().get(0).kind() == KillPlanner.ETHER && !noExitStands.contains(p.steps().get(0).stand())) {
+            ClearExecutor.searchAhead(spot, p.steps().get(0).stand());
+        }
+    }
+
+    private static long aheadStandJob = -1;
+    private static BlockPos aheadStand;
 
     /** The room's spawn spots, mobs and plans of an earlier clear are gone. */
     private static void forgetRoomTargets() {
@@ -9673,6 +9701,29 @@ public final class AutoClearFeature {
      * @return {ticks, end x, end y, end z, mobs}, or null when none of the room's starred mobs is in sight
      */
     public static double[] estimateClear(Vec3 from, String room) {
+        double[][] path = estimatePath(from, room);
+        if (path == null) {
+            return null;
+        }
+        if (path.length == 0) {
+            return new double[]{ESTIMATE_USE_TICKS, from.x, from.y, from.z, estimateMobs};
+        }
+        double ticks = 0;
+        double[] at = {from.x, from.y, from.z};
+        for (double[] s : path) {
+            double d = Math.sqrt((s[0] - at[0]) * (s[0] - at[0]) + (s[1] - at[1]) * (s[1] - at[1])
+                    + (s[2] - at[2]) * (s[2] - at[2]));
+            ticks += TripPrice.guess((int) s[3], d) + ESTIMATE_USE_TICKS;
+            at = s;
+        }
+        return new double[]{ticks, at[0], at[1], at[2], estimateMobs};
+    }
+
+    /** The mobs {@link #estimatePath} last counted. */
+    private static int estimateMobs;
+
+    /** {@link #estimateClear}'s stands, {x, y, z, warps} each: none when {@code from} reaches every mob, null for no answer. */
+    private static double[][] estimatePath(Vec3 from, String room) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || from == null || room == null) {
             return null;
@@ -9693,12 +9744,13 @@ public final class AutoClearFeature {
         }
         List<Entity> list = mobs.size() > 63 ? mobs.subList(0, 63) : mobs;
         AutoClearConfig.Weapon weapon = weaponNow;
+        estimateMobs = list.size();
         boolean all = true;
         for (Entity e : list) {
             all &= reaches(weapon, from, e.getBoundingBox());
         }
         if (all) {
-            return new double[]{ESTIMATE_USE_TICKS, from.x, from.y, from.z, list.size()};
+            return new double[0][];
         }
         StringBuilder key = new StringBuilder(weapon.name()).append('|').append(room).append('|')
                 .append(BlockPos.containing(from).asLong());
@@ -9723,18 +9775,7 @@ public final class AutoClearFeature {
             }
             ESTIMATE_PATHS.put(key.toString(), path);
         }
-        if (path.length == 0) {
-            return null;
-        }
-        double ticks = 0;
-        double[] at = {from.x, from.y, from.z};
-        for (double[] s : path) {
-            double d = Math.sqrt((s[0] - at[0]) * (s[0] - at[0]) + (s[1] - at[1]) * (s[1] - at[1])
-                    + (s[2] - at[2]) * (s[2] - at[2]));
-            ticks += TripPrice.guess((int) s[3], d) + ESTIMATE_USE_TICKS;
-            at = s;
-        }
-        return new double[]{ticks, at[0], at[1], at[2], list.size()};
+        return path.length == 0 ? null : path;
     }
 
     /** Ticks guessed for clearing a room whose starred mobs are not in sight yet (acquiz2-1118: Slime took 98, Multicolored 25). */

@@ -1843,6 +1843,7 @@ public final class ClearExecutor {
     /** Drops a path planned ahead (its goal is no longer wanted). */
     public static void dropPreplan() {
         preplan = null;
+        aheadTo = null;
         inflight = null;
         if (awaiting != null) {
             releaseAwaiting("the path planned ahead was dropped");
@@ -1925,6 +1926,7 @@ public final class ClearExecutor {
         if (p == null) {
             return false;
         }
+        aheadTo = null;   // used or dropped below: a second pass through the room asks for it again
         boolean same = tileIdx >= 0 ? p.tileIdx() == tileIdx : p.tileIdx() < 0 && p.to().equals(to) && (p.exact() || !goalExact);
         Minecraft client = Minecraft.getInstance();
         if (!same || p.level() != client.level || System.currentTimeMillis() - p.madeMs() > PREPLAN_MAX_AGE_MS) {
