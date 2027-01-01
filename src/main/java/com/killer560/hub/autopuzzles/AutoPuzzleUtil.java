@@ -19,13 +19,17 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.function.Predicate;
@@ -467,6 +471,20 @@ public final class AutoPuzzleUtil {
     public static boolean isPathClear(Level level, LocalPlayer player, Vec3 from, Vec3 target) {
         BlockHitResult result = level.clip(new ClipContext(from, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         return result.getType() == HitResult.Type.MISS;
+    }
+
+    /**
+     * Whether a block on the way surely ends an arrow's flight. Bars and chests do not count: Hypixel sends a lone bar as
+     * a full cross and still lets arrows past its post, and the chest on a Blaze room's pole climbs as each blaze dies.
+     */
+    static boolean surelyStops(Level level, LocalPlayer player, Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player) {
+            @Override
+            public VoxelShape getBlockShape(BlockState state, BlockGetter world, BlockPos pos) {
+                return state.getBlock() instanceof IronBarsBlock || state.getBlock() instanceof ChestBlock ? Shapes.empty()
+                        : super.getBlockShape(state, world, pos);
+            }
+        }).getType() != HitResult.Type.MISS;
     }
 
     // ------------------------------------------------------------------ etherwarp (the reference TeleportUtils)

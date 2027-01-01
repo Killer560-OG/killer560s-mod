@@ -1210,7 +1210,7 @@ final class AutoBlaze {
         for (int tick = 0; tick <= 100; tick++) {
             Vec3 currPos = new Vec3(px, py, pz);
             Vec3 nextPos = new Vec3(px + mx, py + my, pz + mz);
-            boolean lands = !AutoPuzzleUtil.isPathClear(client.level, player, currPos, nextPos);
+            boolean lands = AutoPuzzleUtil.surelyStops(client.level, player, currPos, nextPos);
             for (BlazeHitbox box : hitboxes) {
                 // Checked on the landing step too: the arrow can cross a blaze before reaching the wall. (A blaze
                 // behind the wall it lands in reads as a hit here - over-cautious, never unsafe.)

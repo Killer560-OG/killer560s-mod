@@ -33,7 +33,8 @@
      "Auto Routes: a Spirit Sceptre crypt node whose crypt mobs died is not attacked again when the route runs a second time",
      "Human Turn Paths: the recorded-style turns now download",
      "Light themes: menu text boxes and the drawer header draw clean dark text without a dark smear around it",
-     "Profile import refuses oversized files, Custom Scoreboard skips a background picture over 40 million pixels, and Auto Update clears a folder that lies where its files go"
+     "Profile import refuses oversized files, Custom Scoreboard skips a background picture over 40 million pixels, and Auto Update clears a folder that lies where its files go",
+     "Auto Blaze: a shot can no longer kill a blaze out of turn by flying past the iron bars in the middle of the room, which the mod took for something that stops an arrow"
     ]
    }
   ]
