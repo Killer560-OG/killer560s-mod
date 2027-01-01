@@ -46,7 +46,10 @@ public final class AutoCloseChestFeature {
             if (client.player == null) {
                 return;
             }
-            client.player.connection.send(new ServerboundContainerClosePacket(packet.getContainerId()));
+            var connection = client.player.connection;
+            // This runs on the network thread, whose sends pass the ones the client thread has queued: the close would reach
+            // the server ahead of the input that let the sneak go (GrimAC MultiActionsD).
+            client.execute(() -> connection.send(new ServerboundContainerClosePacket(packet.getContainerId())));
             // The chest opened for him, though nobody will see its window: Secret Aura (and Auto Secret's wait on it)
             // takes that as the click having worked.
             SecretAuraFeature.noteWindowOpened();

@@ -12,7 +12,8 @@
      "Dungeons Autopilot: when a Party run finishes where a trap can still reach you (a crusher in Bridges), it now warps to the nearest safe spot before handing over",
      "Blood Rush Helper no longer shows a live starred mob as killed, and Blood Camp keeps its box and timer on a flying mob, when Hypixel sends them a second time right after you warp in",
      "Auto Routes: a Superboom or Dungeon Breaker node whose wall another player already opened is skipped in the same tick, with nothing sent and no wait",
-     "Quiz Solver knows the unique minions answer on alpha."
+     "Quiz Solver knows the unique minions answer on alpha.",
+     "Auto Close Chest no longer risks an anticheat flag when a chest opens in the moment you let go of sneak"
     ]
    }
   ]
