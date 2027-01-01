@@ -364,8 +364,8 @@ public final class AutopilotPlanner {
             return chooseTour(true, all, travel, budgetNanos);
         }
         if (needed.isEmpty() && secretScoreNeeded <= 1e-9 && !secrets.isEmpty()
-                && secrets.stream().allMatch(c -> c.kind() == Kind.CRYPT)) {
-            return null;   // only crypt trips are left and the score needs none
+                && (!party || secrets.stream().allMatch(c -> c.kind() == Kind.CRYPT))) {
+            return null;   // only secrets or crypt trips are left and the score needs none: a route would be stopped at once
         }
         java.util.Set<String> visited = new java.util.HashSet<>();
         for (Candidate c : needed) {

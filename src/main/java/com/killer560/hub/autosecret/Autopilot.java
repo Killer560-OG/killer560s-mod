@@ -190,6 +190,7 @@ final class Autopilot {
         current = null;
         currentFailed = false;
         currentPaused = false;
+        spins = 0;
         actionsDone = 0;
         ClearEta.newRun();
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT);
@@ -589,6 +590,8 @@ final class Autopilot {
                             ? " (its secrets are enough: 300 shows once the tab counts " + uncounted(rooms) + ")" : ""));
         }
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
+        scoreMark = "score " + s.currentTotal() + ", " + s.secretsFound() + " secrets";
+        cands.removeIf(Autopilot::spinning);
         String head = String.format(Locale.US, "[Autopilot] decide (%s%s): %s, useful secrets %d, room %.2f, secret %.2f,"
                         + " clear ~%.1fs", party ? "PARTY" : "SOLO", cfg.isBloodRushOn() ? "+BLOOD_FIRST" : "",
                 hudScore, AutopilotScore.usefulSecrets(s), AutopilotScore.roomValue(s), AutopilotScore.secretValue(s),
@@ -1837,6 +1840,28 @@ final class Autopilot {
         return r == null ? key : "Unknown".equals(r.name()) ? "an unexplored room" : r.name();
     }
 
+    /** Left at once this many times running, nothing scored between: not picked again until the score or secrets move. */
+    private static final int SPIN_LIMIT = 3;
+    private static final double SPIN_SECONDS = 0.8;
+    /** The score and secrets found at the last decision. */
+    private static String scoreMark = "";
+    private static String spun = "";
+    private static int spins;
+
+    private static void noteLeft(AutopilotPlanner.Candidate c, double took) {
+        String left = c.kind() + " " + c.room() + " at " + scoreMark;
+        spins = took >= SPIN_SECONDS ? 0 : left.equals(spun) ? spins + 1 : 1;
+        spun = left;
+        if (spins == SPIN_LIMIT) {
+            LOGGER.info("[Autopilot] {} left at once {} times with nothing scored - not picked again until that changes",
+                    left, spins);
+        }
+    }
+
+    private static boolean spinning(AutopilotPlanner.Candidate c) {
+        return spins >= SPIN_LIMIT && spun.equals(c.kind() + " " + c.room() + " at " + scoreMark);
+    }
+
     /** The last action is over (a new decision is being made): log it beside its estimate, and learn from it. */
     private static void closeCurrent() {
         if (current == null) {
@@ -1850,6 +1875,7 @@ final class Autopilot {
             currentPaused = false;
             LOGGER.info(String.format(Locale.US, "[Autopilot] left mid-way: %s %s after %.1f s - not done, not learned from",
                     current.kind(), current.room(), took));
+            noteLeft(current, took);
             current = null;
             return;
         }
@@ -1862,6 +1888,7 @@ final class Autopilot {
         double clearTook = took - (current.kind() == AutopilotPlanner.Kind.CLEAR
                 ? com.killer560.hub.autoclear.RoomClock.endedTombSeconds(current.room()) : 0);
         double work = Math.max(AutopilotEstimates.WORK_FLOOR, clearTook - currentTravel);
+        spins = 0;
         // A failed trip is not a done action (ap-tripfail-done-1122: "done PUZZLE Three Weirdos" was logged for a trip that
         // never got there; the puzzle was solved 20 s later).
         LOGGER.info(String.format(Locale.US, "[Autopilot] %s %s %s %s %.1f s (estimated %.1f s, travel ~%.1f s)%s",
@@ -3115,7 +3142,8 @@ final class Autopilot {
     /** The secret score to cover: with a plan all its rooms here give (the rest is in rooms not seen yet), else what an S+ needs. */
     @SafeVarargs
     private static double plannedSecrets(AutopilotScore.State s, List<AutopilotPlanner.Candidate>... sides) {
-        if (skipPlan == null) {
+        // The one rule the route's own stop goes by (routeDoneAtNeed): with no useful secret left a work plan's rooms ask for none.
+        if (skipPlan == null || AutopilotScore.usefulSecrets(s) <= 0) {
             return AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s);
         }
         double sum = 0;

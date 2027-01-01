@@ -13,7 +13,8 @@
      "Blood Rush Helper no longer shows a live starred mob as killed, and Blood Camp keeps its box and timer on a flying mob, when Hypixel sends them a second time right after you warp in",
      "Auto Routes: a Superboom or Dungeon Breaker node whose wall another player already opened is skipped in the same tick, with nothing sent and no wait",
      "Quiz Solver knows the unique minions answer on alpha.",
-     "Auto Close Chest no longer risks an anticheat flag when a chest opens in the moment you let go of sneak"
+     "Auto Close Chest no longer risks an anticheat flag when a chest opens in the moment you let go of sneak",
+     "Dungeons Autopilot no longer picks the same secret route over and over when it stops at once near 300; it moves on to what still gives score"
     ]
    }
   ]
