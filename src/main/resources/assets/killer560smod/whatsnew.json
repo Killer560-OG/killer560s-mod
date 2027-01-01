@@ -36,7 +36,8 @@
      "Auto Clear: trips to the Quiz that find no way no longer use up its two tries at starting it, so it is still started early from the next spot",
      "Auto Routes, Auto Secret and Secret Aura: while a secret chest is still hidden, your character now looks at its spot (your camera stays where it is), because Hypixel only shows a hidden chest to someone looking at it; waits that used to give up now open the chest. A wait for a secret also no longer leaves a wither essence behind whose head has only just appeared",
      "Auto Routes: with a full inventory, the wait for a secret item that floats or lies a bit away ends within a second instead of ten, so Auto Clear can sell and come back for it",
-     "Auto Routes: after a Wither Impact or another teleport a few hundredths up, your next turn no longer draws a NoFall anticheat flag"
+     "Auto Routes: after a Wither Impact or another teleport a few hundredths up, your next turn no longer draws a NoFall anticheat flag",
+     "Bug reports now record how each Secret Aura click was made (sneaking, position, ping), so a chest the server did not open can be traced"
     ]
    }
   ]

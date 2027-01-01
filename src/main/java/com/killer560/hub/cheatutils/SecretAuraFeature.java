@@ -800,10 +800,11 @@ public final class SecretAuraFeature {
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         chestWatched = true; // this tick's packet still reports the look it went with
         lastClickSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
-        LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
+        LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} sneak={} feet={} ping={} norotate={} cooldownMs={} routeAwait={} tick={}",
                 bestKind, xyz(bestPos), hit.getDirection(), fmt(hit.getLocation().x), fmt(hit.getLocation().y),
                 fmt(hit.getLocation().z), fmt(Math.sqrt(bestDist)), count, MAX_ATTEMPTS, powered,
-                CheatUtils.plainName(client.player.getMainHandItem()), cfg.isAuraSwing(), tickNow());
+                CheatUtils.plainName(client.player.getMainHandItem()), cfg.isAuraSwing(), client.player.getLastSentInput().shift(),
+                client.player.position(), ping(client), cfg.auraSkipsTurn(), cfg.getAuraCooldownMs(), routeWaits, tickNow());
         if ("chest".equals(bestKind)) {
             com.killer560.hub.util.ChestWindows.armAutomation(client, bestPos, windowsBefore);
         }
@@ -820,6 +821,12 @@ public final class SecretAuraFeature {
         if (cfg.isAuraSwing()) {
             com.killer560.hub.compat.McCompat.swingUse(client.player);
         }
+    }
+
+    /** For the click line a bug report carries: the tab list's latency, -1 when unlisted. */
+    private static int ping(Minecraft client) {
+        var info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(client.player.getUUID());
+        return info == null ? -1 : info.getLatency();
     }
 
     /** Clicks Hypixel answers with the held item's ability too: wither essence, the Redstone Key's skull, its block. */
