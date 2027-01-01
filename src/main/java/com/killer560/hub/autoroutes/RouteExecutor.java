@@ -5081,7 +5081,8 @@ public final class RouteExecutor {
      * A warp that cannot go from here - no look from his spot lands on its block, a hop's landing block is gone, or the server
      * refused every send ({@link #replanRefused}) - is flown round: the rest of the pair, or the way onto an etherwarp node's
      * own landing, is planned again from where he stands ({@link RoutePathPlanner#planFrom}) and flown at once. Nothing is
-     * saved, nothing is sent while it plans, and the send-time checks still judge every new hop.
+     * saved, nothing is sent while it plans, and the send-time checks still judge every new hop. With something standing on
+     * an etherwarp node's landing and only a warp after it, the way goes to where that warp ends.
      *
      * @return true while held for the replan (or on the tick its hops were loaded); false = hold as before
      */
@@ -5109,13 +5110,19 @@ public final class RouteExecutor {
         boolean pair = node.type == RouteNode.Type.PATH;
         BlockPos end = warpsEnd(node);
         boolean covered = !pair && end != null && !TeleportUtils.etherwarpable(end);
+        RouteNode past = null;
         if (covered && (zpFeet != null || !stackQueue.isEmpty() || unfiredAfter(ordered.indexOf(stackTrigger == null ? node
                 : stackTrigger)) < ordered.size())) {
-            return false; // what comes after fires from that landing and nowhere else
+            past = zpFeet == null && stackQueue.isEmpty() ? chainNext(node) : null;
+            if (past == null) {
+                return false; // what comes after fires from that landing and nowhere else
+            }
+            // Only a warp comes after: where it ends counts, not where it starts.
+            end = past.type == RouteNode.Type.PATH ? warpsEnd(past) : traceTarget(past);
         }
         replansThisPair++;
         BlockPos goal = end == null ? null : RoutePathPlanner.goalFor(end);
-        if (covered && (landingBlock(from).equals(goal)
+        if (covered && past == null && (landingBlock(from).equals(goal)
                 || from.distanceTo(Vec3.atBottomCenterOf(end.above())) <= LANDING_TOLERANCE)) {
             logActed(node, " (something stands on its landing, and this is as near as a warp gets)");
             finishAction();
@@ -5125,8 +5132,10 @@ public final class RouteExecutor {
         int stamp = ++replanStamp;
         int at = hopIndex;
         LOGGER.info("[AutoRoutes] Etherwarp ({}): {} for {} tick(s) - planning the rest of node #{}'s {} again from {} ({}/{})",
-                what, why, heldTicks, route.indexOf(node) + 1, pair ? "pair" : "way", fmt(from), replansThisPair, MAX_REPLANS);
-        RoutePathPlanner.planFrom(route, frame, node, goal, from, standingSolid, found -> {
+                what, why, heldTicks, route.indexOf(past == null ? node : past) + 1, pair ? "pair" : "way", fmt(from),
+                replansThisPair, MAX_REPLANS);
+        RouteNode onward = past;
+        RoutePathPlanner.planFrom(route, frame, past == null ? node : past, goal, from, standingSolid, found -> {
             if (stamp != replanStamp) {
                 return;
             }
@@ -5136,6 +5145,17 @@ public final class RouteExecutor {
             }
             if (found == null) {
                 LOGGER.info("[AutoRoutes] Etherwarp ({}): no way from here - held as before", what);
+                return;
+            }
+            if (onward != null) {
+                logActed(node, " (something stands on its landing - the warp after it goes from here, in " + found.size() + ")");
+                finishAction();
+                stackTrigger = onward;
+                nextNode = ordered.indexOf(onward);
+                beginAction(onward);
+                liveHops = found;
+                hopReplans++;
+                loadHop(onward, 0);
                 return;
             }
             int first = Math.max(at, 0);
@@ -6265,14 +6285,26 @@ public final class RouteExecutor {
         }
         if (warpAimHoldTicks++ == 0) {
             aimHolds++;
-            LOGGER.warn("[AutoRoutes] Etherwarp ({}): no look from {} lands on {} (the planned one would land {}) - held, "
+            String on = standingOnTarget(client);
+            LOGGER.warn("[AutoRoutes] Etherwarp ({}): no look from {} lands on {} ({}) - held, "
                             + "sneak down, until one does; a left click sends it as it is", what, fmt(at),
-                    warpTarget.toShortString(), shot.pos() == null ? "nowhere" : "on " + shot.pos().toShortString());
+                    warpTarget.toShortString(), on != null ? on + " stands on it" : "the planned one would land "
+                            + (shot.pos() == null ? "nowhere" : "on " + shot.pos().toShortString()));
             AutoRoutesFeature.note(ModChat.text("Etherwarp held: "), ModChat.dim("no look from here lands on "
-                    + warpTarget.toShortString() + ". Left click to send it anyway."));
+                    + warpTarget.toShortString() + (on != null ? ", " + on + " stands on it" : "") + ". Left click to send it anyway."));
         }
         noteSecretGap("held: no look from here lands on the planned block");
         return false;
+    }
+
+    /** The block that keeps him from standing on {@link #warpTarget} (a head, a chest), or null when he fits there. */
+    private static String standingOnTarget(Minecraft client) {
+        if (TeleportUtils.etherwarpable(warpTarget)) {
+            return null;
+        }
+        BlockPos feet = warpTarget.above();
+        return client.level.getBlockState(feet).isAir() ? client.level.getBlockState(feet.above()).isAir() ? null
+                : blockName(feet.above()) : blockName(feet);
     }
 
     /** The client's etherwarp trace stops on the planned block - or on the block standing in it (a carpet, snow, a slab
