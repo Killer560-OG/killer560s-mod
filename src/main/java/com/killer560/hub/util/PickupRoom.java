@@ -45,7 +45,16 @@ public final class PickupRoom {
 
     /** {@code e} has lain where he or his magnet takes it for {@code waited} ticks and has nowhere to go on him: it will not be picked up. */
     public static boolean cannotTake(Player player, ItemEntity e, long waited) {
-        return waited >= TAKE_TICKS && free(player) <= 0 && player.getInventory().getSlotWithRemainingSpace(e.getItem()) < 0
-                && inMagnet(player.getBoundingBox(), e.getBoundingBox());
+        return waited >= TAKE_TICKS && !fits(player, e) && inMagnet(player.getBoundingBox(), e.getBoundingBox());
+    }
+
+    /** {@link #cannotTake} for a wait that stays where it is: an item past that too, or one that floats and so never lies
+     *  still, is not coming either once it had twice the time. */
+    public static boolean cannotCome(Player player, ItemEntity e, long waited) {
+        return cannotTake(player, e, waited) || waited >= 2 * TAKE_TICKS && !fits(player, e);
+    }
+
+    private static boolean fits(Player player, ItemEntity e) {
+        return free(player) > 0 || player.getInventory().getSlotWithRemainingSpace(e.getItem()) >= 0;
     }
 }

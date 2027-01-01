@@ -4239,8 +4239,8 @@ public final class RouteExecutor {
         for (net.minecraft.world.entity.item.ItemEntity e : client.level.getEntitiesOfClass(
                 net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(AWAIT_ITEM_RANGE))) {
             if (com.killer560.hub.dungeon.SecretDrops.chestOf(e.getId()) == null
-                    && (e.getBoundingBox().intersects(reach) && !com.killer560.hub.util.PickupRoom.cannotTake(player, e, ticks)
-                    || itemMoving(e))) {
+                    && !com.killer560.hub.util.PickupRoom.cannotCome(player, e, ticks)
+                    && (e.getBoundingBox().intersects(reach) || itemMoving(e))) {
                 return false;
             }
         }
@@ -4329,7 +4329,7 @@ public final class RouteExecutor {
             }
             awaitItemSeen.add(at);
             for (net.minecraft.world.entity.item.ItemEntity e : lying) {
-                if (com.killer560.hub.util.PickupRoom.cannotTake(player, e, ticks)) {
+                if (com.killer560.hub.util.PickupRoom.cannotCome(player, e, ticks)) {
                     awaitItemFull = true;
                     why = "the item at " + at.toShortString() + " cannot be picked up: the inventory is full";
                     continue;
