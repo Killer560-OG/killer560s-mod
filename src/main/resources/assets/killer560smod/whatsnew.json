@@ -15,7 +15,8 @@
      "Quiz Solver knows the unique minions answer on alpha.",
      "Auto Close Chest no longer risks an anticheat flag when a chest opens in the moment you let go of sneak",
      "Dungeons Autopilot no longer picks the same secret route over and over when it stops at once near 300; it moves on to what still gives score",
-     "Dungeons Autopilot no longer stands in Higher Blaze and gives up Tic Tac Toe when it visits a puzzle while the board waits"
+     "Dungeons Autopilot no longer stands in Higher Blaze and gives up Tic Tac Toe when it visits a puzzle while the board waits",
+     "Dungeon sim: a cleared room with no secrets, such as Hall or King Midas, now gets its green check at once instead of staying white"
     ]
    }
   ]

@@ -186,6 +186,7 @@ public final class SimMobs {
         if (entry == null || !"ENTRANCE".equalsIgnoreCase(entry.type) && !"FAIRY".equalsIgnoreCase(entry.type)) return;
         String name = layout.name(here);
         if (SimScore.countRoomOnce(name)) {
+            if ("FAIRY".equalsIgnoreCase(entry.type)) SimRoomState.markCleared(name);   // no mobs to die: its check is green
             com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] room counted: {} (he has been in it)", name);
         }
     }

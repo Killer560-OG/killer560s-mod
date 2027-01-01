@@ -48,6 +48,9 @@ position and the chat; `HeldMap` answers the same in the sim, where there is no 
   (median 5) after "<name> opened a WITHER door!" (2672 of 2685), Blood 3 to 8 ticks after "The BLOOD DOOR has been
   opened!". So a rule built on "the next room is still unopened" does nothing on Hypixel behind any of those doors.
 - The door into Fairy is black and has no lock: Fairy opens when someone stands in it.
+- **A room with no secrets has no white check.** Hall, King Midas, Shadow Assassin, Admin, Tomioka, Dragon, Default, Fairy and
+  the secret-less puzzles only ever read green (alpha, 12-31), so `SimRoomState` paints them green the moment they clear.
+  Blood and the Entrance were never seen with a check there.
 - **An unopened room is one gray tile, the one beside the door, whatever its size** (4815 of 4963; the others had two doors to
   opened rooms). Its other tiles and the bars that join them come when it opens.
 - A door to an unopened room is gray (85) and takes the color of the room behind it once that opens. The gate does the same: it is

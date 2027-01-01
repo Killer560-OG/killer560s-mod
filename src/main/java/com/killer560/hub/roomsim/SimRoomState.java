@@ -89,10 +89,10 @@ public final class SimRoomState {
         return state == STATE_CLEARED && roomComplete(roomName) ? STATE_GREEN : state;
     }
 
-    /** Every secret of this room found this run, by the sim server's own per-room count. False for a room with none. */
+    /** Every secret of this room found this run, by the sim server's own per-room count. A room with none is green at once, as on Hypixel. */
     private static boolean roomComplete(String roomName) {
         com.killer560.hub.roomdatabase.RoomEntry entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(roomName);
-        return entry != null && entry.secrets > 0 && SimScore.foundInRoom(roomName) >= entry.secrets;
+        return entry != null && SimScore.foundInRoom(roomName) >= entry.secrets;
     }
 
     private static boolean secretsLeft(String roomName) {
