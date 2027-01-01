@@ -9,7 +9,8 @@ public final class SecretSpots {
     public static final double ITEM_DUE_RANGE = 3.0;
     /** Ticks an item secret by his feet is waited for before it has appeared (it appears after 5 in range). */
     public static final int ITEM_APPEAR_TICKS = 15;
-    /** Ticks an essence in reach is waited for before its skull is there (Hypixel places it 0 to 4 ticks after he comes in reach). */
+    /** Ticks an essence in reach is waited for before its skull is there (Hypixel places it 0 to 4 ticks after he comes in reach),
+     *  and a bat by him before it is seen. */
     private static final int ESSENCE_APPEAR_TICKS = 8;
 
     /** {@link #ITEM_APPEAR_TICKS}, longer where the server hearing of him and its answer take longer. */
@@ -21,6 +22,8 @@ public final class SecretSpots {
     static java.util.List<net.minecraft.core.BlockPos> chestSpotsForTest;
     /** {@link #chestSpotsForTest} for its essences. */
     static java.util.List<net.minecraft.core.BlockPos> essenceSpotsForTest;
+    /** {@link #chestSpotsForTest} for its bats. */
+    static java.util.List<net.minecraft.core.BlockPos> batSpotsForTest;
 
     private SecretSpots() {
     }
@@ -36,8 +39,7 @@ public final class SecretSpots {
             return null;
         }
         double reachSq = cfg.getAuraRange() * cfg.getAuraRange();
-        for (net.minecraft.core.BlockPos at : chestSpotsForTest != null ? chestSpotsForTest
-                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets()) {
+        for (net.minecraft.core.BlockPos at : chestSpots()) {
             if (com.killer560.hub.cheatutils.SecretAuraFeature.reachSq(client.player, client.player.position(), at) > reachSq
                     || !client.level.isLoaded(at)) {
                 continue;
@@ -50,13 +52,40 @@ public final class SecretSpots {
         return null;
     }
 
-    /** {@link #chestNotThereYet} for an essence Secret Aura takes from here: its skull, too, is placed only once he is near. */
+    /** The room's chest secrets, as world blocks. */
+    public static java.util.List<net.minecraft.core.BlockPos> chestSpots() {
+        return chestSpotsForTest != null ? chestSpotsForTest
+                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets();
+    }
+
+    /** {@link #chestNotThereYet} for an essence Secret Aura takes from here: its skull, too, is placed only once he is near, and
+     *  its skin comes a tick or more after the block: until then it reads as any head. */
     public static String essenceNotThereYet(Minecraft client, long waited) {
         if (waited >= com.killer560.hub.util.PingTracker.answerTicks(ESSENCE_APPEAR_TICKS) || client.level == null) {
             return null;
         }
-        net.minecraft.core.BlockPos at = essenceFrom(client, client.player.position(), pos -> client.level.getBlockState(pos).isAir());
+        net.minecraft.core.BlockPos at = essenceFrom(client, client.player.position(), pos -> {
+            net.minecraft.world.level.block.state.BlockState b = client.level.getBlockState(pos);
+            return b.isAir() || b.getBlock() instanceof net.minecraft.world.level.block.AbstractSkullBlock
+                    && !com.killer560.hub.secrets.SecretSkulls.isWitherEssence(client.level, pos);
+        });
         return at == null ? null : "the essence at " + at.toShortString() + " (not there yet)";
+    }
+
+    /** {@link #chestNotThereYet} for a bat within {@code range} of him that no bat of this run came from. */
+    public static String batNotThereYet(Minecraft client, long waited, double range) {
+        if (waited >= com.killer560.hub.util.PingTracker.answerTicks(ESSENCE_APPEAR_TICKS)) {
+            return null;
+        }
+        for (net.minecraft.core.BlockPos at : batSpotsForTest != null ? batSpotsForTest
+                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomBatSecrets()) {
+            net.minecraft.world.phys.Vec3 spot = net.minecraft.world.phys.Vec3.atCenterOf(at);
+            if (client.player.position().distanceTo(spot) <= range
+                    && !com.killer560.hub.autoroutes.RouteRunMemory.gotNear("bat", spot, range)) {
+                return "the bat at " + at.toShortString() + " (not there yet)";
+            }
+        }
+        return null;
     }
 
     /** An essence not yet taken that Secret Aura reaches from a landing at {@code land}, as the wait's text; null when none. */

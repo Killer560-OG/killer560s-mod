@@ -818,12 +818,15 @@ public final class SecretWaypointsFeature {
     /** The room database's wither essences of the room he stands in, as world blocks ({@link #currentRoomChestSecrets}). Client thread. */
     public static List<BlockPos> currentRoomEssenceSecrets() { return currentRoomSecrets((e, r) -> e.secretCoords.wither, false); }
 
+    /** The room database's bats of the room he stands in, as world blocks ({@link #currentRoomChestSecrets}). Client thread. */
+    public static List<BlockPos> currentRoomBatSecrets() { return currentRoomSecrets((e, r) -> e.secretCoords.bat, false); }
+
     /** Every chest, item, essence, bat and redstone key spot of the room he stands in, as world blocks. Client thread. */
     public static List<BlockPos> currentRoomSecretSpots() {
         List<BlockPos> out = currentRoomItemSecrets();
         out.addAll(currentRoomChestSecrets());
         out.addAll(currentRoomEssenceSecrets());
-        out.addAll(currentRoomSecrets((e, r) -> e.secretCoords.bat, false));
+        out.addAll(currentRoomBatSecrets());
         out.addAll(currentRoomSecrets((e, r) -> e.secretCoords.redstoneKey, false));
         return out;
     }

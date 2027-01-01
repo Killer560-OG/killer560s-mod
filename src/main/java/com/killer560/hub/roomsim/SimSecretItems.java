@@ -104,6 +104,12 @@ public final class SimSecretItems {
     private static final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> PENDING_CHESTS =
             new ConcurrentHashMap<>();
     private static final java.util.Map<BlockPos, Integer> CHEST_IN_RANGE = new ConcurrentHashMap<>();
+    /** Hypixel shows a chest only to a look within this of it (799 of 810 shown within 5 blocks on alpha), in the last {@link #CHEST_LOOK_TICKS} ticks. */
+    public static final double CHEST_LOOK_DEGREES = 30.0;
+    public static final int CHEST_LOOK_TICKS = 8;
+    private static final double CHEST_LOOK_COS = Math.cos(Math.toRadians(CHEST_LOOK_DEGREES));
+    /** The server tick each pending chest was last looked at. */
+    private static final java.util.Map<BlockPos, Integer> CHEST_LOOKED = new ConcurrentHashMap<>();
 
     /** Test-only: {@code false} puts the chests in at the build. Only ever read or written when {@code DEV_TOOLS}. */
     private static volatile boolean chestsAppearNear = true;
@@ -144,16 +150,26 @@ public final class SimSecretItems {
         return true;
     }
 
-    /** Spawns each secret chest he has stayed within {@link #BAT_TRIGGER_RANGE} of for {@link #BAT_TRIGGER_TICKS} ticks. */
-    private static void tickPendingChests(ServerLevel level, double px, double py, double pz) {
+    /** Spawns each secret chest he has stayed within {@link #BAT_TRIGGER_RANGE} of for {@link #BAT_TRIGGER_TICKS} ticks and looked at ({@link #CHEST_LOOK_DEGREES}). */
+    private static void tickPendingChests(ServerLevel level, net.minecraft.server.level.ServerPlayer player) {
         if (PENDING_CHESTS.isEmpty()) return;
+        double px = player.getX();
+        double py = player.getY();
+        double pz = player.getZ();
+        int now = level.getServer().getTickCount();
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 look = net.minecraft.world.phys.Vec3.directionFromRotation(player.getXRot(), player.getYRot());
         List<BlockPos> ready = null;
         for (BlockPos at : PENDING_CHESTS.keySet()) {
             double dx = at.getX() + 0.5 - px;
             double dy = at.getY() + 0.5 - py;
             double dz = at.getZ() + 0.5 - pz;
             if (dx * dx + dy * dy + dz * dz <= BAT_TRIGGER_RANGE * BAT_TRIGGER_RANGE) {
-                if (CHEST_IN_RANGE.merge(at, 1, Integer::sum) >= BAT_TRIGGER_TICKS) {
+                if (net.minecraft.world.phys.Vec3.atCenterOf(at).subtract(eye).normalize().dot(look) >= CHEST_LOOK_COS) {
+                    CHEST_LOOKED.put(at, now);
+                }
+                if (CHEST_IN_RANGE.merge(at, 1, Integer::sum) >= BAT_TRIGGER_TICKS
+                        && now - CHEST_LOOKED.getOrDefault(at, Integer.MIN_VALUE / 2) <= CHEST_LOOK_TICKS) {
                     if (ready == null) {
                         ready = new ArrayList<>();
                     }
@@ -161,12 +177,14 @@ public final class SimSecretItems {
                 }
             } else {
                 CHEST_IN_RANGE.remove(at);
+                CHEST_LOOKED.remove(at);
             }
         }
         if (ready == null) return;
         for (BlockPos at : ready) {
             var state = PENDING_CHESTS.remove(at);
             CHEST_IN_RANGE.remove(at);
+            CHEST_LOOKED.remove(at);
             if (state != null) {
                 level.setBlockAndUpdate(at, state);
                 SimBuildQueue.touched(at.getX(), at.getZ());
@@ -187,6 +205,7 @@ public final class SimSecretItems {
         BAT_IN_RANGE.clear();
         PENDING_CHESTS.clear();
         CHEST_IN_RANGE.clear();
+        CHEST_LOOKED.clear();
         LIVE.clear();
         warnedOnce = false;
         purgeOwed = false;
@@ -227,7 +246,7 @@ public final class SimSecretItems {
                 if (player != null) {
                     tickPending(level, player, player.getX(), player.getY(), player.getZ());
                     tickPendingBats(level, player, player.getX(), player.getY(), player.getZ());
-                    tickPendingChests(level, player.getX(), player.getY(), player.getZ());
+                    tickPendingChests(level, player);
                 }
                 tickCollected(level);
                 if (player != null && purgeOwed) {

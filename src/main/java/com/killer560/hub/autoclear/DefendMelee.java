@@ -186,6 +186,7 @@ public final class DefendMelee {
     /** Why the hit waits this tick (null: it may go). */
     private static String waits(Minecraft client, LocalPlayer p) {
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) return "a screen is open";
+        TurnFirst.clearWatch(p);
         if (TurnFirst.anyTurnOut() || TurnFirst.bodyOwned()) return "another turn is out";
         if (ActionGate.hisAttackOrSwapQueued(client) || ActionGate.hisUseGoesThisTick(client)) return "his own click goes this tick";
         if (p.isUsingItem()) return "an item is in use";

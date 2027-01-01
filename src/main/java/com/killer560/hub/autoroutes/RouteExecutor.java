@@ -4228,7 +4228,8 @@ public final class RouteExecutor {
                 || com.killer560.hub.autosecret.SecretSpots.chestNotThereYet(client, ticks) != null) {
             return false;
         }
-        if (com.killer560.hub.autosecret.SecretSpots.essenceNotThereYet(client, ticks) != null) {
+        if (com.killer560.hub.autosecret.SecretSpots.essenceNotThereYet(client, ticks) != null
+                || com.killer560.hub.autosecret.SecretSpots.batNotThereYet(client, ticks, AwaitEvents.BAT_SPAWN_RANGE) != null) {
             return false;
         }
         // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.

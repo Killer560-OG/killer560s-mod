@@ -219,6 +219,12 @@ public final class TurnFirst {
             pending = false;
         }
         if (!turned) return;
+        if (watching && ViewFreeze.holdCount() != myLastHold) {
+            // Another owner turned the body since: it is theirs to give back.
+            watching = pending = turned = false;
+            release();
+            return;
+        }
         if (pending && !java.util.Arrays.equals(turnWalk, yawConstraint())) {
             // The walk the turn was keyed to changed while the click waited: the turned yaw is not the new walk's. Give back.
             pending = false;
@@ -244,7 +250,11 @@ public final class TurnFirst {
             myLastHold = ViewFreeze.holdCount();
             return;
         }
-        turned = false;
+        giveBack(player);
+    }
+
+    private void giveBack(LocalPlayer player) {
+        turned = watching = false;
         release();
         if (ViewFreeze.holdCount() != myLastHold) {
             // Somebody else has held the camera since: they drive the body and hand it back themselves. Leave both alone.
@@ -314,6 +324,38 @@ public final class TurnFirst {
 
     /** The last ask held its click back (GrimAC's place buffer is up, or his menu packets go first): nothing went out for it. */
     public boolean clickHeld() { return heldNow; }
+
+    /** This turn is only a look ({@link #watch}): any owner with something to send takes the body from it. */
+    private boolean watching;
+
+    /**
+     * Keeps the body's look on a block with nothing to click yet, asked every tick and ended by {@link #endWatch}. Never
+     * begun in a tick that sent a use or click, whose look its movement packet must report.
+     */
+    public void watch(LocalPlayer player, BlockGetter level, BlockPos pos, double reach, Vec3 eye) {
+        if (!turned && (HotbarSelect.swapWouldFlag() || HotbarSelect.usesInWireTick() > 0)) return;
+        turnAhead(player, level, pos, Vec3.atCenterOf(pos), reach, eye);
+        if (turned) {
+            watching = pending = true;
+            pendingAge = 0;
+        }
+    }
+
+    /** The {@link #watch} is over: the body is given back now, before this tick's owners act. */
+    public void endWatch(LocalPlayer player) {
+        if (!watching) return;
+        pending = false;
+        if (player != null && HotbarSelect.usesInWireTick() == 0) {
+            giveBack(player);
+        }
+    }
+
+    /** An owner about to turn the body takes it from a {@link #watch}; any other turn stays out. */
+    public static void clearWatch(LocalPlayer player) {
+        if (current != null) {
+            current.endWatch(player);
+        }
+    }
 
     /** The turned-for action will not go out (its target left reach): the next {@link #tick} gives the body back. */
     public void drop() { pending = false; }
@@ -416,14 +458,19 @@ public final class TurnFirst {
             return true;
         }
         if (hits && !Activities.isRunning("ap3") && !heardHits(player, ray, reach) && RightClick.askForLook()) {
+            watching = false;
             return false; // he is on it, but Blink Charge banked the turn: the look goes this tick, the action the next
         }
         if (hits) {
+            watching = false;
             pending = false; // acting now; the body (if turned) is still held this tick and given back the next
             foreignWait = 0;
             gaveWay = 0;
             LOGGER.info("[TurnFirst] click on {} with {}", what, turned ? method : "the look he already had");
             return true;
+        }
+        if (current != this) {
+            clearWatch(player);
         }
         if ((current != null && current != this) || hisAttackThisTick()) {
             return false; // another aura's turn is out, or his attack goes this tick
@@ -548,6 +595,7 @@ public final class TurnFirst {
         player.setXRot(Mth.clamp(pitch, -90f, 90f));
         onWrite.run();
         turned = true;
+        watching = false;
         current = this;
         turnWalk = allowed;
         ticksSinceTurn = 0;

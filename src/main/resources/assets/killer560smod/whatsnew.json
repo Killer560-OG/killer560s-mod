@@ -33,7 +33,8 @@
      "Auto Clear: going back for one missed secret ends as soon as it is taken when the way on is shut, instead of standing for ten seconds",
      "Auto Routes and Auto Clear: a short hop no longer goes without sneak along a look that barely reaches its block, which could land a block short",
      "Auto Restart Failed Puzzles: with a full inventory it now sells first (with Sell When Nearly Full on) and then gets the draft, or says at once that your inventory is full instead of waiting",
-     "Auto Clear: trips to the Quiz that find no way no longer use up its two tries at starting it, so it is still started early from the next spot"
+     "Auto Clear: trips to the Quiz that find no way no longer use up its two tries at starting it, so it is still started early from the next spot",
+     "Auto Routes, Auto Secret and Secret Aura: while a secret chest is still hidden, your character now looks at its spot (your camera stays where it is), because Hypixel only shows a hidden chest to someone looking at it; waits that used to give up now open the chest. A wait for a secret also no longer leaves a wither essence behind whose head has only just appeared"
     ]
    }
   ]

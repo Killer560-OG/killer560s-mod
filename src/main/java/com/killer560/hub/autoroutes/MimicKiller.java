@@ -182,6 +182,7 @@ public final class MimicKiller {
                             .orderConflict() + " already went out this server tick - the swap goes next tick");
                     return;
                 }
+                com.killer560.hub.util.TurnFirst.clearWatch(player);
                 if (!RouteExecutor.mayYieldToMimic() || com.killer560.hub.util.TurnFirst.anyTurnOut()) {
                     boolean nodeBusy = !RouteExecutor.mayYieldToMimic();
                     logWait(AwaitEvents.now(), nodeBusy ? "pending-node" : "pending-turn", "pending " + stateTicks + "/"

@@ -326,6 +326,85 @@ public final class SecretAuraFeature {
     }
 
     static void tick(Minecraft client) {
+        chestWatched = false;
+        scan(client);
+        if (!chestWatched && !lookOnly && !onLanding) {
+            TURN.endWatch(client.player);
+        }
+    }
+
+    /** This tick's {@link #watchHiddenChest} kept (or put) the look on a chest. */
+    private static boolean chestWatched;
+    /** The room's chest spots, read again every {@link #SPOTS_TICKS} ticks or in another room. */
+    private static java.util.List<BlockPos> chestSpots = java.util.List.of();
+    private static int chestSpotsRoom;
+    private static long chestSpotsTick = Long.MIN_VALUE / 2;
+    private static final int SPOTS_TICKS = 10;
+    /** The chest looked at with nothing waiting for it, and for how many ticks so far. */
+    private static BlockPos idleChest;
+    private static int idleChestTicks;
+
+    /**
+     * Hypixel shows a secret chest only to a look pointed at it, and the route's own look (or his camera) can face away for
+     * a whole wait. A chest in reach that is still air gets the BODY's look, camera untouched, until it shows: for as long
+     * as a route node or Auto Secret waits here, else as long as a chest takes to appear.
+     */
+    private static void watchHiddenChest(Minecraft client, CheatUtilsConfig cfg, boolean routeWaits) {
+        boolean waits = routeWaits || Activities.isRunning("autosecret");
+        if (!cfg.isAuraChests() || cfg.auraSkipsTurn() && !waits || DungeonModel.isInBoss()
+                || !TURN.isTurned() && !mayTurnAhead(client) || com.killer560.hub.util.PacketLook.keysHeld(client.player)
+                || Activities.isRunning("ap3") || Activities.isRunning("autoroutes.mimic") || Activities.isRunning("autopuzzles")
+                || com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean()) {
+            return;
+        }
+        boolean routes = com.killer560.hub.modules.Modules.installed("autoroutes");
+        if (routes && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
+                || Activities.isRunning("mapwarps") && !com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart()
+                && !(lookOnly && routeWaits && com.killer560.hub.autoroutes.RouteExecutor.onLandingAnswer())) {
+            return;
+        }
+        int room = DungeonModel.currentRoomIndex();
+        long tick = com.killer560.hub.util.ActionGate.currentTick();
+        if (room != chestSpotsRoom || tick - chestSpotsTick >= SPOTS_TICKS || routeWaits && chestSpots.isEmpty()) {
+            chestSpots = com.killer560.hub.autosecret.SecretSpots.chestSpots();
+            chestSpotsRoom = room;
+            chestSpotsTick = tick;
+        }
+        double range = CheatUtilsConfig.clickRange(cfg.getAuraRange());
+        double best = range * range;
+        BlockPos at = null;
+        for (BlockPos pos : chestSpots) {
+            double d = reachSq(client.player, client.player.position(), pos);
+            if (d <= best && client.level.isLoaded(pos) && client.level.getBlockState(pos).isAir() && !isDone(pos)) {
+                best = d;
+                at = pos;
+            }
+        }
+        if (at == null) {
+            idleChest = null;
+            return;
+        }
+        RoomEntry entry = DungeonModel.currentRoomEntry();
+        String name = entry == null ? null : entry.name;
+        if (name != null && SKIP_ROOMS.contains(name) || rewardLocked(client, name)) {
+            return;
+        }
+        if (!at.equals(idleChest)) {
+            idleChest = at;
+            idleChestTicks = 0;
+            LOGGER.info("[SecretAura] chest at {} not shown yet: the body looks at it (waited for: {}) tick={}", xyz(at), waits, tickNow());
+        }
+        if (!waits && (lookOnly || ++idleChestTicks > com.killer560.hub.autosecret.SecretSpots.itemAppearTicks())) {
+            return;
+        }
+        if (routes) {
+            com.killer560.hub.autoroutes.RouteExecutor.handBackForAwait(client);
+        }
+        TURN.watch(client.player, client.level, at, range + 2.0, client.player.getEyePosition());
+        chestWatched = true;
+    }
+
+    private static void scan(Minecraft client) {
         // First, always: a body turned for a click is held for it and given back the tick after, whatever gates below.
         if (!lookOnly && !onLanding) {
             TURN.tick(client.player);
@@ -395,6 +474,11 @@ public final class SecretAuraFeature {
             if (!gate.equals(lastGateLogged)) {
                 logGate(gate, "holding paused item".equals(gate) && client.player != null
                         ? "held=" + CheatUtils.plainName(client.player.getMainHandItem()) : "");
+            }
+            if ("sneaking".equals(gate)) {
+                // No click yet, but the landing's look stays on the chest until the sneak is up.
+                watchHiddenChest(client, cfg, com.killer560.hub.modules.Modules.installed("autoroutes")
+                        && com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick());
             }
             return;
         }
@@ -557,8 +641,10 @@ public final class SecretAuraFeature {
                 lastChosenLogged = Long.MIN_VALUE;
                 LOGGER.info("[SecretAura] no target: nothing eligible in reach tick={}", tickNow());
             }
+            watchHiddenChest(client, cfg, routeWaits);
             return;
         }
+        chestWatched = routeWaits; // shown now: the look is on it for the click, which may still wait out its cooldown
         if (bestPos.asLong() != lastChosenLogged) {
             lastChosenLogged = bestPos.asLong();
             Attempt pa = attempts.get(lastChosenLogged);
@@ -712,6 +798,7 @@ public final class SecretAuraFeature {
         com.killer560.hub.util.ActionGate.holdHisUse(client);
         int windowsBefore = lastClickWindows;
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
+        chestWatched = true; // this tick's packet still reports the look it went with
         lastClickSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
         LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
                 bestKind, xyz(bestPos), hit.getDirection(), fmt(hit.getLocation().x), fmt(hit.getLocation().y),
@@ -1357,5 +1444,8 @@ public final class SecretAuraFeature {
         keySkullsSeen.clear();
         keyFound = false;
         borderHeldKey = null;
+        chestSpots = java.util.List.of();
+        chestSpotsTick = Long.MIN_VALUE / 2;
+        idleChest = null;
     }
 }
