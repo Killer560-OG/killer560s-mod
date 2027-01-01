@@ -230,7 +230,7 @@ public final class I4SensorsFeature {
     static boolean isOnDungeonServer(Minecraft client) {
         refreshServer(client);
         // The mod's own dungeon sim counts, as in CheatUtils.isOnDungeonServer.
-        return cachedHypixelOrSim || cachedIp == null && com.killer560.hub.dungeon.SimHooks.canAct(client)
+        return cachedHypixelOrSim || com.killer560.hub.util.HypixelServer.byBrand(client) || cachedIp == null && com.killer560.hub.dungeon.SimHooks.canAct(client)
                 || com.killer560.hub.dungeon.SimHooks.isGuest(client); // a co-op sim guest (read-only)
     }
 

@@ -200,7 +200,7 @@ public final class ItemRarityFeature {
             String ip = server.ip == null ? "" : server.ip.toLowerCase(Locale.ROOT);
             lastServerIsSkyblock = ip.contains("hypixel.net") || ip.contains("p3sim.net");
         }
-        return lastServerIsSkyblock;
+        return lastServerIsSkyblock || com.killer560.hub.util.HypixelServer.byBrand(Minecraft.getInstance());
     }
 
     private static int[][] buildCircleRuns() {

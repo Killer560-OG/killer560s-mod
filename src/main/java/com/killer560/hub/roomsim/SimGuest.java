@@ -214,7 +214,7 @@ public final class SimGuest {
         ServerData data = conn.getServerData();
         if (data == null || data.ip == null) return false;
         String ip = data.ip.toLowerCase(Locale.ROOT);
-        if (ip.contains("hypixel.net") || ip.contains("p3sim.net")) return false;
+        if (ip.contains("hypixel.net") || ip.contains("p3sim.net") || com.killer560.hub.util.HypixelServer.byBrand(client)) return false;
         Pending p = pending;
         if (p != null && p.address() != null && p.address().equalsIgnoreCase(data.ip)) return true;
         // Without a ticket the typed NAME must be private too: a public name behind a VPN or proxy is a public server.

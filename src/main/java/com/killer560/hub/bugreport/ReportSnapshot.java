@@ -65,6 +65,16 @@ public final class ReportSnapshot {
             return com.killer560.hub.util.ItemNbt.skyblockId(held);
         });
         state(40, "Features disabled by their guard", () -> new TreeSet<>(FeatureGuard.disabled()));
+        line(15, "Server address type", () -> {
+            var server = Minecraft.getInstance().getCurrentServer();
+            return com.killer560.hub.util.HypixelServer.addressType(server == null ? null : server.ip);
+        });
+        line(15, "Server brand", () -> com.killer560.hub.util.HypixelServer.brand(Minecraft.getInstance()));
+        line(15, "Hypixel check", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return com.killer560.hub.util.HypixelServer.byAddress(mc.getCurrentServer()) ? "passed (address)"
+                    : com.killer560.hub.util.HypixelServer.byBrand(mc) ? "passed (brand)" : "failed";
+        });
         line(20, "Ping measured (ms)", () -> com.killer560.hub.util.PingTracker.hasMeasurement()
                 ? com.killer560.hub.util.PingTracker.measuredMs() + ", best " + com.killer560.hub.util.PingTracker.bestMs()
                 + ", automation " + com.killer560.hub.util.PingTracker.automationMs() : "no measurement yet");

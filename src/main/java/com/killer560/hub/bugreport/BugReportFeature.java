@@ -436,7 +436,7 @@ public final class BugReportFeature {
 
     private static void redactObject(JsonObject obj) {
         for (String key : new ArrayList<>(obj.keySet())) {
-            if (isSecretKey(key)) {
+            if (isSecretKey(key) && !isPlainSetting(key, obj.get(key))) {
                 obj.addProperty(key, "[redacted]");
                 continue;
             }
@@ -457,6 +457,23 @@ public final class BugReportFeature {
                 redactArray(element.getAsJsonArray());
             }
         }
+    }
+
+    /** A switch, or a choice under a name that only holds "secret" or "key": nothing to hide. */
+    private static boolean isPlainSetting(String key, JsonElement value) {
+        if (!value.isJsonPrimitive()) {
+            return false;
+        }
+        if (value.getAsJsonPrimitive().isBoolean()) {
+            return true;
+        }
+        String lower = key.toLowerCase(Locale.ROOT);
+        for (String marker : SECRET_KEY_MARKERS) {
+            if (!marker.equals("secret") && lower.contains(marker)) {
+                return false;
+            }
+        }
+        return value.getAsJsonPrimitive().isString() && value.getAsString().matches("[A-Z]{2,16}(_[A-Z]{1,16}){0,4}");
     }
 
     /** See {@link #KEYBIND_ALLOWLIST_MARKERS} for why "key" is special-cased. */

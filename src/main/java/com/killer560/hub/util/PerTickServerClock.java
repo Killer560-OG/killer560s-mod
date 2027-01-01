@@ -128,6 +128,11 @@ public final class PerTickServerClock {
                 pause();
             }
             // A wild jump (a /time command) counts as one tick, a correction BACKWARDS as none.
+            // A brand that arrives after the join.
+            if (!hypixel && forcedHypixel == null && HypixelServer.byBrand(client)
+                    && !isLocal(client.getConnection().getConnection().getRemoteAddress())) {
+                setHypixel(true);
+            }
             onClientTick(Math.abs(delta) > 100L ? 1L : Math.max(0L, delta));
         }));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -135,6 +140,10 @@ public final class PerTickServerClock {
             StallLag.newConnection();
             setHypixel(forcedHypixel != null ? forcedHypixel : AttackCooldown.onHypixel(client)
                     && !isLocal(handler.getConnection().getRemoteAddress()));
+            var server = client.getCurrentServer();
+            LOGGER.info("[Server] address type={}, brand={}, hypixel={}",
+                    HypixelServer.addressType(server == null ? null : server.ip), handler.serverBrand(),
+                    HypixelServer.is(client));
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             untrust();

@@ -175,7 +175,7 @@ public final class OnlinePresence {
     public static String place(Minecraft mc) {
         if (mc.level == null) return mc.getConnection() == null ? MAIN_MENU : null;
         if (mc.player == null) return null;
-        return onHypixel(mc.getCurrentServer()) ? currentLocation(mc) : mc.getSingleplayerServer() != null ? SINGLEPLAYER : OTHER_SERVER;
+        return onHypixel(mc.getCurrentServer()) || com.killer560.hub.util.HypixelServer.byBrand(mc) ? currentLocation(mc) : mc.getSingleplayerServer() != null ? SINGLEPLAYER : OTHER_SERVER;
     }
 
     /** The address the player connected to is hypixel.net or one of its subdomains. */

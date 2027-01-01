@@ -24,10 +24,13 @@ public final class CheatUtils {
         return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("p3sim");
     }
 
-    /** hypixel.net or p3sim.net (same server gate SecretsFeature uses privately). */
+    /** Hypixel (address or brand) or p3sim.net (same server gate SecretsFeature uses privately). */
     public static boolean isOnDungeonServer(Minecraft client) {
         if (client == null) {
             return false;
+        }
+        if (com.killer560.hub.util.HypixelServer.byBrand(client)) {
+            return true;
         }
         ServerData server = client.getCurrentServer();
         if (server == null || server.ip == null) {

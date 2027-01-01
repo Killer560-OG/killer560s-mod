@@ -74,8 +74,7 @@ public final class AttackCooldown {
     }
 
     public static boolean onHypixel(Minecraft client) {
-        var server = client.getCurrentServer();
-        return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");
+        return HypixelServer.is(client);
     }
 
     /** alpha.hypixel.net, whose server and game data differ from main's in places. */

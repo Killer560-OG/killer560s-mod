@@ -136,10 +136,10 @@ public final class SackCommands {
     }
 
     private static boolean isHypixel(Minecraft client) {
+        if (HypixelServer.is(client)) return true;
         ServerData server = client.getCurrentServer();
         if (server == null || server.ip == null) return false;
         String ip = server.ip.toLowerCase(Locale.ROOT);
-        if (ip.contains("hypixel.net")) return true;
         // Dev and testkit builds only: a local server stands in for Hypixel (same rule as CheatUtils.isOnDungeonServer).
         return com.killer560.hub.BuildVariant.DEV_TOOLS
                 && (ip.startsWith("localhost") || ip.startsWith("127.0.0.1") || ip.startsWith("[::1]"));

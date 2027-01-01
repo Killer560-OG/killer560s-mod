@@ -268,8 +268,7 @@ public final class Ap3FreezeState {
     }
 
     static boolean onHypixel() {
-        ServerData server = Minecraft.getInstance().getCurrentServer();
-        return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");
+        return com.killer560.hub.util.HypixelServer.is(Minecraft.getInstance());
     }
 
     private static void hypixelWarning(String what) {

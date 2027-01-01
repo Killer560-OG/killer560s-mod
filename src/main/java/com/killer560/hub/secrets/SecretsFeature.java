@@ -22,6 +22,7 @@ public final class SecretsFeature {
     private static boolean isOnDungeonServer() {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return false;
+        if (com.killer560.hub.util.HypixelServer.byBrand(client)) return true;
         ServerData server = client.getCurrentServer();
         // The mod's own dungeon sim counts.
         if (server == null || server.ip == null) return com.killer560.hub.dungeon.SimHooks.canAct(client);

@@ -27,7 +27,8 @@
      "Dungeons Autopilot, Sell When Nearly Full: with Sell at Run Start on, a sale late in a run now sells only as many stacks as the rest of the run needs room for, so it is over sooner; what is left is sold at the next start",
      "Auto Clear and Dungeons Autopilot no longer search over and over for a mob that stands deep in a Teleport Maze or trap next door, where nothing can hit it: they move on and take the room again once the mob can be hit, and Autopilot waits only a few seconds for it at the end of a run",
      "Dungeon Autopilot's Hide When Low keeps casting Wither Impact while you keep right clicking a block",
-     "Auto Trap now starts from wherever you come into New Trap or Old Trap: walk in through the door or land anywhere with an etherwarp or pearl, and it takes you to its path by the quickest way"
+     "Auto Trap now starts from wherever you come into New Trap or Old Trap: walk in through the door or land anywhere with an etherwarp or pearl, and it takes you to its path by the quickest way",
+     "Secret Aura and the other Hypixel-only features now work when you join Hypixel through another address, and bug reports say how the server was recognised (nightmare-aura-1231)"
     ]
    }
   ]

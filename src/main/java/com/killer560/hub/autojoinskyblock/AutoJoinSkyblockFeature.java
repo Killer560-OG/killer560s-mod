@@ -43,8 +43,7 @@ public final class AutoJoinSkyblockFeature {
         if (!AutoJoinSkyblockConfig.getInstance().isEnabled() || connection == armedConnection) {
             return;
         }
-        ServerData server = client.getCurrentServer();
-        if (server == null || server.ip == null || !server.ip.toLowerCase(Locale.US).contains("hypixel.net")) {
+        if (!com.killer560.hub.util.HypixelServer.is(client)) {
             return;
         }
         armedConnection = connection;

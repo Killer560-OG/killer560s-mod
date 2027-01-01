@@ -42,9 +42,7 @@ public final class HeldBreakResume {
         if (!(packet instanceof ServerboundPlayerActionPacket p) || !"CHANGE_DESTROY_DIRECTION".equals(p.getAction().name())) {
             return false;
         }
-        net.minecraft.client.multiplayer.ServerData server = Minecraft.getInstance().getCurrentServer();
-        boolean hypixel = forceHypixelForTest || server != null && server.ip != null
-                && server.ip.toLowerCase(java.util.Locale.ROOT).contains("hypixel.net");
+        boolean hypixel = forceHypixelForTest || com.killer560.hub.util.HypixelServer.is(Minecraft.getInstance());
         if (!hypixel) return false;
         if (directionDrops++ == 0) {
             LOGGER.info("[HeldBreak] not sending CHANGE_DESTROY_DIRECTION on Hypixel (it reset his digs)");
