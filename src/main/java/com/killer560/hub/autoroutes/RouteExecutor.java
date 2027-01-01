@@ -7188,6 +7188,9 @@ public final class RouteExecutor {
                                 + "alive after its uses, {} kill(s) counted) after holding use {} tick(s) - moving on",
                         route.indexOf(node) + 1, CRYPT_SHOTS_EACH, cryptShots.size(), dead, shotOut, kills(false),
                         stepTicks);
+                if (dead >= goal || kills(false) >= goal) {
+                    RouteRunMemory.met(awaitNodeKey, List.of()); // run again, its crypts are not attacked again
+                }
                 endCrypt(client, player);
                 return;
             }
