@@ -5160,6 +5160,14 @@ public final class RouteExecutor {
                 return; // over, or its landing came after all
             }
             if (found == null) {
+                int trigger = ordered.indexOf(stackTrigger == null ? node : stackTrigger);
+                if (pair && awaitPhaseDone && (autoSecretDrivesForTest || Activities.isRunning("autosecret")) && stackQueue.isEmpty()
+                        && trigger >= 0 && unfiredAfter(trigger) >= ordered.size()) {
+                    // A go-back's only node: its secret is taken and every node behind this way has fired, so nobody needs the way.
+                    LOGGER.info("[AutoRoutes] Etherwarp ({}): no way from here and nothing left to fire behind it - the route ends", what);
+                    finishAction();
+                    return;
+                }
                 LOGGER.info("[AutoRoutes] Etherwarp ({}): no way from here - held as before", what);
                 return;
             }
