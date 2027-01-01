@@ -1548,7 +1548,7 @@ public final class SimBuilder {
         // An even cell: GRID/2 is odd and rooms live on even cells, so the grid-keyed features would be half a tile off.
         int centre = (DungeonLayout.GRID / 2) & ~1;
         // This room's own map code, or SimState.roomNameAt answers from the previous floor (or nothing).
-        SimState.replaceMapCode(singleRoomCode(room, centre));
+        SimState.replaceMapCode(singleRoomCode(room, centre, rotation));
         SimWorld.buildProgress("Placing " + roomName);
         server.execute(() -> {
             ServerLevel level = server.overworld();
@@ -1566,13 +1566,13 @@ public final class SimBuilder {
             SimBreakerState.reset();
             SimRoomIndex.clear();
             // The map's cells (publishSingleRoomMap), so an L's left-out quarter is outside the room for every lookup.
-            SimRoomIndex.add(room, centre, centre, rotation, cellsOf(singleRoomCells(room, centre)));
+            SimRoomIndex.add(room, centre, centre, rotation, cellsOf(singleRoomCells(room, centre, rotation)));
             SimAltitude.plan(level, new String[]{room.name});
             wipeWholeGrid(level);
             SimBuildQueue.submit(level, room, centre, centre, rotation, null);
             // An L's fourth quarter is not the room: its capture holds whatever stood beside it (a piece of another
             // room). Cleared after the paste, outer edge to the seam; the seam row and column are the L's wall, kept.
-            int[] missing = RoomLShape.missingTilePasted(room, 0);
+            int[] missing = RoomLShape.missingTilePasted(room, rotation);
             int[] skip = null;
             if (missing != null) {
                 skip = notchBox(room, centre, centre, missing);
@@ -1584,7 +1584,7 @@ public final class SimBuilder {
             int sealZ0 = origin.getZ() - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
             // Not across an L's cleared quarter: a diamond wall there would stand in the void round nothing.
             SimBuildQueue.submitSeal(level, sealX0, sealZ0,
-                    sealX0 + room.sizeX - 1, sealZ0 + room.sizeZ - 1, skip);
+                    sealX0 + pastedSizeX(room, rotation) - 1, sealZ0 + pastedSizeZ(room, rotation) - 1, skip);
             SimBuildQueue.whenDone(() -> {
                 // After the geometry, never before: a chest placed first would be overwritten by the paste.
                 int secrets = SimSecrets.place(level, room, centre, centre, rotation);
@@ -1626,7 +1626,7 @@ public final class SimBuilder {
      * solvers translate database coordinates with it (see the {@code clayByRoom} note in {@link #build}).
      */
     private static void publishSingleRoomMap(RoomLibrary.Room room, int centre, int rotation) {
-        int[] cellRoom = singleRoomCells(room, centre);
+        int[] cellRoom = singleRoomCells(room, centre, rotation);
         int[] cellDoor = new int[cellRoom.length];   // DOOR_NONE everywhere
         // SimRoomIndex's values win (armFloor may have corrected them); computed here as the fallback.
         int dbRotation = Math.floorMod(rotation + RoomCaptureRotation.of(room), 360);
@@ -1653,18 +1653,23 @@ public final class SimBuilder {
      * An L is not its bounding box: the live map's union refuses a fourth tile for shape "L", so filling the box
      * split it into two labeled groups.
      */
-    static int[] singleRoomCells(RoomLibrary.Room room, int centre) {
+    static int[] singleRoomCells(RoomLibrary.Room room, int centre, int rotation) {
         int g = DungeonLayout.GRID;
         int[] cellRoom = new int[g * g];
         java.util.Arrays.fill(cellRoom, MapCode.NO_ROOM);
-        for (int gx = centre; gx <= centre + (tilesOf(room.sizeX) - 1) * 2; gx++) {
-            for (int gz = centre; gz <= centre + (tilesOf(room.sizeZ) - 1) * 2; gz++) {
+        for (int gx = centre; gx <= centre + (tilesOf(pastedSizeX(room, rotation)) - 1) * 2; gx++) {
+            for (int gz = centre; gz <= centre + (tilesOf(pastedSizeZ(room, rotation)) - 1) * 2; gz++) {
                 put(cellRoom, gx, gz);
             }
         }
-        cutNotch(cellRoom, 0, centre, centre, RoomLShape.missingTilePasted(room, 0));
+        cutNotch(cellRoom, 0, centre, centre, RoomLShape.missingTilePasted(room, rotation));
         return cellRoom;
     }
+
+    /** A quarter turn swaps the pasted room's width and depth. */
+    private static int pastedSizeX(RoomLibrary.Room room, int rotation) { return rotation % 180 == 0 ? room.sizeX : room.sizeZ; }
+
+    private static int pastedSizeZ(RoomLibrary.Room room, int rotation) { return rotation % 180 == 0 ? room.sizeZ : room.sizeX; }
 
     /** Takes an L's missing quarter ({@link RoomLShape#missingTilePasted}, null for any other room) out of the room
      *  anchored at {@code gx, gz}: that tile, its two connectors and the box's middle cell. On a real floor another room
@@ -1705,8 +1710,8 @@ public final class SimBuilder {
     }
 
     /** The map code for a room loaded on its own, so the sidebar's "Room:" and every room lookup name it. */
-    private static String singleRoomCode(RoomLibrary.Room room, int centre) {
-        int[] cellRoom = singleRoomCells(room, centre);
+    private static String singleRoomCode(RoomLibrary.Room room, int centre, int rotation) {
+        int[] cellRoom = singleRoomCells(room, centre, rotation);
         return MapCode.encodeDecoded(new MapCode.Decoded(new String[]{room.name}, cellRoom,
                 new int[cellRoom.length], new int[cellRoom.length]));
     }

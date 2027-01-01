@@ -36,7 +36,8 @@
      "Profile import refuses oversized files, Custom Scoreboard skips a background picture over 40 million pixels, and Auto Update clears a folder that lies where its files go",
      "Auto Blaze: a shot can no longer kill a blaze out of turn by flying past the iron bars in the middle of the room, which the mod took for something that stops an arrow",
      "Auto Blaze no longer skips live blazes that Hypixel sends twice right after you enter Higher or Lower Blaze, which made it shoot the second one first and fail the puzzle",
-     "A price check that ran while the game was still starting no longer fails"
+     "A price check that ran while the game was still starting no longer fails",
+     "Dungeon sim: internal fix to how a room loaded on its own is turned; nothing changes in normal play"
     ]
    }
   ]
