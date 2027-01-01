@@ -11,7 +11,8 @@
      "Auto Routes: a wait for a secret no longer gives up while the server stands still, and an item left behind because your inventory is full is now reported as that",
      "Dungeons Autopilot: when a Party run finishes where a trap can still reach you (a crusher in Bridges), it now warps to the nearest safe spot before handing over",
      "Blood Rush Helper no longer shows a live starred mob as killed, and Blood Camp keeps its box and timer on a flying mob, when Hypixel sends them a second time right after you warp in",
-     "Auto Routes: a Superboom or Dungeon Breaker node whose wall another player already opened is skipped in the same tick, with nothing sent and no wait"
+     "Auto Routes: a Superboom or Dungeon Breaker node whose wall another player already opened is skipped in the same tick, with nothing sent and no wait",
+     "Quiz Solver knows the unique minions answer on alpha."
     ]
    }
   ]
