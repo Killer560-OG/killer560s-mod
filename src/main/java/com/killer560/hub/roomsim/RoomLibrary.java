@@ -622,7 +622,7 @@ public final class RoomLibrary {
     }
 
     /** A capture-local cell turned by {@code degrees} (0, 90, 180, 270) inside a {@code sizeX} by {@code sizeZ} frame. */
-    static int[] rotateLocal(int x, int z, int sizeX, int sizeZ, int degrees) {
+    public static int[] rotateLocal(int x, int z, int sizeX, int sizeZ, int degrees) {
         return switch (degrees) {
             case 0 -> new int[]{x, z};
             case 90 -> new int[]{sizeZ - 1 - z, x};

@@ -91,13 +91,12 @@ public final class AutoSuperboomFeature {
     }
 
     private static boolean isTarget(Minecraft client, BlockPos pos, BlockState s) {
-        return s.is(Blocks.CRACKED_STONE_BRICKS) || s.is(Blocks.INFESTED_CRACKED_STONE_BRICKS)
+        return com.killer560.hub.dungeon.BoomWalls.opens(client.level, pos)
                 || P3SectionTracker.running() && DungeonState.isBossPhaseActive() && com.killer560.hub.dungeon.P3Gates.isGateBlock(pos, s)
                 || isTombBlock(client, pos, s);
     }
 
-    /** Blast range (SimItems.inReach, the sim's proven shape: radius 3 from the center of the hit face to a block's box):
-     *  a target inside the 7-block cube around the click. Asked only on a queued click; the answer for one block and face
+    /** Blast range (DashModel.boomInReach, the reach Hypixel answered with): a target inside the 9-block cube around the click. Asked only on a queued click; the answer for one block and face
      *  is kept 4 ticks, so a held button scans once for a few ticks. */
     private static boolean targetInBlast(Minecraft client, BlockHitResult hit) {
         long now = ActionGate.currentTick();

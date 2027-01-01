@@ -87,20 +87,10 @@ Part of the sim docs: [SIM.md](SIM.md).
 
 ## Crypts
 
-- **A crypt wall is NOT a solid slab of cracked brick, and decoration is speckled.** Decoded from all 135 shipped captures
-  (`src/main/resources/assets/killer560smod/rooms/`): 119,343 cracked stone bricks and 3,666 chiseled, in 90,226 separate
-  clusters over `SimItems.isFragile`'s block set, 71,260 of them a single block (79%), only 661 of six or more. Cracked
-  brick is floor and wall SPECKLE, not a crypt marker; only 411 cracked bricks in the library seal a small air pocket, so `connectedFragile` breaking one block
-  aimed at decoration is the correct output of a correct flood fill.
-- A real crypt wall is mixed: `Redstone_Crypt` at room-local x=25, z=27..29, y 69..72 is `cracked_stone_bricks` with
-  `stone_bricks`, `mossy_stone_bricks` and plain `stone` through it. A fill stepping only on fragile blocks broke a median
-  of 2 blocks and joined the chamber 205 of 411 times (50%). A thin SLAB across the wall (the stone-brick family: cracked,
-  plain, mossy, their stairs and slabs; 2 across the face he looks at, 2 deep) broke a median 34 and opened 362/411 (88%).
-  Adding plain `stone` reaches 95% at 51 blocks but punches into the room's own stonework ("it shouldnt just break blocks
-  in its way").
-- The crypt chamber is in the capture (70 of 135 rooms hold a cracked brick sealing a pocket of 48 air blocks or fewer),
-  but nothing says WHICH brick, so `sealsAChamber` re-derives it at detonation and has false positives (gaps under stairs,
-  voids in stonework, pockets behind leaves).
+- **A cracked wall is not a crypt.** In his recorded booms a cracked wall alone brought a Crypt Undead 26 times in 890 (one
+  that was near anyway), an opened tomb 1,096 times in 1,096. So only slab crypts and princes spawn one in the sim.
+- **Cracked brick is mostly decoration**: 119,343 cracked stone bricks in the 135 shipped captures, most of them single
+  speckles in floors and walls. Which ones open: "Which cracked bricks open" below.
 - **`Crypts: 0/5` on the score HUD could not move in the sim**: `ScoreCalculatorFeature.getCrypts()` is written only from
   the TAB LIST (`TAB_CRYPTS` in `pollTabList`), while `SimScore.cryptBlown()` fed only `SimScore.summary()` and
   `SimSidebar` has no crypt line. (The sim's tab list now carries it: [SIM-SERVER.md](SIM-SERVER.md).)
@@ -118,14 +108,22 @@ Part of the sim docs: [SIM.md](SIM.md).
   dig's ack. One sent within 400 ms (8 server ticks) of the player's last one it TOOK, whether that one opened anything or
   not, is acked with no explosion and does not restart the 400 ms (`SimItems.BOOM_COOLDOWN_TICKS`; dev hook `testBoomGap`).
 - **One Superboom takes everything in reach, by whole groups** (killer560, Big Red Flag: "that whole structure should be
-  gone"; "if it is a chain of blocks but any one is within the 3 blocks then it should break them all"). Reach is radius 3
-  from the center of the hit FACE to each block's box (`SimItems.inReach`; it was an x/z 3, y 2 cube,
-  `SUPERBOOM_CRYPT_REACH`). Every prince with any tomb block in reach goes whole (`SimPrince.tombOf`, below); a slab crypt
-  whose lid or rim is in reach opens (`withStairsAndFloor`, his 2026-10-01 rule - 421 slab runs in the library, many of
-  them furniture, so no tomb rule there); every cracked brick sealing a chamber opens it (a chamber counted once); a fragile
-  block in reach takes its whole connected fragile chain (256 blocks, 15 across). Each crypt and prince spawns its own
-  undead. A lid must be mostly BOTTOM slabs (`CryptScanner`'s rule), or Big Red Flag's two top-slab eaves opened as crypts.
-  Captures carry no "breakable" mark, so groups are by block family and structure. Testkit 642, 645, 1401-1403.
+  gone"). A block is in reach when its low corner (x, y, z) is within 3 blocks of the middle of the block in front of the
+  face hit, on the world's axes at every room rotation (`DashModel.boomInReach`; right for 6,947 of 7,002 recorded pairs
+  of a boom and a group, where the old face-center-to-box rule missed about 500 of 8,214). So a group counts one block further
+  east, up and south than west, down and north. Every prince with any tomb block in reach goes whole (`SimPrince.tombOf`,
+  below); a slab crypt whose lid or rim is in reach opens (`withStairsAndFloor`; 421 slab runs in the library, 220 of them
+  recorded open, 9 recorded in reach and never opened, many of them furniture). Each crypt and prince spawns its own undead.
+  A lid must be mostly BOTTOM slabs (`CryptScanner`'s rule), or Big Red Flag's two top-slab eaves opened as crypts.
+  Testkit 642, 645, 1401-1403.
+- **Which cracked bricks open** (`dungeon/BoomWalls`, asked by the sim, Auto Superboom, Auto Routes' resend and the
+  planners). From 6,660 recorded booms placed in 108 rooms: a wall is a fixed set of blocks that goes whole or not at all
+  (60 walls in 50 rooms, block for block in `boomwalls.json`), and every other cracked brick stays: 877 decorative ones in 76
+  rooms were in reach 8,720 times and none ever went, those touching a wall included. Infested bricks never go; chiseled
+  ones only as part of a tomb. A cracked group no log shows opens when it holds a full 2x2x2 of plain cracked brick (56
+  of the 60 recorded walls do; 20 unrecorded groups open by this alone, unproven), without the single bricks sticking out of
+  it. Thin plates with no log stay (about 25, also unproven): when a log shows one open, add its blocks to the file.
+  Testkit 1231-sim-lonebrick-stays, 1231-sim-lonebrick-walls, 1231-superboom-lonebrick.
 - The floor's prince scan reads only loaded chunks, so a prince can go unregistered (Leaves through route practice:
   prince=false). Every Superboom rescans an 8-block cube round itself (`SimPrince.scanNear`); testkit 1404.
 - **King Midas: the altar is the crypt.** `rooms/King_Midas.json` has one crypt in the database and one smooth stone slab

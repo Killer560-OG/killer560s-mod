@@ -845,6 +845,7 @@ public final class ClearExecutor {
         searchSneak = gate == null;
         List<EtherwarpPathfinder.Node> hand = inHand;
         int digTicks = gate == null && canDigOut(player) ? Math.max(2, WarpPace.slowestRecentLanding()) : -1;
+        com.killer560.hub.dungeon.BoomWalls.rooms();   // for the planner thread, which may not read the map
         java.util.concurrent.atomic.AtomicReference<Runnable> back = new java.util.concurrent.atomic.AtomicReference<>();
         searchBack = back;
         java.util.concurrent.FutureTask<?> search = new java.util.concurrent.FutureTask<>(() -> {

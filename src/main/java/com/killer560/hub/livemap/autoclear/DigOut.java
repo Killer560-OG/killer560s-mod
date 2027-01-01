@@ -3,7 +3,6 @@ package com.killer560.hub.livemap.autoclear;
 import com.killer560.hub.util.DigAim;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -40,10 +39,6 @@ public final class DigOut {
     }
 
     private DigOut() {
-    }
-
-    static boolean cracked(Level level, BlockPos pos) {
-        return level.getBlockState(pos).is(Blocks.CRACKED_STONE_BRICKS);
     }
 
     /**

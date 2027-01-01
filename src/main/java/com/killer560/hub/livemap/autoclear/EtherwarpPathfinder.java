@@ -1337,7 +1337,7 @@ public final class EtherwarpPathfinder {
         };
         if (digTicks < 0) {
             List<DigOut.Way> booms = new ArrayList<>();
-            for (DigOut.Way w : DigOut.ways(grid, start, inside, b -> DigOut.cracked(level, b), landOk, graphRange, t0 + FINE_NANOS)) {
+            for (DigOut.Way w : DigOut.ways(grid, start, inside, b -> com.killer560.hub.dungeon.BoomWalls.opens(level, b), landOk, graphRange, t0 + FINE_NANOS)) {
                 if (booms.size() < DUG_PLANS && System.nanoTime() - t0 < 2 * FINE_NANOS && shutFrom.apply(w.land()) == null) {
                     booms.add(w);
                 }

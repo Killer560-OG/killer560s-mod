@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap.autoclear;
 
+import com.killer560.hub.dungeon.BoomWalls;
 import com.killer560.hub.util.BlockHits;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -65,12 +66,19 @@ public record CrackedWall(LongOpenHashSet pocket, Set<BlockPos> shell, Set<Block
         if (shell.isEmpty()) {
             return null;
         }
+        // A wall known to open goes before bricks that only look like decoration; those are still tried when nothing else shuts it.
+        Set<BlockPos> opening = new HashSet<>(shell);
+        opening.removeIf(b -> !BoomWalls.opens(level, b));
+        if (!opening.isEmpty()) {
+            shell = opening;
+        }
         Set<BlockPos> blocks = new HashSet<>(shell);
         for (int layer = 1; layer < MAX_WALLS; layer++) {
             for (BlockPos w : List.copyOf(blocks)) {
                 for (Direction d : Direction.values()) {
                     BlockPos n = w.relative(d);
-                    if (!pocket.contains(n.asLong()) && level.getBlockState(n).is(Blocks.CRACKED_STONE_BRICKS)) {
+                    if (!pocket.contains(n.asLong()) && level.getBlockState(n).is(Blocks.CRACKED_STONE_BRICKS)
+                            && (opening.isEmpty() || BoomWalls.opens(level, n))) {
                         blocks.add(n);
                     }
                 }

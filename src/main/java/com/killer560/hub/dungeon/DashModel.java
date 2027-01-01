@@ -154,18 +154,17 @@ public final class DashModel {
         return plainLanding(level, from, player.getEyePosition().y - player.getY(), look, range);
     }
 
-    /** Where the charge goes off: the center of the face it hit (the TNT lands ON the block, not inside it). */
+    /** Where the charge goes off: the middle of the block in front of the face it hit. */
     public static Vec3 boomPoint(BlockPos hit, Direction face) {
-        BlockPos out = hit.relative(face);
-        return Vec3.atCenterOf(hit).add((out.getX() - hit.getX()) * 0.5, (out.getY() - hit.getY()) * 0.5,
-                (out.getZ() - hit.getZ()) * 0.5);
+        return Vec3.atCenterOf(hit.relative(face));
     }
 
-    /** Whether {@code p}'s block BOX is within {@link #SUPERBOOM_CRYPT_REACH} of the blast point (reach is measured to the box). */
+    /**
+     * Whether a Superboom that lands at {@code boom} ({@link #boomPoint}) reaches {@code p}: its north-west bottom corner within
+     * {@link #SUPERBOOM_CRYPT_REACH} of the middle of the block in front of the face, so two blocks east, south or up count one
+     * further than west, north or down (6,947 of 7,002 recorded answers; docs/SIM-SECRETS.md).
+     */
     public static boolean boomInReach(Vec3 boom, BlockPos p) {
-        double dx = Math.max(0.0, Math.max(p.getX() - boom.x, boom.x - (p.getX() + 1)));
-        double dy = Math.max(0.0, Math.max(p.getY() - boom.y, boom.y - (p.getY() + 1)));
-        double dz = Math.max(0.0, Math.max(p.getZ() - boom.z, boom.z - (p.getZ() + 1)));
-        return dx * dx + dy * dy + dz * dz <= SUPERBOOM_CRYPT_REACH * SUPERBOOM_CRYPT_REACH + 1e-9;
+        return boom.distanceToSqr(p.getX(), p.getY(), p.getZ()) <= SUPERBOOM_CRYPT_REACH * SUPERBOOM_CRYPT_REACH + 1e-9;
     }
 }

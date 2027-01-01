@@ -7861,11 +7861,13 @@ public final class RouteExecutor {
     }
 
     private static void tickBoom(Minecraft client, LocalPlayer player, RouteNode node) {
-        if (step == Step.PREP && RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(route, node))) {
+        boolean blown = step == Step.PREP && RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(route, node));
+        if (blown || step == Step.PREP && GoneWall.gone(client, frame, node)) {
             // It blew its wall earlier this run, and a blown crypt or wall stays open: sending it again only waited a
             // round trip (and, on a landing tick, a second one) to read "nothing changed" (his Mod Only Test 2026-10-20
             // 09:56:46 and 09:56:51: Slime's stack run twice more, 14-15 ticks for #6 each time).
-            logActed(node, " (it blew its wall earlier this run - nothing left to blow, moving on)");
+            logActed(node, blown ? " (it blew its wall earlier this run - nothing left to blow, moving on)"
+                    : " (its wall is already open - nothing left to blow, moving on)");
             boomSpentAt = player.blockPosition().equals(boomOpenedAt) ? null : player.blockPosition();
             boomEmptyAt = null;
             step = Step.CONFIRM;
@@ -8131,19 +8133,9 @@ public final class RouteExecutor {
         return com.killer560.hub.util.BlockHits.changed(client.level, boomBefore, false) > 0;
     }
 
-    /**
-     * The block the boom hit is still a cracked brick that touches another one, so the wall did not open. A lone brick
-     * the server never breaks (Waterfall's, waterfall-brick-1202) is no wall and never asks for a resend.
-     */
+    /** The block the boom hit is still part of a wall a Superboom opens: it did not go. A decorative brick never asks for a resend. */
     private static boolean crackedStandsInBlast(Minecraft client) {
-        return boomTarget != null && isCrackedBrick(client, boomTarget) && java.util.Arrays.stream(Direction.values())
-                .anyMatch(d -> isCrackedBrick(client, boomTarget.relative(d)));
-    }
-
-    private static boolean isCrackedBrick(Minecraft client, BlockPos p) {
-        BlockState s = client.level.getBlockState(p);
-        return s.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                || s.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS);
+        return boomTarget != null && com.killer560.hub.dungeon.BoomWalls.opens(client.level, boomTarget);
     }
 
     /**
@@ -8319,6 +8311,11 @@ public final class RouteExecutor {
             lingerTicks = 0;
             lingerSentAt.clear();
             lingerSaid = false;
+            if (breakerQueue.stream().allMatch(p -> client.level.isLoaded(p) && client.level.getBlockState(p).isAir())) {
+                logActed(node, " (its blocks are already gone)"); // no swap and no wait for charges
+                finishAction();
+                return;
+            }
             int slot = ItemIdentity.findHotbarSlotById(player, BREAKER_ID);
             if (slot < 0) {
                 LOGGER.info("[AutoRoutes] Node #{} DUNGEON_BREAKER: no Dungeon Breaker in the hotbar - stopping ({} block(s) "

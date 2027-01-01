@@ -1,5 +1,6 @@
 package com.killer560.hub.roomsim;
 
+import com.killer560.hub.dungeon.BoomWalls;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
@@ -465,77 +466,33 @@ public final class SimItems {
         BlockPos center = target.immutable();
         {
             ServerLevel level = (ServerLevel) sp.level();
-            kept = SimKeptBricks.inWorld();
-            // The whole connected wall of fragile blocks is blown (not a 3x3 cube). One crypt test, on the block aimed
-            // at and BEFORE anything is destroyed (the blast joins the chamber to the room), counted once per
-            // detonation or one charge would pay the bonus several times.
+            // Every group in reach goes whole, each crypt with its own zombie: a slab crypt (at least MIN_CRYPT_SLABS connected
+            // slabs), a cracked wall (BoomWalls), a prince's tomb. Any other cracked brick stays, as on Hypixel (docs/SIM-SECRETS.md).
             BlockState aimed = level.getBlockState(center);
-            // A section of smooth stone slabs is a crypt: at least MIN_CRYPT_SLABS connected (a lone slab is
-            // decoration). The cracked-brick path is unchanged (chamberBehind), since cracked brick is decoration
-            // almost everywhere (docs/SIM.md).
-            boolean slabRun = aimed.is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB);
-            java.util.List<BlockPos> slabSection = slabRun
-                    ? connectedSlabs(level, center) : java.util.List.of();
-            boolean slabCrypt = slabRun && isCryptRun(level, slabSection);
-            boolean aimedCracked = aimed.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                    || aimed.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS);
-            // Air cells of every crypt chamber already claimed this detonation, so two bricks of one wall (or two
-            // walls of one chamber) open ONE crypt and drop one zombie.
-            java.util.Set<BlockPos> chambers = new java.util.HashSet<>();
-            java.util.Set<BlockPos> aimedChamber = aimedCracked && !slabCrypt ? chamberBehind(level, center) : null;
-            boolean wallCrypt = aimedChamber != null;
-            java.util.LinkedHashSet<BlockPos> targets = new java.util.LinkedHashSet<>();
-            // Where each opened crypt's zombie stands: under a slab crypt's lid; behind a wall crypt's wall (getDirection()
-            // points out toward him, so the opposite is the chamber).
-            java.util.List<BlockPos> cryptZombies = new java.util.ArrayList<>();
-            // A crypt takes its whole slab (a wall is cracked brick interleaved with plain and mossy brick a
-            // fragile-only fill cannot cross); anything else keeps the fragile-only fill (docs/SIM.md).
-            if (slabCrypt) {
-                targets.addAll(withStairsAndFloor(level, slabSection));
-                cryptZombies.add(cryptMiddle(slabSection));
-            } else if (wallCrypt) {
-                chambers.addAll(aimedChamber);
-                targets.addAll(wallSlab(level, center, face));
-                cryptZombies.add(center.relative(face.getOpposite()));
-            } else {
-                targets.addAll(connectedFragile(level, center));
-            }
-            // Everything else in reach too, each crypt opened with its own zombie. Reach is a real 3-block radius from
-            // where the charge lands (the center of the face hit) to each block's box. Anything breakable in reach
-            // takes its whole group: a crypt goes whole, a prince with its whole tomb (SimPrince.tombOf), a cracked
-            // brick with its connected chain of fragile blocks even past 3 blocks; decorative cracked brick in reach too.
             Vec3 boom = boomPoint(center, face);
-            java.util.Set<BlockPos> seenSlabs = new java.util.HashSet<>(slabSection);
-            int chains = 0;
-            int scan = SUPERBOOM_CRYPT_REACH + 1;   // one further, so a crypt touched only by its rim is found
-            for (int dx = -scan; dx <= scan; dx++) {
-                for (int dz = -scan; dz <= scan; dz++) {
-                    for (int dy = -scan; dy <= scan; dy++) {
-                        BlockPos p = center.offset(dx, dy, dz).immutable();
-                        BlockState st = level.getBlockState(p);
-                        if (st.is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB) && seenSlabs.add(p)) {
-                            java.util.List<BlockPos> run = connectedSlabs(level, p);
-                            seenSlabs.addAll(run);
-                            if (isCryptRun(level, run) && !targets.contains(p)) {
-                                java.util.List<BlockPos> crypt = withStairsAndFloor(level, run);
-                                if (anyInReach(boom, crypt)) {
-                                    targets.addAll(crypt);
-                                    cryptZombies.add(cryptMiddle(run));
-                                }
-                            }
-                        } else if (isFragile(st) && !targets.contains(p) && !kept.contains(p) && inReach(boom, p)) {
-                            if (st.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                                    || st.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS)) {
-                                net.minecraft.core.Direction side = chamberSide(level, p, chambers);
-                                if (side != null) {
-                                    targets.addAll(wallSlab(level, p, side));
-                                    cryptZombies.add(p.relative(side));
-                                }
-                            }
-                            targets.addAll(fragileChain(level, p, center));
-                            chains++;
+            java.util.LinkedHashSet<BlockPos> targets = new java.util.LinkedHashSet<>();
+            // Where each opened crypt's zombie stands: under its lid.
+            java.util.List<BlockPos> cryptZombies = new java.util.ArrayList<>();
+            java.util.Set<BlockPos> seenSlabs = new java.util.HashSet<>();
+            java.util.List<BoomWalls.Frame> rooms = SimRoomIndex.placed().stream()
+                    .map(r -> new BoomWalls.Frame(r.name(), r.clayX(), r.clayZ(), r.rotation())).toList();
+            int walls = 0;
+            int scan = SUPERBOOM_CRYPT_REACH + 1;   // the reach is counted from the block in front of the face
+            for (BlockPos at : BlockPos.betweenClosed(center.offset(-scan, -scan, -scan), center.offset(scan, scan, scan))) {
+                BlockState st = level.getBlockState(at);
+                BlockPos p = at.immutable();
+                if (st.is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB) && seenSlabs.add(p)) {
+                    java.util.List<BlockPos> run = connectedSlabs(level, p);
+                    seenSlabs.addAll(run);
+                    if (isCryptRun(level, run)) {
+                        java.util.List<BlockPos> crypt = withStairsAndFloor(level, run);
+                        if (anyInReach(boom, crypt)) {
+                            targets.addAll(crypt);
+                            cryptZombies.add(cryptMiddle(run));
                         }
                     }
+                } else if (!targets.contains(p) && inReach(boom, p) && targets.addAll(BoomWalls.wall(level, p, rooms))) {
+                    walls++;
                 }
             }
             // Every prince any of whose tomb is in reach goes whole (SimPrince.extrasOf); asked before anything breaks.
@@ -552,7 +509,7 @@ public final class SimItems {
             for (BlockPos here : targets) {
                 // What a blast never takes, whichever group brought it in: a secret, and anything unbreakable.
                 BlockState was = level.getBlockState(here);
-                if (was.isAir() || kept.contains(here) || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
+                if (was.isAir() || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
                         || was.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) continue; // a fire stays, so what it protects stays
                 // The prince is the golden crypt already in the room; only the first of a run scores.
                 if (SimPrince.isPrince(here) && SimPrince.blow(here)) {
@@ -564,13 +521,10 @@ public final class SimItems {
                 broken++;
             }
             // Logged every detonation, deliberately not chat (a Superboom at plain stone is silent, as on Hypixel).
-            LOGGER.info("Sim superboom at {} face {}: aimed block {}, crypts opened={} (aimed: slab={}, cracked={},"
-                            + " sealsAChamber={}), prince={}, fragile chains in reach={}, prince tomb blocks={},"
-                            + " {} block(s) broken",
-                    center, face,
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(aimed.getBlock()),
-                    cryptZombies.size(), slabCrypt ? slabSection.size() : 0, aimedCracked, wallCrypt,
-                    princeAt != null, chains, tombs.size(), broken);
+            LOGGER.info("Sim superboom at {} face {}: aimed block {}, crypts opened={}, prince={}, cracked walls={}, prince tomb blocks={},"
+                            + " {} block(s) broken", center, face,
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(aimed.getBlock()), cryptZombies.size(),
+                    princeAt != null, walls, tombs.size(), broken);
             if (broken == 0) return true;
             if (openedCrypt) {
                 // The crypt point comes when its undead dies (SimMobs.spawnCrypt). One zombie per crypt opened, in the
@@ -599,22 +553,6 @@ public final class SimItems {
             // Not consumed in the sim: practice runs never run out. No chat line (silent on Hypixel).
         }
         return true;
-    }
-
-    /** How big a sealed pocket may be and still count as a crypt chamber. */
-    private static final int CRYPT_CHAMBER_MAX = 48;
-
-    /**
-     * Blocks a Superboom may break: the fragile walls only (a crypt's cracked brick, the chiseled brick sealing a
-     * passage, cobwebs standing in for them); everything else it is pointed at is unaffected.
-     */
-    private static boolean isFragile(BlockState state) {
-        return state.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.INFESTED_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.COBWEB);
     }
 
     /**
@@ -783,9 +721,6 @@ public final class SimItems {
     /** How far from where a Superboom lands a crypt still counts as hit: a one-block gap is two blocks away. */
     private static final int SUPERBOOM_CRYPT_REACH = com.killer560.hub.dungeon.DashModel.SUPERBOOM_CRYPT_REACH;
 
-    /** How far a fragile chain may run from the hit block horizontally: half a room tile, so it stays in the room. */
-    private static final int SUPERBOOM_CHAIN_SPAN = 15;
-
     /** Where the charge goes off (dungeon/DashModel, shared with Auto Superboom). */
     public static Vec3 boomPoint(BlockPos hit, net.minecraft.core.Direction face) {
         return com.killer560.hub.dungeon.DashModel.boomPoint(hit, face);
@@ -800,20 +735,6 @@ public final class SimItems {
             if (inReach(boom, b)) return true;
         }
         return false;
-    }
-
-    /**
-     * The six-way connected chain of fragile blocks containing {@code start}, however far past the reach it runs.
-     * Bounded at {@link #SUPERBOOM_MAX_BLOCKS} and {@link #SUPERBOOM_CHAIN_SPAN} horizontally, so it stays in the room.
-     */
-    private static java.util.List<BlockPos> fragileChain(ServerLevel level, BlockPos start, BlockPos hit) {
-        java.util.List<BlockPos> found = floodFrom(start, next -> Math.abs(next.getX() - hit.getX()) <= SUPERBOOM_CHAIN_SPAN
-                && Math.abs(next.getZ() - hit.getZ()) <= SUPERBOOM_CHAIN_SPAN
-                && isFragile(level.getBlockState(next)));
-        if (found.size() >= SUPERBOOM_MAX_BLOCKS) {
-            LOGGER.info("Sim superboom: fragile chain from {} hit the {}-block cap", start, SUPERBOOM_MAX_BLOCKS);
-        }
-        return found;
     }
 
     /** Whether a slab run is a crypt lid: at least {@link #MIN_CRYPT_SLABS}, and not part of a prince (Big Red Flag's
@@ -831,59 +752,6 @@ public final class SimItems {
         }
         // CryptScanner's rule: a lid is mostly bottom slabs; top slabs are a ledge or eave (Big Red Flag's prince).
         return bottom * 2 > run.size();
-    }
-
-    /**
-     * The crypt chamber behind a cracked brick, as its air cells, or null for ordinary decoration: a flood fill of
-     * the air behind it that stays within {@value #CRYPT_CHAMBER_MAX} blocks. Run BEFORE anything is destroyed, since
-     * the blast joins the chamber to the room.
-     */
-    private static java.util.Set<BlockPos> chamberBehind(ServerLevel level, BlockPos wall) {
-        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
-            java.util.Set<BlockPos> air = chamberFrom(level, wall.relative(dir).immutable());
-            if (air != null) return air;
-        }
-        return null;
-    }
-
-    /**
-     * Which side of a cracked brick a crypt chamber not yet in {@code claimed} lies on, or null. A chamber found is
-     * added to {@code claimed}, so a second brick of the same crypt answers null.
-     */
-    private static net.minecraft.core.Direction chamberSide(ServerLevel level, BlockPos wall,
-                                                            java.util.Set<BlockPos> claimed) {
-        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
-            BlockPos start = wall.relative(dir).immutable();
-            if (claimed.contains(start)) return null;
-            java.util.Set<BlockPos> air = chamberFrom(level, start);
-            if (air != null) {
-                claimed.addAll(air);
-                return dir;
-            }
-        }
-        return null;
-    }
-
-    /** The air pocket from {@code start} when it is a sealed chamber of at most {@link #CRYPT_CHAMBER_MAX}, else null. */
-    private static java.util.Set<BlockPos> chamberFrom(ServerLevel level, BlockPos start) {
-        if (!level.getBlockState(start).isAir()) return null;
-        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        seen.add(start);
-        queue.add(start);
-        while (!queue.isEmpty()) {
-            BlockPos at = queue.poll();
-            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-                BlockPos next = at.relative(d).immutable();
-                if (seen.contains(next) || !level.getBlockState(next).isAir()) continue;
-                if (seen.size() >= CRYPT_CHAMBER_MAX) {
-                    return null;   // too big to be a crypt - this is the room
-                }
-                seen.add(next);
-                queue.add(next);
-            }
-        }
-        return seen;
     }
 
     /** The connected run of {@code smooth_stone_slab} containing {@code start}, capped at 256. */
@@ -973,75 +841,4 @@ public final class SimItems {
         }
         out.add(under);
     }
-
-    private static java.util.List<BlockPos> connectedFragile(ServerLevel level, BlockPos start) {
-        if (!isFragile(level.getBlockState(start)) && !SimPrince.isPrince(start)) return new java.util.ArrayList<>();
-        return floodFrom(start, next -> isFragile(level.getBlockState(next)) || SimPrince.isPrince(next));
-    }
-
-    /** The kept bricks of the floor's rooms ({@link SimKeptBricks}), read at the start of each detonation. */
-    private static java.util.Set<BlockPos> kept = java.util.Set.of();
-
-    /** Six-way flood fill from {@code start} over positions {@code take} accepts, capped at {@link #SUPERBOOM_MAX_BLOCKS}. */
-    private static java.util.List<BlockPos> floodFrom(BlockPos start, java.util.function.Predicate<BlockPos> take) {
-        java.util.List<BlockPos> found = new java.util.ArrayList<>();
-        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        queue.add(start.immutable());
-        seen.add(start.immutable());
-        while (!queue.isEmpty() && found.size() < SUPERBOOM_MAX_BLOCKS) {
-            BlockPos here = queue.poll();
-            found.add(here);
-            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
-                BlockPos next = here.relative(dir).immutable();
-                if (seen.add(next) && !kept.contains(next) && take.test(next)) {
-                    queue.add(next);
-                }
-            }
-        }
-        return found;
-    }
-
-    /** A ceiling on one detonation, so connected stonework cannot turn a click into a server stall. */
-    private static final int SUPERBOOM_MAX_BLOCKS = 256;
-
-    /** How wide across the wall one charge reaches, from the block he aimed at. */
-    private static final int SUPERBOOM_WALL_PLANE = 2;
-
-    /** How deep INTO the wall one charge reaches. Two is a wall; more is a tunnel. */
-    private static final int SUPERBOOM_WALL_DEPTH = 2;
-
-    /** The stone-brick family a crypt wall is built from; plain stone is out, or a brick set in a stone wall bites the room. */
-    private static boolean isWallMaterial(BlockState state) {
-        return isFragile(state)
-                || state.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICKS)
-                || state.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS)
-                || state.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_SLAB)
-                || state.is(net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICK_STAIRS)
-                || state.is(net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICK_SLAB);
-    }
-
-    /**
-     * The wall around {@code start}: a slab thin along the aimed face and wide across it (a wall, not a tunnel).
-     */
-    private static java.util.List<BlockPos> wallSlab(ServerLevel level, BlockPos start,
-                                                     net.minecraft.core.Direction face) {
-        net.minecraft.core.Direction.Axis normal = face.getAxis();
-        return floodFrom(start, next -> withinSlab(start, next, normal)
-                && (isWallMaterial(level.getBlockState(next)) || SimPrince.isPrince(next)));
-    }
-
-    /** Whether this position is still inside the slab: near the aimed face, and shallow into it. */
-    private static boolean withinSlab(BlockPos start, BlockPos at, net.minecraft.core.Direction.Axis normal) {
-        int dx = Math.abs(at.getX() - start.getX());
-        int dy = Math.abs(at.getY() - start.getY());
-        int dz = Math.abs(at.getZ() - start.getZ());
-        int alongNormal = normal.choose(dx, dy, dz);
-        int acrossA = normal == net.minecraft.core.Direction.Axis.X ? dy : dx;
-        int acrossB = normal == net.minecraft.core.Direction.Axis.Z ? dy : dz;
-        return alongNormal < SUPERBOOM_WALL_DEPTH
-                && acrossA <= SUPERBOOM_WALL_PLANE && acrossB <= SUPERBOOM_WALL_PLANE;
-    }
-
 }
