@@ -799,6 +799,8 @@ public final class EtherwarpPathfinder {
                 return toNodes(fine);
             }
             boolean outside = !airy && TeleportUtils.outside(from);
+            // Before the escape searches: each plans from other blocks, and lastStartReach is the last plan's.
+            java.util.BitSet mine = graph.lastStartReach();
             List<EtherSearch.Hop> out = airy ? null : escapePlan(level, grid, layout, from, start, goal, exactFallback,
                     graphs, t0, cfg.timeout() * 1_000_000L, outside);
             if (out != null) {
@@ -810,7 +812,7 @@ public final class EtherwarpPathfinder {
             }
             int room = layout.roomAtWorld(from.x, from.z);
             if (room >= 0 && !airy && graph == graphs.full && graph.warmDone() && !graphs.timedOut) {
-                lastReach = graph.landingsOf(graph.lastStartReach(), (x, y, z) -> {
+                lastReach = graph.landingsOf(mine, (x, y, z) -> {
                     int r = layout.roomAtWorld(x + 0.5, z + 0.5);
                     return r < 0 || r == room;
                 });
@@ -1348,23 +1350,26 @@ public final class EtherwarpPathfinder {
                     + " foot ({} ms)", inside.size(), lastShut.booms().size(), lastShut.walks().size(), ms(System.nanoTime() - t0));
             return null;
         }
-        List<DigOut.Way> ways = DigOut.ways(grid, start, inside, b -> mayDig.test(level, b), landOk, graphRange, t0 + FINE_NANOS);
+        List<DigOut.Way> ways = DigOut.ways(grid, start, inside, b -> mayDig.test(level, b), landOk, graphRange,
+                t0 + 2 * FINE_NANOS);   // where nothing else is left to do
         goal.refusedFirst = null;
         if (exactFallback != null) {
             exactFallback.refusedFirst = null;
         }
+        ways = nearestFirst(grid, graph, ways, goal, exactFallback);
         List<EtherSearch.Hop> best = null;
         int bestTicks = Integer.MAX_VALUE;
         int bestWalls = 0;
         int plans = 0;
         int tries = 0;
+        long p0 = System.nanoTime();
         for (DigOut.Way w : ways) {
             BlockPos land = w.land();
             int u = graph.edgedNode(land.getX(), land.getY(), land.getZ());
             if (u >= 0 && reach.get(u)) {
                 continue;
             }
-            if (++tries > DUG_TRIES || plans >= DUG_PLANS || System.nanoTime() - t0 > 2 * FINE_NANOS) {
+            if (++tries > DUG_TRIES || plans >= DUG_PLANS || System.nanoTime() - p0 > FINE_NANOS) {
                 break;
             }
             List<EtherSearch.Hop> rest = graphs.plan(grid, () -> new LevelEtherGrid(level), workers(), workerCount, standOn(land),
@@ -1410,6 +1415,37 @@ public final class EtherwarpPathfinder {
                     System.nanoTime() + 2 * FINE_NANOS));
         }
         return best;
+    }
+
+    /**
+     * {@code ways} by what the whole trip costs, those the finished graph knows no way on from last: a dig opens niches in his
+     * own chamber's walls before it opens the room, those are the fewest blocks, and only {@link #DUG_TRIES} are planned.
+     */
+    private static List<DigOut.Way> nearestFirst(EtherSearch.Grid grid, WarpGraph graph, List<DigOut.Way> ways, WarpGraph.Goal goal,
+                                                 WarpGraph.Goal exactFallback) {
+        if (ways.size() < 2 || !graph.priceReady(grid)) {
+            return ways;
+        }
+        java.util.BitSet dead = graph.deadNodes(goal.deadEnd);
+        java.util.Map<DigOut.Way, Integer> cost = new java.util.IdentityHashMap<>();
+        java.util.Map<BlockPos, int[]> lands = new java.util.HashMap<>();
+        for (WarpGraph.Goal g : exactFallback == null ? new WarpGraph.Goal[]{goal} : new WarpGraph.Goal[]{goal, exactFallback}) {
+            byte[] labels = graph.labelsTo(g, dead);
+            for (DigOut.Way w : ways) {
+                EtherSearch.Hop at = standOn(w.land());
+                int left = graph.warps(at, lands.computeIfAbsent(w.land(), k -> graph.landingsFrom(at)), g, labels);
+                if (left >= 0) {
+                    cost.put(w, left + w.walls().size() * digTicks);
+                }
+            }
+            if (!cost.isEmpty()) {
+                break;
+            }
+        }
+        List<DigOut.Way> out = new ArrayList<>(ways);
+        out.sort(java.util.Comparator.comparingInt(w -> cost.getOrDefault(w, Integer.MAX_VALUE)));
+        LOGGER.info("[Path] {} of {} way(s) out through blocks lead on to the goal", cost.size(), ways.size());
+        return out;
     }
 
     private static EtherSearch.Hop standOn(BlockPos b) {

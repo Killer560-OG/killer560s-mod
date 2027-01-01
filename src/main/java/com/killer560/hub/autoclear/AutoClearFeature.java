@@ -5267,7 +5267,10 @@ public final class AutoClearFeature {
     }
 
     private static void giveUpRoom(String why) {
-        say(ModChat.bad("Giving up on "), ModChat.value(String.valueOf(roomName)), ModChat.dim(" - " + why));
+        // Shut in where he stands, the room is not to blame: the Autopilot gets him out and asks for it again.
+        if (singleRoom == null || ClearExecutor.shutIn() == null) {
+            say(ModChat.bad("Giving up on "), ModChat.value(String.valueOf(roomName)), ModChat.dim(" - " + why));
+        }
         LOGGER.info("[AutoClear] gave up on {}: {}", roomName, why);
         RoomClock.end("gave up: " + why);
         lastReason = roomName + ": " + why;

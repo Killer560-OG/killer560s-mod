@@ -16,7 +16,8 @@
      "Auto Close Chest no longer risks an anticheat flag when a chest opens in the moment you let go of sneak",
      "Dungeons Autopilot no longer picks the same secret route over and over when it stops at once near 300; it moves on to what still gives score",
      "Dungeons Autopilot no longer stands in Higher Blaze and gives up Tic Tac Toe when it visits a puzzle while the board waits",
-     "Dungeon sim: a cleared room with no secrets, such as Hall or King Midas, now gets its green check at once instead of staying white"
+     "Dungeon sim: a cleared room with no secrets, such as Hall or King Midas, now gets its green check at once instead of staying white",
+     "Auto Clear and Dungeons Autopilot: standing in a closed-off part of a room no warp leaves, the Dungeonbreaker now digs the way that leads on to the next room, and rooms are no longer given up on because of where you stand"
     ]
    }
   ]
