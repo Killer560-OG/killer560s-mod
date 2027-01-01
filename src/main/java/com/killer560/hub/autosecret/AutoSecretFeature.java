@@ -1418,7 +1418,10 @@ public final class AutoSecretFeature {
         // A Tic Tac Toe gap is weighed as soon as the square is placed: the auto's own working grace (~2 s after its
         // click) would leave only ~20 of the reply's 62 ticks (1129-sim-tttgaps' first run), and the gap's trips go on
         // past that grace.
-        if (pilot && (tttGapRoom != null || phase == Phase.PUZZLE_WAIT && gapLeave())) {
+        // Another puzzle visited on a gap is waited for like any: its auto may still be fetching its secret after the map's
+        // check, and a trip begun then takes the landing of that walk for its own arrival.
+        boolean otherPuzzle = phase == Phase.PUZZLE_WAIT && !gapPuzzle.equals(target);
+        if (pilot && (tttGapRoom != null && !otherPuzzle || phase == Phase.PUZZLE_WAIT && gapLeave())) {
             return false;
         }
         if (!Activities.isRunning("autopuzzles")
