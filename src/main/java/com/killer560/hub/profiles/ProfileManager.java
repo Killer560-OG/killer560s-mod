@@ -905,11 +905,11 @@ public final class ProfileManager {
                         Path target = dataRoot.resolve(rel).normalize();
                         if (!target.startsWith(dataRoot)) continue;
                         Files.createDirectories(target.getParent());
-                        // Streamed to the file: a big GIF is never held whole in memory.
-                        long written = copyCapped(zis, target, ProfileData.MAX_TOTAL_BYTES - total);
-                        if (written < 0) {
-                            throw new IOException("the profile is larger than " + (ProfileData.MAX_TOTAL_BYTES >> 20)
-                                    + " MB");
+                        // Streamed to the file, never held whole in memory.
+                        long written = copyCapped(zis, target,
+                                Math.min(ProfileData.MAX_TOTAL_BYTES - total, ProfileData.maxImportBytes(rel)));
+                        if (written < 0 || data >= ProfileData.MAX_IMPORT_FILES) {
+                            throw new IOException("a file in the zip is too large, or it holds too many files");
                         }
                         total += written;
                         data++;

@@ -2834,7 +2834,7 @@ public class ModScreen extends Screen {
             int sty = y + h - 13;
             if (fav || hover) {
                 g.text(font, fav ? "★" : "☆", stx + 1, sty + 1, fav ? (starHover ? MenuStyle.OR_LIGHT : MenuStyle.OR)
-                        : (starHover ? MenuStyle.OR : MenuStyle.DIM2), true);
+                        : (starHover ? MenuStyle.OR : MenuStyle.DIM2), MenuStyle.TEXT_SHADOW);
             }
             g.text(font, "⚙", x + w - 13, y + h - 12, MenuStyle.ease(MenuStyle.GEAR, MenuStyle.OR2, Math.max(hv, sl)), false);
             // the switched-off veil fades with the switch (and lifts while the card is open)
@@ -2898,14 +2898,14 @@ public class ModScreen extends Screen {
                 drawerY + 9, titleColour);
         boolean fav = MenuConfig.getInstance().isFavourite(id(openFeature));
         boolean starHover = inside(mouseX, mouseY, st);
-        g.text(font, fav ? "★" : "☆", st[0] + 2, st[1] + 3, fav || starHover ? MenuStyle.OR : MenuStyle.DIM2, true);
+        g.text(font, fav ? "★" : "☆", st[0] + 2, st[1] + 3, fav || starHover ? MenuStyle.OR : MenuStyle.DIM2, MenuStyle.TEXT_SHADOW);
         if (rs != null) {
             boolean armed = resetArmed();
             String word = armed ? "Sure?" : "Reset";
             g.text(font, word, rs[0] + (rs[2] - font.width(word)) / 2, rs[1] + 3,
-                    armed ? MenuStyle.RED_TITLE : inside(mouseX, mouseY, rs) ? MenuStyle.OR : MenuStyle.DIM, true);
+                    armed ? MenuStyle.RED_TITLE : inside(mouseX, mouseY, rs) ? MenuStyle.OR : MenuStyle.DIM, MenuStyle.TEXT_SHADOW);
         }
-        g.text(font, "✕", c[0] + 2, c[1] + 2, closeHover ? MenuStyle.OR : MenuStyle.DIM, true);
+        g.text(font, "✕", c[0] + 2, c[1] + 2, closeHover ? MenuStyle.OR : MenuStyle.DIM, MenuStyle.TEXT_SHADOW);
         if (adv) {
             String[] names = {"Basic", "Advanced"};
             for (int i = 0; i < 2; i++) {

@@ -129,6 +129,12 @@ public final class ProfileData {
     /** Per-profile cap on carried data, so an import cannot fill the disk. */
     static final long MAX_TOTAL_BYTES = 512L * 1024 * 1024;
 
+    /** The most carried files an import may hold. */
+    static final int MAX_IMPORT_FILES = 1000;
+
+    /** The most one carried file of an import may be: the texts are read whole, the picture is decoded. */
+    static long maxImportBytes(String rel) { return (rel.endsWith(".png") ? 32L : 1L) << 20; }
+
     private ProfileData() {
     }
 
@@ -153,7 +159,7 @@ public final class ProfileData {
      *  ({@code killer560smod-*.json} plain files) are NOT data - {@link ProfileManager} handles them. */
     static boolean isDataName(String name, boolean isDirectory) {
         return isDirectory && name != null && name.startsWith(ModPaths.PREFIX)
-                && CARRIED_NAMES.contains(name.substring(ModPaths.PREFIX.length()));
+                && CARRIED_NAMES.contains(name.substring(ModPaths.PREFIX.length())) && !isShared(name);
     }
 
     /** Whether {@code rel} ("entry/sub/file", forward slashes) is one of the exact files a profile carries. */

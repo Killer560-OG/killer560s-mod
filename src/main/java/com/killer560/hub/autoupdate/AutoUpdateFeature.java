@@ -5,6 +5,7 @@ import com.killer560.hub.BuildVariant;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ModPaths;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -363,6 +364,7 @@ public final class AutoUpdateFeature {
         String rel = helper.getName().replace('.', '/') + ".class";
         // One jar, written anew each time, is the whole class path.
         Path jar = Files.createDirectories(classDir).resolve(helper.getSimpleName() + ".jar");
+        ModPaths.deleteRecursive(jar);
         try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(jar))) {
             z.putNextEntry(new ZipEntry(rel));
             z.write(helperClassBytes(helper, rel));

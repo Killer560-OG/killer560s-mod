@@ -12,6 +12,7 @@ import com.killer560.hub.modules.pack.ZipRaw;
 import com.killer560.hub.util.Ed25519Check;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
+import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
 import java.io.ByteArrayOutputStream;
@@ -518,7 +519,7 @@ public final class AutoUpdater {
     private static void clearPicked(Path dir) throws IOException {
         try (Stream<Path> s = Files.list(dir)) {
             for (Path p : s.filter(p -> p.getFileName().toString().contains("-picked-")).toList()) {
-                Files.deleteIfExists(p);
+                ModPaths.deleteRecursive(p);
             }
         }
     }
@@ -692,7 +693,7 @@ public final class AutoUpdater {
             }).toList();
         }
         for (Path p : doomed) {
-            Files.deleteIfExists(p);
+            ModPaths.deleteRecursive(p); // a folder of that name would stop every later download
         }
         return !doomed.isEmpty();
     }

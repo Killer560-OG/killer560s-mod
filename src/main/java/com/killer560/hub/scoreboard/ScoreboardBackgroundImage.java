@@ -8,6 +8,9 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.DiskPoll;
 import com.killer560.hub.util.ModLog;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +21,9 @@ public final class ScoreboardBackgroundImage {
     private static final Logger LOGGER = ModLog.get("killer560smod-customscoreboard");
     static final Path FILE = CustomScoreboardConfig.DATA_DIR.resolve("background.png");
     private static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath("killer560smod", "customscoreboard/background");
+
+    /** Decoded at 4 bytes a pixel: a picture larger than this (8K has 33 million) is not loaded. */
+    private static final long MAX_PIXELS = 40_000_000L;
 
     /** The file as last read; {@code image} is null when it is no picture. */
     private record Picture(long modified, NativeImage image) {
@@ -50,7 +56,12 @@ public final class ScoreboardBackgroundImage {
             return NONE;
         }
         if (last != null && last.modified() == modified) return last;
-        try (InputStream in = Files.newInputStream(FILE)) {
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(FILE))) {
+            in.mark(24);
+            DataInputStream head = new DataInputStream(in);
+            head.skipNBytes(16); // the PNG signature and the first chunk's length and name; width and height follow
+            if ((long) head.readInt() * head.readInt() > MAX_PIXELS) throw new IOException("too many pixels");
+            in.reset();
             return new Picture(modified, NativeImage.read(in));
         } catch (Exception e) {
             LOGGER.warn("[CustomScoreboard] Couldn't load {}: {}", FILE, e.toString());

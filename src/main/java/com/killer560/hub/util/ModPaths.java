@@ -647,7 +647,8 @@ public final class ModPaths {
         });
     }
 
-    private static void deleteRecursive(Path path) throws IOException {
+    /** Deletes a file, or a folder with everything in it. */
+    public static void deleteRecursive(Path path) throws IOException {
         if (!Files.isDirectory(path)) {
             Files.deleteIfExists(path);
             return;
