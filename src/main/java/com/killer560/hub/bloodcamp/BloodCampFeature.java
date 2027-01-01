@@ -498,6 +498,23 @@ public final class BloodCampFeature {
         return it.hasNext() ? it.next().value() : null;
     }
 
+    /** Hypixel can send a stand twice under one id: the first copy reads as removed while its trip goes on with the second. */
+    private static void followResent(Level level) {
+        List<ArmorStand> old = null;
+        for (ArmorStand stand : bloodMobs.keySet()) {
+            if (stand.isRemoved() && level.getEntity(stand.getId()) instanceof ArmorStand) {
+                old = old == null ? new ArrayList<>() : old;
+                old.add(stand);
+            }
+        }
+        if (old != null) {
+            for (ArmorStand stand : old) {
+                BloodMobState data = bloodMobs.remove(stand);
+                bloodMobs.put((ArmorStand) level.getEntity(stand.getId()), data);
+            }
+        }
+    }
+
     // Tick: countdown/trigger bot/aura
 
     private static void tick() {
@@ -566,6 +583,7 @@ public final class BloodCampFeature {
         if (client.player == null || client.level == null) {
             return;
         }
+        followResent(client.level);
         // A 1 Hz scan catches a Watcher whose one-time equipment packet was missed (feature switched on mid-run, floor not detected yet).
         if (watcherEntityId != null && client.level.getEntity(watcherEntityId) == null) {
             LOGGER.info("[BloodCamp] Watcher #{} no longer in the client world: forgotten, rescanning", watcherEntityId);

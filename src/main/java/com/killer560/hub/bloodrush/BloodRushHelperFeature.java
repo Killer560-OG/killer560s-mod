@@ -428,7 +428,7 @@ public final class BloodRushHelperFeature {
             return;
         }
         trackSteps(client, layout);
-        watchTags();
+        watchTags(client);
         if (++ticks % 2 != 0) {
             return;
         }
@@ -481,8 +481,11 @@ public final class BloodRushHelperFeature {
         WALKED_IN.put(b, new double[]{x, z});
     }
 
-    private static void watchTags() {
+    private static void watchTags(Minecraft client) {
         for (Mob m : MOBS.values()) {
+            if (m.tag != null && m.tag.isRemoved() && client.level.getEntity(m.tag.getId()) instanceof ArmorStand again) {
+                m.tag = again; // sent twice under one id
+            }
             if (m.tag != null && m.tag.isRemoved() && m.tagGoneAt < 0) {
                 m.tagGoneAt = clock;
             }
@@ -522,6 +525,12 @@ public final class BloodRushHelperFeature {
                 continue; // a mob the scan finds is alive and not removed, so the test below passes it over as before
             }
             Entity e = m.entity;
+            if (e.isRemoved() && client.level.getEntity(m.id) instanceof net.minecraft.world.entity.LivingEntity again) {
+                // Hypixel sends a room's mobs twice under the same ids after a warp in: the first copy reads as removed.
+                m.entity = e = again;
+                m.tag = tagOf(client, e);
+                m.tagGoneAt = -1;
+            }
             boolean died = !e.isAlive() || com.killer560.hub.modules.Modules.installed("mobesp")
                     && com.killer560.hub.mobesp.GhostMobs.dead(e);
             if (e.isRemoved() || died) {
