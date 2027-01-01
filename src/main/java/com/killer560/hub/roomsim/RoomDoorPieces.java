@@ -163,13 +163,7 @@ public final class RoomDoorPieces {
 
     /** Capture position of the box over doorway {@code (side, index)}: {@code k} blocks in from the wall plane ({@code margin} in, as {@link RoomDoors} measures), {@code u} along the wall from the tile's center. */
     static int[] at(RoomLibrary.Room room, int side, int index, int k, int u, int y) {
-        int c = room.margin + RoomLibrary.TILE / 2 + index * (RoomLibrary.TILE + 1);
-        int d = room.margin + k;
-        return switch (side) {
-            case RoomDoors.NORTH -> new int[]{c + u, y, d};
-            case RoomDoors.SOUTH -> new int[]{c + u, y, room.sizeZ - 1 - d};
-            case RoomDoors.WEST -> new int[]{d, y, c + u};
-            default -> new int[]{room.sizeX - 1 - d, y, c + u};
-        };
+        int[] w = RoomDoors.wall(room, RoomDoors.edge(side, index), k);
+        return new int[]{w[0] + Math.abs(RoomDoors.DZ[side]) * u, y, w[1] + Math.abs(RoomDoors.DX[side]) * u};
     }
 }

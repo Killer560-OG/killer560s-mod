@@ -128,6 +128,8 @@ public final class SimBuildAudit {
             stride++;
         }
 
+        int[] notch = RoomLShape.missingTile(room);
+        int pitch = RoomLibrary.TILE + 1;
         int checked = 0;
         int matched = 0;
         long index = 0;
@@ -137,6 +139,9 @@ public final class SimBuildAudit {
                     if (index % stride != 0) continue;
                     if (!room.seenColumn[z * room.sizeX + x]) {
                         continue;   // never captured: the world holds the red marker
+                    }
+                    if (notch != null && (x - lo) / pitch == notch[0] && (z - lo) / pitch == notch[1]) {
+                        continue;   // an L's empty quarter is not pasted
                     }
                     short paletteIdx = room.at(x, y, z);
                     if (paletteIdx < 0 || paletteIdx >= room.palette.size()) continue;

@@ -72,7 +72,13 @@ public final class SimFloorLayout {
 
     /** One room, placed. {@code rotation} is degrees clockwise, as {@link RoomPlacer.PasteJob} takes it. */
     public record Placement(String name, int rotation, int originX, int originZ,
-                            int cellsX, int cellsZ, int depth, String type) {
+                            int cellsX, int cellsZ, int depth, String type, int hole) {
+        Placement(String name, int rotation, int originX, int originZ, int cellsX, int cellsZ, int depth, String type) {
+            this(name, rotation, originX, originZ, cellsX, cellsZ, depth, type, -1);
+        }
+
+        /** Whether the room stands on the cell {@code dx, dz} of its box: an L leaves one ({@code hole}, {@code dz * 2 + dx}) out. */
+        public boolean covers(int dx, int dz) { return dz * 2 + dx != hole; }
     }
 
     /** A doorway between two room cells. */
@@ -154,14 +160,14 @@ public final class SimFloorLayout {
     /** Rooms of which a generated floor holds at most ONE between them; a drawn map is not filtered. */
     private static final java.util.List<java.util.Set<String>> EXCLUSIVE_GROUPS = java.util.List.of(
             java.util.Set.of("higher blaze", "lower blaze"),
-            // A sim limit, not a Hypixel rule: both rooms run on SimQuizPuzzle, which holds one arena. Lift when it holds two.
+            // Hypixel does put these two on one floor (SimRealFloor does); kept here so an old seed still lays the same floor.
             java.util.Set.of("quiz", "three weirdos"));
 
     private SimFloorLayout() {
     }
 
     /** Whether this room is shut out by one already on the floor - see {@link #EXCLUSIVE_GROUPS}. */
-    private static boolean excluded(String name, Set<String> used) {
+    static boolean excluded(String name, Set<String> used) {
         String lower = name.toLowerCase(Locale.ROOT);
         for (java.util.Set<String> group : EXCLUSIVE_GROUPS) {
             if (!group.contains(lower)) continue;
@@ -1109,7 +1115,9 @@ public final class SimFloorLayout {
             }
             for (int a = 0; a < p.cellsX(); a++) {
                 for (int b = 0; b < p.cellsZ(); b++) {
-                    owner[(p.originZ() + b) * GRID + p.originX() + a] = i;
+                    if (p.covers(a, b)) {
+                        owner[(p.originZ() + b) * GRID + p.originX() + a] = i;
+                    }
                 }
             }
         }
@@ -1156,7 +1164,7 @@ public final class SimFloorLayout {
         }
     }
 
-    private static void remember(Floor floor) {
+    static void remember(Floor floor) {
         RECENT.replaceAll((k, v) -> v * RECENCY_DECAY);
         RECENT.values().removeIf(v -> v < 0.05);
         for (Placement p : floor.rooms()) {
@@ -1164,7 +1172,7 @@ public final class SimFloorLayout {
         }
     }
 
-    private static double recency(String name) { return RECENT.getOrDefault(name, 0.0); }
+    static double recency(String name) { return RECENT.getOrDefault(name, 0.0); }
 
     /** The best of {@link #ATTEMPTS} (or {@link #PINNED_ATTEMPTS}) layouts. */
     private static Grown attemptLoop(List<Candidate> pool, int minRooms, int wantCells, int puzzles,
@@ -1237,7 +1245,7 @@ public final class SimFloorLayout {
                 rejected.add(name + " - pinned more than once");
                 continue;
             }
-            // Not filtered for L shape: generated floors skip L rooms (their captures hold a neighbor's geometry), but he placed this one.
+            // Not filtered for L shape: this layout adds none itself, but he placed this one.
             Candidate c = candidateOf(name, usable.get(name));
             if (c == null) {
                 rejected.add(name + " - not captured, or not at the current capture format");
@@ -1325,7 +1333,7 @@ public final class SimFloorLayout {
     public static int cellsOf(Floor floor) {
         int cells = 0;
         for (Placement p : floor.rooms()) {
-            cells += p.cellsX() * p.cellsZ();
+            cells += p.cellsX() * p.cellsZ() - (p.hole() < 0 ? 0 : 1);
         }
         return cells;
     }
@@ -1482,9 +1490,7 @@ public final class SimFloorLayout {
     private static List<Candidate> candidates(Map<String, RoomLibrary.Room> usable) {
         List<Candidate> out = new ArrayList<>();
         for (Map.Entry<String, RoomLibrary.Room> e : usable.entrySet()) {
-            // L-shaped rooms are left out of a generated floor: a capture is the 2x2 bounding box and the unused quarter
-            // holds a neighbor's geometry (only Altar and Well are empty there), which a paste drops into the floor.
-            // Fixing it needs the real quadrant recorded at capture time. A hand-drawn map is not filtered.
+            // This layout reserves whole boxes, so an L would leave its empty quarter a hole: SimRealFloor lays those.
             if ("L".equalsIgnoreCase(SimFloorGen.shapeOf(e.getKey()))) continue;
             Candidate c = candidateOf(e.getKey(), e.getValue());
             if (c != null) {
@@ -1502,6 +1508,12 @@ public final class SimFloorLayout {
         if (name == null || room == null) return null;
         RoomDoors.Mask mask = RoomDoors.of(name);
         if (mask == null) return null;
+        if (mask.edges().stream().anyMatch(e -> RoomDoors.indexOf(e) >= RoomDoors.INNER)) {
+            // A pinned L's whole box is reserved, so nothing can stand behind the walls round its empty quarter.
+            Set<Integer> outer = new java.util.LinkedHashSet<>(mask.edges());
+            outer.removeIf(e -> RoomDoors.indexOf(e) >= RoomDoors.INNER);
+            mask = new RoomDoors.Mask(mask.tilesX(), mask.tilesZ(), outer);
+        }
         RoomDoors.Mask[] byRotation = new RoomDoors.Mask[4];
         for (int r = 0; r < 4; r++) {
             byRotation[r] = RoomDoors.rotate(mask, r * 90);

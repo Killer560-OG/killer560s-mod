@@ -46,7 +46,7 @@ Part of the sim docs: [SIM.md](SIM.md).
   an Architect's First Draft resets the puzzles (his ask). **It is the NAME that goes red, not the square** (killer560,
   2026-10-01): labels are already `stateColor(visibleState(group))` and `STATE_FAILED` is `0xFFFF5555`, so reaching the
   state is the whole job - most "make X show on the map" asks are about a state nothing in a sim can set.
-  `SimPuzzles.reportFail` has a room-name overload because `SimQuizPuzzle` runs both Quiz and Three Weirdos.
+  `SimPuzzles.reportFail` has a room-name overload because `SimBlazePuzzle` runs both blaze rooms.
   `SimRoomState.markFailed` refuses Ice Fill and Ice Path outright.
 - **`forget()` has to drop the placed-block list too.** `SimIcePathPuzzle` and `SimIceFillPuzzle` place their own
   standalone arena; `armFloor` calls `forget()` for every puzzle a floor does not hold, so a kept `placedBlocks` made a
@@ -284,6 +284,8 @@ Part of the sim docs: [SIM.md](SIM.md).
   block itself (decoded `Quiz.json`); `getCorrectAnswerButton` returns a button off the correct pillar's four sides. The sim only asks a question
   `QuizSolverFeature`'s first-contained-key scan resolves to itself, and rejects a distractor that merely ends with a
   correct answer (the test is `anyMatch(trimmed::endsWith)`). The standalone arena and the room share one question format.
+- **Quiz and Three Weirdos on one floor** (8% of logged F7s): each has its own class (`SimQuizPuzzle`, `SimWeirdosPuzzle`), so both are
+  armed at once. Only the two blaze rooms still share one; no generated floor holds both, and on a drawn one the second waits.
 - **Oruo's cooldowns** (his ask, 2026-10-17, played on the SERVER in `SimQuizPuzzle`'s Oruo section). "I am Oruo the
   Omniscient...", then "Though I sit...", "Prove your knowledge..." and "Answer incorrectly..." 40 ticks apart, Question
   #1 at +160, open at +220. After a correct answer: "NAME answered Question #N correctly!", the lock line ("2 questions

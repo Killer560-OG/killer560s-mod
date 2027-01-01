@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.killer560.hub.roomsim.RoomLibrary;
 import com.killer560.hub.roomsim.SimFloorGen;
 import com.killer560.hub.roomsim.SimFloorLayout;
+import com.killer560.hub.roomsim.SimSlider;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -82,6 +83,7 @@ public final class LayoutSim {
         RoomLibrary.ROOMS.putAll(rooms);
         String roomdata = System.getProperty("roomdata");
         if (roomdata != null) {
+            com.killer560.hub.roomdatabase.RoomDatabase.load(Files.readString(Path.of(roomdata)));
             for (var e : JsonParser.parseString(Files.readString(Path.of(roomdata))).getAsJsonArray()) {
                 JsonObject o = e.getAsJsonObject();
                 if (!o.has("name") || o.get("name").isJsonNull()) {
@@ -156,6 +158,14 @@ public final class LayoutSim {
             System.out.println("carvable edges over " + rooms.size() + " rooms: " + total);
             return;
         }
+        if (System.getProperty("floordump") != null) {
+            floorDump(rooms, floors, Path.of(System.getProperty("floordump")));
+            return;
+        }
+        if (Boolean.getBoolean("realsweep")) {
+            realSweep(rooms, floors);
+            return;
+        }
         if (Boolean.getBoolean("sweep")) {
             sweep(rooms, floors, noRecency);
             return;
@@ -226,6 +236,101 @@ public final class LayoutSim {
             used.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
                     .forEach(e -> System.out.println("  " + e.getValue() + "  " + e.getKey()));
         }
+    }
+
+    /**
+     * -Dfloordump=FILE: [floors] floors of every floor type as the sim plans them with both sliders on Random, one a line:
+     * {@code floor|name:type:rotation:x,z,tilesX,tilesZ;...|doors (x1,z1,x2,z2;...)}, for tools/mapguess/realmaps.py.
+     */
+    private static void floorDump(Map<String, RoomLibrary.Room> rooms, int floors, Path to) throws Exception {
+        Random rng = new Random(Long.getLong("seed", 1));
+        boolean old = Boolean.getBoolean("oldlayout");
+        try (var out = Files.newBufferedWriter(to)) {
+            for (Object[] fl : FLOORS) {
+                int w = (Integer) fl[3];
+                int h = (Integer) fl[4];
+                int n = fl[0].equals("E") ? 0 : ((String) fl[0]).charAt(1) - '0';
+                int missed = 0;
+                int bad = 0;
+                long t0 = System.nanoTime();
+                for (int i = 0; i < floors; i++) {
+                    Map<String, RoomLibrary.Room> usable = new java.util.LinkedHashMap<>(capChampions(rooms, rng));
+                    if (w * h < 25 || fl[0].equals("F2")) {
+                        usable.keySet().removeIf(r -> SimFloorGen.typeOf(r).equalsIgnoreCase("TRAP"));
+                    }
+                    int blood = 2 + rng.nextInt(Math.min(8, SimFloorLayout.maxRoomsToBlood(w, h)) - 1);
+                    int puzzles = 2 + rng.nextInt(Math.min(5, SimFloorLayout.maxPuzzles(w, h, blood)) - 1);
+                    SimFloorLayout.PinnedFloor real = old ? null : com.killer560.hub.roomsim.SimRealFloor.generate(rooms, n, w, h,
+                            SimSlider.RANDOM, SimSlider.RANDOM, null, rng);
+                    missed += real == null ? 1 : 0;
+                    SimFloorLayout.Floor f = (real != null ? real : SimFloorLayout.generate(usable, (Integer) fl[1], w * h,
+                            puzzles, blood, null, rng, w, h)).floor();
+                    String broken = old ? null : check(f, n >= 3 ? 1 : 0);
+                    if (broken != null && bad++ < 5) {
+                        System.out.println("BROKEN " + fl[0] + ": " + broken);
+                    }
+                    StringBuilder b = new StringBuilder((String) fl[0]).append('|');
+                    for (SimFloorLayout.Placement p : f.rooms()) {
+                        b.append(p.name()).append(':').append(p.type()).append(':').append(p.rotation()).append(':')
+                                .append(p.originX()).append(',').append(p.originZ()).append(',').append(p.cellsX())
+                                .append(',').append(p.cellsZ()).append(',').append(p.hole()).append(';');
+                    }
+                    b.append('|');
+                    for (SimFloorLayout.Link l : SimFloorLayout.doorLinks(f)) {
+                        b.append(l.aX()).append(',').append(l.aZ()).append(',').append(l.bX()).append(',').append(l.bZ())
+                                .append(';');
+                    }
+                    out.write(b.append('\n').toString());
+                }
+                System.out.printf("%s %.2f ms a floor, %d from the old layout, %d broken%n", fl[0],
+                        (System.nanoTime() - t0) / 1e6 / floors, missed, bad);
+            }
+        }
+    }
+
+    /** {@code -Drealsweep=true}: every floor, rooms to blood and puzzles the sliders offer, and pins: how often SimRealFloor lays it, and how long it takes. */
+    private static void realSweep(Map<String, RoomLibrary.Room> rooms, int floors) {
+        Random rng = new Random(Long.getLong("seed", 1));
+        for (int n = 0; n < 8; n++) {
+            int w = (Integer) FLOORS[n][3];
+            int h = (Integer) FLOORS[n][4];
+            for (int blood = 1; blood <= Math.min(8, SimFloorLayout.maxRoomsToBlood(w, h)); blood++) {
+                for (int puzzles = 1; puzzles <= (blood == 1 ? 1 : Math.min(5, SimFloorLayout.maxPuzzles(w, h, blood))); puzzles++) {
+                    realRow(rooms, n, w, h, blood == 1 ? SimSlider.RANDOM : blood, puzzles == 1 ? SimSlider.RANDOM : puzzles, null, floors, rng);
+                }
+            }
+            for (String pin : new String[]{"Fairy", "Blood", "Entrance", "Quiz", "Supertall", "Mossy", "Cages", "Default"}) {
+                realRow(rooms, n, w, h, SimSlider.RANDOM, SimSlider.RANDOM, pin, floors, rng);
+            }
+        }
+    }
+
+    private static void realRow(Map<String, RoomLibrary.Room> rooms, int n, int w, int h, int blood, int puzzles, String pin,
+                                int floors, Random rng) {
+        int missed = 0;
+        int wrong = 0;
+        double worst = 0;
+        long t0 = System.nanoTime();
+        for (int i = 0; i < floors; i++) {
+            Map<Integer, String> pins = pin == null ? null : Map.of(rng.nextInt(h - 1) * 6 + rng.nextInt(w - 1), pin);
+            long t = System.nanoTime();
+            SimFloorLayout.PinnedFloor f = com.killer560.hub.roomsim.SimRealFloor.generate(rooms, n, w, h, puzzles, blood, pins, rng);
+            worst = Math.max(worst, (System.nanoTime() - t) / 1e6);
+            if (f == null) {
+                missed++;
+                continue;
+            }
+            int got = 0;
+            for (SimFloorLayout.Placement p : f.floor().rooms()) {
+                got += p.type().equals("PUZZLE") ? 1 : 0;
+                wrong += pins != null && p.name().equals(pin) && !pins.containsKey(p.originZ() * 6 + p.originX()) ? 1 : 0;
+            }
+            wrong += check(f.floor(), n >= 3 ? 1 : 0) != null || puzzles > 0 && got != puzzles
+                    || blood > 0 && SimFloorLayout.pathToBlood(f.floor())[0] != blood ? 1 : 0;
+        }
+        System.out.printf("%s blood %s puzzles %s pin %s: %d of %d to the old layout, %d wrong, %.1f ms, worst %.0f%n", FLOORS[n][0],
+                blood < 0 ? "any" : blood, puzzles < 0 ? "any" : puzzles, pin, missed, floors, wrong,
+                (System.nanoTime() - t0) / 1e6 / floors, worst);
     }
 
     /** Name, minimum rooms, cell target - SimFloorGen.Floor, which the offline stub does not carry. */
@@ -491,6 +596,9 @@ public final class LayoutSim {
                     || p.originZ() + p.cellsZ() > boundH;
             for (int a = 0; a < p.cellsX(); a++) {
                 for (int b = 0; b < p.cellsZ(); b++) {
+                    if (!p.covers(a, b)) {
+                        continue;
+                    }
                     owner[(p.originZ() + b) * g + p.originX() + a] = i;
                 }
             }
@@ -642,6 +750,10 @@ public final class LayoutSim {
 
     /** What is wrong with a floor's structure, or null. */
     private static String check(SimFloorLayout.Floor f) {
+        return check(f, 1);
+    }
+
+    private static String check(SimFloorLayout.Floor f, int wantTraps) {
         int g = SimFloorLayout.GRID;
         int[] owner = new int[g * g];
         java.util.Arrays.fill(owner, -1);
@@ -657,6 +769,9 @@ public final class LayoutSim {
             }
             for (int a = 0; a < p.cellsX(); a++) {
                 for (int b = 0; b < p.cellsZ(); b++) {
+                    if (!p.covers(a, b)) {
+                        continue;
+                    }
                     int c = (p.originZ() + b) * g + p.originX() + a;
                     if (owner[c] >= 0) {
                         return "rooms " + owner[c] + " and " + i + " overlap";
@@ -665,7 +780,7 @@ public final class LayoutSim {
                 }
             }
         }
-        if (traps != 1 || blood != 1 || entrance < 0) {
+        if (traps != wantTraps || blood != 1 || entrance < 0) {
             return "traps " + traps + ", blood " + blood + ", entrance " + entrance;
         }
         Map<Integer, List<Integer>> adj = new HashMap<>();
@@ -707,6 +822,9 @@ public final class LayoutSim {
             SimFloorLayout.Placement p = f.rooms().get(i);
             for (int a = 0; a < p.cellsX(); a++) {
                 for (int b = 0; b < p.cellsZ(); b++) {
+                    if (!p.covers(a, b)) {
+                        continue;
+                    }
                     owner[(p.originZ() + b) * g + p.originX() + a] = i;
                 }
             }

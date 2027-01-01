@@ -431,13 +431,6 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
         rebuildWidgets();   // the grid's size follows the floor it was played on
     }
 
-    /** A slider value, or a fresh draw from {@code min..max} when that value is {@link SimSlider#RANDOM}. */
-    private static int roll(int value, int min, int max) {
-        return value == SimSlider.RANDOM
-                ? min + java.util.concurrent.ThreadLocalRandom.current().nextInt(max - min + 1)
-                : value;
-    }
-
     /** Forget the generated plan once the grid no longer shows it (Play builds the plan when there is one). */
     private void planStale() { generated = null; }
 
@@ -490,10 +483,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
     /** Lays out a floor and puts it on the grid; nothing is built. */
     private void preview() {
         clampSliders();
-        int blood = roll(roomsToBlood, SimFloorGen.MIN_ROOMS_TO_BLOOD, floor.maxRoomsToBlood());
-        int puzzles = roll(puzzleCount, SimFloorGen.MIN_PUZZLES, floor.maxPuzzles(blood));
         // Placed rooms go in as pins. Filters narrow the pool; SimFloorGen keeps Entrance/Blood/Fairy/Trap and pins regardless.
-        SimFloorGen.Planned planned = SimFloorGen.plan(floor, puzzles, blood, pinned,
+        SimFloorGen.Planned planned = SimFloorGen.plan(floor, puzzleCount, roomsToBlood, pinned,
                 SimRoomFilters.isDefault() ? null : SimRoomFilters::generatorAllows);
         if (planned == null) {
             status = "could not lay out that floor";   // plan() has already said why, in chat
@@ -511,8 +502,9 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
                 + planned.bloodDistance() + pins;
         // A filter note goes first: the status line is trimmed to the space under the grid.
         String note = planned.filterNote();
-        if (note == null && (planned.placedPuzzles() < puzzles || planned.bloodDistance() != blood)) {
-            status = "short of the sliders (" + puzzles + " puzzles, " + blood + " to blood) · " + status;
+        if (note == null && (planned.placedPuzzles() < puzzleCount
+                || roomsToBlood != SimSlider.RANDOM && planned.bloodDistance() != roomsToBlood)) {
+            status = "short of the sliders · " + status;
         }
         if (note != null && !"filtered".equals(note)) {
             status = note + " · " + status;

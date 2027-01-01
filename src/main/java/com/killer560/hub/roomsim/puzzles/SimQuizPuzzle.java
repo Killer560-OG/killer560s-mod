@@ -32,10 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Three-chest "which one is right" puzzles for the dungeon sim (Quiz and Three Weirdos), built at a given origin or armed
- * in a real captured room. The question and its correct answer come from the bundled {@code quiz-answers.json}, loaded
- * as {@code QuizSolverFeature#loadAnswers} does; the two wrong options are other questions' real answers (the file stores
- * only correct ones). The real Three Weirdos is a dialogue puzzle not encoded in the bundled data and is not reproduced.
+ * The dungeon sim's Quiz: three chests built at a given origin, or Oruo armed in the real captured room. The question and
+ * its correct answer come from the bundled {@code quiz-answers.json}, loaded as {@code QuizSolverFeature#loadAnswers} does;
+ * the two wrong options are other questions' real answers (the file stores only correct ones).
  * Gated on {@link SimState#canAct}; block and entity changes run on the server thread.
  */
 public final class SimQuizPuzzle {
@@ -51,42 +50,10 @@ public final class SimQuizPuzzle {
 
     private static volatile boolean built = false;
     private static volatile boolean complete = false;
-    /** A bound room answered wrong: it stays failed until an Architect's First Draft ({@link #restartFailed}). */
-    private static volatile boolean failed = false;
     private static volatile int correctIndex = -1;
 
     /** {world position, answer index} for each of a bound room's twelve pillar buttons. Null when standalone. */
     private static volatile java.util.List<Object[]> quizButtons = null;
-
-    /** Three Weirdos' three chests, capture-local: the capture's z 12, 14, 17 moved to 14, 16, 18 so the middle one lines up with the cauldron at z=16. */
-    private static final int[][] WEIRDO_SPOTS = {{25, 69, 14}, {26, 69, 16}, {25, 69, 18}};
-
-    /**
-     * The NPC names the sim's three weirdos answer to: invented, which does not matter to the solver as long as the chat
-     * line and the stand agree.
-     */
-    private static final String[] WEIRDO_NAMES = {"Aldous", "Berta", "Cadmus"};
-
-    /**
-     * One line from {@code WeirdosSolverFeature}'s SOLUTIONS list and two from its WRONG list, verbatim since a line that
-     * does not match exactly tells the solver nothing. The weirdo at the correct chest says the first.
-     */
-    private static final String WEIRDO_SOLUTION = "My chest has the reward and I'm telling the truth!";
-    private static final String[] WEIRDO_WRONG = {
-        "One of us is telling the truth!",
-        "My chest doesn't have the reward. At least one of the others is telling the truth!",
-    };
-
-    /** Set while the bound room is Three Weirdos rather than the Quiz. */
-    private static volatile boolean weirdosRoom = false;
-
-    /**
-     * The weirdos themselves: stand UUID -> which of the three it is. Both the visible NPC stand and the "CLICK" stand
-     * under it are in here. They are real visible stands placed at arm time (a stand spawned in the same call as the chat
-     * line has not reached the client when the solver looks for it); each speaks when talked to.
-     */
-    private static final Map<UUID, Integer> NPC_STANDS = new ConcurrentHashMap<>();
-
 
     /** When the question was announced. Kept for the chat line and for tests; nothing gates on it. */
     private static volatile long askedAtMs = 0L;
@@ -123,20 +90,14 @@ public final class SimQuizPuzzle {
                 return InteractionResult.PASS;
             }
             Integer index = CELL_INDEX.get(hitResult.getBlockPos());
-            if (index == null || !built || complete || failed) return InteractionResult.PASS;
+            if (index == null || !built || complete) return InteractionResult.PASS;
             String who = player.getGameProfile().name();
             // A co-op guest's chest is judged on his client thread, as his own click is.
             if (guest) client.execute(() -> onChestClick(client, index, who)); else onChestClick(client, index, who);
-            // A button must stay a button: SUCCESS suits a chest but cancels vanilla's press of the Quiz pillar
-            // buttons, so observe the click and never consume it.
-            return level.getBlockState(hitResult.getBlockPos())
-                    .getBlock() instanceof net.minecraft.world.level.block.ButtonBlock
-                    ? InteractionResult.PASS : InteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         });
-        // Talking to a weirdo is answered by the server from the interact packet, like Hypixel's NPCs: Fabric's client copy
-        // of this callback only fires from a real right click, so Auto Three Weirdos' gameMode.interact never made anyone
-        // speak. The client copy returns SUCCESS (Fabric sends the packet); the server copy speaks and returns SUCCESS so
-        // the stand's own interaction never runs.
+        // Talking to Oruo is answered by the server from the interact packet, so an interact the client callback never sees
+        // counts too. Both copies return SUCCESS (Fabric sends the packet), so the stand's own interaction never runs.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register(
                 (player, level, hand, entity, hitResult) -> {
                     if (entity != null && ORUO_IDS.contains(entity.getUUID())) {
@@ -145,12 +106,7 @@ public final class SimQuizPuzzle {
                         }
                         return InteractionResult.SUCCESS;
                     }
-                    Integer who = entity == null ? null : NPC_STANDS.get(entity.getUUID());
-                    if (who == null) return InteractionResult.PASS;
-                    if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        speak(sp, who, "talked to");
-                    }
-                    return InteractionResult.SUCCESS;
+                    return InteractionResult.PASS;
                 });
         // A left click talks too: the client copy must PASS so the attack packet reaches the server, which returns FAIL to cancel the hit.
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register(
@@ -162,13 +118,7 @@ public final class SimQuizPuzzle {
                         }
                         return InteractionResult.FAIL;
                     }
-                    Integer who = entity == null ? null : NPC_STANDS.get(entity.getUUID());
-                    if (who == null) return InteractionResult.PASS;
-                    if (level.isClientSide()) return InteractionResult.PASS;
-                    if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        speak(sp, who, "hit");
-                    }
-                    return InteractionResult.FAIL;
+                    return InteractionResult.PASS;
                 });
     }
 
@@ -181,7 +131,6 @@ public final class SimQuizPuzzle {
         // reset() keeps the bind's own fields (it is also the mid-session "put it back" path), so a standalone arena
         // built after a bound room must say it is one, or it would place no chests.
         quizButtons = null;
-        weirdosRoom = false;
         boundRoom = null;
         if (ANSWERS.isEmpty()) {
             ModChat.send("Sim", ModChat.bad("No quiz data bundled - quiz-answers.json did not load."));
@@ -192,223 +141,65 @@ public final class SimQuizPuzzle {
             positions[i] = origin.offset(OFFSET_X[i], 0, 0).immutable();
         }
         complete = false;
-        // One question path shared with a bound room: newQuestion holds the question for tick() to announce in Oruo's own format.
-        server.execute(() -> newQuestion(server.overworld(), positions, false, false));
+        // newQuestion holds the question for tick() to announce in Oruo's own format.
+        server.execute(() -> newQuestion(server.overworld(), positions));
     }
 
     /**
-     * Arms this puzzle on a real captured Quiz or Three Weirdos room, at the room's own answer positions. Oruo and the
-     * weirdos are armor stands and the answer spots plain floor, so this bind creates its furniture. Quiz: the three
-     * spots are {@code QuizSolverFeature}'s room-relative {@code (20,70,6)}, {@code (15,70,9)}, {@code (10,70,6)}, with
-     * chests one block above. Three Weirdos: the capture's own three chests are used, found off the room data by
-     * {@link com.killer560.hub.roomsim.SimRoomPuzzles#capturedBlocks} because a world scan could not tell them from
-     * secret chests. Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms the real captured Quiz room at its own answer positions, {@code QuizSolverFeature}'s room-relative
+     * {@code (20,70,6)}, {@code (15,70,9)}, {@code (10,70,6)}. Oruo is an armor stand and the answer spots plain floor, so
+     * this bind makes its furniture. Server thread only; called from {@code SimBuilder}'s post-build block.
      *
      * @return whether the puzzle was armed
      */
     public static boolean bindAt(ServerLevel level, SimRoomPuzzles.Placement p) {
-        boolean weirdos = "three weirdos".equalsIgnoreCase(p.room().name);
-        BlockPos[] positions;
-        if (weirdos) {
-            // The chests move: the capture's cauldron is at (29,69,16) and its chests at z 12, 14, 17, so all three shift
-            // the same two blocks (the middle one lands on z=16) rather than being re-spaced.
-            List<BlockPos> captured = SimRoomPuzzles.capturedBlocks(p, Blocks.CHEST);
-            positions = new BlockPos[WEIRDO_SPOTS.length];
-            for (int i = 0; i < WEIRDO_SPOTS.length; i++) {
-                positions[i] = SimRoomPuzzles.capturedPos(p,
-                        WEIRDO_SPOTS[i][0], WEIRDO_SPOTS[i][1], WEIRDO_SPOTS[i][2]);
+        int[][] spots = {{20, 70, 6}, {15, 70, 9}, {10, 70, 6}};
+        List<int[]> rels = List.of(spots);
+        // "Solid floor with standing room over it", not merely "solid": solid alone ties rotation 0 and 180 at 3 of 3
+        // in this capture; the two air blocks separate them 3 to 1.
+        SimRoomPuzzles.Anchor anchor = SimRoomPuzzles.bestAnchor(level, p, rels,
+                (lv, pos) -> !lv.getBlockState(pos).isAir()
+                        && lv.getBlockState(pos.above()).isAir()
+                        && lv.getBlockState(pos.above(2)).isAir(),
+                new int[]{0}, 3);
+        if (anchor == null) return false;
+        BlockPos[] positions = new BlockPos[3];
+        List<Object[]> buttons = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            // One above the floor spot, which is the block the player stands on in the real room.
+            positions[i] = anchor.world(spots[i]).above();
+            // The pillar's four buttons: the three answer spots land on capture (11,70,25), (16,70,22), (21,70,25) and
+            // all twelve stone buttons sit in rings of four around them, so a button is an answer spot stepped one
+            // block along x or z; any of a pillar's four answers that pillar.
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                buttons.add(new Object[]{
+                    anchor.world(spots[i][0] + d[0], spots[i][1], spots[i][2] + d[1]), i});
             }
-            // The room's own three go, or the puzzle would have six chests and three dead.
-            for (BlockPos old : captured) {
-                boolean kept = false;
-                for (BlockPos now : positions) {
-                    kept |= now.equals(old);
-                }
-                if (!kept) {
-                    level.setBlockAndUpdate(old, Blocks.AIR.defaultBlockState());
-                }
-            }
-            for (BlockPos now : positions) {
-                level.setBlockAndUpdate(now, Blocks.CHEST.defaultBlockState());
-            }
-        } else {
-            int[][] spots = {{20, 70, 6}, {15, 70, 9}, {10, 70, 6}};
-            List<int[]> rels = List.of(spots);
-            // "Solid floor with standing room over it", not merely "solid": solid alone ties rotation 0 and 180 at 3 of 3
-            // in this capture; the two air blocks separate them 3 to 1.
-            SimRoomPuzzles.Anchor anchor = SimRoomPuzzles.bestAnchor(level, p, rels,
-                    (lv, pos) -> !lv.getBlockState(pos).isAir()
-                            && lv.getBlockState(pos.above()).isAir()
-                            && lv.getBlockState(pos.above(2)).isAir(),
-                    new int[]{0}, 3);
-            if (anchor == null) return false;
-            positions = new BlockPos[3];
-            quizButtons = new java.util.ArrayList<>();
-            for (int i = 0; i < 3; i++) {
-                // One above the floor spot, which is the block the player stands on in the real room.
-                positions[i] = anchor.world(spots[i]).above();
-                // The pillar's four buttons: the three answer spots land on capture (11,70,25), (16,70,22), (21,70,25) and
-                // all twelve stone buttons sit in rings of four around them, so a button is an answer spot stepped one
-                // block along x or z; any of a pillar's four answers that pillar.
-                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                    quizButtons.add(new Object[]{
-                        anchor.world(spots[i][0] + d[0], spots[i][1], spots[i][2] + d[1]), i});
-                }
-            }
-            oruoName = anchor.world(ORUO_NAME_REL);
-            // The room's own footprint (a one-tile room), where walking in starts Oruo.
-            BlockPos a = anchor.world(0, 70, 0);
-            BlockPos b = anchor.world(30, 70, 30);
-            oruoArea = new int[]{Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()),
-                    Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ())};
         }
+        BlockPos name = anchor.world(ORUO_NAME_REL);
+        // The room's own footprint (a one-tile room), where walking in starts Oruo.
+        BlockPos a = anchor.world(0, 70, 0);
+        BlockPos b = anchor.world(30, 70, 30);
+        int[] area = new int[]{Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()),
+                Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ())};
         if (ANSWERS.isEmpty()) {
             com.killer560.hub.util.ModLog.get("killer560smod-roomsim")
                     .warn("Sim quiz: quiz-answers.json did not load - nothing to ask");
             return false;
         }
         // Same in-memory clear reset() does, without its queued block writes aimed at the previous arena's positions.
-        java.util.List<Object[]> buttons = quizButtons;
-        BlockPos name = oruoName;
-        int[] area = oruoArea;
         forget();
         quizButtons = buttons;
         boundRoom = p.room().name;
-        weirdosRoom = weirdos;
-        if (buttons != null) {
-            for (Object[] b : buttons) {
-                CELL_INDEX.put((BlockPos) b[0], (Integer) b[1]);
-            }
+        for (Object[] button : buttons) {
+            CELL_INDEX.put((BlockPos) button[0], (Integer) button[1]);
         }
-        if (!weirdos && buttons != null) {
-            armOruo(level, positions, name, area);
-            return true;
-        }
-        newQuestion(level, positions, false, true);
-        if (weirdos) {
-            spawnNpcs(level, positions, p.anchor());
-        }
+        armOruo(level, positions, name, area);
         return true;
     }
 
-    /**
-     * The three weirdos, standing where the solver looks for them: one database block of -x from each chest, the step
-     * {@code WeirdosSolverFeature.findChestPos} takes back. {@link #spawnWeirdos} re-checks against the live map once
-     * the player walks in and moves them if the two disagree.
-     */
-    private static void spawnNpcs(ServerLevel level, BlockPos[] chests, SimRoomPuzzles.Anchor a) {
-        NPC_STANDS.clear();
-        NPC_IDS.clear();
-        for (int i = 0; i < 3 && i < chests.length; i++) {
-            com.killer560.hub.roomdatabase.RoomEntry.Pos rel =
-                    com.killer560.hub.roomdatabase.RoomDatabase.toRelativeCoord(
-                            chests[i], a.clayX(), a.clayZ(), a.rotation());
-            rel.x -= 1;
-            BlockPos spot = com.killer560.hub.roomdatabase.RoomDatabase.toRealCoord(
-                    rel, a.clayX(), a.clayZ(), a.rotation());
-            spot = new BlockPos(spot.getX(), chests[i].getY(), spot.getZ());
-            placeNpc(level, i, spot, chests[i]);
-        }
-        com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
-                "Sim three weirdos: {} stand(s) placed for {} NPC(s), correct chest is #{}",
-                NPC_STANDS.size(), NPC_IDS.size(), correctIndex);
-    }
-
-    /** One weirdo: a visible named stand facing away from its chest, and a "CLICK" stand under its name. */
-    private static void placeNpc(ServerLevel level, int index, BlockPos spot, BlockPos chest) {
-        double x = spot.getX() + 0.5;
-        double y = spot.getY();
-        double z = spot.getZ() + 0.5;
-        double dx = x - (chest.getX() + 0.5);
-        double dz = z - (chest.getZ() + 0.5);
-        float yaw = (dx == 0 && dz == 0) ? 0f : (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90f;
-        ArmorStand npc = new ArmorStand(level, x, y, z);
-        npc.snapTo(x, y, z, yaw, 0f);
-        npc.setNoGravity(true);
-        com.killer560.hub.compat.McEntities.setInvulnerable(npc, true);
-        npc.setShowArms(true);
-        npc.setCustomName(Component.literal(WEIRDO_NAMES[index]));
-        npc.setCustomNameVisible(true);
-        if (level.addFreshEntity(npc)) {
-            NPC_STANDS.put(npc.getUUID(), index);
-            NPC_IDS.add(new UUID[]{npc.getUUID(), null});
-        }
-        // Hypixel's NPCs carry a second line reading CLICK under the name on its own stand, which Auto Three Weirdos looks for.
-        ArmorStand click = new ArmorStand(level, x, y - 0.3, z);
-        click.snapTo(x, y - 0.3, z, yaw, 0f);
-        click.setInvisible(true);
-        click.setNoGravity(true);
-        com.killer560.hub.compat.McEntities.setInvulnerable(click, true);
-        click.setNoBasePlate(true);
-        click.setCustomName(Component.literal("CLICK"));
-        click.setCustomNameVisible(true);
-        if (level.addFreshEntity(click)) {
-            NPC_STANDS.put(click.getUUID(), index);
-            if (!NPC_IDS.isEmpty() && NPC_IDS.get(NPC_IDS.size() - 1)[1] == null) {
-                NPC_IDS.get(NPC_IDS.size() - 1)[1] = click.getUUID();
-            } else {
-                NPC_IDS.add(new UUID[]{null, click.getUUID()});
-            }
-        }
-    }
-
-    /** {npc stand, click stand} per weirdo, in index order, for moving and removing them. */
-    private static final List<UUID[]> NPC_IDS = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /** Weirdos (by index) that have said their line this round; a chest opens only once all three have. */
-    private static final Set<Integer> WEIRDOS_SPOKEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /**
-     * A weirdo's line, in the server's own {@code [NPC] Name: line} shape, when talked to: a SOLUTION line at the correct
-     * chest and WRONG lines at the other two.
-     */
-    private static void speak(net.minecraft.server.level.ServerPlayer player, int index, String how) {
-        if (!weirdosRoom || correctIndex < 0 || complete) {
-            com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
-                    "Sim three weirdos: {} {} - not speaking (weirdos room {}, round {}, complete {})", how,
-                    WEIRDO_NAMES[Math.max(0, Math.min(index, WEIRDO_NAMES.length - 1))], weirdosRoom,
-                    correctIndex, complete);
-            return;
-        }
-        String line;
-        if (index == correctIndex) {
-            line = WEIRDO_SOLUTION;
-        } else {
-            int rank = 0;
-            for (int i = 0; i < index; i++) {
-                if (i != correctIndex) {
-                    rank++;
-                }
-            }
-            line = WEIRDO_WRONG[Math.min(rank, WEIRDO_WRONG.length - 1)];
-        }
-        WEIRDOS_SPOKEN.add(index);
-        // A server system message, which reaches his chat the way Hypixel's NPC lines do.
-        player.sendSystemMessage(Component.literal("[NPC] " + WEIRDO_NAMES[index] + ": " + line));
-        com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info("Sim three weirdos: {} {} - said its line",
-                how, WEIRDO_NAMES[index]);
-    }
-
-    /**
-     * Picks a fresh question and puts it on these three chests. Server thread only.
-     *
-     * @param replaceLabels true when there are already labels floating over them to take away first
-     * @param bound true for a captured room, false for a standalone arena (decides whether a wrong answer asks a new
-     *              question or tears the arena down)
-     */
-    private static void newQuestion(ServerLevel level, BlockPos[] positions, boolean replaceLabels,
-                                    boolean bound) {
-        if (ANSWERS.isEmpty()) return;
-        if (replaceLabels) {
-            for (UUID id : List.copyOf(LABELS)) {
-                Entity entity = level.getEntity(id);
-                if (entity != null) {
-                    entity.discard();
-                }
-            }
-            LABELS.clear();
-            CELL_INDEX.clear();
-        }
+    /** Picks a fresh question and puts it on a standalone arena's three chests. Server thread only. */
+    private static void newQuestion(ServerLevel level, BlockPos[] positions) {
         List<String> questions = new ArrayList<>(ANSWERS.keySet());
         String question = pickQuestion(questions);
         List<String> correctAnswers = ANSWERS.get(question);
@@ -428,38 +219,14 @@ public final class SimQuizPuzzle {
             }
         }
         correctIndex = correctSlot;
-        WEIRDOS_SPOKEN.clear();
         chestPos = positions;
-        boundPositions = bound ? positions : null;
-        for (int i = 0; i < 3; i++) {
-            CELL_INDEX.put(positions[i], i);
-        }
-        // The pillar buttons go back in: the replaceLabels branch clears CELL_INDEX wholesale and in a bound Quiz room
-        // the buttons are the only way to answer.
-        java.util.List<Object[]> buttons = quizButtons;
-        if (buttons != null) {
-            for (Object[] b : buttons) {
-                CELL_INDEX.put((BlockPos) b[0], (Integer) b[1]);
-            }
-        }
         built = true;
-        // Chests exist for Three Weirdos and the standalone arena; they are not secrets.
-        if (weirdosRoom || quizButtons == null) {
-            for (BlockPos pos : positions) {
-                com.killer560.hub.roomsim.SimMimic.markPuzzleReward(pos);
-            }
-        }
         char[] letters = {'ⓐ', 'ⓑ', 'ⓒ'};
         for (int i = 0; i < 3; i++) {
-            // No chest in a bound Quiz room (the pillar's buttons are the answer); a standalone arena has no pillars,
-            // and Three Weirdos' chests are the puzzle there.
-            if (quizButtons == null && !weirdosRoom) {
-                level.setBlockAndUpdate(positions[i], Blocks.CHEST.defaultBlockState());
-            }
-            if (weirdosRoom) {
-                // Weirdos are not spawned here, see sayWeirdos: their position needs the live map's clay and rotation.
-                continue;
-            }
+            CELL_INDEX.put(positions[i], i);
+            // Not a secret.
+            com.killer560.hub.roomsim.SimMimic.markPuzzleReward(positions[i]);
+            level.setBlockAndUpdate(positions[i], Blocks.CHEST.defaultBlockState());
             LABELS.add(spawnLabel(level, positions[i], letters[i] + " " + text[i]));
         }
         // One string per line: Oruo sends the options as separate chat lines and the solver matches each whole.
@@ -467,88 +234,33 @@ public final class SimQuizPuzzle {
         for (int i = 0; i < 3; i++) {
             lines[i] = letters[i] + " " + text[i];
         }
-        // Held until the player walks in: a bound room arms minutes before he reaches it, so announcing now is too early.
+        // Held until the player is near.
         pendingQuestion = question;
         pendingOptions = lines;
         announced = false;
-        if (weirdosRoom) {
-            // A new round asks the same three again with a new answer, so the last round's highlights go.
-            Minecraft.getInstance().execute(
-                    com.killer560.hub.dungeon.SimHost.solvers::weirdosNewRound);
-        }
     }
 
-    /** The question and its lettered options, waiting for him to enter the room. Null once announced. */
+    /** The question and its lettered options, waiting for him to come near. Null until asked. */
     private static volatile String pendingQuestion = null;
     private static volatile String[] pendingOptions = null;
     private static volatile boolean announced = false;
 
-    /** How close counts as being in the room. A quiz room is one tile, so this comfortably covers it. */
+    /** How near he must be for a standalone arena to ask. */
     private static final double ANNOUNCE_RANGE_SQR = 22.0 * 22.0;
 
-    /** How many consecutive ticks the live map must already have agreed on the room before the question goes out; see {@link #tick}. */
-    private static final int ROOM_SETTLE_TICKS = 3;
-
-    /** Consecutive ticks the live map has reported the bound room with a resolved rotation. */
-    private static int settledTicks = 0;
-
-    /** Ticks spent in announce range with the live map unable to name the room. See {@link #tick}. */
-    private static int unmappedTicks = 0;
-
-    /** How long to wait for the live map before announcing anyway. Three seconds. */
-    private static final int MAP_GRACE_TICKS = 60;
-
-    /**
-     * Announces the held question once the player is in the room AND the solvers have settled on it. Both solvers reset
-     * on a room change, so a question sent while he is still in the corridor (the range is 22 blocks) is wiped as he
-     * steps through the door. The gate is the live map naming the bound room with a resolved rotation (also needed by
-     * {@link #spawnWeirdos}) for {@link #ROOM_SETTLE_TICKS} ticks running; a standalone arena has no room on any map and
-     * uses distance alone, as does a bound room the map cannot resolve after {@link #MAP_GRACE_TICKS}, with a log line.
-     */
+    /** Announces a standalone arena's held question once a player is near. */
     private static void tick(Minecraft client) {
         if (announced || pendingQuestion == null || !SimState.canAct(client)) return;
         BlockPos[] positions = chestPos;
         if (positions == null || positions.length == 0 || positions[0] == null) return;
-        boolean hostNear = client.player.blockPosition().distSqr(positions[0]) <= ANNOUNCE_RANGE_SQR;
-        // A co-op guest walking in alone is asked too: the lines are broadcast and his client's solver reads them.
-        boolean guestNear = false;
+        boolean near = client.player.blockPosition().distSqr(positions[0]) <= ANNOUNCE_RANGE_SQR;
+        // A co-op guest coming near alone is asked too: the lines are broadcast and his client's solver reads them.
         for (com.killer560.hub.roomsim.SimCoop.Spot g : com.killer560.hub.roomsim.SimCoop.guestSpots()) {
-            guestNear |= positions[0].distToCenterSqr(g.x(), g.y(), g.z()) <= ANNOUNCE_RANGE_SQR;
+            near |= positions[0].distToCenterSqr(g.x(), g.y(), g.z()) <= ANNOUNCE_RANGE_SQR;
         }
-        if (!hostNear && !(guestNear && ++settledTicks >= ROOM_SETTLE_TICKS)) {
-            if (!guestNear) settledTicks = 0;
-            unmappedTicks = 0;
-            return;
-        }
-        String room = hostNear ? boundRoom : null;
-        if (room != null) {
-            com.killer560.hub.roomdatabase.RoomEntry current =
-                    com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
-            boolean onIt = current != null && room.equalsIgnoreCase(current.name)
-                    && com.killer560.hub.dungeon.DungeonModel.currentRoomClayAndRotation() != null;
-            if (onIt) {
-                unmappedTicks = 0;
-                if (++settledTicks < ROOM_SETTLE_TICKS) return;
-            } else if (++unmappedTicks < MAP_GRACE_TICKS) {
-                settledTicks = 0;
-                return;
-            } else {
-                com.killer560.hub.util.ModLog.get("killer560smod-roomsim").warn(
-                        "Sim quiz: in range of {} for {} ticks and the live map still cannot name the room with"
-                                + " a rotation (it says {}) - asking the question anyway, but its solver will"
-                                + " have nothing to measure against",
-                        room, unmappedTicks, current == null ? "nothing" : current.name);
-            }
-        }
+        if (!near) return;
         announced = true;
-        settledTicks = 0;
-        unmappedTicks = 0;
         askedAtMs = System.currentTimeMillis();
-        if (weirdosRoom) {
-            // No clearForNewRound here: newQuestion does it, and clearing at walk-in could drop a line he had already heard.
-            sayWeirdos(client);
-            return;
-        }
         // Hypixel announces the previous question as answered before the next, the sim does not, so its correct flag comes off by hand.
         com.killer560.hub.dungeon.SimHost.solvers.quizNewQuestion();
         // The server's own wording so QuizSolverFeature can read it: the options go out one per line, raw, as Oruo sends them.
@@ -562,19 +274,8 @@ public final class SimQuizPuzzle {
         }
     }
 
-    /**
-     * The three weirdos speak in the server's own format and the solver listens: the one at the correct chest says a
-     * SOLUTION line, the other two WRONG lines. Sent raw because a "[feature] " prefix would break the solver's {@code ^\[NPC] }.
-     */
-    private static void sayWeirdos(Minecraft client) {
-        spawnWeirdos(client);
-        // They no longer all speak at once from here: each speaks when talked to (sending from here raced the stands to the client).
-        ModChat.send("Sim", ModChat.dim("Three Weirdos - talk to each of them, then open the chest of whoever"
-                + " is telling the truth."));
-    }
-
     /** A line with no mod prefix, so an anchored solver pattern matches it; it still goes through ChatObserver. */
-    private static void raw(Minecraft client, String line) {
+    static void raw(Minecraft client, String line) {
         MinecraftServer server = client.getSingleplayerServer();
         if (server != null && !com.killer560.hub.roomsim.SimCoop.guestSpots().isEmpty()) {
             // Co-op: every player hears it from the server, as on Hypixel. Alone: the player's own copy.
@@ -582,54 +283,6 @@ public final class SimQuizPuzzle {
         } else if (client.player != null) {
             client.player.sendSystemMessage(Component.literal(line));
         }
-    }
-
-    /**
-     * Puts the three weirdos where the SOLVER will look for them, by inverting {@code WeirdosSolverFeature}'s own
-     * calculation with the same {@code currentRoomClayAndRotation}: chest to relative space, one back in x, and out again,
-     * so its {@code relative.x += 1} lands on the chest. That needs the live map, hence when the player walks in. The y
-     * is 69 plus the sim's floor shift, the literal the solver uses for an NPC.
-     */
-    private static void spawnWeirdos(Minecraft client) {
-        BlockPos[] positions = boundPositions;
-        MinecraftServer server = client.getSingleplayerServer();
-        int[] cr = com.killer560.hub.dungeon.DungeonModel.currentRoomClayAndRotation();
-        if (positions == null || server == null || cr == null) return;
-        int y = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
-        BlockPos[] spots = new BlockPos[3];
-        for (int i = 0; i < 3 && i < positions.length; i++) {
-            com.killer560.hub.roomdatabase.RoomEntry.Pos rel =
-                    com.killer560.hub.roomdatabase.RoomDatabase.toRelativeCoord(
-                            new BlockPos(positions[i].getX(), y, positions[i].getZ()), cr[0], cr[1], cr[2]);
-            rel.x -= 1;
-            spots[i] = com.killer560.hub.roomdatabase.RoomDatabase.toRealCoord(rel, cr[0], cr[1], cr[2]);
-        }
-        List<UUID[]> ids = List.copyOf(NPC_IDS);
-        server.execute(() -> {
-            ServerLevel level = server.overworld();
-            int moved = 0;
-            for (int i = 0; i < 3 && i < ids.size(); i++) {
-                if (spots[i] == null) continue;
-                double x = spots[i].getX() + 0.5;
-                double z = spots[i].getZ() + 0.5;
-                double feet = positions[i].getY();
-                UUID[] pair = ids.get(i);
-                Entity npc = pair[0] == null ? null : level.getEntity(pair[0]);
-                if (npc != null && (Math.abs(npc.getX() - x) > 1.0e-3 || Math.abs(npc.getZ() - z) > 1.0e-3)) {
-                    npc.snapTo(x, feet, z, npc.getYRot(), 0f);
-                    moved++;
-                }
-                Entity click = pair[1] == null ? null : level.getEntity(pair[1]);
-                if (click != null) {
-                    click.snapTo(x, feet - 0.3, z, click.getYRot(), 0f);
-                }
-            }
-            if (moved > 0) {
-                com.killer560.hub.util.ModLog.get("killer560smod-roomsim").warn(
-                        "Sim three weirdos: {} NPC(s) moved to where the solver's live-map transform puts them -"
-                                + " the bind anchor and the published room disagree", moved);
-            }
-        });
     }
 
     /**
@@ -684,19 +337,10 @@ public final class SimQuizPuzzle {
     /** Whether the correct chest has been opened; false again after a wrong click resets the board. */
     public static boolean isComplete() { return complete; }
 
-    /** Solved, and the room this class is bound to is Three Weirdos - for tests that must not mistake a Quiz. */
-    public static boolean isWeirdosComplete() { return complete && weirdosRoom; }
-
-    /** The weirdo at the correct chest, the NPC Hypixel's "wasn't fooled by" line names. */
-    public static String correctWeirdoName() { return WEIRDO_NAMES[Math.max(0, Math.min(correctIndex, WEIRDO_NAMES.length - 1))]; }
-
-    /** Solved, and the room this class is bound to is the Quiz (or a standalone arena). */
-    public static boolean isQuizComplete() { return complete && !weirdosRoom; }
-
     /** Non-null while this puzzle is bound to a real captured room rather than a standalone arena. */
     private static volatile BlockPos[] boundPositions = null;
 
-    /** The bound room's own name, "Quiz" or "Three Weirdos": the chat label and the map's red square are about the room. */
+    /** The bound room's own name, or null. */
     private static volatile String boundRoom = null;
 
     /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
@@ -716,21 +360,15 @@ public final class SimQuizPuzzle {
         pendingQuestion = null;
         pendingOptions = null;
         announced = false;
-        settledTicks = 0;
-        unmappedTicks = 0;
         askedAtMs = 0L;
         quizButtons = null;
         boundPositions = null;
         boundRoom = null;
-        weirdosRoom = false;
         chestPos = null;
         CELL_INDEX.clear();
         LABELS.clear();
-        NPC_STANDS.clear();
-        NPC_IDS.clear();
         built = false;
         complete = false;
-        failed = false;
         correctIndex = -1;
     }
 
@@ -738,15 +376,6 @@ public final class SimQuizPuzzle {
         unmarkChests();
         BlockPos[] positions = chestPos;
         List<UUID> labels = new ArrayList<>(LABELS);
-        for (UUID[] pair : NPC_IDS) {
-            for (UUID id : pair) {
-                if (id != null) {
-                    labels.add(id);
-                }
-            }
-        }
-        NPC_STANDS.clear();
-        NPC_IDS.clear();
         labels.addAll(ORUO_IDS);
         ORUO_IDS.clear();
         forgetOruo();
@@ -776,44 +405,26 @@ public final class SimQuizPuzzle {
         LABELS.clear();
         built = false;
         complete = false;
-        failed = false;
         correctIndex = -1;
     }
 
     private static void onChestClick(Minecraft client, int index, String who) {
-        if (complete || failed || !SimState.canAct(client)) return;
+        if (complete || !SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
-        if (weirdosRoom && WEIRDOS_SPOKEN.size() < 3) {
-            // Hypixel refuses a chest until all three weirdos have spoken: nothing opens and the puzzle is not failed.
-            raw(client, "[NPC] " + WEIRDO_NAMES[Math.max(0, Math.min(index, WEIRDO_NAMES.length - 1))]
-                    + ": Talk to all of us first!");
-            return;
-        }
-        // No answer delay for the standalone arena and Three Weirdos: the bound Quiz room is answered through Oruo's
-        // cooldowns on the server (onOruoPress). An answer counts the moment the question is up; this is a drill.
+        // No answer delay here: the bound Quiz room is answered through Oruo's cooldowns on the server (onOruoPress).
         if (index == correctIndex) {
             complete = true;
-            if (server != null && quizButtons == null) {
-                // Standalone only: in a bound room that position is the pillar top and nothing would put it back.
+            if (server != null) {
                 BlockPos pos = chestPos[index];
                 server.execute(() -> server.overworld().setBlockAndUpdate(pos, Blocks.EMERALD_BLOCK.defaultBlockState()));
             }
             ModChat.send("Sim", ModChat.good("Correct!"));
-            if (!weirdosRoom) {
-                // Oruo's line for the last answer, as Hypixel sends it the moment the answer counts; Auto Quiz ends its run on it.
-                raw(client, "[STATUE] Oruo the Omniscient: " + who + " answered the final question correctly!");
-            }
+            // Oruo's line for the last answer, as Hypixel sends it the moment the answer counts; Auto Quiz ends its run on it.
+            raw(client, "[STATUE] Oruo the Omniscient: " + who + " answered the final question correctly!");
         } else {
-            // Wrong chest: fail like the real puzzle, with the room's own name (this class runs two rooms), which also turns it red on the map.
-            SimPuzzles.reportFail(boundRoom == null ? "Quiz" : boundRoom, boundRoom);
-            if (boundPositions != null && server != null) {
-                // Bound to a real room: failed until a draft, as on Hypixel (reset() would delete the room's own chests).
-                failed = true;
-                ModChat.send("Sim", ModChat.bad("Wrong answer - an Architect's First Draft restarts it."));
-            } else {
-                ModChat.send("Sim", ModChat.bad("Wrong answer - resetting. Build again to retry."));
-                reset();
-            }
+            SimPuzzles.reportFail("Quiz");
+            ModChat.send("Sim", ModChat.bad("Wrong answer - resetting. Build again to retry."));
+            reset();
         }
     }
 
@@ -849,7 +460,6 @@ public final class SimQuizPuzzle {
 
     /** Oruo's name stand, room-relative (see above). */
     private static final int[] ORUO_NAME_REL = {15, 71, 16};
-    private static volatile BlockPos oruoName;
     /** The bound room's footprint {minX, minZ, maxX, maxZ}, where walking in starts Oruo; null when not armed. */
     private static volatile int[] oruoArea;
     /** Players standing in {@link #oruoArea} as of the last server tick: only a step in from outside starts him. */
@@ -893,7 +503,7 @@ public final class SimQuizPuzzle {
     private static final List<long[]> ORUO_ACCEPTED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** True while this class runs a bound Quiz room (answered on the server through Oruo's locks). */
-    private static boolean oruoRoom() { return built && boundRoom != null && !weirdosRoom && quizButtons != null; }
+    private static boolean oruoRoom() { return built && quizButtons != null; }
 
     private static void forgetOruo() {
         oruoFlow = "IDLE";
@@ -905,7 +515,6 @@ public final class SimQuizPuzzle {
         ORUO_ASKED.clear();
         ORUO_ACCEPTED.clear();
         oruoRefused = 0;
-        oruoName = null;
         oruoArea = null;
         ORUO_INSIDE.clear();
     }
@@ -1122,7 +731,6 @@ public final class SimQuizPuzzle {
             ModChat.send("Sim", ModChat.bad("Wrong answer - an Architect's First Draft restarts it."));
             forgetOruoFlowOnly();
             oruoFlow = "FAILED";
-            failed = true;
             return;
         }
         ORUO_ACCEPTED.add(new long[]{q, now, oruoOpenAt});
@@ -1153,25 +761,16 @@ public final class SimQuizPuzzle {
     }
 
     /**
-     * An Architect's First Draft on a failed bound room: Oruo back to not started (a player in the room begins him at
-     * once), or a new question on Three Weirdos' chests.
+     * An Architect's First Draft on a failed bound room: Oruo back to not started (a player in the room begins him at once).
      *
      * @return false for a standalone arena (the caller resets it the old way)
      */
     static boolean restartFailed() {
-        BlockPos[] positions = boundPositions;
         MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
-        if (boundRoom == null || positions == null || server == null) return false;
-        failed = false;
-        askedAtMs = 0L;
-        announced = false;
+        if (!oruoRoom() || server == null) return false;
         server.execute(() -> {
-            if (oruoRoom()) {
-                forgetOruoFlowOnly();
-                ORUO_INSIDE.clear();
-            } else {
-                newQuestion(server.overworld(), positions, true, true);
-            }
+            forgetOruoFlowOnly();
+            ORUO_INSIDE.clear();
         });
         return true;
     }

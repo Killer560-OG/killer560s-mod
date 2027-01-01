@@ -1219,7 +1219,7 @@ take a trap or a puzzle (neither can be cut short); a Water Board reached inside
 Simulator over 120-150 shuffled floors, whole run: gaps on against off 1.6-1.8 s; any kind of work instead of clears only
 0.02-0.11 s on average (other clears are usually left; about 5-6 s in a run like his). Not built, for what they gave: room
 after room in one wait 0.02-0.03 s, a big room split over several waits at most the 1.1-1.3 s a game still stands, a better
-place for the board in the tour 0.08-0.09 s. In the sim a floor cannot hold Layers (no L-shaped room is generated); Bridges
+place for the board in the tour 0.08-0.09 s. The sim had no L-shaped rooms then, so Bridges
 stands in for it in 1223-sim-tttgaps-last.
 
 ## Leaving Water Board mid-way needs the solver to keep its board (ac-puzzle-interleave-1129, 2026-11-29)

@@ -21,7 +21,15 @@ for a in "$@"; do
 done
 rm -rf build/layoutsim
 javac -nowarn -proc:none -cp "$GSON$SEP$SLF" -d build/layoutsim \
-  $(find tools/layoutsim/stubs -name '*.java') \
+  $(find tools/layoutsim/stubs tools/layoutsim/rotstubs -name '*.java') \
+  src/main/java/com/killer560/hub/roomdatabase/RoomEntry.java \
+  src/main/java/com/killer560/hub/roomsim/RoomCaptureRotation.java \
+  src/main/java/com/killer560/hub/livemap/predict/LayoutGuesser.java \
+  src/main/java/com/killer560/hub/livemap/predict/LayoutModel.java \
+  src/main/java/com/killer560/hub/livemap/predict/RoomDoorways.java \
+  src/main/java/com/killer560/hub/livemap/predict/RoomOdds.java \
+  src/main/java/com/killer560/hub/roomsim/SimRealFloor.java \
+  src/main/java/com/killer560/hub/roomsim/RoomLShape.java \
   src/main/java/com/killer560/hub/roomsim/SimFloorLayout.java \
   src/main/java/com/killer560/hub/roomsim/RoomDoors.java \
   src/main/java/com/killer560/hub/roomsim/SimWitherDoors.java tools/layoutsim/LayoutSim.java

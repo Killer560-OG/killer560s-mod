@@ -170,7 +170,7 @@ public final class SimRunHistory {
 
     /**
      * The paste rotation for every room id of {@code map}. Recorded: the run's database rotation less the capture's own
-     * turn, kept unless a different turn fits the run's doors strictly better. Not recorded (older runs): the turn whose
+     * turn; while that turn is in doubt, another one that fits the run's doors strictly better. Not recorded: the turn whose
      * doorways back the most of the run's doors, among the turns whose footprint fits the room's cells.
      */
     static int[] pasteRotations(RunRecord.MapSnapshot map) {
@@ -250,6 +250,8 @@ public final class SimRunHistory {
                 }
             }
             if (rot == recorded) {
+                // A door the capture shows no doorway for was shut on the capture's own run: no reason to turn the room.
+                if (!RoomCaptureRotation.uncertainForRecording(room)) return recorded;
                 recordedMissed = missed;
             }
             if (missed < bestMissed) {

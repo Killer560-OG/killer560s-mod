@@ -18,7 +18,7 @@ search (y64 to y86) also took openings that are not doors:
 - **Quad Lava E0** (y77..80): a 5x4 red terracotta panel in a three-thick east wall; red terracotta is in the doorway set
   as a shut blood door.
 - **Twenty open edges of L rooms' empty quarters** (two each in Altar, Chambers, Dino Site, Lava Ravine, Layers, Melon,
-  Pirate, Spider, Well, Withermancer). Generated floors leave L rooms out; only a drawn or pinned L could join there.
+  Pirate, Spider, Well, Withermancer). `RoomDoors` leaves those two edges out and measures the L's two walls round that quarter.
 
 Before the fix, testkit 1446 (three runs) joined a neighbor through Mage N1 on 21-25 of 30 pinned F7s and through Quad
 Lava E0 on 20-23, cutting 25 and 23 solid capture blocks (tunnels into stone or through Hypixel's solid wall); after, 0 of

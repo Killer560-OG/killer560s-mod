@@ -58,8 +58,7 @@ database lists 4. Not a translation fault - do not chase it as one.
 ## Bad captures
 
 - An L-shaped room is captured as its 2x2 bounding box, and nine of his eleven have a NEIGHBORING room's geometry in
-  the quarter they do not occupy. They are excluded from generated floors until the capture records which quadrant is
-  real. Hand-drawn maps are not filtered.
+  the quarter they do not occupy. Every floor build leaves that quarter of the capture out.
 - An L room's missing quarter is decided ONLY by `roomsim/RoomLShape` (room-database core of each tile's center column,
   then a wholly empty tile). "Emptiest in y 66..99" read Lava Ravine's ravine as missing and kept Market's Chains
   quarter; the solo map, `SimRoomIndex`, the paste clear and the spawn all ask it (testkit 97-sim-lshape, 2026-10-14).

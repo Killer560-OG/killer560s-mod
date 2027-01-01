@@ -17,6 +17,36 @@ Part of the sim docs: [SIM.md](SIM.md). Doorways and the carve: [SIM-DOORS.md](S
   at 90; the layout's flood fill and the capture's size come from different places, so the build compares them and says
   so when they differ ("generated halfway and broke [...] rotated 90 degrees" was this disagreement).
 
+## Floors like Hypixel's (`SimRealFloor`)
+
+Every floor is laid out by `SimRealFloor` first. `SimFloorLayout`, the rest of this file, lays one out only when that finds none for
+what was asked, or when a test sets `SimFloorGen.oldLayoutForTest`.
+
+- **One source.** The layout is a draw of `livemap/predict/LayoutGuesser.floor` from `LayoutModel`, the tables Predict Unseen Rooms
+  uses, so a refit of those (`tools/mapguess/refit.py`) changes the sim too. `RoomOdds` adds which room of a kind it is: in
+  1,855 logged floors every room of a kind comes up as often as the next, but for Default and New Trap (twice), Zodd (0.65), and
+  rooms never seen below a floor, which are rare there (0.03) and not impossible. A room is weighted by nothing else: a count
+  that differs from the rest by chance is not an odd. Floors the sim lays out never feed the tables.
+- **What a real floor has** (F7 logged / sim over 2,000): rooms 20.9 / 20.8, 1x1s 13.9 / 13.9, puzzles 3.2 / 3.2, rooms to blood
+  4.6 / 4.4; always one miniboss room, one trap from F3 on and none below it, a rare room on 3%, no loop of doors, the whole
+  main grid filled. The Entrance, F1 and F2 rest on 37 floors each, mostly alpha's (main's few agree), F3 to F6 on 8 to 27: trust those tables less.
+- **The main grid and the sixth column.** F4 is 5x5 and F5/F6 are 5x6, and only a puzzle room or none stands in each cell of
+  their sixth column (about 2.4, 0.5 and 1.1 a floor). "No empty cell" holds for the main grid only. A logged F4-F6 whose
+  sixth column was not read must never count as one without rooms there.
+- **Doors.** An ordinary 1x1 is used exactly with its own doorways: none walled up, no wall cut. In a bigger room, or one with three
+  or four doors, a capture shows only the doorways that were open on the run it is from, so a door may need a wall cut; then only
+  where `RoomDoors.carveCost` finds floor to walk on. Rooms of one kind trade places first to save cuts.
+- **Turns** follow from the doorways: in every capture a room's doorways agree with the way it is turned.
+- **Sliders, pins and filters win over the odds.** Random takes what real floors have, a number is met exactly, also one no real
+  floor has. What the draws miss goes to `SimFloorLayout` (logged once as "laid out without the real floors' odds").
+- Rooms of recent floors are less likely only among rooms of equal odds.
+- No clock is read, so a seed gives the same floor on every PC. 4 to 12 ms a floor.
+- Seeds picked on the old layout give other floors now: full clear times from before and after cannot be compared. The testkit's
+  `TESTKIT_SIMLAYOUT=old` lays old seeds out as before.
+- **L rooms** stand on three cells; another room can stand in the quarter they leave out. `Placement.hole` and `RoomLShape` say which
+  quarter, `RoomDoors` measures the two walls round it (`INNER` edges, one tile in from the box), and the paste always leaves that
+  quarter of the capture out, since it holds a piece of another room. `SimFloorLayout` reserves whole boxes and never adds one.
+
 ## Laying out a floor (`SimFloorLayout`)
 
 - `SimFloorGen.plan(...)` lays out a floor without touching the world, and needs no Minecraft classes below it
@@ -41,7 +71,7 @@ Part of the sim docs: [SIM.md](SIM.md). Doorways and the carve: [SIM-DOORS.md](S
 - **Blood and fairy never touch, in both directions, and the fairy is never linked to the entrance.** `touchesFairy` only
   stopped blood landing next to fairy, and the extra-door pass opened a door wherever two doorways faced, including
   fairy-to-entrance. `SimFloorLayout.forbiddenPair` refuses those links in the growth and the pin-waking pass.
-- **Every generated floor has a trap.** Trap rooms (type `TRAP`, or Old Trap / New Trap before the database loads; Arrow
+- **Every floor this lays out has a trap.** Trap rooms (type `TRAP`, or Old Trap / New Trap before the database loads; Arrow
   Trap is an ordinary room) are held out of the pool: a 30% roll once a stub is a doorway in, every stub once the floor is
   within eight cells or five rooms of done. "Has a trap" ranks just under "has blood"; `SimFloorLayout.ensureTrap` swaps a
   trap in for an unpinned 1x1 NORMAL room whose links its doorways cover, bricking extra doorways. With a 1x1-only pool

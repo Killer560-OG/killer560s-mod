@@ -55,6 +55,9 @@ public final class RoomDoors {
     /** Highest tile index a side can hold; bounds the packed edge key. */
     private static final int MAX_TILES = 8;
 
+    /** Added to an edge's index when it lies one tile in from the room's box: an L's two walls round its missing quarter. */
+    public static final int INNER = 4;
+
     private static final Map<String, Mask> CACHE = new ConcurrentHashMap<>();
 
     private RoomDoors() {
@@ -135,18 +138,12 @@ public final class RoomDoors {
         if (room == null || !room.usable()) return null;
         int tilesX = Math.max(1, (room.sizeX - 1) / (RoomLibrary.TILE + 1));
         int tilesZ = Math.max(1, (room.sizeZ - 1) / (RoomLibrary.TILE + 1));
-        int m = room.margin;
         java.util.BitSet joined = joined(room);
         Map<Integer, Integer> cost = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < tilesX; i++) {
-            int cx = m + RoomLibrary.TILE / 2 + i * (RoomLibrary.TILE + 1);
-            costAt(cost, edge(NORTH, i), room, joined, cx, m, 1, 0, 0, 1);
-            costAt(cost, edge(SOUTH, i), room, joined, cx, room.sizeZ - 1 - m, 1, 0, 0, -1);
-        }
-        for (int j = 0; j < tilesZ; j++) {
-            int cz = m + RoomLibrary.TILE / 2 + j * (RoomLibrary.TILE + 1);
-            costAt(cost, edge(WEST, j), room, joined, m, cz, 0, 1, 1, 0);
-            costAt(cost, edge(EAST, j), room, joined, room.sizeX - 1 - m, cz, 0, 1, -1, 0);
+        for (int packed : outline(room, tilesX, tilesZ)) {
+            int side = sideOf(packed);
+            int[] w = wall(room, packed, 0);
+            costAt(cost, packed, room, joined, w[0], w[1], Math.abs(DZ[side]), Math.abs(DX[side]), -DX[side], -DZ[side]);
         }
         Map<Integer, Integer> fresh = java.util.Collections.unmodifiableMap(cost);
         CARVABLE.put(name, fresh);
@@ -167,7 +164,12 @@ public final class RoomDoors {
 
     private static void costAt(Map<Integer, Integer> cost, int packed, RoomLibrary.Room room,
                                java.util.BitSet joined, int wallX, int wallZ, int alongX, int alongZ, int inX, int inZ) {
-        if (!standBehind(room, joined, wallX, wallZ, alongX, alongZ, inX, inZ)) return;
+        if (standBehind(room, joined, wallX, wallZ, alongX, alongZ, inX, inZ)) {
+            cost.put(packed, solidBehind(room, wallX, wallZ, alongX, alongZ, inX, inZ));
+        }
+    }
+
+    private static int solidBehind(RoomLibrary.Room room, int wallX, int wallZ, int alongX, int alongZ, int inX, int inZ) {
         int solid = 0;
         for (int in = 1; in <= 2; in++) {
             for (int w = -1; w <= 1; w++) {
@@ -178,7 +180,7 @@ public final class RoomDoors {
                 }
             }
         }
-        cost.put(packed, solid);
+        return solid;
     }
 
     private static final Map<String, Map<Integer, Integer>> CARVABLE = new ConcurrentHashMap<>();
@@ -227,17 +229,24 @@ public final class RoomDoors {
     private static java.util.BitSet joined(RoomLibrary.Room room) {
         Mask doors = detect(room);
         if (doors.edges().isEmpty()) return null;
-        int m = room.margin;
         java.util.BitSet seen = new java.util.BitSet();
+        int[] notch = RoomLShape.missingTile(room);
+        if (notch != null) {
+            // The quarter an L does not cover holds another room's air: no way through there.
+            int x0 = room.margin + notch[0] * (RoomLibrary.TILE + 1);
+            int z0 = room.margin + notch[1] * (RoomLibrary.TILE + 1);
+            for (int y = Math.max(room.minY, DOOR_FLOOR_Y - JOIN_BELOW); y <= Math.min(room.maxY, DOOR_FLOOR_Y + JOIN_ABOVE); y++) {
+                for (int i = 0; i < RoomLibrary.TILE * RoomLibrary.TILE; i++) {
+                    seen.set(room.index(x0 + i % RoomLibrary.TILE, y, z0 + i / RoomLibrary.TILE));
+                }
+            }
+        }
         java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
         for (int packed : doors.edges()) {
-            int side = sideOf(packed);
-            int at = m + RoomLibrary.TILE / 2 + indexOf(packed) * (RoomLibrary.TILE + 1);
             // Just inside the wall; the wall plane itself can hold the captured door's blocks.
-            int x = side == EAST ? room.sizeX - 2 - m : side == WEST ? m + 1 : at;
-            int z = side == SOUTH ? room.sizeZ - 2 - m : side == NORTH ? m + 1 : at;
+            int[] w = wall(room, packed, 1);
             for (int up = 0; up < DOOR_HEIGHT; up++) {
-                join(room, seen, queue, x, DOOR_FLOOR_Y + up, z);
+                join(room, seen, queue, w[0], DOOR_FLOOR_Y + up, w[1]);
             }
         }
         while (!queue.isEmpty()) {
@@ -299,8 +308,8 @@ public final class RoomDoors {
             Set<Integer> next = new LinkedHashSet<>();
             for (int packed : current.edges()) {
                 int side = sideOf(packed);
-                int index = indexOf(packed);
-                next.add(switch (side) {
+                int index = indexOf(packed) % INNER;
+                next.add(indexOf(packed) - index + switch (side) {
                     case NORTH -> edge(EAST, index);
                     case EAST -> edge(SOUTH, current.tilesZ() - 1 - index);
                     case SOUTH -> edge(WEST, index);
@@ -318,6 +327,10 @@ public final class RoomDoors {
      * @return {@code {cellX, cellZ}} of the room's own cell that the doorway is in
      */
     public static int[] doorCell(int originX, int originZ, int tilesX, int tilesZ, int side, int index) {
+        if (index >= INNER) {
+            int[] outer = doorCell(originX, originZ, tilesX, tilesZ, side, index - INNER);
+            return new int[]{outer[0] - DX[side], outer[1] - DZ[side]};
+        }
         return switch (side) {
             case NORTH -> new int[]{originX + index, originZ};
             case SOUTH -> new int[]{originX + index, originZ + tilesZ - 1};
@@ -348,28 +361,56 @@ public final class RoomDoors {
     private static Mask detect(RoomLibrary.Room room) {
         int tilesX = Math.max(1, (room.sizeX - 1) / (RoomLibrary.TILE + 1));
         int tilesZ = Math.max(1, (room.sizeZ - 1) / (RoomLibrary.TILE + 1));
-        int margin = room.margin;
         Set<Integer> edges = new LinkedHashSet<>();
-
-        for (int i = 0; i < tilesX; i++) {
-            int cx = margin + RoomLibrary.TILE / 2 + i * (RoomLibrary.TILE + 1);
-            if (openAlongX(room, cx, margin)) {
-                edges.add(edge(NORTH, i));
-            }
-            if (openAlongX(room, cx, room.sizeZ - 1 - margin)) {
-                edges.add(edge(SOUTH, i));
-            }
-        }
-        for (int j = 0; j < tilesZ; j++) {
-            int cz = margin + RoomLibrary.TILE / 2 + j * (RoomLibrary.TILE + 1);
-            if (openAlongZ(room, margin, cz)) {
-                edges.add(edge(WEST, j));
-            }
-            if (openAlongZ(room, room.sizeX - 1 - margin, cz)) {
-                edges.add(edge(EAST, j));
+        for (int packed : outline(room, tilesX, tilesZ)) {
+            int[] w = wall(room, packed, 0);
+            int side = sideOf(packed);
+            // Chambers has a shut blood door in an inner wall with a solid layer right behind it: a wall, not a way in.
+            boolean plugged = indexOf(packed) >= INNER
+                    && solidBehind(room, w[0], w[1], Math.abs(DZ[side]), Math.abs(DX[side]), -DX[side], -DZ[side]) > 2;
+            if (!plugged && (DZ[side] != 0 ? openAlongX(room, w[0], w[1]) : openAlongZ(room, w[0], w[1]))) {
+                edges.add(packed);
             }
         }
         return new Mask(tilesX, tilesZ, edges);
+    }
+
+    /** Every tile edge on the room's outside, in the capture's frame: its box's, and for an L those round its missing quarter instead. */
+    private static List<Integer> outline(RoomLibrary.Room room, int tilesX, int tilesZ) {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < tilesX; i++) {
+            out.add(edge(NORTH, i));
+            out.add(edge(SOUTH, i));
+        }
+        for (int j = 0; j < tilesZ; j++) {
+            out.add(edge(WEST, j));
+            out.add(edge(EAST, j));
+        }
+        int[] notch = RoomLShape.missingTile(room);
+        if (notch != null) {
+            for (int side = 0; side < 4; side++) {
+                int index = DX[side] == 0 ? notch[0] : notch[1];
+                int[] cell = doorCell(0, 0, tilesX, tilesZ, side, index);
+                if (cell[0] == notch[0] && cell[1] == notch[1]) {
+                    out.remove((Integer) edge(side, index));
+                    out.add(edge(side, index + INNER));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The middle column of an edge's wall in the capture, {@code in} blocks inward. */
+    static int[] wall(RoomLibrary.Room room, int packed, int in) {
+        int side = sideOf(packed);
+        int at = room.margin + RoomLibrary.TILE / 2 + indexOf(packed) % INNER * (RoomLibrary.TILE + 1);
+        int deep = room.margin + in + (indexOf(packed) >= INNER ? RoomLibrary.TILE + 1 : 0);
+        return switch (side) {
+            case NORTH -> new int[]{at, deep};
+            case SOUTH -> new int[]{at, room.sizeZ - 1 - deep};
+            case WEST -> new int[]{deep, at};
+            default -> new int[]{room.sizeX - 1 - deep, at};
+        };
     }
 
     /** A doorway in a wall that runs along X (the three blocks vary in X, the wall's Z is fixed). */

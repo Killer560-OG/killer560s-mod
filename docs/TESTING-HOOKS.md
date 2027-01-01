@@ -134,6 +134,12 @@ No property. `ChatObserver.failures()` counts every listener or rewriter throw i
 `lastFailure()` names the most recent (`<listener class>: <exception>`), and `failuresByListener()` gives the
 count per listener. A harness asserts `failures()` did not move across a scenario.
 
+## The sim's old floor layout (`roomsim/SimFloorGen`)
+
+`SimFloorGen.oldLayoutForTest = true` lays every floor out with `SimFloorLayout` and the same draws from the RNG as before
+`SimRealFloor`, so a seed recorded on an older jar gives its old floor. The testkit sets it for cases that seed the RNG themselves and
+with `TESTKIT_SIMLAYOUT=old`.
+
 ## The sim's tab list (`roomsim/SimTabList`)
 
 No property. The dungeon sim's integrated server publishes a Hypixel-shaped tab list (80 fake player-info

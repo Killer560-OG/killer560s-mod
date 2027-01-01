@@ -41,6 +41,7 @@ public final class SimPuzzles {
         RESETS.put("blaze", SimBlazePuzzle::reset);
         RESETS.put("creeper", SimCreeperPuzzle::reset);
         RESETS.put("quiz", SimQuizPuzzle::reset);
+        RESETS.put("weirdos", SimWeirdosPuzzle::reset);
         RESETS.put("tictactoe", SimTicTacToePuzzle::reset);
         RESETS.put("water", SimWaterPuzzle::reset);
         RESETS.put("boulder", SimBoulderPuzzle::reset);
@@ -50,6 +51,7 @@ public final class SimPuzzles {
         FORGETS.put("blaze", SimBlazePuzzle::forget);
         FORGETS.put("creeper", SimCreeperPuzzle::forget);
         FORGETS.put("quiz", SimQuizPuzzle::forget);
+        FORGETS.put("weirdos", SimWeirdosPuzzle::forget);
         FORGETS.put("tictactoe", SimTicTacToePuzzle::forget);
         FORGETS.put("water", SimWaterPuzzle::forget);
         FORGETS.put("boulder", SimBoulderPuzzle::forget);
@@ -59,6 +61,7 @@ public final class SimPuzzles {
         COMPLETE.put("blaze", SimBlazePuzzle::isComplete);
         COMPLETE.put("creeper", SimCreeperPuzzle::isComplete);
         COMPLETE.put("quiz", SimQuizPuzzle::isComplete);
+        COMPLETE.put("weirdos", SimWeirdosPuzzle::isComplete);
         COMPLETE.put("tictactoe", SimTicTacToePuzzle::isComplete);
         COMPLETE.put("water", SimWaterPuzzle::isComplete);
         COMPLETE.put("boulder", SimBoulderPuzzle::isComplete);
@@ -90,8 +93,7 @@ public final class SimPuzzles {
 
     /**
      * Whether the puzzle in the room of this NAME is solved, the per-room signal tests read by reflection. Boulder: chest
-     * opened or a way open ({@code isComplete}); Three Weirdos / Quiz: the right answer in THAT room (both run on
-     * {@code SimQuizPuzzle}); Water Board: its chest opened; Tic Tac Toe: finished without the AI winning; Teleport Maze:
+     * opened or a way open ({@code isComplete}); Water Board: its chest opened; Tic Tac Toe: finished without the AI winning; Teleport Maze:
      * the end pad reached; the rest: their own {@code isComplete}.
      *
      * @return false for an unknown room name, or a room whose puzzle is not solved
@@ -101,8 +103,8 @@ public final class SimPuzzles {
         if (SOLVED.contains(roomName.toLowerCase(Locale.ROOT))) return true;
         try {
             return switch (roomName.toLowerCase(Locale.ROOT)) {
-                case "three weirdos" -> SimQuizPuzzle.isWeirdosComplete();
-                case "quiz" -> SimQuizPuzzle.isQuizComplete();
+                case "three weirdos" -> SimWeirdosPuzzle.isComplete();
+                case "quiz" -> SimQuizPuzzle.isComplete();
                 case "boulder" -> SimBoulderPuzzle.isComplete();
                 case "water board" -> SimWaterPuzzle.isRoomDone();
                 case "tic tac toe" -> SimTicTacToePuzzle.isComplete();
@@ -156,7 +158,10 @@ public final class SimPuzzles {
                         })));
     }
 
-    /** Every puzzle's name, in the order they are offered. */
+    /** Drops every puzzle's bookkeeping, see {@link #forget(String)}. */
+    public static void forgetAll() { FORGETS.keySet().forEach(SimPuzzles::forget); }
+
+    /** Every puzzle that can be built on its own, in the order they are offered. */
     public static java.util.List<String> names() { return java.util.List.copyOf(BUILDERS.keySet()); }
 
     /**
@@ -198,7 +203,7 @@ public final class SimPuzzles {
 
     /**
      * The same, for a puzzle that knows which ROOM it is bound to, so the room turns red on the dungeon map. Room name,
-     * not puzzle name: Three Weirdos runs on {@code SimQuizPuzzle}.
+     * not puzzle name: the two blaze rooms share one puzzle.
      */
     public static void reportFail(String puzzleName, String roomName) {
         if (roomName != null) {
@@ -277,6 +282,7 @@ public final class SimPuzzles {
             if (key.equals("boulder") && !BUILT_BOULDER.getAsBoolean()) continue;
             if (key.equals("blaze") && SimBlazePuzzle.restartFailed()
                     || key.equals("tictactoe") && SimTicTacToePuzzle.restartFailed()
+                    || key.equals("weirdos") && SimWeirdosPuzzle.restartFailed()
                     || key.equals("quiz") && SimQuizPuzzle.restartFailed()) {
                 n++;
                 continue;

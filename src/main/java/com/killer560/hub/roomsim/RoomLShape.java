@@ -105,7 +105,11 @@ public final class RoomLShape {
     /** The missing quarter turned to the paste rotation: which PLACED tile ({@code {tx, tz}} from its anchor cell) is not the room. Null for a non-L. */
     public static int[] missingTilePasted(RoomLibrary.Room room, int rotation) {
         int[] m = missingTile(room);
-        if (m == null) return null;
+        return m == null ? null : turned(m, rotation);
+    }
+
+    /** A tile of a 2x2 capture, turned to the paste rotation. */
+    static int[] turned(int[] m, int rotation) {
         // The mapping rotateLocal applies to blocks, on tiles.
         return switch (Math.floorMod(rotation, 360)) {
             case 90 -> new int[]{1 - m[1], m[0]};

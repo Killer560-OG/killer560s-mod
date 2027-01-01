@@ -188,7 +188,7 @@ ScoreCalculator and IslandDetector. Legacy requires it. What the library asks a 
   floor height; `SimAltitude` stores it there).
 
 The room scanner (libscanner-1206) is in the library too: `livemap/LiveMapFeature` is now only the grid (world scan, room
-groups, rotation, boss latch), with `DungeonLayout`, `DungeonMapScanner`, `PartyMapIntel`, `DummyLevers`, `partydata/PartyRoomIntel`
+groups, rotation, boss latch), with `DungeonLayout`, `predict/LayoutGuesser` and its tables (the sim lays its floors out with them), `DungeonMapScanner`, `PartyMapIntel`, `DummyLevers`, `partydata/PartyRoomIntel`
 and the `chunkcache` package (Chunk Cache, its mixins). The map's drawing stays in legacy (`livemap/LiveMapHudElement`, the
 map-click cells in `InteractiveMapFeature`). Its hooks, set in `livemap/MapHooks.install()` from LegacyDungeonHooks:
 `LiveMapFeature.addScanConsumer(name, on)` (the world scan runs while any consumer is on; every feature that reads rooms adds

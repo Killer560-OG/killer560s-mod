@@ -25,6 +25,9 @@ public final class SimFloorGen {
 
     private static final Random RNG = new Random();
 
+    /** Testkit: lay floors out by {@link SimFloorLayout} alone, so a seed recorded on it still gives its floor. */
+    public static volatile boolean oldLayoutForTest;
+
     /** The room grid inside {@link DungeonLayout}'s 11x11: rooms sit on even coordinates, doors between. */
     private static final int ROOM_GRID = (DungeonLayout.GRID + 1) / 2;
 
@@ -239,18 +242,30 @@ public final class SimFloorGen {
             // His runs on E, F1 and F2 had no trap room (every F3+ run had one): only a pinned trap goes in there.
             usable.keySet().removeIf(n -> SimFloorLayout.isTrap(n, typeOf(n)) && (pinned == null || !pinned.containsValue(n)));
         }
-        usable = capChampions(usable, pinned);
+        boolean anyPuzzles = puzzles == SimSlider.RANDOM;
+        boolean anyWalk = roomsToBlood == SimSlider.RANDOM;
+        if (anyWalk) {
+            roomsToBlood = MIN_ROOMS_TO_BLOOD + RNG.nextInt(floor.maxRoomsToBlood() - MIN_ROOMS_TO_BLOOD + 1);
+        }
 
         int wantRooms = Math.min(floor.rooms, floor.cells);
         int wantCells = Math.max(wantRooms, Math.min(floor.cells, ROOM_GRID * ROOM_GRID));
         // The slider does not count blood, the green room or the fairy: the path is the Entrance, exactly this many
         // rooms with the Fairy among them, and Blood. Both values are clamped to what this floor holds.
         int wantDistance = Math.max(MIN_ROOMS_TO_BLOOD, Math.min(floor.maxRoomsToBlood(), roomsToBlood));
-        int wantPuzzles = Math.max(MIN_PUZZLES, Math.min(floor.maxPuzzles(wantDistance), puzzles));
+        int mostPuzzles = floor.maxPuzzles(wantDistance);
+        int wantPuzzles = anyPuzzles ? MIN_PUZZLES + RNG.nextInt(mostPuzzles - MIN_PUZZLES + 1)
+                : Math.max(MIN_PUZZLES, Math.min(mostPuzzles, puzzles));
 
         SimRecencyStore.ensureLoaded();
-        SimFloorLayout.PinnedFloor pinnedOut = SimFloorLayout.generate(
-                usable, wantRooms, wantCells, wantPuzzles, wantDistance, pinned, RNG, floor.across, floor.down);
+        SimFloorLayout.PinnedFloor pinnedOut = oldLayoutForTest ? null : SimRealFloor.generate(usable, floor.ordinal(),
+                floor.across, floor.down, anyPuzzles ? SimSlider.RANDOM : wantPuzzles,
+                anyWalk ? SimSlider.RANDOM : wantDistance, pinned, RNG);
+        if (pinnedOut == null) {
+            LOGGER.info("Sim floor: laid out without the real floors' odds");
+            pinnedOut = SimFloorLayout.generate(capChampions(usable, pinned), wantRooms, wantCells, wantPuzzles,
+                    wantDistance, pinned, RNG, floor.across, floor.down);
+        }
         if (pinnedOut != null) {
             SimRecencyStore.save();
         }
@@ -281,7 +296,9 @@ public final class SimFloorGen {
             List<int[]> cells = new ArrayList<>();
             for (int a = 0; a < p.cellsX(); a++) {
                 for (int c = 0; c < p.cellsZ(); c++) {
-                    cells.add(new int[]{p.originX() + a, p.originZ() + c});
+                    if (p.covers(a, c)) {
+                        cells.add(new int[]{p.originX() + a, p.originZ() + c});
+                    }
                 }
             }
             markRoomCells(cellRoom, cellRotation, cells, id, p.rotation());
@@ -326,7 +343,7 @@ public final class SimFloorGen {
                 wantCells, doors, laid.openDoors().size());
         // Measured on the doors written, not the layout's growth depth (which is not what the doors see).
         int[] path = SimFloorLayout.pathToBlood(laid);
-        if (path[0] != wantDistance || path[1] == 0) {
+        if (!anyWalk && path[0] != wantDistance || path[1] == 0) {
             LOGGER.warn("Sim floor: {} room(s) to blood (asked for {}), fairy {} the path", path[0], wantDistance,
                     path[1] == 1 ? "on" : "NOT on");
         }
@@ -670,7 +687,7 @@ public final class SimFloorGen {
     private static void markRoomCells(int[] cellRoom, int[] cellRotation, List<int[]> cells, int id,
                                       int rotation) {
         // The whole grid box the tiles span: every tile cell plus every connector, including a 2x2's center
-        // (reached by no edge midpoint). The reserved cells are always a rectangle, so the box is the room.
+        // (reached by no edge midpoint). Only an L is no rectangle: its tiles and the two connectors between them.
         int minX = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
@@ -683,11 +700,28 @@ public final class SimFloorGen {
         }
         for (int gz = minZ * 2; gz <= maxZ * 2; gz++) {
             for (int gx = minX * 2; gx <= maxX * 2; gx++) {
+                if (cells.size() == 3 && minX != maxX && minZ != maxZ && !between(cells, gx, gz)) {
+                    continue;
+                }
                 int cell = gz * DungeonLayout.GRID + gx;
                 cellRoom[cell] = id;
                 cellRotation[cell] = rotation;
             }
         }
+    }
+
+    /** Whether every room cell the grid cell lies on or between is one of {@code cells}. */
+    private static boolean between(List<int[]> cells, int gx, int gz) {
+        for (int x = gx / 2; x <= (gx + 1) / 2; x++) {
+            for (int z = gz / 2; z <= (gz + 1) / 2; z++) {
+                int fx = x;
+                int fz = z;
+                if (cells.stream().noneMatch(c -> c[0] == fx && c[1] == fz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** Room cell to the 11x11 grid index - rooms live on even coordinates. */

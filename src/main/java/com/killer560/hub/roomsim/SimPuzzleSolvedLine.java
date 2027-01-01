@@ -47,7 +47,7 @@ public final class SimPuzzleSolvedLine {
             UUID who = client.player.getUUID();
             String name = solverName(room, client.player.getGameProfile().name());
             String what = "Tic Tac Toe".equals(room) ? "tied Tic Tac Toe"
-                    : "wasn't fooled by " + com.killer560.hub.roomsim.puzzles.SimQuizPuzzle.correctWeirdoName();
+                    : "wasn't fooled by " + com.killer560.hub.roomsim.puzzles.SimWeirdosPuzzle.correctName();
             String line = "PUZZLE SOLVED! " + name + " " + what + "! Good job!";
             server.execute(() -> {
                 if (!com.killer560.hub.roomsim.SimCoop.guestSpots().isEmpty()) {

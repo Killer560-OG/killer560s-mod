@@ -184,7 +184,7 @@ public final class SimTabList {
             } else if (SimRoomState.isFailed(name)) {
                 state = 1;
             } else if (com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(name)) {
-                // By the ROOM, not the class key: Quiz and Three Weirdos share "quiz", and solving one is not both.
+                // By the ROOM, not the class key: the two blaze rooms share one, and solving one is not both.
                 state = 2;
             } else {
                 state = 3;

@@ -41,7 +41,7 @@ the auto runs the same there). The rooms themselves are in [SIM-PUZZLES.md](SIM-
   `AutoReposition` aims with `AutoPuzzleUtil.etherwarpAim` (TeleportUtils' verified face-center aim, the as fallback).
 - **Test aids.** `SimPuzzles.isComplete(name)`: one solved signal per puzzle, by key (`icepath`) or live-map name
   (`Ice Path`; a blaze room name is true only when the armed arena is that room). `SimPuzzles.isRoomComplete(roomName)`:
-  per ROOM (`isWeirdosComplete`/`isQuizComplete` tell the shared `SimQuizPuzzle` apart; Boulder's is the path opening).
+  per ROOM (Boulder's is the path opening).
   `SimCreeperPuzzle.joinedCount()`, `SimBlazePuzzle.killedInOrder()`. Testkit `93-solve-*` plays each auto alone on both
   capture sets (Mod Only Test and Map Logger); round B's record was 3 of 3 launches all five PASS on each.
 

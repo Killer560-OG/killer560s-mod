@@ -126,12 +126,9 @@ public final class SimHost {
             return;
         }
         var floor = SimFloorGen.Floor.F7;
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        int blood = SimFloorGen.MIN_ROOMS_TO_BLOOD + rnd.nextInt(floor.maxRoomsToBlood() - SimFloorGen.MIN_ROOMS_TO_BLOOD + 1);
-        int puzzles = SimFloorGen.MIN_PUZZLES + rnd.nextInt(floor.maxPuzzles(blood) - SimFloorGen.MIN_PUZZLES + 1);
         com.killer560.hub.bosssim.BossFight.stopForClear();
         SimState.setFloorLabel(floor.code);
-        SimFloorGen.generate(mc, floor, puzzles, blood);
+        SimFloorGen.generate(mc, floor, SimSlider.RANDOM, SimSlider.RANDOM);
     }
 
     private static void moveTo(Minecraft mc) {

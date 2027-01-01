@@ -11,6 +11,7 @@ import com.killer560.hub.roomsim.puzzles.SimQuizPuzzle;
 import com.killer560.hub.roomsim.puzzles.SimTeleportMazePuzzle;
 import com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle;
 import com.killer560.hub.roomsim.puzzles.SimWaterPuzzle;
+import com.killer560.hub.roomsim.puzzles.SimWeirdosPuzzle;
 import com.killer560.hub.util.ModLog;
 
 import net.minecraft.core.BlockPos;
@@ -194,8 +195,8 @@ public final class SimRoomPuzzles {
             case "creeper beams" -> "creeper";
             case "boulder" -> "boulder";
             case "ice fill" -> "icefill";
-            // Oruo's trivia and the three weirdos share a shape (SimQuizPuzzle stands in for both).
-            case "quiz", "three weirdos" -> "quiz";
+            case "quiz" -> "quiz";
+            case "three weirdos" -> "weirdos";
             case "higher blaze", "lower blaze" -> "blaze";
             case "ice path" -> "icepath";
             default -> null;
@@ -208,9 +209,7 @@ public final class SimRoomPuzzles {
      */
     static void forgetFloor() {
         // forget(), not reset(): reset() would put the old blocks back over this floor and reads the client.
-        for (String name : com.killer560.hub.roomsim.puzzles.SimPuzzles.names()) {
-            com.killer560.hub.roomsim.puzzles.SimPuzzles.forget(name);
-        }
+        com.killer560.hub.roomsim.puzzles.SimPuzzles.forgetAll();
         // Last floor's red squares with it. Nothing on THIS floor has been failed yet.
         SimRoomState.clear();
         com.killer560.hub.roomsim.puzzles.SimPuzzles.clearSolved();
@@ -430,6 +429,7 @@ public final class SimRoomPuzzles {
             case "icefill" -> SimIceFillPuzzle.bindAt(level, p);
             case "icepath" -> SimIcePathPuzzle.bindAt(level, p);
             case "quiz" -> SimQuizPuzzle.bindAt(level, p);
+            case "weirdos" -> SimWeirdosPuzzle.bindAt(level, p);
             case "blaze" -> SimBlazePuzzle.bindAt(level, p, key.startsWith("higher"));
             default -> false;
         };

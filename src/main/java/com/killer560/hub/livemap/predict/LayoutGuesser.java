@@ -543,7 +543,87 @@ public final class LayoutGuesser {
         return s.best;
     }
 
+    /**
+     * What a whole floor drawn for the sim must hold. Only what the sim cannot do otherwise belongs here; how often a floor
+     * is what stays {@link LayoutModel}'s part.
+     *
+     * @param most     how many rooms of each shape there are to use, those the view already holds among them
+     * @param puzzles  the most puzzles there are rooms for
+     * @param toBlood  rooms on the walk to blood, the fairy room not counted; -1 as the floor falls
+     * @param rare     whether there is a rare room to use
+     * @param anyWalk  the walk to blood may be longer or shorter than real ones, for a {@code toBlood} no real floor has
+     */
+    public record Ask(int[] most, int puzzles, int toBlood, int champions, int traps, boolean rare, boolean anyWalk) {
+    }
+
+    private static final int FLOOR_DRAWS = 8;
+
+    /**
+     * One random floor as the logged ones are, around the rooms {@code v} holds (none: an empty view); null when {@code tries}
+     * draws fitted nothing. Sets the view's entrance and puzzle count where it has none, so a view serves one call.
+     */
+    public static Plan floor(View v, Ask ask, long seed, int tries) {
+        LayoutModel model = LayoutModel.current();
+        SplittableRandom rnd = new SplittableRandom(seed);
+        boolean entrance = false;
+        int puzzles = 0;
+        for (int id = 0; id < v.rooms; id++) {
+            entrance |= v.roomType[id] == ENTRANCE;
+            puzzles += v.roomType[id] == PUZZLE ? 1 : 0;
+        }
+        int main = mainColumns(v.floor, v.cols);
+        if (!entrance) {
+            double[] w = new double[T];
+            for (int t = 0; t < T; t++) {
+                w[t] = v.room[t] == UNKNOWN && t % W < main ? model.entrance(v.floor, t, main, v.rows) : 0;
+            }
+            int t = pick(w, rnd);
+            if (t < 0) {
+                return null;
+            }
+            v.addRoom(ENTRANCE, S11, true, t);
+        }
+        if (v.puzzles < 0) {
+            double[] w = new double[T];
+            for (int k = puzzles; k <= Math.max(puzzles, ask.puzzles); k++) {
+                w[k] = model.puzzles(v.floor, k);
+            }
+            v.puzzles = Math.max(puzzles, pick(w, rnd));
+        }
+        Sampler s = new Sampler(v, rnd.nextLong(), ask);
+        s.run(FLOOR_DRAWS, tries);
+        return s.best;
+    }
+
+    /** The columns that hold rooms of every kind: all but the sixth of floors 4-6. */
+    public static int mainColumns(int floor, int cols) {
+        int main = FLOORS[floor].mainCols;
+        return main > 0 && cols > main ? main : cols;
+    }
+
+    private static int pick(double[] weights, SplittableRandom rnd) {
+        double sum = 0;
+        for (double w : weights) {
+            sum += w;
+        }
+        double at = rnd.nextDouble() * sum;
+        int last = -1;
+        for (int i = 0; i < weights.length; i++) {
+            if (weights[i] > 0) {
+                last = i;
+                at -= weights[i];
+                if (at < 0) {
+                    break;
+                }
+            }
+        }
+        return last;
+    }
+
     private static final class Sampler {
+        /** Set while a floor is drawn for the sim. */
+        private final Ask ask;
+        private final boolean wantRare;
         private final View v;
         private final SplittableRandom rnd;
         private final boolean relaxed;
@@ -639,6 +719,15 @@ public final class LayoutGuesser {
         private final Map<Long, double[]> maskAcc = new HashMap<>();
 
         Sampler(View v, long seed, boolean relaxed) {
+            this(v, seed, relaxed, null);
+        }
+
+        Sampler(View v, long seed, Ask ask) {
+            this(v, seed, false, ask);
+        }
+
+        private Sampler(View v, long seed, boolean relaxed, Ask ask) {
+            this.ask = ask;
             this.v = v;
             this.rnd = new SplittableRandom(seed);
             this.relaxed = relaxed;
@@ -646,7 +735,8 @@ public final class LayoutGuesser {
             this.model = LayoutModel.current();
             this.cols = v.cols;
             this.rows = v.rows;
-            this.mainCols = fl.mainCols > 0 && cols > fl.mainCols ? fl.mainCols : cols;
+            this.mainCols = mainColumns(v.floor, cols);
+            this.wantRare = ask != null && ask.rare && rnd.nextDouble() < model.rare(v.floor);
             for (int t = 0; t < T; t++) {
                 int c = t % W;
                 int r = t / W;
@@ -808,12 +898,18 @@ public final class LayoutGuesser {
                     digits = digits * 10 + m[s];
                 }
                 if ((count < fl.bigMin || count > fl.bigMax || tiles < fl.tilesMin || tiles > fl.tilesMax)
-                        && !model.hasSeen(v.floor, digits)) {
+                        && !model.hasSeen(v.floor, digits) || ask != null && !holds(m)) {
                     continue;
                 }
                 list.add(m);
                 sets.add(digits);
                 weights.add(model.bigRooms(v.floor, digits));
+            }
+            if (ask != null && !list.isEmpty()) {
+                // one set for the whole floor, so that sets easy to lay do not turn up more often than they should
+                int one = pick(weights.stream().mapToDouble(d -> d).toArray(), rnd);
+                list = List.of(list.get(one));
+                weights = List.of(weights.get(one));
             }
             mixes = list.toArray(new int[0][]);
             mixW = new double[mixes.length];
@@ -829,6 +925,10 @@ public final class LayoutGuesser {
                 pickSum += pickW[i];
             }
             layouts = new double[mixes.length];
+            if (ask != null) {
+                Arrays.fill(layouts, 1);
+                return;
+            }
             long[][] all = null;
             synchronized (LAYOUTS) {
                 for (int i = 0; i < mixes.length; i++) {
@@ -847,6 +947,16 @@ public final class LayoutGuesser {
                     layouts[i] = known;
                 }
             }
+        }
+
+        /** Whether there are rooms for this big-room set, and it has those already placed. */
+        private boolean holds(int[] mix) {
+            for (int s = S12; s <= SL; s++) {
+                if (mix[s] > ask.most[s] || mix[s] < have[s]) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /** The number of ways to lay a set on the empty floor, from the ways each of 1500 random fillings had left. */
@@ -1100,7 +1210,9 @@ public final class LayoutGuesser {
                 int level = Math.max(0, away - 1);
                 if (deg[i] != 1 || isCol[i] || i == entRoom || Long.bitCount(roomMask[i]) != 1
                         || (kType[i] >= 0 && kType[i] != BLOOD) || bloodTile >= 0 && roomAt[bloodTile] != i
-                        || (relaxed ? Math.abs(away) > 3 : away < 0 || steps[i] < fl.steps[0] || level > rank)) {
+                        || (ask != null && ask.anyWalk ? steps[i] < fl.fairyBack + 2
+                        : relaxed ? Math.abs(away) > 3 : away < 0 || steps[i] < fl.steps[0] || level > rank)
+                        || ask != null && ask.toBlood >= 0 && walkRooms(i) != ask.toBlood) {
                     continue;
                 }
                 int at = from[i];
@@ -1111,7 +1223,7 @@ public final class LayoutGuesser {
                         || (kType[at] >= 0 && kType[at] != FAIRY) || fairyTile >= 0 && roomAt[fairyTile] != at || !walkFits(i)) {
                     continue;
                 }
-                if (level < rank && !relaxed) {
+                if (level < rank && !relaxed && (ask == null || !ask.anyWalk)) {
                     rank = level;
                     found = 0;
                 }
@@ -1125,7 +1237,7 @@ public final class LayoutGuesser {
             }
             bloodRoom = pick;
             fairyRoom = fairy;
-            ways *= rank > 0 && !relaxed ? LayoutModel.NEARER : 1;
+            ways *= rank > 0 && rank < T && !relaxed ? LayoutModel.NEARER : 1;
             pathLen = 0;
             for (int at = pick; at != entRoom; at = from[at]) {
                 pathLen++;
@@ -1136,6 +1248,15 @@ public final class LayoutGuesser {
                 ways *= LayoutModel.WALK_ROOM * (k == 0 && Long.bitCount(roomMask[at]) == 1 ? LayoutModel.SMALL_FIRST : 1);
             }
             return true;
+        }
+
+        /** Rooms between the entrance and this one, the fairy room left out. */
+        private int walkRooms(int room) {
+            int rooms = -2;
+            for (int at = room; at != entRoom; at = from[at]) {
+                rooms++;
+            }
+            return rooms;
         }
 
         /** Whether the walk to this room goes through every known wither door and no known plain one. */
@@ -1154,8 +1275,8 @@ public final class LayoutGuesser {
         /** Gives the open dead ends their kinds and tallies the draw. */
         private boolean finish() {
             // one-tile dead ends are the specials
-            int trapLeft = fl.traps;
-            int champLeft = 1;
+            int trapLeft = ask == null ? fl.traps : ask.traps;
+            int champLeft = ask == null ? 1 : ask.champions;
             int puzzleKnown = 0;
             int free = 0;
             int column = 0;
@@ -1207,10 +1328,10 @@ public final class LayoutGuesser {
             if (v.puzzles >= 0 && !relaxed) {
                 puzzleLeft = v.puzzles - puzzleKnown - column;
                 rare = free - trapLeft - champLeft - puzzleLeft;
-                if (puzzleLeft < 0 || rare < 0 || rare > 1) {
+                if (puzzleLeft < 0 || rare < 0 || rare > 1 || ask != null && rare == 1 != wantRare) {
                     return false;
                 }
-                w = rare == 1 ? model.rare(v.floor) : 1;
+                w = rare == 1 && ask == null ? model.rare(v.floor) : 1;
                 // each stretch between two puzzles the tab places holds as many hidden ones as it has rows between them
                 int mainPuzzles = v.puzzles - columnAll;
                 if (columnRow < mainPuzzles) {
@@ -1236,6 +1357,20 @@ public final class LayoutGuesser {
                 }
             }
 
+            if (ask != null) {
+                total += ways;
+                if (rnd.nextDouble() * total < ways) {
+                    int[] open = new int[T];
+                    best = new Plan();
+                    for (int i = open(best, open), k = 0; i > 0; k++) {
+                        int at = rnd.nextInt(i);
+                        int kind = k < trapLeft ? TRAP : k < trapLeft + champLeft ? CHAMPION : k < trapLeft + champLeft + rare ? RARE : PUZZLE;
+                        best.type[tile(open[at])] = kind;
+                        open[at] = open[--i];
+                    }
+                }
+                return true;
+            }
             if (chances != null) {
                 propose(trapLeft, champLeft, rare, rows && v.puzzles >= 0 && !relaxed);
                 return true;
@@ -1291,22 +1426,8 @@ public final class LayoutGuesser {
         /** The draw as a floor, its open dead ends given their kinds where each is likeliest; kept if it scores best. */
         private void propose(int trapLeft, int champLeft, int rare, boolean rows) {
             Plan p = new Plan();
-            p.relaxed = relaxed;
-            Arrays.fill(p.type, -1);
             int[] open = new int[T];
-            int m = 0;
-            for (int i = 0; i < n; i++) {
-                boolean end = Long.bitCount(roomMask[i]) == 1 && deg[i] == 1;
-                int k = i == bloodRoom ? BLOOD : kType[i] >= 0 ? kType[i] : i == fairyRoom ? FAIRY : end ? PUZZLE : NORMAL;
-                if (end && i != bloodRoom && i != entRoom && kType[i] < 0 && (!isCol[i] || relaxed)) {
-                    open[m++] = i;
-                }
-                for (long x = roomMask[i]; x != 0; x &= x - 1) {
-                    int t = Long.numberOfTrailingZeros(x);
-                    p.mask[t] = roomMask[i];
-                    p.type[t] = k;
-                }
-            }
+            int m = open(p, open);
             // which open dead ends are not puzzles: every choice of trap, miniboss and rare that leaves each stretch its own
             int[] pick = {-1, -1, -1};
             double most = Double.NEGATIVE_INFINITY;
@@ -1344,16 +1465,36 @@ public final class LayoutGuesser {
                     p.type[tile(open[pick[k]])] = k == 0 ? TRAP : k == 1 ? CHAMPION : RARE;
                 }
             }
-            System.arraycopy(used, 0, p.door, 0, used.length);
-            for (int i = 0; i < pathLen; i++) {
-                p.wither[pathEdge[i]] = true;
-            }
             double score = score(p);
             // the draws do not order two sixth-column puzzles by their tab rows, so the view has the last word
             if (score > bestScore && p.fits(v)) {
                 bestScore = score;
                 best = p;
             }
+        }
+
+        /** Writes the draw into {@code p} and lists its open dead ends, a puzzle each so far; returns how many. */
+        private int open(Plan p, int[] open) {
+            p.relaxed = relaxed;
+            Arrays.fill(p.type, -1);
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                boolean end = Long.bitCount(roomMask[i]) == 1 && deg[i] == 1;
+                int k = i == bloodRoom ? BLOOD : kType[i] >= 0 ? kType[i] : i == fairyRoom ? FAIRY : end ? PUZZLE : NORMAL;
+                if (end && i != bloodRoom && i != entRoom && kType[i] < 0 && (!isCol[i] || relaxed)) {
+                    open[m++] = i;
+                }
+                for (long x = roomMask[i]; x != 0; x &= x - 1) {
+                    int t = Long.numberOfTrailingZeros(x);
+                    p.mask[t] = roomMask[i];
+                    p.type[t] = k;
+                }
+            }
+            System.arraycopy(used, 0, p.door, 0, used.length);
+            for (int i = 0; i < pathLen; i++) {
+                p.wither[pathEdge[i]] = true;
+            }
+            return m;
         }
 
         private double gain(int[] open, int j, int type) {
@@ -1439,7 +1580,8 @@ public final class LayoutGuesser {
             }
             if (room == entRoom) {
                 // its door may not be scanned yet: it leads straight in, away from the edge
-                return deg[room] == 0 && opposite(from, to) < 0;
+                int back = opposite(from, to);
+                return deg[room] == 0 && (back < 0 || back % W >= mainCols);
             }
             int doorways = room < wholeN ? wholeDoors[room] : 0;
             if (doorways != 0 && deg[room] > 0) {

@@ -63,6 +63,7 @@ def tables(lines, newest):
     big = [collections.Counter() for _ in range(8)]
     puzzles = [collections.Counter() for _ in range(8)]
     floors = [[0, 0, 0] for _ in range(8)]
+    entrances = [collections.Counter() for _ in range(8)]
     for line in lines:
         name, split, rooms, _ = line.split("|")
         if split != "T":
@@ -73,6 +74,8 @@ def tables(lines, newest):
         for room in rooms.split(";"):
             tiles = [room[i:i + 2] for i in range(1, len(room), 2)]
             kinds[room[0]] += 1
+            if room[0] == "E":
+                entrances[n][int(tiles[0][0]) + 6 * int(tiles[0][1])] += 1
             if len(tiles) > 1:
                 shapes[shape(tiles)] += 1
             if n in (4, 5, 6):
@@ -98,13 +101,14 @@ def tables(lines, newest):
         out[-1] = out[-1][:-1]
         return "{\n" + "\n".join(out) + "};"
     return (wrap([[x for kv in c.most_common() for x in kv] for c in big]),
-            wrap([[c[k] for k in range(max(c, default=-1) + 1)] for c in puzzles]), wrap(floors), newest)
+            wrap([[c[k] for k in range(max(c, default=-1) + 1)] for c in puzzles]), wrap(floors),
+            wrap([[x for kv in sorted(c.items()) for x in kv] for c in entrances]), newest)
 
 
 def with_tables(source, made):
-    for name, body in zip(("BIG_ROOMS", "PUZZLES", "FLOORS"), made):
+    for name, body in zip(("BIG_ROOMS", "PUZZLES", "FLOORS", "ENTRANCES"), made):
         source = re.sub(r"(int\[\]\[\] " + name + r" = )\{.*?\};", lambda m: m[1] + body, source, count=1, flags=re.S)
-    return re.sub(r"(COUNTED_THROUGH = )\d+", lambda m: m[1] + str(made[3]), source)
+    return re.sub(r"(COUNTED_THROUGH = )\d+", lambda m: m[1] + str(made[4]), source)
 
 
 def score(source, layouts, split, draws, extra=()):

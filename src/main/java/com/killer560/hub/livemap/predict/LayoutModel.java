@@ -15,9 +15,9 @@ public final class LayoutModel {
     /** Per floor (a sixth-column floor with its pair), how many logged floors had each big-room set (digits: 1x2, 1x3,
      *  1x4, 2x2, L counts), as pairs. */
     private static final int[][] BIG_ROOMS = {
-            {1100, 1, 1010, 1, 11001, 1},
-            {11101, 3, 11011, 3},
-            {11111, 1},
+            {11001, 27, 1100, 3, 11, 3, 10011, 2, 1010, 1, 10101, 1},
+            {11011, 26, 11101, 9, 10111, 1, 11110, 1},
+            {11111, 37},
             {22002, 12, 12011, 8, 21110, 5, 11102, 5, 11012, 4, 20111, 4, 20021, 3, 12101, 2, 21020, 2, 10022, 1, 11021, 1,
                     11111, 1, 20201, 1},
             {},
@@ -28,11 +28,36 @@ public final class LayoutModel {
                     12121, 22, 22210, 22, 12211, 16, 20221, 8, 21220, 4, 11221, 4, 2122, 3, 12220, 3, 222, 2, 1221, 2, 2212, 1,
                     10222, 1, 2220, 1}};
     /** Per floor, how many logged floors had 0, 1, 2... puzzles. */
-    private static final int[][] PUZZLES = {{0, 0, 1, 1, 1}, {0, 0, 3, 3}, {0, 0, 1}, {0, 0, 11, 9, 2}, {0, 1, 1, 5, 20},
-            {0, 0, 1, 11, 3}, {0, 0, 0, 7, 1}, {0, 0, 265, 363, 221, 125}};
+    private static final int[][] PUZZLES = {
+            {0, 0, 29, 7, 1},
+            {0, 0, 27, 9, 1},
+            {0, 0, 17, 11, 9},
+            {0, 0, 11, 9, 2},
+            {0, 1, 1, 5, 20},
+            {0, 0, 1, 11, 3},
+            {0, 0, 0, 7, 1},
+            {0, 0, 265, 363, 221, 125}};
     /** Per floor: floors logged, those with a rare room, sixth-column tiles that held a room. */
-    private static final int[][] FLOORS = {{3, 0, 0}, {6, 0, 0}, {1, 0, 0}, {22, 0, 0}, {27, 0, 69}, {15, 0, 7}, {8, 0, 8},
+    private static final int[][] FLOORS = {
+            {37, 0, 0},
+            {37, 0, 0},
+            {37, 0, 0},
+            {22, 0, 0},
+            {27, 0, 69},
+            {15, 0, 7},
+            {8, 0, 8},
             {974, 31, 0}};
+    /** Per floor, how many logged floors had the entrance on each tile (column + 6 * row), as pairs. */
+    private static final int[][] ENTRANCES = {
+            {0, 3, 1, 3, 2, 4, 3, 3, 6, 1, 12, 3, 15, 3, 18, 2, 19, 6, 20, 8, 21, 1},
+            {0, 1, 1, 5, 2, 3, 3, 3, 6, 4, 9, 1, 15, 1, 18, 1, 21, 4, 24, 2, 25, 4, 26, 6, 27, 2},
+            {1, 6, 2, 4, 3, 4, 6, 3, 10, 2, 16, 1, 18, 3, 22, 1, 25, 5, 26, 2, 27, 6},
+            {1, 4, 2, 2, 3, 2, 6, 1, 10, 4, 12, 1, 16, 1, 18, 2, 25, 2, 26, 2, 27, 1},
+            {1, 5, 2, 1, 3, 3, 6, 1, 10, 2, 12, 1, 16, 2, 18, 3, 22, 1, 25, 4, 26, 1, 27, 3},
+            {1, 3, 2, 1, 3, 3, 6, 1, 31, 5, 32, 1, 33, 1},
+            {1, 1, 3, 3, 10, 1, 16, 1, 33, 2},
+            {1, 136, 2, 75, 3, 71, 4, 141, 6, 37, 11, 49, 12, 28, 17, 24, 18, 28, 23, 13, 24, 41, 29, 57, 31, 114,
+                    32, 59, 33, 63, 34, 116}};
     /** When the newest of them was played (ms): what {@code SeenFloors} kept until then is in the counts already. */
     static final long COUNTED_THROUGH = 1797356086523L;
     // </counts>
@@ -63,6 +88,7 @@ public final class LayoutModel {
     private final Map<Integer, Integer>[] bigRooms = maps();
     private final int[][] puzzles = new int[8][T_PUZZLES];
     private final int[][] floors = new int[8][];
+    private final int[][] entrances = new int[8][LayoutGuesser.T];
     private final double[] opens = new double[64];
     private static final int T_PUZZLES = 12;
 
@@ -82,6 +108,9 @@ public final class LayoutModel {
             }
             System.arraycopy(PUZZLES[f], 0, puzzles[f], 0, PUZZLES[f].length);
             floors[f] = FLOORS[f].clone();
+            for (int i = 0; i + 1 < ENTRANCES[f].length; i += 2) {
+                entrances[f][ENTRANCES[f][i]] = ENTRANCES[f][i + 1];
+            }
         }
         for (int i = 0; i < opens.length; i++) {
             opens[i] = Math.exp(-SHALLOW * i);
@@ -119,6 +148,7 @@ public final class LayoutModel {
         int puzzle = 0;
         int rare = 0;
         int column = 0;
+        int entrance = -1;
         for (String room : text.substring(cut + 1, end).split(";")) {
             long mask = 0;
             for (int i = 1; i + 1 < room.length(); i += 2) {
@@ -133,6 +163,7 @@ public final class LayoutModel {
             shapes[LayoutGuesser.shapeOf(mask)]++;
             puzzle += room.startsWith("P") ? 1 : 0;
             rare += room.startsWith("R") ? 1 : 0;
+            entrance = room.startsWith("E") ? Long.numberOfTrailingZeros(mask) : entrance;
         }
         int set = 0;
         for (int s = LayoutGuesser.S12; s <= LayoutGuesser.SL; s++) {
@@ -146,6 +177,9 @@ public final class LayoutModel {
         }
         bigRooms[pair(floor)].merge(set, 1, Integer::sum);
         puzzles[floor][puzzle]++;
+        if (entrance >= 0 && entrance < LayoutGuesser.T) {
+            entrances[floor][entrance]++;
+        }
         floors[floor][0]++;
         floors[floor][1] += rare > 0 ? 1 : 0;
         floors[floor][2] += column;
@@ -166,6 +200,15 @@ public final class LayoutModel {
     /** The chance of a rare one-tile room beyond the floor's other specials. */
     double rare(int floor) {
         return (floors[floor][1] + RARE * RARE_FLOORS) / (floors[floor][0] + RARE_FLOORS);
+    }
+
+    /** How often the entrance is on this tile of a {@code cols} x {@code rows} floor: any edge tile may be, a corner only where one was logged. */
+    double entrance(int floor, int tile, int cols, int rows) {
+        int c = tile % LayoutGuesser.W;
+        int r = tile / LayoutGuesser.W;
+        boolean side = c == 0 || c == cols - 1;
+        boolean end = r == 0 || r == rows - 1;
+        return entrances[floor][tile] + (side != end ? 1 : 0);
     }
 
     /** The chance a sixth-column tile holds a room. */

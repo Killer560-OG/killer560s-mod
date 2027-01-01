@@ -127,6 +127,7 @@ public final class SimModule implements ModModule {
         SimBlazePuzzle.register();
         SimCreeperPuzzle.register();
         SimQuizPuzzle.register();
+        com.killer560.hub.roomsim.puzzles.SimWeirdosPuzzle.register();
         SimTicTacToePuzzle.register();
         SimRoomPuzzles.register();
         SimWaterPuzzle.register();
