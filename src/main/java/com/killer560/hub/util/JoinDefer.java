@@ -23,16 +23,19 @@ public final class JoinDefer {
     public static boolean settled() {
         Minecraft mc = Minecraft.getInstance();
         return settled(mc == null || mc.player == null ? null : mc.level,
-                mc != null && loading(McCompat.screen(mc)), System.currentTimeMillis());
+                mc != null && loading(mc), System.currentTimeMillis());
     }
 
     /** In no world and joining none: what a menu opened from the title screen asks for has nothing to compete with. */
     public static boolean noWorld() {
         Minecraft mc = Minecraft.getInstance();
-        return mc != null && mc.level == null && !loading(McCompat.screen(mc));
+        return mc != null && mc.level == null && !loading(mc);
     }
 
-    private static boolean loading(Screen s) {
+    /** A check can come before the client has its gui; that counts as still loading. */
+    private static boolean loading(Minecraft mc) {
+        if (mc.gui == null) return true;
+        Screen s = McCompat.screen(mc);
         return s instanceof LevelLoadingScreen || s instanceof ProgressScreen || s instanceof ConnectScreen;
     }
 
