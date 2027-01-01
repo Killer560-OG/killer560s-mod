@@ -816,6 +816,8 @@ public final class RouteExecutor {
     private static final Map<BlockPos, BlockState> boomBefore = new HashMap<>();
 
     private static long awaitStartMs;
+    /** ServerLag reading at the await's start: a server that stands still has not shown its secret yet. */
+    private static long awaitLag;
     /** The last whole second of the open await that {@link #tickAwait} logged its wait for. */
     private static int awaitLogSecond;
     /** True once the CURRENT node's {@code awaitEnabled} gate (if it has one) has been satisfied - the node's
@@ -4066,6 +4068,7 @@ public final class RouteExecutor {
         boolean waitBegins = step == Step.PREP;
         if (waitBegins) {
             awaitStartMs = System.currentTimeMillis();
+            awaitLag = com.killer560.hub.util.ServerLag.mark();
             awaitLogSecond = 0;
             awaitGaveUpBase = com.killer560.hub.cheatutils.SecretAuraFeature.gaveUpCount();
             awaitItemSpots = null;
@@ -4211,7 +4214,7 @@ public final class RouteExecutor {
      * Secret Aura has nothing to take in reach and no item entity or bat is near. Never on a route he runs himself.
      */
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
-        long ticks = waitedMs / 50L;
+        long ticks = waitedMs / 50L - com.killer560.hub.util.ServerLag.ticksSince(awaitLag);
         boolean driven = autoSecretDrivesForTest || Activities.isRunning("autosecret");
         // On a route he runs himself only a full inventory lets go: that item cannot come.
         if (TrapRun.toChest() || letGoTooSoon(ticks) || !driven && com.killer560.hub.util.PickupRoom.free(player) > 0) {

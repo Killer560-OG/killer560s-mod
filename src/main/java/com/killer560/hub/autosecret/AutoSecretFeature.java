@@ -1179,8 +1179,9 @@ public final class AutoSecretFeature {
         Minecraft client = Minecraft.getInstance();
         int[] counted = roomCount(leaveWaitRoom);
         boolean done = counted == null || counted[0] >= counted[1];
-        String taking = takingHere(client, leaveWaitRoom, counted, leaveWaitTicks);
-        boolean timedOut = leaveWaitTicks >= TAKE_TIMEOUT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(leaveWaitLag);
+        int answered = leaveWaitTicks - com.killer560.hub.util.ServerLag.ticksSince(leaveWaitLag);
+        String taking = takingHere(client, leaveWaitRoom, counted, answered);
+        boolean timedOut = answered >= TAKE_TIMEOUT_TICKS;
         if (taking != null && !timedOut) {
             // A secret in reach is still being taken: no cap but the timeout, and no sneak under its click.
             ClearExecutor.setHoldSneak(!clickComing(client));

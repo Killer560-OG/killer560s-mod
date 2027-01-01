@@ -43,9 +43,9 @@ public final class PickupRoom {
         return waited < TAKE_TICKS;
     }
 
-    /** {@code e} has lain in his reach for {@code waited} ticks and has nowhere to go on him: it will not be picked up. */
+    /** {@code e} has lain where he or his magnet takes it for {@code waited} ticks and has nowhere to go on him: it will not be picked up. */
     public static boolean cannotTake(Player player, ItemEntity e, long waited) {
         return waited >= TAKE_TICKS && free(player) <= 0 && player.getInventory().getSlotWithRemainingSpace(e.getItem()) < 0
-                && e.getBoundingBox().intersects(reach(player));
+                && inMagnet(player.getBoundingBox(), e.getBoundingBox());
     }
 }
