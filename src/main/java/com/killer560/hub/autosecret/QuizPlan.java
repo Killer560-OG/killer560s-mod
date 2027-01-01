@@ -9,7 +9,10 @@ final class QuizPlan {
     /** Tries at starting it (a walk into the room, a wait for his first line) before it is left to the rest of the run. */
     static final int MAX_START_TRIES = 2;
 
+    /** Trips there that may find no way, each from another stand, before it is left to the rest of the run. */
+    static final int MAX_FAILED_TRIPS = 4;
     private static int startTries;
+    private static int failedTrips;
     private static boolean gaveUp;
 
     private QuizPlan() {
@@ -17,6 +20,7 @@ final class QuizPlan {
 
     static void reset() {
         startTries = 0;
+        failedTrips = 0;
         gaveUp = false;
     }
 
@@ -50,8 +54,12 @@ final class QuizPlan {
         return ++startTries <= MAX_START_TRIES;
     }
 
-    /** A trip to the Quiz failed: {@code giveUp} after the usual retries. */
+    /** A trip to the Quiz failed: {@code giveUp} after the usual retries. He never walked in, so it was no try at starting it. */
     static void tripFailed(boolean giveUpNow) {
+        if (startTries > 0 && !QuizState.started()) {
+            startTries--;
+            giveUpNow |= ++failedTrips > MAX_FAILED_TRIPS;
+        }
         if (giveUpNow) {
             giveUp("could not get to the Quiz");
         }

@@ -32,7 +32,8 @@
      "Dungeon Sim floors now look like Hypixel's: how often each room, puzzle and room size turns up, where the Entrance, Fairy and Blood sit, how long the way to Blood is and how rooms are turned all follow real floors. L-shaped rooms turn up too, and Quiz and Three Weirdos can be on one floor. Random on the sliders means as often as on real floors; a number you set is still met exactly. A run loaded from Previous Runs keeps every room turned the way it was. The dungeon map guess knows the Entrance, Floor 1 and Floor 2 better. The dungeon map guess knows the Entrance, Floor 1 and Floor 2 better: its tables now come from 37 floors of each instead of a handful. Dungeon Sim floors of those sizes follow the same numbers. Dungeon Sim floors now hold L-shaped rooms, as often as on Hypixel, with another room in the corner they leave free. The map, the room names and sim multiplayer show them right. Dungeon Sim: Quiz and Three Weirdos can now be on one floor, as on Hypixel, and both work at once.",
      "Auto Clear: going back for one missed secret ends as soon as it is taken when the way on is shut, instead of standing for ten seconds",
      "Auto Routes and Auto Clear: a short hop no longer goes without sneak along a look that barely reaches its block, which could land a block short",
-     "Auto Restart Failed Puzzles: with a full inventory it now sells first (with Sell When Nearly Full on) and then gets the draft, or says at once that your inventory is full instead of waiting"
+     "Auto Restart Failed Puzzles: with a full inventory it now sells first (with Sell When Nearly Full on) and then gets the draft, or says at once that your inventory is full instead of waiting",
+     "Auto Clear: trips to the Quiz that find no way no longer use up its two tries at starting it, so it is still started early from the next spot"
     ]
    }
   ]

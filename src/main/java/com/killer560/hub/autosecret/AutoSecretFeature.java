@@ -1914,6 +1914,9 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] Quiz: a teammate is in it - left to them");
                 return false;
             }
+            if (!here && noPathFromHere(quiz.name())) {
+                return false;   // the search from this block just failed: on with what else there is, and there from the next stand
+            }
             if (!QuizPlan.tryStart()) {
                 QuizPlan.giveUp("the Quiz never began");
                 LOGGER.info("[AutoSecret] Quiz: Oruo never began after {} walk-ins - left to the rest of the run",
