@@ -139,7 +139,7 @@ public final class SimAbilities {
     private static final net.minecraft.resources.Identifier CROUCHED_PHASE =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_crouched_secret");
 
-    private static final net.minecraft.resources.Identifier CLICK_RECORD_PHASE =
+    static final net.minecraft.resources.Identifier CLICK_RECORD_PHASE =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_click_record");
 
     /**

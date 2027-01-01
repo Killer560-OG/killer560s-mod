@@ -1,13 +1,23 @@
 package com.killer560.hub.roomsim;
 
+import com.killer560.hub.roomdatabase.RoomDatabase;
+import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
@@ -175,6 +185,109 @@ public final class SimRoomLevers {
             new Rule("Red Blue",
                     new int[]{55, 69, 6}, new int[]{57, 69, 12}, new int[]{60, 74, 12}));
 
+    /**
+     * A secret chest behind a lever, in ROOM DATABASE coordinates: the chest, then each lever it needs. {@code proven}:
+     * Hypixel was seen refusing it, so it stays shut here; otherwise it opens and the early open is only logged.
+     */
+    private record Lock(String room, boolean proven, int... at) {
+    }
+
+    private static final List<Lock> LOCKS = List.of(
+            new Lock("Atlas", true, 11, 82, 31, 60, 90, 33),
+            new Lock("Buttons", true, 31, 73, 13, 58, 70, 36),
+            new Lock("Chambers", true, 7, 69, 40, 55, 71, 37),
+            new Lock("Deathmite", true, 12, 69, 15, 53, 70, 15),
+            new Lock("Double Diamond", true, 11, 82, 19, 24, 88, 26),
+            new Lock("End", true, 15, 69, 6, 7, 84, 5),
+            new Lock("Grass Ruin", true, 3, 55, 14, 31, 53, 24),
+            new Lock("Gravel", true, 35, 69, 11, 63, 69, 26),
+            new Lock("Knight", true, 24, 69, 29, 3, 70, 9),
+            new Lock("Lava Ravine", true, 29, 88, 9, 8, 84, 42),
+            new Lock("Layers", true, 5, 69, 2, 5, 76, 2),
+            new Lock("Layers", true, 47, 69, 47, 8, 91, 32, 5, 76, 2),
+            new Lock("Pressure Plates", true, 59, 94, 15, 21, 83, 15),
+            new Lock("Redstone Warrior", true, 24, 58, 15, 4, 62, 15),
+            new Lock("Supertall", true, 36, 142, 51, 50, 77, 46, 12, 131, 7),
+            new Lock("Supertall", true, 31, 142, 56, 50, 77, 46, 12, 131, 7),
+            new Lock("Supertall", true, 26, 142, 51, 50, 77, 46, 12, 131, 7),
+            new Lock("Water", true, 2, 69, 5, 15, 70, 7),
+            new Lock("Withermancer", true, 29, 111, 15, 24, 61, 3),
+            new Lock("Arrow Trap", false, 14, 69, 4, 15, 70, 23),
+            new Lock("Bridges", false, 41, 52, 21, 54, 59, 28),
+            new Lock("Bridges", false, 3, 82, 15, 54, 59, 28),
+            new Lock("Buttons", false, 53, 55, 31, 58, 70, 36),
+            new Lock("Buttons", false, 56, 81, 2, 58, 70, 36, 42, 81, 57),
+            new Lock("Cages", false, 7, 58, 11, 6, 85, 2),
+            new Lock("Chambers", false, 15, 83, 2, 55, 71, 37),
+            new Lock("Cobble Wall Pillar", false, 28, 60, 12, 20, 69, 23),
+            new Lock("Cobble Wall Pillar", false, 12, 61, 17, 20, 69, 23),
+            new Lock("Criss Cross", false, 15, 66, 6, 15, 75, 29),
+            new Lock("Dip", false, 18, 78, 16, 19, 79, 26),
+            new Lock("Dome", false, 26, 78, 27, 24, 75, 21),
+            new Lock("Doors", false, 31, 51, 17, 45, 59, 15, 43, 59, 15),
+            new Lock("Doors", false, 8, 58, 17, 45, 59, 15, 43, 59, 15),
+            new Lock("Doors", false, 8, 58, 13, 45, 59, 15, 43, 59, 15),
+            new Lock("Golden Oasis", false, 12, 63, 23, 29, 71, 25),
+            new Lock("Golden Oasis", false, 13, 63, 25, 29, 71, 25),
+            new Lock("Hallway", false, 54, 69, 5, 92, 76, 20),
+            new Lock("Hallway", false, 85, 85, 6, 92, 76, 20),
+            new Lock("Knight", false, 25, 69, 29, 3, 70, 9),
+            new Lock("Lava Ravine", false, 29, 88, 7, 8, 84, 42),
+            new Lock("Layers", false, 54, 78, 56, 5, 76, 2),
+            new Lock("Logs", false, 1, 70, 23, 25, 84, 28),
+            new Lock("Logs", false, 1, 70, 24, 25, 84, 28),
+            new Lock("Logs", false, 9, 78, 23, 25, 84, 28),
+            new Lock("Logs", false, 9, 78, 24, 25, 84, 28),
+            new Lock("Long Hall", false, 18, 62, 23, 10, 70, 3),
+            new Lock("Long Hall", false, 28, 82, 15, 10, 70, 3),
+            new Lock("Long Hall", false, 28, 81, 25, 10, 70, 3),
+            new Lock("Mines", false, 9, 82, 21, 52, 79, 9, 14, 80, 3),
+            new Lock("Mines", false, 41, 80, 12, 52, 79, 9),
+            new Lock("Mines", false, 9, 108, 17, 52, 79, 9),
+            new Lock("Mines", false, 9, 109, 30, 52, 79, 9),
+            new Lock("Mines", false, 31, 99, 58, 52, 79, 9, 14, 80, 3),
+            new Lock("Mines", false, 56, 78, 58, 34, 79, 59, 52, 79, 9, 14, 80, 3),
+            new Lock("Mines", false, 60, 43, 50, 34, 79, 59, 52, 79, 9, 14, 80, 3),
+            new Lock("Mossy", false, 63, 95, 15, 63, 70, 29),
+            new Lock("Mossy", false, 47, 89, 4, 63, 70, 29),
+            new Lock("Museum", false, 34, 83, 11, 26, 84, 9),
+            new Lock("Museum", false, 31, 70, 9, 26, 84, 9),
+            new Lock("Museum", false, 48, 62, 6, 26, 84, 9),
+            new Lock("Old Trap", false, 23, 90, 17, 28, 83, 3, 4, 90, 8),
+            new Lock("Overgrown", false, 6, 79, 15, 27, 81, 15),
+            new Lock("Pipes", false, 107, 45, 15, 52, 94, 15),
+            new Lock("Pipes", false, 63, 55, 26, 52, 94, 15),
+            new Lock("Pipes", false, 119, 54, 5, 52, 94, 15),
+            new Lock("Pipes", false, 117, 62, 26, 52, 94, 15),
+            new Lock("Pirate", false, 17, 83, 60, 15, 82, 19),
+            new Lock("Pirate", false, 46, 84, 57, 15, 82, 19),
+            new Lock("Pressure Plates", false, 60, 94, 7, 21, 83, 15),
+            new Lock("Purple Flags", false, 59, 49, 24, 35, 55, 29),
+            new Lock("Rails", false, 8, 49, 60, 39, 71, 45),
+            new Lock("Rare Overgrown", false, 5, 69, 7, 15, 85, 2),
+            new Lock("Rare Pillars", false, 24, 69, 19, 24, 88, 3),
+            new Lock("Red Blue", false, 57, 70, 5, 54, 69, 5),
+            new Lock("Redstone Crypt", false, 29, 70, 15, 15, 68, 15),
+            new Lock("Redstone Key", false, 28, 62, 23, 5, 70, 27),
+            new Lock("Spider", false, 28, 50, 4, 27, 93, 32),
+            new Lock("Spider", false, 22, 28, 40, 27, 93, 32),
+            new Lock("Spider", false, 27, 84, 32, 27, 93, 32),
+            new Lock("Vinny 8 Ball", false, 26, 69, 17, 17, 80, 1),
+            new Lock("Withermancer", false, 15, 104, 20, 24, 61, 3));
+
+    /** A lock placed on the floor standing: the chest's room and its levers in the world. */
+    private record Placed(Lock lock, List<BlockPos> levers) {
+    }
+
+    private static final Map<BlockPos, Placed> CHEST_LOCKS = new ConcurrentHashMap<>();
+    /** Levers used on this floor. */
+    private static final Set<BlockPos> PULLED = ConcurrentHashMap.newKeySet();
+    /** The floor's room levers, which work once, and those already used. Puzzle and boss levers toggle and are not here. */
+    private static final Set<BlockPos> ROOM_LEVERS = ConcurrentHashMap.newKeySet();
+    private static final Set<BlockPos> SPENT = ConcurrentHashMap.newKeySet();
+    private static final net.minecraft.resources.Identifier LOCK_PHASE =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "sim_chest_lock");
+
     /** Lever world position to the blocks it clears, for the floor currently standing. */
     private static final Map<BlockPos, List<BlockPos>> ARMED = new ConcurrentHashMap<>();
     /** Server ticks a gate stays BARRIER (25 on Hypixel). */
@@ -188,6 +301,37 @@ public final class SimRoomLevers {
     }
 
     public static void register() {
+        // Ahead of everything that answers or counts a chest click.
+        UseBlockCallback.EVENT.addPhaseOrdering(SimAbilities.CLICK_RECORD_PHASE, LOCK_PHASE);
+        UseBlockCallback.EVENT.addPhaseOrdering(LOCK_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        UseBlockCallback.EVENT.register(LOCK_PHASE, (player, level, hand, hit) -> {
+            if (!(player instanceof ServerPlayer sp) || !SimAbilities.simServer(sp)) {
+                return InteractionResult.PASS;
+            }
+            BlockPos at = hit.getBlockPos();
+            if (ROOM_LEVERS.contains(at) && level.getBlockState(at).is(Blocks.LEVER)) {
+                if (SPENT.add(at)) return InteractionResult.PASS;
+                // No sound, and the lever stays as it is.
+                sp.sendSystemMessage(Component.literal("This lever has already been used.").withStyle(ChatFormatting.RED));
+                return InteractionResult.SUCCESS;
+            }
+            Placed p = CHEST_LOCKS.get(at);
+            if (p == null || !(level.getBlockState(at).is(Blocks.CHEST) || level.getBlockState(at).is(Blocks.TRAPPED_CHEST))
+                    || p.levers().stream().allMatch(l -> pulled(level, l))) {
+                return InteractionResult.PASS;
+            }
+            if (!p.lock().proven()) {
+                CHEST_LOCKS.remove(at);
+                LOGGER.info("Sim chest lock: {}'s chest at {} opened before its lever - not proven on Hypixel, left open",
+                        p.lock().room(), at.toShortString());
+                return InteractionResult.PASS;
+            }
+            if (hand == InteractionHand.MAIN_HAND) {
+                refuseChest(sp);
+                LOGGER.info("Sim chest lock: {}'s chest at {} is locked", p.lock().room(), at.toShortString());
+            }
+            return InteractionResult.SUCCESS;
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (DROPPING.isEmpty()) return;
             ServerLevel level = server.overworld();
@@ -212,11 +356,16 @@ public final class SimRoomLevers {
             if (!guest && (!level.isClientSide() || !SimState.canAct(client) || player != client.player)) {
                 return InteractionResult.PASS;
             }
-            List<BlockPos> blocks = ARMED.remove(hit.getBlockPos());
-            if (blocks == null) return InteractionResult.PASS;
-            String room = ROOM_OF.remove(hit.getBlockPos());
+            BlockPos at = hit.getBlockPos().immutable();
+            List<BlockPos> blocks = ARMED.remove(at);
+            boolean unlocks = level.getBlockState(at).is(Blocks.LEVER) && PULLED.add(at)
+                    && CHEST_LOCKS.values().stream().anyMatch(p -> p.levers().stream()
+                    .anyMatch(l -> l.equals(at) || l.equals(at.above()) || l.equals(at.below())));
+            if (blocks == null && !unlocks) return InteractionResult.PASS;
+            String room = ROOM_OF.remove(at);
+            java.util.UUID who = player.getUUID();
             // A co-op guest's lever opens the same gate, on his client thread like his own.
-            if (guest) client.execute(() -> open(client, blocks, room)); else open(client, blocks, room);
+            if (guest) client.execute(() -> open(client, blocks, room, who)); else open(client, blocks, room, who);
             // PASS so vanilla still flips the lever (click, sound, animation).
             return InteractionResult.PASS;
         });
@@ -227,6 +376,9 @@ public final class SimRoomLevers {
         ARMED.clear();
         DROPPING.clear();
         ROOM_OF.clear();
+        PULLED.clear();
+        ROOM_LEVERS.clear();
+        SPENT.clear();
         if (level == null) return 0;
         int armed = 0;
         for (SimRoomIndex.Placed placed : SimRoomIndex.placed()) {
@@ -272,6 +424,12 @@ public final class SimRoomLevers {
                         placed.name(), lever, blocks.size());
             }
         }
+        for (SimRoomIndex.Placed placed : SimRoomIndex.placed()) {
+            RoomLibrary.Room room = RoomLibrary.get(placed.name());
+            if (room != null && SimRoomPuzzles.puzzleKey(placed.name()) == null) addLevers(room, placed);
+        }
+        // A lever a rule placed is in no capture.
+        ROOM_LEVERS.addAll(ARMED.keySet());
         return armed;
     }
 
@@ -405,6 +563,21 @@ public final class SimRoomLevers {
         return out;
     }
 
+    private static void addLevers(RoomLibrary.Room room, SimRoomIndex.Placed placed) {
+        boolean[] lever = new boolean[room.palette.size()];
+        for (int i = 0; i < lever.length; i++) lever[i] = room.palette.get(i).startsWith("minecraft:lever");
+        SimRoomPuzzles.Placement p = new SimRoomPuzzles.Placement(room,
+                placed.gridX(), placed.gridZ(), placed.pasteRotation(), placed.rotation());
+        for (int y = room.minY; y <= room.maxY; y++) {
+            for (int z = 0; z < room.sizeZ; z++) {
+                for (int x = 0; x < room.sizeX; x++) {
+                    short i = room.at(x, y, z);
+                    if (i >= 0 && i < lever.length && lever[i]) ROOM_LEVERS.add(SimRoomPuzzles.capturedPos(p, x, y, z));
+                }
+            }
+        }
+    }
+
     private static String key(int[] p) { return p[0] + "," + p[1] + "," + p[2]; }
 
     /** The block id (path only) a capture holds here; "air" outside it or for a column never read. */
@@ -420,10 +593,16 @@ public final class SimRoomLevers {
         return colon >= 0 ? s.substring(colon + 1) : s;
     }
 
-    private static void open(Minecraft client, List<BlockPos> blocks, String room) {
+    private static void open(Minecraft client, List<BlockPos> blocks, String room, java.util.UUID who) {
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
         server.execute(() -> {
+            ServerPlayer sp = server.getPlayerList().getPlayer(who);
+            if (sp != null) {
+                say(sp, com.killer560.hub.util.ChestWindows.OPENING_LINE, SoundEvents.ANVIL_BREAK,
+                        SoundSource.BLOCKS, 1.0f, 1.698f);
+            }
+            if (blocks == null) return;
             ServerLevel level = server.overworld();
             for (BlockPos pos : blocks) {
                 // setBlockAndUpdate so the neighbors (stairs, bars, torches) settle.
@@ -431,12 +610,70 @@ public final class SimRoomLevers {
             }
             DROPPING.add(new Object[]{blocks, GATE_BARRIER_TICKS});
         });
-        ModChat.log("Sim", ModChat.good(room == null ? "Opened" : room), // Hypixel says nothing here
-                ModChat.text(" - the lever takes the way through down."));
+        if (blocks != null) {
+            ModChat.log("Sim", ModChat.good(room == null ? "Opened" : room),
+                    ModChat.text(" - the lever takes the way through down."));
+        }
+    }
+
+    /** A red line of Hypixel's with the sound it plays at the player who caused it. */
+    private static void say(ServerPlayer sp, String line, SoundEvent sound, SoundSource source, float volume, float pitch) {
+        sp.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.RED));
+        sp.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), source,
+                sp.getX(), sp.getY(), sp.getZ(), volume, pitch, sp.getRandom().nextLong()));
+    }
+
+    /** Hypixel's whole answer to a click on a chest it keeps shut. */
+    public static void refuseChest(ServerPlayer sp) {
+        say(sp, com.killer560.hub.util.ChestWindows.LOCKED_LINE, SoundEvents.ENDERMAN_TELEPORT,
+                SoundSource.HOSTILE, 8.0f, 0.0f);
+    }
+
+    /** Puts the locks of a room just given its secrets on their chests. */
+    static void lockChests(String room, int clayX, int clayZ, int dbRotation) {
+        for (Lock lock : LOCKS) {
+            if (!lock.room().equalsIgnoreCase(room)) continue;
+            List<BlockPos> at = new ArrayList<>();
+            for (int i = 0; i < lock.at().length; i += 3) {
+                at.add(SimSecrets.world(RoomDatabase.toRealCoord(
+                        pos(lock.at(), i), clayX, clayZ, dbRotation)));
+            }
+            CHEST_LOCKS.put(at.get(0), new Placed(lock, at.subList(1, at.size())));
+        }
+    }
+
+    private static RoomEntry.Pos pos(int[] at, int i) {
+        RoomEntry.Pos p = new RoomEntry.Pos();
+        p.x = at[i];
+        p.y = at[i + 1];
+        p.z = at[i + 2];
+        return p;
+    }
+
+    /** A new floor's secrets are about to be placed. */
+    static void forgetLocks() {
+        CHEST_LOCKS.clear();
+        PULLED.clear();
+        ROOM_LEVERS.clear();
+        SPENT.clear();
+    }
+
+    /**
+     * Whether the lever a lock names was used: a lever may sit one block off the database's height. A row with no lever
+     * standing there never holds its chest shut.
+     */
+    private static boolean pulled(net.minecraft.world.level.Level level, BlockPos l) {
+        boolean standing = false;
+        for (BlockPos at : new BlockPos[]{l, l.below(), l.above()}) {
+            if (PULLED.contains(at)) return true;
+            standing |= level.getBlockState(at).is(Blocks.LEVER);
+        }
+        return !standing;
     }
 
     /** Drops the floor's levers without touching the world, for leaving the sim. */
     public static void forget() {
+        forgetLocks();
         ARMED.clear();
         DROPPING.clear();
         ROOM_OF.clear();

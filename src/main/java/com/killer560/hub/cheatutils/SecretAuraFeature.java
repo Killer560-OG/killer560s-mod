@@ -1258,6 +1258,7 @@ public final class SecretAuraFeature {
     public static void noteChestLocked() {
         if (lastClickKey != null && com.killer560.hub.blink.BlinkCharge.nowMs() - lastClickMs <= 1500L) {
             locked.add(lastClickKey);
+            done.add(lastClickKey);
         }
     }
 

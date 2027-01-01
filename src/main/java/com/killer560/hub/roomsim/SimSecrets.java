@@ -179,6 +179,7 @@ public final class SimSecrets {
         outsideBox = 0;
         placed += chests(level, entry.secretCoords.chest, clayX, clayZ, dbRotation, SimMimic.roomEligible(entry.name),
                 !"PUZZLE".equalsIgnoreCase(entry.type));
+        SimRoomLevers.lockChests(entry.name, clayX, clayZ, dbRotation);
         placed += bats(level, entry.name, entry.secretCoords.bat, clayX, clayZ, dbRotation);
         placed += items(level, entry.secretCoords.item, clayX, clayZ, dbRotation);
         placed += markers(level, entry.secretCoords.wither, clayX, clayZ, dbRotation, WITHER_MARKER,
@@ -215,7 +216,7 @@ public final class SimSecrets {
     }
 
     /** A database coordinate in the world the floor was built into - the floor's shift applies to y. */
-    private static BlockPos world(BlockPos at) { return new BlockPos(at.getX(), SimAltitude.toWorld(at.getY()), at.getZ()); }
+    static BlockPos world(BlockPos at) { return new BlockPos(at.getX(), SimAltitude.toWorld(at.getY()), at.getZ()); }
 
     /** One line per secret placed, so a run's missed secrets can be named by position. */
     private static void logPlaced(String kind, BlockPos at) {

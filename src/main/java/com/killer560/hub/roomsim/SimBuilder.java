@@ -1342,6 +1342,7 @@ public final class SimBuilder {
         // Before the clear, so a drop that vanishes with the old floor is not counted as picked up.
         SimSecretItems.reset();
         SimSecrets.PLACED_CHESTS.clear();
+        SimRoomLevers.forgetLocks();
         SimSecrets.resetAudit();
         SimPrince.reset();
         // Cooldowns, pending class and item effects and the blood camp belong to the old floor, same code or not.

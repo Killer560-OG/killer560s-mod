@@ -159,8 +159,7 @@ public final class SimIcePathPuzzle {
             if (!complete) {
                 // Hypixel keeps it locked until the silverfish is taken away.
                 if (player instanceof ServerPlayer sp) {
-                    sp.sendSystemMessage(Component.literal(com.killer560.hub.util.ChestWindows.LOCKED_LINE)
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    com.killer560.hub.roomsim.SimRoomLevers.refuseChest(sp);
                 }
                 return InteractionResult.FAIL;
             }

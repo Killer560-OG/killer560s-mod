@@ -300,8 +300,7 @@ public final class SimWaterPuzzle {
             if (rewardLockedForTest || !complete || (refuseUses > 0 && refuseUses-- > 0)) {
                 // Hypixel keeps it locked until the last gate is down, and says so.
                 if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                    sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(com.killer560.hub.util.ChestWindows.LOCKED_LINE)
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    com.killer560.hub.roomsim.SimRoomLevers.refuseChest(sp);
                 }
                 return InteractionResult.FAIL;
             }

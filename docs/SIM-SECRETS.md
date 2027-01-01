@@ -220,6 +220,12 @@ Testkit 1018-sim-prince-stairs / -withermancer / -sloth / -red-blue / -grass-rui
   Layers on one floor, `/reset` restoring Grass Ruin's window (1978 is a screenshot survey, only when named). Reach is to
   the lever's box: Purple Flags' lever is 4.4 to its box from the floor and 4.9 to its center. 1412 (Cobble Wall Pillar),
   1414 (Golden Oasis lever).
+- **Locked chests** (`SimRoomLevers.LOCKS`, database coordinates): a chest Hypixel was seen refusing answers "That chest is
+  locked!" (red, `entity.enderman.teleport` volume 8 pitch 0) until every lever in its row is used; a row not proven opens
+  and logs "opened before its lever". Every gate lever says "You hear the sound of something opening..." (red, anvil
+  break), which is what lets Secret Aura try a refused chest again. Rows from his logger sessions; testkit 1232.
+- **Room levers work once:** a second use answers "This lever has already been used." (red) and changes nothing.
+  Water Board and boss levers still toggle.
 
 ## Keys
 
