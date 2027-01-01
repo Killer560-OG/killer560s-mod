@@ -124,6 +124,7 @@ public final class HideWhenLow {
     // For the testkit: hides begun, Wither Impacts and Healing Circles sent, waits ended on health, and their last facts.
     private static int hides;
     private static int casts;
+    private static boolean yielded;
     private static int circles;
     private static int resumes;
     private static String lastRoom = "";
@@ -640,6 +641,12 @@ public final class HideWhenLow {
         }
         // His click waiting for this tick's keybinds: the body goes back to his look now, before any packet of this tick,
         // so his use or attack carries the look the server hears (GrimAC RotationPlace); our action waits.
+        // A use given up for his click once goes first the next time: his click waits a tick. Else clicks at a block, which
+        // themselves wait a tick after our turn, fall on every ready use and no Wither Impact goes.
+        if (yielded && next != null && !client.options.keyUse.isDown() && !client.options.keyAttack.isDown()
+                && ActionGate.hisClickQueued(client.options.keyUse)) {
+            ActionGate.holdHisCast(client);
+        }
         if (p != null && BODY.isHeld() && (client.options.keyUse.isDown() || client.options.keyAttack.isDown()
                 || ActionGate.hisClickQueued(client.options.keyUse) || ActionGate.hisActGoesThisTick(client))) {
             BODY.giveBack(p);
@@ -648,6 +655,7 @@ public final class HideWhenLow {
                 next = null;
                 nextHeld.run();
                 turning = false;
+                yielded = true;
             }
             return;
         }
@@ -698,6 +706,7 @@ public final class HideWhenLow {
                 client.gameMode.useItem(p, InteractionHand.MAIN_HAND);
                 com.killer560.hub.compat.McCompat.swingUse(p);
                 casts++;
+                yielded = false;
                 LOGGER.info("{} Wither Impact straight down at {}%", WHO, fmt(percent(p)));
             }
         }, () -> {

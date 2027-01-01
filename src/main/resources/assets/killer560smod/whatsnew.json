@@ -25,7 +25,8 @@
      "Auto Routes: an etherwarp whose landing has a block standing on it now flies straight on to where the next warp ends instead of standing there until the run gives up, and the message names the block in the way",
      "Auto Clear now stops the moment the map shows a room cleared, even with a warp still out, so an insta cleared room is no longer fought anyway",
      "Dungeons Autopilot, Sell When Nearly Full: with Sell at Run Start on, a sale late in a run now sells only as many stacks as the rest of the run needs room for, so it is over sooner; what is left is sold at the next start",
-     "Auto Clear and Dungeons Autopilot no longer search over and over for a mob that stands deep in a Teleport Maze or trap next door, where nothing can hit it: they move on and take the room again once the mob can be hit, and Autopilot waits only a few seconds for it at the end of a run"
+     "Auto Clear and Dungeons Autopilot no longer search over and over for a mob that stands deep in a Teleport Maze or trap next door, where nothing can hit it: they move on and take the room again once the mob can be hit, and Autopilot waits only a few seconds for it at the end of a run",
+     "Dungeon Autopilot's Hide When Low keeps casting Wither Impact while you keep right clicking a block"
     ]
    }
   ]
