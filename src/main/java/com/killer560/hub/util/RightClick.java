@@ -143,6 +143,15 @@ public final class RightClick {
         }
     }
 
+    private static net.minecraft.world.phys.Vec3 answered;
+
+    /** Where the last teleport answer put him for the server, once: null after the first ask. */
+    public static net.minecraft.world.phys.Vec3 takeAnswered() {
+        net.minecraft.world.phys.Vec3 at = answered;
+        answered = null;
+        return at;
+    }
+
     /** The server just teleported him: vanilla's answer bypasses the send tap, so adopt the client's position and look as
      *  what the server has heard. */
     public static void onTeleportAnswered(LocalPlayer player) {
@@ -150,6 +159,7 @@ public final class RightClick {
         if (player == null || player.isPassenger()) {
             return; // a passenger's answer is a vehicle packet, not a position-and-look one
         }
+        answered = player.position();
         sentAtTeleport = positionsSent;
         sentX = player.getX();
         sentY = player.getY();

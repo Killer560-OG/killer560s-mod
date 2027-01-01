@@ -9,6 +9,7 @@
 		"AwaitEventsPacketMixin",
 		"RightClickSendMixin",
 		"RightClickTeleportMixin",
+		"TeleportFallMixin",
 		"HeldUsePickMixin"
 	],
 	"injectors": {
