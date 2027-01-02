@@ -816,7 +816,8 @@ public final class Ap3Feature {
             setForceDungeon(false);
         }
         if (!cfg.isEnabled()) {
-            if (Ap3Executor.isRunning() || Ap3Executor.isArmed()) {
+            // lastArea too: on with an empty route and off again left it set, so the next switch-on was no arrival and fired nothing he stood in.
+            if (Ap3Executor.isRunning() || Ap3Executor.isArmed() || lastArea != null) {
                 resetForWorld("AP3 turned off");
             }
             return;

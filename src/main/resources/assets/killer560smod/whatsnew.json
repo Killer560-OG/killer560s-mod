@@ -53,7 +53,8 @@
      "Dungeon Sim: Sim Settings has a Terminals section with one switch per terminal type, all on by default. A type you turn off never comes up in the sim's phase 3; the last one on cannot be turned off.",
      "Auto Debuff keeps going while you keep right clicking a block (your click waits a tick now and then)",
      "Auto Update can no longer leave the mods folder without the mod if the install is interrupted or the new file is removed right after, and bug reports now include the updater's logs",
-     "AP3: a node set to edge now jumps off a stair ledge crossed at full speed instead of walking off it"
+     "AP3: a node set to edge now jumps off a stair ledge crossed at full speed instead of walking off it",
+     "AP3: if you turned it on with no route loaded, turned it off and then on again with a route, the node you were standing in never fired. It fires now."
     ]
    }
   ]
