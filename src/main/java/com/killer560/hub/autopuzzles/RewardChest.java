@@ -107,7 +107,6 @@ public final class RewardChest {
     private static final int LOCKED_GIVE_UP_TICKS = 1200;
     private boolean unlockSeen = false;
     /** The tick his own right click was last due beside this chest's click. */
-    private long hisUseTick = Long.MIN_VALUE / 4;
     private int unlockedClicks = 0;
     /** {@link com.killer560.hub.util.ChestWindows#lockedCount} as the last click went out. */
     private int lockedMark = 0;
@@ -507,14 +506,6 @@ public final class RewardChest {
                 note("sneak let go before the click (click next tick)");
             }
             return;
-        }
-        // Clicking every other tick he would take the body back between the turn and the click for good: his waits one tick.
-        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
-            long now = com.killer560.hub.util.ActionGate.currentTick();
-            if (now - hisUseTick <= 2) {
-                com.killer560.hub.util.ActionGate.holdHisCast(client);
-            }
-            hisUseTick = now;
         }
         if (!AutoPuzzleUtil.gateWorldClick(client, target)) {
             return;

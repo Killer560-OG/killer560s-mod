@@ -24,7 +24,8 @@ import java.util.Set;
 
 /**
  * Ice Path (silverfish) solver. The 17x17 board is read every tick at room-relative y=67 (non-air = wall). When the silverfish comes to
- * rest on a new cell, or the board changes, a BFS over "slide until blocked" moves finds the shortest push sequence to the exit.
+ * rest on a new cell, or the board changes, a BFS over "slide until blocked" moves finds the shortest push sequence to the exit. With Auto
+ * Ice Path on, a sequence of more pushes is taken where it takes less time ({@link #quickest}).
  * The silverfish is read where the server has it, not where it is drawn, and Hypixel sends its place only every third tick: on its way to the
  * next stop it is taken to rest there the tick its speed brings it there. Drawn as a green line with the next stop outlined red. Never hits
  * the silverfish.
@@ -281,7 +282,10 @@ public final class IcePathSolverFeature {
         while (!queue.isEmpty()) {
             List<int[]> current = queue.removeFirst();
             int[] pos = current.get(current.size() - 1);
-            if (pos[0] == 0 && pos[1] >= 7 && pos[1] <= 9) {
+            if (atExit(pos[0], pos[1])) {
+                if (com.killer560.hub.autopuzzles.PuzzleHooks.autoPlays.test(ROOM)) {
+                    current = quickest(current, com.killer560.hub.util.AttackCooldown.sameMobTicks(Minecraft.getInstance()));
+                }
                 List<Vec3> real = new ArrayList<>();
                 for (int[] step : current) {
                     BlockPos b = PuzzleCoords.real(23 - step[1], 66, 24 - step[0], cr);
@@ -293,16 +297,10 @@ public final class IcePathSolverFeature {
                 return;
             }
             for (int[] d : DIRECTIONS) {
-                int nextRow = pos[0];
-                int nextCol = pos[1];
-                while (nextRow + d[0] >= 0 && nextRow + d[0] < BOARD_SIZE && nextCol + d[1] >= 0 && nextCol + d[1] < BOARD_SIZE
-                        && !board[nextRow + d[0]][nextCol + d[1]]) {
-                    nextRow += d[0];
-                    nextCol += d[1];
-                }
-                if (seen.add(nextRow * BOARD_SIZE + nextCol)) {
+                int[] next = slide(pos, d);
+                if (seen.add(next[0] * BOARD_SIZE + next[1])) {
                     List<int[]> newPath = new ArrayList<>(current);
-                    newPath.add(new int[]{nextRow, nextCol});
+                    newPath.add(next);
                     queue.add(newPath);
                 }
             }
@@ -310,6 +308,53 @@ public final class IcePathSolverFeature {
         // The reference keeps the previous path when no solution exists.
         sayOnce("no route from row " + start[0] + " col " + start[1] + " to the exit - the board read "
                 + countWalls() + " wall(s) at relative y 67. A board that reads 0 or 289 is not being read at all.");
+    }
+
+    private static boolean atExit(int row, int col) { return row == 0 && col >= 7 && col <= 9; }
+
+    /** Where a push from {@code from} toward {@code d} comes to rest. */
+    private static int[] slide(int[] from, int[] d) {
+        int row = from[0];
+        int col = from[1];
+        while (row + d[0] >= 0 && row + d[0] < BOARD_SIZE && col + d[1] >= 0 && col + d[1] < BOARD_SIZE && !board[row + d[0]][col + d[1]]) {
+            row += d[0];
+            col += d[1];
+        }
+        return new int[]{row, col};
+    }
+
+    /**
+     * Ticks a push takes: the slide, and no next hit inside the cooldown; the last one the slide and the few ticks until
+     * Hypixel takes the silverfish away.
+     */
+    private static int pushTicks(int[] a, int[] b, int cooldown) {
+        int slide = (int) Math.ceil((Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) - 0.05) / SLIDE_SPEED);
+        return atExit(b[0], b[1]) ? slide + 4 : Math.max(cooldown, slide) + 1;
+    }
+
+    /** The push sequence of the least time, or {@code fewest} when none is quicker than it. */
+    private static List<int[]> quickest(List<int[]> fewest, int cooldown) {
+        int bound = 0;
+        for (int i = 1; i < fewest.size(); i++) bound += pushTicks(fewest.get(i - 1), fewest.get(i), cooldown);
+        record Way(int ticks, List<int[]> stops) {}
+        java.util.PriorityQueue<Way> open = new java.util.PriorityQueue<>(java.util.Comparator.comparingInt(Way::ticks));
+        open.add(new Way(0, List.of(fewest.get(0))));
+        boolean[] done = new boolean[BOARD_SIZE * BOARD_SIZE];
+        while (!open.isEmpty() && open.peek().ticks < bound) {
+            Way way = open.remove();
+            int[] pos = way.stops.get(way.stops.size() - 1);
+            if (atExit(pos[0], pos[1])) return way.stops;
+            if (done[pos[0] * BOARD_SIZE + pos[1]]) continue;
+            done[pos[0] * BOARD_SIZE + pos[1]] = true;
+            for (int[] d : DIRECTIONS) {
+                int[] next = slide(pos, d);
+                if (next[0] == pos[0] && next[1] == pos[1]) continue;
+                List<int[]> stops = new ArrayList<>(way.stops);
+                stops.add(next);
+                open.add(new Way(way.ticks + pushTicks(pos, next, cooldown), stops));
+            }
+        }
+        return fewest;
     }
 
     private static void onWorldRender(LevelRenderContext context) {

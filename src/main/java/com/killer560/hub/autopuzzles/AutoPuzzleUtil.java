@@ -156,7 +156,7 @@ public final class AutoPuzzleUtil {
      *  @return false if the gate held this tick back, or the server must hear the look first (util/RightClick) */
     public static boolean useItemRotated(Minecraft client, LocalPlayer player, float targetYaw, float targetPitch) {
         // His right click goes out in this tick's handleKeybinds: two uses in one tick (an Ice Fill hop twice), his on our look.
-        if (ActionGate.hisUseGoesThisTick(client)) {
+        if (ActionGate.actWaitsForHisUse(client)) {
             if (mayLog("use-his")) {
                 LOGGER.info("[PuzzleUtil] use held: his right click goes this tick - item={} tick={}", heldName(player), logTick());
             }
@@ -901,7 +901,7 @@ public final class AutoPuzzleUtil {
 
     private static boolean gateWorldClick(ActionGate.Actor actor) {
         // His right click goes out in this tick's handleKeybinds, after us: two block clicks in one tick (GrimAC MultiPlace).
-        if (ActionGate.hisUseGoesThisTick(Minecraft.getInstance())) {
+        if (ActionGate.actWaitsForHisUse(Minecraft.getInstance())) {
             return false;
         }
         if (!ActionGate.tryAct(actor)) {

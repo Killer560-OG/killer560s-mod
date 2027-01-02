@@ -15,7 +15,8 @@
      "Auto Clear digs an opening into a sealed cellar no warp reaches instead of giving the room up",
      "Auto Routes: when a Dungeon Breaker node digs the floor you stand on and an etherwarp is stacked on it, the warp now waits for you to fall and the breaker to finish, then goes from where you land instead of stalling for 2 seconds",
      "Auto Routes: a Dungeon Breaker node that also digs the floor under you digs that floor last, so with Burst Multi Break off the warp behind it goes at once instead of losing its aim as you fall",
-     "Auto Routes walks into a hole it has just dug when it stands beside it and no warp goes down, instead of trying the same warp again and again. A walk onto the next spot that has to turn far around no longer stands still for 5 seconds"
+     "Auto Routes walks into a hole it has just dug when it stands beside it and no warp goes down, instead of trying the same warp again and again. A walk onto the next spot that has to turn far around no longer stands still for 5 seconds",
+     "Auto Ice Path and the auto puzzles keep going while you keep right clicking a block (your click waits a tick now and then), and Auto Ice Path takes the quickest pushes"
     ]
    }
   ]

@@ -296,7 +296,7 @@ final class AutoIcePath {
         if (!meets(client, player, AutoPuzzleUtil.heardLook(player), eye, box, way)
                 || !meets(client, player, AutoPuzzleUtil.look(player.getYRot(), player.getXRot()), eye, box, way)
                 || !armed(client, player) || AutoReposition.landedThisTick() || player.isUsingItem()
-                || ActionGate.hisAttackOrSwapQueued(client) || ActionGate.hisUseGoesThisTick(client)
+                || ActionGate.hisAttackOrSwapQueued(client) || ActionGate.actWaitsForHisUse(client)
                 || !ActionGate.tryAct(ActionGate.Actor.PUZZLE_WORLD)) {
             return false;
         }

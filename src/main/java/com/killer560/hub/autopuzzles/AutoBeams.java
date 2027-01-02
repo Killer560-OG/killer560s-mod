@@ -1549,7 +1549,7 @@ public final class AutoBeams {
             say("melee: " + AutoPuzzleUtil.fmt(lantern) + " is out of reach from here - no hit sent");
             return false;
         }
-        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
+        if (com.killer560.hub.util.ActionGate.actWaitsForHisUse(client)) {
             // His right click goes after us in this tick's handleKeybinds: a dig before a use_item in one tick is GrimAC
             // PacketOrderI (type=place/use, digging=true, experimental; 1018-beams-melee-grim round 7). Hit next tick.
             say("melee: his right click goes this tick - the hit on " + AutoPuzzleUtil.fmt(lantern) + " waits a tick");
