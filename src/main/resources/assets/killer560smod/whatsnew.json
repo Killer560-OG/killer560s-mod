@@ -39,7 +39,8 @@
      "Auto Routes: after a Wither Impact or another teleport a few hundredths up, your next turn no longer draws a NoFall anticheat flag",
      "Bug reports now record how each Secret Aura click was made (sneaking, position, ping), so a chest the server did not open can be traced",
      "Dungeon Sim: a door that opened out of view, the Blood door too, no longer stays shut on the map",
-     "Dungeon sim: a secret chest behind a lever now answers \"That chest is locked!\" until the lever is pulled, as on Hypixel, and the lever says it opened something; Secret Aura no longer clicks a locked chest a second time; a room lever works once and answers \"This lever has already been used.\" the second time"
+     "Dungeon sim: a secret chest behind a lever now answers \"That chest is locked!\" until the lever is pulled, as on Hypixel, and the lever says it opened something; Secret Aura no longer clicks a locked chest a second time; a room lever works once and answers \"This lever has already been used.\" the second time",
+     "Auto Routes and the Interactive Map: two server setbacks fixed, one after a short warp landed beside its spot and one when a chest click reached the server late"
     ]
    }
   ]

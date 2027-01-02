@@ -229,6 +229,7 @@ public final class RouteExecutor {
     private static int burstWarps;
 
     private static void noteWarpSent(RouteNode node) {
+        landedShort = false;
         InFlight sent = new InFlight(node, warpLanding, warpTarget,
                 com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick(), warpUseSeq);
         newestWarp = sent;
@@ -356,6 +357,9 @@ public final class RouteExecutor {
             plainPausedUntil = execTicks + PLAIN_PAUSE_TICKS;
         }
     }
+
+    /** The server landed a chained warp beside its prediction: the warp in flight was aimed from there, so none goes on its. */
+    private static boolean landedShort;
 
     /** Every warp in flight, oldest first; the server answers them in this order. */
     private static final java.util.ArrayDeque<InFlight> inFlight = new java.util.ArrayDeque<>();
@@ -6192,19 +6196,15 @@ public final class RouteExecutor {
 
     /**
      * True (send nothing this tick) while the unpaired block click before this warp was made with the same item the warp
-     * uses less than {@link #CLICK_TO_WARP_TICKS} ago. Sneak and body turn carry on meanwhile, so the hold costs only the
+     * uses less than {@link #CLICK_TO_WARP_TICKS} ago, or is not acked in time. Sneak and body turn carry on meanwhile, so the hold costs only the
      * tick itself. Obvious and legit mode alike: the server's answer does not depend on the camera.
      */
     private static boolean clickGapHolds(LocalPlayer player, RouteNode node, String what) {
-        String clicked = ClickGap.clickedKey();
+        if (!ClickGap.pending(player)) {
+            return false;
+        }
         long since = ClickGap.sinceClick();
-        if (clicked == null || since >= CLICK_TO_WARP_TICKS) {
-            return false;
-        }
         String held = heldItemKey(player);
-        if (!clicked.equals(held)) {
-            return false;
-        }
         clickGapHeldTicks++;
         warpClickGapTicks++;
         if (!clickGapSaid) {
@@ -6213,7 +6213,7 @@ public final class RouteExecutor {
             LOGGER.info("[AutoRoutes] Etherwarp ({}): held {} tick(s) - a block click with {} went {} tick(s) ago, and on "
                             + "Hypixel a warp one or two ticks after a click with the same item often gets no teleport (45 "
                             + "of 69 and 25 of 143); the use goes {} ticks after the click (click-gap hold)", what,
-                    CLICK_TO_WARP_TICKS - since, held, since, CLICK_TO_WARP_TICKS);
+                    Math.max(1, CLICK_TO_WARP_TICKS - since), held, since, CLICK_TO_WARP_TICKS);
         }
         noteSecretGap("click-gap hold: " + since + " tick(s) since a click with " + held);
         return true;
@@ -9933,7 +9933,7 @@ public final class RouteExecutor {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         boolean hop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && hopIndex + 1 < hops(node).size();
         boolean lastHop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hop && stackQueue.isEmpty();
-        if (cfg.isLegitMode() || stepTicks < 1 || chainHeld() || afterRefusal()
+        if (cfg.isLegitMode() || stepTicks < 1 || landedShort || chainHeld() || afterRefusal()
                 || !(hop || lastHop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
                 || route == null || !route.path().isEmpty() || warpTarget == null
                 || actionOrigin == null || warpEaten) {
@@ -10042,6 +10042,13 @@ public final class RouteExecutor {
                 answeredRun++;
                 zpConfirmed++;
                 if (i == match) {
+                    if (!onTile(pos, f.landing())
+                            && Math.max(Math.abs(pos.x - f.landing().x), Math.abs(pos.z - f.landing().z)) > 0.5) {
+                        landedShort = true;
+                        if (f.landing().y == Math.floor(f.landing().y)) {
+                            plainPausedUntil = execTicks + PLAIN_PAUSE_TICKS;
+                        }
+                    }
                     InFlight nxt = inFlight.peekFirst();
                     if (answeredRun > 1 && (nxt == null || nxt.sentAt() != f.sentAt())) {
                         com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun);

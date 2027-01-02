@@ -76,7 +76,8 @@ public abstract class RightClickSendMixin {
                     if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
                         com.killer560.hub.dungeonalerts.SecretSound.onUseSent(McPackets.useItemOnHitResult(useOn).getBlockPos());
                     }
-                    com.killer560.hub.util.ClickGap.onBlockClickSent(mc.player, McPackets.useItemOnHand(useOn));
+                    com.killer560.hub.util.ClickGap.onBlockClickSent(mc.player, McPackets.useItemOnHand(useOn),
+                            McPackets.useItemOnSequence(useOn));
                 } else {
                     RightClick.onUse(mc.player, (ServerboundUseItemPacket) packet);
                     com.killer560.hub.autoclear.BatLog.onUseSent(mc.player, (ServerboundUseItemPacket) packet);

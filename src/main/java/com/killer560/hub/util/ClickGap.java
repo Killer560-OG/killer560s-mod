@@ -18,7 +18,14 @@ public final class ClickGap {
     /** The same after a click made with another item or an empty hand: Hypixel takes a warp on the second, one on the first is not known. */
     private static final long OTHER_ITEM_TICKS = 2;
 
+    /** A click's ack this much past the round trip is overdue: the click may still be on its way, and a warp would pair with it. */
+    private static final long ACK_SLACK_MS = 60;
+    /** A click never acked holds nothing past this. */
+    private static final long ACK_WAIT_TICKS = 20;
+
     private static volatile int tickEndsSent;
+    private static volatile int clickSeq = -1;
+    private static volatile long clickNanos;
     private static volatile int clickAt = Integer.MIN_VALUE / 2;
     private static volatile String clickKey;
     /** No item use has gone since that click (a use in its own tick is its second half). */
@@ -36,7 +43,7 @@ public final class ClickGap {
         return tickEndsSent;
     }
 
-    public static void onBlockClickSent(LocalPlayer player, InteractionHand hand) {
+    public static void onBlockClickSent(LocalPlayer player, InteractionHand hand, int sequence) {
         if (player == null) {
             return;
         }
@@ -46,6 +53,8 @@ public final class ClickGap {
         }
         clickKey = stack.isEmpty() ? null : itemKey(stack);
         clickAt = tickEndsSent;
+        clickSeq = sequence;
+        clickNanos = System.nanoTime();
         alone = true;
     }
 
@@ -66,10 +75,16 @@ public final class ClickGap {
         return (long) tickEndsSent - clickAt;
     }
 
-    /** True while the unpaired block click before a warp was made with the held item, too few tick ends ago. */
+    private static boolean ackOverdue() {
+        return sinceClick() < ACK_WAIT_TICKS && !ChestWindows.acked(clickSeq)
+                && (System.nanoTime() - clickNanos) / 1_000_000L > PingTracker.automationMs() + ACK_SLACK_MS;
+    }
+
+    /** True while the unpaired block click before a warp was made with the held item, too few tick ends ago or not acked in time. */
     public static boolean pending(LocalPlayer player) {
         String clicked = clickKey;
-        return clicked != null && sinceClick() < CLICK_TO_WARP_TICKS && clicked.equals(itemKey(player.getMainHandItem()));
+        return clicked != null && (sinceClick() < CLICK_TO_WARP_TICKS || ackOverdue())
+                && clicked.equals(itemKey(player.getMainHandItem()));
     }
 
     /** {@link #pending}, or a block click with nothing used since went under {@link #OTHER_ITEM_TICKS} ago, whatever it was made with. */
