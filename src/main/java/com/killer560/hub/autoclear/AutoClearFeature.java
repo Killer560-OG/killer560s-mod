@@ -4337,6 +4337,8 @@ public final class AutoClearFeature {
     private static int keyStandsOf = -1;
     /** That key was not picked up from this far: the next stand is closer. */
     private static double keyNoPickup = Double.MAX_VALUE;
+    /** The key already stepped away from once ({@link TeleportUtils#stepOffKey}). */
+    private static int keySteppedOff = -1;
     private static int keyTripsFailed = 0;
     private static BlockPos lastKeyStand = null;
     static final int KEY_STAND_TRIES = 3;
@@ -4445,12 +4447,34 @@ public final class AutoClearFeature {
                 LOGGER.info(String.format(Locale.US, "[AutoClear] key: %.2f blocks from %s #%d, inside the %.1f"
                         + " reach - waiting for the pickup", keyLastDist, keyKind(keyBlood), keyId, reach));
             }
+            BlockPos off = keySteppedOff == keyId || !AutoClearUtils.canPath(layout) ? null : TeleportUtils.stepOffKey(player,
+                    keyPos, range - TeleportUtils.STAND_MARGIN, keyWaitTicks, keyStandsFailed);
+            if (off != null) {
+                startTrip(client, player, () -> {
+                    ClearExecutor.etherPathFast(off, null);
+                    lastTripGoal = off;
+                    sameGoalTrips = 1;
+                    return true;
+                });
+                if (phase == Phase.TRAVEL) {
+                    LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d not taken after %d ticks at %.2f blocks with no"
+                            + " free slot - stepping off it onto %s", keyKind(keyBlood), keyId, keyWaitTicks, keyLastDist,
+                            off.toShortString()));
+                    keySteppedOff = keyId;
+                    lastKeyStand = off;
+                    keyTrip = true;
+                    keyWaitTicks = 0;
+                }
+                return true;
+            }
             if (keyWaitTicks > KEY_WAIT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(keyWaitLag)) {
                 LOGGER.info(String.format(Locale.US, "[AutoClear] key: %s #%d still lying there after %d ticks"
                         + " %.2f blocks away - leaving it", keyKind(keyBlood), keyId, keyWaitTicks, keyLastDist));
                 ModChat.log(CHAT, ModChat.bad("The " + keyKind(keyBlood) + " was not picked up"),
                         ModChat.dim(String.format(Locale.US, " from %.1f blocks - going on", keyLastDist)));
-                keyNoPickup = keyLastDist;
+                if (com.killer560.hub.util.PickupRoom.free(player) > 0) {
+                    keyNoPickup = keyLastDist;   // with no slot free closer is no better
+                }
                 leaveKey();
                 return false;
             }
@@ -4488,10 +4512,10 @@ public final class AutoClearFeature {
             action = "waiting for a way out before the trip to the " + keyKind(keyBlood);
             return true;
         }
-        BlockPos goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position(), keyStandsFailed);
+        BlockPos goal = TeleportUtils.standForKey(player, keyPos, reach, keyStandsFailed);
         if (goal == null && !keyStandsFailed.isEmpty()) {
             keyStandsFailed.clear();   // every stand had its try: from the first again
-            goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position());
+            goal = TeleportUtils.standForKey(player, keyPos, reach, keyStandsFailed);
         }
         if (goal == null) {
             goal = TeleportUtils.nearestEtherwarpable(BlockPos.containing(keyPos));

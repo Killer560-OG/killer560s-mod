@@ -944,6 +944,50 @@ public final class TeleportUtils {
         return best;
     }
 
+    /** Past his ping: a key in range is taken within this many ticks, or it does not come from there. */
+    private static final int KEY_SOON_TICKS = 4;
+
+    /** Whether a dungeon key at {@code key} touches the body of one standing at {@code feet}: with no free slot Hypixel can leave it there. */
+    private static boolean keyTouches(net.minecraft.world.phys.Vec3 feet, net.minecraft.world.phys.Vec3 key) {
+        return Math.abs(feet.x - key.x) < 1.6 && Math.abs(feet.z - key.z) < 1.6 && key.y - feet.y > -1.0 && key.y - feet.y < 2.6;
+    }
+
+    /** {@link #standWithin} for a dungeon key: with no free slot a stand that does not touch the key goes first. */
+    public static net.minecraft.core.BlockPos standForKey(net.minecraft.world.entity.player.Player him,
+                                                          net.minecraft.world.phys.Vec3 key, double reach,
+                                                          java.util.Set<net.minecraft.core.BlockPos> exclude) {
+        if (com.killer560.hub.util.PickupRoom.free(him) <= 0) {
+            java.util.Set<net.minecraft.core.BlockPos> touching = new java.util.HashSet<>(exclude);
+            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(key);
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-2, -4, -2), at.offset(2, 1, 2))) {
+                if (keyTouches(net.minecraft.world.phys.Vec3.atBottomCenterOf(p).add(0, 1, 0), key)) {
+                    touching.add(p.immutable());
+                }
+            }
+            net.minecraft.core.BlockPos clear = standWithin(key, reach, him.position(), touching);
+            if (clear != null) {
+                return clear;
+            }
+        }
+        return standWithin(key, reach, him.position(), exclude);
+    }
+
+    /**
+     * Where to step to from a key that touches him and was not taken for {@code waited} ticks with no free slot: still in its
+     * pickup range, where every such key was taken. Null when that is not so, or there is no such stand.
+     */
+    public static net.minecraft.core.BlockPos stepOffKey(net.minecraft.world.entity.player.Player him,
+                                                         net.minecraft.world.phys.Vec3 key, double reach, int waited,
+                                                         java.util.Set<net.minecraft.core.BlockPos> exclude) {
+        if (waited <= KEY_SOON_TICKS + com.killer560.hub.util.PingTracker.automationMs() / 50
+                || !keyTouches(him.position(), key)
+                || com.killer560.hub.util.PickupRoom.free(him) > 0) {
+            return null;
+        }
+        net.minecraft.core.BlockPos to = standForKey(him, key, reach, exclude);
+        return to == null || keyTouches(net.minecraft.world.phys.Vec3.atBottomCenterOf(to).add(0, 1, 0), key) ? null : to;
+    }
+
     /** The planner's hop range: the hotbar etherwarp item's reach ({@link #etherRange}) less one block, at most 60; the sim's server uses the same rule. */
     public static double hopRange() {
         double item = etherRange();

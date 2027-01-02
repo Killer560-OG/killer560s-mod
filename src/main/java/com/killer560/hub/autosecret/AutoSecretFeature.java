@@ -4640,8 +4640,7 @@ public final class AutoSecretFeature {
             beginKeyWait();
             return;
         }
-        keyGoal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, client.player.position(),
-                keyStandsFailed);
+        keyGoal = com.killer560.hub.livemap.autoclear.TeleportUtils.standForKey(client.player, keyPos, reach, keyStandsFailed);
         if (keyGoal == null) {
             keyGoal = com.killer560.hub.livemap.autoclear.TeleportUtils.nearestEtherwarpable(at);
         }
@@ -4742,7 +4741,23 @@ public final class AutoSecretFeature {
         setPhase(Phase.KEY_WAIT);
     }
 
+    /** The key already stepped away from once. */
+    private static int keySteppedOff = -1;
+
     private static void tickKeyWait() {
+        net.minecraft.client.player.LocalPlayer him = Minecraft.getInstance().player;
+        BlockPos off = him == null || keyTarget == null || keySteppedOff == keyTarget.id() ? null
+                : com.killer560.hub.livemap.autoclear.TeleportUtils.stepOffKey(him, keyVec(), keyReach(), phaseTicks, keyStandsFailed);
+        if (off != null) {
+            LOGGER.info(String.format(java.util.Locale.US, "[AutoSecret] key: #%d not taken after %d ticks at %.2f blocks with no"
+                    + " free slot - stepping off it onto %s", keyTarget.id(), phaseTicks, keyLastDist, off.toShortString()));
+            keySteppedOff = keyTarget.id();
+            keyGoal = off;
+            ClearExecutor.setExternalOwner(true);
+            ClearExecutor.etherPathFast(off, null);
+            beginTravel(Trip.KEY);
+            return;
+        }
         if (phaseTicks > KEY_WAIT_TICKS && !walkToKey()) {
             LOGGER.info(String.format(java.util.Locale.US, "[AutoSecret] key: still lying there after %d ticks %.2f blocks"
                     + " away - not picked up from here", KEY_WAIT_TICKS, keyLastDist));
