@@ -2139,6 +2139,9 @@ public final class ClearExecutor {
         return true;
     }
 
+    private static ClearNode.EtherNode noAimHop;
+    private static Vec3 noAimAt;
+
     /** A plan's first warp aimed from {@code at} at the block it was planned for; null when he cannot see it from there. */
     private static ClearNode.EtherNode aimedFrom(Vec3 at, ClearNode.EtherNode first) {
         Vec3 eye0 = new Vec3(first.pos.x, first.pos.y + TeleportUtils.eyeHeight(true), first.pos.z);
@@ -2148,6 +2151,13 @@ public final class ClearExecutor {
         }
         Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
         TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, hit.pos(), hopRange() + 1.0);
+        // Settled off the planned height, the sample points can miss a sliver the planner's finer aim still sees: tried
+        // once per hop and spot (a held hop asks every tick).
+        if (rot == null && at.distanceToSqr(first.pos) <= 0.09 && (first != noAimHop || !at.equals(noAimAt))) {
+            rot = TeleportUtils.reaim(eye, hit.pos(), hopRange() + 1.0, first.yaw, first.pitch);
+            noAimHop = rot == null ? first : null;
+            noAimAt = at;
+        }
         // points[1] is the landing: hopHeld judges the way-out hold by its room.
         return rot == null ? null : new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500,
                 List.of(eye, Vec3.atLowerCornerOf(hit.pos())));
