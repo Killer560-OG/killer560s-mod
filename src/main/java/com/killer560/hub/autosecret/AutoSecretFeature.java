@@ -949,6 +949,10 @@ public final class AutoSecretFeature {
             PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
         if (phase == Phase.IDLE || client.player == null || HideWhenLow.holding() || SellWhenFull.holding()) {
+            // The trip home is queued behind the last node's hold: its wait runs on, or only the safety timeout lets it go.
+            if (leaveWaitRoom != null && phase != Phase.IDLE && client.player != null && HideWhenLow.holding()) {
+                tickLeaveWait();
+            }
             return;
         }
         if (WalkOut.active()) {

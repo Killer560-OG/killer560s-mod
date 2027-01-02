@@ -148,6 +148,9 @@ public final class WeirdosSolverFeature {
                     heardNpcs.size());
             return;
         }
+        if ("Mort".equals(stripName(npc))) {
+            return; // the run's guide speaks into the room too; counted as a weirdo it hides a lost talk
+        }
         if (heardNpcs.add(stripName(npc))) {
             LOGGER.info("[WeirdosSolver] heard \"{}\" ({} of 3 weirdos)", npc, heardNpcs.size());
         }

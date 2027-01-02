@@ -5,6 +5,8 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
+import com.killer560.hub.util.PingTracker;
+import com.killer560.hub.util.ServerLag;
 import com.killer560.hub.util.BlockHits;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
@@ -89,6 +91,9 @@ final class AutoWeirdos {
     private static final int MAX_REFUSED_RETRIES = 2;
     /** Ticks without a third line after all three talks before one is taken as dropped and they are talked to again. */
     private static final int LINES_TIMEOUT = 40;
+    /** The first such wait, plus the round trip and any server stall: a line comes back within a few ticks of its talk. */
+    private static final int FIRST_LINES_TIMEOUT = 10;
+    private static long lastTalkLag = 0L;
     private static int lastTalkTick = 0;
     /** The tick the body was first turned toward a weirdo not sent yet; -1 before. */
     private static int preAimTick = -1;
@@ -306,11 +311,12 @@ final class AutoWeirdos {
 
     private static void talk(Minecraft client, LocalPlayer player) {
         if (talked.size() >= 3) {
-            if (WeirdosSolverFeature.getHeardCount() < 3 && player.tickCount - lastTalkTick > LINES_TIMEOUT
+            int wait = retries > 0 ? LINES_TIMEOUT : PingTracker.answerTicks(FIRST_LINES_TIMEOUT) + ServerLag.ticksSince(lastTalkLag);
+            if (WeirdosSolverFeature.getHeardCount() < 3 && player.tickCount - lastTalkTick > wait
                     && retries < MAX_REFUSED_RETRIES) {
                 retries++;
                 LOGGER.info("[AutoPuzzles] Weirdos: only {} of 3 lines {} ticks after the third talk - a talk was lost, talking"
-                        + " again (retry {}/{})", WeirdosSolverFeature.getHeardCount(), LINES_TIMEOUT, retries, MAX_REFUSED_RETRIES);
+                        + " again (retry {}/{})", WeirdosSolverFeature.getHeardCount(), wait, retries, MAX_REFUSED_RETRIES);
                 talked.clear();
                 return;
             }
@@ -354,6 +360,7 @@ final class AutoWeirdos {
             com.killer560.hub.compat.McCompat.swingUse(player);
             talked.add(best.getId());
             lastTalkTick = player.tickCount;
+            lastTalkLag = ServerLag.mark();
             loggedWait = null;
             LOGGER.info("[AutoPuzzles] Weirdos: talked to '{}' (entity {}) at {} ({} of 3, {} blocks eye to box, reach {};"
                             + " nearest of {} in reach, {} un-talked in the room) aim={} elapsedTicks={} tick={}",

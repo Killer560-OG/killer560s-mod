@@ -1,5 +1,18 @@
 [
  {
+  "date": "2027-01-02",
+  "summary": "",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Faster F2: the walk to the green room no longer waits 10 seconds after a last chest, two levers beside a killed bat are both flipped, and a lost Three Weirdos talk is repeated after half a second"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2027-01-01",
   "summary": "Blood Rush Helper no longer shows a live starred mob as killed",
   "sections": [

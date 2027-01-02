@@ -4109,12 +4109,12 @@ public final class RouteExecutor {
                 have++;
             }
             done = have >= Math.max(1, node.awaitAmount);
-            if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && onlyBatsMet()
+            if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && batMakesCount(node.awaitAmount)
                     && com.killer560.hub.cheatutils.SecretAuraFeature.takingForRouteAwait(client) != null) {
                 // Met by a bat while Secret Aura has a secret picked in reach: its click goes first (bounded).
                 awaitHeldTicks++;
                 if (awaitHeldTicks == 1) {
-                    LOGGER.info("[AutoRoutes] Node #{} {}: await met by a bat only while Secret Aura has a secret in reach - "
+                    LOGGER.info("[AutoRoutes] Node #{} {}: await met only with a bat while Secret Aura has a secret in reach - "
                             + "holding up to {} tick(s) for its click", route.indexOf(node) + 1, node.type,
                             AWAIT_CLICK_HOLD_TICKS);
                 }
@@ -4138,18 +4138,15 @@ public final class RouteExecutor {
                 java.util.Set<String> used = AwaitEvents.windowSecrets();
                 // The held key click met it: the item is the next wait's.
                 boolean keyTaken = awaitHeldTicks > 0 && used.stream().anyMatch(k -> k.startsWith("keypickup "));
-                if (awaitHeldTicks > 0) {
-                    // The click met it: claim that, and leave the bat for a later node that waits for it.
-                    java.util.Set<String> clicks = new java.util.HashSet<>(used);
-                    clicks.removeIf(k -> k.startsWith("bat "));
-                    if (!clicks.isEmpty()) {
-                        LOGGER.info("[AutoRoutes] the held click met this await - the bat's credit is left for a later node");
-                        used = clicks;
-                    }
-                    awaitHeldTicks = 0;
-                }
                 for (RouteRunMemory.Got g : awaitRemembered) {
                     used.add(g.key());
+                }
+                if (awaitHeldTicks > 0) {
+                    // Held clicks that meet it alone are claimed alone: the bat stays for a later node that waits for it.
+                    if (!batMakesCount(node.awaitAmount) && used.removeIf(k -> k.startsWith("bat "))) {
+                        LOGGER.info("[AutoRoutes] the held click met this await - the bat's credit is left for a later node");
+                    }
+                    awaitHeldTicks = 0;
                 }
                 if (keyTaken) {
                     used.removeIf(k -> k.startsWith("item "));
@@ -4205,16 +4202,16 @@ public final class RouteExecutor {
     private static long useBorderHoldSinceMs = -1;
     /** An await of this route run was let go on a refused click: its completion does not mark the room fully secreted. */
     private static boolean secretLeftThisRun;
-    /** Ticks a met await waits for Secret Aura's click (met by a bat alone, or by an item beside a Redstone Key), and how
+    /** Ticks a met await waits for Secret Aura's click (met with a bat, or by an item beside a Redstone Key), and how
      *  long this await has waited. */
     static final int AWAIT_CLICK_HOLD_TICKS = 5;
     private static int awaitHeldTicks;
 
-    /** Whether everything counted toward the open await (this window and remembered) is a secret bat. */
-    private static boolean onlyBatsMet() {
-        java.util.Set<String> w = AwaitEvents.windowSecrets();
-        return !w.isEmpty() && w.stream().allMatch(k -> k.startsWith("bat "))
-                && awaitRemembered.stream().allMatch(r -> r.key().startsWith("bat "));
+    /** Whether the open await (this window and remembered) reaches {@code amount} only by counting a secret bat. */
+    private static boolean batMakesCount(int amount) {
+        java.util.Set<String> all = new java.util.HashSet<>(AwaitEvents.windowSecrets());
+        awaitRemembered.forEach(r -> all.add(r.key()));
+        return all.removeIf(k -> k.startsWith("bat ")) && all.size() < Math.max(1, amount);
     }
     private static boolean anItemCounted() {
         return AwaitEvents.windowSecrets().stream().anyMatch(k -> k.startsWith("item "))
