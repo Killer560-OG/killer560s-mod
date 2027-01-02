@@ -6129,6 +6129,7 @@ public final class RouteExecutor {
         }
         if (step == Step.AIM) {
             wantSneak = true;
+            boolean breakerHand = breakerHasHand(client);
             if (warpSpentFromSlot >= 0) {
                 LOGGER.info("[AutoRoutes] Etherwarp: the breaker use paired the stored click - etherwarp item back (slot {})",
                         warpSpentFromSlot + 1);
@@ -6136,7 +6137,7 @@ public final class RouteExecutor {
                 // goes back in hand now, and the use below goes with it in this same tick.
                 select(client, player, warpSpentFromSlot);
                 warpSpentFromSlot = -1;
-            } else if (!ItemIdentity.isEtherwarpItem(player.getMainHandItem())
+            } else if (!ItemIdentity.isEtherwarpItem(player.getMainHandItem()) && !breakerHand
                     && !(com.killer560.hub.modules.Modules.installed("playerstats")
                     && com.killer560.hub.playerstats.ManaHand.holds(player)
                     && !com.killer560.hub.playerstats.ManaHand.hisClick(client))) {
@@ -6266,6 +6267,13 @@ public final class RouteExecutor {
                 }
                 forceWarpPastHold(node, blockWaitTicks > 0 ? "landing block " + warpTarget.toShortString() + " missing"
                         : pickWhy, blockWaitTicks > 0 ? blockWaitTicks : pickHeldTicks, clicked);
+            }
+            int warpSlot = breakerHand ? ItemIdentity.findEtherwarpSlot(player) : -1;
+            if (warpSlot >= 0) {
+                select(client, player, warpSlot); // the wait ended with the block still up
+                if (com.killer560.hub.util.HotbarSelect.refused()) {
+                    return false;
+                }
             }
             if (!warpAimReady(player)) {
                 if (holdDue("legitaim:", traceIndex(node))) {
@@ -7097,7 +7105,38 @@ public final class RouteExecutor {
             AutoRoutesFeature.note(ModChat.text("Waiting for the breaker block at "), ModChat.value(
                     waitOn.toShortString()), ModChat.text(" to go - path warp " + (hopIndex + 1) + " goes through it."));
         }
+        digAgain(client, waitOn);
         return true;
+    }
+
+    /** Ticks between two digs of a block a path warp waits on: a second dig still goes before the warp is planned round it. */
+    private static final int PICK_REDIG_TICKS = 5;
+
+    /** The linger digs the block a path warp waits on: selecting the warp's item would withdraw that dig ({@link #startDig}). */
+    private static boolean breakerHasHand(Minecraft client) {
+        return pickWaitBlock != null && !warpForced && lingerBlocks.contains(pickWaitBlock)
+                && !client.level.getBlockState(pickWaitBlock).isAir();
+    }
+
+    /** The server put a block its breaker node broke back (it had no charge left for it): the linger digs it again, since
+     *  nothing else would before the warp goes into it. */
+    private static void digAgain(Minecraft client, BlockPos pos) {
+        if (lingerNode == null) {
+            for (RouteNode n : route.nodes()) {
+                if (n.type == RouteNode.Type.DUNGEON_BREAKER
+                        && n.breakerBlocks.stream().anyMatch(rel -> pos.equals(RouteCoords.toRealBlock(frame, rel)))) {
+                    lingerNode = n;
+                    lingerLevel = client.level;
+                    lingerTicks = 0;
+                    lingerSentAt.clear();
+                    lingerSaid = false;
+                    break;
+                }
+            }
+        }
+        if (lingerNode != null && !lingerBlocks.contains(pos)) {
+            lingerBlocks.add(pos.immutable());
+        }
     }
 
     /**
@@ -9707,7 +9746,7 @@ public final class RouteExecutor {
         List<BlockPos> inReach = new ArrayList<>();
         for (BlockPos pos : lingerBlocks) {
             Integer sent = lingerSentAt.get(pos);
-            if (sent != null && lingerTicks - sent < LINGER_RESEND_TICKS) {
+            if (sent != null && lingerTicks - sent < (pos.equals(pickWaitBlock) ? PICK_REDIG_TICKS : LINGER_RESEND_TICKS)) {
                 continue;
             }
             if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos) <= BREAKER_RANGE_SQ && !dugRecently(client, pos)) {
@@ -10230,6 +10269,7 @@ public final class RouteExecutor {
     private static void startDig(Minecraft client, LocalPlayer player, BlockPos pos, Direction face, int held) {
         if (player.getInventory().getSelectedSlot() != held || client.player != player) {
             lastDugAt.remove(pos);
+            lingerSentAt.remove(pos);
             LOGGER.info("[AutoRoutes] Breaker dig at {} not sent: his hotbar moved off the breaker this tick",
                     pos.toShortString());
             return;
@@ -10628,6 +10668,13 @@ public final class RouteExecutor {
             }
             if (inFlight.isEmpty()) {
                 zpFeet = null;
+                if (step == Step.CONFIRM && actionOrigin != null && onTile(actionOrigin, answered.landing())
+                        && !onTile(pos, answered.landing())) {
+                    // The warp under way was cast from that prediction: refused, it is judged and aimed again from here.
+                    LOGGER.info("[AutoRoutes] Zero Ping Chain: {} went from {}, {} off the predicted spot", nodeTag(activeNode),
+                            fmt(pos), String.format(Locale.US, "%.2f", pos.distanceTo(answered.landing())));
+                    actionOrigin = feet(player);
+                }
             }
             // That packet was an earlier warp's, not the active one's.
             teleportPacketSeen = false;
