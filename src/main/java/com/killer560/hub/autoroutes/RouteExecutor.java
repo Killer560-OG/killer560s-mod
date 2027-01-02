@@ -1257,6 +1257,7 @@ public final class RouteExecutor {
         activeNode = null;
         step = null;
         refireHoldAt = null;
+        forgetGateLater();
         landedFrom = null;
         arrivalChain = false;
         chainAfterLanding = false;
@@ -1414,6 +1415,7 @@ public final class RouteExecutor {
         refireHoldAt = null;
         secretLeftThisRun = false;
         AwaitEvents.begin(client);
+        forgetGateLater();
         landedFrom = null;
         arrivalChain = false;
         stackQueue.clear();
@@ -2425,6 +2427,10 @@ public final class RouteExecutor {
             return;
         }
         try {
+            if (com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateUp()
+                    && gateAskedAt != com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateStamp()) {
+                gateAhead();
+            }
             if (!chainRefire.isEmpty() && (activeNode == null || !chainHeld())) {
                 clearMovement();
                 if (!chainHeld()) {
@@ -3220,6 +3226,9 @@ public final class RouteExecutor {
 
     private static void beginAction(RouteNode node) {
         actionsBegun++;
+        if (node != gateStop && !(gateResume && node == gateFor)) {
+            forgetGateStop();
+        }
         endSecretGap("node #" + (route == null ? "?" : String.valueOf(route.indexOf(node) + 1)) + " " + node.type + " fired");
         // Another node fired: a breaker node still mining what was out of reach stops here (see tickBreakerLinger). A path
         // arrival sends nothing (tickPath finishes it at once), so it leaves the linger running - killer560, 2026-10-19:
@@ -3260,11 +3269,13 @@ public final class RouteExecutor {
         awaitDoneAge = 0;
         nodeSwapped = false;
         sneakReadyAge = -1;
-        if (!firedInRun.remove(node)) {
-            RouteRunMemory.nodeFired(RouteRunMemory.nodeKey(route, node));
+        if (node != gateStop) {
+            if (!firedInRun.remove(node)) {
+                RouteRunMemory.nodeFired(RouteRunMemory.nodeKey(route, node));
+            }
+            firedInRun.add(node); // moved to the end: the set is in firing order (chainBroken)
+            lastFired = node;
         }
-        firedInRun.add(node); // moved to the end: the set is in firing order (chainBroken)
-        lastFired = node;
         actionOrigin = feet(Minecraft.getInstance().player);
         // Any node firing ends a held walk ("keep me walking until I hit a different node", AP3's rule), and the
         // node owns the input from here: keys he is already holding are overridden, not read as a takeover.
@@ -3281,9 +3292,9 @@ public final class RouteExecutor {
         // A legacy standalone AWAIT node (an unmigrated file) is nothing but this wait.
         // A CRYPT node's await is not a gate before it acts but the number of kills its action goes on for ("crypt
         // await:1" = attack until one crypt or prince of yours dies) - see tickCrypt.
-        awaitPhaseDone = (!node.awaitEnabled || node == refired || node.type == RouteNode.Type.CRYPT
+        awaitPhaseDone = (!node.awaitEnabled || node == refired || node == gateFor || node.type == RouteNode.Type.CRYPT
                 || node.type == RouteNode.Type.BAT) && node.type != RouteNode.Type.AWAIT;
-        awaitNodeKey = RouteRunMemory.nodeKey(route, node);
+        awaitNodeKey = RouteRunMemory.nodeKey(route, node == gateStop && gateFirst != null ? gateFirst : node);
         awaitRemembered = List.of();
         awaitBat = null;
         actionFromTick = AwaitEvents.now();
@@ -3502,6 +3513,9 @@ public final class RouteExecutor {
         }
         stackTrigger = null;
         planSneak(finished);
+        if (gateLaterNow()) {
+            planSneak(finished);
+        }
         settleAfter(landed, cfg);
         logFinished(finished, landed);
         if (nothingFollows()) {
@@ -4185,6 +4199,9 @@ public final class RouteExecutor {
         return true;
     }
 
+    /** A secret taken early is waited for this long: its own node comes later. */
+    private static final long GATE_SECRET_MS = 750L;
+
     private static void tickAwait(Minecraft client, LocalPlayer player, RouteNode node) {
         boolean delay = node.awaitCondition == RouteNode.AwaitCondition.DELAY;
         boolean waitBegins = step == Step.PREP;
@@ -4271,6 +4288,9 @@ public final class RouteExecutor {
                 // Let go uncounted: no RouteRunMemory.met, nothing claimed - the secret stays not collected.
                 done = true;
             } else if (nothingInReachLetGo(client, player, node, have, System.currentTimeMillis() - awaitStartMs)) {
+                done = true;
+            } else if (node == gateStop && System.currentTimeMillis() - awaitStartMs > GATE_SECRET_MS) {
+                LOGGER.info("[AutoRoutes] the secret taken while a gate fell was not registered - left for its own node");
                 done = true;
             }
             long waitedMs = System.currentTimeMillis() - awaitStartMs;
@@ -4545,6 +4565,14 @@ public final class RouteExecutor {
      * tick's input packet has carried it. A swap costs no tick: the held-item packet is sent before either.
      */
     private static void tickEtherwarp(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (node == gateLast) {
+            gateLast = null;
+            finishAction(); // its secret is taken and what it warps to is done
+            return;
+        }
+        if (hopIndex < 0 && step == Step.PREP && !gateResumed(node) && gateWay(player, node, 0) && activeNode != node) {
+            return;
+        }
         if (hopIndex < 0 && (step == Step.PREP || step == Step.AIM && !node.hasLanding)) {
             // The saved look is right from the node's own spot and nowhere else: on the landing tick of the warp before he is
             // a twentieth of a block above it, walked onto the node up to 0.8 off, and either lands a long warp a block off.
@@ -4569,6 +4597,10 @@ public final class RouteExecutor {
         }
         if (nextHop(node)) {
             tickEtherwarp(client, player, node);
+            return;
+        }
+        if (node == gateFor) {
+            beginGateStop(node);
             return;
         }
         finishAction();
@@ -4607,6 +4639,11 @@ public final class RouteExecutor {
      * its tile, through the ordinary landing re-fire.
      */
     private static void tickPath(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (node == gateLast) {
+            gateLast = null;
+            finishAction();
+            return;
+        }
         if (trapWalk) {
             tickTrapWalk(client, player, node);
             return;
@@ -4798,13 +4835,23 @@ public final class RouteExecutor {
             LOGGER.info("[AutoRoutes] Node #{} PATH: flying {} {} warp(s) to #{}", route.indexOf(node) + 1,
                     hops(node).size(), liveHops == null ? "saved" : "repaired", route.indexOf(dest) + 1);
             pathOffBlock = 0;
-            loadHop(node, node == refired ? nearestHopOrigin(player, node) : 0);
+            if (!gateResumed(node)) {
+                if (node == refired || !gateWay(player, node, 0)) {
+                    loadHop(node, node == refired ? nearestHopOrigin(player, node) : 0);
+                } else if (activeNode != node) {
+                    return;
+                }
+            }
         }
         if (!tickWarp(client, player, node)) {
             return;
         }
         if (nextHop(node)) {
             tickPath(client, player, node);
+            return;
+        }
+        if (node == gateFor) {
+            beginGateStop(node);
             return;
         }
         // "landed" is any landing within LANDING_TOLERANCE of the planned feet; checkLandingBlock judged each by its block.
@@ -5214,6 +5261,195 @@ public final class RouteExecutor {
     }
 
     /** The hops this flight of {@code node}'s pair flies: the saved ones, or the rest planned again from here. */
+    /** The node a way past a falling gate ({@link GateWays}) stops in the middle of, the stop itself (never a node of the
+     *  route), and the warps after it; {@code gateResume} once the stop is under way. */
+    private static RouteNode gateFor;
+    private static RouteNode gateStop;
+    /** The later node whose secret the stop takes. */
+    private static RouteNode gateFirst;
+    private static List<RouteNode.PathHop> gateRest;
+    private static boolean gateResume;
+    private static int gateAskedAt;
+    private static int gateRounds;
+    private static int gateDigs;
+    private static int gateVisits;
+    private static int gateRests;
+    /** The rest of the route goes first: the node whose warps through the gate wait for its end, and those warps; and the node
+     *  whose secret then ends the run, as what its own warps lead to is done. */
+    private static RouteNode gateLater;
+    private static List<RouteNode.PathHop> gateLaterHops;
+    private static RouteNode gateLast;
+
+    /** Ways past a falling gate taken: warped round, dug, a later secret first, the route's rest first - read by the testkit. */
+    public static int[] gateWaysTaken() {
+        return new int[]{gateRounds, gateDigs, gateVisits, gateRests};
+    }
+
+    /** The nodes still to fire, in order. */
+    static List<RouteNode> unfired() {
+        List<RouteNode> out = new ArrayList<>(ordered.subList(Math.min(Math.max(0, nextNode), ordered.size()), ordered.size()));
+        out.removeIf(firedInRun::contains);
+        return out;
+    }
+
+    /** The warps saved on {@code node}: a path's, or an etherwarp's one onto its landing. */
+    static List<RouteNode.PathHop> savedHops(RouteNode node) {
+        if (node.type != RouteNode.Type.ETHERWARP || !node.hasLanding) {
+            return node.type == RouteNode.Type.PATH ? node.pathHops : List.of();
+        }
+        Vec3 landing = RouteCoords.toReal(frame, node.landingX, node.landingY, node.landingZ);
+        return List.of(RoutePathPlanner.hop(frame, RouteCoords.toReal(frame, node.relativePos()),
+                RouteCoords.toRealYaw(frame, node.yaw), node.pitch, landingBlock(landing)));
+    }
+
+    /** What the run fires once {@code node}'s warps have landed, in order: nothing done, nor stacked on a tile it was on before. */
+    static List<RouteNode> restAfter(RouteNode node) {
+        int at = ordered.indexOf(node) + 1;
+        List<RouteNode> out = new ArrayList<>(ordered.subList(at, ordered.size()));
+        out.removeIf(n -> firedInRun.contains(n) || givenUpNode(n) || ordered.subList(0, at).stream().anyMatch(n::sameTile));
+        return goBackDone.isEmpty() ? out : List.of();
+    }
+
+    /** {@code node}'s warps from {@code at} on, as a way past a gate has to beat them; null when nothing may be flown instead. */
+    private static GateWays.Trip gateTrip(RouteNode node, int at) {
+        List<RouteNode.PathHop> hops = liveHops != null && node == activeNode ? liveHops : savedHops(node);
+        return AutoRoutesConfig.getInstance().isLegitMode() || !route.path().isEmpty() || inTrapRoom() || at >= hops.size() ? null
+                : new GateWays.Trip(route, frame, node, List.copyOf(hops), at, warpTicks(), landingTicks());
+    }
+
+    /** A gate began to fall: what could be flown instead of the next warps it stands in is worked out now. */
+    private static void gateAhead() {
+        gateAskedAt = com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateStamp();
+        int ahead = 0;
+        List<RouteNode> next = unfired();
+        if (activeNode != null && activeNode != gateStop) {
+            next.add(0, activeNode);
+        }
+        for (RouteNode n : next) {
+            if (++ahead > GATE_LOOK_AHEAD) {
+                return;
+            }
+            if (!route.isPathSource(n) && n.type != RouteNode.Type.ETHERWARP) {
+                continue;
+            }
+            GateWays.Trip t = gateTrip(n, 0);
+            for (int i = n == activeNode ? Math.max(0, hopIndex) : 0; t != null && i < t.hops().size(); i++) {
+                if (GateWays.left(frame, t.hops().get(i)) > 0) {
+                    GateWays.ask(n == activeNode && hopIndex >= 0 ? gateTrip(n, i) : t);
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Nodes past the one acting that {@link #gateAhead} looks through. */
+    private static final int GATE_LOOK_AHEAD = 6;
+
+    /**
+     * Leaves {@code node}'s warps from {@code at} on for a quicker way past the gate falling in them, when there is one.
+     * True when it took over: its first warp is loaded, or its stop has begun (then {@code node} is no longer the active one).
+     */
+    private static boolean gateWay(LocalPlayer player, RouteNode node, int at) {
+        if (!com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateUp() || gateResume && node == gateFor) {
+            return false;
+        }
+        GateWays.Trip t = gateTrip(node, at);
+        GateWays.Way way = t == null ? null : GateWays.best(t);
+        if (way == null) {
+            return false;
+        }
+        RouteNode.PathHop from = t.hops().get(at);
+        if (way.stops() && way.out().isEmpty()
+                && (zpFeet != null || player.position().distanceTo(RouteCoords.toReal(frame, from.ox(), from.oy(), from.oz())) > 0.35)) {
+            return false; // the dig is worked out for that very spot, and goes once the server has him there
+        }
+        if (way.last() != null && (!stackQueue.isEmpty() || gateLater != null || gateLast != null)) {
+            return false;
+        }
+        replanPending = 0;
+        replanStamp++;
+        if (way.stops()) {
+            RouteTimes.unlearn(); // this node is timed in two halves
+            boolean dig = way.first() == null;
+            RouteNode.PathHop last = way.back().get(0);
+            RouteNode stop = dig ? new RouteNode(RouteNode.Type.DUNGEON_BREAKER, last.ox(), last.oy(), last.oz(), node.yaw, node.pitch, 0)
+                    : new RouteNode(RouteNode.Type.PATH, way.first().x, way.first().y, way.first().z, node.yaw, node.pitch, 0);
+            for (BlockPos b : way.dig()) {
+                stop.breakerBlocks.add(RouteCoords.toRelativeBlock(frame, b));
+            }
+            stop.awaitEnabled = !dig;
+            gateFor = node;
+            gateStop = stop;
+            gateFirst = way.first();
+            gateRest = way.back();
+            gateDigs += dig ? 1 : 0;
+            gateVisits += dig ? 0 : 1;
+            if (way.out().isEmpty()) {
+                beginGateStop(node);
+                return true;
+            }
+        } else if (way.last() != null) {
+            RouteTimes.unlearn();
+            gateLater = node;
+            gateLaterHops = way.back();
+            gateLast = way.last();
+            gateRests++;
+        } else {
+            gateRounds++;
+        }
+        List<RouteNode.PathHop> next = new ArrayList<>(t.hops().subList(0, at));
+        next.addAll(way.out());
+        liveHops = next;
+        loadHop(node, at);
+        return true;
+    }
+
+    private static void beginGateStop(RouteNode node) {
+        gateResume = true;
+        stackQueue.addFirst(node);
+        beginAction(gateStop);
+    }
+
+    /** {@code node}'s warps after its stop at a gate are loaded; false when it made none. */
+    private static boolean gateResumed(RouteNode node) {
+        if (!gateResume || node != gateFor) {
+            return false;
+        }
+        liveHops = gateRest;
+        forgetGateStop();
+        loadHop(node, 0);
+        return true;
+    }
+
+    /** The run's end is reached with a gate's warps still to fly ({@link #gateLater}): they go now. */
+    private static boolean gateLaterNow() {
+        if (gateLater == null || !nothingFollows()) {
+            return false;
+        }
+        gateFor = gateLater;
+        gateRest = gateLaterHops;
+        gateResume = true;
+        gateLater = null;
+        stackTrigger = gateFor;
+        stackQueue.add(gateFor);
+        return true;
+    }
+
+    private static void forgetGateLater() {
+        forgetGateStop();
+        gateLater = null;
+        gateLaterHops = null;
+        gateLast = null;
+    }
+
+    private static void forgetGateStop() {
+        gateFor = null;
+        gateStop = null;
+        gateFirst = null;
+        gateRest = null;
+        gateResume = false;
+    }
+
     private static List<RouteNode.PathHop> hops(RouteNode node) {
         return liveHops != null ? liveHops : node.pathHops;
     }
@@ -5333,6 +5569,12 @@ public final class RouteExecutor {
                 return;
             }
             int first = Math.max(at, 0);
+            GateWays.Trip saved = com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateUp() ? gateTrip(node, first) : null;
+            if (saved != null && GateWays.saved(saved) >= 0 && found.size() * saved.per() + GateWays.MARGIN >= GateWays.saved(saved)) {
+                LOGGER.info("[AutoRoutes] Etherwarp ({}): the gate in its way is falling and open sooner than {} warp(s) round it",
+                        what, found.size());
+                return;
+            }
             List<RouteNode.PathHop> next = new ArrayList<>(hops(node).subList(0, first));
             next.addAll(found);
             liveHops = next;
@@ -5373,9 +5615,7 @@ public final class RouteExecutor {
                 && com.killer560.hub.playerstats.PlayerStatsFeature.manaLow()) {
             return false;
         }
-        int landing = WarpPace.landingsMeasured() > 0 ? WarpPace.slowestRecentLanding() : 4;
-        boolean chains = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().isChain() && route.path().isEmpty();
-        double per = Math.max(20.0 / AutoRoutesConfig.getInstance().getEtherwarpsPerSecond(), chains ? 1 : landing + 1);
+        double per = warpTicks();
         double waiting = 0;
         for (int i = 0; i < left; i++) {
             RouteNode.PathHop h = i == 0 ? null : hops(node).get(at + i);
@@ -5400,6 +5640,17 @@ public final class RouteExecutor {
         wallRounds++;
         loadHop(node, at);
         return true;
+    }
+
+    /** Ticks from a warp's use to its landing. */
+    private static int landingTicks() {
+        return WarpPace.landingsMeasured() > 0 ? WarpPace.slowestRecentLanding() : 4;
+    }
+
+    /** Ticks each warp of a row adds. */
+    private static double warpTicks() {
+        boolean chains = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().isChain() && route.path().isEmpty();
+        return Math.max(20.0 / AutoRoutesConfig.getInstance().getEtherwarpsPerSecond(), chains ? 1 : landingTicks() + 1);
     }
 
     /** The block {@code node}'s warps end on: a pair's arrival, an etherwarp node's own landing. */
@@ -6037,6 +6288,13 @@ public final class RouteExecutor {
                 }
                 return false;
             }
+            boolean gate = !warpForced && warpLanding != null && warpTarget != null
+                    && com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateUp()
+                    && com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateLeft(feet(player).add(0, TeleportUtils.eyeHeight(true), 0),
+                    warpLanding, warpTarget) > 0;
+            if (gate && gateWay(player, node, Math.max(hopIndex, 0))) {
+                return activeNode == node && tickWarp(client, player, node);
+            }
             // A block that was not there when the node was placed, standing in its line: his rule is to wait for it to
             // move (newBlockInLine), not to aim round it - so this goes before the landing check below.
             if (hopIndex < 0 && !warpForced && newBlockInLine(client, player, node)) {
@@ -6054,7 +6312,8 @@ public final class RouteExecutor {
                 // planned block from where he stands, and none that does could be found: nothing is sent (sneak held). The
                 // same test runs every tick, so it goes the tick a look lands (he settles, a block moves); his left click
                 // sends it as it is. Before turnFirst, so a look replaced here is the one the server is told.
-                if (!running || activeNode != node || replanHops(player, node, "no look from here lands on "
+                // A gate falling in the line is waited for or passed by gateWay above, never planned round unpriced.
+                if (!running || activeNode != node || !gate && replanHops(player, node, "no look from here lands on "
                         + warpTarget.toShortString(), warpAimHoldTicks,
                         warpHopeless(player) || fellBelowSpot(player) || RoutePathPlanner.knownDead(node) ? 1 : REPLAN_AFTER,
                         node.type != RouteNode.Type.PATH) || !takeSkipClick(client)) {
@@ -6125,11 +6384,12 @@ public final class RouteExecutor {
             if (clickGapHolds(player, node, what)) {
                 return false;
             }
-            if (spendStaleClickFirst(client, player)) {
-                warpTurnFirstTicks++;
+            // Before the breaker use too: sent now it queues behind the close and goes out next tick, with the warp item in hand.
+            if (useWaitsForHeldClose(node, "Etherwarp (" + what + ")")) {
                 return false;
             }
-            if (useWaitsForHeldClose(node, "Etherwarp (" + what + ")")) {
+            if (spendStaleClickFirst(client, player)) {
+                warpTurnFirstTicks++;
                 return false;
             }
             notePacedWarp();

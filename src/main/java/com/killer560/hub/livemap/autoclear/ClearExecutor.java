@@ -777,10 +777,13 @@ public final class ClearExecutor {
         // Before the run starts the green room's gate is shut: no trip can leave yet, and a plan made in that world
         // fails ("it will obviously always fail"). Plan through the gate now and hold the first warp until it opens.
         // A trip that stays in the green room (GreenRoomStart's warps to the gate) plans in the world as it is.
-        java.util.List<BlockPos> gate = nextInRoom ? null : closedEntranceGate(client, DungeonLayout.current());
+        boolean falling = fallingGate != null && to.equals(fallingTo);
+        java.util.List<BlockPos> gate = falling ? fallingGate : nextInRoom ? null : closedEntranceGate(client, DungeonLayout.current());
         nextInRoom = false;
+        fallingGate = null;
+        gateFalls = falling;
         boolean air = gate == null && !AutoClearUtils.standing(player);
-        if (gate != null && gateBricksUnderMap) {
+        if (gate != null && !falling && gateBricksUnderMap) {
             // The start's own tick (autopilot-prerun-1126): the map is in hand and the bricks still stand. Hypixel turns
             // them into barriers next tick for ~15 more (then this plans through them and holds), the sim into air (then
             // it plans in the open world). Either is a better plan than one through bricks about to go: press again then.
@@ -963,14 +966,22 @@ public final class ClearExecutor {
                     }
                     return;
                 }
+                if (result == null && gate == null && now != null && LevelEtherGrid.gateDropping(BlockPos.containing(from))) {
+                    // Shut in by a room's gate a lever is just dropping: planned through it now, gone the tick it opens.
+                    fallingGate = LevelEtherGrid.gateBlocks().stream().map(p -> new BlockPos(WarpGraph.unpackX(p),
+                            WarpGraph.unpackY(p), WarpGraph.unpackZ(p))).toList();
+                    fallingTo = to;
+                    plan(to, tileIdx, complete);
+                    return;
+                }
                 if (result == null && gate != null) {
                     // Nothing found through the shut gate in the time given: planned again the tick it opens.
                     gateRetry = new GateRetry(to, tileIdx, complete, exact, gate, -1);
                     goalTo = null;
                     goalComplete = null;
-                    LOGGER.info("[Path] no plan to {} through the shut entrance gate in {} ms - planning again when it opens",
-                            to.toShortString(), took);
-                    ModChat.log(CHAT, ModChat.text("Waiting for the run to start"));
+                    LOGGER.info("[Path] no plan to {} through the {} gate in {} ms - planning again when it opens",
+                            to.toShortString(), falling ? "falling" : "shut entrance", took);
+                    ModChat.log(CHAT, ModChat.text(falling ? "Waiting for the gate" : "Waiting for the run to start"));
                     return;
                 }
                 if (result == null && cold && (externalOwner ? goalWarmWait > 0 && replans == 0 : replans < MAX_REPLANS)) {
@@ -1056,8 +1067,8 @@ public final class ClearExecutor {
                 if (gate != null) {
                     gateHold = gate;
                     gateHoldTicks = 0;
-                    LOGGER.info("[Path] planned {} warp(s) through the shut entrance gate ({} block(s)) - the first waits"
-                            + " for the run to start", list.size(), gate.size());
+                    LOGGER.info("[Path] planned {} warp(s) through the {} gate ({} block(s)) - the first waits for it to open",
+                            list.size(), falling ? "falling" : "shut entrance", gate.size());
                     ModChat.log(CHAT, ModChat.text("Route planned - waiting for the door"));
                     fewestThroughGate(result, to, tileIdx, layout, packed(gate));
                 } else if (!wayIn && result.stream().allMatch(n -> n.dug.isEmpty())) {
@@ -1441,6 +1452,13 @@ public final class ClearExecutor {
      */
     private static java.util.List<BlockPos> gateHold;
     private static int gateHoldTicks;
+    /** The room gate {@link #plan} may read as air for {@link #fallingTo}: a lever dropped it and nothing else leads out. */
+    private static java.util.List<BlockPos> fallingGate;
+    private static BlockPos fallingTo;
+    /** The gate waited for is such a room gate, not the entrance's. */
+    private static boolean gateFalls;
+    /** Ticks before a falling gate opens that the sneak for the first warp goes down: he is free until then. */
+    private static final int GATE_SNEAK_TICKS = 3;
 
     /** A trip that found no plan through the shut gate: planned again the tick the gate opens. */
     /** {@code atTick}: also planned again on that client tick (-1: only when the gate opens). */
@@ -1549,6 +1567,9 @@ public final class ClearExecutor {
     }
 
     private static boolean gateOpen(Minecraft client, java.util.List<BlockPos> gate) {
+        if (gateFalls && LevelEtherGrid.gateLeft() == 0) {
+            return true;   // down, or long overdue: planned again from the world as it is
+        }
         for (BlockPos p : gate) {
             if (!client.level.getBlockState(p).isAir()) {
                 return false;
@@ -1566,7 +1587,7 @@ public final class ClearExecutor {
         if (retry != null && client.level != null && (gateOpen(client, retry.gate())
                 || retry.atTick() >= 0 && clientTicks >= retry.atTick())) {
             gateRetry = null;
-            LOGGER.info("[Path] the entrance gate is open - planning the waiting trip to {}", retry.to().toShortString());
+            LOGGER.info("[Path] the gate is open - planning the waiting trip to {}", retry.to().toShortString());
             goalExact = retry.exact();
             plan(retry.to(), retry.tileIdx(), retry.complete());
             return true;
@@ -1591,18 +1612,21 @@ public final class ClearExecutor {
                 offPath("the plan through the gate was impossible (" + impossible + ")", onComplete);
                 return true;
             }
-            LOGGER.info("[Path] the entrance gate opened after {} tick(s) held - the first warp goes now", gateHoldTicks);
+            LOGGER.info("[Path] the {} gate opened after {} tick(s) held - the first warp goes now", gateFalls ? "falling" : "entrance",
+                    gateHoldTicks);
             // Planned ahead and primed while it waited: the warp goes on this tick, as a queue planned ahead does.
             sendNow = true;
             return false;
         }
         ticksSinceProgress = 0;
-        waitReason = "waiting for the run to start (the entrance gate is shut)";
+        waitReason = gateFalls ? "waiting for the gate to open" : "waiting for the run to start (the entrance gate is shut)";
         // Ready to go the tick the gate opens with the sneak down only: his own item stays in hand and his look his, so his
         // right clicks while it waits go with them (with the AOTV swapped in for the whole hold each was an AOTV use on his
         // look, 1126-hx-firsttrip-gate-same-use). The swap and the turn go in the warp's own tick, ahead of its use, as
         // any first hop's do (ClearNode.doTeleport, doInteract): no tick added.
-        primeFirstWarp(client, current, false);
+        if (!gateFalls || LevelEtherGrid.gateLeft() <= GATE_SNEAK_TICKS) {
+            primeFirstWarp(client, current, false);
+        }
         return true;
     }
 
@@ -2009,6 +2033,7 @@ public final class ClearExecutor {
             // testkit 1126-hx-firsttrip-gate-same-*: held as a first trip through the shut gate is (tickGate primes it and
             // lets it go the tick the blocks are air).
             gateHold = testGate;
+            gateFalls = false;
             gateHoldTicks = 0;
             testGate = null;
         } else {

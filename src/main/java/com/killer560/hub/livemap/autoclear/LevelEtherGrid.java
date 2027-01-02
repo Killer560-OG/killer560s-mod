@@ -443,6 +443,55 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     private static final java.util.Map<Long, Long> GATE = new java.util.HashMap<>();
     private static final int GATE_TICKS = 40;
     private static final int GATE_MAX = 512;
+    /** Ticks a lever's gate stands as barriers. */
+    private static final int GATE_FALL = 25;
+    /** Goes up with every block that turns to barrier. */
+    private static int gateStamp;
+
+    /** Whether any gate block stands as a barrier now. Client thread, like all of these. */
+    public static boolean gateUp() {
+        return !GATE.isEmpty();
+    }
+
+    public static int gateStamp() {
+        return gateStamp;
+    }
+
+    /** The falling gate's blocks, packed for the planner. */
+    public static java.util.Set<Long> gateBlocks() {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (long p : GATE.keySet()) {
+            out.add(EtherSearch.pack(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)));
+        }
+        return out;
+    }
+
+    /** Ticks until the last falling gate is air, 0 for none. */
+    public static int gateLeft() {
+        return gateLeft(null, null, null);
+    }
+
+    /**
+     * Ticks until no falling gate stands in the line from {@code eye} to {@code end}, on its landing block {@code onto} or in
+     * the room above that; 0 with none there. A gate a few ticks late has 1 left, one much later does not count as falling.
+     */
+    public static int gateLeft(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 end, BlockPos onto) {
+        long now = com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong();
+        int left = 0;
+        for (java.util.Map.Entry<Long, Long> e : GATE.entrySet()) {
+            int age = (int) (now - e.getValue());
+            int still = age > GATE_TICKS ? 0 : Math.max(1, GATE_FALL - age);
+            if (still <= left) {
+                continue;
+            }
+            BlockPos b = BlockPos.of(e.getKey());
+            if (eye == null || b.getX() == onto.getX() && b.getZ() == onto.getZ() && b.getY() >= onto.getY() && b.getY() <= onto.getY() + 2
+                    || new net.minecraft.world.phys.AABB(b).clip(eye, end).isPresent()) {
+                left = still;
+            }
+        }
+        return left;
+    }
 
     /** Whether a gate within 32 blocks of {@code near} is in its barrier phase: the way it shuts is about to open. */
     public static boolean gateDropping(BlockPos near) {
@@ -477,6 +526,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             if (GATE.size() >= GATE_MAX) {
                 GATE.clear();
             }
+            gateStamp++;
             GATE.put(pos.asLong(), com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong());
         } else if (!GATE.isEmpty() && GATE.remove(pos.asLong()) != null) {
             SHUT.clear();

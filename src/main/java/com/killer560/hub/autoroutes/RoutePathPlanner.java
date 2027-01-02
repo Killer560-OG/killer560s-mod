@@ -303,8 +303,8 @@ public final class RoutePathPlanner {
     }
 
     /**
-     * {@link #planFrom} for a plan nobody waits for yet: the exact search alone, on the path-proof thread, so that a trip never
-     * queues behind it. At most {@code most} warps.
+     * {@link #planFrom} for a plan nobody waits for yet: the exact search alone, on a thread of its own, so that a trip never
+     * queues behind it and it never queues behind a proof. At most {@code most} warps.
      */
     private static void planAside(RouteCoords.Frame frame, RouteNode dest, Vec3 from, int most, java.util.Set<Long> air,
                                   Consumer<List<RouteNode.PathHop>> done) {
@@ -316,7 +316,10 @@ public final class RoutePathPlanner {
             return;
         }
         double range = ClearExecutor.hopRange();
-        proofThread().submit(() -> {
+        if (asideThread == null) {
+            asideThread = worker("killer560smod-pathaside", Thread.NORM_PRIORITY); // a run may reach this path in a second
+        }
+        asideThread.submit(() -> {
             List<EtherwarpPathfinder.Node> path = null;
             try {
                 path = search.run(System.nanoTime() + EtherwarpPathfinder.PATH_EXACT_NANOS);
@@ -340,6 +343,7 @@ public final class RoutePathPlanner {
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static final java.util.Map<RouteNode, EtherwarpPathfinder.Prover> PROVERS = new java.util.IdentityHashMap<>();
     private static java.util.concurrent.ExecutorService proofThread;
+    private static java.util.concurrent.ExecutorService asideThread;
 
     /** Whether {@code src}'s pair is still being proved (client thread). */
     public static boolean isProving(RouteNode src) {
@@ -348,14 +352,18 @@ public final class RoutePathPlanner {
 
     private static java.util.concurrent.ExecutorService proofThread() {
         if (proofThread == null) {
-            proofThread = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "killer560smod-pathproof");
-                t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
-                return t;
-            });
+            proofThread = worker("killer560smod-pathproof", Thread.MIN_PRIORITY);
         }
         return proofThread;
+    }
+
+    private static java.util.concurrent.ExecutorService worker(String name, int priority) {
+        return java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            t.setPriority(priority);
+            return t;
+        });
     }
 
     /**
@@ -503,6 +511,12 @@ public final class RoutePathPlanner {
                 || deadHop(frame, src.pathHops, breakerAir(route, frame, src)) < 0 ? null : r.flown();
     }
 
+    /** The warps found in place of {@code src}'s saved ones, whether those can land by now or not; null for none. */
+    static List<RouteNode.PathHop> replacement(RouteNode src) {
+        Repair r = REPAIRS.get(src);
+        return r == null || !r.saved().equals(src.pathHops) ? null : r.flown();
+    }
+
     /** Ways round a crusher's sweep by {from, onto}; empty while planned or when there is none. Memory only. */
     private static final java.util.Map<List<Object>, List<RouteNode.PathHop>> ROUNDS = new java.util.HashMap<>();
 
@@ -573,6 +587,7 @@ public final class RoutePathPlanner {
     static void forgetRepairs() {
         REPAIRS.clear();
         ROUNDS.clear();
+        GateWays.forget();
     }
 
     /** {@link #deadHop}: a warp's line crosses a chunk that is not loaded. */
@@ -735,13 +750,23 @@ public final class RoutePathPlanner {
                 }
                 target = hit.pos();
             }
-            Vec3 o = RouteCoords.toRelative(frame, n.vec());
-            Vec3 l = RouteCoords.toRelative(frame, new Vec3(target.getX() + 0.5, target.getY() + 1.05, target.getZ() + 0.5));
-            BlockPos t = RouteCoords.toRelativeBlock(frame, target);
-            hops.add(new RouteNode.PathHop(o.x, o.y, o.z, RouteCoords.toRelativeYaw(frame, n.yaw), n.pitch, t,
-                    l.x, l.y, l.z));
+            hops.add(hop(frame, n.vec(), n.yaw, n.pitch, target));
         }
         return null;
+    }
+
+    /** One warp from {@code feet} onto {@code target}, room-relative. */
+    static RouteNode.PathHop hop(RouteCoords.Frame frame, Vec3 feet, float yaw, float pitch, BlockPos target) {
+        Vec3 o = RouteCoords.toRelative(frame, feet);
+        Vec3 l = RouteCoords.toRelative(frame, new Vec3(target.getX() + 0.5, target.getY() + 1.05, target.getZ() + 0.5));
+        return new RouteNode.PathHop(o.x, o.y, o.z, RouteCoords.toRelativeYaw(frame, yaw), pitch,
+                RouteCoords.toRelativeBlock(frame, target), l.x, l.y, l.z);
+    }
+
+    /** {@code path}'s warps as planned, each block trusted; null for no path. */
+    static List<RouteNode.PathHop> hops(RouteCoords.Frame frame, List<EtherwarpPathfinder.Node> path, BlockPos goal) {
+        List<RouteNode.PathHop> out = new ArrayList<>();
+        return path == null || path.isEmpty() || buildHops(frame, path, 0, goal, true, out) != null ? null : out;
     }
 
     private static String fmt(Vec3 v) {

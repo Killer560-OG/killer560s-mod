@@ -727,9 +727,8 @@ public final class AutoSecretFeature {
             case PUZZLE_WAIT -> tickPuzzleWait();
             case QUIZ -> tickQuiz();
             case SETTLE -> {
-                if (!gateHold(client)
-                        && (phaseTicks >= settleTicks(client) || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
-                        || exploredRead())) {
+                if (phaseTicks >= settleTicks(client) || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
+                        || exploredRead()) {
                     setPhase(Phase.DECIDE);
                 }
             }
@@ -6851,27 +6850,6 @@ public final class AutoSecretFeature {
         noWayTargets.clear();
         forgetDeadBlocks();
     }
-
-    /**
-     * A no-way settle waits while a gate near him is still barrier (domeledge-1129): planning again before it opens only
-     * fails again, and each failed plan sent the Autopilot to its next pick (a clear handed to Auto Clear burned its 4
-     * tries in 11 ticks and stopped). The gate's blocks going to air end the hold; {@code wayMayHaveOpened} then plans.
-     */
-    private static boolean gateHold(Minecraft client) {
-        if (!settleNoWay || noWayAt == null || client.player == null || !noWayAt.equals(client.player.blockPosition())
-                || !com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateDropping(noWayAt)) {
-            gateHoldLogged = false;
-            return false;
-        }
-        if (!gateHoldLogged) {
-            gateHoldLogged = true;
-            LOGGER.info("[AutoSecret] no way out of {}, and a gate near him is opening (barrier) - waiting for it ({} tick(s)"
-                    + " into the settle)", noWayAt.toShortString(), phaseTicks);
-        }
-        return true;
-    }
-
-    private static boolean gateHoldLogged;
 
     /** He got somewhere, or the run is over: nothing is watched any more. */
     private static void noWayOver() {
