@@ -219,6 +219,7 @@ public final class SearchAliases {
             Map.entry("dungeon sim blood camp", "sim settings"),
             Map.entry("dungeon sim real mob looks", "sim settings"),
             Map.entry("dungeon sim teleports", "sim settings"),
+            Map.entry("dungeon sim terminal types", "sim settings"),
             Map.entry("dungeon sim room capture", "sim settings"),
             Map.entry("dungeon sim", "sim settings"),
             Map.entry("sim wardrobe", "sim settings"),

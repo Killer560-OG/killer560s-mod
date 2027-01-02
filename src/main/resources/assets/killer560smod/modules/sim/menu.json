@@ -3,6 +3,12 @@
   "SimSettingsTab": "Sim charges, mobs, room keys."
  },
  "tooltips": {
+  "panes terminal": "Dungeon Sim F7 boss: phase 3 can open Panes (Correct all the panes). Off: it never comes up. Saved.",
+  "rubix terminal": "Dungeon Sim F7 boss: phase 3 can open Rubix (Change all to same color). Off: it never comes up. Saved.",
+  "numbers terminal": "Dungeon Sim F7 boss: phase 3 can open Numbers (Click in order). Off: it never comes up. Saved.",
+  "starts with terminal": "Dungeon Sim F7 boss: phase 3 can open Starts With (What starts with). Off: it never comes up. Saved.",
+  "select terminal": "Dungeon Sim F7 boss: phase 3 can open Select (Select all the color items). Off: it never comes up. Saved.",
+  "melody terminal": "Dungeon Sim F7 boss: phase 3 can open Melody (Click the button on time). Off: it never comes up. Saved.",
   "receive sim invites": "Sim Multiplayer: a room owner can invite you to their sim, and you get a message with Join and Decline (Join needs no password). On: the mod keeps one quiet connection to the mod's relay while the game runs, so owners can see you can take an invite. Off: nobody can invite you.",
   "sim armor": "Dungeon Sim: wear four pieces of Infernal Terror (Hydra Strike always at 10 stacks: +150% damage, +30% arrow speed, two extra arrows at 75% damage on every Terminator shot) or Thermodynamic (Newton's Demise: Attack Speed sits at the raised 150 cap). Left click forward, right click back. Saved.",
   "autostep talisman": "Dungeon Sim: the Autostep Talisman is in your accessory bag and enabled, as on Hypixel: you walk up the side of a single full block (step height 1 block instead of 0.6). Off while sneaking. Saved with the sim loadout.",

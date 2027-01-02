@@ -1,6 +1,8 @@
 package com.killer560.hub.bosssim;
 
+import com.killer560.hub.roomsim.SimMenuPrefs;
 import com.killer560.hub.terminals.TerminalDeals;
+import com.killer560.hub.terminals.TerminalType;
 import com.killer560.hub.util.ModLog;
 
 import net.minecraft.core.component.DataComponents;
@@ -29,6 +31,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * F7's six terminals, served by the sim's server the way Hypixel serves them, so the mod's Terminal Solver, Auto Terminal,
@@ -216,7 +219,14 @@ public final class BossTerminals {
         return out.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /** A right-click on a terminal's stand: a fresh puzzle of a random type, as every open on Hypixel is. */
+    /** An even draw among the types Sim Settings leaves on; with all on, the same draws as over {@link Type#values}. */
+    static Type pick(Random rng, Set<TerminalType> off) {
+        List<Type> on = new ArrayList<>(List.of(Type.values()));
+        on.removeIf(type -> off.contains(TerminalType.valueOf(type.name())));
+        return on.get(rng.nextInt(on.size()));
+    }
+
+    /** A right-click on a terminal's stand: a fresh puzzle of that terminal's type. */
     static void open(ServerPlayer player, BossStations.Station station) {
         // One player per terminal: the sim refuses a second opener rather than deal two puzzles on one terminal (the line is ours).
         ServerPlayer user = userOf(player.level().getServer(), station);
@@ -224,7 +234,13 @@ public final class BossTerminals {
             player.sendSystemMessage(BossChat.legacy("§cThis Terminal is being used by someone else!"));
             return;
         }
-        Type type = TYPES.computeIfAbsent(station, k -> Type.values()[RNG.nextInt(Type.values().length)]);
+        // The host's switches: a kept type that has since been turned off is drawn again.
+        Set<TerminalType> off = SimMenuPrefs.cached().termsOff;
+        Type type = TYPES.get(station);
+        if (type == null || off.contains(TerminalType.valueOf(type.name()))) {
+            type = pick(RNG, off);
+            TYPES.put(station, type);
+        }
         String forced = System.getProperty("killer560.bosssim.terminal");
         if (forced != null && !forced.isBlank()) {
             try {

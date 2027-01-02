@@ -1,10 +1,12 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SectionHeaders;
+import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.roomsim.SimBreakerState;
 import com.killer560.hub.roomsim.SimRoomCycle;
+import com.killer560.hub.terminals.TerminalType;
 import com.killer560.hub.util.KeyUtil;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -197,6 +199,22 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
                 coop.clearBlocked();
                 requestRebuild.run();
             }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
+        }
+        y += 2;
+        w.add(SectionHeaders.row(contentX, y, contentWidth, "Terminals", false));
+        y += 16;
+        // Which terminal types the sim's P3 deals; the last one on stays on and its hover says why.
+        for (TerminalType type : TerminalType.values()) {
+            AbstractWidget row = onOffButton(type.displayName() + " Terminal",
+                    () -> !com.killer560.hub.roomsim.SimMenuPrefs.cached().termsOff.contains(type), on -> {
+                        com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
+                        prefs.setTerminal(type, on);
+                        prefs.save();
+                    }, () -> { }, null, contentX, y, contentWidth, 18);
+            SettingTooltips.live(row, () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().lastTerminal(type)
+                    ? "This is the last terminal type left on, so it cannot be turned off. Turn another one on first." : null);
+            w.add(row);
             y += 22;
         }
         y += 2;

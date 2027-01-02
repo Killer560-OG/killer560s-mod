@@ -1,6 +1,9 @@
 package com.killer560.hub.roomsim;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.killer560.hub.terminals.TerminalType;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
@@ -8,6 +11,7 @@ import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
+import java.util.EnumSet;
 
 /** What the Dungeon Sim menu remembers between opens (list sorts and sim options). The last page is session-only ({@link SimMenuNav}). */
 public final class SimMenuPrefs {
@@ -61,6 +65,8 @@ public final class SimMenuPrefs {
     /** Under it: the S3 (i3) and S4 (i4) devices were done by a teammate, whatever class would do them. */
     public boolean i3Done = false;
     public boolean i4Done = false;
+    /** Terminal types a sim never deals; never all of them ({@link #setTerminal}). */
+    public final EnumSet<TerminalType> termsOff = EnumSet.noneOf(TerminalType.class);
     /** False = a boss leap goes to the class's spot, true = to where the other player stands (single-player always uses spots). */
     public boolean playerLeaps = false;
     /** The one-time "/help" chat hint has been shown. */
@@ -93,6 +99,15 @@ public final class SimMenuPrefs {
                 p.i4Done = ConfigJson.getBool(o, "i4Done", p.i4Done);
                 p.playerLeaps = ConfigJson.getBool(o, "playerLeaps", p.playerLeaps);
                 p.helpHintShown = ConfigJson.getBool(o, "helpHintShown", p.helpHintShown);
+                if (o.get("termsOff") instanceof JsonArray off) {
+                    for (JsonElement e : off) {
+                        for (TerminalType type : TerminalType.values()) {
+                            if (type.name().equals(e.getAsString())) {
+                                p.setTerminal(type, false);
+                            }
+                        }
+                    }
+                }
             }
         } catch (Exception e) {
             LOGGER.warn("Could not read {}, using the defaults: {}", FILE.getFileName(), e.toString());
@@ -110,6 +125,20 @@ public final class SimMenuPrefs {
     /** A profile was applied: the next {@link #cached} reads the file again. */
     public static void reload() {
         cached = null;
+    }
+
+    /** Whether {@code type} is the only one a sim still deals. */
+    public boolean lastTerminal(TerminalType type) {
+        return !termsOff.contains(type) && termsOff.size() == TerminalType.values().length - 1;
+    }
+
+    /** Turns a terminal type on or off; the last one left on stays on. */
+    public void setTerminal(TerminalType type, boolean on) {
+        if (on) {
+            termsOff.remove(type);
+        } else if (!lastTerminal(type)) {
+            termsOff.add(type);
+        }
     }
 
     public void save() {
@@ -130,6 +159,9 @@ public final class SimMenuPrefs {
         o.addProperty("i4Done", i4Done);
         o.addProperty("playerLeaps", playerLeaps);
         o.addProperty("helpHintShown", helpHintShown);
+        JsonArray off = new JsonArray();
+        termsOff.forEach(type -> off.add(type.name()));
+        o.add("termsOff", off);
         cached = this;
         ConfigJson.write(FILE, o);
     }

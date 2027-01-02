@@ -132,6 +132,11 @@ in this fight's spawn order whose burst showed and that has not appeared (`drago
 burst, else the first to come; the stand height is `BossArena.standY` from the P5 floor up to the spawn point; the look
 is kept. **Estimated:** the lore line, and the wrong-leap line (the sim's own, Hypixel has no such thing).
 
+**Terminal types** (Sim Settings, section Terminals, all on; `SimMenuPrefs.termsOff`): `BossTerminals.pick` draws evenly among
+the types left on (all on: the same draws as before), the last one on cannot be turned off, and a station whose kept type
+was turned off is drawn again at its next open. Only P3 stands open terminals (device practice has none); in co-op the
+host's switches count. Termism, where the player picks the type himself, is not the sim and does not read them.
+
 **Only My Class's Terminals** (Sim Settings, default off; `bosssim/SimClassTerms`): `owners(station, ee3Heal)` is the table
 (the owner's own; S2 "bottom right" lever = low lever, S2 "top" lever = high lever, S3 "furthest terminal" = T4, S3 Healer
 T2 and Berserk T3). Under it, **EE3: Heal** swaps the owners of S2's high lever and terminal 1, and **i3 / i4 Already
