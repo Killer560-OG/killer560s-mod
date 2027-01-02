@@ -444,29 +444,87 @@ public final class SimMobs {
         return s;
     }
 
-    /** Blood camp: the mob a skull lands as, one HP, with Hypixel's "Name 1❤" tag built right after it (ESP maps id-1): {mob, tag}. */
-    static Entity[] spawnBloodMob(ServerLevel level, double x, double y, double z, String skin, String name, float yaw) {
-        SimZombie m = new SimZombie(McEntities.ZOMBIE, level);
-        m.setItemSlot(EquipmentSlot.HEAD, SimMobLooks.skinHead(skin));
+    /** Blood camp: the two Watchful Eyes beside the Watcher: {eye, name stand, eye, name stand}, ids right after his. */
+    static Entity[] spawnWatchfulEyes(ServerLevel level, double x, double y, double z) {
+        Entity[] out = new Entity[4];
+        for (int i = 0; i < 4; i += 2) {
+            SimZombie eye = new SimZombie(McEntities.ZOMBIE, level);
+            eye.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.PLAYER_HEAD));
+            eye.setNoGravity(true);
+            com.killer560.hub.compat.McEntities.setInvulnerable(eye, true);
+            spawnDummy(level, eye, BlockPos.containing(x, y, z), y, false, ONE_HP);
+            out[i] = eye;
+            out[i + 1] = nameStand(level, x, y + eye.getBbHeight() + 0.1, z, "Watchful Eye");
+        }
+        return out;
+    }
+
+    /**
+     * Blood camp: the mob a skull lands as, with Hypixel's "Name health❤" tag built right after it (ESP maps id-1):
+     * {mob, tag}. It has one health and any player's hit kills it: the sim has no real damage figure for any weapon.
+     */
+    static Entity[] spawnBloodMob(ServerLevel level, double x, double y, double z, String skin, SimBloodCamp.Look look, float yaw) {
+        Mob m;
+        if (look.giant()) {
+            m = new SimGiant(McEntities.GIANT, level);
+        } else {
+            SimZombie z1 = new SimZombie(McEntities.ZOMBIE, level);
+            z1.oneHit = true;
+            m = z1;
+            m.setItemSlot(EquipmentSlot.HEAD, SimMobLooks.skinHead(skin));
+        }
+        look.gear().forEach((slot, stack) -> m.setItemSlot(slot, stack));
+        m.setInvisible(look.invisible());
         m.setYRot(yaw);
         m.setYHeadRot(yaw);
         m.setYBodyRot(yaw);
         m.setNoGravity(true);
-        ArmorStand tag = new ArmorStand(level, x, y + m.getBbHeight() + 0.1, z);
         spawnDummy(level, m, BlockPos.containing(x, y, z), y, false, ONE_HP);
         m.setPos(x, y, z);
-        tag.snapTo(x, y + m.getBbHeight() + 0.1, z, 0f, 0f);
+        return new Entity[]{m, nameStand(level, x, y + m.getBbHeight() + 0.1, z, look.tag() + "\u2764")};
+    }
+
+    /** An invisible marker stand showing {@code name}. */
+    private static ArmorStand nameStand(ServerLevel level, double x, double y, double z, String name) {
+        ArmorStand tag = new ArmorStand(level, x, y, z);
+        tag.snapTo(x, y, z, 0f, 0f);
         tag.setInvisible(true);
         tag.setNoGravity(true);
         tag.setNoBasePlate(true);
         com.killer560.hub.compat.McEntities.setInvulnerable(tag, true);
         byte flags = tag.getEntityData().get(ArmorStand.DATA_CLIENT_FLAGS);
         tag.getEntityData().set(ArmorStand.DATA_CLIENT_FLAGS, (byte) (flags | ArmorStand.CLIENT_FLAG_MARKER));
-        tag.setCustomName(Component.literal(name + " 1\u2764"));
+        tag.setCustomName(Component.literal(name));
         tag.setCustomNameVisible(true);
         level.addFreshEntity(tag);
         SPAWNED.add(tag.getUUID());
-        return new Entity[]{m, tag};
+        return tag;
+    }
+
+    /** A blood camp Giant: never despawns (see {@link SimZombie}) and dies to any player's hit. */
+    private static final class SimGiant extends net.minecraft.world.entity.monster.Giant {
+        SimGiant(EntityType<? extends net.minecraft.world.entity.monster.Giant> type, Level level) {
+            super(type, level);
+        }
+
+        @Override
+        public void checkDespawn() {
+        }
+
+        @Override
+        public boolean isInvulnerableTo(ServerLevel level, net.minecraft.world.damagesource.DamageSource source) {
+            return environmental(source) || super.isInvulnerableTo(level, source);
+        }
+
+        @Override
+        public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+            return super.hurtServer(level, source, lethal(source, amount));
+        }
+    }
+
+    /** A player's hit on a blood mob kills whatever it wears. */
+    private static float lethal(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        return source.getEntity() instanceof net.minecraft.world.entity.player.Player ? Math.max(amount, 10_000f) : amount;
     }
 
     /** Which miniboss a live CHAMPION room gets: the two whose profile names fit, picked by the spot (reproducible). */
@@ -936,8 +994,15 @@ public final class SimMobs {
 
     /** A Zombie that never despawns: vanilla discards hostile mobs when the (peaceful) sim difficulty is read, before checking persistence. */
     private static final class SimZombie extends Zombie {
+        boolean oneHit;
+
         SimZombie(EntityType<? extends Zombie> type, Level level) {
             super(type, level);
+        }
+
+        @Override
+        public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+            return super.hurtServer(level, source, oneHit ? lethal(source, amount) : amount);
         }
 
         @Override

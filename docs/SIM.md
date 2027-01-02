@@ -74,29 +74,34 @@ type, gear, skin and yaw, read from the shared store (`RecordCatalog.SIM_MOB_LOO
 looks since brboxes-only-1117 (the recorder rode on Learn Spawn Spots); a recorder belongs in the logger mod if wanted again.
 MINIBOSS SPOT (sim-minispawn-1121): miniboss (CHAMPION) rooms have no spawn boxes, so their miniboss stood on a random seeded tile. Blood Rush Helper (`trackMobs`, a newly seen Player-type starred mob; once per room, skipped with a real player within 4 blocks) now calls `SimMobLooks.recordMiniboss`: room-relative xyz, yaw and name in the same record (`"miniboss":true`, never a box look: `lookIn` skips it). `SimLiveMobs` puts the room's miniboss on that spot (`SimMobs.placeBoss`, turned with the room) when Real Mob Looks is on; a room with none recorded keeps the old placement. Rooms known at the 1121 start: none (his store held no miniboss).
 
-Measured from his 2026-11 camp logs (ticks after the greeting): 77-tick first-wave flights of 16.1 blocks; later trips
-11.9 blocks in 39 ticks; mobs killable from `BloodCampMoveTimer.fastWatcherMoveTicks(floor)`; 9 + floor number mobs; case
-grid x/z 12 out from the room center (one wall pair at -4/0/4 along it, the other at +-9), y 71.75 / 75.75 / 79.75 (sim:
-center y + 1.75 / 5.75 / 9.75). In the Blood capture the cases are cauldrons at y 75 and 79, which is how the camp picks
-the grid's turn.
+`SimBloodCamp` follows the camps recorded on Hypixel main (830 logs to 12-31, 438 of them F7; scripts in
+killer560s-mod-logs/watcher-remake-1231; medians, in ticks after the greeting unless said):
 
-Measured again over 136 real camps in his logger recordings 11-16..11-21 (134 F7, 1 F4; sim-watcher-real-1121, scripts in
-killer560s-mod-logs/simwatch-1121, medians): the greeting on F4 and F7 is "Ah, we meet again. As I foresaw..."; the
-first wave leaves at +121 / +161 / +201 / +250 (spread 114-228, 132-281, 142-292, 173-301), about two of its four trips
-with a summon line; "Let's see how you can handle this." at +307; the first later trip 156 after it, then every 50 ticks
-(players killing at once); a summon line on its trip's own tick (median 0, the last one "That will be enough for now.");
-a kill line 14 ticks after its kill; the pass line 10 after the last kill, with no kill line for it. The Watcher is not
-still: he greets from the room center 4.5 up, flies in straight lines at about 0.6 blocks a tick to the case of each mob
-he picks and is there when its skull leaves (about 1 block in front of it, 2.25 above the skull), and waits at the center
-5.5 up from the move line until the first later trip.
+- Starts 2 ticks after the blood door opens (the sim also starts it for a player who got into Blood another way).
+- 8 + floor mobs (Entrance 8, F7/M7 15). Boss bar "The Watcher", mobs left over the total. First wave 4 (F2 5) leaving at
+  121 / 161 / 201 / 250 (E 393.., F1 334.., F2 275..), 77-tick flights of 16.1 blocks; later 39 ticks, 11.9 blocks; the
+  first later one 166 after the move line, then each 13 to 35 ticks plus the flight apart (more mobs alive, sooner).
+- Watcher's feet 3 over the room center block at rest, 1 over a skull's stand and a block in front of it at a case.
+  Flies straight at 0.6 blocks a tick, turns 35 degrees a tick. Two Watchful Eyes from Floor IV.
+- Lines: greeting per floor (F5, F7, Master III on "Ah, we meet again. As I foresaw..."), the longer E, F1 and F2 openings,
+  move line 307 (E 564, F1 520, F2 542, F4 314, F5 302; later when far cases leave him not back yet), a summon line on some departures and a kill line after some
+  kills (never within 40 ticks of another), "That will be enough for now." 45 after the last departure in 1 camp in 9, the
+  pass line 10 after the last kill.
+- Mobs: a random skull head and undead name, weapon and armor at the recorded rates, affixes on F5/F7/M7 (Boomer drops
+  TNT, Stealth is invisible, Golden wears gold, Healthy reads more), about 2% giants on F7/M7, tags with the floor's health.
+  Unhittable until `BloodCampMoveTimer.fastWatcherMoveTicks(floor)`. Case grid x/z 12 out from the center (one wall pair at
+  -4/0/4, the other at +-9), center y + 1.75 / 5.75 / 9.75, turned by the Blood capture's cauldrons.
 
-**Estimated** (still to refine from real camps): how long he stays at a case after its skull left (20 ticks); kill lines
-at most every 40 ticks; greetings on E, F1-F3, F5 and F6 (the wiki's older lines); later trip spacing when players kill
-slowly (the sim keeps 50); landings aimed within 4 blocks of the center at floor height; the mob count on Master Mode
-(same 9 + floor); blood mobs are zombies in the skull (Hypixel's are player models); Watchful Eyes on F4+ are not built.
+Standing in for the real thing: the sim has no damage figure for any weapon, so any player's hit kills a blood mob whatever
+its tag says; blood mobs are zombies in the skull (Hypixel's are player models).
 
-Testkit 1121-sim-watcher-real (timing and flight against the real camps), 1110-sim-reallooks, 1110-sim-bloodcamp, 1110-sim-bloodcamp-off, 1110-sim-switches; 1104-bloodrush-known checks the
-recorder (a look per learned room, saved to the store).
+**Unknown (not recorded, left as it was or guessed):** the boss bar's color and style; the Watchful Eyes' skins and path
+(they hold 1.65 beside him, 0.5 up); what the other affixes do (name only) and their rates on F1-F4, F6 and master; F3 and F6
+greetings and timing; health on F3, F6, M1, M2, M5, M6 (their tags read 1); which kills and departures get which line;
+landings (aimed within 4 blocks of the center); damage the mobs deal.
+
+Testkit 1231-sim-watcher-door / -height / -count, 1121-sim-watcher-real, 1110-sim-reallooks, 1110-sim-bloodcamp,
+1110-sim-bloodcamp-off, 1110-sim-switches, 1129-sim-boomer; 1104-bloodrush-known checks the recorder.
 
 ## Spirit Leap and InfiniLeap (siminfleap-1116)
 

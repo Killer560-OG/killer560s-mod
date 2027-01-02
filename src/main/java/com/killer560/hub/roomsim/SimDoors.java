@@ -288,6 +288,7 @@ public final class SimDoors {
                 SimKeys.useBloodKey();
                 openDoor(client, door, null, player.getUUID());
                 SimMobFloor.onBloodDoorOpened(client);
+                SimBloodCamp.onBloodDoorOpened(client.getSingleplayerServer());
                 return InteractionResult.SUCCESS;
             }
             ItemStack held = player.getItemInHand(hand);

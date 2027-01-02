@@ -22,6 +22,7 @@ public final class McEntities {
     public static final EntityType<net.minecraft.world.entity.animal.sheep.Sheep> SHEEP = EntityTypes.SHEEP;
     public static final EntityType<net.minecraft.world.entity.monster.skeleton.Skeleton> SKELETON = EntityTypes.SKELETON;
     public static final EntityType<net.minecraft.world.entity.monster.zombie.Zombie> ZOMBIE = EntityTypes.ZOMBIE;
+    public static final EntityType<net.minecraft.world.entity.monster.Giant> GIANT = EntityTypes.GIANT;
     public static final EntityType<net.minecraft.world.entity.boss.wither.WitherBoss> WITHER = EntityTypes.WITHER;
     public static final EntityType<net.minecraft.world.entity.boss.enderdragon.EnderDragon> ENDER_DRAGON = EntityTypes.ENDER_DRAGON;
 

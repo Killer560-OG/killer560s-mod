@@ -10,9 +10,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Blocks;
@@ -20,54 +27,94 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Random;
 
 /**
  * The Watcher's blood camp in the sim's Blood room (Sim Settings "Watcher Blood Camp", default OFF; OFF keeps the
  * five-second stand-in in {@code BossPortal}). Server thread, every tick. Skulls fly 16.1 blocks (first wave) or 11.9
- * (later) along the path {@code BloodCampFeature} predicts and land as one-HP blood mobs, unhittable until
- * {@link BloodCampData#fastWatcherMoveTicks}. Numbers marked "estimated" are in docs/SIM.md.
+ * (later) along the path {@code BloodCampFeature} predicts and land as blood mobs, unhittable until
+ * {@link BloodCampData#fastWatcherMoveTicks}. Timing, counts and looks are recorded ones; docs/SIM.md lists the unknown.
  */
 public final class SimBloodCamp {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-sim");
 
-    // Medians over 136 real camps, in ticks after the greeting line.
+    // Recorded medians, in ticks after the greeting line.
     private static final int[] FIRST_TRIPS = {121, 161, 201, 250};
-    /** Which first-wave trips carry a summon line. */
-    private static final boolean[] FIRST_LINE = {false, false, true, true};
     private static final int FIRST_FLIGHT = 77;
-    private static final int MOVE_LINE = 307;
-    private static final int LATER_START = 156;
-    private static final int LATER_GAP = 50;
+    private static final int LATER_START = 166;
     private static final int LATER_FLIGHT = 39;
+    /** Ticks between a later departure and the next beyond the flight there, by mobs then alive (0..8+). */
+    private static final int[] DWELL = {35, 27, 25, 19, 20, 17, 19, 13, 13};
     private static final int PASS_DELAY = 10;
     private static final int KILL_LINE_DELAY = 14;
-    /** Estimated: kill lines at most this often (not every kill gets one). */
-    private static final int KILL_LINE_GAP = 40;
-    // The Watcher flies in straight lines at 0.6 blocks a tick; HOVER (ticks at a case after its skull left) is estimated.
+    private static final int ENOUGH_DELAY = 45;
+    private static final double ENOUGH_CHANCE = 0.11;
+    /** No summon or kill line sooner than this after his last line. */
+    private static final int LINE_GAP = 40;
+    /** Chance a departure has a summon line: the first wave by trip, then every later one. */
+    private static final double[] SUMMON_CHANCE = {0.38, 0.19, 0.18, 0.23};
+    private static final double LATER_SUMMON_CHANCE = 0.5;
+    private static final double KILL_LINE_CHANCE = 0.45;
+    // The Watcher flies in straight lines at 0.6 blocks a tick, turning at most 35 degrees a tick, and stays 18 ticks.
     private static final double SPEED = 0.6;
-    private static final int HOVER = 20;
+    private static final float TURN = 35f;
+    private static final int HOVER = 18;
+    /** His feet above the room-center height: at rest, and above a skull's stand at a case (1 block in front of it). */
+    private static final double REST_HEIGHT = 3;
+    private static final double CASE_HEIGHT = 1;
+    /** The Watchful Eyes (Floor IV on): blocks beside him and above his feet. */
+    private static final double EYE_OUT = 1.65;
+    private static final double EYE_UP = 0.5;
     // Real camps: a skull stops 3.6 above the floor (2.6 above center.y), its mob appears 2 above that and drops.
     private static final double END_HEIGHT = 2.6;
     private static final double MOB_ABOVE = 2;
 
-    /** Greeting per floor (index 0 = Entrance); F4 and F7 are measured, the rest estimated. */
+    private static final String AS_I_FORESAW = "Ah, we meet again. As I foresaw...";
+    /** Greeting per floor (index 0 = Entrance); F3 and F6 are not recorded. Master III on greets as {@link #AS_I_FORESAW}. */
     private static final String[] GREETINGS = {
             "Congratulations, you made it through the Entrance.", "Ah, you've finally arrived.", "Ah, we meet again...",
-            "So you made it this far... interesting.", "Ah, we meet again. As I foresaw...",
-            "I'm starting to get tired of seeing you around here...", "Oh.. hello?", "Ah, we meet again. As I foresaw..."};
-    private static final String[] SUMMONS = {"This guy looks like a fighter.", "Go and live again!", "Not bad.", "You'll do.",
+            "So you made it this far... interesting.", AS_I_FORESAW, AS_I_FORESAW, "Oh.. hello?", AS_I_FORESAW};
+    /** The longer openings of the first floors: {tick, line}. */
+    private static final Object[][][] INTROS = {
+            {{62, "I have been watching you closely..."}, {124, "Unfortunately, for now, this is the end of the road."},
+                    {214, "I sense many dead spirits eager to return to the living.."}, {290, "I will bring some of them back. Watch this."}},
+            {{63, "I have been watching you closely since we last met."}, {124, "I don't know if you are ready for what's behind this door."},
+                    {207, "So I will decide if you are strong enough."}},
+            {{84, "I have done some experiments to develop new abilities for my Skulls."}, {166, "Let's see how you handle this!"}}};
+    private static final String[] SUMMONS = {"This guy looks like a fighter.", "Go and live again!", "You'll do.",
             "Go, fight!", "Hmmm... this one!"};
     private static final String[] KILLS = {"I'm impressed.", "That one was weak anyway.", "Aw, I liked that one.",
             "Very nice.", "Not bad."};
 
+    private static final String[] AFFIXES = {"Golden", "Healthy", "Boomer", "Stealth", "Stormy", "Speedy", ""};
+    private static final int[] F7_AFFIXES = {168, 165, 146, 124, 116, 115, 58};
+    private static final int[] M7_AFFIXES = {44, 90, 62, 34, 69, 62, 1};
+    private static final int[] F5_AFFIXES = {11, 0, 0, 8, 0, 0, 0};
+    private static final int[] NO_AFFIXES = {0, 0, 0, 0, 0, 0, 1};
+    private static final int[] UNKNOWN_AFFIXES = {0, 0, 1, 0, 0, 0, 3};
+    private static final Item[] WEAPONS = {Items.GOLDEN_AXE, Items.GOLDEN_SWORD, Items.IRON_AXE, Items.STONE_SWORD,
+            Items.DIAMOND_AXE, Items.IRON_SWORD, Items.BOW};
+    private static final int[] WEAPON_ODDS = {610, 578, 577, 562, 548, 523, 49};
+    private static final Item[] CHESTS = {Items.IRON_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE, Items.LEATHER_CHESTPLATE};
+    private static final int[] CHEST_ODDS = {1608, 1550, 538};
+    private static final Item[] LEGS_WORN = {Items.LEATHER_LEGGINGS, Items.CHAINMAIL_LEGGINGS, Items.IRON_LEGGINGS};
+    private static final int[] LEG_ODDS = {1660, 1042, 1035};
+    private static final Item[] BOOTS = {Items.LEATHER_BOOTS, Items.IRON_BOOTS, Items.CHAINMAIL_BOOTS};
+    private static final int[] BOOT_ODDS = {1617, 1038, 1013};
+
+    /** What a landed mob is: its tag's name, what it wears, and whether it is a giant or unseen. */
+    record Look(String tag, boolean giant, boolean invisible, Map<EquipmentSlot, ItemStack> gear) {
+    }
+
     private static final class Trip {
         final ArmorStand skull;
         final String skin;
-        final String name;
-        int start;
+        final Look look;
+        int start = Integer.MAX_VALUE;
         final int flight;
         final double distance;
         Vec3 from;
@@ -81,11 +128,10 @@ public final class SimBloodCamp {
         boolean boomer;
         PrimedTnt tnt;
 
-        Trip(ArmorStand skull, String skin, String name, int start, int flight, double distance) {
+        Trip(ArmorStand skull, String skin, Look look, int flight, double distance) {
             this.skull = skull;
             this.skin = skin;
-            this.name = name;
-            this.start = start;
+            this.look = look;
             this.flight = flight;
             this.distance = distance;
         }
@@ -98,20 +144,30 @@ public final class SimBloodCamp {
     private static final List<Leg> LEGS = new ArrayList<>();
     private static int legIndex;
     private static int killLineAt = -1;
+    private static int enoughAt = -1;
+    private static int lastLine;
+    private static int firstCount;
+    private static int moveLine;
+    private static Object[][] intro;
+    /** Ticks until the camp starts after the blood door opened, or 0. */
+    private static int doorWait;
+    /** The tick he is on while he drifts back after the pass line, or -1. */
+    private static int drift = -1;
+    private static ServerBossEvent bar;
+    private static Entity[] eyes = new Entity[0];
+    private static Random lineRng;
     private static String mapCode = "";
     /** Ticks since the greeting, or -1 before the camp started. */
     private static int tick = -1;
-    private static int moveTicks;
     private static int killable;
-    private static int lastKillLine;
     private static int passAt = -1;
     private static boolean done;
     private static Vec3 center;
     private static Entity watcher;
     private static Random rng;
     private static final List<Trip> TRIPS = new ArrayList<>();
-    /** One trip in boomerEvery is a Boomer (0 = none), drawn from its own seed so the rest of the camp is unchanged. */
-    private static int boomerEvery = 4;
+    /** -1 draws the recorded affixes; a testkit value makes one trip in boomerEvery a Boomer (0 = none) and the rest plain. */
+    private static int boomerEvery = -1;
     private static final int BOOM_FUSE = 60;
     private static final double BOOM_REACH = 5.0;
     private static final String[] BOOM_DAMAGE = {"16,200", "17,280", "19,440"};
@@ -145,7 +201,7 @@ public final class SimBloodCamp {
 
     /** Testkit: one trip in {@code every} is a Boomer from the next camp on (1 = all, 0 = none). */
     public static void setBoomerEvery(int every) {
-        boomerEvery = Math.max(0, every);
+        boomerEvery = every;
     }
 
     /** Testkit: {Boomer trips this camp, their TNTs gone off, players they hit}. */
@@ -175,6 +231,25 @@ public final class SimBloodCamp {
         return out;
     }
 
+    /** {@code SimDoors}: the camp starts two ticks after the blood door opens. Any thread. */
+    static void onBloodDoorOpened(MinecraftServer server) {
+        if (server != null) server.execute(() -> doorWait = 2);
+    }
+
+    /** Testkit: {the Watcher's x, y, z} relative to the room center block's corner-to-middle, or null with no Watcher. */
+    public static double[] watcherOffset() {
+        Entity w = watcher;
+        Vec3 c = center;
+        return w == null || c == null ? null : new double[]{w.getX() - c.x, w.getY() - c.y, w.getZ() - c.z};
+    }
+
+    /** Testkit: each trip's tag name as it will land, in trip order. */
+    public static List<String> tags() {
+        List<String> out = new ArrayList<>();
+        for (Trip t : TRIPS) out.add(t.look.tag());
+        return out;
+    }
+
     /** The center block of the room cell holding (x, z) at room-center height, or null when the grid is unknown. */
     public static BlockPos roomCenterAt(int x, int z) {
         BlockPos origin = DungeonLayout.cellCenter(0);
@@ -196,6 +271,7 @@ public final class SimBloodCamp {
         }
         boolean on = SimMenuPrefs.cached().bloodCamp && SimState.canAct(client) && SimState.isGeneratedFloor();
         if (!on) {
+            doorWait = 0;
             if (tick >= 0) {
                 LOGGER.info("[Sim] blood camp switched off mid-camp: cleared");
                 reset(server.overworld());
@@ -204,37 +280,46 @@ public final class SimBloodCamp {
         }
         ServerLevel level = server.overworld();
         if (tick < 0) {
-            if (done) return;
+            if (done) {
+                if (drift >= 0) moveWatcher(++drift);
+                return;
+            }
+            if (doorWait > 0 && --doorWait == 0) {
+                BlockPos c = bloodCenter();
+                if (c != null) start(server, level, c, "the blood door");
+                return;
+            }
+            // Not before GO: he still stands where Blood was while the next floor is built.
+            if (!SimRun.hasStarted()) return;
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (!SimMiniboss.isPlaced(p) && "Blood".equals(SimState.roomNameAt(p.getBlockX(), p.getBlockZ()))) {
-                    start(server, level, p);
+                    BlockPos c = roomCenterAt(p.getBlockX(), p.getBlockZ());
+                    if (c != null) start(server, level, c, p.getGameProfile().name());
                     break;
                 }
             }
             return;
         }
         tick++;
-        if (tick == MOVE_LINE) say(server, "Let's see how you can handle this.");
+        for (Object[] line : intro) {
+            if (tick == (int) line[0]) say(server, (String) line[1]);
+        }
+        if (tick == moveLine) say(server, "Let's see how you can handle this.");
         if (tick == killable) {
             for (Trip t : TRIPS) {
                 if (t.mob != null) com.killer560.hub.compat.McEntities.setInvulnerable(t.mob, false);
             }
         }
-        moveWatcher();
-        int summon = 0;
-        boolean allDown = !TRIPS.isEmpty();
+        moveWatcher(tick);
+        int down = 0;
         for (int i = 0; i < TRIPS.size(); i++) {
             Trip t = TRIPS.get(i);
-            boolean speaks = i >= FIRST_TRIPS.length || FIRST_LINE[i];
-            if (speaks) summon++;
-            if (tick == t.start && speaks) {
-                say(server, i == TRIPS.size() - 1 ? "That will be enough for now." : SUMMONS[(summon - 1) % SUMMONS.length]);
-            }
+            if (tick == t.start) depart(server, i);
             fly(level, t);
             if (t.mob != null && !t.killed && (t.mob.isRemoved() || !t.mob.isAlive())) {
                 t.killed = true;
                 if (t.tag != null) t.tag.discard();
-                if (killLineAt < 0 && tick - lastKillLine >= KILL_LINE_GAP) killLineAt = tick + KILL_LINE_DELAY;
+                if (killLineAt < 0 && lineRng.nextDouble() < KILL_LINE_CHANCE) killLineAt = tick + KILL_LINE_DELAY;
                 if (t.boomer) {
                     t.tnt = new PrimedTnt(level, t.mob.getX(), t.mob.getY(), t.mob.getZ(), null);
                     t.tnt.setFuse(BOOM_FUSE);
@@ -243,88 +328,203 @@ public final class SimBloodCamp {
             }
             fall(t);
             boom(server, level, t);
-            allDown &= t.killed;
+            if (t.killed) down++;
         }
-        if (allDown && passAt < 0) {
+        if (down == TRIPS.size() && down > 0 && passAt < 0) {
             passAt = tick + PASS_DELAY;
             killLineAt = -1; // the last kill gets the pass line instead
+            enoughAt = -1;
+        }
+        if (bar != null) {
+            bar.setProgress(1f - down / (float) Math.max(1, TRIPS.size()));
+            if (tick % 20 == 0) server.getPlayerList().getPlayers().forEach(bar::addPlayer);
         }
         if (tick == killLineAt) {
             killLineAt = -1;
-            lastKillLine = tick;
-            say(server, KILLS[rng.nextInt(KILLS.length)]);
+            if (tick - lastLine >= LINE_GAP) say(server, KILLS[lineRng.nextInt(KILLS.length)]);
         }
+        if (tick == enoughAt) say(server, "That will be enough for now.");
         if (tick == passAt) {
             say(server, "You have proven yourself. You may pass.");
             LOGGER.info("[Sim] blood camp cleared {} ticks after the greeting ({} mobs)", tick, TRIPS.size());
             done = true;
+            drift = tick;
+            if (watcher != null) {
+                legIndex = LEGS.size();
+                addLeg(watcher.position(), rest(), tick + 1);
+            }
+            if (bar != null) bar.removeAllPlayers();
+            bar = null;
             tick = -1;
             forceChunks(server.overworld(), 0, 0, false);
         }
     }
 
-    private static void start(MinecraftServer server, ServerLevel level, ServerPlayer p) {
-        BlockPos c = roomCenterAt(p.getBlockX(), p.getBlockZ());
-        if (c == null) return;
+    /** A skull leaves its case: the line he may say with it, and where he goes next. */
+    private static void depart(MinecraftServer server, int i) {
+        double chance = i < firstCount ? SUMMON_CHANCE[Math.min(i, SUMMON_CHANCE.length - 1)] : LATER_SUMMON_CHANCE;
+        if (lineRng.nextDouble() < chance && tick - lastLine >= LINE_GAP) {
+            say(server, SUMMONS[lineRng.nextInt(SUMMONS.length)]);
+        }
+        if (i == TRIPS.size() - 1) {
+            if (lineRng.nextDouble() < ENOUGH_CHANCE) enoughAt = tick + ENOUGH_DELAY;
+        } else if (i >= firstCount) {
+            int alive = 0;
+            for (Trip t : TRIPS) {
+                if (t.to != null && !t.killed) alive++;
+            }
+            int dwell = DWELL[Math.min(alive, DWELL.length - 1)];
+            Vec3 from = hover(TRIPS.get(i)), to = hover(TRIPS.get(i + 1));
+            int arrive = addLeg(from, to, tick + Math.max(0, dwell - 8));
+            TRIPS.get(i + 1).start = arrive + Math.min(8, dwell);
+        }
+    }
+
+    /** The Blood room's center block, found without a player in it. */
+    private static BlockPos bloodCenter() {
+        for (int gx = 0; gx <= 10; gx += 2) {
+            for (int gz = 0; gz <= 10; gz += 2) {
+                BlockPos c = DungeonLayout.cellCenter(gx, gz);
+                if ("Blood".equals(SimState.roomNameAt(c.getX(), c.getZ()))) return c;
+            }
+        }
+        return null;
+    }
+
+    private static void start(MinecraftServer server, ServerLevel level, BlockPos c, String by) {
+        doorWait = 0;
         rng = new Random(mapCode.hashCode());
+        lineRng = new Random(mapCode.hashCode() * 31L + 11);
         center = new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
         String floor = SimState.floorLabel();
         char last = floor.isEmpty() ? 'E' : floor.charAt(floor.length() - 1);
         int n = last >= '1' && last <= '7' ? last - '0' : 0;
-        moveTicks = BloodCampData.fastWatcherMoveTicks(floor);
-        killable = moveTicks;
+        boolean master = floor.startsWith("M");
+        killable = BloodCampData.fastWatcherMoveTicks(floor);
+        // The first floors talk longer and send later; master mode does not.
+        int low = master ? 7 : n;
+        int[] first = low == 0 ? new int[]{393, 424, 466, 501} : low == 1 ? new int[]{334, 374, 431, 476}
+                : low == 2 ? new int[]{275, 318, 376, 419, 468} : FIRST_TRIPS;
+        moveLine = low == 0 ? 564 : low == 1 ? 520 : low == 2 ? 542 : low == 4 ? 314 : low == 5 ? 302 : 307;
+        intro = low < INTROS.length ? INTROS[low] : new Object[0][];
         List<double[]> cases = cases(level, c);
         java.util.Collections.shuffle(cases, rng);
         List<String> skins = BloodCampData.bloodMobSkins();
-        List<String> names = BloodMobNames.names().subList(0, BloodMobNames.names().indexOf("Fels"));
         Random boomRng = new Random(mapCode.hashCode() * 31L + 7);
         booms = 0;
         boomHits = 0;
-        int total = Math.min(cases.size(), 9 + n);
+        int total = Math.min(cases.size(), 8 + n);
+        firstCount = Math.min(first.length, total);
         for (int i = 0; i < total; i++) {
             double[] at = cases.get(i);
             String skin = skins.get(rng.nextInt(skins.size()));
-            boolean first = i < FIRST_TRIPS.length;
-            int startAt = first ? FIRST_TRIPS[i] : MOVE_LINE + LATER_START + (i - FIRST_TRIPS.length) * LATER_GAP;
-            TRIPS.add(new Trip(SimMobs.spawnBloodSkull(level, at[0], at[1], at[2], skin), skin,
-                    names.get(rng.nextInt(names.size())), startAt, first ? FIRST_FLIGHT : LATER_FLIGHT, first ? 16.1 : 11.9));
-            TRIPS.get(TRIPS.size() - 1).boomer = boomerEvery > 0 && boomRng.nextInt(boomerEvery) == 0;
+            boolean early = i < firstCount;
+            Look look = look(boomRng, n, master);
+            Trip t = new Trip(SimMobs.spawnBloodSkull(level, at[0], at[1], at[2], skin), skin, look,
+                    early ? FIRST_FLIGHT : LATER_FLIGHT, early ? 16.1 : 11.9);
+            if (early) t.start = first[i];
+            t.boomer = look.tag().startsWith("Boomer ");
+            TRIPS.add(t);
         }
         plan();
-        watcher = SimMobs.spawnWatcher(level, center.x, center.y + 4.5, center.z, BloodCampData.watcherSkin());
+        Vec3 rest = rest();
+        watcher = SimMobs.spawnWatcher(level, rest.x, rest.y, rest.z, BloodCampData.watcherSkin());
+        // Spawned right after him: BloodCampFeature knows the eyes by their ids and their name.
+        eyes = n >= 4 ? SimMobs.spawnWatchfulEyes(level, rest.x, rest.y, rest.z) : new Entity[0];
+        moveEyes();
+        bar = new ServerBossEvent(java.util.UUID.randomUUID(), Component.literal("The Watcher"),
+                BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        server.getPlayerList().getPlayers().forEach(bar::addPlayer);
         forceChunks(level, c.getX() >> 4, c.getZ() >> 4, true);
         tick = 0;
-        lastKillLine = -KILL_LINE_GAP;
         killLineAt = -1;
-        say(server, GREETINGS[n]);
+        enoughAt = -1;
+        say(server, master && n >= 3 ? AS_I_FORESAW : GREETINGS[n]);
         LOGGER.info("[Sim] blood camp started on {} by {}: {} mobs, killable {} ticks after the greeting, center {}", floor,
-                p.getGameProfile().name(), total, killable, c.toShortString());
+                by, total, killable, c.toShortString());
     }
 
-    /** The Watcher's flights: to each trip's case by its start tick, back to the center after the first wave; a trip he cannot reach in time leaves when he arrives. */
+    /** One mob's affix, name, health, gear and kind, at the recorded rates. */
+    private static Look look(Random r, int n, boolean master) {
+        String affix;
+        if (boomerEvery >= 0) {
+            affix = boomerEvery > 0 && r.nextInt(boomerEvery) == 0 ? "Boomer" : "";
+        } else {
+            int[] odds = n == 7 ? (master ? M7_AFFIXES : F7_AFFIXES) : n == 5 && !master ? F5_AFFIXES
+                    : n <= 4 ? NO_AFFIXES : UNKNOWN_AFFIXES;
+            affix = AFFIXES[weighted(r, odds)];
+        }
+        boolean giant = n == 7 && r.nextDouble() < (master ? 0.016 : 0.022);
+        List<String> names = BloodMobNames.names();
+        String name = giant ? "Giant" : names.get(r.nextInt(names.indexOf("Wandering Soul")));
+        Map<EquipmentSlot, ItemStack> gear = new EnumMap<>(EquipmentSlot.class);
+        boolean gold = affix.equals("Golden");
+        gear.put(EquipmentSlot.MAINHAND, new ItemStack(giant ? Items.DIAMOND_SWORD : WEAPONS[weighted(r, WEAPON_ODDS)]));
+        gear.put(EquipmentSlot.CHEST, new ItemStack(giant ? Items.DIAMOND_CHESTPLATE : gold ? Items.GOLDEN_CHESTPLATE : CHESTS[weighted(r, CHEST_ODDS)]));
+        gear.put(EquipmentSlot.LEGS, new ItemStack(giant ? Items.DIAMOND_LEGGINGS : gold ? Items.GOLDEN_LEGGINGS : LEGS_WORN[weighted(r, LEG_ODDS)]));
+        gear.put(EquipmentSlot.FEET, new ItemStack(giant ? Items.DIAMOND_BOOTS : gold ? Items.GOLDEN_BOOTS : BOOTS[weighted(r, BOOT_ODDS)]));
+        if (giant) gear.put(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        else if (gold) gear.put(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+        else if (affix.equals("Boomer")) gear.put(EquipmentSlot.HEAD, new ItemStack(Items.PAPER));
+        String hp = health(n, master, giant, affix.equals("Healthy"));
+        return new Look((affix.isEmpty() ? "" : affix + " ") + name + " " + hp, giant, affix.equals("Stealth"), gear);
+    }
+
+    /** The health a blood mob's tag reads on that floor; "1" where none is recorded (any hit kills either way). */
+    private static String health(int n, boolean master, boolean giant, boolean healthy) {
+        if (n == 7) {
+            if (giant) return master ? (healthy ? "520M" : "400M") : (healthy ? "19.5M" : "15M");
+            return master ? (healthy ? "7.8M" : "6M") : (healthy ? "325k" : "250k");
+        }
+        if (master) return n == 3 ? "1M" : n == 4 ? "1.5M" : "1";
+        return n == 0 ? "15,000" : n == 1 ? "18,000" : n == 2 ? "34,000" : n == 5 ? "60,000" : "1";
+    }
+
+    private static int weighted(Random r, int[] odds) {
+        int total = 0;
+        for (int o : odds) total += o;
+        int roll = r.nextInt(total);
+        int i = 0;
+        while (roll >= odds[i]) roll -= odds[i++];
+        return i;
+    }
+
+    private static Vec3 rest() {
+        return new Vec3(center.x, center.y + REST_HEIGHT, center.z);
+    }
+
+    /** Where he waits at a trip's case: a block in front of it. */
+    private static Vec3 hover(Trip t) {
+        Vec3 c = t.to == null ? t.skull.position() : t.from;
+        boolean xWall = Math.abs(c.x - center.x) > Math.abs(c.z - center.z);
+        return new Vec3(c.x + (xWall ? Math.signum(center.x - c.x) : 0), c.y + CASE_HEIGHT,
+                c.z + (xWall ? 0 : Math.signum(center.z - c.z)));
+    }
+
+    /** The flights known at the start: the first wave's cases by their ticks, the center for the move line, the first later case. */
     private static void plan() {
         LEGS.clear();
         legIndex = 0;
-        Vec3 at = new Vec3(center.x, center.y + 4.5, center.z);
+        Vec3 at = rest();
         int free = 0;
-        for (int i = 0; i < TRIPS.size(); i++) {
+        for (int i = 0; i < firstCount; i++) {
             Trip t = TRIPS.get(i);
-            if (i == FIRST_TRIPS.length) {
-                Vec3 mid = new Vec3(center.x, center.y + 5.5, center.z);
-                int depart = Math.max(free, MOVE_LINE - travel(at, mid));
-                free = addLeg(at, mid, depart);
-                at = mid;
-            }
-            Vec3 c = t.skull.position();
-            boolean xWall = Math.abs(c.x - center.x) > Math.abs(c.z - center.z);
-            Vec3 hover = new Vec3(c.x + (xWall ? Math.signum(center.x - c.x) : 0), c.y + 2.25,
-                    c.z + (xWall ? 0 : Math.signum(center.z - c.z)));
+            Vec3 hover = hover(t);
             int arrive = addLeg(at, hover, Math.max(free, t.start - travel(at, hover)));
             t.start = Math.max(t.start, arrive);
-            if (i + 1 < TRIPS.size() && TRIPS.get(i + 1).start < t.start) TRIPS.get(i + 1).start = t.start + 1;
+            if (i + 1 < firstCount && TRIPS.get(i + 1).start < t.start) TRIPS.get(i + 1).start = t.start + 1;
             at = hover;
             free = t.start + HOVER;
         }
+        if (firstCount >= TRIPS.size()) return;
+        Vec3 mid = rest();
+        // Far cases send the fourth skull late, and the real line waits for him to be back.
+        moveLine = Math.max(moveLine, free + travel(at, mid));
+        free = addLeg(at, mid, Math.max(free, moveLine - travel(at, mid)));
+        Trip next = TRIPS.get(firstCount);
+        Vec3 hover = hover(next);
+        int arrive = addLeg(mid, hover, Math.max(free, moveLine + LATER_START - travel(mid, hover)));
+        next.start = Math.max(moveLine + LATER_START, arrive);
     }
 
     private static int travel(Vec3 a, Vec3 b) {
@@ -338,19 +538,34 @@ public final class SimBloodCamp {
         return arrive;
     }
 
-    /** Moves the Watcher along his current flight (nothing while he waits). */
-    private static void moveWatcher() {
+    /** Moves the Watcher along his current flight (nothing while he waits), his eyes with him. */
+    private static void moveWatcher(int now) {
         if (watcher == null || watcher.isRemoved()) return;
         while (legIndex < LEGS.size()) {
             Leg l = LEGS.get(legIndex);
-            if (tick < l.depart()) return;
-            double f = l.arrive() <= l.depart() ? 1 : Math.min(1, (tick - l.depart()) / (double) (l.arrive() - l.depart()));
+            if (now < l.depart()) return;
+            double f = l.arrive() <= l.depart() ? 1 : Math.min(1, (now - l.depart()) / (double) (l.arrive() - l.depart()));
             watcher.setPos(l.from().x + (l.to().x - l.from().x) * f, l.from().y + (l.to().y - l.from().y) * f,
                     l.from().z + (l.to().z - l.from().z) * f);
-            watcher.setYRot(l.yaw());
-            watcher.setYHeadRot(l.yaw());
+            float yaw = Mth.approachDegrees(watcher.getYRot(), l.yaw(), TURN);
+            watcher.setYRot(yaw);
+            watcher.setYHeadRot(yaw);
+            moveEyes();
             if (f < 1) return;
             legIndex++;
+        }
+    }
+
+    /** {eye, its name stand, eye, its name stand}: one each side of him. */
+    private static void moveEyes() {
+        if (watcher == null) return;
+        double rad = Math.toRadians(watcher.getYRot());
+        for (int i = 0; i + 1 < eyes.length; i += 2) {
+            int side = i == 0 ? 1 : -1;
+            double x = watcher.getX() + side * EYE_OUT * Math.cos(rad), z = watcher.getZ() + side * EYE_OUT * Math.sin(rad);
+            double y = watcher.getY() + EYE_UP;
+            eyes[i].setPos(x, y, z);
+            eyes[i + 1].setPos(x, y + eyes[i].getBbHeight() + 0.1, z);
         }
     }
 
@@ -397,7 +612,7 @@ public final class SimBloodCamp {
         }
         t.skull.discard();
         float yaw = (float) Math.toDegrees(Math.atan2(-(center.x - t.to.x), center.z - t.to.z));
-        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y + MOB_ABOVE, t.to.z, t.skin, (t.boomer ? "Boomer " : "") + t.name, yaw);
+        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y + MOB_ABOVE, t.to.z, t.skin, t.look, yaw);
         t.floor = floorUnder(level, t.to);
         t.mob = made[0];
         t.tag = made[1];
@@ -460,13 +675,19 @@ public final class SimBloodCamp {
             double dx = p.getX() - at.x, dz = p.getZ() - at.z;
             if (dx * dx + dz * dz >= BOOM_REACH * BOOM_REACH || Math.abs(p.getY() - at.y) > 4) continue;
             boomHits++;
-            p.sendSystemMessage(Component.literal("Boomer " + t.name + " 'sploded on you for "
+            p.sendSystemMessage(Component.literal(bare(t) + " 'sploded on you for "
                     + BOOM_DAMAGE[boomHits % BOOM_DAMAGE.length] + "!").withStyle(ChatFormatting.RED));
-            LOGGER.info("[Sim] Boomer {} TNT hit {} at {} blocks", t.name, p.getGameProfile().name(), String.format("%.2f", Math.sqrt(dx * dx + dz * dz)));
+            LOGGER.info("[Sim] {} TNT hit {} at {} blocks", bare(t), p.getGameProfile().name(), String.format("%.2f", Math.sqrt(dx * dx + dz * dz)));
         }
     }
 
+    /** The tag name without its health. */
+    private static String bare(Trip t) {
+        return t.look.tag().substring(0, t.look.tag().lastIndexOf(' '));
+    }
+
     private static void say(MinecraftServer server, String line) {
+        lastLine = tick;
         SimCoop.broadcast(server, Component.literal("[BOSS] The Watcher").withStyle(ChatFormatting.RED)
                 .append(Component.literal(": " + line).withStyle(ChatFormatting.WHITE)));
     }
@@ -495,6 +716,14 @@ public final class SimBloodCamp {
             if (t.tnt != null && !t.tnt.isRemoved()) t.tnt.discard();
         }
         if (watcher != null && !watcher.isRemoved()) watcher.discard();
+        for (Entity e : eyes) {
+            if (!e.isRemoved()) e.discard();
+        }
+        eyes = new Entity[0];
+        if (bar != null) bar.removeAllPlayers();
+        bar = null;
+        doorWait = 0;
+        drift = -1;
         TRIPS.clear();
         LEGS.clear();
         forceChunks(level, 0, 0, false);

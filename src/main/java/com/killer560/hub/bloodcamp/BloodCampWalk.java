@@ -41,6 +41,9 @@ public final class BloodCampWalk {
     private static final double ROOM_HALF = 13.0;
     /** A Boomer's TNT hits within 5 blocks (11-29: hit at 4.90, missed at 5.38); a TNT this close is walked away from. */
     static final double TNT_SAFE = 6.5;
+    private static final double TNT_HIT = 5.5;
+    /** How far ahead a flight from TNT is judged: a full fuse's walk. */
+    private static final double FLEE_LOOK = 12.0;
     /** TNTs this far out (horizontally) are kept in mind: no step goes back toward one. */
     private static final double TNT_WATCH = 10.0;
     /** {@code plan} bits of {@link #tick}: Wall Corner is on; the kill timer has not opened; the camp is done and Go To Portal When Done is on. */
@@ -430,23 +433,28 @@ public final class BloodCampWalk {
     }
 
     /**
-     * The way out of every live TNT's blast (bloodcamp-boomer-1129): of 16 headings, the walkable one whose step ends
-     * farthest from the nearest TNT, into {@link #STEER}. Every TNT counts at once, so fleeing one never walks into
-     * another, and a heading past a TNT's side is taken when the way straight back is a wall (on 11-29 the way straight
-     * away from the Skull's TNT was the room's corner: the old flee swayed there for 50 ticks, 2.3 blocks from it).
-     * False when no step gains anything: he stands.
+     * The way out of every live TNT's blast: of 16 straight walks (as far as the floor allows), the one where he is hit by
+     * the fewest TNTs, then farthest from the nearest, each judged where he will be when THAT one goes off, into
+     * {@link #STEER}. A TNT still ticking may be walked past: a one-step "farther from all of them" stood still inside a
+     * ring of them. False when standing is as good as any walk.
      */
     private static boolean fleeWay(Minecraft client, LocalPlayer p, Vec3 pos, List<PrimedTnt> tnts, double[] room, int edge) {
-        double now = tntGap(tnts, pos.x, pos.z);
-        double best = now + 0.05;
+        double[] best = blast(tnts, pos, 0, 0, 0);
         boolean found = false;
         for (int i = 0; i < 16; i++) {
             double a = i * Math.PI / 8;
             double ex = Math.cos(a);
             double ez = Math.sin(a);
-            double gap = tntGap(tnts, pos.x + ex * 0.9, pos.z + ez * 0.9);
-            if (gap > best && stepKind(client.level, p, pos.x + ex * 0.9, pos.z + ez * 0.9, room, edge) != 0) {
-                best = gap;
+            double len = 0;
+            while (len < FLEE_LOOK && fits(client.level, p, pos.x + ex * (len + 0.9), pos.z + ez * (len + 0.9), ex, ez, room, edge)) {
+                len += 0.9;
+            }
+            if (len == 0) {
+                continue;
+            }
+            double[] got = blast(tnts, pos, ex, ez, len);
+            if (got[0] < best[0] || got[0] == best[0] && got[1] > best[1] + 0.05) {
+                best = got;
                 STEER[0] = ex;
                 STEER[1] = ez;
                 found = true;
@@ -456,6 +464,29 @@ public final class BloodCampWalk {
             tntFlees++;
         }
         return found;
+    }
+
+    /** His box is 0.6 wide: a walk that clips a block's corner catches him on it, so both sides must be clear too. */
+    private static boolean fits(Level level, LocalPlayer p, double x, double z, double ex, double ez, double[] room, int edge) {
+        double sx = -ez * 0.29;
+        double sz = ex * 0.29;
+        return stepKind(level, p, x, z, room, edge) != 0 && stepKind(level, p, x + sx, z + sz, room, edge) != 0
+                && stepKind(level, p, x - sx, z - sz, room, edge) != 0;
+    }
+
+    /** {TNTs that hit him, distance to the nearest at its own blast (capped at {@link #TNT_SAFE})} after walking that way. */
+    private static double[] blast(List<PrimedTnt> tnts, Vec3 pos, double ex, double ez, double len) {
+        double hits = 0;
+        double gap = TNT_SAFE;
+        for (PrimedTnt t : tnts) {
+            double d = Math.min(len, Math.max(0, t.getFuse()) * PACE);
+            double g = Math.hypot(pos.x + ex * d - t.getX(), pos.z + ez * d - t.getZ());
+            if (g < TNT_HIT) {
+                hits++;
+            }
+            gap = Math.min(gap, g);
+        }
+        return new double[]{hits, gap};
     }
 
     /** 0 = do not step there; 1 = fine; 2 = fine but a block up: jump. */
