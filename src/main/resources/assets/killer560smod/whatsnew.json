@@ -1,7 +1,7 @@
 [
  {
   "date": "2027-01-02",
-  "summary": "",
+  "summary": "The newest dev build stays downloadable while a new one is being published",
   "sections": [
    {
     "title": "More",
@@ -9,7 +9,8 @@
     "items": [
      "Faster F2: the walk to the green room no longer waits 10 seconds after a last chest, two levers beside a killed bat are both flipped, and a lost Three Weirdos talk is repeated after half a second",
      "Auto Routes: warps and digs no longer go out with the wrong item beside a mod that allows one hotbar change a tick; a route started right after your own teleport waits until it lands; your own teleport during a route is no longer called a server correction",
-     "Auto Clear: with a full inventory, a Wither or Blood Key at your feet that is not picked up is stepped away from at once, instead of waiting about 10 seconds for it"
+     "Auto Clear: with a full inventory, a Wither or Blood Key at your feet that is not picked up is stepped away from at once, instead of waiting about 10 seconds for it",
+     "The newest dev build stays downloadable while a new one is being published"
     ]
    }
   ]

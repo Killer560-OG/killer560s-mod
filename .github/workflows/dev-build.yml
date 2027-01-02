@@ -2,6 +2,7 @@
 # 2026-11-03, when main was retired for version branches 26.1.2 / 26.2 / 26.3) and publishes them on one rolling "Latest Dev Build" pre-release,
 # replaced each time, so the newest commit is always one click away without building from source.
 # Real versioned releases (v1.0.0, v1.1.0, ...) are never touched.
+# The new release is uploaded and checked as a hidden draft before the old one goes (tools/publish-dev-build.py).
 #
 # This pre-release is Auto Update's Beta channel (2026-10-11), so its jars are RELEASE builds (-Prelease=true: no dev
 # tooling, quiet logs), and it carries SHA256SUMS.txt and commit.txt beside them. The mod refuses a jar whose SHA-256
@@ -25,6 +26,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # A run canceled or killed while swapping the release is repaired by the next one before its long build.
+      - name: Repair an interrupted publish
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -I tools/publish-dev-build.py heal
 
       - uses: actions/setup-java@v4
         with:
@@ -75,7 +83,6 @@ jobs:
         run: |
           SHORT=$(git rev-parse --short HEAD)
           SUBJECT=$(git log -1 --pretty=%s)
-          gh release delete dev-latest --yes --cleanup-tag || true
           cat > notes.md <<EOF
           **Automatic build of the newest commit** - not an official release, and most of it is still being tested.
 
@@ -89,10 +96,16 @@ jobs:
           Install steps are in the Discord's how-to-install channel. Stable versions are the numbered releases.
           Auto Update's Beta channel installs these once \`SHA256SUMS.txt.sig\` is attached (signed on the owner's PC, never here); \`SHA256SUMS.txt\` lists each jar's checksum.
           EOF
-          gh release create dev-latest dist/*.jar dist/SHA256SUMS.txt dist/commit.txt \
-            --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "Latest Dev Build (${SHORT})" \
-            --notes-file notes.md
+          python3 -I tools/publish-dev-build.py publish "Latest Dev Build (${SHORT})"
           # The latest-dev branch always points at the commit the Latest Dev Build was made from.
-          git push --force origin "$GITHUB_SHA:refs/heads/latest-dev"
+          for i in 1 2 3 4; do
+            git push --force origin "$GITHUB_SHA:refs/heads/latest-dev" && break
+            [ "$i" -lt 4 ] || exit 1
+            sleep $((i * 5))
+          done
+
+      - name: Repair after a failed or canceled publish
+        if: ${{ failure() || cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -I tools/publish-dev-build.py heal
