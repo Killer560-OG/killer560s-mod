@@ -529,7 +529,8 @@ public final class SimAbilities {
         return true;
     }
 
-    /** Wither Impact's radius in blocks (Hypixel's own: 6), measured from the mob's box to his center. */
+    /** Wither Impact's reach (Hypixel's 6): his box grown by this each way, hitting whatever it touches. His recorded
+     *  kills are up to 8.4 away on the diagonal, which a sphere of 6 misses. */
     public static final double WITHER_BLAST_RADIUS = 6.0;
 
     /** Enough to kill anything in the sim outright; sim mobs have one health anyway. */
@@ -538,16 +539,11 @@ public final class SimAbilities {
     /** Runs on the server thread, straight after the dash's teleport has moved the server player. */
     private static void witherBlast(ServerPlayer sp) {
         ServerLevel level = (ServerLevel) sp.level();
-        Vec3 centre = sp.position().add(0, sp.getBbHeight() / 2.0, 0);
-        var box = net.minecraft.world.phys.AABB.ofSize(centre,
-                WITHER_BLAST_RADIUS * 2, WITHER_BLAST_RADIUS * 2, WITHER_BLAST_RADIUS * 2);
         var source = level.damageSources().playerAttack(sp);
         int hit = 0;
         for (net.minecraft.world.entity.LivingEntity target
-                : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box,
-                        e -> e.isAlive() && e != sp)) {
-            // The query box's corners reach 1.7x further than the sphere; same check as the Spirit Sceptre.
-            if (target.getBoundingBox().distanceToSqr(centre) > WITHER_BLAST_RADIUS * WITHER_BLAST_RADIUS) continue;
+                : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        sp.getBoundingBox().inflate(WITHER_BLAST_RADIUS), e -> e.isAlive() && e != sp)) {
             if (target.isInvulnerable()) continue;   // the tag stands over the mobs are, and Hypixel's line counts no such
             target.hurtServer(level, source, WITHER_BLAST_DAMAGE);
             hit++;

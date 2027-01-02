@@ -1080,6 +1080,11 @@ public final class SecretAuraFeature {
         return scanTaking(client, Taking.ANY, false, false);
     }
 
+    /** {@link #takingForRouteAwait}, only what has not been clicked yet. */
+    public static String unclickedForRouteAwait(Minecraft client) {
+        return scanTaking(client, Taking.FIRST, false, false);
+    }
+
     /**
      * {@link #takingInReach} for a room he is about to leave: a click sent counts as taken (Hypixel takes it wherever he
      * stands). One unanswered past the re-try time is listed again (an essence never: its skull goes ~1.1 s after the

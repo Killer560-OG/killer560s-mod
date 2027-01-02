@@ -841,8 +841,12 @@ public final class RouteExecutor {
      *  the finished node's window start, or the carry it began with if that is earlier. {@code Integer.MAX_VALUE} when
      *  there is no node before it (the route's start has its own lookback). */
     private static int carryFrom = Integer.MAX_VALUE;
-    /** Set when a bat node gives its bat up: a secret await on the same tile counts it, as it counts one that spawned. */
+    /** Set when a bat node gives its bat up, for the next secret await on the same tile ({@link #awaitBat}). */
     private static RouteRunMemory.Got batLeft;
+    /** That bat while this await runs: it stands in only for a last secret nothing in reach can give. */
+    private static RouteRunMemory.Got awaitBat;
+    /** Ticks an await keeps the given-up bat back for a secret Secret Aura still has to click. */
+    private static final int AWAIT_BAT_HOLD_TICKS = 40;
     /** The carry the active node began with. It is passed on whether or not the node has an await of its own: a node
      *  claims only the secrets its await met (RouteRunMemory.met), so what it did not use is still the next await's,
      *  however many nodes come between (fullclear-1016, his Double Diamond; 2026-10-18, a PATH that acted 67 ticks). */
@@ -3166,6 +3170,7 @@ public final class RouteExecutor {
                 || node.type == RouteNode.Type.BAT) && node.type != RouteNode.Type.AWAIT;
         awaitNodeKey = RouteRunMemory.nodeKey(route, node);
         awaitRemembered = List.of();
+        awaitBat = null;
         actionFromTick = AwaitEvents.now();
         int carry = carryFrom;
         carryFrom = Integer.MAX_VALUE;
@@ -3216,9 +3221,7 @@ public final class RouteExecutor {
                     if (batLeft.pos().distanceTo(node.relativePos()) < 1
                             && window.stream().noneMatch(k -> k.startsWith("bat "))
                             && remembered.stream().noneMatch(g -> g.key().startsWith("bat "))) {
-                        remembered.add(batLeft);
-                        LOGGER.info("[AutoRoutes] Node #{} {}: await counts {}", route.indexOf(node) + 1, node.type,
-                                batLeft.what());
+                        awaitBat = batLeft;
                     }
                     batLeft = null;
                 }
@@ -4094,6 +4097,17 @@ public final class RouteExecutor {
             // pickups, a secret bat appearing next to him, a mimic of his dying. Never a crypt - that is a crypt
             // node's own count. The room's "x/y Secrets" bar is not read: a teammate's secret raises it too.
             int have = AwaitEvents.secrets() + awaitRemembered.size();
+            // Counting the lost bat ahead of a lever still to pull left a gate shut and the route held at it for good.
+            if (awaitBat != null && have + 1 == Math.max(1, node.awaitAmount)
+                    && (System.currentTimeMillis() - awaitStartMs >= AWAIT_BAT_HOLD_TICKS * 50L
+                    || com.killer560.hub.cheatutils.SecretAuraFeature.unclickedForRouteAwait(client) == null)) {
+                LOGGER.info("[AutoRoutes] Node #{} {}: await counts {}", route.indexOf(node) + 1, node.type,
+                        awaitBat.what());
+                awaitRemembered = new ArrayList<>(awaitRemembered);
+                awaitRemembered.add(awaitBat);
+                awaitBat = null;
+                have++;
+            }
             done = have >= Math.max(1, node.awaitAmount);
             if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && onlyBatsMet()
                     && com.killer560.hub.cheatutils.SecretAuraFeature.takingForRouteAwait(client) != null) {
