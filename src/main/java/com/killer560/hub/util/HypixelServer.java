@@ -13,7 +13,7 @@ import java.util.Locale;
  */
 public final class HypixelServer {
 
-    /** Hypixel's proxy, main and alpha alike: "Hypixel BungeeCord (version) <- Hygot version". */
+    /** Hypixel's proxy, main and alpha alike: "Hypixel BungeeCord (version) <- Hygot version"; a relay in front puts its own name first. */
     private static final String BRAND = "Hypixel BungeeCord";
 
     private HypixelServer() {
@@ -29,7 +29,7 @@ public final class HypixelServer {
 
     public static boolean byBrand(Minecraft client) {
         String brand = brand(client);
-        return brand != null && brand.startsWith(BRAND);
+        return brand != null && brand.contains(BRAND);
     }
 
     /** What the server calls itself, or null when not connected. */
