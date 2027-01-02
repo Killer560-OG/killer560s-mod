@@ -304,7 +304,9 @@ public final class AutoDebuffFeature {
 
     /** His own click, or the item he is using, goes with his own look: no body of ours in that tick. */
     private static boolean hisUse(Minecraft client, LocalPlayer player) {
-        return !drawing && (player.isUsingItem() || ActionGate.hisUseGoesThisTick(client));
+        // A click of his at a block waits for the turn, then can fall on every aimed tick: give way once, then his waits.
+        return !drawing && (player.isUsingItem()
+                || (BODY.isHeld() && ActionGate.hisUseWaitedLately() ? ActionGate.actWaitsForHisUse(client) : ActionGate.hisUseGoesThisTick(client)));
     }
 
     /** The dragon for him while this runs at all: M7 Phase 5, on a class that is switched on. */

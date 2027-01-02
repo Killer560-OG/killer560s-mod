@@ -50,7 +50,8 @@
      "Warps land where the server puts you in two more cases: a lagging server that has not crouched you yet, and a hopper above a low spot. Trips also start with a tripwire hook right at your eye, and never stop under one on the way.",
      "Menu hover texts are split into parts with lines between them, and each option's name stands out.",
      "Chat costs less: a guild chat line no longer rebuilds the saved guild list on the render thread, and the Bazaar Flipper only checks lines that can be a trade",
-     "Dungeon Sim: Sim Settings has a Terminals section with one switch per terminal type, all on by default. A type you turn off never comes up in the sim's phase 3; the last one on cannot be turned off."
+     "Dungeon Sim: Sim Settings has a Terminals section with one switch per terminal type, all on by default. A type you turn off never comes up in the sim's phase 3; the last one on cannot be turned off.",
+     "Auto Debuff keeps going while you keep right clicking a block (your click waits a tick now and then)"
     ]
    }
   ]

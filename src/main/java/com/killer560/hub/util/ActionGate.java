@@ -499,6 +499,24 @@ public final class ActionGate {
         }
     }
 
+    private static long yieldedUseTick = -100L;
+
+    /**
+     * For an act of ours that needs a look the server heard a tick earlier: true = send nothing, his right click goes this
+     * tick. Given up once, the next time his waits a tick instead: clicks at a block, which themselves wait a tick after
+     * our turn, else fall on every ready act.
+     */
+    public static boolean actWaitsForHisUse(Minecraft client) {
+        if (!hisUseGoesThisTick(client)) return false;
+        if (tick - yieldedUseTick > 5) {
+            yieldedUseTick = tick;
+            return true;
+        }
+        yieldedUseTick = -100L;
+        holdHisCast(client);
+        return false;
+    }
+
     /** The tick {@link #waitHisUse} last moved his click off, and whether that click is still to be queued again. */
     private static long waitedUseTick = -2L;
     private static boolean useWaiting;
@@ -517,6 +535,9 @@ public final class ActionGate {
 
     /** His own use must not go now ({@code LeftClickEtherwarpMinecraftMixin}). */
     public static boolean holdsHisUse() { return heldUseTick == tick; }
+
+    /** A click of his waited for a turn of ours a moment ago ({@link #waitHisUse}): he is clicking at a block. */
+    public static boolean hisUseWaitedLately() { return tick - waitedUseTick <= 10; }
 
     /** The tick a use of ours last let his attack go first, and his attack clicks moved off the tick after ({@link #useWaitsForHisAttack}). */
     private static long attackFirstTick = -2L;
