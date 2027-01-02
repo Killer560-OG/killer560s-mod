@@ -844,7 +844,8 @@ public final class Ap3TrapWalk {
             return null;
         }
         settleTicks = 0;
-        boolean inNode = Math.abs(ex) <= gate.halfW && Math.abs(ez) <= gate.halfL;
+        boolean rim = player.onGround() && player.getY() - gate.y > player.maxUpStep(); // over a drop onto the node
+        boolean inNode = !rim && Math.abs(ex) <= gate.halfW && Math.abs(ez) <= gate.halfL;
         if (coasting) {
             if (!still) {
                 lastSneak = false;
@@ -895,6 +896,14 @@ public final class Ap3TrapWalk {
             }
             return null;
         }
+        float step = (float) Ap3Executor.ALIGN_YAW_STEP_FOR_WALK;
+        if (rim && still && alignTicks - alignBestAt >= REST_TICKS) {
+            // No tap ends closer to the point, yet his box still rests on the edge: straight at the point until he drops.
+            float turn = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-ex, ez)) - player.getYRot());
+            lastSneak = false;
+            return new Drive(Math.abs(turn) <= step, false, false, false, false, false, false,
+                    player.getYRot() + Mth.clamp(turn, -step, step));
+        }
         Ap3DiscretePlanner.Model m = Ap3Executor.alignModel(player);
         Ap3DiscretePlanner.State s = new Ap3DiscretePlanner.State();
         s.ex = ex;
@@ -917,11 +926,11 @@ public final class Ap3TrapWalk {
         } else {
             restTicks = 0;
         }
-        float step = (float) Ap3Executor.ALIGN_YAW_STEP_FOR_WALK;
         float yaw = player.getYRot() + Mth.clamp(Mth.wrapDegrees(p.yaw - player.getYRot()), -step, step);
         Ap3DiscretePlanner.Action a = p.action;
-        lastSneak = a.sneak();
-        return new Drive(a.fw() > 0, a.fw() < 0, a.st() > 0, a.st() < 0, false, a.sneak(), false, yaw);
+        // Sneaking, nobody steps off an edge: over a drop onto the node he would stand on its rim until the timeout.
+        lastSneak = a.sneak() && !rim;
+        return new Drive(a.fw() > 0, a.fw() < 0, a.st() > 0, a.st() < 0, false, lastSneak, false, yaw);
     }
 
     private static void arrive(String how) {

@@ -2975,12 +2975,53 @@ public final class RouteExecutor {
      * @return true when the walk was started
      */
     public static boolean walkGapInTrapRoom() {
-        Minecraft client = Minecraft.getInstance();
-        LocalPlayer player = client.player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (!awaitingWalk() || !inTrapRoom() || player == null || nextNode >= ordered.size()) {
             return false;
         }
         backToMissedPearl(player);
+        return walkOntoNext(player, "in a trap room");
+    }
+
+    /**
+     * The same for the next node at the bottom of a hole beside him (Granite's, after a late teleport put him off the hole the breaker
+     * had just dug): no warp's look goes down it from its rim, so he walks into it.
+     * @return true when the walk was started
+     */
+    public static boolean dropOntoNext() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!awaitingWalk() || inTrapRoom() || player == null || !player.onGround() || nextNode >= ordered.size()) {
+            return false;
+        }
+        Vec3 to = RouteCoords.toReal(frame, ordered.get(nextNode).relativePos());
+        if (Math.hypot(to.x - player.getX(), to.z - player.getZ()) > GAP_ALIGN_REACH) {
+            return false;
+        }
+        int walled = 0;
+        BlockPos foot = BlockPos.containing(to.x, to.y + 0.01, to.z);
+        BlockPos head = foot.atY(BlockPos.containing(player.position()).getY() + 1);
+        if (!player.level().getBlockState(head).getCollisionShape(player.level(), head).isEmpty()) {
+            return false;   // an opening one block high: he does not fit in from here
+        }
+        for (BlockPos at = foot.atY(BlockPos.containing(player.position()).getY()); at.getY() >= foot.getY(); at = at.below()) {
+            if (!player.level().getBlockState(at).getCollisionShape(player.level(), at).isEmpty()) {
+                return false;
+            }
+            boolean shut = true;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos beside = at.relative(side);
+                shut &= player.level().getBlockState(beside).isCollisionShapeFullBlock(player.level(), beside);
+            }
+            walled += shut ? 1 : 0;
+        }
+        return walled >= HOLE_WALLED && walkOntoNext(player, "beside its hole");
+    }
+
+    /** Walled levels of a hole from which on no look from beside it reaches its bottom. */
+    private static final int HOLE_WALLED = 3;
+
+    private static boolean walkOntoNext(LocalPlayer player, String where) {
+        Minecraft client = Minecraft.getInstance();
         RouteNode node = ordered.get(nextNode);
         Vec3 to = RouteCoords.toReal(frame, node.relativePos());
         com.killer560.hub.autotrap.TrapPrePlans.WayOut out = bundledWayOut(route, ordered, frame, node,
@@ -3001,8 +3042,8 @@ public final class RouteExecutor {
         walkAlignYields = 0;
         trapWalk = true; // TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
         trapGapWalks++;
-        LOGGER.info("[AutoRoutes] walk gap in a trap room: walking onto #{} ({}) {} off ({} below) - no warp works here",
-                route.indexOf(node) + 1, node.type, String.format(Locale.US, "%.3f", flat),
+        LOGGER.info("[AutoRoutes] walk gap {}: walking onto #{} ({}) {} off ({} below) - no warp works here",
+                where, route.indexOf(node) + 1, node.type, String.format(Locale.US, "%.3f", flat),
                 String.format(Locale.US, "%.2f", player.getY() - to.y));
         boolean over = to.y - player.getY() > player.maxUpStep();
         if (over && node != pearlThrown && flat <= GAP_CLIMB_REACH
@@ -10060,8 +10101,9 @@ public final class RouteExecutor {
         // way and reported another.
         boolean acting = MimicKiller.isBusy() || breakerLingering() || (running && walkHoldYaw == null && !(activeNode != null && awaitHeld)
                 && (activeNode != null || !stackQueue.isEmpty() || settleTicks > 0 || landedFrom != null))
-                // A trap room's held walk keeps the body on the walk and the camera held for as long as it lasts.
-                || (running && (walkHoldYaw != null && walkHoldBody || TrapRun.active()));
+                // A trap room's held walk keeps the body on the walk and the camera held for as long as it lasts. So does a gap
+                // walk: given back every tick, a turn of more than one tick's step never got anywhere.
+                || (running && (walkHoldYaw != null && walkHoldBody || walkAlignNode != null || TrapRun.active()));
         BODY.tick(client.player, acting && !com.killer560.hub.util.ActionGate.heldAttackGoesNow());
     }
 

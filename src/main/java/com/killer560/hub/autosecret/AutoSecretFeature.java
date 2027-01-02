@@ -7152,6 +7152,12 @@ public final class AutoSecretFeature {
                     routeIdleTicks = 0;
                     return;
                 }
+                if (walk && !trap && walkWarps == 0 && RouteExecutor.dropOntoNext()) {
+                    walkWarps++;   // once: a walk that does not drop him in leaves it to the warp
+                    LOGGER.info("[AutoSecret] route {}: its next node lies in a hole beside him - walking into it", target);
+                    routeIdleTicks = 0;
+                    return;
+                }
                 if (walk && !trap && walkWarps++ < MAX_WALK_WARPS && AutoRoutesFeature.warpOntoWalkNode()) {
                     // The walk is a warp onto that node, and the route goes on from it (ap-stop289-1122: his Atlas,
                     // Archway, Bridges and Market routes were left here with 13 of the S+'s secrets in them).
