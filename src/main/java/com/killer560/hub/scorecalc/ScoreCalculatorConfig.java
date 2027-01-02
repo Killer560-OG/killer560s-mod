@@ -282,7 +282,7 @@ public final class ScoreCalculatorConfig {
     public void setBadColor(int rgb) { badColor = rgb & 0xFFFFFF; }
 
     /** One number that changes when any HUD color does (the HUD's line cache compares it). */
-    public int colorsKey() { return java.util.Objects.hash(labelColor, subLabelColor, valueColor, goodColor, badColor); }
+    public int colorsKey() { return (((labelColor * 31 + subLabelColor) * 31 + valueColor) * 31 + goodColor) * 31 + badColor; }
 
     public boolean isShowMimicPrince() { return showMimicPrince; }
 
