@@ -319,6 +319,9 @@ Route nodes, the align planners and their measured physics. Split out of the pro
   not in any log. Testkit 1101-ap3-stop-once-reenter, 1101-ap3-termaura-once-reenter, 1101-boss-ap3-termaura-run; the
   63-ap3-hold-term-aura expectation is now "run ENDED".
 - Stopwatch timing (ap3sw-1110, killer560: "stopwatches shouldnt fire while align is working ... running onto one as the end stopwatch it should fire the tick it hits it"): a STOPWATCH node fires in the client tick its box is entered (the scan runs, then `fireInstant`, same tick), also while his movement keys are down (it used to wait in `unfired` until he let go, like any non-align node). If an ALIGN / FAST_ALIGN / AXIS_ALIGN that is active or queued shares its block (either box holds the other's center) it waits in `Ap3Executor.swHeld` and fires in the tick that align finishes (`releaseStopwatches`, called again right after `tickNode`). t0 and the reported time are both wall-clock `System.currentTimeMillis()` read in the firing tick (the same clock as the Stopwatch HUD); no tick counting. A stopwatch is still locked out for 1 s after it fired. Testkit 1110-ap3-stopwatch-align / -touch.
+- Edge Jump over a stair's low half (ap3-edge-nojump-0101): a 0.5 deep tread with a drop behind it is crossed in one
+  tick at speed, so the half step alone never proves a step: off his own floor, it is the edge when two more moves leave
+  nothing within 1.0 below.
 - Edge Jump at a full run (ap3strafe-1110): the coyote tick (`leavesGroundNextTick`) can land up to a whole move (1.5
   blocks at the test's speed) past the edge, so the jump's start drifts with the phase of the run. On the EE3 route,
   45 Degree Strafe put him 0.3 further along, and the coyote jump from the stairs at x 40 started at x 38.80. Its jump

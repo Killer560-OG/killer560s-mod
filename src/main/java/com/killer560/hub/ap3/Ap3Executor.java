@@ -2846,9 +2846,31 @@ public final class Ap3Executor {
     private static final double EDGE_DROP = 0.5 + 1.0e-3; // MAX_LEDGE_DROP (declared below) + epsilon
 
     private static boolean leavesGroundNextTick(LocalPlayer player) {
+        if (!player.onGround()) {
+            return false;
+        }
         net.minecraft.world.phys.AABB box = player.getBoundingBox();
-        return player.onGround()
-                && player.level().noCollision(player, box.move(0.0, -EDGE_DROP, 0.0).setMaxY(box.minY));
+        if (noFloor(player, box, EDGE_DROP)) {
+            return true;
+        }
+        // Off his floor with only a half step under him: a run crosses a stair's low half inside one tick and never lands
+        // on it, so it is the edge when two more moves leave nothing within a further step.
+        Vec3 v = player.getDeltaMovement();
+        double h = Math.hypot(v.x, v.z);
+        if (h < 1e-3 || !noFloor(player, box, 1e-3)) {
+            return false;
+        }
+        double k = 2.0 * nextMoveScale(player, h);
+        return noFloor(player, box.move(v.x * k, 0.0, v.z * k), EDGE_DROP + 0.5);
+    }
+
+    private static boolean noFloor(LocalPlayer player, net.minecraft.world.phys.AABB box, double drop) {
+        return player.level().noCollision(player, box.move(0.0, -drop, 0.0).setMaxY(box.minY));
+    }
+
+    /** This tick's move over his velocity {@code h}: the ground push along it added. */
+    private static double nextMoveScale(LocalPlayer player, double h) {
+        return 1.0 + Ap3AlignMath.groundSpeed((float) player.getSpeed(), blockFriction(player)) / h;
     }
 
     /**
@@ -2867,10 +2889,9 @@ public final class Ap3Executor {
         if (h < 1e-3) {
             return false;
         }
-        double k = 1.0 + Ap3AlignMath.groundSpeed((float) player.getSpeed(), blockFriction(player)) / h;
+        double k = nextMoveScale(player, h);
         net.minecraft.world.phys.AABB box = player.getBoundingBox();
-        net.minecraft.world.phys.AABB half = box.move(v.x * k * 0.5, 0.0, v.z * k * 0.5);
-        if (!player.level().noCollision(player, half.move(0.0, -EDGE_DROP, 0.0).setMaxY(half.minY))) {
+        if (!noFloor(player, box.move(v.x * k * 0.5, 0.0, v.z * k * 0.5), EDGE_DROP)) {
             return false;
         }
         // The coyote tick's jump: up 0.42 first (vanilla resolves Y before X/Z), then one move plus the 0.2 boost.
