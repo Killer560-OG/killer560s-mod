@@ -315,6 +315,12 @@ public final class AutoClearFeature {
                 } while (r == null && search.expanded() < EXIT_MIN_NODES);
                 if (r == Boolean.FALSE) {
                     pocket = search.reached();
+                    for (int i = 0; i + 2 < pocket.length; i += 3) {
+                        if (narrowOut.contains(new BlockPos(pocket[i], pocket[i + 1], pocket[i + 2]))) {
+                            r = Boolean.TRUE;
+                            break;
+                        }
+                    }
                 }
                 spentNs = System.nanoTime() - t;
                 return r;
@@ -323,6 +329,25 @@ public final class AutoClearFeature {
     }
 
     private static final java.util.ArrayDeque<ExitProbe> exitProbes = new java.util.ArrayDeque<>();
+
+    /** The slower second look at a block the probe found no way out of ({@code narrowWayOut}), on a thread of its own. */
+    private static final class NarrowPool {
+        static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "killer560smod-wayout-narrow");
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    private record Narrow(BlockPos stand, int[] pocket, java.util.concurrent.Future<Boolean> way) {
+    }
+
+    private static final java.util.ArrayDeque<Narrow> narrowChecks = new java.util.ArrayDeque<>();
+    private static final long NARROW_NANOS = 500_000_000L;
+    /** Stand blocks of this room whose way out is a warp the probe's rays miss: a probe that reaches one has a way out. */
+    private static final Set<BlockPos> narrowOut = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Mobs skipped because the block reaching them had no way out: tried again once the second look finds one. */
+    private static final Set<Integer> skippedNoExit = new HashSet<>();
     private static final String WAITING_EXIT = "waiting for a way-out check";
     /** The block a mob's trip last waited on for its way-out verdict (see {@link #exitPending}). */
     private static BlockPos exitHeld = null;
@@ -348,6 +373,39 @@ public final class AutoClearFeature {
         if (!exitProbes.isEmpty()) {
             exitProbes.removeIf(AutoClearFeature::exitStep);
         }
+        if (!narrowChecks.isEmpty()) {
+            narrowChecks.removeIf(AutoClearFeature::narrowStep);
+        }
+    }
+
+    /** True once the second look has answered; a way out takes back what the probe's answer refused. */
+    private static boolean narrowStep(Narrow n) {
+        if (!n.way.isDone()) {
+            return false;
+        }
+        boolean out = false;
+        try {
+            out = n.way.get();
+        } catch (Exception e) {
+            LOGGER.warn("[AutoClear] second way-out look from {} failed: {}", n.stand.toShortString(), e.toString());
+        }
+        if (!out) {
+            return true;
+        }
+        LOGGER.info("[AutoClear] way out of {} after all: a warp too narrow for the first search's rays", n.stand.toShortString());
+        narrowOut.add(n.stand);
+        noExitStands.remove(n.stand);
+        for (int i = 0; i + 2 < n.pocket.length; i += 3) {
+            BlockPos b = new BlockPos(n.pocket[i], n.pocket[i + 1], n.pocket[i + 2]);
+            if (noExitStands.remove(b)) {
+                exitChecked.remove(b);   // judged again when asked: not every landing reached from the stand leads back to it
+            }
+        }
+        exitOut.add(n.stand);
+        skippedMobs.removeAll(skippedNoExit);
+        skippedNoExit.clear();
+        coverIds = null;
+        return true;
     }
 
     /** Records {@code p}'s verdict; true once it has one (a search past its landings counts as a way out, a failed one as no answer). */
@@ -370,6 +428,12 @@ public final class AutoClearFeature {
             noExitStands.add(p.stand);
             coverIds = null;   // a plan made before this answer may still hold the block
             int more = addPocket(p);
+            var narrow = p.pocket == null ? null : com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.narrowWayOut(
+                    new Vec3(p.stand.getX() + 0.5, p.stand.getY() + com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.STAND_OFFSET,
+                            p.stand.getZ() + 0.5), p.from, ClearExecutor.pathConfig(), ClearExecutor.hopRange(), p.pocket, NARROW_NANOS);
+            if (narrow != null) {
+                narrowChecks.add(new Narrow(p.stand, p.pocket, NarrowPool.POOL.submit(narrow::getAsBoolean)));
+            }
             LOGGER.info("[AutoClear] no way out of {}: no warp, walk or warp chain from it leads back to {} ({}) - never landing"
                     + " there{}", p.stand.toShortString(), p.from.toShortString(), ms,
                     more > 0 ? " (nor on the " + more + " block(s) its warps reach)" : "");
@@ -2332,7 +2396,7 @@ public final class AutoClearFeature {
                 // or the chest rule (3 s) could say it was cleared (testkit 1020-sim-chestclear).
                 boolean longEnough = ClearExecutor.clientTick() - emptySince
                         > NO_MOB_TICKS + com.killer560.hub.util.ServerLag.ticksSince(emptyLag);
-                if (noMobTicks > (roamedAny ? ROAM_LOOK_TICKS : NO_MOB_TICKS) + lag && longEnough) {
+                if (noMobTicks > (roamedAny ? ROAM_LOOK_TICKS : NO_MOB_TICKS) + lag && longEnough && narrowChecks.isEmpty()) {
                     if (doneWithoutMap) {
                         // No dungeon map to say so (nothing ever reads cleared without one): every starred mob in
                         // sight is dead, which is all a clear is.
@@ -4516,6 +4580,9 @@ public final class AutoClearFeature {
         exitHeld = null;
         exitOut.clear();
         exitChecked.clear();
+        narrowChecks.clear();
+        narrowOut.clear();
+        skippedNoExit.clear();
         outsideFrom = null;
     }
 
@@ -6550,6 +6617,7 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] skipped {} at {}: the block that reaches it, {}, has no way back out", targetName,
                     target.blockPosition().toShortString(), spot.toShortString());
             skippedMobs.add(targetId);
+            skippedNoExit.add(targetId);
             targetId = -1;
             return;
         }

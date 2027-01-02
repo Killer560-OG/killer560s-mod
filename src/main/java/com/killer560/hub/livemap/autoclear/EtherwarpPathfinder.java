@@ -350,6 +350,11 @@ public final class EtherwarpPathfinder {
                 return null;
             }
             LevelEtherGrid grid = new LevelEtherGrid(level);
+            return on(grid, TeleportUtils.insideTest(grid, level), from, to, cfg, dist);
+        }
+
+        private static ChainProbe on(EtherSearch.Grid grid, EtherSearch.CellTest inside, Vec3 from, BlockPos to,
+                                     PathConfig cfg, double dist) {
             EtherSearch search = new EtherSearch(grid);
             if (!search.etherwarpable(to.getX(), to.getY(), to.getZ())) {
                 return null;
@@ -360,7 +365,7 @@ public final class EtherwarpPathfinder {
             leg.goalZ = to.getZ();
             leg.directRadiusSq = 0;
             leg.isGoal = (x, y, z) -> x == to.getX() && y == to.getY() && z == to.getZ();
-            leg.landingOk = TeleportUtils.insideTest(grid, level);
+            leg.landingOk = inside;
             return new ChainProbe(search, leg, from);
         }
 
@@ -382,6 +387,72 @@ public final class EtherwarpPathfinder {
             begun = true;
             return found ? Boolean.TRUE : search.pending() ? null : Boolean.FALSE;
         }
+    }
+
+    /**
+     * The second look when {@link ChainProbe} finds no way from {@code from} to {@code to}: its fan of rays passes over an
+     * opening a block wide seen from far below, the planner's own room search (every landing aimed at itself) does not. Made
+     * on the client thread, run on any one: whether that search gets past {@code seen} (the probe's landings) to a landing
+     * with a chain on to {@code to}. Null when there is nothing to search with.
+     */
+    public static java.util.function.BooleanSupplier narrowWayOut(Vec3 from, BlockPos to, PathConfig cfg, double dist,
+                                                                  int[] seen, long budgetNanos) {
+        Level level = Minecraft.getInstance().level;
+        WarpGraph.LandingRule base = graphRule;
+        DungeonLayout layout = DungeonLayout.capture();
+        int room = layout.roomAtWorld(from.x, from.z);
+        if (level == null || base == null || room < 0 || seen == null) {
+            return null;
+        }
+        LevelEtherGrid grid = new LevelEtherGrid(level);
+        EtherSearch.CellTest inside = TeleportUtils.insideTest(grid, level);
+        double range = graphRange;
+        int minY = graphMinY;
+        int maxY = graphMaxY;
+        FloorTiles tiles = graphTiles;
+        java.util.Set<Long> shut = new java.util.HashSet<>();
+        for (int i = 0; i + 2 < seen.length; i += 3) {
+            shut.add(EtherSearch.pack(seen[i], seen[i + 1], seen[i + 2]));
+        }
+        WarpGraph.LandingRule rule = (g, x, y, z) -> layout.roomAtWorld(x + 0.5, z + 0.5) == room && base.ok(g, x, y, z);
+        return () -> {
+            long end = System.nanoTime() + budgetNanos;
+            WarpGraph.Goal out = new WarpGraph.Goal();
+            out.x = to.getX();
+            out.y = to.getY();
+            out.z = to.getZ();
+            out.region = (x, y, z) -> !shut.contains(EtherSearch.pack(x, y, z));
+            while (System.nanoTime() < end) {
+                WarpGraph fine = new WarpGraph(range, STAND_OFFSET, 1, rule, minY, maxY);
+                fine.partialFrom = 0.0;
+                fine.startPartialFrom = 0.0;
+                fine.setExtraAimPoints(true);
+                fine.setTiles(tiles);
+                List<EtherSearch.Hop> path = fine.plan(grid, startHop(from), out, end, FINE_MAX_WARPS);
+                if (path == null || path.isEmpty() || fine.lastLandY == Integer.MIN_VALUE) {
+                    return false;
+                }
+                BlockPos land = new BlockPos(fine.lastLandX, fine.lastLandY, fine.lastLandZ);
+                Vec3 stand = new Vec3(land.getX() + 0.5, land.getY() + STAND_OFFSET, land.getZ() + 0.5);
+                ChainProbe on = ChainProbe.on(grid, inside, stand, to, cfg, dist);
+                if (on == null) {
+                    return false;
+                }
+                Boolean way;
+                do {
+                    way = on.step(1_000_000L);
+                } while (way == null && System.nanoTime() < end);
+                if (way != Boolean.FALSE) {
+                    return way == Boolean.TRUE;
+                }
+                shut.add(EtherSearch.pack(land.getX(), land.getY(), land.getZ()));
+                int[] more = on.reached();
+                for (int i = 0; i + 2 < more.length; i += 3) {
+                    shut.add(EtherSearch.pack(more[i], more[i + 1], more[i + 2]));
+                }
+            }
+            return false;
+        };
     }
 
     /** Fewest warps to one block, over the whole floor at once ({@link WarpGraph}); when the graph finds nothing the room-by-room legs run instead. */

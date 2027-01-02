@@ -361,9 +361,13 @@ public final class ShortWalk {
         // Down a ladder or vine the points are under one another: pressing on for one past the bottom climbs him back up.
         boolean sinking = player.onClimbable() || !player.onGround() && WalkTerrain.climbable(level, player.blockPosition().below());
         while (next < pts.size() - 1 && Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z) < PASSED
-                && !(sinking && pts.get(next).y < pos.y - 0.6)) {
+                && !((sinking || LocalPlanner.water(level, BlockPos.containing(pts.get(next).add(0, 0.01, 0))))
+                        && pts.get(next).y < pos.y - 0.6)) {
             next++;
         }
+        // A water column under a lip: its points are under one another, so he steers onto it until he is over it and sinks.
+        boolean diving = pts.get(next).y < pos.y - 0.6
+                && LocalPlanner.water(level, BlockPos.containing(pts.get(next).add(0, 0.01, 0)));
         Vec3 last = pts.get(pts.size() - 1);
         double remaining = Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z);
         for (int i = next; i < pts.size() - 1; i++) {
@@ -382,7 +386,7 @@ public final class ShortWalk {
             climbY = pos.y;
             sinceProgress = 0;
         }
-        if (sinking && pos.y < sunkY - 0.05) {
+        if ((sinking || diving) && pos.y < sunkY - 0.05) {
             sunkY = pos.y;
             sinceProgress = 0;
         }
@@ -403,7 +407,7 @@ public final class ShortWalk {
         }
         int ci = next;
         double jumpH = WalkTerrain.jumpHeight(player);
-        for (int i = Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
+        for (int i = diving ? next : Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
             if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH)) {
                 ci = i;
                 break;
@@ -416,7 +420,7 @@ public final class ShortWalk {
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         // Speed is capped by the way he really goes, straight to the carrot: a skipped point still counted made him overshoot the end.
         double toGo = horizontal;
-        for (int i = ci; i < pts.size() - 1; i++) {
+        for (int i = ci; !diving && i < pts.size() - 1; i++) {
             toGo += Math.hypot(pts.get(i + 1).x - pts.get(i).x, pts.get(i + 1).z - pts.get(i).z);
         }
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(toGo, model.friction) + 0.04);
@@ -456,6 +460,9 @@ public final class ShortWalk {
             model.inputScale = model.sneakScale;
             chooseKeys(model, wantYaw, wantX, wantZ, false);
             wantSneak = wantForward || wantBack || wantLeft || wantRight;
+        }
+        if (diving && player.isInWater() && !player.onGround()) {
+            wantSneak = true;   // sinks faster than water alone lets him
         }
         // At rest (his slide over), no key brings him nearer and the caller's test fails here: waiting changes nothing.
         if (atEnd && model.speed() < 0.005 && !(wantForward || wantBack || wantLeft || wantRight)) {
