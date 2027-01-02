@@ -47,7 +47,7 @@ import org.slf4j.Logger;
  * packet's head) and the boom through {@link RouteExecutor#sendBoomTap}; the body turns a tick first, the hotbar swap
  * goes through {@link HotbarSelect}.
  */
-final class PocketBreakOut {
+public final class PocketBreakOut {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
     private static final BodyAim BODY = new BodyAim(() -> { });
@@ -65,7 +65,7 @@ final class PocketBreakOut {
     private static final int MAX_TICKS = 200;
     private static final double REACH = 4.4;
 
-    static final int DONE_NOT = 0;
+    public static final int DONE_NOT = 0;
     static final int DONE_DECIDE = 1;
     static final int DONE_FAILED = 2;
     /** The way out opens from another stand: warp onto {@link #moveTo} first. */
@@ -113,10 +113,10 @@ final class PocketBreakOut {
     }
 
     /** The feet block to warp onto before the digging ({@link #DONE_MOVE}), or null. */
-    static BlockPos moveTo() { return moveTo; }
+    public static BlockPos moveTo() { return moveTo; }
 
     /** The warp onto {@link #moveTo} ended: the digging starts when he stands there. False when nothing was waiting. */
-    static boolean landed(LocalPlayer p) {
+    public static boolean landed(LocalPlayer p) {
         if (moveTo == null || p == null) {
             return false;
         }
@@ -496,7 +496,7 @@ final class PocketBreakOut {
     }
 
     /** One START_CLIENT_TICK of the break-out; {@code DONE_DECIDE} once the block is gone, {@code DONE_FAILED} when not. */
-    static int tick(Minecraft mc) {
+    public static int tick(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (!active || p == null || mc.level == null) {
             end(p, "no player");
@@ -599,8 +599,8 @@ final class PocketBreakOut {
         return DONE_NOT;
     }
 
-    /** Ends the break-out (Auto Secret stopped, or it is over). */
-    static void end(LocalPlayer p, String why) {
+    /** Ends the break-out (its owner stopped, or it is over). */
+    public static void end(LocalPlayer p, String why) {
         if (!active) {
             return;
         }

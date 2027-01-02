@@ -403,8 +403,7 @@ public final class AutoSecretFeature {
         shutTimes.clear();
         LevelEtherGrid.forgetShut();
         doorSealed.clear();
-        PocketBreakOut.reset();
-        shutWalked.clear();
+        ShutWay.reset();
         leavingShut = false;
         stuckSaid = false;
         shutInOver();
@@ -943,7 +942,7 @@ public final class AutoSecretFeature {
     private static void tickStart(Minecraft client) {
         HideWhenLow.tickStart();
         SellWhenFull.tickStart(client);
-        if ((WalkOut.active() || PocketBreakOut.active())
+        if ((WalkOut.active() || PocketBreakOut.active() && !AutoClearFeature.breakingOut())
                 && (phase != Phase.TRAVEL || trip != Trip.RECOVER && trip != Trip.KEY && (trip != Trip.FETCH || fetchGo == null))) {
             WalkOut.end(client.player, "Auto Secret moved on");
             PocketBreakOut.end(client.player, "Auto Secret moved on");
@@ -6577,7 +6576,7 @@ public final class AutoSecretFeature {
         if (noWay && counted && targetShut()) {
             return;
         }
-        boolean leaves = noWay && counted && pickShutWay(mc);
+        boolean leaves = noWay && counted && ShutWay.pick(mc);
         tripFailed0(why, counted, leaves);
         if (noWay && phase == Phase.SETTLE) {
             BlockPos at = mc.player.blockPosition();
@@ -6749,41 +6748,12 @@ public final class AutoSecretFeature {
                 ? OUTSIDE_SETTLE_TICKS : SETTLE_TICKS;
     }
 
-    /** The way {@link #pickShutWay} chose: one of the two. */
-    private static com.killer560.hub.livemap.autoclear.DigOut.Way shutBoom;
-    private static com.killer560.hub.pathfinding.ShortWalk.Plan shutWalk;
-    /** Cells already walked to this run without the warps going on from there. */
-    private static final Set<BlockPos> shutWalked = new HashSet<>();
-    private static final int MAX_SHUT_WALKS = 12;
-    /** Ticks a Superboom takes, from the swap to the hole: a walk up to that long goes first. */
-    private static final int SHUT_BOOM_TICKS = 12;
     private static boolean leavingShut;
     /** The one line for a spot nothing leads out of is said; cleared once he got somewhere. */
     private static boolean stuckSaid;
 
-    /** The quicker way out of a part of a room no warp leaves and nothing can be dug in; false with none. */
-    private static boolean pickShutWay(Minecraft mc) {
-        shutBoom = null;
-        shutWalk = null;
-        var shut = ClearExecutor.shutIn();
-        if (shut == null) {
-            return false;
-        }
-        for (BlockPos c : shut.walks()) {
-            var plan = shutWalked.size() >= MAX_SHUT_WALKS || shutWalked.contains(c) ? null
-                    : com.killer560.hub.pathfinding.ShortWalk.plan(mc.level, mc.player, c, null);
-            if (plan != null && (shutWalk == null || plan.ticks() < shutWalk.ticks())) {
-                shutWalk = plan;
-            }
-        }
-        if ((shutWalk == null || shutWalk.ticks() > SHUT_BOOM_TICKS) && !shut.booms().isEmpty() && PocketBreakOut.canTry(mc.player)) {
-            shutBoom = shut.booms().stream().filter(PocketBreakOut::open).findFirst().orElse(null);
-        }
-        return shutBoom != null || shutWalk != null;
-    }
-
     private static boolean leaveShut(Minecraft mc) {
-        if (shutBoom != null && PocketBreakOut.beginShut(mc.player, shutBoom)) {
+        if (ShutWay.beginBoom(mc.player)) {
             if (PocketBreakOut.moveTo() != null) {
                 recoverTo(PocketBreakOut.moveTo(), true);
             } else {
@@ -6791,11 +6761,12 @@ public final class AutoSecretFeature {
             }
             return true;
         }
-        BlockPos goal = shutWalk == null ? null : shutWalk.goal();
-        if (goal == null || !WalkOut.to(mc, shutWalk, q -> q.onGround() && q.blockPosition().equals(goal))) {
+        var walk = ShutWay.walk();
+        BlockPos goal = walk == null ? null : walk.goal();
+        if (goal == null || !WalkOut.to(mc, walk, q -> q.onGround() && q.blockPosition().equals(goal))) {
             return false;
         }
-        shutWalked.add(goal);
+        ShutWay.walking();
         leavingShut = true;
         beginTravel(Trip.RECOVER);
         return true;
@@ -6986,7 +6957,7 @@ public final class AutoSecretFeature {
         if (stuck && (giveUp || repeat) && !stuckSaid) {
             stuckSaid = true;
             say(ModChat.bad("Stuck at "), ModChat.value(mc.player.blockPosition().toShortString()),
-                    ModChat.dim(" - no warp, block to break or walk leads out of here"));
+                    ModChat.dim(ShutWay.STUCK));
         }
         if (giveUp && !stuck) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
             String because = NO_PATH.equals(why) && ClearExecutor.lastFailReason() != null

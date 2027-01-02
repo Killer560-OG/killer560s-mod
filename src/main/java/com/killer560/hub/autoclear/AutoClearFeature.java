@@ -1,6 +1,8 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.autosecret.AutoSecretConfig;
+import com.killer560.hub.autosecret.PocketBreakOut;
+import com.killer560.hub.autosecret.ShutWay;
 import com.killer560.hub.autosecret.WalkOut;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
@@ -98,7 +100,7 @@ public final class AutoClearFeature {
     static final int MAX_PATH_FAILURES = 4;
 
     private enum Phase {
-        IDLE, RELEASE, TRAVEL, HOP, ATTACK, WALK
+        IDLE, RELEASE, TRAVEL, HOP, ATTACK, WALK, BREAK_OUT
     }
 
     private static boolean running = false;
@@ -1200,6 +1202,7 @@ public final class AutoClearFeature {
         walkForKeyRoom = -1;
         walkingOpen = false;
         walkedOutOf = Long.MIN_VALUE;
+        boomTrip = false;
         keyRoomTrip = false;
         keyRoomTripName = null;
         resetQuiz();
@@ -1209,6 +1212,7 @@ public final class AutoClearFeature {
         princeHunt = false;   // a run that ended in a hunt would leave this one on the Crypt Weapon
         if (singleRoom == null) {
             princeTried.clear();   // a room handed over is one visit of a run: its tombs keep their one try
+            ShutWay.reset();
         }
         edgeLogged.clear();
         doomed.values().removeIf(f -> f.bats() > 0);   // one left to a cast is still answered for
@@ -1300,6 +1304,7 @@ public final class AutoClearFeature {
         releaseUse(client);
         roomMobs = List.of();   // no entity of an old world is kept
         endWalk("Auto Clear stopped");
+        endBreakOut("Auto Clear stopped");
         if (phase == Phase.TRAVEL && Activities.isRunning("mapwarps")) {
             Activities.stop("mapwarps", "");
         }
@@ -1416,7 +1421,7 @@ public final class AutoClearFeature {
             RoomClock.tick("waiting", false);
             return;
         }
-        if (phase != Phase.TRAVEL && phase != Phase.HOP && phase != Phase.WALK && DefendMelee.leapTarget(client) != null) {
+        if (phase != Phase.TRAVEL && phase != Phase.HOP && phase != Phase.WALK && phase != Phase.BREAK_OUT && DefendMelee.leapTarget(client) != null) {
             // A Shadow Assassin's leap refuses every right click on a block: DefendMelee hits it (later this tick) until
             // it dies or the border lifts, and the plan carries on from there.
             releaseUse(client);
@@ -1566,7 +1571,13 @@ public final class AutoClearFeature {
             planKey = Long.MIN_VALUE;
             BlockPos on = TeleportUtils.standBlock(player.position());
             boolean failed = ClearExecutor.lastPathFailed();
-            if (failed && EtherwarpPathfinder.OUTSIDE.equals(ClearExecutor.lastFailReason())) {
+            if (boomTrip) {
+                boomTrip = false;
+                travelStarted = false;
+                if (PocketBreakOut.landed(player)) {
+                    phase = Phase.BREAK_OUT;
+                }
+            } else if (failed && EtherwarpPathfinder.OUTSIDE.equals(ClearExecutor.lastFailReason())) {
                 holdOutside(on);
             } else if (ClearExecutor.lastTripWayInOnly()) {
                 LOGGER.info("[AutoClear] back inside on {} - trip {} planned again from here", on.toShortString(), action);
@@ -1584,7 +1595,16 @@ public final class AutoClearFeature {
                 if (phase == Phase.WALK && stepWalk(client, player)) {
                     return;   // the walk out it started is walked before anything new is planned
                 }
+                if (phase == Phase.TRAVEL) {
+                    return;   // on its way to the stand the way out is opened from
+                }
             }
+        }
+        if (phase == Phase.BREAK_OUT) {
+            if (PocketBreakOut.tick(client) == PocketBreakOut.DONE_NOT) {
+                return;
+            }
+            phase = Phase.IDLE;
         }
         if (phase == Phase.RELEASE) {
             if (BODY.isHeld()) {
@@ -1976,6 +1996,22 @@ public final class AutoClearFeature {
             noLandFrom = null;
             return true;
         }
+        if (travelStarted && failed && player != null && leaveShut(Minecraft.getInstance(), player)) {
+            // Nor here: nothing could be reached from where he stood, and he looks again from where this takes him.
+            keyTripDone &= !keyTrip;
+            if (keyRoomTrip && keyRoomTripName != null) {   // counted when it started
+                keyWalkFails.computeIfPresent(keyRoomTripName, (k, n) -> n > 1 ? n - 1 : null);
+            }
+            if (roamTrip) {
+                restartRoam();
+            }
+            quizTrip = keyTrip = keyRoomTrip = false;
+            keyRoomTripName = null;
+            noLandFrom = null;
+            lastTripGoal = null;
+            felTrips.clear();
+            return true;
+        }
         if (quizTrip) {
             // A trip to the Quiz is the Quiz's business: its failure counts against the Quiz (quizStep), not a room.
             quizTrip = false;
@@ -2090,6 +2126,11 @@ public final class AutoClearFeature {
             boolean again = asked != null && asked.equals(noChainTrip);
             noChainTrip = asked;
             if (again || pathFailures >= MAX_PATH_FAILURES) {
+                if (singleRoom == null && player != null && ClearExecutor.shutIn() != null) {
+                    // Every room fails the same way from here, and none of them is to blame.
+                    stop("stuck at " + player.blockPosition().toShortString() + ShutWay.STUCK);
+                    return false;
+                }
                 giveUpTrip("no etherwarp path (" + pathFailures + " tries)");
                 travelStarted = false;
                 return false;
@@ -7773,6 +7814,59 @@ public final class AutoClearFeature {
         return true;
     }
 
+    /** The trip under way goes to the stand the Superboom is used from. */
+    private static boolean boomTrip;
+
+    /**
+     * A trip failed because no warp leaves the part of the room he is in and nothing there can be dug: on foot or with a
+     * Superboom to where warps go on ({@link ShutWay}). In a room handed over, the Autopilot does this.
+     */
+    private static boolean leaveShut(Minecraft client, LocalPlayer player) {
+        if (singleRoom != null || !player.onGround() || LevelEtherGrid.gateDropping(player.blockPosition()) || !ShutWay.pick(client)) {
+            return false;
+        }
+        if (ShutWay.beginBoom(player)) {
+            BlockPos stand = PocketBreakOut.moveTo();
+            action = "opening the way out with a Superboom";
+            travelStarted = false;
+            BODY.giveBack(player);
+            bodyWanted = false;
+            if (stand == null) {
+                phase = Phase.BREAK_OUT;
+            } else {
+                startTrip(client, player, () -> {
+                    ClearExecutor.etherPathExact(stand.below(), null);
+                    return true;
+                });
+                boomTrip = phase == Phase.TRAVEL;
+            }
+            return true;
+        }
+        ShortWalk.Plan plan = ShutWay.walk();
+        if (plan == null) {
+            return false;
+        }
+        LOGGER.info("[AutoClear] no warp leaves {} - walking to {} ({})", player.blockPosition().toShortString(),
+                plan.goal().toShortString(), plan.describe());
+        ShutWay.walking();
+        startWalk(plan, "a way out", null, false, false);
+        walkingOpen = true;
+        action = "walking out of a part of the room no warp leaves";
+        return true;
+    }
+
+    /** Whether the break-out under way is Auto Clear's own. */
+    public static boolean breakingOut() {
+        return running && phase == Phase.BREAK_OUT;
+    }
+
+    private static void endBreakOut(String why) {
+        if (phase == Phase.BREAK_OUT) {
+            PocketBreakOut.end(Minecraft.getInstance().player, why);
+            phase = Phase.IDLE;
+        }
+    }
+
     private static java.util.function.Predicate<Vec3> walkDoneAt = null;
     /** The walk running is to a wither door (it ends the tick the door is in reach). */
     private static boolean walkForDoor = false;
@@ -7927,6 +8021,7 @@ public final class AutoClearFeature {
     /** Something else needs him (a screen, a route, a puzzle, a correction): the walk ends, the plan starts over. A walk
      *  out of a post or to a key that was cut off was not tried. */
     private static void abandonWalk(String why) {
+        endBreakOut(why);
         if (phase != Phase.WALK) {
             return;
         }
