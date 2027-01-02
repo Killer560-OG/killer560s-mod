@@ -1139,7 +1139,12 @@ public final class SecretAuraFeature {
                 && scanTaking(client, Taking.FIRST, false, false) != null;
     }
 
-    private enum Taking { ANY, DUE, FIRST }
+    private enum Taking { ANY, DUE, FIRST, KEY }
+
+    /** {@link #takingForRouteAwait} for a loose Redstone Key alone. */
+    public static String takingKeyForRouteAwait(Minecraft client) {
+        return scanTaking(client, Taking.KEY, false, false);
+    }
 
     /** How long before a re-try {@link #clickDue} counts it as coming: two ticks for the sneak to be let up first. */
     private static final long RETRY_SOON_MS = 150;
@@ -1196,7 +1201,7 @@ public final class SecretAuraFeature {
                 continue;   // clicked, and no re-try coming soon
             }
             String kind = classify(client, cfg, pos, state, roomName, false, leversAllowed, chestsAllowed);
-            if (kind == null || leaving && a != null && ("essence".equals(kind) || now - a.lastMs() < RETRY_AFTER_MS)) {
+            if (kind == null || mode == Taking.KEY && !"redstoneKey".equals(kind) || leaving && a != null && ("essence".equals(kind) || now - a.lastMs() < RETRY_AFTER_MS)) {
                 continue;
             }
             if (com.killer560.hub.util.ChestWindows.lidOpen(client.level, pos)

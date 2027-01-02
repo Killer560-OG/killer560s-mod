@@ -4106,6 +4106,15 @@ public final class RouteExecutor {
                 }
                 done = false;
             }
+            if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && anItemCounted()
+                    && com.killer560.hub.cheatutils.SecretAuraFeature.takingKeyForRouteAwait(client) != null) {
+                // An item met it with a loose Redstone Key still in reach: leaving now leaves the key and its chest.
+                if (awaitHeldTicks++ == 0) {
+                    LOGGER.info("[AutoRoutes] Node #{} {}: await met by an item with a Redstone Key in reach - holding up "
+                            + "to {} tick(s) for its click", route.indexOf(node) + 1, node.type, AWAIT_CLICK_HOLD_TICKS);
+                }
+                done = false;
+            }
             if (done) {
                 LOGGER.info("[AutoRoutes] Node #{} {}: await {}/{} secrets met{}", route.indexOf(node) + 1, node.type,
                         have, Math.max(1, node.awaitAmount), awaitRemembered.isEmpty() ? ""
@@ -4113,6 +4122,8 @@ public final class RouteExecutor {
                 RouteTrace.awaitMet(traceIndex(node), node.type, have, Math.max(1, node.awaitAmount),
                         awaitRemembered.size(), (int) ((System.currentTimeMillis() - awaitStartMs) / 50L));
                 java.util.Set<String> used = AwaitEvents.windowSecrets();
+                // The held key click met it: the item is the next wait's.
+                boolean keyTaken = awaitHeldTicks > 0 && used.stream().anyMatch(k -> k.startsWith("keypickup "));
                 if (awaitHeldTicks > 0) {
                     // The click met it: claim that, and leave the bat for a later node that waits for it.
                     java.util.Set<String> clicks = new java.util.HashSet<>(used);
@@ -4125,6 +4136,9 @@ public final class RouteExecutor {
                 }
                 for (RouteRunMemory.Got g : awaitRemembered) {
                     used.add(g.key());
+                }
+                if (keyTaken) {
+                    used.removeIf(k -> k.startsWith("item "));
                 }
                 RouteRunMemory.met(awaitNodeKey, used);
             } else if (refusedClickLetGo(client, node, have)) {
@@ -4177,7 +4191,8 @@ public final class RouteExecutor {
     private static long useBorderHoldSinceMs = -1;
     /** An await of this route run was let go on a refused click: its completion does not mark the room fully secreted. */
     private static boolean secretLeftThisRun;
-    /** Ticks an await met only by a bat waits for Secret Aura's picked click, and how long this await has waited. */
+    /** Ticks a met await waits for Secret Aura's click (met by a bat alone, or by an item beside a Redstone Key), and how
+     *  long this await has waited. */
     static final int AWAIT_CLICK_HOLD_TICKS = 5;
     private static int awaitHeldTicks;
 
@@ -4186,6 +4201,10 @@ public final class RouteExecutor {
         java.util.Set<String> w = AwaitEvents.windowSecrets();
         return !w.isEmpty() && w.stream().allMatch(k -> k.startsWith("bat "))
                 && awaitRemembered.stream().allMatch(r -> r.key().startsWith("bat "));
+    }
+    private static boolean anItemCounted() {
+        return AwaitEvents.windowSecrets().stream().anyMatch(k -> k.startsWith("item "))
+                || awaitRemembered.stream().anyMatch(r -> r.key().startsWith("item "));
     }
     /** Secret Aura's give-up count when the active await began (its give-ups since are this await's). */
     private static int awaitGaveUpBase;
@@ -6850,7 +6869,7 @@ public final class RouteExecutor {
         if (node == null || awaitPhaseDone || node.awaitCondition == RouteNode.AwaitCondition.DELAY) {
             return false;
         }
-        // awaitHeldTicks: a count met by a bat alone keeps the aura clicking while the await holds for its click
+        // awaitHeldTicks: a met count keeps the aura clicking while the await holds for its click
         return awaitHeldTicks > 0 || AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
     }
 
