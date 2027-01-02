@@ -1,6 +1,7 @@
 package com.killer560.hub.autoupdate;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -16,7 +17,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Auto Update's installer: a separate tiny Java process, started as the game closes, that waits for the game to exit and swaps the mod jar in {@code mods/}.
  * STANDALONE ON PURPOSE: {@link AutoUpdateFeature} runs this one class file from the staging folder (the mod jar would stay open), so JDK only, no nested classes, outside every mixin package.
- * Order, so mods/ never holds two copies nor none for longer than a rename: wait for the parent PID; copy the staged jar to {@code mods/<name>.part}; move the old jar to {@code previous.jar.bak} (retry 30 s); rename the .part (else restore the old jar); rename staged.json to installed.json.
+ * Order, so mods/ holds exactly one whole jar even if this process is killed or the PC goes off at any step: wait for the parent PID; take {@code swap.lock}; copy the old jar to {@code previous.jar.bak}; write the staged jar to {@code mods/<name>.part}; rename it OVER the old jar (retry 30 s), then to its new name.
+ * Then look a few times: a jar removed or changed since (an antivirus, say) gets the previous one put back, once (exit 7).
  * Args: {@code <parent pid> <old jar> <staged new jar> <staging dir> <sha256>}; log {@code swap.log}; exit 0 = swapped.
  * The staged jar is read once: the bytes written to mods/ are the ones whose SHA-256 was compared (exit 6 = another jar, deleted).
  */
@@ -65,6 +67,15 @@ public final class SwapHelper {
         }
         log("parent " + parentPid + " has exited");
 
+        // Two games closed together start two of these: the second waits, then sees what the first did.
+        try (FileChannel lock = FileChannel.open(staging.resolve("swap.lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE)) {
+            lock.lock();
+            return swap(oldJar, newJar, staging, sha256);
+        }
+    }
+
+    private static int swap(Path oldJar, Path newJar, Path staging, String sha256) throws Exception {
         Path mods = oldJar.getParent();
         String newName = newJar.getFileName().toString();
         Path dest = mods.resolve(newName);
@@ -82,48 +93,58 @@ public final class SwapHelper {
         }
 
         byte[] jar = Files.readAllBytes(newJar);
-        if (!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(jar)).equals(sha256)) {
+        if (!hash(jar).equals(sha256)) {
             log("refused: the staged jar is not the one that was checked - deleted, nothing changed");
             Files.deleteIfExists(newJar);
             Files.deleteIfExists(staging.resolve("staged.json"));
             return 6;
         }
-        Path part = mods.resolve(newName + ".part");
-        Files.write(part, jar);
-
         Path backup = staging.resolve("previous.jar.bak");
-        boolean moved = false;
-        for (int i = 0; i < 60 && !moved; i++) {
-            try {
-                Files.move(oldJar, backup, StandardCopyOption.REPLACE_EXISTING);
-                moved = true;
-            } catch (IOException e) {
-                if (i == 0) {
-                    log("old jar busy (" + e + "), retrying for 30 s");
-                }
-                Thread.sleep(500);
-            }
+        byte[] old = Files.readAllBytes(oldJar);
+        if (!hash(old).equals(sha256)) {
+            write(backup, old);
         }
-        if (!moved) {
+        Path part = mods.resolve(newName + ".part");
+        write(part, jar);
+        if (!replace(part, oldJar)) {
             Files.deleteIfExists(part);
-            log("could not move the old jar out of mods/ - nothing changed");
+            log("could not replace the old jar - nothing changed");
             return 4;
         }
-
-        try {
+        if (!dest.equals(oldJar)) {
             try {
-                Files.move(part, dest, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException atomic) {
-                Files.move(part, dest);
+                Files.move(oldJar, dest);
+            } catch (IOException e) {
+                log("could not rename the new jar (" + e + ") - it keeps the old name");
+                dest = oldJar;
             }
-        } catch (IOException e) {
-            log("could not put the new jar in place (" + e + ") - restoring the old jar");
-            Files.deleteIfExists(dest);
-            Files.move(backup, oldJar, StandardCopyOption.REPLACE_EXISTING);
-            Files.deleteIfExists(part);
-            return 5;
         }
-        log("swapped: " + oldJar.getFileName() + " -> " + newName);
+        log("swapped: " + oldJar.getFileName() + " -> " + dest.getFileName());
+
+        // Nothing in the game can restore a jar that is gone, so this process stays to see that it is still there.
+        for (int wait = 1; wait <= 3; wait++) {
+            Thread.sleep(wait * 1000L);
+            String state = state(dest, sha256);
+            if (state == null) {
+                continue;
+            }
+            if (state.equals("removed") && count(mods) > 0) {
+                log(dest.getFileName() + " was removed, but mods/ holds another mod jar - left alone");
+                return 0;
+            }
+            log("WARNING: " + dest.getFileName() + " was " + state + " after the install (an antivirus or another program?)"
+                    + " - putting the previous jar back, once");
+            write(part, old);
+            if (!replace(part, oldJar)) {
+                log("could not put the previous jar back; it is at " + backup);
+                return 8;
+            }
+            if (!dest.equals(oldJar)) {
+                Files.deleteIfExists(dest);
+            }
+            log("the previous jar is back: " + oldJar.getFileName());
+            return 7;
+        }
 
         // The swap is done; a failure in the tidying below must not turn it into "failed" (exit 70).
         try {
@@ -135,14 +156,57 @@ public final class SwapHelper {
         } catch (IOException e) {
             log("swapped, but could not tidy the staging folder: " + e);
         }
+        log("mod jars in mods/ now: " + count(mods));
+        return 0;
+    }
+
+    /** Null while {@code jar} is there with the hash, or cannot be read just now; else what happened to it. */
+    private static String state(Path jar, String sha256) throws Exception {
+        if (Files.notExists(jar)) {
+            return "removed";
+        }
+        try {
+            return hash(Files.readAllBytes(jar)).equals(sha256) ? null : "changed";
+        } catch (IOException e) {
+            log("could not read " + jar.getFileName() + ": " + e);
+            return null;
+        }
+    }
+
+    private static int count(Path mods) throws IOException {
         int count = 0;
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(mods, "killer560smod*.jar")) {
             for (Path p : ds) {
                 count++;
             }
         }
-        log("mod jars in mods/ now: " + count);
-        return 0;
+        return count;
+    }
+
+    private static String hash(byte[] bytes) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    /** Written through to the disk, so a power cut after the rename does not leave an empty file under the jar's name. */
+    private static void write(Path file, byte[] bytes) throws IOException {
+        Files.write(file, bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE,
+                StandardOpenOption.SYNC);
+    }
+
+    /** One rename over {@code target}, so there is no moment without a jar; retries for 30 s while it is in use. */
+    private static boolean replace(Path from, Path target) throws InterruptedException {
+        for (int i = 0; i < 60; i++) {
+            try {
+                Files.move(from, target, StandardCopyOption.ATOMIC_MOVE);
+                return true;
+            } catch (IOException e) {
+                if (i == 0) {
+                    log("jar busy (" + e + "), retrying for 30 s");
+                }
+                Thread.sleep(500);
+            }
+        }
+        return false;
     }
 
     private static void log(String line) {

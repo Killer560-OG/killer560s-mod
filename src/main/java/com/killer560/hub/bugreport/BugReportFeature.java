@@ -1,5 +1,6 @@
 package com.killer560.hub.bugreport;
 
+import com.killer560.hub.autoupdate.AutoUpdateConfig;
 import com.killer560.hub.util.ExternalOpen;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonArray;
@@ -115,6 +116,7 @@ public final class BugReportFeature {
             "mod-log.txt - the mod's own recent log lines (kept in memory, never other players' chat)",
             "events.txt - the event log: positions, clicks sent, server corrections, block answers, containers, rooms, settings changed, party data traffic, lag (kept in memory)",
             "logs/latest.log - the game log",
+            "updater/ - Auto Update's install logs and records, and the mod's files in the mods folder (names, sizes, dates)",
             "automation.txt - dungeon floor and phase, ping, server TPS, server corrections, sim and automation state",
             "features-on.txt - every feature you have switched on",
             "state.txt, sidebar.txt, readers.txt, hud.txt - what the mod sees right now",
@@ -256,6 +258,7 @@ public final class BugReportFeature {
             }
         }
         addContent(files);
+        addUpdater(files, FabricLoader.getInstance().getGameDir().resolve("mods"), AutoUpdateConfig.stagingDir());
         if (BugReportConfig.getInstance().isIncludeLog()) {
             String log = readRedactedLog(self, selfUuid);
             if (log != null) {
@@ -272,6 +275,39 @@ public final class BugReportFeature {
         out.put("contents.txt", index.toString());
         out.putAll(files);
         return out;
+    }
+
+    /** Most characters of one updater file: the newest end of a log. */
+    private static final int UPDATER_CHARS = 64_000;
+
+    /** What a mod jar that went missing is traced from: the installer's logs and records, and what mods/ and the staging folder hold. */
+    static void addUpdater(java.util.Map<String, String> files, Path mods, Path staging) {
+        for (String name : new String[]{"swap.log", "swap-helper-out.log", "installed.json", "staged.json"}) {
+            try {
+                Path file = staging.resolve(name);
+                if (Files.isRegularFile(file)) {
+                    String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                    files.put("updater/" + name, text.substring(Math.max(0, text.length() - UPDATER_CHARS)));
+                }
+            } catch (Exception e) {
+                files.put("updater/" + name, "unreadable: " + e);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Path dir : new Path[]{mods, staging}) {
+            sb.append(dir == mods ? "mods/\n" : "Auto Update's staging folder\n");
+            try (java.util.stream.Stream<Path> list = Files.list(dir)) {
+                list.filter(p -> dir == staging || p.getFileName().toString().startsWith("killer560smod")).sorted().limit(50)
+                        .forEach(p -> {
+                            java.io.File f = p.toFile();
+                            sb.append("  ").append(f.getName()).append("  ").append(f.length()).append(" bytes  ")
+                                    .append(java.time.Instant.ofEpochMilli(f.lastModified())).append('\n');
+                        });
+            } catch (Exception e) {
+                sb.append("  not listed: ").append(e.getClass().getSimpleName()).append('\n');
+            }
+        }
+        files.put("updater/files.txt", sb.toString());
     }
 
     /** Selected player-built files a module adds to the report (AP3's route). */
