@@ -23,7 +23,8 @@
      "Auto Routes: while a lever's gate is still falling in front of the next warp, the route goes around it, digs past it, or does what is left on this side first when that is quicker than waiting. Auto Clear and Auto Secret now warp through the gate the moment it opens. A warp right after a chest click no longer sends you a block forward while the chest is still closing",
      "Auto Routes: when a bat or an item meets a wait before the chest it is there for has shown, the route now takes that chest too instead of leaving without it (New Trap, Pipes)",
      "Sim Watcher remade to match Hypixel: the blood camp starts as the blood door opens, he floats at his real height under a boss bar with his two Watchful Eyes, sends 8 plus the floor number of mobs with their weapons, armor, affixes and health, and talks as often as he really does. Blood Camp Move Around now walks out between several Boomer TNTs instead of standing among them.",
-     "Auto Routes no longer stands still for seconds when an etherwarp lands a block beside its planned spot, or when a block the Dungeon Breaker broke comes back in the way: it aims or digs again at once"
+     "Auto Routes no longer stands still for seconds when an etherwarp lands a block beside its planned spot, or when a block the Dungeon Breaker broke comes back in the way: it aims or digs again at once",
+     "Pick Up Missed Secrets: an item that has fallen to the floor below its spot, such as the one in Archway, is now gone to down there and picked up instead of waited for from above; and when the warp to a left secret lands short of it, it is tried again, after the floor is ready if need be, instead of given up Pick Up Missed Secrets: when the warp to a left secret lands short of it, it is tried again, after the floor is ready if need be, instead of given up, such as the item in Archway"
     ]
    }
   ]

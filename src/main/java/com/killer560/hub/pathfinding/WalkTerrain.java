@@ -114,7 +114,8 @@ final class WalkTerrain {
         int hi = (int) Math.floor(feetY + 1.79);
         for (int y = lo; y <= hi; y++) {
             BlockPos p = new BlockPos(bx, y, bz);
-            if (solid(level, p) && top(level, p) > feetY + 0.01 && underFootprint(level, p, x, z)) return false;
+            if (solid(level, p) && top(level, p) > feetY + 0.01 && p.getY() + level.getBlockState(p).getCollisionShape(level, p)
+                    .min(Direction.Axis.Y) < feetY + 1.79 && underFootprint(level, p, x, z)) return false;
         }
         return true;
     }

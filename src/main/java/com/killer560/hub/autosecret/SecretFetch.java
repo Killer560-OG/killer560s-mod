@@ -11,6 +11,7 @@ import com.killer560.hub.dungeonbreaker.BreakerCharges;
 import com.killer560.hub.dungeonbreaker.BreakerGuard;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.RoomStatus;
+import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.ModLog;
@@ -59,6 +60,7 @@ final class SecretFetch {
     /** Recorded for a secret tried and never got: past any detour, and dear to plan a trip for. */
     private static final double FAILED_SECONDS = 30.0;
     private static final int MAX_DIG = 4;
+    private static final int UNDER_RANGE = 4;
     /** Steps one secret may take, and tries that ended without it before it is left for the run. */
     private static final int MAX_STEPS = 6;
     private static final int MAX_MISSES = 2;
@@ -67,8 +69,18 @@ final class SecretFetch {
 
     private static final Map<String, Integer> STEPS = new HashMap<>();
     private static final Map<String, Integer> MISSES = new HashMap<>();
-    private static final Set<String> NO_WARP = new HashSet<>();
+    /** By secret: stands whose warp failed or ended short, stands {@link #again} asked once more, and the secrets with
+     *  such a warp planned before the full floor graph was warm: its "near" proves nothing. */
+    private static final Map<String, Set<BlockPos>> NO_WARP = new HashMap<>();
+    private static final Map<String, Set<BlockPos>> AGAIN = new HashMap<>();
+    private static final Set<String> COLD = new HashSet<>();
+    private static boolean askedCold;
+    /** Secrets waited for once, before being left, until the full floor graph is warm; the longest such wait. */
+    private static final Set<String> WAITED = new HashSet<>();
+    static final int GRAPH_WAIT_TICKS = 200;
     private static final Set<String> NO_WALK = new HashSet<>();
+    /** Items too deep under their floor with no stand below either. */
+    private static final Set<String> NO_UNDER = new HashSet<>();
     private static final Set<String> DUG = new HashSet<>();
     private static final Set<String> SAID = new HashSet<>();
     private static final Set<String> RELOOKED = new HashSet<>();
@@ -108,7 +120,11 @@ final class SecretFetch {
         STEPS.clear();
         MISSES.clear();
         NO_WARP.clear();
+        AGAIN.clear();
+        COLD.clear();
+        WAITED.clear();
         NO_WALK.clear();
+        NO_UNDER.clear();
         DUG.clear();
         SAID.clear();
         RELOOKED.clear();
@@ -140,9 +156,26 @@ final class SecretFetch {
         MISSES.put(s.key(), MAX_MISSES);
     }
 
-    /** That warp landed short: not to that block again, another stand (the dig's) is still tried. */
+    /** That warp failed or landed short: walking and the dig come first now ({@link #again} after them). */
     static void noWarp(Go go) {
-        NO_WARP.add(go.secret().key() + go.stand());
+        NO_WARP.computeIfAbsent(go.secret().key(), k -> new HashSet<>()).add(go.stand());
+        if (askedCold) {
+            COLD.add(go.secret().key());
+        }
+    }
+
+    private static boolean banned(MissedSecrets.Secret s, BlockPos stand) {
+        return NO_WARP.getOrDefault(s.key(), Set.of()).contains(stand);
+    }
+
+    /** After a warp toward it ended short, the next one asks for the stand block itself, never a near landing. */
+    static boolean exact(Go go) {
+        return NO_WARP.containsKey(go.secret().key());
+    }
+
+    /** A warp toward it was planned on the quick graph only, and the full one is still not warm. */
+    static boolean cold(MissedSecrets.Secret s) {
+        return COLD.contains(s.key()) && !EtherwarpPathfinder.fullWarm();
     }
 
     static void noWalk(MissedSecrets.Secret s) {
@@ -154,7 +187,7 @@ final class SecretFetch {
     }
 
     /**
-     * An item lying under its spot's floor (his Archway item, 1.7 below) is picked up from beside the spot by Hypixel:
+     * An item lying under its spot's floor (his Archway item) is picked up from beside the spot while it still falls there:
      * it is gone to by its spot where nothing gets him to where it lies.
      */
     static boolean sunk(Vec3 lying, BlockPos spot) {
@@ -162,6 +195,37 @@ final class SecretFetch {
         double dz = lying.z - spot.getZ() - 0.5;
         double drop = spot.getY() - lying.y;
         return drop > 0.5 && drop <= 2.5 && dx * dx + dz * dz < 1.0;
+    }
+
+    /** A {@link #sunk} item that has come to rest past even the Magnetic Talisman's box ({@code PickupRoom#inMagnet}) from above. */
+    static boolean deep(Vec3 lying, BlockPos spot) {
+        return sunk(lying, spot) && spot.getY() - lying.y > 1.75;
+    }
+
+    static boolean noUnder(MissedSecrets.Secret s) {
+        return NO_UNDER.contains(s.key());
+    }
+
+    /**
+     * The block nearest to a {@link #deep} item, in the space it lies in, that a warp can land on and a walk leads to it
+     * from: right at the item the floor over it leaves no room for a landing. Null when there is none.
+     */
+    static BlockPos under(Minecraft mc, DungeonLayout layout, int room, Vec3 lying) {
+        BlockPos at = BlockPos.containing(lying);
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-UNDER_RANGE, -2, -UNDER_RANGE), at.offset(UNDER_RANGE, 1, UNDER_RANGE))) {
+            double d = p.distSqr(at);
+            if (d >= bestD || !TeleportUtils.standable(p) || layout.roomAtWorld(p.getX() + 0.5, p.getZ() + 0.5) != room) {
+                continue;
+            }
+            double top = mc.level.getBlockState(p).getCollisionShape(mc.level, p).max(Direction.Axis.Y);
+            if (ShortWalk.walkExists(mc.level, mc.player, BlockPos.containing(p.getX() + 0.5, p.getY() + top + 0.01, p.getZ() + 0.5), at)) {
+                bestD = d;
+                best = p.immutable();
+            }
+        }
+        return best;
     }
 
     /** Of the secrets of {@code room} still to get (given up or not), how many {@code route} never takes. */
@@ -197,6 +261,7 @@ final class SecretFetch {
         List<MissedSecrets.Secret> wanted = wanted(r.name());
         wanted.sort(java.util.Comparator.comparingDouble(s -> feet.distanceToSqr(Vec3.atCenterOf(
                 RouteCoords.toRealBlock(f, s.rel())))));
+        Go wait = null;
         for (MissedSecrets.Secret s : wanted) {
             BlockPos spot = RouteCoords.toRealBlock(f, s.rel());
             boolean item = s.kind() == MissedSecrets.Kind.ITEM;
@@ -214,23 +279,63 @@ final class SecretFetch {
                 }
                 continue;
             }
+            if (COLD.contains(s.key()) && EtherwarpPathfinder.fullWarm()) {
+                COLD.remove(s.key());
+                NO_WARP.remove(s.key());
+                AGAIN.remove(s.key());
+                NO_UNDER.remove(s.key());
+                STEPS.remove(s.key());
+            }
+            boolean sunk = lying != null && sunk(lying.position(), spot);
             Go go = step(mc, layout, r, s, spot, at, item ? ITEM_REACH : CLICK_REACH, lying != null);
-            if (go == null && lying != null && sunk(lying.position(), spot)) {
+            if (go == null && sunk && deep(lying.position(), spot) && !noWarpForTest && !noUnder(s)) {
+                BlockPos below = under(mc, layout, r.room(), lying.position());
+                boolean there = below != null && arrived(feet, Vec3.atBottomCenterOf(below.above()), 0.6);
+                if (there && !p.onGround()) {
+                    // Landed over a low slab: the walk is planned once he stands on it.
+                    return new Go(How.LOOK, s, spot, at, ITEM_REACH, true, null, null, null);
+                }
+                if (below == null || there || banned(s, below)) {
+                    NO_UNDER.add(s.key());
+                } else {
+                    go = new Go(How.WARP, s, spot, Vec3.atBottomCenterOf(below.above()), 0.6, true, below, null, null);
+                }
+            }
+            if (go == null && sunk) {
                 go = step(mc, layout, r, s, spot, Vec3.atBottomCenterOf(spot), ITEM_REACH, true);
             }
             if (go == null && !p.onGround() && RELOOKED.add(s.key())) {
                 return new Go(How.LOOK, s, spot, at, ITEM_REACH, lying != null, null, null, null);
             }
+            if (go == null && p.onGround()) {
+                go = again(layout, r, s, spot, at, feet, item ? ITEM_REACH : CLICK_REACH, lying != null);
+                if (go == null && sunk) {
+                    go = again(layout, r, s, spot, Vec3.atBottomCenterOf(spot), feet, ITEM_REACH, true);
+                }
+            }
             if (go != null) {
+                if (go.how() == How.WARP) {
+                    askedCold = !EtherwarpPathfinder.fullWarm();
+                }
                 STEPS.merge(s.key(), 1, Integer::sum);
                 return go;
+            }
+            if (p.onGround() && cold(s) && !WAITED.contains(s.key())) {
+                if (wait == null) {
+                    wait = new Go(How.LOOK, s, spot, at, ITEM_REACH, lying != null, null, null, null);
+                }
+                continue;
             }
             if (SAID.add(s.key())) {
                 LOGGER.info("[MissedSecrets] {}: no way to {} from {} - left", r.name(), s.name(),
                         p.blockPosition().toShortString());
             }
         }
-        return null;
+        // Only once nothing else in the room has a step: the full graph is seconds away.
+        if (wait != null) {
+            WAITED.add(wait.secret().key());
+        }
+        return wait;
     }
 
     private static Go step(Minecraft mc, DungeonLayout layout, RoomStatus.Room r, MissedSecrets.Secret s, BlockPos spot,
@@ -239,20 +344,41 @@ final class SecretFetch {
         if (arrived(feet, at, reach)) {
             return new Go(How.WAIT, s, spot, at, reach, seen, null, null, null);
         }
-        BlockPos stand = TeleportUtils.standWithin(at, reach, feet);
-        if (stand != null && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room()) {
-            stand = null;
-        }
+        BlockPos stand = standIn(layout, r, at, reach, feet, Set.of());
         // On foot only where no warp gets him there.
-        ShortWalk.Plan walk = stand == null || noWarpForTest || NO_WARP.contains(s.key() + stand)
+        ShortWalk.Plan walk = stand == null || noWarpForTest || banned(s, stand)
                 ? walk(mc, s, stand != null ? stand.above() : BlockPos.containing(at), at, reach) : null;
         if (walk != null) {
             return new Go(How.WALK, s, spot, at, reach, seen, stand, walk, null);
         }
-        if (stand != null && !noWarpForTest && !NO_WARP.contains(s.key() + stand)) {
+        if (stand != null && !noWarpForTest && !banned(s, stand)) {
             return new Go(How.WARP, s, spot, at, reach, seen, stand, null, null);
         }
         return s.kind() == MissedSecrets.Kind.ITEM ? dig(mc, layout, r, s, spot, at, seen) : null;
+    }
+
+    private static BlockPos standIn(DungeonLayout layout, RoomStatus.Room r, Vec3 at, double reach, Vec3 feet,
+                                    Set<BlockPos> not) {
+        BlockPos stand = TeleportUtils.standWithin(at, reach, feet, not);
+        return stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room() ? null : stand;
+    }
+
+    /**
+     * Neither a walk nor a dig gets him there: the nearest stand not asked twice is warped to (again, from where he is now,
+     * or for the first time). {@link #MAX_STEPS} ends it.
+     */
+    private static Go again(DungeonLayout layout, RoomStatus.Room r, MissedSecrets.Secret s, BlockPos spot, Vec3 at,
+                            Vec3 feet, double reach, boolean seen) {
+        if (noWarpForTest || !NO_WARP.containsKey(s.key())) {
+            return null;
+        }
+        Set<BlockPos> asked = AGAIN.computeIfAbsent(s.key(), k -> new HashSet<>());
+        BlockPos stand = standIn(layout, r, at, reach, feet, asked);
+        if (stand == null) {
+            return null;
+        }
+        asked.add(stand);
+        return new Go(How.WARP, s, spot, at, reach, seen, stand, null, null);
     }
 
     private static ShortWalk.Plan walk(Minecraft mc, MissedSecrets.Secret s, BlockPos goal, Vec3 at, double reach) {
@@ -314,7 +440,7 @@ final class SecretFetch {
             DUG.add(s.key());
             return new Go(How.DIG, s, spot, at, ITEM_REACH, seen, stand, null, walls);
         }
-        if (!noWarpForTest && !NO_WARP.contains(s.key() + stand.below()) && TeleportUtils.standable(stand.below())) {
+        if (!noWarpForTest && !banned(s, stand.below()) && TeleportUtils.standable(stand.below())) {
             return new Go(How.WARP, s, spot, Vec3.atBottomCenterOf(stand), 0.6, seen, stand.below(), null, null);
         }
         ShortWalk.Plan walk = walk(mc, s, stand, Vec3.atBottomCenterOf(stand), 0.6);

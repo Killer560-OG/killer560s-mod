@@ -645,9 +645,16 @@ public final class ClearExecutor {
      * asks for the block itself: a near landing there is where he stands already, still out of reach.
      */
     public static void etherPathWithin(BlockPos to, Vec3 point, double reach, boolean fast, Runnable complete) {
+        etherPathWithin(to, point, reach, fast, false, complete);
+    }
+
+    /** {@code block}: ask for {@code to} itself, however far he is. */
+    public static void etherPathWithin(BlockPos to, Vec3 point, double reach, boolean fast, boolean block,
+                                       Runnable complete) {
         armHandBack(false);
         LocalPlayer player = Minecraft.getInstance().player;
-        goalExact = player != null && TeleportUtils.standBlock(player.position()).distChessboard(to) <= EtherwarpPathfinder.NEAR_RADIUS;
+        goalExact = block || player != null
+                && TeleportUtils.standBlock(player.position()).distChessboard(to) <= EtherwarpPathfinder.NEAR_RADIUS;
         goalFastArrival = fast;
         trimGoal = to.immutable();
         trimPoint = point;

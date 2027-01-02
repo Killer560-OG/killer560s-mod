@@ -282,13 +282,15 @@ final class LocalPlanner {
 
     /**
      * Room for a 1.8-tall player at these feet (fluids and ladders are not in the way). Standing on a low block raises
-     * the head into the cell two up, which must then be free as well.
+     * the head into the cell two up, which must then be free as well, or hold only something above the head (a top slab).
      */
     static boolean body(Level level, BlockPos feet) {
         double low = lowTop(level, feet);
         if (low < 0.0 && !passable(level, feet)) return false;
         if (!passable(level, feet.above())) return false;
-        return low <= 0.2 || passable(level, feet.above(2));
+        BlockPos over = feet.above(2);
+        return low <= 0.2 || passable(level, over) || level.isLoaded(over) && level.getBlockState(over)
+                .getCollisionShape(level, over).min(net.minecraft.core.Direction.Axis.Y) >= low - 0.2 + 1.0e-4;
     }
 
     /**

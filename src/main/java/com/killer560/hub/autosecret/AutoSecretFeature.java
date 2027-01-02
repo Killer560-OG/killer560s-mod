@@ -5444,7 +5444,8 @@ public final class AutoSecretFeature {
             }
             case WARP -> {
                 ClearExecutor.setExternalOwner(true);
-                ClearExecutor.etherPathWithin(go.stand(), go.at(), go.reach() + SecretFetch.LANDING_SLACK, false, null);
+                ClearExecutor.etherPathWithin(go.stand(), go.at(), go.reach() + SecretFetch.LANDING_SLACK, false,
+                        SecretFetch.exact(go), null);
                 beginTravel(Trip.FETCH);
             }
         }
@@ -5465,6 +5466,9 @@ public final class AutoSecretFeature {
     private static void tickFetchMissed(Minecraft mc) {
         SecretFetch.Go go = fetchGo;
         if (go.how() == SecretFetch.How.LOOK) {
+            if (SecretFetch.cold(go.secret()) && phaseTicks <= SecretFetch.GRAPH_WAIT_TICKS) {
+                return;
+            }
             if ((mc.player.onGround() && phaseTicks >= 1 || phaseTicks > 10) && !fetchNext(mc, target)) {
                 stepOver();
             }
@@ -5502,7 +5506,7 @@ public final class AutoSecretFeature {
 
     /** He waits by the spot for an item sunk under it that no stand gets him nearer to. */
     private static boolean waitedAbove(Minecraft mc, SecretFetch.Go go, net.minecraft.world.phys.Vec3 lying) {
-        return SecretFetch.sunk(lying, go.spot())
+        return SecretFetch.sunk(lying, go.spot()) && (!SecretFetch.deep(lying, go.spot()) || SecretFetch.noUnder(go.secret()))
                 && SecretFetch.arrived(mc.player.position(), net.minecraft.world.phys.Vec3.atBottomCenterOf(go.spot()), go.reach())
                 && com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(lying, go.reach(), mc.player.position()) == null;
     }
@@ -5577,7 +5581,8 @@ public final class AutoSecretFeature {
         double reach = items.contains(best) ? FETCH_ITEM_REACH : fetchShort.isEmpty() ? FETCH_CLICK_REACH : FETCH_WIDE_REACH;
         if (items.contains(best) && SecretFetch.sunk(bestAt, best)
                 && com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(bestAt, reach, feet, fetchShort) == null) {
-            bestAt = net.minecraft.world.phys.Vec3.atBottomCenterOf(best);
+            BlockPos below = SecretFetch.deep(bestAt, best) ? SecretFetch.under(client, layout, r.room(), bestAt) : null;
+            bestAt = net.minecraft.world.phys.Vec3.atBottomCenterOf(below != null && !fetchShort.contains(below) ? below.above() : best);
         }
         if (SecretFetch.arrived(feet, bestAt, reach)) {
             LOGGER.info("[AutoSecret] sweep: {} still has the secret at {} in reach ({} unfound) - waiting for it", room,
@@ -6503,7 +6508,7 @@ public final class AutoSecretFeature {
             case KEY -> beginKeyWait();
             case FETCH -> {
                 if (fetchGo != null) {
-                    // A landing short of the stand (the planner's "near"): that warp is not tried again.
+                    // A landing short of the stand (the planner's "near"): SecretFetch turns to other ways first.
                     if (fetchGo.how() == SecretFetch.How.WARP && mc.player != null && mc.player.position()
                             .distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(fetchGo.stand().above())) > 1.0) {
                         SecretFetch.noWarp(fetchGo);
