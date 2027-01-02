@@ -2732,8 +2732,9 @@ public final class RouteExecutor {
             // the sprint - no camera ease, no 8-way pick against another facing.
             float yaw = player.getYRot();
             float delta = Mth.wrapDegrees(walkHoldYaw - yaw);
-            if (Math.abs(delta) > 1e-3f) {
-                turnBody(player, yaw + delta, player.getXRot());
+            float pitch = chestShowPitch(player);
+            if (Math.abs(delta) > 1e-3f || pitch != player.getXRot()) {
+                turnBody(player, yaw + delta, pitch);
             }
             wantForward = true;
             wantBackward = wantLeft = wantRight = false;
@@ -2756,6 +2757,25 @@ public final class RouteExecutor {
         wantSneak = forceSneak;
         wantSprint = !wantSneak && wantForward && !player.isInWater();
         RouteRotation.follow(walkHoldYaw, player.getXRot());
+    }
+
+    /**
+     * A chest is hidden until a look is on it. Walking to the breaker that waits for one, the body's pitch goes to it (the
+     * yaw stays the walk's), so it is there to click on the way. His own pitch when there is none.
+     */
+    private static float chestShowPitch(LocalPlayer player) {
+        RouteNode next = nextNode < ordered.size() ? ordered.get(nextNode) : null;
+        if (next != null && next.type == RouteNode.Type.DUNGEON_BREAKER && waitsForSecret(next)
+                && !AutoRoutesConfig.getInstance().isLegitMode()) {
+            Vec3 at = RouteCoords.toReal(frame, next.relativePos());
+            for (BlockPos chest : com.killer560.hub.autosecret.SecretSpots.chestSpots()) {
+                Vec3 middle = Vec3.atCenterOf(chest);
+                if (middle.distanceToSqr(at) < 16 && player.level().getBlockState(chest).isAir()) {
+                    return TeleportUtils.getDirection(player.getEyePosition(), middle).pitch();
+                }
+            }
+        }
+        return player.getXRot();
     }
 
     /**
