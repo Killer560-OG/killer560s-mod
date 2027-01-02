@@ -134,6 +134,9 @@ public final class AwaitEvents {
             if (com.killer560.hub.util.ChestWindows.LOCKED_LINE.equals(plain)) {
                 onChestLocked();
             }
+            if (plain.equals("You don't have enough charges to break this block right now!")) {
+                com.killer560.hub.dungeonbreaker.BreakerCharges.onRefused();
+            }
             if (plain.startsWith("You found a Wither Essence!")) {
                 LOGGER.info("[AutoRoutes] secret confirmed by chat: Wither Essence collected at tick {} ({} - window count "
                         + "{})", ticks, active ? "route running" : "no route running", secrets);

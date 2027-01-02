@@ -7144,7 +7144,10 @@ public final class AutoSecretFeature {
                     firedAtWalkWarp = fired;
                 }
                 boolean trap = walk && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom());
-                if (trap && walkWarps++ < MAX_WALK_WARPS && RouteExecutor.walkGapInTrapRoom()) {
+                // A block under him still waiting for a breaker charge is no failed walk: given up there, the dug shaft
+                // around him closes again and he suffocates in it.
+                if (trap && (RouteExecutor.lingerDigsInReach() || walkWarps++ < MAX_WALK_WARPS)
+                        && RouteExecutor.walkGapInTrapRoom()) {
                     // No ability works in a trap room: the route walks him onto the node itself, never a warp
                     // (ac-trap-nowarp-1129: the warp was refused and the run stopped inside New Trap).
                     LOGGER.info("[AutoSecret] route {}: its next node needs a walk - the route walks onto it (trap room)",

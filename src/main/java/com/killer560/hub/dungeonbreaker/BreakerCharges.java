@@ -85,6 +85,12 @@ public final class BreakerCharges {
         }
     }
 
+    /** Hypixel's "You don't have enough charges" line: it has none, whatever was counted here, and gives the next within a step. */
+    public static void onRefused() {
+        charges = 0;
+        anchorMs = nowMs();
+    }
+
     /** Test hooks: a fixed clock in ms (-1 = real time), and a reset of the tracked state. */
     public static void setTestClock(long ms) {
         testClockMs = ms;

@@ -8551,6 +8551,7 @@ public final class RouteExecutor {
             lingerNode = node;
             lingerBlocks.clear();
             lingerBlocks.addAll(breakerQueue);
+            lingerGone.clear();
             if (!AutoRoutesConfig.getInstance().breakBurst()) {
                 ownFloorLast(player);
             }
@@ -9225,6 +9226,9 @@ public final class RouteExecutor {
      */
     private static RouteNode lingerNode;
     private static final List<BlockPos> lingerBlocks = new ArrayList<>();
+    /** Its dug blocks that are gone here, with the lag mark of that tick: one the server refused (no charge left there) comes
+     *  back within its answer time. One that comes back later regrew or was placed, and is not the linger's. */
+    private static final java.util.Map<BlockPos, Long> lingerGone = new java.util.HashMap<>();
     private static final java.util.Map<BlockPos, Integer> lingerSentAt = new java.util.HashMap<>();
     /** The game tick each block's last dig went out, from either the node or the linger. A block the client still shows
      *  for a few ticks after a dig would otherwise get a second START on the server's air (GrimAC AirLiquidBreak, 62-argrim-1013). */
@@ -9250,6 +9254,21 @@ public final class RouteExecutor {
         return lingerNode != null && !lingerBlocks.isEmpty() && !(running && activeNode == lingerNode);
     }
 
+    /** A finished breaker node still has a block to dig in his reach: what he waits for is that dig, not a walk. */
+    public static boolean lingerDigsInReach() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !breakerLingering()) {
+            return false;
+        }
+        Vec3 eye = player.getEyePosition();
+        for (BlockPos p : lingerBlocks) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, p) <= BREAKER_RANGE_SQ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void clearBreakerLinger(String why) {
         if (lingerNode != null && !lingerBlocks.isEmpty() && lingerSaid) {
             LOGGER.info("[AutoRoutes] Breaker linger ended ({}): {} block(s) left", why, lingerBlocks.size());
@@ -9259,6 +9278,7 @@ public final class RouteExecutor {
         obsidianDigPos = null;
         lingerNode = null;
         lingerBlocks.clear();
+        lingerGone.clear();
         lingerSentAt.clear();
         lingerLevel = null;
     }
@@ -9299,13 +9319,37 @@ public final class RouteExecutor {
         if (running && activeNode == lingerNode) {
             return; // the node itself is still breaking
         }
-        lingerBlocks.removeIf(p -> !client.level.isLoaded(p) || client.level.getBlockState(p).isAir()
-                || com.killer560.hub.dungeonbreaker.BreakerGuard.protects(client.level, p));
+        for (var it = lingerGone.entrySet().iterator(); it.hasNext(); ) {
+            var gone = it.next();
+            BlockPos p = gone.getKey();
+            if (client.level.getGameTime() - lastDugAt.getOrDefault(p, 0L) > com.killer560.hub.util.PingTracker.answerTicks(
+                    LINGER_RESEND_TICKS) + com.killer560.hub.util.ServerLag.ticksSince(gone.getValue())) {
+                it.remove();
+            } else if (client.level.isLoaded(p) && !client.level.getBlockState(p).isAir()) {
+                LOGGER.info("[AutoRoutes] Breaker linger: {} is back - the server did not take its dig, mining it again",
+                        p.toShortString());
+                it.remove();
+                lingerSentAt.remove(p);
+                lingerBlocks.add(p);
+            }
+        }
+        lingerBlocks.removeIf(p -> {
+            if (client.level.isLoaded(p) && client.level.getBlockState(p).isAir()) {
+                if (lastDugAt.containsKey(p)) {
+                    lingerGone.put(p, com.killer560.hub.util.ServerLag.mark());
+                }
+                return true;
+            }
+            return !client.level.isLoaded(p) || com.killer560.hub.dungeonbreaker.BreakerGuard.protects(client.level, p);
+        });
         if (lingerBlocks.isEmpty()) {
             if (lingerSaid) {
+                lingerSaid = false;
                 LOGGER.info("[AutoRoutes] Breaker linger: every block gone after {} tick(s)", lingerTicks);
             }
-            clearBreakerLinger("done");
+            if (lingerGone.isEmpty()) {
+                clearBreakerLinger("done");
+            }
             return;
         }
         if (!lingerSaid) {
@@ -9804,9 +9848,9 @@ public final class RouteExecutor {
         }
         long digNow = client.level.getGameTime();
         if (lastDugAt.size() > 256) {
-            // Only a dig within DIG_SETTLE_TICKS means anything; older entries (and ones from a world whose clock ran
+            // Only a dig a linger may still have an answer to means anything; older entries (and ones from a world whose clock ran
             // later) were never removed, so a long session of breaker nodes grew this map for good.
-            lastDugAt.values().removeIf(t -> digNow - t >= DIG_SETTLE_TICKS || t > digNow);
+            lastDugAt.values().removeIf(t -> digNow - t >= LINGER_MAX_TICKS || t > digNow);
         }
         lastDugAt.put(pos, digNow);
         aimTurnPos = null; // a dig went: the next target's turns count from 1
