@@ -61,6 +61,7 @@ public final class ShortWalk {
     private static int next;
     /** The point last tick's keys went for. */
     private static int carrotAt;
+    private static boolean flat;
     private static int lastCombo;
     /** Whether this walk may strafe ({@link #keepStraight}). */
     private static boolean strafes;
@@ -229,6 +230,7 @@ public final class ShortWalk {
         owner = who;
         next = 0;
         carrotAt = 0;
+        flat = false;
         lastCombo = 0;
         strafedWay = Float.NaN;
         strafes = true;
@@ -298,6 +300,20 @@ public final class ShortWalk {
     private static boolean sprinting() {
         LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
         return p != null && p.isSprinting();
+    }
+
+    /** The walk just started cuts no corner over a gap: a drop it could take would be one it cannot get back up from. */
+    public static void keepFlat() { flat = true; }
+
+    /** Whether something is under him all along the straight line at {@code from}'s height. */
+    public static boolean floored(Level level, Vec3 from, Vec3 to) {
+        int steps = 1 + (int) (from.distanceTo(to) * 4.0);
+        for (int i = 1; i <= steps; i++) {
+            Vec3 at = from.lerp(to, (double) i / steps);
+            BlockPos under = BlockPos.containing(at.x, from.y - 0.1, at.z);
+            if (level.getBlockState(under).getCollisionShape(level, under).isEmpty()) return false;
+        }
+        return true;
     }
 
     /** The mixin asks: is a walk driving the keys right now. */
@@ -408,7 +424,7 @@ public final class ShortWalk {
         int ci = next;
         double jumpH = WalkTerrain.jumpHeight(player);
         for (int i = diving ? next : Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
-            if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH)) {
+            if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH) && (!flat || floored(level, pos, pts.get(i)))) {
                 ci = i;
                 break;
             }

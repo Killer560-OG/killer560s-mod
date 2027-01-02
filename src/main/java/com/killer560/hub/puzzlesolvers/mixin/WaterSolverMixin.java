@@ -18,7 +18,10 @@ public abstract class WaterSolverMixin {
     @Inject(method = "useItemOn", at = @At("TAIL"))
     private void killer560smod$onUseItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult hitResult,
                                             CallbackInfoReturnable<InteractionResult> cir) {
-        if (cir.getReturnValue() == InteractionResult.SUCCESS) {
+        // Crouched with a teleport item or blade, Hypixel's lever takes the click though vanilla here answers PASS.
+        boolean crouched = hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && !player.getMainHandItem().isEmpty()
+                && com.killer560.hub.util.ItemNbt.takesCrouchedClick(player.getMainHandItem());
+        if (cir.getReturnValue() == InteractionResult.SUCCESS || crouched) {
             WaterSolverFeature.onLeverClick(hitResult.getBlockPos());
         } else {
             try {

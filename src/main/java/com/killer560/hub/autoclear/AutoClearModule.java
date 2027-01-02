@@ -41,6 +41,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.heldUsePick = AutoClearFeature::heldUsePick;
         ClearHooks.gapAway = AutoSecretFeature::gapAway;
         ClearHooks.leaveForChest = AutoSecretFeature::leaveForChest;
+        ClearHooks.waitsSpent = AutoSecretFeature::waitsSpent;
         ClearHooks.partyLoopOn = PartyLoop::on;
         ClearHooks.partyLoopReset = PartyLoop::reset;
         ClearHooks.partyLoopSelf = PartyLoop::self;

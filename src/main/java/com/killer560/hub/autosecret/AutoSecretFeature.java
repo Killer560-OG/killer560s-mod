@@ -3704,6 +3704,11 @@ public final class AutoSecretFeature {
                 : pilot && phase != Phase.IDLE && AutoWater.chestLeft() != null && !atWater;
     }
 
+    /** Dungeons Autopilot spends Water Board's lever waits on rooms: a walk would eat into them. */
+    public static boolean waitsSpent() {
+        return pilot && PuzzleWaits.on();
+    }
+
     /**
      * Water Board's last lever is clicked: only the chest is left, locked until the water is through with nobody
      * needed there, so the next step is decided now with the chest as one more pick ({@link Autopilot}). {@code letGo} frees

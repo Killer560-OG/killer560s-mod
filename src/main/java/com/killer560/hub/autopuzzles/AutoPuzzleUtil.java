@@ -964,13 +964,9 @@ public final class AutoPuzzleUtil {
         if (pos == null) {
             return true; // nothing to aim at; the caller's own null handling decides
         }
-        BlockHitResult aim = com.killer560.hub.util.BlockHits.surface(client.level, pos, client.player.getEyePosition());
+        BlockHitResult aim = clickAim(client, pos, client.player.getEyePosition());
         if (aim == null) {
             return true;
-        }
-        // A spot can be in reach of the block and not of the face toward its middle: aimed there the click is held for good.
-        if (client.player.getEyePosition().distanceTo(aim.getLocation()) > com.killer560.hub.util.TurnFirst.CLICK_REACH) {
-            aim = com.killer560.hub.util.BlockHits.best(client.level, pos, client.player.getEyePosition());
         }
         if (!TURN.readyBlock(client.player, client.level, pos, aim.getLocation(),
                 client.player.getEyePosition().distanceTo(aim.getLocation()) + 1.0)) {
@@ -1051,6 +1047,14 @@ public final class AutoPuzzleUtil {
                 : shape.clip(eye, end, pos) != null;
     }
 
+    /** The point a click on {@code pos} is aimed at, so a turn made ahead is the one the click's own check accepts. */
+    private static BlockHitResult clickAim(Minecraft client, BlockPos pos, Vec3 eye) {
+        BlockHitResult aim = com.killer560.hub.util.BlockHits.surface(client.level, pos, eye);
+        // A spot can be in reach of the block and not of the face toward its middle: aimed there the click is held for good.
+        return aim != null && eye.distanceTo(aim.getLocation()) > com.killer560.hub.util.TurnFirst.CLICK_REACH
+                ? com.killer560.hub.util.BlockHits.best(client.level, pos, eye) : aim;
+    }
+
     /**
      * Turns the BODY onto {@code pos} from his standing eye, under {@code camera} (engaged if none is held), so the next
      * movement packet reports the look and the click can go the very next tick. Nothing is sent; no-op when already looking at it.
@@ -1062,7 +1066,7 @@ public final class AutoPuzzleUtil {
             return false;
         }
         Vec3 eye = settledEye(player);
-        BlockHitResult aim = com.killer560.hub.util.BlockHits.surface(client.level, pos, eye);
+        BlockHitResult aim = clickAim(client, pos, eye);
         if (aim == null) {
             return false;
         }
@@ -1124,7 +1128,10 @@ public final class AutoPuzzleUtil {
      * target's edge by from the settled one, and the click's own check (from the settled eye) turns him again.
      */
     static Vec3 settledEye(LocalPlayer player) {
-        return new Vec3(player.getX(), settledFeet(player) + EYE_STANDING, player.getZ());
+        // Crouched and staying so for the click (the gate tests from that eye): aimed from the standing one the two turns fight.
+        boolean staysCrouched = player.isCrouching() && Minecraft.getInstance().options.keyShift.isDown()
+                && com.killer560.hub.util.ItemNbt.takesCrouchedClick(player.getMainHandItem());
+        return new Vec3(player.getX(), settledFeet(player) + (staysCrouched ? EYE_SNEAKING : EYE_STANDING), player.getZ());
     }
 
     /** Client tick of the last landing any AutoReposition saw. Kept here, not there: this class ships in jars without the puzzle autos. */

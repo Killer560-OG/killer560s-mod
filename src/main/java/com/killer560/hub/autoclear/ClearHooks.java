@@ -43,6 +43,8 @@ public final class ClearHooks {
     public static volatile BooleanSupplier gapAway = () -> false;
     /** Water Board has only its last wait and its chest left: true when he goes elsewhere meanwhile, once the given runnable let him go. */
     public static volatile Predicate<Runnable> leaveForChest = letGo -> false;
+    /** Something else is done with a puzzle's waits (Leave Rooms Early): the puzzle moves the quickest way. */
+    public static volatile BooleanSupplier waitsSpent = () -> false;
     /** Registers what must keep its place after the auto puzzles' tick (Defend Melee). */
     public static volatile Runnable lateRegister = () -> { };
 
