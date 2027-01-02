@@ -29,6 +29,9 @@ public final class DigOut {
     /** Degrees between two looks: under half a block apart where a dig still reaches. */
     private static final float STEP = 6f;
     private static final double NEAR = 5.0;
+    /** How far to the side of a landing, and how far over it, {@link #into} looks for a stand. */
+    private static final int ABOVE = 6;
+    private static final int DEPTH = 16;
 
     /** A warp from {@code stand} (the block under him) through {@code walls}, in order, onto {@code land}. */
     public record Way(Vec3 from, BlockPos stand, List<BlockPos> walls, BlockPos land, float yaw, float pitch) {
@@ -104,6 +107,59 @@ public final class DigOut {
             }
         }
         return sorted(out);
+    }
+
+    /**
+     * The way onto {@code land}, a block no warp reaches: a stand above it from which the aim at its top crosses only blocks
+     * {@code opens} accepts, each within a dig of that stand. Fewest blocks first, then the stand nearest {@code from}.
+     */
+    static List<Way> into(EtherSearch.Grid grid, BlockPos land, Vec3 from, Predicate<BlockPos> opens, double range,
+                          long deadline) {
+        List<Way> out = new ArrayList<>();
+        EtherSearch real = new EtherSearch(grid);
+        double[] v = new double[3];
+        for (BlockPos under : BlockPos.betweenClosed(land.offset(-ABOVE, 1, -ABOVE), land.offset(ABOVE, DEPTH, ABOVE))) {
+            if (System.nanoTime() > deadline) {
+                break;
+            }
+            if (!real.etherwarpable(under.getX(), under.getY(), under.getZ())) {
+                continue;
+            }
+            Vec3 feet = new Vec3(under.getX() + 0.5, under.getY() + EtherwarpPathfinder.STAND_OFFSET, under.getZ() + 0.5);
+            double ey = feet.y + EtherSearch.SNEAK_EYE;
+            double dx = land.getX() + 0.5 - feet.x;
+            double dy = land.getY() + 0.99 - ey;
+            double dz = land.getZ() + 0.5 - feet.z;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+            EtherSearch.look(yaw, pitch, v);
+            EtherSearch es = real;
+            List<BlockPos> walls = new ArrayList<>(MAX_WALLS);
+            Set<Long> gone = new java.util.HashSet<>();
+            while (true) {
+                int r = es.cast(feet.x, ey, feet.z, feet.x + v[0] * range, ey + v[1] * range, feet.z + v[2] * range);
+                if (r == EtherSearch.MISS) {
+                    break;
+                }
+                BlockPos hit = new BlockPos(es.hitX, es.hitY, es.hitZ);
+                if (hit.equals(land)) {
+                    if (r == EtherSearch.LANDS && !walls.isEmpty()
+                            && es.holds(feet.x, ey, feet.z, yaw, pitch, land.getX(), land.getY(), land.getZ(), range)) {
+                        out.add(new Way(feet, under.immutable(), List.copyOf(walls), land, yaw, pitch));
+                    }
+                    break;
+                }
+                if (walls.size() == MAX_WALLS || hit.equals(under) || !opens.test(hit)
+                        || !DigAim.strikes(feet, EtherSearch.SNEAK_EYE, yaw, pitch, hit)) {
+                    break;
+                }
+                walls.add(hit);
+                gone.add(EtherSearch.pack(hit.getX(), hit.getY(), hit.getZ()));
+                es = new EtherSearch(AirOverride.wrap(grid, new java.util.HashSet<>(gone)));
+            }
+        }
+        out.sort(Comparator.<Way>comparingInt(w -> w.walls().size()).thenComparingDouble(w -> w.from().distanceToSqr(from)));
+        return out;
     }
 
     /** Stable, so among equals the nearer stand stays first. */
