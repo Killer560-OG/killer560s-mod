@@ -928,12 +928,9 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         if (hovered == null || now - tooltipSinceMs < 350L) return;
         String text = SettingTooltips.describe(TOOLTIP_SCOPE, hovered.getMessage().getString());
         if (text == null || text.isBlank()) return;
-        List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(text), 220);
-        int w = 0;
-        for (var line : lines) {
-            w = Math.max(w, this.font.width(line));
-        }
-        int h = lines.size() * 10 - 2;
+        com.killer560.hub.gui.HoverText.Box box = com.killer560.hub.gui.HoverText.wrap(text, this.width, this.height);
+        int w = box.w();
+        int h = box.h();
         int x = mx + 12;
         int y = hovered.getY() + hovered.getHeight() + 6;
         if (x + w + 8 > this.width) {
@@ -942,7 +939,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         if (y + h + 8 > this.height) {
             y = Math.max(4, hovered.getY() - h - 10);
         }
-        ScreenChrome.tooltip(g, lines, x, y, w, h);
+        ScreenChrome.tooltip(g, box, x, y);
     }
 
 

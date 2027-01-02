@@ -12,6 +12,7 @@ import com.killer560.hub.accounts.core.HypixelBanStatus;
 import com.killer560.hub.accounts.core.SharedBanStatusStore;
 import com.killer560.hub.accounts.core.StoredBanStatus;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.MenuAnim;
 import com.killer560.hub.gui.MenuStyle;
@@ -28,7 +29,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -241,8 +241,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                     rebuildRows();
                 }
             });
-            this.searchBox.setTooltip(Tooltip.create(Component.literal(
-                    "Type to narrow the list by name. Typing anywhere on this page starts a search.")));
+            ScreenTip.tip(this.searchBox, 
+                    "Type to narrow the list by name. Typing anywhere on this page starts a search.");
             this.addRenderableWidget(this.searchBox);
         }
         if (controls) {
@@ -251,19 +251,19 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                         AccountViewPrefs.setSort(SettingsButtonWidget.step(AccountViewPrefs.sort(), dir));
                         viewChanged();
                     }).bounds(sortX, controlsY, sortWidth, 18).build();
-            sortBtn.setTooltip(Tooltip.create(Component.literal("Sort the list: Default (the launcher's order), "
+            ScreenTip.tip(sortBtn, "Sort the list: Default (the launcher's order), "
                     + "Name A-Z, Name Z-A, Recently Played (the account used most recently first) or Most Playtime. "
                     + "Playtime and last played are counted by this mod while an account is in a world, across every "
-                    + "instance; accounts with no record come last. Left click the next, right click the previous.")));
+                    + "instance; accounts with no record come last. Left click the next, right click the previous.");
             this.addRenderableWidget(sortBtn);
             SettingsButtonWidget filterBtn = SettingsButtonWidget.cycling(
                     Component.literal(filterLabel(AccountViewPrefs.filter())), (btn, dir) -> {
                         AccountViewPrefs.setFilter(SettingsButtonWidget.step(AccountViewPrefs.filter(), dir));
                         viewChanged();
                     }).bounds(filterX, controlsY, filterWidth, 18).build();
-            filterBtn.setTooltip(Tooltip.create(Component.literal("Show all accounts, only those with their own saved "
+            ScreenTip.tip(filterBtn, "Show all accounts, only those with their own saved "
                     + "proxy, or only those without one. The Universal proxy, while on, covers every account and does "
-                    + "not count here. Left click the next, right click the previous.")));
+                    + "not count here. Left click the next, right click the previous.");
             this.addRenderableWidget(filterBtn);
         }
 
@@ -288,10 +288,10 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         SettingsButtonWidget direct = SettingsButtonWidget.builder(Component.literal("Direct Session Login"), btn ->
                         McCompat.setScreen(Minecraft.getInstance(), new DirectSessionLoginScreen(this, this.parent)))
                 .bounds(contentX, this.footerTop, fw, FOOTER_H).build();
-        direct.setTooltip(Tooltip.create(Component.literal(
+        ScreenTip.tip(direct, 
                 "Sign in from a Minecraft session token (Shift-click Copy ID gives one) without adding it to the launcher's "
                         + "accounts. The token IS saved, in plain text, in killer560smod-session-login.json so it "
-                        + "survives a restart; anyone who can read that file can use it until it expires.")));
+                        + "survives a restart; anyone who can read that file can use it until it expires.");
         this.addRenderableWidget(direct);
         // Proxy controls. "Set Universal Proxy" opens this instance's proxy editor, the proxy the Universal switch
         // publishes to every instance; an account's saved proxy also lands here on a swap. "Universal" is a plain
@@ -299,15 +299,15 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         SettingsButtonWidget setUniversal = SettingsButtonWidget.builder(Component.literal("Set Universal Proxy"), btn ->
                         McCompat.setScreen(Minecraft.getInstance(), new com.killer560.hub.proxy.gui.ProxyConfigScreen(this)))
                 .bounds(secondX, this.footerTop, oneRow ? fw : contentRight - secondX, FOOTER_H).build();
-        setUniversal.setTooltip(Tooltip.create(Component.literal(
+        ScreenTip.tip(setUniversal, 
                 "Set the proxy the Universal switch shares with every instance. While Universal is off, only this "
-                        + "instance uses it (until an account with its own proxy is swapped to). " + PROXY_COVERS)));
+                        + "instance uses it (until an account with its own proxy is swapped to). " + PROXY_COVERS);
         this.addRenderableWidget(setUniversal);
         this.universalButton = new UniversalSwitch(universalX, this.footerTop + (oneRow ? 0 : FOOTER_H + 4),
                 contentRight - universalX, FOOTER_H);
-        this.universalButton.setTooltip(Tooltip.create(Component.literal(
+        ScreenTip.tip(this.universalButton, 
                 "On: every instance on this PC connects through the Universal proxy, whatever its own or its account's proxy "
-                        + "is. Off: each instance uses its own.")));
+                        + "is. Off: each instance uses its own.");
         this.addRenderableWidget(this.universalButton);
         refreshUniversalLabel();
 
@@ -409,13 +409,13 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
             }
             this.hoverState.put(account.uuid(), row.hover);
             row.active = !this.busy;
-            row.setTooltip(Tooltip.create(Component.literal(row.signedIn
+            ScreenTip.tip(row, row.signedIn
                     ? "Signed in as " + account.displayName() + " now. Click to sign in again."
-                    : "Click to sign in as " + account.displayName() + ".")));
+                    : "Click to sign in as " + account.displayName() + ".");
             fillBanStatus(row);
             if (row.banned && this.bannedStart >= 0 && this.rows.size() >= this.bannedStart) {
                 row.onNotBanned = this::onNotBanned;
-                row.setTooltip(Tooltip.create(Component.literal(account.displayName() + " is banned until the time shown. Click to sign in anyway; right-click if it is not banned (the ban was lifted).")));
+                ScreenTip.tip(row, account.displayName() + " is banned until the time shown. Click to sign in anyway; right-click if it is not banned (the ban was lifted).");
             }
 
             // A plain click copies the public UUID. The session token (Direct Session Login takes one) is a full login
@@ -429,17 +429,17 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                     })
                     .bounds(0, 0, this.copyW, BTN_H).build();
             copy.active = !this.busy;
-            copy.setTooltip(Tooltip.create(Component.literal("Copy " + account.displayName()
+            ScreenTip.tip(copy, "Copy " + account.displayName()
                     + "'s Minecraft UUID (public, safe to share). Shift-click copies its session token instead, for "
                     + "Direct Session Login. Warning: the token gives full access to this account for about a day, so "
-                    + "never send it to anyone, and clipboard history can keep it.")));
+                    + "never send it to anyone, and clipboard history can keep it.");
             SettingsButtonWidget proxy = SettingsButtonWidget.builder(proxyButtonLabel(account),
                             btn -> McCompat.setScreen(Minecraft.getInstance(), new AccountProxyConfigScreen(this, account)))
                     .bounds(0, 0, this.proxyW, BTN_H).build();
             proxy.active = !this.busy;
-            proxy.setTooltip(Tooltip.create(Component.literal("Give " + account.displayName()
+            ScreenTip.tip(proxy, "Give " + account.displayName()
                     + " its own proxy, switched to every time you swap to it (the Universal proxy still wins while it is on). "
-                    + PROXY_COVERS)));
+                    + PROXY_COVERS);
             // Buttons before their row: a click on a button is the button's, not the row's.
             this.addWidget(copy);
             this.addWidget(proxy);

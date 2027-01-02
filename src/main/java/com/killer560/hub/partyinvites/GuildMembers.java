@@ -44,6 +44,8 @@ public final class GuildMembers {
     private static boolean loaded;
     private static boolean notInGuild;
     private static volatile boolean haveList;
+    /** A save is queued and has not read {@link #MEMBERS} yet, so it takes later changes with it. */
+    private static boolean saveQueued;
     // the reply being read
     private static boolean collecting;
     private static String section = "";
@@ -235,20 +237,33 @@ public final class GuildMembers {
         save();
     }
 
+    /** Built on the writer thread: a guild chat line must not make 300 JSON objects on the render thread. */
     private static void save() {
-        JsonObject root = new JsonObject();
-        JsonArray a = new JsonArray();
-        synchronized (MEMBERS) {
-            MEMBERS.forEach((k, v) -> {
-                JsonObject o = new JsonObject();
-                o.addProperty("name", k);
-                o.addProperty("rank", v);
-                a.add(o);
-            });
-        }
-        root.add("members", a);
         SharedFile target = SharedRecords.file(RecordCatalog.GUILD_LIST);
-        SharedWriter.submit(() -> SharedRecords.save(target, root));
+        synchronized (MEMBERS) {
+            if (saveQueued) {
+                return;
+            }
+            saveQueued = true;
+        }
+        SharedWriter.submit(() -> {
+            JsonObject root = new JsonObject();
+            JsonArray a = new JsonArray();
+            synchronized (MEMBERS) {
+                if (!saveQueued) {
+                    return;   // another account's list was dropped by reload()
+                }
+                saveQueued = false;
+                MEMBERS.forEach((k, v) -> {
+                    JsonObject o = new JsonObject();
+                    o.addProperty("name", k);
+                    o.addProperty("rank", v);
+                    a.add(o);
+                });
+            }
+            root.add("members", a);
+            SharedRecords.save(target, root);
+        });
     }
 
     public static boolean contains(String name) {
@@ -288,6 +303,7 @@ public final class GuildMembers {
     public static void reload() {
         synchronized (MEMBERS) {
             MEMBERS.clear();
+            saveQueued = false;
         }
         synchronized (BY_UUID) {
             BY_UUID.clear();

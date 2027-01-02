@@ -797,7 +797,7 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud, MenuThe
             tipSince = now;
         }
         if (hit != null && now - tipSince >= TIP_DELAY_MS) {
-            ScreenTip.draw(g, font, tips.get(hit), mx, my, width, height);
+            ScreenTip.draw(g, tips.get(hit), mx, my, width, height);
         }
     }
 

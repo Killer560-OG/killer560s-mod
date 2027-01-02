@@ -11,7 +11,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
@@ -280,7 +279,7 @@ public final class TitleScreenLooks {
                     LooksButton looks = new LooksButton(w.getX(), w.getY(), w.getWidth(), w.getHeight(),
                             Component.literal("Main Menu Looks"),
                             b -> McCompat.setScreen(Minecraft.getInstance(), new TitleScreenLooksScreen(screen)));
-                    looks.setTooltip(Tooltip.create(Component.literal("Pick any main menu look the mod has.")));
+                    com.killer560.hub.gui.ScreenTip.tip(looks, "Pick any main menu look the mod has.");
                     widgets.remove(i);
                     widgets.add(i, looks);
                     break;
@@ -293,8 +292,8 @@ public final class TitleScreenLooks {
             }
             int w = Math.min(screen.width - 8, widest + 20);
             CornerButton button = new CornerButton(screen.width - w - 4, 4, w, 20, Component.literal(cornerLabel()));
-            button.setTooltip(Tooltip.create(Component.literal("Title Screen Switcher: left click for the next main menu "
-                    + "look, right click for the previous one. Only in this instance; it changes no setting.")));
+            com.killer560.hub.gui.ScreenTip.tip(button, "Title Screen Switcher: left click for the next main menu "
+                    + "look, right click for the previous one. Only in this instance; it changes no setting.");
             widgets.add(button);
             corner = new java.lang.ref.WeakReference<>(button);
             ScreenEvents.afterTick(screen).register(s -> {

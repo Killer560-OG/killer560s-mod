@@ -3063,8 +3063,8 @@ public class ModScreen extends Screen {
         }
         float prevFade = MenuAnim.pushFade(MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, false));
         try {
-            drawTooltipBox(graphics, mouseX, mouseY, text,
-                    Math.round((1f - MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, true)) * 3f));
+            ScreenChrome.tooltipNear(graphics, text, mouseX, mouseY, this.width, this.height,
+                    Math.round((1f - MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, true)) * 3f), MenuStyle.OR2);
         } finally {
             MenuAnim.popFade(prevFade);
         }
@@ -3128,11 +3128,6 @@ public class ModScreen extends Screen {
         return text;
     }
 
-    private String tooltipLinesFor;
-    private net.minecraft.client.gui.Font tooltipLinesFont;
-    private int tooltipLinesFontVersion;
-    private List<net.minecraft.util.FormattedCharSequence> tooltipLines;
-
     private Object cardHoverFor;
     private ItemKind cardHoverKind;
     private Boolean cardHoverState;
@@ -3167,42 +3162,6 @@ public class ModScreen extends Screen {
         cardHoverShowMenu = show;
         cardHoverText = text;
         return text;
-    }
-
-    private void drawTooltipBox(GuiGraphicsExtractor graphics, int mouseX, int mouseY, String text, int rise) {
-        int maxW = 220;
-        int fontVersion = UiHooks.fontVersion.getAsInt();
-        if (!text.equals(tooltipLinesFor) || tooltipLinesFont != this.font || tooltipLinesFontVersion != fontVersion) {
-            tooltipLines = this.font.split(Component.literal(text), maxW); // once per text, not every frame
-            tooltipLinesFor = text;
-            tooltipLinesFont = this.font;
-            tooltipLinesFontVersion = fontVersion;
-        }
-        List<net.minecraft.util.FormattedCharSequence> lines = tooltipLines;
-        int w = 0;
-        for (var line : lines) {
-            w = Math.max(w, this.font.width(line));
-        }
-        int h = lines.size() * 10 - 2;
-        int x = mouseX + 12;
-        int y = mouseY + 12;
-        if (x + w + 8 > this.width) {
-            x = Math.max(4, mouseX - w - 16);
-        }
-        if (y + h + 8 > this.height) {
-            y = Math.max(4, mouseY - h - 16);
-        }
-        y += rise;
-        GuiRects r = GuiRects.begin(graphics);
-        MenuStyle.dropShadow(r, x - 4, y - 4, w + 8, h + 8, 3);
-        r.outline(x - 5, y - 5, w + 10, h + 10, MenuStyle.OR2);
-        MenuStyle.bevel(r, x - 4, y - 4, w + 8, h + 8, MenuStyle.TOOLTIP_TOP, MenuStyle.TOOLTIP_BOTTOM);
-        r.submit();
-        int ly = y;
-        for (var line : lines) {
-            graphics.text(this.font, line, x, ly, MenuStyle.TXT, MenuStyle.TEXT_SHADOW);
-            ly += 10;
-        }
     }
 
     @Override

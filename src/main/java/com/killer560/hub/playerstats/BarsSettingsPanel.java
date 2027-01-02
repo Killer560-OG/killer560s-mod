@@ -1,7 +1,6 @@
 package com.killer560.hub.playerstats;
 
 import com.killer560.hub.gui.DragScrollbar;
-import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingTooltips;
@@ -13,7 +12,6 @@ import com.killer560.hub.hud.StatsHud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +43,7 @@ public final class BarsSettingsPanel implements StatsHud.Panel {
     private int viewH;
     private AbstractWidget tipWidget;
     private long tipSinceMs;
-    private List<FormattedCharSequence> tipLines;
+    private String tipText;
 
     public BarsSettingsPanel() {
         HealthAndManaBarsTab found = null;
@@ -191,18 +189,17 @@ public final class BarsSettingsPanel implements StatsHud.Panel {
         if (hovered != tipWidget) {
             tipWidget = hovered;
             tipSinceMs = now;
-            tipLines = null;
+            tipText = null;
         }
         if (hovered == null || now - tipSinceMs < 350L) {
             return;
         }
-        if (tipLines == null) {
+        if (tipText == null) {
             String text = SettingTooltips.describeScoped(bars.name, category, hovered.getMessage().getString());
-            tipLines = text == null || text.isBlank() ? List.of()
-                    : MenuStyle.font().split(Component.literal(text), 220);
+            tipText = text == null || text.isBlank() ? "" : text;
         }
-        if (!tipLines.isEmpty()) {
-            ScreenChrome.tooltipNear(g, tipLines, mx, my, sw, sh);
+        if (!tipText.isEmpty()) {
+            ScreenChrome.tooltipNear(g, tipText, mx, my, sw, sh);
         }
     }
 }

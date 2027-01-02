@@ -749,7 +749,7 @@ public abstract class WindowScreen extends Screen implements MenuThemedScreen {
         DropdownWidget.extractOpen(g, mouseX, mouseY);
         drawOver(g, mouseX, mouseY);
         if (status != null && statusCut && mx >= left && mx < left + statusW && Math.abs(my - statusY - 4) < 10) {
-            ScreenTip.draw(g, this.font, status, mouseX, mouseY, this.width, this.height);
+            ScreenTip.draw(g, status, mouseX, mouseY, this.width, this.height);
         }
     }
 

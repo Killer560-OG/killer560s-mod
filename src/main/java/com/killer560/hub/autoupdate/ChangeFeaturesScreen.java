@@ -103,7 +103,7 @@ public class ChangeFeaturesScreen extends WindowScreen {
 
     private Feature hovered;
     private long hoveredSince;
-    private List<FormattedCharSequence> tip;
+    private String tip;
 
     private final RowList categories = new RowList(TEXT_ROW_H) {
         @Override
@@ -658,14 +658,14 @@ public class ChangeFeaturesScreen extends WindowScreen {
             return;
         }
         if (tip == null) {
-            tip = tipLines(hovered);
+            tip = tipText(hovered);
         }
         if (!tip.isEmpty()) {
             ScreenChrome.tooltipNear(g, tip, mouseX, mouseY, this.width, this.height);
         }
     }
 
-    private List<FormattedCharSequence> tipLines(Feature f) {
+    private String tipText(Feature f) {
         List<String> say = new ArrayList<>();
         if (f.parts().size() > 1 || f.parts().size() == 1 && !f.parts().get(0).equals(f.name())) {
             say.add("Includes: " + String.join(", ", f.parts()));
@@ -681,9 +681,7 @@ public class ChangeFeaturesScreen extends WindowScreen {
         if (neededBy.containsKey(f.id())) {
             say.add("Needed by " + neededBy.get(f.id()) + ".");
         }
-        List<FormattedCharSequence> out = new ArrayList<>();
-        say.forEach(s -> out.addAll(this.font.split(Component.literal(s), 200)));
-        return out;
+        return String.join("\n", say);
     }
 
     // ---- testkit -----------------------------------------------------------------------------------------------

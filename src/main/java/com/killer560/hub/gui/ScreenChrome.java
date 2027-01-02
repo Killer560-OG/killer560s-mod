@@ -306,30 +306,59 @@ public final class ScreenChrome {
     }
 
     /** {@link #tooltip} beside the mouse at (mx, my), flipped left / up where it would leave a {@code sw x sh} screen. */
-    public static void tooltipNear(GuiGraphicsExtractor g, java.util.List<FormattedCharSequence> lines, int mx, int my,
-                                   int sw, int sh) {
-        int w = 0;
-        for (FormattedCharSequence line : lines) {
-            w = Math.max(w, MenuStyle.font().width(line));
-        }
-        int h = lines.size() * 10 - 2;
-        int x = mx + 12 + w + 8 > sw ? Math.max(4, mx - w - 16) : mx + 12;
-        int y = my + 12 + h + 8 > sh ? Math.max(4, my - h - 16) : my + 12;
-        tooltip(g, lines, x, y, w, h);
+    public static void tooltipNear(GuiGraphicsExtractor g, String text, int mx, int my, int sw, int sh) {
+        tooltipNear(g, text, mx, my, sw, sh, 0, MenuStyle.ACCENT_EDGE);
     }
 
-    /** A hover description box in the menu's tooltip look; {@code lines} already wrapped, {@code w}/{@code h} their size. */
-    public static void tooltip(GuiGraphicsExtractor g, java.util.List<FormattedCharSequence> lines, int x, int y, int w,
-                               int h) {
+    /** {@code text}'s hover box beside the mouse, kept on a {@code sw} x {@code sh} screen. */
+    static void tooltipNear(GuiGraphicsExtractor g, String text, int mx, int my, int sw, int sh, int rise, int outline) {
+        HoverText.Box box = HoverText.wrap(text, sw, sh);
+        int x = mx + 12 + box.w() + 8 > sw ? Math.max(6, mx - box.w() - 16) : mx + 12;
+        int y = my + 12 + box.h() + 8 > sh ? Math.max(6, my - box.h() - 16) : my + 12;
+        tooltip(g, box, x, y + rise, outline);
+    }
+
+    private static int[] lastTooltip;
+
+    /** The last hover box drawn, {x, y, width, height, dividers} with its frame. For the testkit. */
+    public static int[] lastTooltip() {
+        return lastTooltip == null ? null : lastTooltip.clone();
+    }
+
+    public static void tooltip(GuiGraphicsExtractor g, HoverText.Box box, int x, int y) {
+        tooltip(g, box, x, y, MenuStyle.ACCENT_EDGE);
+    }
+
+    /** A hover description box in the menu's tooltip look, its text's top left at (x, y). */
+    private static void tooltip(GuiGraphicsExtractor g, HoverText.Box box, int x, int y, int outline) {
+        int w = box.w();
+        int h = box.h();
         GuiRects r = GuiRects.begin(g);
         MenuStyle.dropShadow(r, x - 4, y - 4, w + 8, h + 8, 3);
         MenuStyle.bevel(r, x - 4, y - 4, w + 8, h + 8, MenuStyle.TOOLTIP_TOP, MenuStyle.TOOLTIP_BOTTOM);
-        r.outline(x - 5, y - 5, w + 10, h + 10, MenuStyle.ACCENT_EDGE);
-        r.submit();
+        r.outline(x - 5, y - 5, w + 10, h + 10, outline);
         int ly = y;
-        for (FormattedCharSequence line : lines) {
-            text(g, line, x, ly, MenuStyle.TXT);
-            ly += 10;
+        for (FormattedCharSequence line : box.lines()) {
+            if (line == null) {
+                r.fill(x, ly + 3, x + w, ly + 4, MenuStyle.alpha(MenuStyle.OR, 0x90));
+            }
+            ly += line == null ? HoverText.DIVIDER : HoverText.LINE;
         }
+        r.submit();
+        ly = y;
+        for (FormattedCharSequence line : box.lines()) {
+            if (line != null) {
+                text(g, line, x, ly, MenuStyle.TXT);
+            }
+            ly += line == null ? HoverText.DIVIDER : HoverText.LINE;
+        }
+        if (lastTooltip == null) {
+            lastTooltip = new int[5];
+        }
+        lastTooltip[0] = x - 5;
+        lastTooltip[1] = y - 5;
+        lastTooltip[2] = w + 10;
+        lastTooltip[3] = h + 10;
+        lastTooltip[4] = box.dividers();
     }
 }

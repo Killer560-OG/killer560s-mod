@@ -223,6 +223,9 @@ public final class BazaarFlipFeature {
             // The Bazaar Advisor's NPC Sales Today and daily room.
             com.killer560.hub.util.ChatObserver.subscribe(message -> {
                 String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
+                if (!mayBeTradeLine(line)) {
+                    return;
+                }
                 Matcher m = BazaarFlipNpcLimit.SOLD_LINE.matcher(line);
                 if (m.matches()) {
                     BazaarFlipNpcLimit.onSold(parseCoins(m.group(3)));
@@ -233,6 +236,11 @@ public final class BazaarFlipFeature {
         }
     }
 
+    /** Every line the patterns below take: no matcher is made for the rest of chat. */
+    private static boolean mayBeTradeLine(String line) {
+        return line.startsWith("[Bazaar] ") || line.startsWith("You sold ") || line.contains("from NPC shops");
+    }
+
     /** One chat line, color-stripped. Every pattern here is anchored on the whole line. */
     static void onChatLine(String line) {
         if (line.startsWith("[Bazaar Flip]")) {
@@ -240,6 +248,9 @@ public final class BazaarFlipFeature {
         }
         if (state == State.AUTOPILOT) {
             BazaarFlipAutopilot.onChatLine(line);
+        }
+        if (!mayBeTradeLine(line)) {
+            return;
         }
         if (state == State.BAZAAR && CANNOT_AFFORD.matcher(line).matches()) {
             cannotAfford = true;
