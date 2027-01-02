@@ -363,30 +363,13 @@ public final class SecretAuraFeature {
                 && !(lookOnly && routeWaits && com.killer560.hub.autoroutes.RouteExecutor.onLandingAnswer())) {
             return;
         }
-        int room = DungeonModel.currentRoomIndex();
-        long tick = com.killer560.hub.util.ActionGate.currentTick();
-        if (room != chestSpotsRoom || tick - chestSpotsTick >= SPOTS_TICKS || routeWaits && chestSpots.isEmpty()) {
-            chestSpots = com.killer560.hub.autosecret.SecretSpots.chestSpots();
-            chestSpotsRoom = room;
-            chestSpotsTick = tick;
-        }
         double range = CheatUtilsConfig.clickRange(cfg.getAuraRange());
-        double best = range * range;
-        BlockPos at = null;
-        for (BlockPos pos : chestSpots) {
-            double d = reachSq(client.player, client.player.position(), pos);
-            if (d <= best && client.level.isLoaded(pos) && client.level.getBlockState(pos).isAir() && !isDone(pos)) {
-                best = d;
-                at = pos;
-            }
-        }
+        BlockPos at = chestSpot(client, range, routeWaits, pos -> client.level.getBlockState(pos).isAir());
         if (at == null) {
             idleChest = null;
             return;
         }
-        RoomEntry entry = DungeonModel.currentRoomEntry();
-        String name = entry == null ? null : entry.name;
-        if (name != null && SKIP_ROOMS.contains(name) || rewardLocked(client, name)) {
+        if (chestsClosed(client)) {
             return;
         }
         if (!at.equals(idleChest)) {
@@ -402,6 +385,55 @@ public final class SecretAuraFeature {
         }
         TURN.watch(client.player, client.level, at, range + 2.0, client.player.getEyePosition());
         chestWatched = true;
+    }
+
+    /** The nearest of the room's chest spots within {@code range}, not taken yet, that {@code which} wants; null when none. */
+    private static BlockPos chestSpot(Minecraft client, double range, boolean waits, java.util.function.Predicate<BlockPos> which) {
+        int room = DungeonModel.currentRoomIndex();
+        long tick = com.killer560.hub.util.ActionGate.currentTick();
+        if (room != chestSpotsRoom || tick - chestSpotsTick >= SPOTS_TICKS || waits && chestSpots.isEmpty()) {
+            chestSpots = com.killer560.hub.autosecret.SecretSpots.chestSpots();
+            chestSpotsRoom = room;
+            chestSpotsTick = tick;
+        }
+        double best = range * range;
+        BlockPos at = null;
+        for (BlockPos pos : chestSpots) {
+            double d = reachSq(client.player, client.player.position(), pos);
+            if (d <= best && client.level.isLoaded(pos) && !isDone(pos) && which.test(pos)) {
+                best = d;
+                at = pos;
+            }
+        }
+        return at;
+    }
+
+    /** A room whose chests the aura leaves alone, or keeps for after its puzzle. */
+    private static boolean chestsClosed(Minecraft client) {
+        RoomEntry entry = DungeonModel.currentRoomEntry();
+        String name = entry == null ? null : entry.name;
+        return name != null && SKIP_ROOMS.contains(name) || rewardLocked(client, name);
+    }
+
+    /** The nearest chest secret in reach this aura will click and has not yet, shown or still hidden; null when none. */
+    public static BlockPos chestToCome(Minecraft client, java.util.function.Predicate<BlockPos> which) {
+        CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
+        if (!cfg.isSecretAuraEnabled() || !cfg.isAuraChests() || DungeonModel.isInBoss()
+                || com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean()
+                || heldItemPaused(cfg, client.player.getMainHandItem())) {
+            return null;
+        }
+        BlockPos at = chestSpot(client, CheatUtilsConfig.clickRange(cfg.getAuraRange()), true, pos -> {
+            BlockState b = client.level.getBlockState(pos);
+            return (b.isAir() || b.getBlock() == Blocks.CHEST || b.getBlock() == Blocks.TRAPPED_CHEST)
+                    && !attempts.containsKey(pos.asLong()) && which.test(pos);
+        });
+        return at == null || chestsClosed(client) ? null : at;
+    }
+
+    /** Whether {@code pos} is one of the room's chest spots {@link #chestToCome} last read. */
+    public static boolean isChestSpot(BlockPos pos) {
+        return chestSpots.contains(pos);
     }
 
     private static void scan(Minecraft client) {

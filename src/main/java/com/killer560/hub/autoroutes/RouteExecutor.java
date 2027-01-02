@@ -4212,6 +4212,8 @@ public final class RouteExecutor {
             awaitGaveUpBase = com.killer560.hub.cheatutils.SecretAuraFeature.gaveUpCount();
             awaitItemSpots = null;
             awaitHeldTicks = 0;
+            awaitChestTicks = 0;
+            awaitChestShown = 0;
             step = Step.CONFIRM;
             LOGGER.info("[AutoRoutes] secret wait start: node #{} {} waits for {} {} (window {} so far, {} remembered{}) - "
                             + "counts your chest/lever/skull clicks, your item pickups, a secret bat appearing within {} "
@@ -4241,6 +4243,15 @@ public final class RouteExecutor {
                 have++;
             }
             done = have >= Math.max(1, node.awaitAmount);
+            BlockPos chest = done ? chestOfAwait(client, node) : null;
+            if (chest != null) {
+                // Met by something else (its bat, an item) with the chest this wait is for not taken yet.
+                if (awaitChestTicks++ == 0) {
+                    LOGGER.info("[AutoRoutes] Node #{} {}: await {}/{} met, but not by its chest at {} - waiting for the chest's "
+                            + "click", route.indexOf(node) + 1, node.type, have, Math.max(1, node.awaitAmount), chest.toShortString());
+                }
+                done = false;
+            }
             if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && batMakesCount(node.awaitAmount)
                     && com.killer560.hub.cheatutils.SecretAuraFeature.takingForRouteAwait(client) != null) {
                 // Met by a bat while Secret Aura has a secret picked in reach: its click goes first (bounded).
@@ -4273,12 +4284,13 @@ public final class RouteExecutor {
                 for (RouteRunMemory.Got g : awaitRemembered) {
                     used.add(g.key());
                 }
-                if (awaitHeldTicks > 0) {
+                if (awaitHeldTicks > 0 || awaitChestTicks > 0) {
                     // Held clicks that meet it alone are claimed alone: the bat stays for a later node that waits for it.
                     if (!batMakesCount(node.awaitAmount) && used.removeIf(k -> k.startsWith("bat "))) {
                         LOGGER.info("[AutoRoutes] the held click met this await - the bat's credit is left for a later node");
                     }
                     awaitHeldTicks = 0;
+                    awaitChestTicks = 0;
                 }
                 if (keyTaken) {
                     used.removeIf(k -> k.startsWith("item "));
@@ -4341,6 +4353,54 @@ public final class RouteExecutor {
      *  long this await has waited. */
     static final int AWAIT_CLICK_HOLD_TICKS = 5;
     private static int awaitHeldTicks;
+    /** Ticks a met await has waited for its own chest ({@link #chestOfAwait}), and for how many of them the chest was there. */
+    private static int awaitChestTicks;
+    private static int awaitChestShown;
+
+    /**
+     * The chest {@code node}'s wait is there for while something else has met it, or null: in Secret Aura's reach, not taken,
+     * and in reach of no other wait of this route that is still to come. A hidden one is waited for only as long as a chest
+     * takes to appear, one that shows for {@link #AWAIT_CLICK_HOLD_TICKS}.
+     */
+    private static BlockPos chestOfAwait(Minecraft client, RouteNode node) {
+        if (AwaitEvents.windowSecrets().stream().anyMatch(RouteExecutor::isChestKey)
+                || awaitRemembered.stream().anyMatch(g -> isChestKey(g.key()))) {
+            return null;
+        }
+        BlockPos at = com.killer560.hub.cheatutils.SecretAuraFeature.chestToCome(client, pos ->
+                !RouteRunMemory.gotNear("block", Vec3.atCenterOf(pos), 0.5) && !laterWaitReaches(node, pos));
+        if (at == null || roomSecretsAllFound()) {
+            return null;
+        }
+        boolean waits = client.level.getBlockState(at).isAir()
+                ? (System.currentTimeMillis() - awaitStartMs) / 50L < com.killer560.hub.autosecret.SecretSpots.itemAppearTicks()
+                : awaitChestShown++ < AWAIT_CLICK_HOLD_TICKS;
+        return waits ? at : null;
+    }
+
+    private static boolean isChestKey(String key) {
+        return key.startsWith("block ")
+                && com.killer560.hub.cheatutils.SecretAuraFeature.isChestSpot(BlockPos.of(Long.parseLong(key.substring(6))));
+    }
+
+    private static boolean laterWaitReaches(RouteNode node, BlockPos chest) {
+        double range = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(
+                com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange());
+        for (RouteNode n : route.nodes()) {
+            if (n != node && waitsForSecret(n) && !RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, n))
+                    && com.killer560.hub.util.BlockHits.boxDistanceSq(RouteCoords.toReal(frame, n.relativePos())
+                    .add(0, 1.62, 0), chest) <= range * range) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The action bar counts the room's secrets all found: a chest still missing was a teammate's. */
+    private static boolean roomSecretsAllFound() {
+        com.killer560.hub.roomdatabase.RoomEntry e = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(route.roomName());
+        return e != null && e.secrets > 0 && com.killer560.hub.livemap.LiveMapFeature.barSecrets(e.name) >= e.secrets;
+    }
 
     /** Whether the open await (this window and remembered) reaches {@code amount} only by counting a secret bat. */
     private static boolean batMakesCount(int amount) {
@@ -7270,8 +7330,8 @@ public final class RouteExecutor {
         if (node == null || awaitPhaseDone || node.awaitCondition == RouteNode.AwaitCondition.DELAY) {
             return false;
         }
-        // awaitHeldTicks: a met count keeps the aura clicking while the await holds for its click
-        return awaitHeldTicks > 0 || AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
+        // Held: a met count keeps the aura clicking while the await holds for its click
+        return awaitHeldTicks > 0 || awaitChestTicks > 0 || AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
     }
 
     /**

@@ -20,7 +20,8 @@
      "Auto Clear, New Trap: a block of the shaft the server refused to break for want of a charge is mined again when it comes back, so you no longer get stuck in the shaft",
      "Auto Water Board now walks to the next lever and to the chest spot when there is time before it is due, saving 2 to 5 warps a board, and now clicks levers when you are crouched with an etherwarp item instead of stopping.",
      "Auto Clear on its own, in a closed-off part of a room that no warp leaves, now walks out or opens cracked bricks with a Superboom instead of skipping every room; with no way out it stops and says where you are stuck",
-     "Auto Routes: while a lever's gate is still falling in front of the next warp, the route goes around it, digs past it, or does what is left on this side first when that is quicker than waiting. Auto Clear and Auto Secret now warp through the gate the moment it opens. A warp right after a chest click no longer sends you a block forward while the chest is still closing"
+     "Auto Routes: while a lever's gate is still falling in front of the next warp, the route goes around it, digs past it, or does what is left on this side first when that is quicker than waiting. Auto Clear and Auto Secret now warp through the gate the moment it opens. A warp right after a chest click no longer sends you a block forward while the chest is still closing",
+     "Auto Routes: when a bat or an item meets a wait before the chest it is there for has shown, the route now takes that chest too instead of leaving without it (New Trap, Pipes)"
     ]
    }
   ]
