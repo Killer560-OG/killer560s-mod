@@ -710,6 +710,61 @@ public final class RouteExecutor {
         return true;
     }
 
+    /** Ticks the warp about to be sent has waited for him to come down; {@link #DROP_HOLD_MAX} bounds it. */
+    private static int dropTicks;
+    private static final int DROP_HOLD_MAX = 80;
+
+    private static boolean unsupported(LocalPlayer player) {
+        return !player.isInWater() && !player.onClimbable()
+                && player.level().noCollision(player, player.getBoundingBox().move(0.0, -0.1, 0.0));
+    }
+
+    /** Further under the warp's spot than a step climbs: no walking back onto it. */
+    private static boolean fellBelowSpot(LocalPlayer player) {
+        return warpSpot != null && warpSpot.y - player.getY() > 0.6;
+    }
+
+    /** A block of the breaker stacked under this warp still stands: below his feet while he drops, in reach once down. */
+    private static boolean breakerLeft(RouteNode warp, LocalPlayer player, boolean dropping) {
+        if (lingerNode == null || lingerNode == warp || !lingerNode.sameTile(warp)) {
+            return false;
+        }
+        for (BlockPos pos : lingerBlocks) {
+            if (!player.level().getBlockState(pos).isAir() && (dropping ? pos.getY() < player.getY()
+                    : com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), pos) <= BREAKER_RANGE_SQ)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The floor under a warp was dug away: it waits while the breaker's blocks under him are mined and, with no look onto
+     * its block from mid-air, until he is down; then it is aimed from where he stands. Never stepped back up to its spot.
+     */
+    private static boolean dropHold(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (hopIndex > 0 || !inFlight.isEmpty() || warpTarget == null) {
+            return false;
+        }
+        boolean wait = unsupported(player) ? breakerLeft(node, player, true) || warpSpot != null
+                && warpSpot.y - player.getY() > LANDING_LIFT + REAIM_EPSILON && clearLook(player) == null
+                : dropTicks > 0 && breakerLeft(node, player, false);
+        if (wait && dropTicks < DROP_HOLD_MAX && !takeSkipClick(client)) {
+            if (dropTicks++ == 0) {
+                LOGGER.info("[AutoRoutes] Etherwarp ({}): the floor is gone - waiting for the drop{}", nodeTag(node),
+                        lingerNode == null ? "" : " and the breaker's blocks");
+            }
+            return true;
+        }
+        if (dropTicks > 0) {
+            LOGGER.info("[AutoRoutes] Etherwarp ({}): waited {} tick(s) for the drop - warping from {}", nodeTag(node),
+                    dropTicks, fmt(player.position()));
+            dropTicks = 0;
+            clearBreakerLinger("another node fired");
+        }
+        return false;
+    }
+
     /** The crouched look onto {@link #warpTarget} from where he stands, or null when none holds on it. */
     private static TeleportUtils.Rotation clearLook(LocalPlayer player) {
         Vec3 eye = player.position().add(0.0, TeleportUtils.eyeHeight(true), 0.0);
@@ -3129,7 +3184,11 @@ public final class RouteExecutor {
         // arrival sends nothing (tickPath finishes it at once), so it leaves the linger running - killer560, 2026-10-19:
         // a zero-hop arrival ended the linger and the column below a shaft was never dug as he fell.
         boolean sendsNothing = node.type == RouteNode.Type.PATH && (route == null || !route.isPathSource(node));
-        if (!sendsNothing) {
+        // A warp stacked on a breaker that dug his floor leaves the linger digging while he drops (dropHold).
+        LocalPlayer drops = Minecraft.getInstance().player;
+        dropTicks = 0;
+        if (!sendsNothing && !((node.type == RouteNode.Type.ETHERWARP || node.type == RouteNode.Type.PATH)
+                && unsupported(drops) && breakerLeft(node, drops, true))) {
             clearBreakerLinger(node.type == RouteNode.Type.DUNGEON_BREAKER ? "the breaker fired again" : "another node fired");
         }
         LocalPlayer self = Minecraft.getInstance().player;
@@ -5672,6 +5731,10 @@ public final class RouteExecutor {
         if (step == Step.PREP && unsneakAt == execTicks && player.getLastSentInput().shift()) {
             return false; // an UNSNEAK node let go this tick: its shift-up goes to the server before this warp sneaks again
         }
+        if (step == Step.PREP && dropHold(client, player, node)) {
+            wantSneak = true;
+            return false;
+        }
         if (step == Step.PREP) {
             warpPacedTicks = 0;
             warpTurnFirstTicks = 0;
@@ -5885,7 +5948,7 @@ public final class RouteExecutor {
                 warpAimFrom = feet(player);
             } else if (aim == AIM_NO_RAY && warpSpot != null && zpFeet == null
                     && (hopIndex < 0 || Math.hypot(warpSpot.x - player.getX(), warpSpot.z - player.getZ()) <= STEP_BACK_MAX)
-                    && !warpHopeless(player) && stepOntoWarpSpot(player, what)) {
+                    && !warpHopeless(player) && !fellBelowSpot(player) && stepOntoWarpSpot(player, what)) {
                 return false;
             }
             if (aim != AIM_OK && AutoRoutesConfig.getInstance().isLegitMode()) {
@@ -5952,7 +6015,7 @@ public final class RouteExecutor {
                 // sends it as it is. Before turnFirst, so a look replaced here is the one the server is told.
                 if (!running || activeNode != node || replanHops(player, node, "no look from here lands on "
                         + warpTarget.toShortString(), warpAimHoldTicks,
-                        warpHopeless(player) || RoutePathPlanner.knownDead(node) ? 1 : REPLAN_AFTER,
+                        warpHopeless(player) || fellBelowSpot(player) || RoutePathPlanner.knownDead(node) ? 1 : REPLAN_AFTER,
                         node.type != RouteNode.Type.PATH) || !takeSkipClick(client)) {
                     return false;
                 }
@@ -8399,6 +8462,30 @@ public final class RouteExecutor {
         }
     }
 
+    /**
+     * One dig a tick, with a node on this same spot to fire next: the blocks he stands over go last and the top one after
+     * those below it, or he falls while the rest is dug and that node's look no longer holds. What is in reach only once he
+     * falls goes after the top.
+     */
+    private static void ownFloorLast(LocalPlayer player) {
+        if (stackQueue.isEmpty()) {
+            return;
+        }
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().deflate(1.0E-3);
+        List<BlockPos> floor = new ArrayList<>(breakerQueue);
+        floor.removeIf(p -> p.getY() >= box.minY || p.getX() + 1 <= box.minX || p.getX() >= box.maxX
+                || p.getZ() + 1 <= box.minZ || p.getZ() >= box.maxZ);
+        if (floor.isEmpty()) {
+            return;
+        }
+        sneakAheadOfStackedWarp(player, breakerQueue); // crouched his eye reaches a block deeper
+        Vec3 eye = player.position().add(0, TeleportUtils.eyeHeight(wantSneak), 0);
+        floor.sort(java.util.Comparator.comparingInt(p ->
+                com.killer560.hub.util.BlockHits.boxDistanceSq(eye, p) <= BREAKER_RANGE_SQ ? p.getY() : 10_000 - p.getY()));
+        breakerQueue.removeAll(floor);
+        breakerQueue.addAll(floor);
+    }
+
     public static int boomSettleTicks() {
         int ping = 0;
         Minecraft client = Minecraft.getInstance();
@@ -8423,6 +8510,9 @@ public final class RouteExecutor {
             lingerNode = node;
             lingerBlocks.clear();
             lingerBlocks.addAll(breakerQueue);
+            if (!AutoRoutesConfig.getInstance().breakBurst()) {
+                ownFloorLast(player);
+            }
             lingerLevel = client.level;
             lingerTicks = 0;
             lingerSentAt.clear();
