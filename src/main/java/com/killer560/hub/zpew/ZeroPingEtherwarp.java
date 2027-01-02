@@ -206,10 +206,11 @@ public final class ZeroPingEtherwarp {
     public static ZpewSource sending(ZpewSource source) {
         ZpewSource prev = current;
         current = source;
+        RightClick.warpSend = source != null;
         return prev;
     }
 
-    public static void done(ZpewSource previous) { current = previous; }
+    public static void done(ZpewSource previous) { sending(previous); }
 
 
     /** {@code mixin/ZpewSendMixin}: every packet this client makes, read-only, render thread. */

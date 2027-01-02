@@ -65,7 +65,8 @@ public final class ManaHand {
         if (held) {
             if (free) {
                 HotbarSelect.select(client, player, warpSlot);
-                warpSlot = -1;
+                free = !HotbarSelect.refused();
+                if (free) warpSlot = -1;
             }
             return !free;
         }
@@ -138,6 +139,7 @@ public final class ManaHand {
         int shown = inv.getSelectedSlot();
         boolean changed = shown != lastShown;
         lastShown = shown;
+        if (HotbarSelect.oneATick()) return "one slot change a tick";
         int best = best(inv);
         if (best == shown) return intelligence(inv.getItem(best)) > 0 ? null : "no sword in the hotbar";
         // Vanilla tells the server his own change first. A feature's is told ahead of its next action, so the sword goes now.

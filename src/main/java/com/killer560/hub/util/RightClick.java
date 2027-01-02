@@ -199,8 +199,11 @@ public final class RightClick {
     }
 
     /** A teleport item's use the server has not answered yet: the feet it left from, its tick, {@link #usesSent} and reach. */
-    private record Teleport(Vec3 from, long tick, int use, double reach) {
+    private record Teleport(Vec3 from, long tick, int use, double reach, int sequence, boolean waitFor) {
     }
+
+    /** The use leaving now is a route's or a map trip's warp, not his own click. */
+    public static boolean warpSend;
 
     /** Oldest first: the server answers them in order, and two can be in flight (two Wither Impacts a few ticks apart). */
     private static final ArrayDeque<Teleport> teleports = new ArrayDeque<>();
@@ -235,6 +238,23 @@ public final class RightClick {
         }
         landedUse = Integer.MAX_VALUE;
         return true;
+    }
+
+    /**
+     * Whether a teleport item used no later than use number {@code use}, by no route or map trip and not straight down (that
+     * cast leaves him where he is), may still move him: neither its teleport nor its ack is in. One refused on a click's second half gets neither, so this ends after a while.
+     */
+    public static boolean teleportDue(int use) {
+        if (teleports.isEmpty()) {
+            return false;
+        }
+        long now = ActionGate.currentTick();
+        for (Teleport t : teleports) {
+            if (t.waitFor && t.use <= use && now - t.tick <= eatenRetryTicks() && !ChestWindows.ran(t.sequence)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Item uses and item-in-hand block clicks that have left this client, ever (only goes up), whoever sent them. */
@@ -354,7 +374,8 @@ public final class RightClick {
             if (teleports.size() >= 16) {
                 teleports.poll();
             }
-            teleports.add(new Teleport(itemUseFeet, itemUseTick, usesSent, reach));
+            teleports.add(new Teleport(itemUseFeet, itemUseTick, usesSent, reach, McPackets.useItemSequence(p),
+                    !warpSend && Math.abs(McPackets.useItemXRot(p)) < 85f));
             itemUseOwed = waiting ? Math.min(itemUseOwed + 1, 4) : 1; // capped: a blocked cast is never answered
         } else {
             itemUseOwed = 1;

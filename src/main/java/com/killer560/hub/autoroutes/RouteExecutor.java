@@ -1347,6 +1347,7 @@ public final class RouteExecutor {
         ownTeleportUntil = 0;
         stillAnswerAt = Long.MIN_VALUE / 2;
         manualUseAt = Long.MIN_VALUE / 2;
+        usesAtBegin = com.killer560.hub.util.RightClick.usesSent();
         nextWarpAt = Double.NEGATIVE_INFINITY;
         forceSneak = false;
         unsneakAt = -1;
@@ -1523,6 +1524,8 @@ public final class RouteExecutor {
 
     /** {@link #execTicks} of the last use packet HIS right click sent while a route ran (see {@link #onUseSent}). */
     private static long manualUseAt = Long.MIN_VALUE / 2;
+    /** {@code RightClick.usesSent} when the run began: a teleport of his among them may still be on its way. */
+    private static int usesAtBegin;
     /** True while {@link #useHeldItem} sends the route's own use, so the send tap never takes it for his. */
     private static boolean routeUsing;
 
@@ -1745,6 +1748,15 @@ public final class RouteExecutor {
             LOGGER.info("[AutoRoutes] position packet moved {} within the last node's teleport grace ({} tick(s) left) - "
                             + "presumed its own teleport, not a correction",
                     String.format(Locale.US, "%.2f", ServerCorrections.lastMoveDistance()), ownTeleportUntil - execTicks);
+            return;
+        }
+        if (ServerCorrections.lastMoveOwn()) {
+            // A click whose button was up again when it went out (onUseSent reads the button).
+            LOGGER.info("[AutoRoutes] position packet moved {}: the last item use's own teleport, not a correction",
+                    String.format(Locale.US, "%.2f", ServerCorrections.lastMoveDistance()));
+            RouteRotation.rebase();
+            cameraGraceTicks = Math.max(cameraGraceTicks, 3);
+            relocateOnPath(player);
             return;
         }
         reportCorrection((node != null ? "during node #" + (route.indexOf(node) + 1) + " "
@@ -2441,6 +2453,9 @@ public final class RouteExecutor {
     /** The nodes that go in the tick the one before them finished in. */
     private static void chainNodes(Minecraft client, LocalPlayer player) {
         for (int chained = 0; running && activeNode == null && chainAfterLanding && chained < CHAIN_MAX; chained++) {
+            if (com.killer560.hub.util.HotbarSelect.handSpent()) {
+                break; // the next node's item cannot come into the hand in this tick: it goes from the next one
+            }
             chainAfterLanding = false;
             clearMovement();
             LOGGER.info("[AutoRoutes] {} - the next node goes this same tick ({}) at tick {}", chainWhy,
@@ -5725,6 +5740,17 @@ public final class RouteExecutor {
                     }
                 }
             }
+            if (com.killer560.hub.util.HotbarSelect.refused()) {
+                return false; // the warp item is not in hand yet
+            }
+            if (!warpForced && com.killer560.hub.util.RightClick.teleportDue(usesAtBegin)) {
+                // A Hyperion of his sent just before the run began moves him before the server reads this warp.
+                if (holdDue("owntp:", traceIndex(node))) {
+                    logHold("owntp:", traceIndex(node), "Etherwarp ({}): your own teleport from before the run is still on its "
+                            + "way - the warp goes from where it puts you", nodeTag(node));
+                }
+                return false;
+            }
             // His left click goes out this tick in handleKeybinds, after us, aimed by his view: GrimAC judges the hit by the
             // looks this tick reports, so the body faces his view now and the warp turns and goes after it (arsneak-1116,
             // 62-argrim-1116-ar-same-*-attack: the use and a turned body in his attack's tick drew Hitboxes). Not while a
@@ -8089,6 +8115,9 @@ public final class RouteExecutor {
                 return;
             }
             select(client, player, superboom);
+            if (com.killer560.hub.util.HotbarSelect.refused()) {
+                return; // the tap goes next tick
+            }
             boomTarget = hit.getBlockPos();
             boomBefore.clear();
             for (int dx = -BOOM_WATCH_RADIUS; dx <= BOOM_WATCH_RADIUS; dx++) {
@@ -8642,6 +8671,9 @@ public final class RouteExecutor {
                     return;
                 }
                 select(client, player, breakerSlot);
+                if (com.killer560.hub.util.HotbarSelect.refused()) {
+                    return; // the dig goes next tick
+                }
                 breakerQueue.remove(0);
                 sendBreak(client, player, pos);
                 swingAfterDig(player);
@@ -8901,6 +8933,9 @@ public final class RouteExecutor {
             return false;
         }
         select(client, player, slot);
+        if (com.killer560.hub.util.HotbarSelect.refused()) {
+            return false;
+        }
         int sent = 0;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();
         List<BlockPos> burstTurn = new ArrayList<>();
@@ -9215,6 +9250,9 @@ public final class RouteExecutor {
             return;
         }
         select(client, player, slot);
+        if (com.killer560.hub.util.HotbarSelect.refused()) {
+            return;
+        }
         int sentNow = 0;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();
         List<BlockPos> lingerTurn = new ArrayList<>();

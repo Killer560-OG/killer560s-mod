@@ -33,7 +33,9 @@ import net.minecraft.resources.Identifier;
  */
 public final class HotbarSelect {
 
+    private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-hotbar");
     private static final Identifier HEAD = Identifier.fromNamespaceAndPath("killer560smod", "hotbar_select_head");
+    private static final Identifier TAIL = Identifier.fromNamespaceAndPath("killer560smod", "hotbar_select_tail");
     /** Render thread only. */
     private static boolean inTick;
     /** The slot last selected here, and the client tick of it. */
@@ -50,6 +52,8 @@ public final class HotbarSelect {
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> tick(client, true));
+        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, TAIL);
+        ClientTickEvents.START_CLIENT_TICK.register(TAIL, HotbarSelect::startDone);
         ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
         ClientTickEvents.END_CLIENT_TICK.register(HEAD, client -> tick(client, false));
     }
@@ -59,7 +63,76 @@ public final class HotbarSelect {
         if (start) ticks++;
         if (client.player != null) {
             hisPicks(client.player);
+            if (start) probe(client, client.player);
         }
+    }
+
+    // ------------------------------------------------------------------ a client that takes one slot change a tick
+
+    /**
+     * Some clients cancel every slot packet after the first of a tick and put the old slot back in hand, and their tick ends
+     * with the START_CLIENT_TICK handlers, so a change late in one tick also blocks ours at the start of the next. A use
+     * behind such a change goes out with the wrong item. Once seen, a second change waits ({@link #swapWouldFlag}) and the
+     * server alone is told nothing ({@link #tellServerOnly}).
+     */
+    private static boolean oneATick;
+    /** The level {@link #probe} last looked in, by identity hash. */
+    private static int probedIn;
+    /** A slot packet went since the last START_CLIENT_TICK ended. */
+    private static boolean slotSent;
+    private static int refusedAt = -2;
+    /** The slot to put back in hand once this START_CLIENT_TICK is over, -1 for none. */
+    private static int owedSlot = -1;
+
+    public static boolean oneATick() { return oneATick; }
+
+    /** No further slot change goes through in this tick. */
+    public static boolean handSpent() { return oneATick && slotSent; }
+
+    /** A slot asked for in this tick is not the one in hand: what needs its item waits for the next tick. */
+    public static boolean refused() { return refusedAt == ticks; }
+
+    /** Once a world: the slot only the server was told a tick ago is taken back before any feature acts, so none finds out the hard way. */
+    private static void probe(Minecraft client, LocalPlayer player) {
+        int world = System.identityHashCode(client.level);
+        if (oneATick || probedIn == world || !slotSent || !serverOnly(player) || swapWouldFlag()
+                || !(client.gameMode instanceof MultiPlayerGameModeInvoker mode)) {
+            return;
+        }
+        probedIn = world;
+        int shown = shownSlot;
+        shownSlot = -1;
+        mode.killer560smod$invokeEnsureHasSentCarriedItem();
+        if (undone(mode, player, shown)) {
+            owedSlot = shown;
+        }
+    }
+
+    /** Whether the change to {@code slot} just sent was put back. */
+    private static boolean undone(MultiPlayerGameModeInvoker mode, LocalPlayer player, int slot) {
+        int held = player.getInventory().getSelectedSlot();
+        if (held == slot) {
+            return false;
+        }
+        if (!oneATick) {
+            oneATick = true;
+            LOGGER.info("[Hand] the change to slot {} was put back to {}: this client takes one slot change a tick - a second "
+                    + "one waits a tick from now on, and no sword is held for mana between warps", slot + 1, held + 1);
+        }
+        refusedAt = ticks;
+        shownSlot = -1;
+        seen = held;
+        mode.killer560smod$invokeEnsureHasSentCarriedItem(); // the game mode believes the other slot went
+        return true;
+    }
+
+    private static void startDone(Minecraft client) {
+        slotSent = false;
+        if (owedSlot >= 0 && client.player != null && client.player.getInventory().getSelectedSlot() == seen) {
+            client.player.getInventory().setSelectedSlot(owedSlot); // vanilla's own tick sends it
+            seen = owedSlot;
+        }
+        owedSlot = -1;
     }
 
     private static int ticks;
@@ -113,11 +186,17 @@ public final class HotbarSelect {
 
     /** From the send tap ({@code RightClickSendMixin}), every packet through the listener, client thread. */
     public static void onPacketSent(net.minecraft.network.protocol.Packet<?> p) {
+        if (p instanceof ServerboundSetCarriedItemPacket) {
+            slotSent = true;
+        }
         if (shownSlot >= 0 && !telling && needsHand(p)) {
             shownSlot = -1;
             took(p);
-            if (Minecraft.getInstance().gameMode instanceof MultiPlayerGameModeInvoker mode) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null && Minecraft.getInstance().gameMode instanceof MultiPlayerGameModeInvoker mode) {
+                int hand = player.getInventory().getSelectedSlot(); // may have changed since the server was told
                 mode.killer560smod$invokeEnsureHasSentCarriedItem();
+                if (!(p instanceof ServerboundSetCarriedItemPacket)) undone(mode, player, hand);
             }
         } else if (!telling && needsHand(p) && !(p instanceof ServerboundSetCarriedItemPacket)
                 && !(p instanceof ServerboundPunchPacket)) {
@@ -156,10 +235,10 @@ public final class HotbarSelect {
 
     /** True when a held-item change sent now would follow a use / click / attack / command inside one server tick
      *  (GrimAC PacketOrderE): wait for the next tick before swapping. */
-    public static boolean swapWouldFlag() { return orderConflict != null; }
+    public static boolean swapWouldFlag() { return orderConflict != null || handSpent(); }
 
     /** What a swap now would follow (for the hold's log line), or null. */
-    public static String orderConflict() { return orderConflict; }
+    public static String orderConflict() { return orderConflict == null && handSpent() ? "slot change" : orderConflict; }
 
     // ------------------------------------------------------------------ a slot only the server is told
 
@@ -230,11 +309,15 @@ public final class HotbarSelect {
 
     /**
      * Selects {@code slot} (0-8). @return true when the server was told now; false when the slot was already held, or
-     * when vanilla tells it at the start of the next tick (called outside a tick).
+     * when vanilla tells it at the start of the next tick (called outside a tick), or when the change was {@link #refused}.
      */
     public static boolean select(Minecraft client, LocalPlayer player, int slot) {
         if (player.getInventory().getSelectedSlot() == slot) return false;
         hisPicks(player);
+        if (handSpent() && inTick()) {
+            refusedAt = ticks;
+            return false;
+        }
         player.getInventory().setSelectedSlot(slot);
         lastSlot = slot;
         lastTick = ActionGate.currentTick();
@@ -242,6 +325,7 @@ public final class HotbarSelect {
         if (!inTick()) return false;
         if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeEnsureHasSentCarriedItem();
+            return !undone(invoker, player, slot);
         } else {
             // The invoker config did not load: vanilla's next ensureHasSentCarriedItem will send it again.
             player.connection.send(new ServerboundSetCarriedItemPacket(slot));

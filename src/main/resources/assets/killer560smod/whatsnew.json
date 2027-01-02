@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Faster F2: the walk to the green room no longer waits 10 seconds after a last chest, two levers beside a killed bat are both flipped, and a lost Three Weirdos talk is repeated after half a second"
+     "Faster F2: the walk to the green room no longer waits 10 seconds after a last chest, two levers beside a killed bat are both flipped, and a lost Three Weirdos talk is repeated after half a second",
+     "Auto Routes: warps and digs no longer go out with the wrong item beside a mod that allows one hotbar change a tick; a route started right after your own teleport waits until it lands; your own teleport during a route is no longer called a server correction"
     ]
    }
   ]

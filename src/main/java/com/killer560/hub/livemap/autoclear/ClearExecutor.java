@@ -4563,6 +4563,11 @@ public final class ClearExecutor {
                 return;
             }
         }
+        if (com.killer560.hub.util.HotbarSelect.refused()) {
+            waitReason = "the warp item in hand (one slot change a tick)";
+            pendingHeldTicks++;
+            return;
+        }
         pendingInteract = null;
         // A hop that left a tick or more after it was queued: Ticks Between Etherwarps counts from the tick it went.
         // One more than the gap, because this tick's updateDelays still runs after a held hop's send.
