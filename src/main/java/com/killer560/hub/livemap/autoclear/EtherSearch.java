@@ -104,6 +104,8 @@ public final class EtherSearch {
     public int hitY;
     public int hitZ;
     public int hitFlags;
+    /** The flags of the block at his head on a {@link #LANDS} hit. */
+    private int hitHead;
 
     public static final int MISS = 0;
     public static final int BLOCKED = 1;
@@ -213,7 +215,8 @@ public final class EtherSearch {
             int iy = (int) y;
             int iz = (int) z;
             int f = grid.flags(ix, iy, iz);
-            if ((f & (PASSABLE | RAY_STOP)) != PASSABLE) {
+            // Past a hook at his own eye: no trip would start there else (the server lifts him onto it first).
+            if ((f & PASSABLE) == 0 || (f & RAY_STOP) != 0 && iter > 0) {
                 hitX = ix;
                 hitY = iy;
                 hitZ = iz;
@@ -224,6 +227,7 @@ public final class EtherSearch {
                     return BLOCKED;
                 }
                 int head = grid.flags(ix, base + 1, iz);
+                hitHead = head;
                 return (head & PASSABLE) == 0 || (head & BLOCKS_FEET) != 0 ? BLOCKED : LANDS;
             }
             if (x == endX && y == endY && z == endZ) {
@@ -245,8 +249,20 @@ public final class EtherSearch {
 
     /** {@link TeleportUtils#etherwarpable}: solid, with two blocks of standing room on top. */
     public boolean etherwarpable(int x, int y, int z) {
+        return room(x, y, z, 0, BLOCKS_FEET);
+    }
+
+    /**
+     * Whether a warp on the way may land on a block: {@link #etherwarpable}, not blacklisted, and no {@link #RAY_STOP} block at his
+     * eye there (every etherwarp would end right on it).
+     */
+    public boolean stopOver(int x, int y, int z) {
+        return room(x, y, z, BLACKLIST, BLOCKS_FEET | RAY_STOP);
+    }
+
+    private boolean room(int x, int y, int z, int notBlock, int notHead) {
         int f = grid.flags(x, y, z);
-        if ((f & (PASSABLE | RAY_STOP)) == PASSABLE) {
+        if ((f & (PASSABLE | RAY_STOP)) == PASSABLE || (f & notBlock) != 0) {
             return false;
         }
         int base = y + Math.max(1, (f >> TOP_SHIFT) & 3);
@@ -255,7 +271,7 @@ public final class EtherSearch {
             return false;
         }
         int head = grid.flags(x, base + 1, z);
-        return (head & PASSABLE) != 0 && (head & BLOCKS_FEET) == 0;
+        return (head & PASSABLE) != 0 && (head & notHead) == 0;
     }
 
     /** Aim points inside a block's faces, best first - see {@link TeleportUtils#getEtherwarpDirection}. */
@@ -973,7 +989,7 @@ public final class EtherSearch {
                 int hy = hitY;
                 int hz = hitZ;
                 boolean isGoalBlock = goalOk && hx == leg.goalX && hy == leg.goalY && hz == leg.goalZ;
-                if (!isGoalBlock && (hitFlags & BLACKLIST) != 0) {
+                if (!isGoalBlock && ((hitFlags & BLACKLIST) != 0 || (hitHead & RAY_STOP) != 0)) {
                     continue;
                 }
                 long key = pack(hx, hy, hz);

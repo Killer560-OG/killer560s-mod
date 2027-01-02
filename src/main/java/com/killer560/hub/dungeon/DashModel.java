@@ -52,7 +52,7 @@ public final class DashModel {
      * null when he stays where he is. Measured on Hypixel (960 of 968 recorded landings): whole blocks along the look. At
      * each one the feet go in the block under it when that is free and the eye sees its center, else in the block itself
      * when there is head room over it; the first block that is not free, or whose center is out of sight, ends it, and so do
-     * leaves over a block that cannot take the feet under it.
+     * leaves or a hopper over a block that cannot take the feet under it.
      */
     public static Vec3 plainLanding(BlockGetter level, Vec3 feet, double eyeHeight, Vec3 look, double range) {
         return new Landings(level, feet, eyeHeight, range).along(look);
@@ -85,8 +85,8 @@ public final class DashModel {
                     best = at.below();
                 } else if (!stopsPlain(level, at.above())) {
                     best = at;
-                } else if (level.getBlockState(at.above()).getBlock() instanceof LeavesBlock) {
-                    break; // the server walks on past other blocks over it, not past leaves
+                } else if (endsWalk(level.getBlockState(at.above()))) {
+                    break; // the server walks on past other blocks over it
                 }
             }
             // In his own column, from his feet to his eye, it moves nobody.
@@ -105,6 +105,10 @@ public final class DashModel {
             }
             return is;
         }
+    }
+
+    private static boolean endsWalk(BlockState over) {
+        return over.getBlock() instanceof LeavesBlock || over.is(Blocks.HOPPER);
     }
 
     private static boolean openTo(BlockGetter level, Vec3 eye, BlockPos at) {

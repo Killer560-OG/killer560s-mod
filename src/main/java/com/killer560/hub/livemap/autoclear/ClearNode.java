@@ -145,18 +145,22 @@ public abstract class ClearNode {
     /** The reference {@code TeleportPathNode.toEther}. */
     public static EtherNode toEther(EtherwarpPathfinder.Node node) {
         Vec3 from = new Vec3(node.x, node.y + TeleportUtils.eyeHeight(true), node.z);
-        if (!node.dug.isEmpty()) {
-            int last = node.dug.size() - 1;
-            EtherNode n = new EtherNode(node.vec(), node.yaw, node.pitch, 0xFFA500, List.of(from, Vec3.atLowerCornerOf(node.dug.get(last))));
-            n.dig = node.dug.get(0);
-            n.digNext = node.dug.subList(1, last);
-            n.onlyWay = true;
-            return n;
+        boolean digs = !node.dug.isEmpty();
+        Vec3 target;
+        if (digs) {
+            target = Vec3.atLowerCornerOf(node.dug.get(node.dug.size() - 1));
+        } else {
+            Vec3 look = TeleportUtils.getLook(node.yaw, node.pitch).scale(60.0);
+            TeleportUtils.RaycastResult hit = TeleportUtils.traverseVoxels(from.x, from.y, from.z, from.x + look.x, from.y + look.y,
+                    from.z + look.z, true);
+            target = hit.pos() != null ? Vec3.atLowerCornerOf(hit.pos()) : from.add(look);
         }
-        Vec3 look = TeleportUtils.getLook(node.yaw, node.pitch).scale(60.0);
-        TeleportUtils.RaycastResult hit = TeleportUtils.traverseVoxels(from.x, from.y, from.z, from.x + look.x, from.y + look.y,
-                from.z + look.z, true);
-        Vec3 target = hit.pos() != null ? Vec3.atLowerCornerOf(hit.pos()) : from.add(look);
-        return new EtherNode(node.vec(), node.yaw, node.pitch, 0xFFA500, List.of(from, target));
+        EtherNode n = new EtherNode(node.vec(), node.yaw, node.pitch, 0xFFA500, List.of(from, target));
+        if (digs) {
+            n.dig = node.dug.get(0);
+            n.digNext = node.dug.subList(1, node.dug.size() - 1);
+            n.onlyWay = true;
+        }
+        return n;
     }
 }

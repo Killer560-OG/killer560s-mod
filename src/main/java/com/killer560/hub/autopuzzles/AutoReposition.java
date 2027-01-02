@@ -289,7 +289,7 @@ final class AutoReposition {
                 // A warp sent while the sneak is fresh is cast from his standing eye (1.62): aim where both eyes land on the
                 // spot, or wait one tick for the sneak to age (playtest-1127am: Creeper Beams' misses, each resent 6-11
                 // ticks later, all went the tick after the sneak; zpew-standeye-senders' rule, as in ClearExecutor).
-                if (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
+                if (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakUnheard()) {
                     float[] both = com.killer560.hub.util.RightClick.aimForBothEyes(client, player, null, player.position(),
                             spot, 57.0, dir[0], dir[1]);
                     if (both == null && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh()) {

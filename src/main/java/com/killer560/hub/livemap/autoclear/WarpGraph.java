@@ -267,8 +267,7 @@ public final class WarpGraph {
 
         /** Solid, two blocks of room on top, not on the landing blacklist, and allowed by landingOk. */
         boolean landing(int x, int y, int z) {
-            return search.etherwarpable(x, y, z) && (flags(x, y, z) & EtherSearch.BLACKLIST) == 0
-                    && landingOk.ok(this, x, y, z);
+            return search.stopOver(x, y, z) && landingOk.ok(this, x, y, z);
         }
 
         /** Every bucket representative of a chunk column: per bucket and height, the landing nearest its center. */

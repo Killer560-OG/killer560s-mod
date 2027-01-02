@@ -46,7 +46,8 @@
      "The Score Calculator HUD wastes a little less memory every frame.",
      "Auto Clear: it now reaches a mob down a flooded shaft by walking in and sinking, instead of stopping at the edge and giving up on the room",
      "Auto Routes now counts the Dungeon Breaker charges it spends, so it no longer digs more blocks than the server allows and stalls",
-     "Secret Aura and the other Hypixel-only features also work through a relay that puts its own name in front of the server name Hypixel sends"
+     "Secret Aura and the other Hypixel-only features also work through a relay that puts its own name in front of the server name Hypixel sends",
+     "Warps land where the server puts you in two more cases: a lagging server that has not crouched you yet, and a hopper above a low spot. Trips also start with a tripwire hook right at your eye, and never stop under one on the way."
     ]
    }
   ]

@@ -364,12 +364,18 @@ public final class TeleportUtils {
 
     /** The reference {@code traverseVoxels} (unclambomb6): first solid block along the ray with etherwarp head/feet clearance. */
     public static RaycastResult traverseVoxels(double x0, double y0, double z0, double x1, double y1, double z1, boolean etherwarp) {
-        return traverseVoxels(level(), x0, y0, z0, x1, y1, z1, etherwarp);
+        return traverseVoxels(level(), x0, y0, z0, x1, y1, z1, etherwarp, false);
     }
 
     /** The same walk over a given level; the dungeon sim's server-side etherwarp uses it so the sim and the planner share one model of where a hop lands. */
     public static RaycastResult traverseVoxels(Level level, double x0, double y0, double z0, double x1, double y1, double z1,
                                                boolean etherwarp) {
+        return traverseVoxels(level, x0, y0, z0, x1, y1, z1, etherwarp, true);
+    }
+
+    /** @param eyeStops a {@link #RAY_STOP} block at the eye ends the ray, as on Hypixel; planners let it through, as {@link EtherSearch#cast} does */
+    private static RaycastResult traverseVoxels(Level level, double x0, double y0, double z0, double x1, double y1, double z1,
+                                                boolean etherwarp, boolean eyeStops) {
         if (level == null) {
             return RaycastResult.NONE;
         }
@@ -418,7 +424,8 @@ public final class TeleportUtils {
             BlockState state = chunk.getBlockState(mut);
             int id = Block.getId(state);
             boolean passable = (flagsOf(state) & PASSABLE) != 0;
-            if ((etherwarp && stopsRay(state)) || (!etherwarp && id != 0)) {
+            boolean stops = iter == 0 && !eyeStops ? !passable : stopsRay(state);
+            if ((etherwarp && stops) || (!etherwarp && id != 0)) {
                 BlockPos hitPos = mut.immutable();
                 if (!etherwarp && passable) {
                     return new RaycastResult(false, hitPos, state);

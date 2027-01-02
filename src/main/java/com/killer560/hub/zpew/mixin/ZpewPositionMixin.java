@@ -7,6 +7,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.PositionMoveRotation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Every server position packet, for Zero Ping Etherwarp's match against its predictions: right after
  * {@code PacketUtils.ensureRunningOnSameThread} in {@code handleMovePlayer} (the point {@code SmoothTpPositionMixin} uses,
  * 26.1.2 and 26.2), before vanilla applies it. The target is computed as vanilla does. The server's ack of his uses is
- * read at the same point of its own handler. Read-only; a throw is swallowed.
+ * read at the same point of its own handler, and so is the pose the server gives him. Read-only; a throw is swallowed.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ZpewPositionMixin {
@@ -46,6 +49,17 @@ public abstract class ZpewPositionMixin {
             ZeroPingEtherwarp.onAck(packet.sequence());
         } catch (Throwable t) {
             killer560smod$zpew$threw(t);
+        }
+    }
+
+    @Inject(method = "handleSetEntityData", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER))
+    private void killer560smod$zpewPose(ClientboundSetEntityDataPacket packet, CallbackInfo ci) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || packet.id() != player.getId()) return;
+        for (SynchedEntityData.DataValue<?> value : packet.packedItems()) {
+            if (value.value() instanceof Pose pose) {
+                ZeroPingEtherwarp.onServerPose(pose == Pose.CROUCHING);
+            }
         }
     }
 

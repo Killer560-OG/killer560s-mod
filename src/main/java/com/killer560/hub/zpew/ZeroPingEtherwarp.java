@@ -86,6 +86,10 @@ public final class ZeroPingEtherwarp {
     static final double STANDING_EYE = 1.62;
     /** Client tick whose input packet first carried the sneak (the shift going down on the wire). */
     private static long sneakSentTick = Long.MIN_VALUE / 2;
+    /** The server has shown him crouched since that sneak went out. */
+    private static boolean crouchHeard;
+    /** Client ticks a sneak counts as unheard at most: a server that never sends him his own pose. */
+    private static final int UNHEARD_TICKS = 10;
 
     /**
      * The sneak went out this client tick or the one before, so a warp sent now may be cast from {@link #STANDING_EYE}.
@@ -100,6 +104,22 @@ public final class ZeroPingEtherwarp {
     public static boolean sneakFresh(int ticks) {
         return clientTick - sneakSentTick <= ticks;
     }
+
+    /**
+     * A warp sent now may still be cast from {@link #STANDING_EYE}: the sneak is two ticks old or less, or older with the server not yet
+     * showing him crouched (it stalled, and hears sneak and use in one tick). Only for moving the look, never for waiting.
+     */
+    public static boolean sneakUnheard() {
+        return sneakFresh(2) || !crouchHeard && sneakFresh(UNHEARD_TICKS);
+    }
+
+    /** {@code mixin/ZpewPositionMixin}: the server's own word on his pose. */
+    public static void onServerPose(boolean crouching) {
+        if (crouching) {
+            crouchHeard = true;
+        }
+    }
+
     private static boolean shiftSent;
     private static long standingHits;
     private static long rebased;
@@ -197,6 +217,7 @@ public final class ZeroPingEtherwarp {
         if (packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in) {
             if (in.input().shift() && !shiftSent) {
                 sneakSentTick = clientTick;
+                crouchHeard = false;
             }
             shiftSent = in.input().shift();
             return;

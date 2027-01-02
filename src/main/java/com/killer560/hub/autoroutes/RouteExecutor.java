@@ -5953,19 +5953,19 @@ public final class RouteExecutor {
                 warpPitch = plain[1];
                 warpAimFrom = feet(player);
             } else if (!warpForced && warpTarget != null && !AutoRoutesConfig.getInstance().isLegitMode()
-                    && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
+                    && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakUnheard()) {
                 Vec3 at = feet(player);
                 float[] both = com.killer560.hub.util.RightClick.aimForBothEyes(client, player, zpFeet, at, warpTarget,
                         com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0,
                         player.getYRot() + Mth.wrapDegrees(warpYaw - player.getYRot()), Mth.clamp(warpPitch, -90f, 90f));
-                if (both == null) {
+                if (both == null && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
                     if (holdDue("freshsneak:", traceIndex(node))) {
                         logHold("freshsneak:", traceIndex(node), "Etherwarp ({}): no look lands on {} from both the standing and "
                                 + "the crouched eye - waiting a tick for the sneak to reach the server", what, warpTarget.toShortString());
                     }
                     return false;
                 }
-                if (both[0] != warpYaw || both[1] != warpPitch) {
+                if (both != null && (both[0] != warpYaw || both[1] != warpPitch)) {
                     LOGGER.info("[AutoRoutes] Etherwarp ({}): sneak still fresh - re-aimed {} / {} -> {} / {} so the standing eye "
                                     + "lands on {} too", what, String.format(Locale.ROOT, "%.2f", warpYaw),
                             String.format(Locale.ROOT, "%.2f", warpPitch), String.format(Locale.ROOT, "%.2f", both[0]),

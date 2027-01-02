@@ -4475,8 +4475,9 @@ public final class ClearExecutor {
         // two ticks after the sneak (the hop is a tick-start packet, and a server that stalled still cast such hops standing:
         // his 11-25 log, 15:32:40 warp 2 landed exactly one standing-eye block past its aim), but with no look for both eyes
         // that hop goes as planned: waiting there too made Auto Clear's trips after a kill a tick late (1124-sim-ac-presneak
-        // 409 -> 437 room ticks) to save a miss about 1 in 100 such hops shows.
-        float[] both = ether == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2) ? null
+        // 409 -> 437 room ticks) to save a miss about 1 in 100 such hops shows. An older sneak the server has not shown yet moves
+        // the look too, and never waits.
+        float[] both = ether == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakUnheard() ? null
                 : com.killer560.hub.util.RightClick.aimForBothEyes(client, player, serverFeet, aimFeet, ether,
                         hopRange(), yaw1, pitch1);
         if (both == null && leavingTrapTick >= clientTicks - 3 && pendingHeldTicks == 0 && serverFeet == null

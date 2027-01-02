@@ -171,8 +171,7 @@ public final class ExactWarpSearch {
     /** Whether a block may be landed on on the way (not the goal): standable, not blacklisted, inside the rule. */
     public boolean landing(int x, int y, int z) {
         return x >= minX && x <= maxX && z >= minZ && z <= maxZ && y >= minY && y <= maxY
-                && own.etherwarpable(x, y, z) && (grid.flags(x, y, z) & EtherSearch.BLACKLIST) == 0
-                && (rule == null || rule.ok(grid, x, y, z));
+                && own.stopOver(x, y, z) && (rule == null || rule.ok(grid, x, y, z));
     }
 
     /** The landing nodes of one chunk column, scanned on first use. Owner thread only. */
