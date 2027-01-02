@@ -44,7 +44,8 @@
      "Auto Routes and Auto Secret: an item picked up beside a Redstone Key no longer counts for the key, so the key is taken before the route leaves and the item counts for the next wait",
      "Auto Routes: after giving up on a bat it still pulls every lever it can reach before moving on; dungeon sim: Wither Impact reaches as far as on Hypixel",
      "The Score Calculator HUD wastes a little less memory every frame.",
-     "Auto Clear: it now reaches a mob down a flooded shaft by walking in and sinking, instead of stopping at the edge and giving up on the room"
+     "Auto Clear: it now reaches a mob down a flooded shaft by walking in and sinking, instead of stopping at the edge and giving up on the room",
+     "Auto Routes now counts the Dungeon Breaker charges it spends, so it no longer digs more blocks than the server allows and stalls"
     ]
    }
   ]

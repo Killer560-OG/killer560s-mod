@@ -9716,6 +9716,8 @@ public final class RouteExecutor {
                 // puts the block back and him up where he dug it.
                 if (ClickGap.sinceClick() != 0 && (pos.equals(goneWithDig)
                         || client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f)) {
+                    // The charge count is taken from the packet tap, which would see air here and count nothing.
+                    com.killer560.hub.dungeonbreaker.BreakerCharges.noteDig(pos, client.level.getBlockState(pos));
                     client.gameMode.destroyBlock(pos);
                 }
                 goneWithDig = null;
